@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../makerworld/makerworld_browser.dart';
 import '../makerworld/makerworld_tab.dart';
 import '../manyfold/manyfold_providers.dart';
 import '../manyfold/manyfold_tab.dart';
@@ -40,9 +41,14 @@ class _ModelSourcesScreenState extends ConsumerState<ModelSourcesScreen> {
     }
     return DefaultTabController(
       length: 2,
-      child: Builder(
-        builder: (context) {
+      child: Consumer(
+        builder: (context, ref, _) {
           final tabs = DefaultTabController.of(context);
+          // A share can arrive with the other tab in front, where the MakerWorld
+          // tab is not built to take it.
+          ref.listen(makerWorldPickedProvider, (_, picked) {
+            if (picked != null) tabs.animateTo(0);
+          });
           return DashBackground(
             child: Scaffold(
               backgroundColor: Colors.transparent,

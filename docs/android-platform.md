@@ -556,3 +556,14 @@ the link still works).
   `open` records why (`app` / `makerworld_browser`: `no_channel`, `no_browser` or
   what Android threw).
 
+"Share > Bambuddy" ends in the same place: the shared text becomes the picked
+page, `makerWorldModelUrlIn` takes the model link out of it, and the user still
+confirms the import. It goes through `MakerWorldShareActivity`, because Android
+starts a share target in the sharing app's task, where `MainActivity` would be a
+second app. It adds the same token as the `PendingIntent`, so a share sent
+straight to `MainActivity` is ignored. The filter takes any `text/plain`, so
+anything but a model link is answered in the app. On API 35 a share from Chrome
+reached the one running `MainActivity` (warm, cold, and from the Custom Tab,
+which it closed), `taskAffinity=""` included. The
+"Open in Bambu Handy" links are not handled, by the maintainer's choice.
+

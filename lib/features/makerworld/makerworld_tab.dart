@@ -95,7 +95,7 @@ class _MakerWorldTabState extends ConsumerState<MakerWorldTab> {
     if (!mounted) return;
     final address = ref.read(makerWorldPickedProvider.notifier).take();
     if (address == null) return;
-    final url = makerWorldModelUrl(address);
+    final url = makerWorldModelUrlIn(address);
     if (url == null) {
       _snack(_l10n.mwNotAModel);
       return;

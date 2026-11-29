@@ -137,6 +137,54 @@ void main() {
     });
   });
 
+  group('makerWorldModelUrlIn', () {
+    test('takes the link out of a bare or worded share', () {
+      for (final text in [
+        _page,
+        'Satisfying Fabric $_page',
+        'Satisfying Fabric\n$_page\nshared from MakerWorld',
+        'Look: $_page.',
+        'a model ($_page)',
+        '"$_page"!',
+      ]) {
+        expect(makerWorldModelUrlIn(text), _page, reason: text);
+      }
+    });
+
+    test('passes over links that are not a model page', () {
+      expect(
+        makerWorldModelUrlIn(
+          'https://youtu.be/x https://makerworld.com/ $_page',
+        ),
+        _page,
+      );
+    });
+
+    test('keeps the query and takes an upper-case scheme', () {
+      const query =
+          'HTTPS://makerworld.com/en/models/1?from=search#profileId-2';
+      expect(makerWorldModelUrlIn(query), query);
+    });
+
+    test('finds nothing where there is no model link', () {
+      for (final text in [
+        '',
+        '   \n ',
+        'Satisfying Fabric',
+        'https://',
+        'http://makerworld.com/models/1',
+        'makerworld.com/models/1',
+        'https://evil.net/?u=https://makerworld.com/models/1',
+        'https://makerworld.com.evil.net/models/1',
+        // The page "Open in Bambu Handy" goes through.
+        'https://makerworld.com/en/open-app?toPath=%2Fdesign%2Fmodel%2Fdetail%3Fdesign_id%3D1',
+        'https://' * 5000,
+      ]) {
+        expect(makerWorldModelUrlIn(text), isNull);
+      }
+    });
+  });
+
   group('the channel', () {
     const channel = MethodChannel(
       'page.codeberg.morganmlgman.bambuddy/makerworld_browser',
@@ -455,6 +503,34 @@ void main() {
 
       expect(find.text(pl.mwNotAModel), findsOneWidget);
       expect(repository.asked, isEmpty);
+    });
+
+    testWidgets('a worded share fills the field with the link alone', (
+      tester,
+    ) async {
+      await pump(tester);
+      await pick(tester, 'Satisfying Fabric\n$_page');
+
+      expect(find.widgetWithText(TextField, _page), findsOneWidget);
+      expect(repository.asked, [_page]);
+      expect(repository.imports, isEmpty, reason: 'the user confirms it');
+    });
+
+    testWidgets('a share with the Manyfold tab in front brings MakerWorld up', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        manyfold: Future.value(const ManyfoldStatus(configured: true)),
+      );
+      await tester.tap(byLogId('model_sources.tab_manyfold'));
+      await tester.pumpAndSettle();
+      expect(byLogId('makerworld.browse'), findsNothing);
+
+      await pick(tester, _page);
+
+      expect(find.text(pl.mwSelectedOnMakerworld), findsOneWidget);
+      expect(container.read(makerWorldPickedProvider), isNull);
     });
 
     // After a restart the tab takes the page before the Manyfold status is in,

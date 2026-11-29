@@ -16,6 +16,17 @@ String? makerWorldModelUrl(String address) {
   return ours && RegExp(r'/models/\d').hasMatch(uri.path) ? address : null;
 }
 
+final _link = RegExp(r'https://\S+', caseSensitive: false);
+final _afterLink = RegExp(r'[.,;:!?)\]}>"\x27]+$');
+
+/// The first MakerWorld model address in [text]. A page picked in the browser is
+/// a bare address; a share may put words around it.
+String? makerWorldModelUrlIn(String text) => _link
+    .allMatches(text)
+    .map((m) => makerWorldModelUrl(m[0]!.replaceFirst(_afterLink, '')))
+    .nonNulls
+    .firstOrNull;
+
 /// Brings up Model Sources, whose MakerWorld tab takes the picked page. The tab
 /// was opened from there, so it is normally still on screen; a tap that
 /// restarted the app has to open it.
@@ -27,7 +38,8 @@ void showModelSources(GoRouter router) {
 }
 
 /// MakerWorld in the browser's Custom Tab, with an import button under the page
-/// (`MakerWorldBrowser.kt`, which has the why). Phone only.
+/// (`MakerWorldBrowser.kt`, which has the why), and the text shared with the app
+/// from elsewhere, which arrives the same way. Phone only.
 class MakerWorldBrowser {
   const MakerWorldBrowser([
     this._query = const PlatformQuery(
@@ -71,8 +83,9 @@ class MakerWorldBrowser {
         fields: {'reason': reason, 'message': message},
       );
 
-  /// Hands [onPage] the address of every page the import button was tapped on,
-  /// one tapped before this call included: that tap may have started the app.
+  /// Hands [onPage] every page the import button was tapped on and every text
+  /// shared with the app, one from before this call included: either may have
+  /// started the app.
   void listen(void Function(String address) onPage) {
     Future<void> take() async {
       final address = await _query.ask<String>('take', fallback: '');
@@ -90,7 +103,7 @@ final makerWorldBrowserProvider = Provider<MakerWorldBrowser>(
   (_) => const MakerWorldBrowser(),
 );
 
-/// The page the import button was tapped on, until the MakerWorld tab takes it.
+/// The picked page or shared text, until the MakerWorld tab takes it.
 final makerWorldPickedProvider =
     NotifierProvider<MakerWorldPickedNotifier, String?>(
       MakerWorldPickedNotifier.new,

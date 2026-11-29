@@ -10,6 +10,7 @@ void main() {
   const doc = 'docs/play-compliance.md';
   const phoneManifest = 'android/app/src/main/AndroidManifest.xml';
   const wearManifest = 'android/app/src/wear/AndroidManifest.xml';
+  const mobileManifest = 'android/app/src/mobile/AndroidManifest.xml';
   const gradle = 'android/app/build.gradle.kts';
 
   String read(String path) => File(path).readAsStringSync();
@@ -70,7 +71,7 @@ void main() {
   });
 
   test('every component sets android:exported (Component_Export)', () {
-    for (final path in [phoneManifest, wearManifest]) {
+    for (final path in [phoneManifest, wearManifest, mobileManifest]) {
       final tags = RegExp(
         r'<(activity|service|receiver|provider)\b[^>]*>',
       ).allMatches(read(path)).map((m) => m.group(0)!);
