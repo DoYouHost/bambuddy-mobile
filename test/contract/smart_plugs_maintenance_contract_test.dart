@@ -45,8 +45,9 @@ void main() {
       final printers = await dio.get<List<dynamic>>('/api/v1/printers/');
       final printerId = (printers.data!.first as Map)['id'] as int;
       // A REST plug whose "device" is the server's own open route, so the
-      // command succeeds with no hardware behind it.
-      const device = 'http://127.0.0.1:8000/api/v1/updates/version';
+      // command succeeds with no hardware behind it. `localhost` by name: 1.2.5
+      // refuses the literal 127.0.0.1.
+      const device = 'http://localhost:8000/api/v1/updates/version';
       final created = await dio.post<Map<String, dynamic>>(
         '/api/v1/smart-plugs/',
         data: {
