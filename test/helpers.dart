@@ -87,15 +87,28 @@ final inertTotalPrintHoursOverride = printerTotalPrintHoursProvider
 /// gauges and sliders behave as before the probe lands.
 final inertChamberMaxOverride = chamberMaxTargetProvider.overrideWithValue(60);
 
-/// The compact AMS tiles off, with no SharedPreferences behind them: the printer
-/// card reads the setting while it renders.
-final inertCompactAmsOverride = compactAmsLayoutProvider.overrideWith(
-  _InertCompactAms.new,
-);
+/// The compact AMS tiles off and hand switches held in memory, with no
+/// SharedPreferences behind them: the printer card reads both while it renders.
+final inertCompactAmsOverrides = [
+  compactAmsLayoutProvider.overrideWith(_InertCompactAms.new),
+  printerCompactAmsProvider.overrideWith(_InertPrinterCompactAms.new),
+];
 
 class _InertCompactAms extends CompactAmsLayoutNotifier {
   @override
   bool build() => false;
+}
+
+class _InertPrinterCompactAms extends PrinterCompactAmsNotifier {
+  @override
+  PrinterCompactAms build() =>
+      PrinterCompactAms(byDefault: ref.watch(compactAmsLayoutProvider));
+
+  @override
+  void set(int printerId, bool compact) => state = PrinterCompactAms(
+    byDefault: state.byDefault,
+    toggled: {...state.toggled, printerId: compact},
+  );
 }
 
 /// No filament names from the server: the printer card's detailed rows ask for

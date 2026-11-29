@@ -43,6 +43,7 @@ class SettingsRepository {
   static const _mergeDismissedAtKey = 'archive_merge_dismissed_at';
   static const _printerCardsCollapsedKey = 'printer_cards_collapsed';
   static const _compactAmsLayoutKey = 'compact_ams_layout';
+  static const _compactAmsPrintersKey = 'compact_ams_printers';
   static const _wallKeepAwakeKey = 'wall_keep_screen_awake';
   static const _wallPanelExpandedKey = 'wall_panel_expanded';
   static const _wallLiveCameraKey = 'wall_live_camera';
@@ -328,6 +329,22 @@ class SettingsRepository {
 
   Future<void> saveCompactAmsLayout(bool compact) =>
       _prefs.setBool(_compactAmsLayoutKey, compact);
+
+  /// Printer id → compact, for the cards switched by hand. Kept across a
+  /// sign-out, like the wall's hidden printers.
+  Map<int, bool> loadCompactAmsPrinters() => _loadJson(
+    _compactAmsPrintersKey,
+    const {},
+    (json) => {for (final e in json.entries) int.parse(e.key): e.value as bool},
+  );
+
+  Future<void> saveCompactAmsPrinters(Map<int, bool> printers) => _saveJson(
+    _compactAmsPrintersKey,
+    {for (final e in printers.entries) '${e.key}': e.value},
+  );
+
+  Future<void> clearCompactAmsPrinters() =>
+      _prefs.remove(_compactAmsPrintersKey);
 
   /// Whether wall mode holds the screen on. Absent reads as on: an always-on
   /// view is what the mode is for.

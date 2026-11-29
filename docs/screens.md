@@ -153,9 +153,9 @@ A compact printer card does not ask the server for names at all.
 
 - **Switching**: the setting `compact_ams_layout` (Settings, Dashboard; off by
   default, which is what every earlier version drew) and a switch in the filament
-  block's title row. The switch is per printer and lasts the session
-  (`printerCompactAmsProvider`, the shape of `printerCardCollapseProvider`);
-  changing the setting resets every printer to it. It governs all AMS units and the
+  block's title row. The switch is per printer and is remembered across restarts
+  and sign-outs (`printerCompactAmsProvider`, key `compact_ams_printers`);
+  changing the setting forgets those choices and resets every printer to it. It governs all AMS units and the
   external spools of the printer together. Its glyph is the view a tap leads to.
   A rack printer keeps the list (its inputs are named by hotend) and a printer with
   no AMS, or with nothing to draw, has no switch.

@@ -69,17 +69,25 @@ class CompactAmsLayoutNotifier extends Notifier<bool> {
   bool build() => ref.watch(settingsRepositoryProvider).loadCompactAmsLayout();
 
   Future<void> set(bool compact) async {
-    await ref.read(settingsRepositoryProvider).saveCompactAmsLayout(compact);
-    if (!ref.mounted) return;
+    if (compact == state) return;
+    final settings = ref.read(settingsRepositoryProvider);
+    // SharedPreferences updates its cache before the write completes: `state`
+    // follows with no await between, so a card switched meanwhile cannot write
+    // the forgotten choices back.
+    final writes = [
+      settings.clearCompactAmsPrinters(),
+      settings.saveCompactAmsLayout(compact),
+    ];
     state = compact;
+    await Future.wait(writes);
   }
 }
 
 /// Which cards draw compact tiles right now: the setting, plus what the user
-/// switched by hand on a card since the app started. Held here for the same
-/// reason as [printerCardCollapseProvider] (a scrolled-out card is disposed),
-/// and rebuilt from the setting when it changes, so flipping it restyles every
-/// card.
+/// switched by hand on a card, which is remembered across restarts. Held here
+/// for the same reason as [printerCardCollapseProvider] (a scrolled-out card is
+/// disposed). Changing the setting forgets the hand switches, so flipping it
+/// restyles every card.
 final printerCompactAmsProvider =
     NotifierProvider<PrinterCompactAmsNotifier, PrinterCompactAms>(
       PrinterCompactAmsNotifier.new,
@@ -98,11 +106,16 @@ class PrinterCompactAms {
 
 class PrinterCompactAmsNotifier extends Notifier<PrinterCompactAms> {
   @override
-  PrinterCompactAms build() =>
-      PrinterCompactAms(byDefault: ref.watch(compactAmsLayoutProvider));
-
-  void set(int printerId, bool compact) => state = PrinterCompactAms(
-    byDefault: state.byDefault,
-    toggled: {...state.toggled, printerId: compact},
+  PrinterCompactAms build() => PrinterCompactAms(
+    byDefault: ref.watch(compactAmsLayoutProvider),
+    toggled: ref.watch(settingsRepositoryProvider).loadCompactAmsPrinters(),
   );
+
+  void set(int printerId, bool compact) {
+    state = PrinterCompactAms(
+      byDefault: state.byDefault,
+      toggled: {...state.toggled, printerId: compact},
+    );
+    ref.read(settingsRepositoryProvider).saveCompactAmsPrinters(state.toggled);
+  }
 }

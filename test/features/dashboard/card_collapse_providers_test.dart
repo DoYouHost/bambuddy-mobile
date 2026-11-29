@@ -109,13 +109,65 @@ void main() {
       );
     });
 
-    test('a hand switch is not written down', () async {
+    test('hand switches come back after a restart', () async {
       final container = await _container();
+      container.read(printerCompactAmsProvider.notifier).set(1, true);
+      container.read(printerCompactAmsProvider.notifier).set(2, false);
 
+      container.invalidate(printerCompactAmsProvider);
+
+      final compact = container.read(printerCompactAmsProvider);
+      expect(compact.toggled, {1: true, 2: false});
+    });
+
+    test('changing the setting forgets the stored hand switches', () async {
+      final container = await _container();
+      container.read(printerCompactAmsProvider.notifier).set(1, false);
+
+      await container.read(compactAmsLayoutProvider.notifier).set(true);
+
+      expect(
+        container.read(settingsRepositoryProvider).loadCompactAmsPrinters(),
+        isEmpty,
+      );
+    });
+
+    test('a card switched while the setting saves keeps only itself', () async {
+      final container = await _container();
       container.read(printerCompactAmsProvider.notifier).set(1, true);
 
-      expect(container.read(sharedPreferencesProvider).getKeys(), isEmpty);
+      final pending = container
+          .read(compactAmsLayoutProvider.notifier)
+          .set(true);
+      container.read(printerCompactAmsProvider.notifier).set(2, false);
+      await pending;
+
+      expect(container.read(printerCompactAmsProvider).toggled, {2: false});
+      expect(
+        container.read(settingsRepositoryProvider).loadCompactAmsPrinters(),
+        {2: false},
+      );
     });
+
+    test('setting the current value keeps the hand switches', () async {
+      final container = await _container();
+      container.read(printerCompactAmsProvider.notifier).set(1, true);
+
+      await container.read(compactAmsLayoutProvider.notifier).set(false);
+
+      expect(
+        container.read(settingsRepositoryProvider).loadCompactAmsPrinters(),
+        {1: true},
+      );
+    });
+
+    for (final broken in ['not json', '[1]', '{"x":true}', '{"1":"yes"}']) {
+      test('a broken stored value reads as no hand switch: $broken', () async {
+        final container = await _container({'compact_ams_printers': broken});
+
+        expect(container.read(printerCompactAmsProvider).toggled, isEmpty);
+      });
+    }
 
     test('a switch that outlives its container does not throw', () async {
       final container = await _container();
