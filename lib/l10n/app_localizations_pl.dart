@@ -5080,10 +5080,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get mfErrFailed => 'Manyfold odpowiedział błędem.';
 
   @override
-  String get mwIntro =>
-      'Wklej link do modelu z MakerWorld, aby zaimportować go i drukować bezpośrednio z Bambuddy.';
-
-  @override
   String get mwUrlHint =>
       'https://makerworld.com/pl/models/… lub dowolny link MakerWorld';
 
@@ -11179,4 +11175,19 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get appUpdateRestart => 'Restartuj';
+
+  @override
+  String get mwBrowse => 'Przeglądaj MakerWorld';
+
+  @override
+  String get mwOrPaste => 'Lub wklej link do modelu';
+
+  @override
+  String get mwImportToBambuddy => 'Importuj do Bambuddy';
+
+  @override
+  String get mwSelectedOnMakerworld => 'Wybrany na MakerWorld';
+
+  @override
+  String get mwNotAModel => 'Najpierw otwórz stronę modelu';
 }

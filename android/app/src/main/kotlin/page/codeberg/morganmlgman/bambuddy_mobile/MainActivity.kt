@@ -51,7 +51,14 @@ class MainActivity : FlutterActivity() {
     // Does nothing in the phone flavor — see BrandedLaunch.kt in each flavor source set.
     override fun onCreate(savedInstanceState: Bundle?) {
         installBrandedLaunch()
+        // A recreated activity was handed this intent already.
+        makerWorldCapture(this, intent, deliver = savedInstanceState == null)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        makerWorldCapture(this, intent, deliver = true)
+        super.onNewIntent(intent)
     }
 
     // Null in the phone flavor, which keeps an engine per activity — see WearOngoing.kt in each
@@ -68,6 +75,7 @@ class MainActivity : FlutterActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler(null)
         }
         PrintAlarm.release(flutterEngine.dartExecutor.binaryMessenger)
+        releaseMakerWorld()
         flutterEngine.releaseNfc()
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -90,6 +98,7 @@ class MainActivity : FlutterActivity() {
         flutterEngine.serveWearPhoneApp(this)
         flutterEngine.serveWatchFaceColours(this)
         flutterEngine.serveNfc(this)
+        flutterEngine.serveMakerWorld(this)
         // The settings screen asks about the full-screen permission and rings a test alarm.
         PrintAlarm.serve(flutterEngine.dartExecutor.binaryMessenger, this, this)
         flutterEngine.serve(

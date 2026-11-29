@@ -3492,7 +3492,6 @@
   "@mfErrFailed": {
     "description": "Manyfold tab: error text for server code manyfold_failed"
   },
-  "mwIntro": "Paste a MakerWorld model URL to import and print it directly from Bambuddy.",
   "mwUrlHint": "https://makerworld.com/en/models/… or any MakerWorld link",
   "mwResolve": "Resolve",
   "mwEnterUrl": "Enter a MakerWorld URL",
@@ -8146,5 +8145,25 @@
   "appUpdateDownloading": "Downloading…",
   "appUpdateButton": "Update",
   "appUpdateReady": "Update downloaded",
-  "appUpdateRestart": "Restart"
+  "appUpdateRestart": "Restart",
+  "mwBrowse": "Browse MakerWorld",
+  "@mwBrowse": {
+    "description": "Button opening makerworld.com in a browser tab inside the app"
+  },
+  "mwOrPaste": "Or paste a model link",
+  "@mwOrPaste": {
+    "description": "Line above the model link field, under the Browse MakerWorld button"
+  },
+  "mwImportToBambuddy": "Import to Bambuddy",
+  "@mwImportToBambuddy": {
+    "description": "Button under the MakerWorld page in the browser tab; returns to the app with the model on screen"
+  },
+  "mwSelectedOnMakerworld": "Selected on MakerWorld",
+  "@mwSelectedOnMakerworld": {
+    "description": "Label above the print profile that the model link points at"
+  },
+  "mwNotAModel": "Open a model page first",
+  "@mwNotAModel": {
+    "description": "Shown when Import to Bambuddy was tapped on a MakerWorld page that is not a model"
+  }
 }

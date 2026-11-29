@@ -519,3 +519,33 @@ that adds to it.
   and catches only `Exception`, so excluding the library is not an option. Nothing
   calls it there. Its activity is stripped in the wear manifest. It adds no
   permission; the release APK grew by 33 KB when it came in.
+
+## MakerWorld in a Custom Tab
+
+"Browse MakerWorld" opens makerworld.com in the browser's Custom Tab with an
+"Import to Bambuddy" bar under the page (`MakerWorldBrowser.kt`, mobile only).
+A Custom Tab and not a WebView: it is what Android recommends for another
+domain, it shares the browser's cookies, and no third-party page runs inside the
+app. A WebView also stuck on Cloudflare's check in one of four runs.
+
+The tap comes back through a mutable `PendingIntent.getActivity`: the browser puts
+the tab's current address in the intent's data, and `CLEAR_TOP | SINGLE_TOP`
+closes the tab. Measured on Chrome 124, API 35: the address follows in-page
+navigation and profile switches, `#profileId-` included, and a tap after the app's
+process was killed behind the tab still arrives. At 200 % text the English label
+grows, stays on one line and is not clipped. Not measured: longer translations
+there, other browsers (one without a secondary toolbar shows no button; pasting
+the link still works).
+
+- **Take the data off before Flutter sees the intent** (`makerWorldCapture`, called
+  before `super`), or its deep linking routes to the address.
+- **`MainActivity` is exported**, so the action alone proves nothing: the intent
+  must carry the token only our `PendingIntent` holds. It is stored, as the process
+  may die while the tab is open. The address is still checked in Dart
+  (`makerWorldModelUrl`).
+- **The tap may restart the app**, so native keeps the address until Dart takes it.
+- **The browser is named** (`setPackage`, with the `<queries>` entry), or an app
+  that claims makerworld.com links opens instead of the tab.
+- The button is on every page: the browser does not report where the tab is, so a
+  tap off a model page is answered in the app.
+

@@ -242,5 +242,10 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Which browser can show a Custom Tab, so that MakerWorld is opened in one
+             by name (MakerWorldBrowser.kt). -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService"/>
+        </intent>
     </queries>
 </manifest>

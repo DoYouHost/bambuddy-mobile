@@ -301,7 +301,8 @@ The catalog is `/library/tags` (CRUD), assignment is `bulk-assign`, and the filt
 
 The tab lives in **Model Sources**, beside Manyfold; the drawer entry is
 `drawer.makerworld` and the old `/makerworld` route redirects to `/model-sources`.
-Flow: paste a URL, resolve it, pick a plate, import to the library.
+Flow: browse MakerWorld (below) or paste a URL, resolve it, pick a plate, import to
+the library.
 
 - **"Signing in to MakerWorld" is signing in to the Bambu cloud.** The gate is
   `GET /makerworld/status` -> `{has_cloud_token, can_download}`. Without
@@ -318,6 +319,12 @@ Flow: paste a URL, resolve it, pick a plate, import to the library.
 - `POST /makerworld/resolve {url}` works **without** a token; only
   `POST /makerworld/import` needs one, and it is idempotent (`was_existing=true`,
   no second download).
+- **`#profileId-N` is not a `profileId`.** `resolve` echoes it as `profile_id`, and
+  it is an instance's `id` (`instances[].id`); the instance's own `profileId` is
+  another number, and that one is what `import` takes. The tab puts the instance the
+  address names first and folds the others; the web only builds a link with it
+  (`MakerworldPage.tsx`), a deviation the maintainer chose. It never imports by
+  itself: makerworld.com adds the fragment on opening a model, before anyone picks.
 - `design` and `instances` are MakerWorld's own opaque maps: parse them defensively.
   The keys are camelCase (`profileId`, `cover`).
 - `GET /makerworld/thumbnail?url=<enc>` is **public on purpose** (an `<img>` cannot

@@ -1,0 +1,127 @@
+package page.codeberg.morganmlgman.bambuddy_mobile
+
+import android.app.Activity
+import android.app.PendingIntent
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.net.Uri
+import android.os.Build
+import android.widget.RemoteViews
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.util.UUID
+
+/**
+ * MakerWorld in a Custom Tab with an import button under the page. The browser hands the
+ * tab's current address back on a tap, through a [PendingIntent] that brings this app
+ * forward and so closes the tab. The Dart half is
+ * `lib/features/makerworld/makerworld_browser.dart`.
+ */
+private object MakerWorldBrowser {
+    private const val CHANNEL = "page.codeberg.morganmlgman.bambuddy/makerworld_browser"
+    private const val ACTION_PICK = "page.codeberg.morganmlgman.bambuddy_mobile.MAKERWORLD_PICK"
+    private const val EXTRA_TOKEN = "makerworld_token"
+    private const val PREFS = "makerworld_browser"
+    private const val HOME = "https://makerworld.com/"
+
+    private var channel: MethodChannel? = null
+
+    /** Kept until Dart asks: the tap may be what restarts the app, before Dart listens. */
+    private var picked: String? = null
+
+    fun serve(engine: FlutterEngine, activity: Activity) {
+        channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).also {
+            it.setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "open" -> result.success(
+                        open(
+                            activity,
+                            call.argument<String>("button")!!,
+                            call.argument<Number>("accent")!!.toInt(),
+                            call.argument<Number>("onAccent")!!.toInt(),
+                            call.argument<Number>("bar")!!.toInt(),
+                        )
+                    )
+                    "take" -> {
+                        result.success(picked)
+                        picked = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+    }
+
+    fun release() {
+        channel?.setMethodCallHandler(null)
+        channel = null
+    }
+
+    fun capture(context: Context, intent: Intent, deliver: Boolean) {
+        if (intent.action != ACTION_PICK) return
+        val url = intent.dataString
+        // Before Flutter sees the intent: its deep linking would route to the address.
+        intent.data = null
+        // The activity is exported, so anyone can send this action. Only our own
+        // PendingIntent carries the token, and its holder cannot read it.
+        if (intent.getStringExtra(EXTRA_TOKEN) != token(context)) return
+        val replayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!deliver || replayed || url == null) return
+        picked = url
+        channel?.invokeMethod("picked", null)
+    }
+
+    /** Stored, not held in memory: the process may die while the tab is open. */
+    private fun token(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getString(EXTRA_TOKEN, null)
+            ?: UUID.randomUUID().toString().also { prefs.edit().putString(EXTRA_TOKEN, it).apply() }
+    }
+
+    private fun open(activity: Activity, button: String, accent: Int, onAccent: Int, bar: Int): Boolean {
+        val back = Intent(activity, activity.javaClass)
+            .setAction(ACTION_PICK)
+            .putExtra(EXTRA_TOKEN, token(activity))
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        // Mutable, because the browser fills the address in; explicit, so only we receive it.
+        // Below Android 12 a PendingIntent is mutable without saying so.
+        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val pending = PendingIntent.getActivity(activity, 0, back, PendingIntent.FLAG_UPDATE_CURRENT or mutable)
+
+        val views = RemoteViews(activity.packageName, R.layout.makerworld_bar)
+        views.setTextViewText(R.id.makerworld_import, button)
+        views.setInt(R.id.makerworld_bar, "setBackgroundColor", bar)
+        // A RemoteViews cannot tint a background before Android 12: the button then
+        // keeps the brand colours of its drawable, text included.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            views.setColorStateList(R.id.makerworld_import, "setBackgroundTintList", ColorStateList.valueOf(accent))
+            views.setTextColor(R.id.makerworld_import, onAccent)
+        }
+
+        val tab = CustomTabsIntent.Builder()
+            .setDefaultColorSchemeParams(CustomTabColorSchemeParams.Builder().setToolbarColor(bar).build())
+            .setSecondaryToolbarViews(views, intArrayOf(R.id.makerworld_import), pending)
+            .build()
+        // A browser by name: an app that claims makerworld.com links would otherwise open
+        // instead, without the button. None found leaves the choice to Android.
+        CustomTabsClient.getPackageName(activity, null)?.let { tab.intent.setPackage(it) }
+        return try {
+            tab.launchUrl(activity, Uri.parse(HOME))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
+}
+
+fun FlutterEngine.serveMakerWorld(activity: Activity) = MakerWorldBrowser.serve(this, activity)
+
+fun releaseMakerWorld() = MakerWorldBrowser.release()
+
+fun makerWorldCapture(context: Context, intent: Intent, deliver: Boolean) =
+    MakerWorldBrowser.capture(context, intent, deliver)

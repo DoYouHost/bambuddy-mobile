@@ -11,12 +11,13 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../files/library_thumbnail.dart';
+import 'makerworld_browser.dart';
 import 'makerworld_providers.dart';
 import 'makerworld_thumbnail.dart';
 import '../common/web_link.dart';
 
-/// MakerWorld tab of Model Sources: paste model URL → resolve → pick plate →
-/// import (download) to library. Download requires Bambu Cloud login; if
+/// MakerWorld tab of Model Sources: browse MakerWorld in a browser tab, or paste
+/// a model URL → resolve → pick plate → import (download) to library. Download requires Bambu Cloud login; if
 /// missing, import action goes to settings login screen (`/settings/cloud`) —
 /// login NOT built into this tab.
 class MakerWorldTab extends ConsumerStatefulWidget {
@@ -64,6 +65,43 @@ class _MakerWorldTabState extends ConsumerState<MakerWorldTab> {
     }
     _imported.clear();
     await ref.read(makerworldResolveProvider.notifier).resolve(url);
+  }
+
+  /// Set while the browser is being opened, so a second tap opens no second tab.
+  bool _opening = false;
+
+  Future<void> _browse() async {
+    if (_opening) return;
+    _opening = true;
+    final t = DashTokens.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final failed = _l10n.linkOpenFailed;
+    try {
+      final opened = await ref
+          .read(makerWorldBrowserProvider)
+          .open(
+            button: _l10n.mwImportToBambuddy,
+            accent: t.accentGreen,
+            onAccent: t.onAccent,
+            bar: t.brand.surfacesOf(t.brightness).edge,
+          );
+      if (!opened) messenger.snack(failed);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  void _takePicked() {
+    if (!mounted) return;
+    final address = ref.read(makerWorldPickedProvider.notifier).take();
+    if (address == null) return;
+    final url = makerWorldModelUrl(address);
+    if (url == null) {
+      _snack(_l10n.mwNotAModel);
+      return;
+    }
+    _urlController.text = url;
+    _resolve();
   }
 
   Future<void> _import(
@@ -117,12 +155,27 @@ class _MakerWorldTabState extends ConsumerState<MakerWorldTab> {
     final resolveAsync = ref.watch(makerworldResolveProvider);
     final status = ref.watch(makerworldStatusProvider).value;
     final canDownload = status?.canDownload ?? false;
+    // Watched, so a page picked while this tab was not built is taken as well.
+    // After the frame: taking it writes to the provider.
+    if (ref.watch(makerWorldPickedProvider) != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _takePicked());
+    }
 
     return ListView(
       padding: screenListPadding(context),
       children: [
-        Text(l10n.mwIntro, style: t.bodySoft),
+        logTag(
+          'makerworld.browse',
+          FilledButton.icon(
+            style: dashPrimaryButtonStyle(t),
+            onPressed: _browse,
+            icon: const Icon(Icons.travel_explore_rounded),
+            label: Text(l10n.mwBrowse),
+          ),
+        ),
         const SizedBox(height: DashSpace.lg),
+        Text(l10n.mwOrPaste, style: t.bodySoft),
+        const SizedBox(height: DashSpace.sm),
         _UrlBar(
           controller: _urlController,
           loading: resolveAsync.isLoading,
@@ -204,11 +257,15 @@ class _UrlBar extends StatelessWidget {
           const SizedBox(width: DashSpace.md),
           logTag(
             'makerworld.resolve',
-            FilledButton.icon(
-              style: dashPrimaryButtonStyle(t),
+            // Outlined: browsing is the screen's main action.
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: t.textPrimary,
+                side: BorderSide(color: t.cardBorder),
+              ),
               onPressed: loading ? null : onResolve,
               icon: loading
-                  ? DashSpinner(color: DashTokens.of(context).onAccent)
+                  ? DashSpinner(color: t.textPrimary)
                   : const Icon(Icons.arrow_forward),
               label: Text(l10n.mwResolve),
             ),
@@ -281,8 +338,11 @@ class _ResolvedModelState extends State<_ResolvedModel> {
   @override
   void didUpdateWidget(_ResolvedModel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // New model (different URL/id) — collapse again.
-    if (oldWidget.model.modelId != widget.model.modelId) _expanded = false;
+    // New model or another profile of it — collapse again.
+    if (oldWidget.model.modelId != widget.model.modelId ||
+        oldWidget.model.profileId != widget.model.profileId) {
+      _expanded = false;
+    }
   }
 
   @override
@@ -291,10 +351,23 @@ class _ResolvedModelState extends State<_ResolvedModel> {
     final t = DashTokens.of(context);
     final model = widget.model;
     final total = model.instances.length;
-    final overflowing = total > _collapsedCount;
+    // The profile the link names (`#profileId-`), which on MakerWorld is the one
+    // on screen. Never imported by itself: the page adds it before anyone picks.
+    final selected = model.profileId == null
+        ? null
+        : model.instances
+              .where((p) => p.instanceId == model.profileId)
+              .firstOrNull;
+    final others = [
+      for (final plate in model.instances)
+        if (!identical(plate, selected)) plate,
+    ];
+    // With a selected profile the others wait for the toggle, all of them.
+    final shown = selected == null ? _collapsedCount : 0;
+    final overflowing = others.length > shown;
     final visible = (_expanded || !overflowing)
-        ? model.instances
-        : model.instances.take(_collapsedCount).toList();
+        ? others
+        : others.take(shown).toList();
     return Container(
       padding: const EdgeInsets.all(DashSpace.lg),
       decoration: t.cardBox,
@@ -339,6 +412,17 @@ class _ResolvedModelState extends State<_ResolvedModel> {
               child: Text(l10n.mwNoPlates, style: t.bodyPlain),
             )
           else ...[
+            if (selected != null)
+              _SelectedPlate(
+                plate: selected,
+                importing: widget.importing.contains(
+                  widget.keyOf(selected.profileId),
+                ),
+                imported: widget.imported.contains(
+                  widget.keyOf(selected.profileId),
+                ),
+                onImport: () => widget.onImport(selected),
+              ),
             ...visible.map((plate) {
               final key = widget.keyOf(plate.profileId);
               return _PlateRow(
@@ -387,7 +471,6 @@ class _PlateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
@@ -410,45 +493,126 @@ class _PlateRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: DashSpace.sm),
-          if (imported)
-            // A state, not an action, so the button is permanently disabled —
-            // and the ink has to be handed over as the *disabled* colour. A
-            // plain `foregroundColor` resolves to null in that state and the
-            // label falls through to Material's grey, which is what this row
-            // actually showed.
-            TextButton.icon(
-              onPressed: null,
-              style: TextButton.styleFrom(
-                disabledForegroundColor: t.accentGreenInk.withValues(
-                  alpha: DashAlpha.strong,
-                ),
-              ),
-              icon: const Icon(Icons.check_circle, size: DashIcon.md),
-              label: Text(l10n.mwInLibrary),
-            ).tagged('makerworld.plate')
-          else
-            logTag(
-              'makerworld.import_plate',
-              FilledButton.icon(
-                style: dashPrimaryButtonStyle(t).copyWith(
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(
-                      horizontal: DashSpace.lg,
-                      vertical: DashSpace.sm,
-                    ),
-                  ),
-                ),
-                onPressed: importing ? null : onImport,
-                icon: importing
-                    ? DashSpinner(
-                        size: DashSize.d16,
-                        color: DashTokens.of(context).onAccent,
-                      )
-                    : const Icon(Icons.download, size: DashIcon.md),
-                label: Text(l10n.mwImport),
-              ),
-            ),
+          _PlateAction(
+            importing: importing,
+            imported: imported,
+            onImport: onImport,
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// The profile picked on MakerWorld: its whole name, as profiles of one model
+/// often differ only at the end of it.
+class _SelectedPlate extends StatelessWidget {
+  const _SelectedPlate({
+    required this.plate,
+    required this.importing,
+    required this.imported,
+    required this.onImport,
+  });
+
+  final MakerWorldInstance plate;
+  final bool importing;
+  final bool imported;
+  final VoidCallback onImport;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = DashTokens.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: DashSpace.sm),
+      padding: const EdgeInsets.all(DashSpace.md),
+      decoration: t.tintBox(t.accentGreen),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.mwSelectedOnMakerworld,
+            style: t.bodyBold.copyWith(color: t.accentGreenInk),
+          ),
+          const SizedBox(height: DashSpace.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(DashRadius.md),
+                child: MakerWorldThumbnail(
+                  coverUrl: plate.coverUrl,
+                  size: DashSize.d48,
+                ),
+              ),
+              const SizedBox(width: DashSpace.md),
+              Expanded(child: Text(plate.name, style: t.body)),
+            ],
+          ),
+          const SizedBox(height: DashSpace.md),
+          _PlateAction(
+            importing: importing,
+            imported: imported,
+            onImport: onImport,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A profile's Import button, or the badge it turns into once imported.
+class _PlateAction extends StatelessWidget {
+  const _PlateAction({
+    required this.importing,
+    required this.imported,
+    required this.onImport,
+  });
+
+  final bool importing;
+  final bool imported;
+  final VoidCallback onImport;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = DashTokens.of(context);
+    if (imported) {
+      // A state, not an action, so the button is permanently disabled —
+      // and the ink has to be handed over as the *disabled* colour. A
+      // plain `foregroundColor` resolves to null in that state and the
+      // label falls through to Material's grey, which is what this row
+      // actually showed.
+      return TextButton.icon(
+        onPressed: null,
+        style: TextButton.styleFrom(
+          disabledForegroundColor: t.accentGreenInk.withValues(
+            alpha: DashAlpha.strong,
+          ),
+        ),
+        icon: const Icon(Icons.check_circle, size: DashIcon.md),
+        label: Text(l10n.mwInLibrary),
+      ).tagged('makerworld.plate');
+    }
+    return logTag(
+      'makerworld.import_plate',
+      FilledButton.icon(
+        style: dashPrimaryButtonStyle(t).copyWith(
+          padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(
+              horizontal: DashSpace.lg,
+              vertical: DashSpace.sm,
+            ),
+          ),
+        ),
+        onPressed: importing ? null : onImport,
+        icon: importing
+            ? DashSpinner(
+                size: DashSize.d16,
+                color: DashTokens.of(context).onAccent,
+              )
+            : const Icon(Icons.download, size: DashIcon.md),
+        label: Text(l10n.mwImport),
       ),
     );
   }

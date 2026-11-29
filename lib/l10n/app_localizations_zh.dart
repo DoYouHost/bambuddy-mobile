@@ -4791,9 +4791,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mfErrFailed => 'Manyfold 返回了错误。';
 
   @override
-  String get mwIntro => '粘贴 MakerWorld 模型链接，即可直接从 Bambuddy 导入并打印。';
-
-  @override
   String get mwUrlHint =>
       'https://makerworld.com/en/models/… 或任意 MakerWorld 链接';
 
@@ -10522,4 +10519,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get appUpdateRestart => '重启';
+
+  @override
+  String get mwBrowse => '浏览 MakerWorld';
+
+  @override
+  String get mwOrPaste => '或粘贴模型链接';
+
+  @override
+  String get mwImportToBambuddy => '导入到 Bambuddy';
+
+  @override
+  String get mwSelectedOnMakerworld => '在 MakerWorld 上选择';
+
+  @override
+  String get mwNotAModel => '请先打开模型页面';
 }

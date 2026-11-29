@@ -1341,7 +1341,6 @@
   "mfErrBadUrl": "请填写以 http:// 或 https:// 开头的 Manyfold 地址。",
   "mfErrSecretRequired": "请输入客户端密钥。",
   "mfErrFailed": "Manyfold 返回了错误。",
-  "mwIntro": "粘贴 MakerWorld 模型链接，即可直接从 Bambuddy 导入并打印。",
   "mwUrlHint": "https://makerworld.com/en/models/… 或任意 MakerWorld 链接",
   "mwResolve": "解析",
   "mwEnterUrl": "请输入 MakerWorld 链接",
@@ -3063,5 +3062,10 @@
   "appUpdateDownloading": "正在下载…",
   "appUpdateButton": "更新",
   "appUpdateReady": "更新已下载",
-  "appUpdateRestart": "重启"
+  "appUpdateRestart": "重启",
+  "mwBrowse": "浏览 MakerWorld",
+  "mwOrPaste": "或粘贴模型链接",
+  "mwImportToBambuddy": "导入到 Bambuddy",
+  "mwSelectedOnMakerworld": "在 MakerWorld 上选择",
+  "mwNotAModel": "请先打开模型页面"
 }

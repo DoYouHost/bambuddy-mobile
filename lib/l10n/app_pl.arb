@@ -2048,7 +2048,6 @@
   "mfErrBadUrl": "Wpisz adres URL Manyfold zaczynający się od http:// lub https://.",
   "mfErrSecretRequired": "Wpisz sekret klienta.",
   "mfErrFailed": "Manyfold odpowiedział błędem.",
-  "mwIntro": "Wklej link do modelu z MakerWorld, aby zaimportować go i drukować bezpośrednio z Bambuddy.",
   "mwUrlHint": "https://makerworld.com/pl/models/… lub dowolny link MakerWorld",
   "mwResolve": "Rozwiąż",
   "mwEnterUrl": "Wpisz link do MakerWorld",
@@ -4392,5 +4391,10 @@
   "appUpdateDownloading": "Pobieranie…",
   "appUpdateButton": "Aktualizuj",
   "appUpdateReady": "Aktualizacja pobrana",
-  "appUpdateRestart": "Restartuj"
+  "appUpdateRestart": "Restartuj",
+  "mwBrowse": "Przeglądaj MakerWorld",
+  "mwOrPaste": "Lub wklej link do modelu",
+  "mwImportToBambuddy": "Importuj do Bambuddy",
+  "mwSelectedOnMakerworld": "Wybrany na MakerWorld",
+  "mwNotAModel": "Najpierw otwórz stronę modelu"
 }

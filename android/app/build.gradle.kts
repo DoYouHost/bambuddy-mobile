@@ -210,6 +210,9 @@ dependencies {
     // launch theme, and — as with wear-input above — both flavors compile
     // `src/main`, so the call sits in each flavor's own BrandedLaunch.kt.
     "wearImplementation"("androidx.core:core-splashscreen:1.2.0")
+    // MakerWorld in a Custom Tab (MakerWorldBrowser.kt in the mobile source set). Already
+    // in the APK through url_launcher; keep the version equal to its.
+    "mobileImplementation"("androidx.browser:browser:1.9.0")
     // Play's WO-V4: the watch face icon and Recents entry for a print followed from the
     // watch (WearOngoing.kt in the wear source set).
     "wearImplementation"("androidx.wear:wear-ongoing:1.1.0")

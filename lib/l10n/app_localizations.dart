@@ -8159,12 +8159,6 @@ abstract class AppLocalizations {
   /// **'Manyfold answered with an error.'**
   String get mfErrFailed;
 
-  /// No description provided for @mwIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste a MakerWorld model URL to import and print it directly from Bambuddy.'**
-  String get mwIntro;
-
   /// No description provided for @mwUrlHint.
   ///
   /// In en, this message translates to:
@@ -18202,6 +18196,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restart'**
   String get appUpdateRestart;
+
+  /// Button opening makerworld.com in a browser tab inside the app
+  ///
+  /// In en, this message translates to:
+  /// **'Browse MakerWorld'**
+  String get mwBrowse;
+
+  /// Line above the model link field, under the Browse MakerWorld button
+  ///
+  /// In en, this message translates to:
+  /// **'Or paste a model link'**
+  String get mwOrPaste;
+
+  /// Button under the MakerWorld page in the browser tab; returns to the app with the model on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Import to Bambuddy'**
+  String get mwImportToBambuddy;
+
+  /// Label above the print profile that the model link points at
+  ///
+  /// In en, this message translates to:
+  /// **'Selected on MakerWorld'**
+  String get mwSelectedOnMakerworld;
+
+  /// Shown when Import to Bambuddy was tapped on a MakerWorld page that is not a model
+  ///
+  /// In en, this message translates to:
+  /// **'Open a model page first'**
+  String get mwNotAModel;
 }
 
 class _AppLocalizationsDelegate

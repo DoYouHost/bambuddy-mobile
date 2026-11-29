@@ -4974,10 +4974,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mfErrFailed => 'Manyfold answered with an error.';
 
   @override
-  String get mwIntro =>
-      'Paste a MakerWorld model URL to import and print it directly from Bambuddy.';
-
-  @override
   String get mwUrlHint =>
       'https://makerworld.com/en/models/… or any MakerWorld link';
 
@@ -10976,4 +10972,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appUpdateRestart => 'Restart';
+
+  @override
+  String get mwBrowse => 'Browse MakerWorld';
+
+  @override
+  String get mwOrPaste => 'Or paste a model link';
+
+  @override
+  String get mwImportToBambuddy => 'Import to Bambuddy';
+
+  @override
+  String get mwSelectedOnMakerworld => 'Selected on MakerWorld';
+
+  @override
+  String get mwNotAModel => 'Open a model page first';
 }
