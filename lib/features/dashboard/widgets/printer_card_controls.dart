@@ -263,7 +263,15 @@ class _SmartPlugButton extends ConsumerWidget {
     WidgetRef ref,
     SmartPlug plug,
     bool want,
-  ) => confirmAndSwitchPlug(context, ref, plug, want, confirmId: 'smart_plug');
+  ) => confirmAndSwitchPlug(
+    context,
+    ref,
+    plug,
+    want,
+    confirmId: 'smart_plug',
+    // The element's widget, not this one: it carries the newest `printing`.
+    printingNow: () => (context.widget as _SmartPlugButton).printing,
+  );
 }
 
 /// Compact square icon button used in the card header (camera, files, plug).

@@ -5115,6 +5115,41 @@ void main() {
       },
     );
 
+    testWidgets(
+      'a print that starts while the question is up keeps the power',
+      (tester) async {
+        final stub = _StubSmartPlugsNotifier(
+          SmartPlugsState(
+            plugs: const [
+              SmartPlug(id: 10, name: 'Szafa', printerId: 1, enabled: true),
+            ],
+            statuses: {10: SmartPlugStatus(state: 'ON', reachable: true)},
+          ),
+        );
+        PrinterWithStatus item(String state) => PrinterWithStatus(
+          printer: const Printer(id: 1, name: 'X1C'),
+          status: PrinterStatus(
+            id: 1,
+            connected: true,
+            state: state,
+            progress: 10,
+            remainingTime: 30,
+          ),
+        );
+        await tester.pumpWidget(_cardWithPlugs(item('IDLE'), stub));
+        await tester.tap(find.byIcon(Icons.power));
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(_cardWithPlugs(item('RUNNING'), stub));
+        await tester.pump();
+        await tester.tap(find.text(pl.smartPlugTurnOff));
+        await tester.pumpAndSettle();
+
+        expect(stub.calls, isEmpty);
+        expect(find.text(pl.smartPlugCantPowerOff), findsOneWidget);
+      },
+    );
+
     testWidgets('offline plug (disconnected printer) remains controllable', (
       tester,
     ) async {
