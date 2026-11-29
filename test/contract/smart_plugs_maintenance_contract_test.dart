@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 void main() {
   group('smart plugs and maintenance contract', skip: contractSkipReason, () {
@@ -13,6 +14,7 @@ void main() {
     late SmartPlugsRepository plugsRepo;
     late MaintenanceRepository maintRepo;
     final createdTypeIds = <int>[];
+    int? createdPlugId;
 
     setUpAll(() async {
       dio = await authenticatedDio();
@@ -21,6 +23,9 @@ void main() {
     });
 
     tearDownAll(() async {
+      if (createdPlugId != null) {
+        await dio.delete<void>('/api/v1/smart-plugs/$createdPlugId');
+      }
       for (final id in createdTypeIds) {
         try {
           await maintRepo.deleteType(id);
@@ -34,6 +39,42 @@ void main() {
       for (final p in plugs) {
         expect(p.id, greaterThan(0));
       }
+    });
+
+    test('the watch\'s switch is accepted and stored', () async {
+      final printers = await dio.get<List<dynamic>>('/api/v1/printers/');
+      final printerId = (printers.data!.first as Map)['id'] as int;
+      // A REST plug whose "device" is the server's own open route, so the
+      // command succeeds with no hardware behind it.
+      const device = 'http://127.0.0.1:8000/api/v1/updates/version';
+      final created = await dio.post<Map<String, dynamic>>(
+        '/api/v1/smart-plugs/',
+        data: {
+          'name': 'Contract-Plug',
+          'plug_type': 'rest',
+          'printer_id': printerId,
+          'rest_on_url': device,
+          'rest_off_url': device,
+          'rest_method': 'GET',
+        },
+      );
+      final plugId = createdPlugId = created.data!['id'] as int;
+      expect(
+        (await plugsRepo.fetchForPrinter(printerId))?.plug.printerId,
+        printerId,
+      );
+
+      final answers = await replayWrites(
+        dio,
+        recordedWrites('wear_plug_off'),
+        item: plugId,
+      );
+
+      expect(answers.single.statusCode, 200, reason: '${answers.single.data}');
+      final stored = await dio.get<Map<String, dynamic>>(
+        '/api/v1/smart-plugs/$plugId',
+      );
+      expect(SmartPlug.fromJson(stored.data!).lastIsOn, isFalse);
     });
 
     test(

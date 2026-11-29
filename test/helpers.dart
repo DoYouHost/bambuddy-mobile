@@ -44,6 +44,7 @@ import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dar
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/wear/wear_shape.dart';
+import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -559,7 +560,10 @@ class FakeWearTransport implements WearTransport {
   /// it.
   List<String> get commands => [
     for (final call in calls)
-      if (call != 'getFleet' && call != 'getServerVersion') call,
+      if (call != 'getFleet' &&
+          call != 'getServerVersion' &&
+          !call.startsWith('getPlug:'))
+        call,
   ];
 
   Future<T> _log<T>(String call, T value) {
@@ -607,6 +611,24 @@ class FakeWearTransport implements WearTransport {
     'executeHmsAction:$printerId:$printError:$action:${jobId ?? ''}',
     null,
   );
+
+  /// What every `getPlug` answers; null is a printer without a plug.
+  SmartPlugReading? plug;
+
+  /// Thrown by `setPlug` only, with the reads still answering.
+  Exception? plugError;
+
+  @override
+  Future<SmartPlugReading?> getPlug(int printerId) =>
+      _log('getPlug:$printerId', plug);
+
+  @override
+  Future<void> setPlug(int printerId, int plugId, {required bool on}) {
+    final done = _log<void>('setPlug:$printerId:$plugId:$on', null);
+    final e = plugError;
+    if (e != null) throw e;
+    return done;
+  }
 }
 
 /// The notification plugin, faked: every alert recorded as a map, every ongoing

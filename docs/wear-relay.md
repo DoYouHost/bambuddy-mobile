@@ -34,6 +34,19 @@ The watch's own poll is in [wear-fleet-poll.md](wear-fleet-poll.md).
   as an answer: its decoders match on the kind and drop everything else, so an ack
   is silently ignored there and the request keeps the deadline it always had.
 
+### The smart plug (`getPlug`, `plugOn`, `plugOff`)
+
+- **Not part of `getFleet`.** The server asks the plug itself and takes 5 s
+  (Tasmota) to 10 s (Home Assistant, REST) to call one unreachable, so inside the
+  fleet it would fail the whole poll. `getPlug` has its own deadline
+  (`wearPlugTimeout`, which `plugOn`/`plugOff` share) and is asked after each fleet poll while a printer's
+  control screen is up, which is a second relay message per tick.
+- The phone picks the plug (`SmartPlug.forPrinterCard`); the switch carries the
+  `plugId` the user confirmed, so it is never picked again.
+- No `toggle` on the wire: `plugOn` and `plugOff` are `idempotent`.
+- **A phone older than these actions stays silent.** The read times out, a watch
+  with its own server profile reads over REST, and without one there is no button.
+
 ## The phone side (`WearRelayHandler`)
 
 It runs only while a Flutter engine hosts it: the app's own, the foreground

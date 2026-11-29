@@ -247,6 +247,11 @@ UI decisions, reached over several rounds; ask before changing them:
 - The button is disabled during a print (tooltip says why); switching goes through
   `confirmAndSwitchPlug`, which asks first and marks power-off as destructive. The
   same function serves the printer card and the controller.
+- **The watch follows the same rules** (`_plug` in
+  `wear_printer_control_screen.dart`): a two-line button last under the actions,
+  the second line being the reading or the reason it is locked, since a watch has
+  no tooltip. On top of the phone's locks it is locked on a cached fleet frame,
+  like every watch command.
 - The header's "N W" is the sum over every polled (enabled) plug, not just the
   card-visible ones.
 

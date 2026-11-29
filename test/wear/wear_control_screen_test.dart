@@ -16,6 +16,9 @@ import '../helpers.dart';
 /// did — through the relay, which forwards the server's words without their
 /// status code.
 class _PlateTransport implements WearTransport {
+  @override
+  Future<Never?> getPlug(int printerId) async => null;
+
   _PlateTransport(this.fleet, {this.error});
 
   final WearFleet fleet;

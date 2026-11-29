@@ -254,7 +254,11 @@ void main() {
     test(
       'every action is classified, and startNext is the destructive one',
       () {
-        const reads = {WearRpcAction.getFleet, WearRpcAction.getServerVersion};
+        const reads = {
+          WearRpcAction.getFleet,
+          WearRpcAction.getServerVersion,
+          WearRpcAction.getPlug,
+        };
         for (final action in reads) {
           expect(action.retry, WearRpcRetry.read, reason: action.name);
         }

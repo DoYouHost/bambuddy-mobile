@@ -11,10 +11,12 @@ import 'package:watch_connectivity/watch_connectivity.dart';
 
 import '../../data/printer_commands_repository.dart';
 import '../../data/queue_repository.dart';
+import '../../data/smart_plugs_repository.dart';
 import '../api/api_exceptions.dart';
 import '../api/endpoints.dart';
 import '../api/server_version_service.dart';
 import '../models/queue_item.dart';
+import '../models/smart_plug.dart';
 import 'wear_relay_claim.dart';
 import 'wear_rpc.dart';
 
@@ -164,6 +166,9 @@ class WearRelayHandler {
     if (printerId == null) {
       return WearRpcResponse.failure(req.id, 'bad-request');
     }
+    if (req.action == WearRpcAction.getPlug) {
+      return WearRpcResponse.ok(req.id, await _plug(dio, printerId));
+    }
     final commands = PrinterCommandsRepository(dio);
     switch (req.action) {
       case WearRpcAction.pause:
@@ -194,11 +199,42 @@ class WearRelayHandler {
           action: hmsAction,
           jobId: req.jobId,
         );
+      case WearRpcAction.plugOn:
+      case WearRpcAction.plugOff:
+        final plugId = req.plugId;
+        if (plugId == null) {
+          return WearRpcResponse.failure(req.id, 'bad-request');
+        }
+        await SmartPlugsRepository(dio).control(
+          plugId,
+          req.action == WearRpcAction.plugOn
+              ? SmartPlugAction.on
+              : SmartPlugAction.off,
+        );
       case WearRpcAction.getFleet:
       case WearRpcAction.getServerVersion:
+      case WearRpcAction.getPlug:
         throw StateError('unreachable'); // handled above
     }
     return WearRpcResponse.ok(req.id);
+  }
+
+  /// The raw JSON of the printer's card plug and of its status, which is left
+  /// out when it cannot be read.
+  Future<Map<String, dynamic>> _plug(Dio dio, int printerId) async {
+    final res = await guard(() => dio.get<List<dynamic>>(Endpoints.smartPlugs));
+    final rawById = <int, Map<String, dynamic>>{};
+    final plugs = parseJsonList(res.data, (json) {
+      final plug = SmartPlug.fromJson(json);
+      rawById[plug.id] = json;
+      return plug;
+    });
+    final plug = SmartPlug.forPrinterCard(plugs, printerId);
+    if (plug == null) return const {};
+    final status = await guardOrNull(
+      () => dio.get<Map<String, dynamic>>(Endpoints.smartPlugStatus(plug.id)),
+    );
+    return {'plug': rawById[plug.id], 'status': ?status?.data};
   }
 
   /// Raw printers + statuses, same parallel fan-out as

@@ -32,6 +32,15 @@ enum WearRpcAction {
   /// and [WearRpcRequest.hmsAction], plus [WearRpcRequest.jobId] when the fault
   /// carried one.
   hmsAction,
+
+  /// The printer's card plug. Response `data`: `{"plug": {...}, "status":
+  /// {...}|absent}`, raw server JSON, or `{}` for a printer without one.
+  getPlug,
+
+  /// Switch the plug [WearRpcRequest.plugId]. Two actions and no `toggle`, so a
+  /// repeat leaves the power where the first run put it.
+  plugOn,
+  plugOff,
 }
 
 /// What a *second* run of an action costs. Two places ask from opposite sides —
@@ -62,6 +71,9 @@ extension WearRpcActionRetry on WearRpcAction {
     WearRpcAction.hmsClear => WearRpcRetry.idempotent,
     WearRpcAction.hmsAction => WearRpcRetry.idempotent,
     WearRpcAction.startNext => WearRpcRetry.destructive,
+    WearRpcAction.getPlug => WearRpcRetry.read,
+    WearRpcAction.plugOn => WearRpcRetry.idempotent,
+    WearRpcAction.plugOff => WearRpcRetry.idempotent,
   };
 
   /// Whether the **watch** may serve this over its own REST connection after the relay
@@ -86,6 +98,7 @@ const _kPrinterId = 'printerId';
 const _kPrintError = 'printError';
 const _kHmsAction = 'hmsAction';
 const _kJobId = 'jobId';
+const _kPlugId = 'plugId';
 const _kOk = 'ok';
 const _kState = 'state';
 const _kData = 'data';
@@ -145,6 +158,7 @@ class WearRpcRequest {
     this.printError,
     this.hmsAction,
     this.jobId,
+    this.plugId,
   });
 
   /// New request with a fresh correlation id.
@@ -154,6 +168,7 @@ class WearRpcRequest {
     this.printError,
     this.hmsAction,
     this.jobId,
+    this.plugId,
   }) : id = _newRpcId(),
        version = wearRpcVersion;
 
@@ -181,6 +196,9 @@ class WearRpcRequest {
   /// The fault's `job_id` snapshot, absent for an idle-state fault.
   final String? jobId;
 
+  /// The plug the user confirmed switching, so the phone never picks again.
+  final int? plugId;
+
   /// Whether a phone woken *by this request* may execute it there and then.
   ///
   /// A sender older than [wearRpcWakeAwareVersion] gave up long before a cold
@@ -203,6 +221,7 @@ class WearRpcRequest {
     if (printError != null) _kPrintError: printError,
     if (hmsAction != null) _kHmsAction: hmsAction,
     if (jobId != null) _kJobId: jobId,
+    if (plugId != null) _kPlugId: plugId,
   };
 
   /// Returns null for foreign/malformed maps and for responses — the shared
@@ -217,6 +236,7 @@ class WearRpcRequest {
     if (action == null) return null;
     final printerId = map[_kPrinterId];
     final version = map[_kVersion];
+    final plugId = map[_kPlugId];
     return WearRpcRequest(
       id: id,
       action: action,
@@ -228,6 +248,7 @@ class WearRpcRequest {
       printError: toStringOrNull(map[_kPrintError]),
       hmsAction: toStringOrNull(map[_kHmsAction]),
       jobId: toStringOrNull(map[_kJobId]),
+      plugId: plugId is int ? plugId : null,
     );
   }
 }
