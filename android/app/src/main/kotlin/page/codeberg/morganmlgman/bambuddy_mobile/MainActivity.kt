@@ -52,12 +52,12 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installBrandedLaunch()
         // A recreated activity was handed this intent already.
-        makerWorldCapture(this, intent, deliver = savedInstanceState == null)
+        makerWorldCapture(this, intent, deliver = savedInstanceState == null, engine = null)
         super.onCreate(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
-        makerWorldCapture(this, intent, deliver = true)
+        makerWorldCapture(this, intent, deliver = true, engine = flutterEngine)
         super.onNewIntent(intent)
     }
 
@@ -75,7 +75,7 @@ class MainActivity : FlutterActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler(null)
         }
         PrintAlarm.release(flutterEngine.dartExecutor.binaryMessenger)
-        releaseMakerWorld()
+        flutterEngine.releaseMakerWorld()
         flutterEngine.releaseNfc()
         super.cleanUpFlutterEngine(flutterEngine)
     }

@@ -29,13 +29,17 @@ private object MakerWorldBrowser {
     private const val PREFS = "makerworld_browser"
     private const val HOME = "https://makerworld.com/"
 
-    private var channel: MethodChannel? = null
+    /**
+     * One per engine, as in [PrintAlarm]: an old activity may be cleaned up after a new
+     * one is set up, and must not take the new one's handler with it.
+     */
+    private val channels = mutableMapOf<FlutterEngine, MethodChannel>()
 
     /** Kept until Dart asks: the tap may be what restarts the app, before Dart listens. */
     private var picked: String? = null
 
     fun serve(engine: FlutterEngine, activity: Activity) {
-        channel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).also {
+        channels[engine] = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "open" -> result.success(
@@ -57,12 +61,12 @@ private object MakerWorldBrowser {
         }
     }
 
-    fun release() {
-        channel?.setMethodCallHandler(null)
-        channel = null
+    fun release(engine: FlutterEngine) {
+        channels.remove(engine)?.setMethodCallHandler(null)
     }
 
-    fun capture(context: Context, intent: Intent, deliver: Boolean) {
+    /** [engine] is the receiving activity's, null before it has one. */
+    fun capture(context: Context, intent: Intent, deliver: Boolean, engine: FlutterEngine?) {
         if (intent.action != ACTION_PICK) return
         val url = intent.dataString
         // Before Flutter sees the intent: its deep linking would route to the address.
@@ -73,7 +77,7 @@ private object MakerWorldBrowser {
         val replayed = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!deliver || replayed || url == null) return
         picked = url
-        channel?.invokeMethod("picked", null)
+        channels[engine]?.invokeMethod("picked", null)
     }
 
     /** Stored, not held in memory: the process may die while the tab is open. */
@@ -121,7 +125,7 @@ private object MakerWorldBrowser {
 
 fun FlutterEngine.serveMakerWorld(activity: Activity) = MakerWorldBrowser.serve(this, activity)
 
-fun releaseMakerWorld() = MakerWorldBrowser.release()
+fun FlutterEngine.releaseMakerWorld() = MakerWorldBrowser.release(this)
 
-fun makerWorldCapture(context: Context, intent: Intent, deliver: Boolean) =
-    MakerWorldBrowser.capture(context, intent, deliver)
+fun makerWorldCapture(context: Context, intent: Intent, deliver: Boolean, engine: FlutterEngine?) =
+    MakerWorldBrowser.capture(context, intent, deliver, engine)

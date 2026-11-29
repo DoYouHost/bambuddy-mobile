@@ -8,6 +8,6 @@ import io.flutter.embedding.engine.FlutterEngine
 // No-op twin: the watch has no model sources. See the same file in `src/mobile`.
 fun FlutterEngine.serveMakerWorld(activity: Activity) = Unit
 
-fun releaseMakerWorld() = Unit
+fun FlutterEngine.releaseMakerWorld() = Unit
 
-fun makerWorldCapture(context: Context, intent: Intent, deliver: Boolean) = Unit
+fun makerWorldCapture(context: Context, intent: Intent, deliver: Boolean, engine: FlutterEngine?) = Unit

@@ -548,4 +548,11 @@ the link still works).
   that claims makerworld.com links opens instead of the tab.
 - The button is on every page: the browser does not report where the tab is, so a
   tap off a model page is answered in the app.
+- **One channel per engine** (as `PrintAlarm`). With a single shared one, cleaning
+  up an older activity took the handler off a newer one, and 1.0.0-dev.7 answered
+  "Couldn't open the link" until it was force-stopped. Reproduced on API 35:
+  `am start -f 0x18080000` for a second `MainActivity`, then `am stack remove` of
+  the first one's task. How a phone gets a second one is not known. A failed
+  `open` records why (`app` / `makerworld_browser`: `no_channel`, `no_browser` or
+  what Android threw).
 

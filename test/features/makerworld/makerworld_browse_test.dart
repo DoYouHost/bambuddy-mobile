@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:bambuddy_mobile/core/models/makerworld.dart';
 import 'package:bambuddy_mobile/core/models/manyfold.dart';
 import 'package:bambuddy_mobile/data/makerworld_repository.dart';
@@ -12,6 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
 
@@ -204,17 +207,70 @@ void main() {
       expect(heard, [_page]);
     });
 
-    test('a phone without the channel opens nothing', () async {
-      messenger.setMockMethodCallHandler(channel, null);
-      expect(
-        await const MakerWorldBrowser().open(
+    group('open', () {
+      late DiagnosticRecorder recorder;
+
+      setUp(() {
+        SharedPreferences.setMockInitialValues({});
+        recorder = testRecorder();
+      });
+      tearDown(() => recorder.discard());
+
+      /// What [open] answered, and what it left in the bug-report log.
+      Future<(bool, List<Map<String, Object?>>)> open() async {
+        await recorder.start();
+        final opened = await const MakerWorldBrowser().open(
           button: 'x',
           accent: Colors.green,
           onAccent: Colors.black,
           bar: Colors.black,
-        ),
-        isFalse,
-      );
+        );
+        final rows = [
+          for (final line in const LineSplitter().convert(
+            await recorder.stop(),
+          ))
+            if (jsonDecode(line) case final Map<String, Object?> row
+                when row['evt'] == 'makerworld_browser')
+              row,
+        ];
+        return (opened, rows);
+      }
+
+      void answers(Object? Function() answer) =>
+          messenger.setMockMethodCallHandler(channel, (_) async => answer());
+
+      test('a tab that opened leaves no record', () async {
+        final (opened, rows) = await open();
+        expect(opened, isTrue);
+        expect(rows, isEmpty);
+      });
+
+      test('a phone with no browser is recorded as such', () async {
+        answers(() => false);
+        final (opened, rows) = await open();
+        expect(opened, isFalse);
+        expect(rows.single['reason'], 'no_browser');
+      });
+
+      test('a host without the channel is recorded as such', () async {
+        messenger.setMockMethodCallHandler(channel, null);
+        final (opened, rows) = await open();
+        expect(opened, isFalse);
+        expect(rows.single['reason'], 'no_channel');
+      });
+
+      test('what Android threw is recorded with its text', () async {
+        answers(
+          () => throw PlatformException(
+            code: 'error',
+            message: 'java.lang.SecurityException: Permission Denial',
+          ),
+        );
+        final (opened, rows) = await open();
+        expect(opened, isFalse);
+        expect(rows.single['reason'], 'error');
+        expect(rows.single['message'], contains('Permission Denial'));
+      });
     });
   });
 

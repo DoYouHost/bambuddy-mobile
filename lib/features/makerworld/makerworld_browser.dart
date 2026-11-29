@@ -1,3 +1,4 @@
+import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,22 +37,39 @@ class MakerWorldBrowser {
 
   final PlatformQuery _query;
 
-  /// False when the phone has no browser to open.
+  /// False when the browser did not open. The user reads the same line whatever
+  /// the cause, so the cause goes to the bug-report log.
   Future<bool> open({
     required String button,
     required Color accent,
     required Color onAccent,
     required Color bar,
-  }) => _query.ask<bool>(
-    'open',
-    fallback: false,
-    arguments: {
-      'button': button,
-      'accent': accent.toARGB32(),
-      'onAccent': onAccent.toARGB32(),
-      'bar': bar.toARGB32(),
-    },
-  );
+  }) async {
+    try {
+      final opened = await _query.channel.invokeMethod<bool>('open', {
+        'button': button,
+        'accent': accent.toARGB32(),
+        'onAccent': onAccent.toARGB32(),
+        'bar': bar.toARGB32(),
+      });
+      if (opened ?? false) return true;
+      _recordFailure('no_browser');
+    } on MissingPluginException {
+      _recordFailure('no_channel');
+    } on PlatformException catch (e) {
+      // Android's own text; the call carries nothing of the user's.
+      _recordFailure(e.code, e.message);
+    }
+    return false;
+  }
+
+  void _recordFailure(String reason, [String? message]) =>
+      DiagnosticRecorder.active?.add(
+        LogSource.app,
+        'makerworld_browser',
+        lvl: LogLevel.warn,
+        fields: {'reason': reason, 'message': message},
+      );
 
   /// Hands [onPage] the address of every page the import button was tapped on,
   /// one tapped before this call included: that tap may have started the app.
