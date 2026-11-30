@@ -6083,16 +6083,51 @@ class DemoBackend {
       'wiki_url': null,
       'is_system': true,
     },
+    // The other three units, as a user's own tasks.
+    {
+      'id': 5,
+      'name': 'Empty Purge Chute',
+      'description': null,
+      'default_interval_hours': 1000.0,
+      'interval_type': 'grams',
+      'icon': 'Filter',
+      'wiki_url': null,
+      'is_system': false,
+    },
+    {
+      'id': 6,
+      'name': 'Clean Build Plate',
+      'description': null,
+      'default_interval_hours': 50.0,
+      'interval_type': 'prints',
+      'icon': 'Sparkles',
+      'wiki_url': null,
+      'is_system': false,
+    },
+    {
+      'id': 7,
+      'name': 'Replace Desiccant',
+      'description': null,
+      'default_interval_hours': 90.0,
+      'interval_type': 'days',
+      'icon': 'Wind',
+      'wiki_url': null,
+      'is_system': false,
+    },
   ];
 
-  /// itemId → {printer_id, type_id, hours_since, enabled, last_performed_at}.
+  /// itemId → {printer_id, type_id, since, enabled, last_performed_at}; [since]
+  /// is in the unit of the task: hours, days, prints or grams.
   late final Map<int, Map<String, dynamic>> _maintenanceItems = {
-    10: {'printer_id': 1, 'type_id': 1, 'hours_since': 236.0, 'enabled': true},
-    11: {'printer_id': 1, 'type_id': 2, 'hours_since': 112.0, 'enabled': true},
-    12: {'printer_id': 1, 'type_id': 3, 'hours_since': 310.0, 'enabled': true},
-    20: {'printer_id': 2, 'type_id': 1, 'hours_since': 41.0, 'enabled': true},
-    21: {'printer_id': 2, 'type_id': 2, 'hours_since': 63.0, 'enabled': true},
-    30: {'printer_id': 3, 'type_id': 2, 'hours_since': 12.0, 'enabled': true},
+    10: {'printer_id': 1, 'type_id': 1, 'since': 236.0, 'enabled': true},
+    11: {'printer_id': 1, 'type_id': 2, 'since': 112.0, 'enabled': true},
+    12: {'printer_id': 1, 'type_id': 3, 'since': 310.0, 'enabled': true},
+    20: {'printer_id': 2, 'type_id': 1, 'since': 41.0, 'enabled': true},
+    21: {'printer_id': 2, 'type_id': 2, 'since': 63.0, 'enabled': true},
+    30: {'printer_id': 3, 'type_id': 2, 'since': 12.0, 'enabled': true},
+    13: {'printer_id': 1, 'type_id': 5, 'since': 2200.0, 'enabled': true},
+    14: {'printer_id': 1, 'type_id': 6, 'since': 38.0, 'enabled': true},
+    22: {'printer_id': 2, 'type_id': 7, 'since': 45.0, 'enabled': true},
   };
 
   static const Map<int, double> _printerHours = {1: 412.5, 2: 96.3, 3: 44.1};
@@ -6106,8 +6141,14 @@ class DemoBackend {
     final interval =
         (item['custom_interval_hours'] as double?) ??
         type['default_interval_hours'] as double;
-    final since = item['hours_since'] as double;
+    final unit =
+        (item['custom_interval_type'] as String?) ??
+        type['interval_type'] as String;
+    final since = item['since'] as double;
     final until = interval - since;
+    // Each unit fills its own fields, as `_get_printer_maintenance_internal`
+    // does: the hour fields answer 0 on every other unit.
+    final counted = unit == 'prints' || unit == 'grams';
     return {
       'id': itemId,
       'printer_id': printer['id'],
@@ -6119,12 +6160,14 @@ class DemoBackend {
       'maintenance_type_wiki_url': type['wiki_url'],
       'enabled': item['enabled'],
       'interval_hours': interval,
-      'interval_type': 'hours',
+      'interval_type': unit,
       'current_hours': _printerHours[printer['id']],
-      'hours_since_maintenance': _r1(since),
-      'hours_until_due': _r1(until),
-      'days_since_maintenance': null,
-      'days_until_due': null,
+      'hours_since_maintenance': unit == 'hours' ? _r1(since) : 0,
+      'hours_until_due': unit == 'hours' ? _r1(until) : 0,
+      'days_since_maintenance': unit == 'days' ? since : null,
+      'days_until_due': unit == 'days' ? until : null,
+      'count_since_maintenance': counted ? since : null,
+      'count_until_due': counted ? until : null,
       'is_due': until <= 0,
       'is_warning': until > 0 && until <= interval * 0.1,
       'last_performed_at': item['last_performed_at'],
@@ -6175,7 +6218,7 @@ class DemoBackend {
           _maintenanceItems[newId] = {
             'printer_id': pid,
             'type_id': typeId,
-            'hours_since': 0.0,
+            'since': 0.0,
             'enabled': true,
             'last_performed_at': isoUtc(DateTime.now()),
           };
@@ -6210,7 +6253,13 @@ class DemoBackend {
       final typeId = int.tryParse(s[2]);
       final type = rowById(_maintenanceTypes, typeId);
       if (type != null && m == 'PATCH') {
-        for (final k in ['name', 'description', 'icon', 'wiki_url']) {
+        for (final k in [
+          'name',
+          'description',
+          'icon',
+          'wiki_url',
+          'interval_type',
+        ]) {
           if (body.containsKey(k)) type[k] = body[k];
         }
         if (body['default_interval_hours'] is num) {
@@ -6230,7 +6279,7 @@ class DemoBackend {
       final item = itemId == null ? null : _maintenanceItems[itemId];
       if (item == null) return demoNotFound();
       if (s.length >= 4 && s[3] == 'perform') {
-        item['hours_since'] = 0.0;
+        item['since'] = 0.0;
         item['last_performed_at'] = isoUtc(DateTime.now());
         _logReset(itemId!, body['notes'] as String?);
         return demoOk(_maintenanceStatus(itemId));
@@ -6253,6 +6302,9 @@ class DemoBackend {
         if (body.containsKey('custom_interval_hours')) {
           final v = body['custom_interval_hours'];
           item['custom_interval_hours'] = (v as num?)?.toDouble();
+        }
+        if (body.containsKey('custom_interval_type')) {
+          item['custom_interval_type'] = body['custom_interval_type'];
         }
         return demoOk(_maintenanceStatus(itemId!));
       }

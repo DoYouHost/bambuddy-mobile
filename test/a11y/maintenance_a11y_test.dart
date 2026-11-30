@@ -50,7 +50,7 @@ void main() {
     home: () => const MaintenanceScreen(),
     arrange: (tester) async {
       await _openEveryPrinter(tester);
-      await tester.tap(byLogId('maintenance.perform').first);
+      await a11yTap(tester, byLogId('maintenance.perform').first);
     },
     shows: find.text(pl.maintenancePerformConfirm),
   );
@@ -60,7 +60,7 @@ void main() {
     home: () => const MaintenanceScreen(),
     arrange: (tester) async {
       await _openEveryPrinter(tester);
-      await tester.tap(byLogId('maintenance.task').first);
+      await a11yTap(tester, byLogId('maintenance.task').first);
     },
     shows: find.text(pl.maintenanceHistoryEmpty),
   );
@@ -89,7 +89,7 @@ void main() {
     home: () => const MaintenanceScreen(),
     arrange: (tester) async {
       await _openEveryPrinter(tester);
-      await tester.tap(byLogId('maintenance.task').first);
+      await a11yTap(tester, byLogId('maintenance.task').first);
     },
     shows: find.text('Wiped and lubricated both rods'),
   );
@@ -105,7 +105,7 @@ void main() {
     home: () => const MaintenanceScreen(),
     arrange: (tester) async {
       await _openEveryPrinter(tester);
-      await tester.tap(byLogId('maintenance.task').first);
+      await a11yTap(tester, byLogId('maintenance.task').first);
     },
     shows: find.text(_unreachable),
   );
