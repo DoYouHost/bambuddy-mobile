@@ -35,6 +35,62 @@ void main() {
     return WearRpcResponse.decode(watch.sent.single)!;
   }
 
+  group('the plate-clear setting beside the fleet', () {
+    void fleet({required bool awaiting}) {
+      adapter
+        ..onGet(
+          '/api/v1/printers/',
+          (s) => s.reply(200, [
+            {'id': 1, 'name': 'X1C'},
+          ]),
+        )
+        ..onGet(
+          '/api/v1/printers/1/status',
+          (s) => s.reply(200, {'id': 1, 'awaiting_plate_clear': awaiting}),
+        );
+    }
+
+    Future<Map<String, dynamic>> read() async => (await roundTrip(
+      WearRelayHandler(watch: watch, dio: () => dio),
+      WearRpcRequest.create(WearRpcAction.getFleet),
+    )).data!;
+
+    for (final required in [true, false]) {
+      test('says $required where a printer waits for its plate', () async {
+        fleet(awaiting: true);
+        adapter.onGet(
+          '/api/v1/settings',
+          (s) => s.reply(200, {'require_plate_clear': required}),
+        );
+
+        expect((await read())['plateGate'], required);
+      });
+    }
+
+    test('is left out, not "no", when the settings cannot be read', () async {
+      fleet(awaiting: true);
+      adapter.onGet(
+        '/api/v1/settings',
+        (s) => s.reply(500, {'detail': 'boom'}),
+      );
+
+      final data = await read();
+
+      expect(data.containsKey('plateGate'), isFalse);
+      expect(data['printers'], hasLength(1));
+    });
+
+    test('is not asked for while no printer waits', () async {
+      fleet(awaiting: false);
+      final log = captureRequests(dio);
+
+      expect((await read()).containsKey('plateGate'), isFalse);
+      expect([
+        for (final r in log.requests) r.path,
+      ], isNot(contains('/api/v1/settings')));
+    });
+  });
+
   group('the queue', () {
     WearRelayHandler handler() =>
         WearRelayHandler(watch: watch, dio: () => dio);

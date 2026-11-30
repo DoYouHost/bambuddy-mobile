@@ -242,6 +242,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
               p,
         ],
         queuePending: fleet.queuePending,
+        plateGate: fleet.plateGate,
         raw: fleet.raw,
         stale: fleet.stale,
       ),

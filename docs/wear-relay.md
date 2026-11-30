@@ -34,6 +34,17 @@ The watch's own poll is in [wear-fleet-poll.md](wear-fleet-poll.md).
   as an answer: its decoders match on the kind and drop everything else, so an ack
   is silently ignored there and the request keeps the deadline it always had.
 
+### The plate-clear setting (`getFleet`'s `plateGate`)
+
+The "Clear plate" button needs the server's `require_plate_clear`. It travels
+**with the fleet**, and only where a status says `awaiting_plate_clear`; over
+REST `RestTransport` reads it the same way (`WatchQueueGateway.plateGateFor`).
+Until 2026-11-30 the watch asked the server itself, through the phone's shared
+gate: a watch with no profile never showed the button, and one failed read was
+cached as "off" until the app restarted. A read that fails sends the last value
+read, and leaves the key out only while there is none. Without the key (an older phone) the watch still asks for itself, with
+both of those faults.
+
 ### The smart plug (`getPlug`, `plugOn`, `plugOff`)
 
 - **Not part of `getFleet`.** The server asks the plug itself and takes 5 s

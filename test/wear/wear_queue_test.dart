@@ -556,6 +556,27 @@ void main() {
       },
     );
 
+    testWidgets('a cached frame\'s plate setting does not overrule the '
+        'queue\'s', (tester) async {
+      final cached = _fleet(awaitingPlate: true);
+      final transport = _transport(
+        _list([_job(2)], plateGate: true),
+        fleet: WearFleet(
+          printers: cached.printers,
+          plateGate: false,
+          stale: true,
+        ),
+      );
+      await _pump(tester, transport);
+      await _openJob(tester, 'job2');
+      await _tapOn(tester, find.text(pl.queueStart));
+      await _tapOn(tester, find.widgetWithText(FilledButton, pl.queueStart));
+
+      expect(find.text(pl.plateClearTitle), findsOneWidget);
+      await _tapOn(tester, find.byTooltip(pl.cancel));
+      await _leave(tester);
+    });
+
     testWidgets('another slot picked by hand is what gets saved', (
       tester,
     ) async {

@@ -157,6 +157,25 @@ class WatchQueueGateway {
     }
   }
 
+  bool? _plateGate;
+
+  /// Whether the server holds a start until the plate is cleared. A read that
+  /// fails keeps what is known, as the phone's settings do; null while nothing
+  /// is, which is not a "no".
+  Future<bool?> plateGate() async {
+    final settings = await _settings();
+    if (settings.isNotEmpty) {
+      _plateGate = settings.settingBool('require_plate_clear');
+    }
+    return _plateGate;
+  }
+
+  /// [plateGate] for a fleet's raw statuses, asked only where a printer waits
+  /// for its plate: the one case that has something to show, and a fleet poll
+  /// is too frequent to pay a request for nothing.
+  Future<bool?> plateGateFor(Iterable<bool?> awaiting) async =>
+      awaiting.any((a) => a ?? false) ? await plateGate() : null;
+
   Future<bool> _reviewGate() async {
     final gate = _printers.reviewGateCapability;
     if (gate.observedAnswer == null) {

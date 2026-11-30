@@ -36,9 +36,20 @@ bool plateClearPending(
 /// Reads `awaitingPlateClear` before it watches anything: a card whose plate is
 /// clean must not subscribe every printer on the dashboard to the settings
 /// fetch, which is the same reason [plateClearPending] takes a callback.
-ControlOffer plateClearOffer(WidgetRef ref, PrinterStatus? status) {
+///
+/// [required] is the setting's value where the caller was handed it with the
+/// status, as the watch is by its fleet; null reads it from the server.
+ControlOffer plateClearOffer(
+  WidgetRef ref,
+  PrinterStatus? status, {
+  bool? required,
+}) {
   if (status?.awaitingPlateClear != true) return ControlOffer.hidden;
-  final offer = ref.watch(requirePlateClearProvider).offer;
+  final offer = switch (required) {
+    true => ControlOffer.offered,
+    false => ControlOffer.hidden,
+    null => ref.watch(requirePlateClearProvider).offer,
+  };
   if (offer == ControlOffer.hidden) return ControlOffer.hidden;
   if (status?.connected != true && !ref.watch(offlinePlateClearProvider)) {
     return ControlOffer.hidden;
@@ -48,8 +59,11 @@ ControlOffer plateClearOffer(WidgetRef ref, PrinterStatus? status) {
 
 /// [plateClearOffer] for a caller with no disabled state to render — the watch,
 /// whose action list is built from plain callbacks.
-bool plateClearOffered(WidgetRef ref, PrinterStatus? status) =>
-    plateClearOffer(ref, status) == ControlOffer.offered;
+bool plateClearOffered(
+  WidgetRef ref,
+  PrinterStatus? status, {
+  bool? required,
+}) => plateClearOffer(ref, status, required: required) == ControlOffer.offered;
 
 /// The server's words rather than an exception: the phone has the status code
 /// and the detail, the watch's relay forwards the detail alone. Follows

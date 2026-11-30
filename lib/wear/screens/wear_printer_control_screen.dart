@@ -134,7 +134,7 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
               if (status?.isJobActive ?? false) _progress(l10n, status),
               const SizedBox(height: DashSpace.md),
               ..._faults(item),
-              ..._actions(item, fleet?.queuePending),
+              ..._actions(item, fleet),
               ..._plug(item),
               Padding(
                 padding: const EdgeInsets.only(top: WearSpace.inGroup),
@@ -285,7 +285,8 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
     );
   }
 
-  List<Widget> _actions(PrinterWithStatus item, int? queuePending) {
+  List<Widget> _actions(PrinterWithStatus item, WearFleet? fleet) {
+    final queuePending = fleet?.queuePending;
     final l10n = AppLocalizations.of(context);
     final status = item.status;
     // The job decides the buttons, not the status bucket: a printing machine
@@ -316,7 +317,13 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
     // why — is [plateClearOffered], the same reading the phone card uses. The
     // failure it words itself is the pre-#2864 server refusing to release the
     // gate on a printer it cannot reach; that also withdraws this button.
-    if (plateClearOffered(ref, status)) {
+    // Never asked of the server for a cached frame: its buttons cannot be
+    // pressed, and a failed ask would be remembered as "off".
+    if (plateClearOffered(
+      ref,
+      status,
+      required: _stale ? fleet?.plateGate ?? false : fleet?.plateGate,
+    )) {
       buttons.add(
         _btn(
           l10n.wearClearPlate,

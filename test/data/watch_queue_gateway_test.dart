@@ -277,6 +277,34 @@ void main() {
     expect(server.requests, isEmpty);
   });
 
+  test(
+    'the plate setting is unknown, not off, when it cannot be read',
+    () async {
+      final (gateway, _) = _gateway({});
+
+      expect(await gateway.plateGate(), isNull);
+    },
+  );
+
+  test('a failed read keeps what an earlier one said', () async {
+    final (gateway, server) = _gateway({
+      'GET /api/v1/settings': {'require_plate_clear': true},
+    });
+    await gateway.plateGate();
+
+    server.routes.remove('GET /api/v1/settings');
+
+    expect(await gateway.plateGate(), isTrue);
+  });
+
+  test('the plate setting is what the server holds', () async {
+    final (gateway, _) = _gateway({
+      'GET /api/v1/settings': {'require_plate_clear': true},
+    });
+
+    expect(await gateway.plateGate(), isTrue);
+  });
+
   test('an argument that is missing is refused before any request', () async {
     final (gateway, server) = _gateway({});
 

@@ -55,6 +55,7 @@ class WearFleet {
   const WearFleet({
     required this.printers,
     this.queuePending,
+    this.plateGate,
     this.raw,
     this.stale = false,
   });
@@ -65,6 +66,11 @@ class WearFleet {
   /// Null = unknown (older phone app relaying, or the queue fetch failed) —
   /// the UI then keeps offering "start next" as before.
   final int? queuePending;
+
+  /// Whether the server holds a start until the plate is cleared. Sent only
+  /// where a printer waits for its plate; null otherwise, and from a phone
+  /// older than the field or one that could not read the setting.
+  final bool? plateGate;
 
   /// The wire map this was read from, kept so the cold-start cache can store it
   /// verbatim rather than re-encode the models.
@@ -95,11 +101,14 @@ class WearFleet {
 WearFleet wearFleetFromJson(Map<String, dynamic>? data, {bool stale = false}) {
   final pending = data?['queuePending'];
   final queuePending = pending is int ? pending : null;
+  final gate = data?['plateGate'];
+  final plateGate = gate is bool ? gate : null;
   final list = data?['printers'];
   if (list is! List) {
     return WearFleet(
       printers: const [],
       queuePending: queuePending,
+      plateGate: plateGate,
       raw: data,
       stale: stale,
     );
@@ -129,6 +138,7 @@ WearFleet wearFleetFromJson(Map<String, dynamic>? data, {bool stale = false}) {
   return WearFleet(
     printers: out,
     queuePending: queuePending,
+    plateGate: plateGate,
     raw: data,
     stale: stale,
   );
@@ -497,7 +507,14 @@ class RestTransport implements WearTransport {
     // count cannot throw, so nothing is left failing with nobody listening.
     final pending = _pendingCount();
     final printers = await _printers.fetchAll();
-    return WearFleet(printers: printers, queuePending: await pending);
+    final plateGate = _queueGateway.plateGateFor([
+      for (final p in printers) p.status?.awaitingPlateClear,
+    ])..ignore();
+    return WearFleet(
+      printers: printers,
+      queuePending: await pending,
+      plateGate: await plateGate,
+    );
   }
 
   /// Null when unknown: a broken queue endpoint — or a record that does not

@@ -239,15 +239,16 @@ class _JobBodyState extends ConsumerState<_JobBody> with WearAction {
           );
     if (mapping == null || !context.mounted) return;
 
-    final status = ref
-        .read(wearFleetProvider)
-        .value
-        ?.printers
+    final fleet = ref.read(wearFleetProvider).value;
+    final status = fleet?.printers
         .firstWhereOrNull((p) => p.printer.id == printerId)
         ?.status;
     final clearFirst = plateClearPending(
       status,
-      gateEnabled: () => queue.plateGate,
+      // The value the printer screen's button reads, unless it is a cached
+      // frame's; the queue's own where the fleet came without it.
+      gateEnabled: () =>
+          ((fleet?.stale ?? true) ? null : fleet?.plateGate) ?? queue.plateGate,
     );
     if (clearFirst) {
       final confirmed = await wearConfirm(

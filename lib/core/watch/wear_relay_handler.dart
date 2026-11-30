@@ -312,6 +312,14 @@ class WearRelayHandler {
         }
       }),
     );
+    // The watch cannot be left to ask the server itself: it may have no
+    // connection of its own, and the plate-clear button turns on this. Out
+    // beside the count below, since the watch gives the whole fleet 4 s.
+    final plateGateRead = _queueFor(dio).plateGateFor([
+      for (final s in statuses) s?['awaiting_plate_clear'] == true,
+    ]);
+    // A listener from the start: it is awaited only after the count.
+    plateGateRead.ignore();
     // Waiting-to-print count for the watch's "start next" button. A failed
     // queue fetch just omits the key (unknown on the watch), same tolerance
     // as a failed status.
@@ -335,6 +343,7 @@ class WearRelayHandler {
           },
       ],
       'queuePending': ?queuePending,
+      'plateGate': ?await plateGateRead,
     };
   }
 }

@@ -61,6 +61,10 @@ void main() {
     Future<WearQueue> list() async =>
         WearQueue.fromJson(await gateway.run(WearQueueOp.list, const {}));
 
+    test('the plate setting beside the fleet is readable', () async {
+      expect(await gateway.plateGate(), isNotNull);
+    });
+
     test('the list parses and an admin may start what waits', () async {
       final id = await stage();
 
