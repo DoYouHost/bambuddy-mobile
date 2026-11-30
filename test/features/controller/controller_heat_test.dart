@@ -23,9 +23,11 @@ PrinterStatus _status({
   String state = 'IDLE',
   int? extruder,
   int? airduct,
+  bool? heater,
 }) => PrinterStatus(
   id: 1,
   connected: true,
+  supportsChamberHeater: heater,
   state: state,
   activeExtruder: extruder,
   airductMode: airduct,
@@ -237,7 +239,7 @@ void main() {
     });
 
     testWidgets('holds a number to the ceiling of that heater', (tester) async {
-      await pump(tester, _status(), model: 'H2D');
+      await pump(tester, _status(heater: true), model: 'H2D');
       await openKeypad(tester, index: 2);
 
       await typeDigits(tester, '999');
@@ -686,7 +688,7 @@ void main() {
         // Chamber off, so its button says "Off" and not a number.
         await pump(
           tester,
-          _status(temps: dual),
+          _status(temps: dual, heater: true),
           model: 'H2D',
           size: size,
         );
@@ -851,10 +853,32 @@ void main() {
       expect(byLogId('controller.heat_plus'), findsNWidgets(2));
     });
 
+    // As the web: `supports_chamber_heater === true`, whatever the model.
+    for (final (model, heater) in [
+      ('X1E', true),
+      ('H2D', false),
+      ('H2D', null),
+    ]) {
+      testWidgets('takes a target on a $model the server says $heater of', (
+        tester,
+      ) async {
+        await pump(tester, _status(heater: heater), model: model);
+
+        expect(
+          byLogId('controller.heat_plus'),
+          findsNWidgets(heater == true ? 3 : 2),
+        );
+        expect(
+          find.text(pl.controllerNoChamberHeater),
+          heater == true ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
     testWidgets('of a printer with a heater has a stepper of its own', (
       tester,
     ) async {
-      await pump(tester, _status(), model: 'H2D');
+      await pump(tester, _status(heater: true), model: 'H2D');
 
       expect(find.text(pl.controllerNoChamberHeater), findsNothing);
       expect(byLogId('controller.heat_plus'), findsNWidgets(3));

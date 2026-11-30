@@ -1890,6 +1890,7 @@ class DemoBackend {
       'hms_errors': const <Object>[],
       'firmware_version': '01.08.02.00',
       'cover_url': printing ? '/api/v1/printers/1/cover' : null,
+      'supports_chamber_heater': false,
       'supports_drying': true,
       'current_plate_id': 1,
       'awaiting_plate_clear': false,
@@ -1903,6 +1904,8 @@ class DemoBackend {
   /// first and then writes what is its own, which wins.
   Map<String, dynamic> _idleReport(int id) => {
     'connected': true,
+    // Sent on every printer, true on the ones that heat their chamber.
+    'supports_chamber_heater': false,
     'state': 'IDLE',
     'current_print': null,
     'gcode_file': null,
@@ -2031,6 +2034,7 @@ class DemoBackend {
       },
     ],
     'firmware_version': '01.01.00.00',
+    'supports_chamber_heater': true,
     'supports_drying': true,
   };
 
@@ -2129,6 +2133,7 @@ class DemoBackend {
           },
       ],
       'firmware_version': '01.01.03.00',
+      'supports_chamber_heater': true,
       'supports_drying': true,
     };
   }

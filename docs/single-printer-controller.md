@@ -191,8 +191,9 @@ per-axis home to offer.
   `POST /printers/{id}/extruder-jog` has no nozzle parameter: the server sends
   `G1 E…` to whichever extruder is active, so the switch is `select-extruder`
   (index 0 = right, 1 = left) followed by the jog.
-- Chamber has a heater and an airduct switch on the models that have them
-  (`supportsChamberHeater`, `supportsAirduct`).
+- Chamber has a heater where the status says so (`supports_chamber_heater`, as
+  the web reads it) and an airduct switch on the models that have one
+  (`supportsAirduct`).
 
 ### Filament lock
 

@@ -58,6 +58,7 @@ class PrinterStatus {
     this.awaitingPlateClear,
     this.hmsErrors,
     this.supportsDrying,
+    this.supportsChamberHeater,
     this.nozzles,
     this.nozzleRack,
     this.filaSwitch,
@@ -224,6 +225,12 @@ class PrinterStatus {
   /// (`supports_drying`, printer-level). Gates the AMS Dry action.
   final bool? supportsDrying;
 
+  /// Whether the printer has an active chamber heater, so takes a chamber target
+  /// (`supports_chamber_heater`). The web offers the control on `true` only
+  /// (`PrintersPage.tsx`). Every server with the route sends it, over REST and
+  /// not in a WebSocket frame.
+  final bool? supportsChamberHeater;
+
   /// Fitted nozzles, index 0 first (left/primary). Read for the diameter, which
   /// the AMS slot configuration has to send and which nothing else reports.
   @JsonKey(fromJson: _toNozzleListOrNull)
@@ -361,6 +368,7 @@ class PrinterStatus {
     awaitingPlateClear,
     hmsErrors,
     supportsDrying,
+    supportsChamberHeater,
     nozzles,
     nozzleRack,
     filaSwitch,
@@ -451,6 +459,8 @@ class PrinterStatus {
       awaitingPlateClear: awaitingPlateClear ?? previous.awaitingPlateClear,
       hmsErrors: hmsErrors ?? previous.hmsErrors,
       supportsDrying: supportsDrying ?? previous.supportsDrying,
+      supportsChamberHeater:
+          supportsChamberHeater ?? previous.supportsChamberHeater,
       nozzles: nozzles ?? previous.nozzles,
       nozzleRack: nozzleRack ?? previous.nozzleRack,
       filaSwitch: filaSwitch ?? previous.filaSwitch,
@@ -489,8 +499,8 @@ class PrinterStatus {
   /// wins over the inherited value in [mergedWith] the same as any other field.
   ///
   /// Kept: identity/hardware
-  /// (`name`/`model`/`supportsDrying`/`nozzles`/`nozzleRack`/`filaSwitch`/
-  /// `amsFilamentBackup`),
+  /// (`name`/`model`/`supportsDrying`/`supportsChamberHeater`/`nozzles`/
+  /// `nozzleRack`/`filaSwitch`/`amsFilamentBackup`),
   /// the physical AMS inventory
   /// (`ams`/`vtTray`/`amsExtruderMap`/`amsSwitchInlet`/`extruderSlots`/`trayNow`/`activeExtruder`)
   /// which survives a power-off, and `hmsErrors` — [PrintMonitor] pauses its HMS
@@ -504,6 +514,7 @@ class PrinterStatus {
       connected: false,
       model: model,
       supportsDrying: supportsDrying,
+      supportsChamberHeater: supportsChamberHeater,
       nozzles: nozzles,
       nozzleRack: nozzleRack,
       exhaustFanPresent: exhaustFanPresent,

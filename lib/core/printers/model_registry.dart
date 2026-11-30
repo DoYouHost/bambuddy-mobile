@@ -27,7 +27,6 @@ class PrinterModelSpec {
     this.name, {
     this.codes = const [],
     this.aliases = const [],
-    this.chamberHeater = false,
     this.airduct = false,
     this.fan = EnclosureFan.chamber,
     this.dualNozzle = false,
@@ -44,14 +43,9 @@ class PrinterModelSpec {
   /// Other spellings of the name, as a 3MF writes them.
   final List<String> aliases;
 
-  /// An active chamber heater, which responds to M141. The temperature sensor
-  /// is more widespread (X1C, P2S), and those ignore M141. The server's
-  /// `CHAMBER_HEATER_MODELS` also names the X1E, which the app does not offer
-  /// a target on.
-  final bool chamberHeater;
-
-  /// A cooling/heating airduct flap (`CHAMBER_AIRDUCT_MODELS`). Not the heater
-  /// set: the P2S and P3C have the flap and no heater.
+  /// A cooling/heating airduct flap (`CHAMBER_AIRDUCT_MODELS`). Which models
+  /// heat the chamber is the server's to say (`supports_chamber_heater`): the
+  /// P2S and P3C have the flap and no heater.
   final bool airduct;
 
   /// `EXHAUST_FAN_LABEL_MODELS` for the name, `MODELS_WITH_EXHAUST_KIT`
@@ -102,7 +96,6 @@ const printerModels = [
   PrinterModelSpec(
     'H2D',
     codes: ['O1D'],
-    chamberHeater: true,
     airduct: true,
     fan: EnclosureFan.exhaust,
     dualNozzle: true,
@@ -110,7 +103,6 @@ const printerModels = [
   PrinterModelSpec(
     'H2D Pro',
     codes: ['O1E', 'O2D'],
-    chamberHeater: true,
     airduct: true,
     fan: EnclosureFan.exhaust,
     dualNozzle: true,
@@ -118,7 +110,6 @@ const printerModels = [
   PrinterModelSpec(
     'H2C',
     codes: ['O1C', 'O1C2'],
-    chamberHeater: true,
     airduct: true,
     fan: EnclosureFan.exhaust,
     dualNozzle: true,
@@ -126,14 +117,12 @@ const printerModels = [
   PrinterModelSpec(
     'H2S',
     codes: ['O1S'],
-    chamberHeater: true,
     airduct: true,
     fan: EnclosureFan.exhaust,
   ),
   PrinterModelSpec(
     'H3C',
     codes: ['N10'],
-    chamberHeater: true,
     airduct: true,
     fan: EnclosureFan.exhaust,
     rackAms: AmsType.zmultiA,
@@ -141,7 +130,6 @@ const printerModels = [
   PrinterModelSpec(
     'X2D',
     codes: ['N6'],
-    chamberHeater: true,
     airduct: true,
     fan: EnclosureFan.exhaustKit,
     dualNozzle: true,

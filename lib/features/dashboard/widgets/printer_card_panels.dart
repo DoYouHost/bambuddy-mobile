@@ -433,6 +433,7 @@ class _TempGrid extends StatelessWidget {
     required this.readings,
     required this.printerId,
     required this.model,
+    required this.chamberHeater,
     required this.activeExtruder,
     required this.printing,
     this.panda,
@@ -449,6 +450,7 @@ class _TempGrid extends StatelessWidget {
   final PandaBreathState? panda;
   final int printerId;
   final String? model;
+  final bool chamberHeater;
   final int? activeExtruder;
   final bool printing;
 
@@ -514,6 +516,7 @@ class _TempGrid extends StatelessWidget {
       reading: r,
       printerId: printerId,
       model: model,
+      chamberHeater: chamberHeater,
       nozzleIndex: hardwareIndex(r),
       dualNozzle: dual,
       activeExtruder: activeExtruder,

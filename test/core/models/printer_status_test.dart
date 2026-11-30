@@ -625,6 +625,25 @@ void main() {
       expect(merged.chamberLight, isNull);
     });
 
+    test('a WebSocket frame, which carries no heater flag, keeps the one the '
+        'status route sent', () {
+      final polled = PrinterStatus.fromJson(const {
+        'id': 1,
+        'connected': true,
+        'supports_chamber_heater': true,
+      });
+      expect(polled.supportsChamberHeater, isTrue);
+      final frame = PrinterStatus.fromJson(const {'id': 1, 'connected': true});
+      expect(frame.supportsChamberHeater, isNull);
+
+      expect(frame.mergedWith(polled).supportsChamberHeater, isTrue);
+      const offline = PrinterStatus(id: 1, connected: false);
+      expect(offline.mergedWith(polled).supportsChamberHeater, isTrue);
+      // A later answer that says no wins over the remembered yes.
+      const no = PrinterStatus(id: 1, supportsChamberHeater: false);
+      expect(no.mergedWith(polled).supportsChamberHeater, isFalse);
+    });
+
     test('offline preserves identity, hardware, AMS storage and hms_errors', () {
       const prev = PrinterStatus(
         id: 1,

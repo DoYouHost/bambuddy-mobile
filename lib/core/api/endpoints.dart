@@ -268,9 +268,8 @@ abstract final class Endpoints {
   /// own `MAX_CHAMBER_TEMP_C` — **60 up to 1.2.5.x, 65 from 1.2.6** (commit
   /// `b04664c6`). The bound is a `Query(le=…)`, so an older server answers 422
   /// rather than clamping; gate on [ServerVersion.chamberMaxTargetC]. Returns
-  /// 400 unless the model has an active chamber heater (H2C/H2D/H2D
-  /// Pro/H2S/X2D) — gate client-side via `supportsChamberHeater` before
-  /// calling.
+  /// 400 unless the model has an active chamber heater, which the status says
+  /// ([PrinterStatus.supportsChamberHeater]) — gate on it before calling.
   static String chamberTemperature(int printerId) =>
       '$apiPrefix/printers/$printerId/temperature/chamber';
 

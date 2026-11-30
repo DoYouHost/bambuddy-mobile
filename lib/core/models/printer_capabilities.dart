@@ -6,10 +6,6 @@ library;
 
 import '../printers/model_registry.dart';
 
-/// Whether the model can actively heat its chamber (M141 has an effect).
-bool supportsChamberHeater(String? model) =>
-    printerModelOf(model)?.chamberHeater ?? false;
-
 /// Whether the model has a cooling/heating airduct flap that can be toggled.
 bool supportsAirduct(String? model) => printerModelOf(model)?.airduct ?? false;
 

@@ -43,6 +43,7 @@ PrinterStatus _$PrinterStatusFromJson(Map<String, dynamic> json) =>
       awaitingPlateClear: json['awaiting_plate_clear'] as bool?,
       hmsErrors: _toHmsListOrNull(json['hms_errors']),
       supportsDrying: json['supports_drying'] as bool?,
+      supportsChamberHeater: json['supports_chamber_heater'] as bool?,
       nozzles: _toNozzleListOrNull(json['nozzles']),
       nozzleRack: _toNozzleRackListOrNull(json['nozzle_rack']),
       filaSwitch: _toFilaSwitchOrNull(json['fila_switch']),

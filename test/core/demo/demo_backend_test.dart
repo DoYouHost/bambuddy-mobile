@@ -125,6 +125,23 @@ void main() {
   });
 
   group('printers', () {
+    test(
+      'the printers that heat their chamber say so, and the rest say no',
+      () async {
+        final all = await PrintersRepository(dio).fetchAll();
+
+        expect(
+          {for (final p in all) p.printer.id: p.status!.supportsChamberHeater},
+          {
+            // The X1C, P1S, P2S, X1C and P3C have no heater; the offline A1 mini
+            // reports nothing. The H2D (6) and the H3C (7) heat.
+            1: false, 2: false, 3: null, 4: false, //
+            5: false, 6: true, 7: true, 8: false,
+          },
+        );
+      },
+    );
+
     test('the H3C shows the rack printer features', () async {
       final h3c = (await PrintersRepository(
         dio,

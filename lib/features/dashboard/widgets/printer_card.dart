@@ -352,6 +352,7 @@ class _PrinterCardState extends State<PrinterCard> {
               panda: status?.pandaBreath,
               printerId: printerId,
               model: model,
+              chamberHeater: status?.supportsChamberHeater == true,
               activeExtruder: status?.activeExtruder,
               printing: printing,
               nozzles: status?.nozzleRack,

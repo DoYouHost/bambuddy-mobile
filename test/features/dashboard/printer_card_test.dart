@@ -5912,6 +5912,7 @@ void main() {
               status: PrinterStatus(
                 id: 1,
                 model: 'H2D',
+                supportsChamberHeater: true,
                 connected: true,
                 state: 'IDLE',
                 // Heating: on a cooling flap the sheet locks the target.
@@ -5937,6 +5938,63 @@ void main() {
         expect(commands.calls, ['chamber:1:65']);
       },
     );
+
+    // As the web, the server's word decides (`supports_chamber_heater ===
+    // true`), whatever the model is called.
+    for (final (model, heater) in [
+      ('X1E', true),
+      ('H2D', false),
+      ('H2D', null),
+    ]) {
+      testWidgets('the chamber of a $model the server says $heater of', (
+        tester,
+      ) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        mockServer(dio).onPost(
+          '/api/v1/printers/1/temperature/chamber',
+          (server) => server.reply(200, {'success': true}),
+          queryParameters: {'target': 45},
+        );
+        final log = captureRequests(dio);
+        await tester.pumpWidget(
+          _cardWithProviders(
+            PrinterWithStatus(
+              printer: Printer(id: 1, name: model),
+              status: PrinterStatus(
+                id: 1,
+                model: model,
+                supportsChamberHeater: heater,
+                connected: true,
+                state: 'IDLE',
+                temperatures: const {'chamber': 30, 'chamber_target': 45},
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                PrinterCommandsRepository(dio),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          byLogId('printer.temperature_chamber'),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+
+        if (heater != true) {
+          expect(byLogId('temperature.set'), findsNothing);
+          return;
+        }
+        await tester.tap(byLogId('temperature.set'));
+        await tester.pumpAndSettle();
+        // Replayed on an X1E by `chamber_heater_contract_test.dart`.
+        expectSentAsRecorded('chamber_target', writesOf(log.requests));
+      });
+    }
 
     testWidgets('"turn off" and "set" in the sheet are two different names', (
       tester,
@@ -5976,6 +6034,7 @@ void main() {
       status: PrinterStatus(
         id: 1,
         model: 'H2D',
+        supportsChamberHeater: true,
         connected: true,
         state: 'IDLE',
         airductMode: 1,
@@ -6042,6 +6101,7 @@ void main() {
                       status: PrinterStatus(
                         id: 1,
                         model: 'H2D',
+                        supportsChamberHeater: true,
                         connected: true,
                         state: 'IDLE',
                         airductMode: 0,
