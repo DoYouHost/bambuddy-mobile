@@ -21,6 +21,7 @@ import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/pause_marker.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -2841,6 +2842,40 @@ void main() {
 
         expect(find.text(pl.amsUnloadAllMessage('AMS 3P')), findsOneWidget);
       });
+
+      // The demo's P3C is the widest case: seven slots, one in its hotend, and
+      // seven docks in the rack.
+      for (final scale in [1.0, 1.5, 2.0]) {
+        for (final compact in [false, true]) {
+          testWidgets('a full P3C card fits at text scale $scale, '
+              '${compact ? 'compact' : 'detailed'}', (tester) async {
+            final item = PrinterWithStatus(
+              printer: const Printer(id: 1, name: 'P3C', model: 'P3C'),
+              status: PrinterStatus.fromJson({
+                ...DemoBackend.fresh().statusData(8),
+                'id': 1,
+              }),
+            );
+            await pumpAt(
+              tester,
+              scale,
+              item,
+              extra: [
+                unloadAllGate,
+                compactAmsLayoutProvider.overrideWith(
+                  compact ? _CompactAmsOn.new : _CompactAmsOff.new,
+                ),
+              ],
+            );
+            await tester.pump(const Duration(seconds: 1));
+
+            // An overflow is a FlutterError, which fails the test on its own.
+            expect(tester.takeException(), isNull);
+            expect(find.textContaining('AMS 3P'), findsWidgets);
+            expect(unloadAll(), findsOneWidget);
+          });
+        }
+      }
 
       testWidgets('without the drying control a chip shows the readings', (
         tester,
