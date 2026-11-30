@@ -2045,7 +2045,7 @@
       }
     }
   },
-  "maintenanceDueIn": "Vence en {hours} h",
+  "maintenanceDueIn": "Vence en {duration}",
   "@maintenanceDueIn": {
     "placeholders": {
       "hours": {
@@ -2053,7 +2053,7 @@
       }
     }
   },
-  "maintenanceOverdueBy": "Vencida hace {hours} h",
+  "maintenanceOverdueBy": "Vencida por {duration}",
   "@maintenanceOverdueBy": {
     "placeholders": {
       "hours": {
@@ -5088,5 +5088,16 @@
   "mwNotAModel": "Abre primero la página de un modelo",
   "mappingAuto": "Automático",
   "mappingNeedsShort": "Requiere:",
-  "amsLoadAms3pEmpty": "La ranura {slot} no tiene filamento. Pon una bobina en la ranura, configura su filamento y vuelve a cargar."
+  "amsLoadAms3pEmpty": "La ranura {slot} no tiene filamento. Pon una bobina en la ranura, configura su filamento y vuelve a cargar.",
+  "maintenanceIntervalPrints": "Número de impresiones",
+  "maintenanceIntervalGrams": "Filamento (g)",
+  "maintenanceEveryPrints": "{count, plural, one{Cada impresión} other{Cada {count} impresiones}}",
+  "maintenanceEveryWeight": "Cada {weight}",
+  "maintenanceDurationHours": "{hours} h",
+  "maintenanceDurationPrints": "{count, plural, one{{count} impresión} other{{count} impresiones}}",
+  "maintenanceDurationDays": "{count, plural, one{{count} día} other{{count} días}}",
+  "maintenanceDurationWeeks": "{count, plural, one{{count} semana} other{{count} semanas}}",
+  "maintenanceDurationMonths": "{count, plural, one{{count} mes} other{{count} meses}}",
+  "maintenanceDueToday": "Vence hoy",
+  "maintenanceOverdueNow": "Vencida"
 }

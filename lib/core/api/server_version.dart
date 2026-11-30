@@ -145,6 +145,10 @@ enum ServerFeature {
   /// routes: a log of every reset, with who, when and a comment. An older server
   /// answers 404 or 405.
   maintenanceLog,
+
+  /// `prints` and `grams` as a maintenance interval type. An older server
+  /// answers 422 to either.
+  maintenanceCountedIntervals,
 }
 
 /// A bambuddy server version, comparable across both numbering schemes the
@@ -265,6 +269,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.ams3hUnloadAll: (1, 3, 3, 0),
     ServerFeature.queueDuplicate: (1, 3, 3, 0),
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
+    ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
   };
 
   /// Whether this server is at or past the release that introduced [feature].

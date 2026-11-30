@@ -34,14 +34,27 @@ class MaintenanceRepository {
     _serverVersion,
   );
 
+  /// Whether the server counts intervals in prints and grams (#3086). An
+  /// older one answers 422 to either, so the type form offers them only where
+  /// this says yes. Observed in the overview, which names the count fields.
+  late final countedCapability = ObservedCapability(
+    ServerFeature.maintenanceCountedIntervals,
+    _serverVersion,
+  );
+
   /// `GET /maintenance/overview` — all active printers. Skip unparseable entries.
   Future<List<PrinterMaintenanceOverview>> fetchOverview() async {
-    return guard(
+    final overview = await guard(
       () => _dio.getList(
         Endpoints.maintenanceOverview,
         PrinterMaintenanceOverview.fromJson,
       ),
     );
+    countedCapability.observeFirst(
+      overview.expand((p) => p.maintenanceItems),
+      (item) => item.servesCounts,
+    );
+    return overview;
   }
 
   /// `GET /maintenance/printers/{id}` — one printer. Auth errors bubble up
@@ -202,11 +215,15 @@ class MaintenanceRepository {
       Endpoints.maintenanceItem(itemId),
       data: {
         'enabled': ?enabled,
-        if (clearInterval)
-          'custom_interval_hours': null
-        else
+        // A reset drops the unit override too, as the web's does: the type's
+        // own number in another unit is not its default.
+        if (clearInterval) ...{
+          'custom_interval_hours': null,
+          'custom_interval_type': null,
+        } else ...{
           'custom_interval_hours': ?customIntervalHours,
-        'custom_interval_type': ?customIntervalType,
+          'custom_interval_type': ?customIntervalType,
+        },
       },
     ),
   );

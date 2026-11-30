@@ -1504,8 +1504,8 @@
   "maintenanceEmpty": "Brak danych o konserwacji",
   "maintenanceTotalHours": "{hours} h łącznie",
   "maintenanceDueBadge": "{count} zaległe",
-  "maintenanceDueIn": "Za {hours} h",
-  "maintenanceOverdueBy": "Przeterminowane o {hours} h",
+  "maintenanceDueIn": "Za {duration}",
+  "maintenanceOverdueBy": "Przeterminowane o {duration}",
   "maintenancePerform": "Oznacz wykonane",
   "maintenancePerformConfirm": "Zresetować licznik dla tej czynności konserwacji?",
   "maintenanceNotesHint": "Notatka (opcjonalnie)",
@@ -4399,5 +4399,16 @@
   "mwNotAModel": "Najpierw otwórz stronę modelu",
   "mappingAuto": "Automatycznie",
   "mappingNeedsShort": "Wymaga:",
-  "amsLoadAms3pEmpty": "W slocie {slot} nie ma filamentu. Włóż szpulę do slotu, ustaw jej filament i załaduj ponownie."
+  "amsLoadAms3pEmpty": "W slocie {slot} nie ma filamentu. Włóż szpulę do slotu, ustaw jej filament i załaduj ponownie.",
+  "maintenanceIntervalPrints": "Liczba wydruków",
+  "maintenanceIntervalGrams": "Filament (g)",
+  "maintenanceEveryPrints": "{count, plural, one{Co {count} wydruk} few{Co {count} wydruki} many{Co {count} wydruków} other{Co {count} wydruku}}",
+  "maintenanceEveryWeight": "Co {weight}",
+  "maintenanceDurationHours": "{hours} h",
+  "maintenanceDurationPrints": "{count, plural, one{{count} wydruk} few{{count} wydruki} many{{count} wydruków} other{{count} wydruku}}",
+  "maintenanceDurationDays": "{count, plural, one{{count} dzień} few{{count} dni} many{{count} dni} other{{count} dnia}}",
+  "maintenanceDurationWeeks": "{count, plural, one{{count} tydzień} few{{count} tygodnie} many{{count} tygodni} other{{count} tygodnia}}",
+  "maintenanceDurationMonths": "{count, plural, one{{count} miesiąc} few{{count} miesiące} many{{count} miesięcy} other{{count} miesiąca}}",
+  "maintenanceDueToday": "Termin dzisiaj",
+  "maintenanceOverdueNow": "Przeterminowane"
 }

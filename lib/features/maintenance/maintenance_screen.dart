@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
+import 'maintenance_format.dart';
 import 'maintenance_icons.dart';
 import 'maintenance_providers.dart';
 
@@ -146,7 +147,7 @@ class _PrinterSectionState extends State<_PrinterSection> {
     final t = DashTokens.of(context);
     final printer = widget.printer;
     final items = [...printer.maintenanceItems]
-      ..sort((a, b) => a.hoursUntilDue.compareTo(b.hoursUntilDue));
+      ..sort(MaintenanceStatus.byUrgency);
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -262,9 +263,9 @@ class _MaintenanceRow extends ConsumerWidget {
     final tileAccent = due ? t.accentOrange : t.accentGreen;
     final inkAccent = due ? t.accentOrangeInk : t.accentGreenInk;
 
-    final dueText = item.isDue
-        ? l10n.maintenanceOverdueBy(item.hoursUntilDue.abs().round())
-        : l10n.maintenanceDueIn(item.hoursUntilDue.round());
+    final dueStyle = t.monoLabel.copyWith(
+      color: due ? t.accentOrangeInk : t.textTertiary,
+    );
 
     return Opacity(
       opacity: item.enabled ? 1 : 0.5,
@@ -306,11 +307,25 @@ class _MaintenanceRow extends ConsumerWidget {
                         color: tileAccent,
                       ),
                       const SizedBox(height: DashSpace.sm),
-                      Text(
-                        dueText,
-                        style: t.monoLabel.copyWith(
-                          color: due ? t.accentOrangeInk : t.textTertiary,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // The unit's glyph, scaled with the line it opens.
+                          // The words name the unit, so it is not read out.
+                          Icon(
+                            maintenanceIntervalIcon(item.interval),
+                            size: DashIcon.xs,
+                            applyTextScaling: true,
+                            color: dueStyle.color,
+                          ),
+                          const SizedBox(width: DashSpace.xs),
+                          Expanded(
+                            child: Text(
+                              maintenanceStatusText(l10n, item),
+                              style: dueStyle,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

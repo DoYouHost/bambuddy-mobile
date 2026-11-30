@@ -8,7 +8,9 @@ import '../../core/models/maintenance.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
+import '../../providers.dart';
 import '../common/dash_async.dart';
+import 'maintenance_format.dart';
 import 'maintenance_icons.dart';
 import 'maintenance_providers.dart';
 
@@ -227,9 +229,7 @@ class _TypeTile extends ConsumerWidget {
       title: Text(type.name, style: t.titleSm),
       subtitle: Text(
         [
-          type.isDays
-              ? l10n.maintenanceEveryDays(type.defaultIntervalHours.round())
-              : l10n.maintenanceEveryHours(type.defaultIntervalHours.round()),
+          maintenanceEveryText(l10n, type.interval, type.defaultIntervalHours),
           if (type.isSystem) l10n.maintenanceSystemType,
         ].join(' · '),
         style: t.label,
@@ -278,9 +278,7 @@ class _OverrideTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
-    final unit = item.intervalType == 'days'
-        ? l10n.maintenanceEveryDays(item.intervalHours.round())
-        : l10n.maintenanceEveryHours(item.intervalHours.round());
+    final every = maintenanceEveryText(l10n, item.interval, item.intervalHours);
     return Opacity(
       opacity: item.enabled ? 1 : 0.5,
       child: ListTile(
@@ -290,7 +288,7 @@ class _OverrideTile extends ConsumerWidget {
           color: t.textSecondary,
         ),
         title: Text(item.maintenanceTypeName, style: t.titleSm),
-        subtitle: Text(unit, style: t.monoLabel),
+        subtitle: Text(every, style: t.monoLabel),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -446,6 +444,13 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
     final theme = Theme.of(context);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final printers = _availablePrinters();
+    final counted = ref.watch(maintenanceCountedIntervalsProvider).orFalse;
+    final units = [
+      for (final unit in MaintenanceInterval.values)
+        // An older server refuses the counted units. A type already in one
+        // keeps its own listed, or the field would open empty.
+        if (counted || !unit.isCounted || unit.name == _intervalType) unit,
+    ];
 
     return DraggableScrollableSheet(
       expand: false,
@@ -489,25 +494,25 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
                     id: 'maintenance_type_form.interval_type',
                     label: Text(l10n.maintenanceFieldIntervalType),
                     initialSelection: _intervalType,
-                    onSelected: (v) =>
-                        setState(() => _intervalType = v ?? 'hours'),
+                    onSelected: (v) => setState(() {
+                      _intervalType = v ?? MaintenanceInterval.hours.name;
+                      // A new type starts from a sensible number for its unit,
+                      // as on the web: 100 hours is not 100 prints.
+                      if (!_isEdit) {
+                        _interval.text =
+                            '${MaintenanceInterval.of(_intervalType).suggested}';
+                      }
+                    }),
                     entries: [
-                      DropdownMenuEntry(
-                        value: 'hours',
-                        label: l10n.maintenanceIntervalHours,
-                        labelWidget: logTag(
-                          'maintenance_type_form.interval_type.hours',
-                          Text(l10n.maintenanceIntervalHours),
+                      for (final unit in units)
+                        DropdownMenuEntry(
+                          value: unit.name,
+                          label: maintenanceIntervalName(l10n, unit),
+                          labelWidget: logTag(
+                            'maintenance_type_form.interval_type.${unit.name}',
+                            Text(maintenanceIntervalName(l10n, unit)),
+                          ),
                         ),
-                      ),
-                      DropdownMenuEntry(
-                        value: 'days',
-                        label: l10n.maintenanceIntervalDays,
-                        labelWidget: logTag(
-                          'maintenance_type_form.interval_type.days',
-                          Text(l10n.maintenanceIntervalDays),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -677,9 +682,7 @@ class _IntervalEditDialogState extends State<_IntervalEditDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final unit = widget.item.intervalType == 'days'
-        ? l10n.maintenanceIntervalDays
-        : l10n.maintenanceIntervalHours;
+    final unit = maintenanceIntervalName(l10n, widget.item.interval);
     return AlertDialog(
       title: Text(l10n.maintenanceEditInterval),
       content: Column(

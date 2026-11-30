@@ -2587,19 +2587,19 @@
       }
     }
   },
-  "maintenanceDueIn": "Due in {hours} h",
+  "maintenanceDueIn": "Due in {duration}",
   "@maintenanceDueIn": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },
-  "maintenanceOverdueBy": "Overdue by {hours} h",
+  "maintenanceOverdueBy": "Overdue by {duration}",
   "@maintenanceOverdueBy": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },
@@ -8189,5 +8189,65 @@
         "type": "int"
       }
     }
-  }
+  },
+  "maintenanceIntervalPrints": "Number of prints",
+  "maintenanceIntervalGrams": "Filament (g)",
+  "maintenanceEveryPrints": "{count, plural, one{Every print} other{Every {count} prints}}",
+  "@maintenanceEveryPrints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceEveryWeight": "Every {weight}",
+  "@maintenanceEveryWeight": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceDurationHours": "{hours} h",
+  "@maintenanceDurationHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationPrints": "{count, plural, one{{count} print} other{{count} prints}}",
+  "@maintenanceDurationPrints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationDays": "{count, plural, one{{count} day} other{{count} days}}",
+  "@maintenanceDurationDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationWeeks": "{count, plural, one{{count} week} other{{count} weeks}}",
+  "@maintenanceDurationWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationMonths": "{count, plural, one{{count} month} other{{count} months}}",
+  "@maintenanceDurationMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDueToday": "Due today",
+  "maintenanceOverdueNow": "Overdue"
 }

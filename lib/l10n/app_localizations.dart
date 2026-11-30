@@ -6278,14 +6278,14 @@ abstract class AppLocalizations {
   /// No description provided for @maintenanceDueIn.
   ///
   /// In en, this message translates to:
-  /// **'Due in {hours} h'**
-  String maintenanceDueIn(int hours);
+  /// **'Due in {duration}'**
+  String maintenanceDueIn(String duration);
 
   /// No description provided for @maintenanceOverdueBy.
   ///
   /// In en, this message translates to:
-  /// **'Overdue by {hours} h'**
-  String maintenanceOverdueBy(int hours);
+  /// **'Overdue by {duration}'**
+  String maintenanceOverdueBy(String duration);
 
   /// No description provided for @maintenancePerform.
   ///
@@ -18244,6 +18244,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Slot {slot} holds no filament. Put a spool in the slot, set its filament, then load again.'**
   String amsLoadAms3pEmpty(int slot);
+
+  /// No description provided for @maintenanceIntervalPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of prints'**
+  String get maintenanceIntervalPrints;
+
+  /// No description provided for @maintenanceIntervalGrams.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament (g)'**
+  String get maintenanceIntervalGrams;
+
+  /// No description provided for @maintenanceEveryPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Every print} other{Every {count} prints}}'**
+  String maintenanceEveryPrints(int count);
+
+  /// No description provided for @maintenanceEveryWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {weight}'**
+  String maintenanceEveryWeight(String weight);
+
+  /// No description provided for @maintenanceDurationHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String maintenanceDurationHours(int hours);
+
+  /// No description provided for @maintenanceDurationPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} print} other{{count} prints}}'**
+  String maintenanceDurationPrints(int count);
+
+  /// No description provided for @maintenanceDurationDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} day} other{{count} days}}'**
+  String maintenanceDurationDays(int count);
+
+  /// No description provided for @maintenanceDurationWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} week} other{{count} weeks}}'**
+  String maintenanceDurationWeeks(int count);
+
+  /// No description provided for @maintenanceDurationMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} month} other{{count} months}}'**
+  String maintenanceDurationMonths(int count);
+
+  /// No description provided for @maintenanceDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get maintenanceDueToday;
+
+  /// No description provided for @maintenanceOverdueNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get maintenanceOverdueNow;
 }
 
 class _AppLocalizationsDelegate

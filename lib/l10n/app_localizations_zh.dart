@@ -3682,13 +3682,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String maintenanceDueIn(int hours) {
-    return '$hours 小时后到期';
+  String maintenanceDueIn(String duration) {
+    return '$duration后到期';
   }
 
   @override
-  String maintenanceOverdueBy(int hours) {
-    return '已逾期 $hours 小时';
+  String maintenanceOverdueBy(String duration) {
+    return '已逾期 $duration';
   }
 
   @override
@@ -10548,4 +10548,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String amsLoadAms3pEmpty(int slot) {
     return '料槽 $slot 中没有耗材。请将料盘放入料槽，设置其耗材后再次进料。';
   }
+
+  @override
+  String get maintenanceIntervalPrints => '打印次数';
+
+  @override
+  String get maintenanceIntervalGrams => '耗材 (g)';
+
+  @override
+  String maintenanceEveryPrints(int count) {
+    return '每 $count 次打印';
+  }
+
+  @override
+  String maintenanceEveryWeight(String weight) {
+    return '每 $weight';
+  }
+
+  @override
+  String maintenanceDurationHours(int hours) {
+    return '$hours 小时';
+  }
+
+  @override
+  String maintenanceDurationPrints(int count) {
+    return '$count 次打印';
+  }
+
+  @override
+  String maintenanceDurationDays(int count) {
+    return '$count 天';
+  }
+
+  @override
+  String maintenanceDurationWeeks(int count) {
+    return '$count 周';
+  }
+
+  @override
+  String maintenanceDurationMonths(int count) {
+    return '$count 个月';
+  }
+
+  @override
+  String get maintenanceDueToday => '今天到期';
+
+  @override
+  String get maintenanceOverdueNow => '已逾期';
 }

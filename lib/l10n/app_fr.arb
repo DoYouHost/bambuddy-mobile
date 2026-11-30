@@ -2045,7 +2045,7 @@
       }
     }
   },
-  "maintenanceDueIn": "À faire dans {hours} h",
+  "maintenanceDueIn": "À faire dans {duration}",
   "@maintenanceDueIn": {
     "placeholders": {
       "hours": {
@@ -2053,7 +2053,7 @@
       }
     }
   },
-  "maintenanceOverdueBy": "En retard de {hours} h",
+  "maintenanceOverdueBy": "En retard de {duration}",
   "@maintenanceOverdueBy": {
     "placeholders": {
       "hours": {
@@ -5088,5 +5088,16 @@
   "mwNotAModel": "Ouvrez d’abord la page d’un modèle",
   "mappingAuto": "Automatique",
   "mappingNeedsShort": "Requis :",
-  "amsLoadAms3pEmpty": "L’emplacement {slot} n’a pas de filament. Placez une bobine dans l’emplacement, réglez son filament, puis chargez à nouveau."
+  "amsLoadAms3pEmpty": "L’emplacement {slot} n’a pas de filament. Placez une bobine dans l’emplacement, réglez son filament, puis chargez à nouveau.",
+  "maintenanceIntervalPrints": "Nombre d’impressions",
+  "maintenanceIntervalGrams": "Filament (g)",
+  "maintenanceEveryPrints": "{count, plural, one{Toutes les impressions} other{Toutes les {count} impressions}}",
+  "maintenanceEveryWeight": "Tous les {weight}",
+  "maintenanceDurationHours": "{hours} h",
+  "maintenanceDurationPrints": "{count, plural, one{{count} impression} other{{count} impressions}}",
+  "maintenanceDurationDays": "{count, plural, one{{count} jour} other{{count} jours}}",
+  "maintenanceDurationWeeks": "{count, plural, one{{count} semaine} other{{count} semaines}}",
+  "maintenanceDurationMonths": "{count, plural, one{{count} mois} other{{count} mois}}",
+  "maintenanceDueToday": "À faire aujourd’hui",
+  "maintenanceOverdueNow": "En retard"
 }

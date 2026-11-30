@@ -3885,13 +3885,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String maintenanceDueIn(int hours) {
-    return 'Fällig in $hours h';
+  String maintenanceDueIn(String duration) {
+    return 'Noch $duration';
   }
 
   @override
-  String maintenanceOverdueBy(int hours) {
-    return 'Seit $hours h überfällig';
+  String maintenanceOverdueBy(String duration) {
+    return 'Überfällig um $duration';
   }
 
   @override
@@ -11114,4 +11114,81 @@ class AppLocalizationsDe extends AppLocalizations {
   String amsLoadAms3pEmpty(int slot) {
     return 'Slot $slot hat kein Filament. Lege eine Spule in den Slot, stelle ihr Filament ein und lade erneut.';
   }
+
+  @override
+  String get maintenanceIntervalPrints => 'Anzahl Drucke';
+
+  @override
+  String get maintenanceIntervalGrams => 'Filament (g)';
+
+  @override
+  String maintenanceEveryPrints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Alle $count Drucke',
+      one: 'Nach jedem Druck',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceEveryWeight(String weight) {
+    return 'Alle $weight';
+  }
+
+  @override
+  String maintenanceDurationHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String maintenanceDurationPrints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Drucke',
+      one: '$count Druck',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Tage',
+      one: '$count Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Wochen',
+      one: '$count Woche',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Monate',
+      one: '$count Monat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceDueToday => 'Heute fällig';
+
+  @override
+  String get maintenanceOverdueNow => 'Überfällig';
 }

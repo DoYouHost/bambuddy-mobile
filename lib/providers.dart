@@ -1152,6 +1152,12 @@ final maintenanceLogSupportedProvider = capabilityGate(
   (ref) => ref.watch(maintenanceRepositoryProvider).logCapability,
 );
 
+/// Whether a maintenance interval can be counted in prints or grams. See
+/// `MaintenanceRepository.countedCapability`.
+final maintenanceCountedIntervalsProvider = capabilityGate(
+  (ref) => ref.watch(maintenanceRepositoryProvider).countedCapability,
+);
+
 final firmwareRepositoryProvider = Provider<FirmwareRepository>(
   (ref) => FirmwareRepository(ref.watch(apiClientProvider).dio),
 );

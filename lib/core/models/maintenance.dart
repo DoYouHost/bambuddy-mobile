@@ -8,6 +8,29 @@ part 'maintenance.g.dart';
 /// Urgency of maintenance task calculated from server flags.
 enum MaintenanceSeverity { ok, warning, due }
 
+/// What a task's interval is counted in; [Enum.name] is the wire value.
+/// Prints and grams are counted from the print log (server #3086): every print
+/// that ran counts, whatever its outcome.
+enum MaintenanceInterval {
+  hours(100),
+  days(30),
+  prints(50),
+  grams(1000);
+
+  const MaintenanceInterval(this.suggested);
+
+  /// The interval a new task starts with when this unit is picked
+  /// (`DEFAULT_INTERVAL`, `MaintenancePage.tsx`).
+  final int suggested;
+
+  bool get isCounted => this == prints || this == grams;
+
+  /// A missing or unknown value reads as print hours, as on the web
+  /// (`item.interval_type || 'hours'`).
+  static MaintenanceInterval of(String? wire) =>
+      values.asNameMap()[wire] ?? hours;
+}
+
 /// Maintenance overview for single printer from `GET /maintenance/overview`
 /// (and `GET /maintenance/printers/{id}`) — `PrinterMaintenanceOverview`.
 /// Defensive parsing: besides IDs, all numeric via tolerant helpers accepting
@@ -72,6 +95,9 @@ class MaintenanceStatus {
     this.hoursUntilDue = 0,
     this.daysSinceMaintenance,
     this.daysUntilDue,
+    this.countSinceMaintenance,
+    this.countUntilDue,
+    this.servesCounts = false,
     this.isDue = false,
     this.isWarning = false,
     this.lastPerformedAtRaw,
@@ -115,6 +141,19 @@ class MaintenanceStatus {
   @JsonKey(fromJson: toDoubleOrNull)
   final double? daysUntilDue;
 
+  /// Prints or grams since the task was last done, and what is left of the
+  /// interval; null on the clock types and from an older server.
+  @JsonKey(fromJson: toDoubleOrNull)
+  final double? countSinceMaintenance;
+
+  @JsonKey(fromJson: toDoubleOrNull)
+  final double? countUntilDue;
+
+  /// The payload named the count fields, so the server takes the counted
+  /// interval types: a newer one sends them as null on every other task.
+  @JsonKey(readValue: _namesCounts)
+  final bool servesCounts;
+
   final bool isDue;
   final bool isWarning;
 
@@ -130,12 +169,43 @@ class MaintenanceStatus {
       ? MaintenanceSeverity.warning
       : MaintenanceSeverity.ok;
 
+  MaintenanceInterval get interval => MaintenanceInterval.of(intervalType);
+
+  /// What is left of the interval in its own unit, negative once overdue
+  /// (`getStatusText`, `MaintenancePage.tsx`). The hour fields are 0 on every
+  /// other type, so they answer for print hours only.
+  double get remaining => switch (interval) {
+    MaintenanceInterval.hours => hoursUntilDue,
+    MaintenanceInterval.days => daysUntilDue ?? 0,
+    MaintenanceInterval.prints ||
+    MaintenanceInterval.grams => countUntilDue ?? 0,
+  };
+
   /// Progress to due date in range 0..1 (for progress bar). Beyond due clamped to 1.
   double get progress {
     if (intervalHours <= 0) return 0;
-    return (hoursSinceMaintenance / intervalHours).clamp(0, 1).toDouble();
+    final done = switch (interval) {
+      MaintenanceInterval.hours => hoursSinceMaintenance,
+      MaintenanceInterval.days => daysSinceMaintenance ?? 0,
+      MaintenanceInterval.prints ||
+      MaintenanceInterval.grams => countSinceMaintenance ?? 0,
+    };
+    return (done / intervalHours).clamp(0, 1).toDouble();
+  }
+
+  /// The web's order within a printer: due, then warning, then by task type.
+  /// What is left cannot order tasks counted in different units.
+  static int byUrgency(MaintenanceStatus a, MaintenanceStatus b) {
+    int rank(MaintenanceStatus s) => s.severity.index;
+    final urgency = rank(b).compareTo(rank(a));
+    return urgency != 0
+        ? urgency
+        : a.maintenanceTypeId.compareTo(b.maintenanceTypeId);
   }
 }
+
+Object? _namesCounts(Map<dynamic, dynamic> json, String _) =>
+    json.containsKey('count_since_maintenance');
 
 /// Maintenance type in the catalog (`MaintenanceTypeResponse`) — a task
 /// definition (system default or user custom) with its default interval.
@@ -162,7 +232,7 @@ class MaintenanceType {
   @JsonKey(fromJson: toDouble)
   final double defaultIntervalHours;
 
-  /// "hours" (print hours) or "days" (calendar days).
+  /// A [MaintenanceInterval] name.
   final String intervalType;
 
   /// Lucide-style icon name (mapped to Material in [maintenance_icons.dart]).
@@ -175,11 +245,7 @@ class MaintenanceType {
   /// apply to printers automatically; custom types are user-managed.
   final bool isSystem;
 
-  bool get isDays => intervalType == 'days';
-
-  /// Compact interval label, e.g. "100h" or "30d".
-  String get intervalLabel =>
-      '${defaultIntervalHours.round()}${isDays ? 'd' : 'h'}';
+  MaintenanceInterval get interval => MaintenanceInterval.of(intervalType);
 }
 
 /// Create/update body for a maintenance type (`MaintenanceTypeCreate`/`Update`).

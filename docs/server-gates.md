@@ -820,3 +820,14 @@ the other two. The CSV starts with a byte order mark (so Excel reads UTF-8) and 
 columns are written as text, never as formulas; the cleanup keeps at least the last day, and
 an age outside 1..36500 is a 422, not clamped.
 
+### maintenanceCountedIntervals — 1.3.3 (server #3086, commit 7feb5fe4)
+
+`prints` and `grams` as `interval_type` on a maintenance type and as
+`custom_interval_type` on a printer's task, with `count_since_maintenance` and
+`count_until_due` on each task's status. An older server holds both fields to
+`^(hours|days)$`, so a write is a **422** and not a silent drop. Only the type form
+reads the gate: what a task is counted in comes from the task itself.
+`MaintenanceRepository.countedCapability` settles it off the overview, where a server
+from the commit on names the count fields on every task, null on the clock types. A fleet
+with no task leaves the version to decide. Being early costs one refused save on a
+1.3.3b1 daily older than the commit, until the overview has been read.

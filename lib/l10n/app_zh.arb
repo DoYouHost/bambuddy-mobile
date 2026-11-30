@@ -1027,8 +1027,8 @@
   "maintenanceEmpty": "暂无维护数据",
   "maintenanceTotalHours": "累计 {hours} 小时",
   "maintenanceDueBadge": "{count} 项到期",
-  "maintenanceDueIn": "{hours} 小时后到期",
-  "maintenanceOverdueBy": "已逾期 {hours} 小时",
+  "maintenanceDueIn": "{duration}后到期",
+  "maintenanceOverdueBy": "已逾期 {duration}",
   "maintenancePerform": "标记完成",
   "maintenancePerformConfirm": "重置该维护任务的计数？",
   "maintenanceNotesHint": "备注（可选）",
@@ -3070,5 +3070,16 @@
   "mwNotAModel": "请先打开模型页面",
   "mappingAuto": "自动",
   "mappingNeedsShort": "需要：",
-  "amsLoadAms3pEmpty": "料槽 {slot} 中没有耗材。请将料盘放入料槽，设置其耗材后再次进料。"
+  "amsLoadAms3pEmpty": "料槽 {slot} 中没有耗材。请将料盘放入料槽，设置其耗材后再次进料。",
+  "maintenanceIntervalPrints": "打印次数",
+  "maintenanceIntervalGrams": "耗材 (g)",
+  "maintenanceEveryPrints": "每 {count} 次打印",
+  "maintenanceEveryWeight": "每 {weight}",
+  "maintenanceDurationHours": "{hours} 小时",
+  "maintenanceDurationPrints": "{count} 次打印",
+  "maintenanceDurationDays": "{count} 天",
+  "maintenanceDurationWeeks": "{count} 周",
+  "maintenanceDurationMonths": "{count} 个月",
+  "maintenanceDueToday": "今天到期",
+  "maintenanceOverdueNow": "已逾期"
 }
