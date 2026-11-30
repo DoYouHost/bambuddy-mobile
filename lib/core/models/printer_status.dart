@@ -530,16 +530,11 @@ class PrinterStatus {
   }
 
   /// Whether this model calls its enclosure fan the *exhaust* fan rather than
-  /// the chamber fan. P2S/X2D follow the printer's own screen and Bambu Studio
-  /// here; every other enclosed model (X1/P1S/H2*) says "chamber". Mirrors the
-  /// server's `uses_exhaust_fan_label`, including its normalization, so a model
-  /// reported as an internal code (`N7`/`N6`) resolves the same way.
-  bool get usesExhaustFanLabel => const {
-    'P2S',
-    'X2D',
-    'N7',
-    'N6',
-  }.contains(model?.trim().toUpperCase().replaceAll(RegExp(r'[ -]'), ''));
+  /// the chamber fan: every model but the X1 family and the P1S, as in Bambu
+  /// Studio. Mirrors the server's `uses_exhaust_fan_label`
+  /// (`EXHAUST_FAN_LABEL_MODELS`, #3521, #3737), including its normalization, so
+  /// a model reported as an internal code resolves the same way.
+  bool get usesExhaustFanLabel => _exhaustLabelModels.contains(_modelKey);
 
   /// Whether to offer the enclosure fan (big fan 2) at all.
   ///
@@ -548,10 +543,22 @@ class PrinterStatus {
   /// so the speed alone cannot tell a fitted machine from a base one. Servers
   /// from 1.2.5.2 answer that with [exhaustFanPresent]; older ones don't know,
   /// and `null` there keeps the pre-1.2.5.2 behaviour of showing the fan rather
-  /// than hiding a control that works.
+  /// than hiding a control that works. Everywhere else the fan is built in and
+  /// always offered (`MODELS_WITH_EXHAUST_KIT`, `PrintersPage.tsx`).
   bool get chamberFanAvailable =>
       bigFan2Speed != null &&
-      (!usesExhaustFanLabel || (exhaustFanPresent ?? true));
+      (!_exhaustKitModels.contains(_modelKey) || (exhaustFanPresent ?? true));
+
+  String? get _modelKey =>
+      model?.trim().toUpperCase().replaceAll(RegExp(r'[ -]'), '');
+
+  static const _exhaustLabelModels = {
+    ..._exhaustKitModels,
+    'H2D', 'H2DPRO', 'H2C', 'H2S', 'H3C', 'P3C', // display names
+    'O1D', 'O1E', 'O2D', 'O1C', 'O1C2', 'O1S', 'N10', 'N11', // internal codes
+  };
+
+  static const _exhaustKitModels = {'P2S', 'X2D', 'N7', 'N6'};
 
   /// true = heating, false = cooling, null = none/unknown mode.
   bool? get airductIsHeating => switch (airductMode) {
