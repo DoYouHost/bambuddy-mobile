@@ -14,6 +14,7 @@ import '../../core/format/filament_colour.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/printer.dart';
+import '../../core/models/printer_capabilities.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/printers/gcode_compat.dart';
@@ -991,8 +992,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     _extras.costCenterId,
   )?.id;
 
-  bool get _dualNozzle =>
-      queueDualNozzleModels.contains(_printer.model?.toUpperCase());
+  bool get _dualNozzle => hasDualNozzle(_printer.model);
 
   /// Only while the server holds snippets: the flag does nothing without them.
   bool? get _injectionPayload =>

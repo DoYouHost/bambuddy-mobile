@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/cost_center.dart';
 import '../../core/models/printer.dart';
+import '../../core/models/printer_capabilities.dart';
 import '../../core/settings/print_options.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -219,7 +220,7 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
     final held = ref.watch(awaitingReviewProvider);
     final snippets = ref.watch(gcodeSnippetModelsProvider).value ?? {};
     final model = widget.printer.model;
-    final dualNozzle = queueDualNozzleModels.contains(model?.toUpperCase());
+    final dualNozzle = hasDualNozzle(model);
     final chamberMax = ref.watch(chamberMaxTargetProvider);
     final target = _extras.chamberTarget;
     String onOff(bool v) => v ? l10n.commonOn : l10n.commonOff;

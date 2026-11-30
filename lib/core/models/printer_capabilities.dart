@@ -4,7 +4,17 @@
 /// both display names and the internal MQTT/SSDP codes the server may report.
 library;
 
-String _norm(String? model) => (model ?? '').trim().toUpperCase();
+/// Upper case without spaces and dashes, as the web matches a model
+/// (`PrintModal/index.tsx`) and the server strips the spaces
+/// (`_normalize_model`): a printer is stored as "H2D Pro" (#3335).
+String _norm(String? model) =>
+    (model ?? '').trim().toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+
+/// Models with two nozzles (the web's `DUAL_NOZZLE_MODELS` by name), the gate
+/// of the nozzle offset calibration option.
+const _dualNozzleModels = {'H2D', 'H2DPRO', 'H2C', 'X2D'};
+
+bool hasDualNozzle(String? model) => _dualNozzleModels.contains(_norm(model));
 
 /// Models with an ACTIVE chamber heater (respond to M141). The chamber
 /// temperature SENSOR is more widespread (X1C/X1E/P2S report it) but those

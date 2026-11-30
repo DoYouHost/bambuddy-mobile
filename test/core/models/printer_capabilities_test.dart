@@ -35,6 +35,19 @@ void main() {
       });
     });
 
+    // The add form stores "H2D Pro" with its space, which the server strips
+    // before matching (`_normalize_model`, #3335).
+    test('an H2D Pro as it is stored has its heater and its flap', () {
+      for (final model in ['H2D Pro', 'h2d pro', 'H2D-Pro', ' H2D Pro ']) {
+        expect(supportsChamberHeater(model), isTrue, reason: model);
+        expect(supportsAirduct(model), isTrue, reason: model);
+        expect(hasDualNozzle(model), isTrue, reason: model);
+      }
+      for (final model in ['H2S', 'H3C', 'X1C', '', null]) {
+        expect(hasDualNozzle(model), isFalse, reason: '$model');
+      }
+    });
+
     group('supportsAirduct', () {
       test('returns true for models with airduct flap', () {
         expect(supportsAirduct('P2S'), isTrue);
