@@ -503,3 +503,18 @@ List<GateBlockedModel> gateBlockedModels(Iterable<QueueItem> items) {
   return [for (final e in counts.entries) (model: e.key, waiting: e.value)]
     ..sort((a, b) => compareIgnoringCase(a.model, b.model));
 }
+
+/// Printing rows sort before every waiting one.
+int queuePrintingFirst(QueueItem i) =>
+    i.statusKind == QueueItemStatusKind.printing ? 0 : 1;
+
+/// The queue as the app lists it: the active rows, printing pinned on top, the
+/// rest by `position` with `id` as the tiebreaker — the server gives every job
+/// position 1 until the queue is arranged.
+List<QueueItem> activeQueue(List<QueueItem> items) =>
+    items.where((i) => i.isActive).toList()..sort((a, b) {
+      final byPrinting = queuePrintingFirst(a).compareTo(queuePrintingFirst(b));
+      if (byPrinting != 0) return byPrinting;
+      final byPos = a.position.compareTo(b.position);
+      return byPos != 0 ? byPos : a.id.compareTo(b.id);
+    });

@@ -3067,5 +3067,7 @@
   "mwOrPaste": "或粘贴模型链接",
   "mwImportToBambuddy": "导入到 Bambuddy",
   "mwSelectedOnMakerworld": "在 MakerWorld 上选择",
-  "mwNotAModel": "请先打开模型页面"
+  "mwNotAModel": "请先打开模型页面",
+  "mappingAuto": "自动",
+  "mappingNeedsShort": "需要："
 }

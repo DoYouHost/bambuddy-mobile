@@ -8165,5 +8165,7 @@
   "mwNotAModel": "Open a model page first",
   "@mwNotAModel": {
     "description": "Shown when Import to Bambuddy was tapped on a MakerWorld page that is not a model"
-  }
+  },
+  "mappingAuto": "Auto",
+  "mappingNeedsShort": "Needs:"
 }

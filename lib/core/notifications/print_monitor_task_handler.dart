@@ -507,6 +507,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     _setUpLowStock(api, ws);
     _wearRelay = WearRelayHandler(
       watch: WatchConnectivity(),
+      authMode: () => profile.authMode,
       dio: () => api?.dio,
       liveStatus: (id) => _wsUp ? _rawStatuses[id] : null,
       claim: WearRelayClaim(SettingsRepository(prefs)),

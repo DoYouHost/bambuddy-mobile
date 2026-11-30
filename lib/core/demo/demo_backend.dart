@@ -3346,6 +3346,8 @@ class DemoBackend {
     }
     final item = rowById(_queue, itemId);
     if (item == null) return demoNotFound();
+    // One row, which the watch's queue reads before a start or a mapping.
+    if (m == 'GET' && s.length == 2) return demoOk(item);
     if (m == 'DELETE') {
       _queue.remove(item);
       return demoOk(const {'ok': true});

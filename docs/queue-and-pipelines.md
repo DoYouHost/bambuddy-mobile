@@ -3,6 +3,24 @@
 What the server does on these surfaces that the schema does not say. Billing's effect on
 queue writes is in [billing.md](billing.md).
 
+## The watch's queue
+
+`lib/wear/screens/wear_queue_*.dart`, fed by `WatchQueueGateway`
+([wear-relay.md](wear-relay.md)). It has the phone's list, reorder, start (printer
+picker, filament mapping, plate question), the three removals with the same
+questions, duplicate, resume after failure, and the history with remove and clear.
+**Left on the phone on purpose** (the maintainer's call, 2026-11-30): the edit
+form, bulk edit, queueing a history row again (it opens the print form) and the
+G-code preview. The mapping screen matches with the same core functions as the
+phone's sheet; from the queue neither offers "force colour match" nor changes a
+rack position.
+
+**Reorder is a long press and a drag** (picked over buttons and a move screen).
+One recognizer serves the whole list: the curved list disposes rows it scrolls
+away, and `ReorderableListView` cannot draw in it. At the face's edge
+`EdgeDraggingAutoScroller` scrolls. A screen reader moves a row with the custom
+actions "Move up" and "Move down". The 10 s poll waits while a row is lifted.
+
 ## Leaving the queue: three routes, not one
 
 `print_queue.py` splits it, and each route refuses what the others handle. All three are

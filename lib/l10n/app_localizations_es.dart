@@ -11125,4 +11125,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mwNotAModel => 'Abre primero la página de un modelo';
+
+  @override
+  String get mappingAuto => 'Automático';
+
+  @override
+  String get mappingNeedsShort => 'Requiere:';
 }

@@ -18226,6 +18226,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open a model page first'**
   String get mwNotAModel;
+
+  /// No description provided for @mappingAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get mappingAuto;
+
+  /// No description provided for @mappingNeedsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs:'**
+  String get mappingNeedsShort;
 }
 
 class _AppLocalizationsDelegate

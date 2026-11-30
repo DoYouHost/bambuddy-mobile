@@ -47,6 +47,31 @@ The watch's own poll is in [wear-fleet-poll.md](wear-fleet-poll.md).
 - **A phone older than these actions stays silent.** The read times out, a watch
   with its own server profile reads over REST, and without one there is no button.
 
+### The print queue (`queueRead`, `queueWrite`, `queueDuplicate`)
+
+- **One class builds it for both transports**: `WatchQueueGateway`
+  (`lib/data/watch_queue_gateway.dart`) runs on the phone for the relay and on
+  the watch for REST. The request carries the `op` (`WearQueueOp`) and its
+  arguments in `args`; there is **no pass-through of arbitrary requests**, which
+  would widen what a watch can ask the phone's session to do.
+- **The action is the retry class**, so the phone refuses an `op` sent under
+  another action's name (`bad-request`). Only copying a job is destructive: a
+  second start is refused by the server, a second resume finds nothing held.
+- **Rows are cut down** to what the screens read: the Data Layer takes about
+  100 kB a message and a full queue row is several kilobytes. The list is never
+  paged — a reorder renumbers every active job, so a partial list would corrupt
+  the order. A test holds 150 jobs under 90 kB.
+- **Permissions are answered by whoever holds the session** (`startable`,
+  `claims`, `mayDuplicate`, `removable`), from the rules the phone's providers
+  use (`queue_access.dart`). The phone therefore hands the handler its
+  `AuthMode`.
+- Clearing the history first reads one row: only then does
+  `QueueRepository.clearHistory` know the server's one-request route, and on a
+  fresh connection it would otherwise delete only the rows it was handed.
+- A queue request gets `wearQueueTimeout`, being several server requests.
+- A phone older than these actions stays silent: reads fall back to REST where
+  the watch has a profile, commands fail.
+
 ## The phone side (`WearRelayHandler`)
 
 It runs only while a Flutter engine hosts it: the app's own, the foreground

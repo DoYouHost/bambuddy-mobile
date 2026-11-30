@@ -23,6 +23,9 @@ import '../common/color_catalog.dart';
 import '../controller/scale_to_fit.dart';
 import '../inventory/inventory_providers.dart';
 import '../slicer/slice_providers.dart';
+import 'mapping_slot_options.dart';
+
+export 'mapping_slot_options.dart' show rackNozzleLabel;
 
 /// The printer's live status — the only source of slots the web's mapping
 /// reads (`useFilamentMapping.ts::buildLoadedFilaments`): it is what the
@@ -69,27 +72,6 @@ final mappingColorByMaterialProvider = FutureProvider.autoDispose
           .catchError((Object _) => null),
     );
 
-/// `sameInletWarning`: the one Filament Track Switch inlet every filament of
-/// the print comes through, when it is one — then every change in the job is
-/// the slow kind, retracted all the way back to its AMS. Null with no switch
-/// (no inlets), with an external spool or an unmatched filament in the mix,
-/// or with fewer than two filaments.
-String? _sameInlet(
-  List<FilamentComparison> comparison,
-  String? Function(int amsId) inletOf,
-) {
-  final inlets = <String>{};
-  for (final c in comparison) {
-    final pick = c.loaded;
-    if (pick == null || pick.isExternal) return null;
-    final inlet = inletOf(pick.amsId);
-    if (inlet == null) return null;
-    inlets.add(inlet);
-  }
-  if (comparison.length < 2 || inlets.length != 1) return null;
-  return inlets.single;
-}
-
 /// `extractMaterialHint`: "Bambu PLA Matte" → "PLA Matte", the material the
 /// colour lookup is narrowed by.
 String _materialHint(String name) {
@@ -106,33 +88,6 @@ final mappingArchiveProvider = FutureProvider.autoDispose.family<Archive?, int>(
       .catchError((Object _) => null),
 );
 
-/// Manual picks from a stored mapping, as the web's edit form seeds them
-/// (`PrintModal/index.tsx`): `slot_id` → global tray id, `-1` left to the
-/// match.
-Map<int, int> _manualFrom(List<int>? mapping) => {
-  for (final (i, global) in (mapping ?? const <int>[]).indexed)
-    if (global != -1) i + 1: global,
-};
-
-List<FilamentComparison> _compare(
-  List<FilamentRequirement> requirements,
-  PrinterStatus? status,
-  List<LoadedFilament> loaded,
-  Map<int, int> manual,
-  Map<int, double>? remain,
-  bool? preferLowestSetting,
-) => buildFilamentComparison(
-  requirements,
-  loaded,
-  manual,
-  preferLowest: effectivePreferLowest(
-    preferLowestSetting,
-    status?.amsFilamentBackup,
-  ),
-  inventoryByTrayId: remain,
-  ftsActive: status?.filaSwitch?.installed ?? false,
-);
-
 /// The comparison the mapping sheet opens on, for a caller that shows it
 /// without the sheet: [requirements] matched against what [status] has loaded,
 /// starting from the slots [startFrom] already holds (the manual picks), as the
@@ -143,11 +98,11 @@ List<FilamentComparison> queueMappingComparison({
   List<int>? startFrom,
   Map<int, double>? remain,
   bool? preferLowestSetting,
-}) => _compare(
+}) => compareForPrinter(
   requirements,
   status,
   buildLoadedFilaments(status),
-  _manualFrom(startFrom),
+  manualPicksFrom(startFrom),
   remain,
   preferLowestSetting,
 );
@@ -170,11 +125,11 @@ Future<List<int>?> queueMappingToSend({
   final loaded = buildLoadedFilaments(status);
   if (loaded.isEmpty) return null;
   return buildAmsMapping(
-    _compare(
+    compareForPrinter(
       requirements,
       status,
       loaded,
-      _manualFrom(startFrom),
+      manualPicksFrom(startFrom),
       remain.grams,
       preferLowestSetting,
     ),
@@ -238,43 +193,6 @@ Future<List<int>?> showQueueMappingSheet(
       : showDialog<List<int>>(context: context, builder: sheet);
 }
 
-/// What the rows need to offer rack positions: the live rack by position, the
-/// plate's filament groups, and the position each rack-bound group prints
-/// from.
-typedef _Rack = ({
-  Map<int, NozzleRackSlot> byPosition,
-  Map<int, RackGroup> groups,
-  Map<int, int> positions,
-});
-
-/// A nozzle as the rack rows name it: `0.4 High flow`. The flow type is
-/// dropped when nothing states it, rather than guessed at standard.
-String rackNozzleLabel(
-  AppLocalizations l10n, {
-  required String? diameter,
-  required bool? highFlow,
-}) {
-  final flow = switch (highFlow) {
-    true => l10n.nozzleFlowHigh,
-    false => l10n.nozzleFlowStandard,
-    null => '',
-  };
-  return [
-    nozzleDiameterLabel(diameter),
-    flow,
-  ].where((part) => part.isNotEmpty).join(' ');
-}
-
-bool _fitsGroup(_Rack rack, int position, RackGroup group) {
-  final slot = rack.byPosition[position];
-  return slot != null &&
-      rackSlotFits(
-        slot,
-        diameter: group.nozzleDiameter,
-        volumeType: group.volumeType,
-      );
-}
-
 class _MappingSheet extends ConsumerStatefulWidget {
   const _MappingSheet({
     required this.item,
@@ -315,7 +233,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
   /// `slot_id` → global tray id the user picked, seeded from the stored
   /// mapping as the web's edit form is (`PrintModal/index.tsx`); every other
   /// slot is auto-matched.
-  late final Map<int, int> _manual = _manualFrom(
+  late final Map<int, int> _manual = manualPicksFrom(
     widget.startFrom ?? widget.item.amsMapping,
   );
 
@@ -422,7 +340,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     }
     final status = statusAsync.value;
     final loaded = buildLoadedFilaments(status);
-    final comparison = _compare(
+    final comparison = compareForPrinter(
       reqsAsync.value ?? const [],
       status,
       loaded,
@@ -494,22 +412,17 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     final t = DashTokens.of(context);
     final catalog = ref.watchColorNames();
     final names = ref.watch(mappingFilamentNamesProvider).value ?? const {};
-    final options = _SlotOptions(
+    final options = SlotOptions(
       l10n: l10n,
       catalog: catalog,
       spools: spools,
       status: status,
-      // `ftsInletForAms`: the inlet an AMS is plumbed into, when a Filament
-      // Track Switch is fitted.
-      inletOf: (amsId) {
-        if (!(status?.filaSwitch?.installed ?? false)) return null;
-        return status?.amsSwitchInlet?[amsId];
-      },
+      inletOf: mappingInletOf(status),
     );
     // `FilamentMapping.tsx`: the nozzle badge shows when the file was sliced
     // for two nozzles.
     final dualNozzle = comparison.any((c) => c.requirement.nozzleId != null);
-    final rack = _rackOf(status, comparison);
+    final rack = mappingRackOf(status, comparison, _rack);
     final (
       summary,
       summaryInk,
@@ -542,7 +455,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
         ],
       ),
       _actions(comparison),
-      if (_sameInlet(comparison, options.inletOf) case final inlet?)
+      if (sameSwitchInlet(comparison, options.inletOf) case final inlet?)
         Padding(
           padding: const EdgeInsets.only(top: DashSpace.sm),
           child: Row(
@@ -703,8 +616,8 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     );
   }
 
-  /// `toggleArchiveMapping`: on, every filament the slicer resolved to a
-  /// slot (`>= 0`) takes that slot as a manual pick; off, those picks go.
+  /// `toggleArchiveMapping`: on, the slicer's picks ([slicerPicks]); off,
+  /// those picks go.
   void _toggleSlicer(List<int> slicer, List<FilamentComparison> comparison) {
     setState(() {
       if (_fromSlicer.isNotEmpty) {
@@ -712,16 +625,9 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
         _fromSlicer = const [];
         return;
       }
-      final applied = <int>[];
-      for (final c in comparison) {
-        final slotId = c.requirement.slotId;
-        final idx = slotId - 1;
-        if (slotId > 0 && idx < slicer.length && slicer[idx] >= 0) {
-          _manual[slotId] = slicer[idx];
-          applied.add(slotId);
-        }
-      }
-      _fromSlicer = applied;
+      final applied = slicerPicks(slicer, comparison);
+      _manual.addAll(applied);
+      _fromSlicer = [...applied.keys];
     });
   }
 
@@ -744,35 +650,11 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     setState(() => _rereading = false);
   }
 
-  /// `hasRack` and `effectiveRackChoice` (`FilamentMapping.tsx`, #1784): a
-  /// rack is offered when the printer reports one and the plate binds a group
-  /// to it, and each group shows the position the server would give it around
-  /// the picks made so far — or the picks as they stand, when those cannot all
-  /// be placed.
-  _Rack? _rackOf(PrinterStatus? status, List<FilamentComparison> comparison) {
-    final slots = status?.nozzleRack;
-    final groups = <int, RackGroup>{
-      for (final c in comparison)
-        if ((c.requirement.groupId, c.requirement.group) case (
-          final id?,
-          final group?,
-        ))
-          id: group,
-    };
-    final hasRack = slots?.any((s) => (s.id ?? 0) >= 16) ?? false;
-    if (!hasRack || !groups.values.any((g) => g.onRack)) return null;
-    return (
-      byPosition: rackByPosition(slots),
-      groups: groups,
-      positions: autoAssignRackPositions(slots, groups, _rack) ?? _rack,
-    );
-  }
-
   /// The row's rack picker: "Rack position  `R2 · 0.4`", the position the group
   /// prints from and the nozzle sitting there. A row of its own under the
   /// filament, not a chip in the title line: the whole row is the target, 48 dp
   /// tall, where the chip was 20.
-  Widget _rackRow(_Rack rack, int groupId, RackGroup group) {
+  Widget _rackRow(MappingRack rack, int groupId, RackGroup group) {
     final l10n = _l10n;
     final theme = Theme.of(context);
     final position = rack.positions[groupId];
@@ -832,7 +714,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
   /// group holds is not refused; the server does that at dispatch, and says
   /// why on the item.
   Future<void> _pickRackPosition(
-    _Rack rack,
+    MappingRack rack,
     int groupId,
     RackGroup group,
   ) async {
@@ -878,7 +760,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
 
   Widget _rackOption(
     BuildContext ctx,
-    _Rack rack,
+    MappingRack rack,
     int position,
     RackGroup group,
     String needs,
@@ -888,7 +770,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     final slot = rack.byPosition[position];
     final empty = slot == null || slot.isEmpty;
     final diameter = nozzleDiameterLabel(slot?.nozzleDiameter);
-    final eligible = _fitsGroup(rack, position, group);
+    final eligible = rackPositionFits(rack, position, group);
     final reason = eligible
         ? null
         : empty
@@ -924,26 +806,14 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
   /// rack no longer fits — the server fails the item at dispatch rather than
   /// print from another nozzle — and a group no position can take.
   (String, Color)? _rackWarning(
-    _Rack rack,
+    MappingRack rack,
     int groupId,
     RackGroup group,
     DashTokens t,
   ) {
-    final picked = _rack[groupId];
-    if (picked != null && !_fitsGroup(rack, picked, group)) {
-      return (_l10n.queueEditRackPickStale, t.dangerInk);
-    }
-    if (rackPositions.any((p) => _fitsGroup(rack, p, group))) return null;
-    return (
-      _l10n.queueEditRackNoFit(
-        rackNozzleLabel(
-          _l10n,
-          diameter: group.nozzleDiameter,
-          highFlow: highFlowFromName(group.volumeType),
-        ),
-      ),
-      t.warningInk,
-    );
+    final warning = mappingRackWarning(_l10n, rack, groupId, group, _rack);
+    if (warning == null) return null;
+    return (warning.text, warning.blocking ? t.dangerInk : t.warningInk);
   }
 
   /// `useFilamentLabels`: the sliced filament's name by its `tray_info_idx`,
@@ -965,10 +835,10 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     DashTokens t,
     FilamentComparison c,
     List<LoadedFilament> loaded,
-    _SlotOptions options, {
+    SlotOptions options, {
     required String name,
     required bool dualNozzle,
-    required _Rack? rack,
+    required MappingRack? rack,
   }) {
     final l10n = _l10n;
     final req = c.requirement;
@@ -1105,7 +975,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     FilamentRequirement req,
     LoadedFilament? current,
     List<LoadedFilament> loaded,
-    _SlotOptions options,
+    SlotOptions options,
   ) async {
     const auto = -1;
     final theme = Theme.of(context);
@@ -1299,57 +1169,6 @@ class _PickerDialog extends StatelessWidget {
 /// How a loaded slot reads in the mapping (`FilamentMapping.tsx`):
 /// `A1: Devil Design PLA Basic (Orange)` — the slot, the spool bound to it or
 /// the printer's own name for the filament, and its colour.
-class _SlotOptions {
-  const _SlotOptions({
-    required this.l10n,
-    required this.catalog,
-    required this.spools,
-    required this.status,
-    required this.inletOf,
-  });
-
-  final AppLocalizations l10n;
-  final ColorCatalog catalog;
-  final Map<int, SlotSpool> spools;
-
-  /// The printer the file maps onto, which names its external inputs.
-  final PrinterStatus? status;
-  final String? Function(int amsId) inletOf;
-
-  String slotOf(LoadedFilament f) =>
-      mappingSlotLabel(f, status) ?? l10n.mappingExternalSpool;
-
-  String colorOf(LoadedFilament f) {
-    final bound = spools[f.globalTrayId]?.colorName;
-    if (bound != null && bound.isNotEmpty) return bound;
-    return colorDisplayName(
-      l10n,
-      catalog,
-      f.color,
-      material: f.traySubBrands.isEmpty ? null : f.traySubBrands,
-    );
-  }
-
-  String labelOf(LoadedFilament f) {
-    final what =
-        spools[f.globalTrayId]?.name ??
-        (f.traySubBrands.isNotEmpty ? f.traySubBrands : f.type);
-    return '${slotOf(f)}: $what (${colorOf(f)})';
-  }
-
-  /// `[L]`/`[R]` for the Filament Track Switch inlet a slot's AMS feeds —
-  /// In-A reads as L, In-B as R, as the printer card letters them.
-  String? inletBadge(LoadedFilament f) {
-    if (f.isExternal) return null;
-    return switch (inletOf(f.amsId)) {
-      'A' => '[L]',
-      'B' => '[R]',
-      _ => null,
-    };
-  }
-}
-
-/// The one-letter nozzle badge of a filament row.
 class _Badge extends StatelessWidget {
   const _Badge(this.text);
 

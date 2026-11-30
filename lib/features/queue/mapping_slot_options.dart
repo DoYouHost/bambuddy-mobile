@@ -1,0 +1,168 @@
+/// How the filament mapping names a slot and judges a rack pick — shared by the
+/// phone's sheet and the watch's screen.
+library;
+
+import '../../core/ams/color_names.dart';
+import '../../core/ams/filament_mapping.dart';
+import '../../core/models/filament_requirement.dart';
+import '../../core/models/printer_status.dart';
+import '../../core/printers/nozzle_rack.dart';
+import '../../data/printers_repository.dart';
+import '../../l10n/app_localizations.dart';
+import '../common/color_catalog.dart';
+
+class SlotOptions {
+  const SlotOptions({
+    required this.l10n,
+    required this.catalog,
+    required this.spools,
+    required this.status,
+    required this.inletOf,
+  });
+
+  final AppLocalizations l10n;
+  final ColorCatalog catalog;
+
+  /// The inventory's spools bound to slots, by global tray id.
+  final Map<int, SlotSpool> spools;
+
+  /// Where a slot's printed name comes from (`A1`, `B1-A`).
+  final PrinterStatus? status;
+  final String? Function(int amsId) inletOf;
+
+  /// The slot as printed on the machine, and "External" for the one holder of
+  /// a single-nozzle printer.
+  String slotOf(LoadedFilament f) =>
+      mappingSlotLabel(f, status) ?? l10n.mappingExternalSpool;
+
+  /// The bound spool's own colour name, else the catalogue's for what the
+  /// slot reports.
+  String colorOf(LoadedFilament f) {
+    final bound = spools[f.globalTrayId]?.colorName;
+    if (bound != null && bound.isNotEmpty) return bound;
+    return colorDisplayName(
+      l10n,
+      catalog,
+      f.color,
+      material: f.traySubBrands.isEmpty ? null : f.traySubBrands,
+    );
+  }
+
+  /// What the slot holds: the bound spool's name, as the web does
+  /// (`overrideSlotMaterials`), else what the slot reports.
+  String filamentOf(LoadedFilament f) =>
+      spools[f.globalTrayId]?.name ??
+      (f.traySubBrands.isNotEmpty ? f.traySubBrands : f.type);
+
+  /// `A1: Bambu PLA Basic (Jade White)`.
+  String labelOf(LoadedFilament f) =>
+      '${slotOf(f)}: ${filamentOf(f)} (${colorOf(f)})';
+
+  /// `[L]`/`[R]` for the Filament Track Switch inlet a slot's AMS feeds —
+  /// In-A reads as L, In-B as R, as the printer card letters them.
+  String? inletBadge(LoadedFilament f) {
+    if (f.isExternal) return null;
+    return switch (inletOf(f.amsId)) {
+      'A' => '[L]',
+      'B' => '[R]',
+      _ => null,
+    };
+  }
+}
+
+/// `ftsInletForAms`: the inlet an AMS is plumbed into, when a Filament Track
+/// Switch is fitted.
+String? Function(int amsId) mappingInletOf(PrinterStatus? status) => (amsId) {
+  if (!(status?.filaSwitch?.installed ?? false)) return null;
+  return status?.amsSwitchInlet?[amsId];
+};
+
+/// What the mapping needs to say about rack positions: the live rack by
+/// position, the plate's filament groups, and the position each rack-bound
+/// group prints from.
+typedef MappingRack = ({
+  Map<int, NozzleRackSlot> byPosition,
+  Map<int, RackGroup> groups,
+  Map<int, int> positions,
+});
+
+/// `hasRack` and `effectiveRackChoice` (`FilamentMapping.tsx`, #1784): a rack
+/// is offered when the printer reports one and the plate binds a group to it,
+/// and each group shows the position the server would give it around [picks] —
+/// or the picks as they stand, when those cannot all be placed.
+MappingRack? mappingRackOf(
+  PrinterStatus? status,
+  List<FilamentComparison> comparison,
+  Map<int, int> picks,
+) {
+  final slots = status?.nozzleRack;
+  final groups = <int, RackGroup>{
+    for (final c in comparison)
+      if ((c.requirement.groupId, c.requirement.group) case (
+        final id?,
+        final group?,
+      ))
+        id: group,
+  };
+  final hasRack = slots?.any((s) => (s.id ?? 0) >= 16) ?? false;
+  if (!hasRack || !groups.values.any((g) => g.onRack)) return null;
+  return (
+    byPosition: rackByPosition(slots),
+    groups: groups,
+    positions: autoAssignRackPositions(slots, groups, picks) ?? picks,
+  );
+}
+
+bool rackPositionFits(MappingRack rack, int position, RackGroup group) {
+  final slot = rack.byPosition[position];
+  return slot != null &&
+      rackSlotFits(
+        slot,
+        diameter: group.nozzleDiameter,
+        volumeType: group.volumeType,
+      );
+}
+
+/// A nozzle as the rack rows name it: `0.4 High flow`. The flow type is
+/// dropped when nothing states it, rather than guessed at standard.
+String rackNozzleLabel(
+  AppLocalizations l10n, {
+  required String? diameter,
+  required bool? highFlow,
+}) {
+  final flow = switch (highFlow) {
+    true => l10n.nozzleFlowHigh,
+    false => l10n.nozzleFlowStandard,
+    null => '',
+  };
+  return [
+    nozzleDiameterLabel(diameter),
+    flow,
+  ].where((part) => part.isNotEmpty).join(' ');
+}
+
+/// What a rack group's position has wrong with it: a stored pick that no longer
+/// fits, or no position that would.
+({String text, bool blocking})? mappingRackWarning(
+  AppLocalizations l10n,
+  MappingRack rack,
+  int groupId,
+  RackGroup group,
+  Map<int, int> picks,
+) {
+  final picked = picks[groupId];
+  if (picked != null && !rackPositionFits(rack, picked, group)) {
+    return (text: l10n.queueEditRackPickStale, blocking: true);
+  }
+  if (rackPositions.any((p) => rackPositionFits(rack, p, group))) return null;
+  return (
+    text: l10n.queueEditRackNoFit(
+      rackNozzleLabel(
+        l10n,
+        diameter: group.nozzleDiameter,
+        highFlow: highFlowFromName(group.volumeType),
+      ),
+    ),
+    blocking: false,
+  );
+}

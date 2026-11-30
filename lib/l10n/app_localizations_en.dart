@@ -10987,4 +10987,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mwNotAModel => 'Open a model page first';
+
+  @override
+  String get mappingAuto => 'Auto';
+
+  @override
+  String get mappingNeedsShort => 'Needs:';
 }

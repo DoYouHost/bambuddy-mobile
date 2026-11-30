@@ -8,6 +8,8 @@ import 'dart:math';
 
 import 'package:app_util/app_util.dart';
 
+import 'wear_queue_op.dart';
+
 /// Actions the watch can ask the phone to relay to the bambuddy server.
 enum WearRpcAction {
   /// Printers + statuses. Response `data`: `{"printers": [{"printer": {...},
@@ -41,7 +43,25 @@ enum WearRpcAction {
   /// repeat leaves the power where the first run put it.
   plugOn,
   plugOff,
+
+  /// A read of the print queue: [WearRpcRequest.args] holds the `op`
+  /// ([WearQueueOp]) and its arguments. Response `data`: that op's map
+  /// (`watch_queue_gateway.dart`).
+  queueRead,
+
+  /// A queue command whose second run the server refuses or finds done.
+  queueWrite,
+
+  /// Copying a job, which a second run does again.
+  queueDuplicate,
 }
+
+/// The action that carries [op].
+WearRpcAction queueActionFor(WearQueueOp op) => switch (op) {
+  _ when op.isRead => WearRpcAction.queueRead,
+  WearQueueOp.duplicate => WearRpcAction.queueDuplicate,
+  _ => WearRpcAction.queueWrite,
+};
 
 /// What a *second* run of an action costs. Two places ask from opposite sides —
 /// the watch about a timed-out call, the phone about a sender that stopped
@@ -74,6 +94,9 @@ extension WearRpcActionRetry on WearRpcAction {
     WearRpcAction.getPlug => WearRpcRetry.read,
     WearRpcAction.plugOn => WearRpcRetry.idempotent,
     WearRpcAction.plugOff => WearRpcRetry.idempotent,
+    WearRpcAction.queueRead => WearRpcRetry.read,
+    WearRpcAction.queueWrite => WearRpcRetry.idempotent,
+    WearRpcAction.queueDuplicate => WearRpcRetry.destructive,
   };
 
   /// Whether the **watch** may serve this over its own REST connection after the relay
@@ -99,6 +122,7 @@ const _kPrintError = 'printError';
 const _kHmsAction = 'hmsAction';
 const _kJobId = 'jobId';
 const _kPlugId = 'plugId';
+const _kArgs = 'args';
 const _kOk = 'ok';
 const _kState = 'state';
 const _kData = 'data';
@@ -159,6 +183,7 @@ class WearRpcRequest {
     this.hmsAction,
     this.jobId,
     this.plugId,
+    this.args,
   });
 
   /// New request with a fresh correlation id.
@@ -169,6 +194,7 @@ class WearRpcRequest {
     this.hmsAction,
     this.jobId,
     this.plugId,
+    this.args,
   }) : id = _newRpcId(),
        version = wearRpcVersion;
 
@@ -199,6 +225,9 @@ class WearRpcRequest {
   /// The plug the user confirmed switching, so the phone never picks again.
   final int? plugId;
 
+  /// The queue actions' `op` and arguments.
+  final Map<String, dynamic>? args;
+
   /// Whether a phone woken *by this request* may execute it there and then.
   ///
   /// A sender older than [wearRpcWakeAwareVersion] gave up long before a cold
@@ -222,6 +251,7 @@ class WearRpcRequest {
     if (hmsAction != null) _kHmsAction: hmsAction,
     if (jobId != null) _kJobId: jobId,
     if (plugId != null) _kPlugId: plugId,
+    if (args != null) _kArgs: deepSanitize(args),
   };
 
   /// Returns null for foreign/malformed maps and for responses — the shared
@@ -237,6 +267,7 @@ class WearRpcRequest {
     final printerId = map[_kPrinterId];
     final version = map[_kVersion];
     final plugId = map[_kPlugId];
+    final args = map[_kArgs];
     return WearRpcRequest(
       id: id,
       action: action,
@@ -249,6 +280,7 @@ class WearRpcRequest {
       hmsAction: toStringOrNull(map[_kHmsAction]),
       jobId: toStringOrNull(map[_kJobId]),
       plugId: plugId is int ? plugId : null,
+      args: args is Map ? deepSanitize(args) as Map<String, dynamic> : null,
     );
   }
 }

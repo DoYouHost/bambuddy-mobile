@@ -5085,5 +5085,7 @@
   "mwOrPaste": "O pega el enlace de un modelo",
   "mwImportToBambuddy": "Importar a Bambuddy",
   "mwSelectedOnMakerworld": "Seleccionado en MakerWorld",
-  "mwNotAModel": "Abre primero la página de un modelo"
+  "mwNotAModel": "Abre primero la página de un modelo",
+  "mappingAuto": "Automático",
+  "mappingNeedsShort": "Requiere:"
 }

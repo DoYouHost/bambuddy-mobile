@@ -137,6 +137,7 @@ final watchConfigSyncProvider = Provider<WatchConfigSync>(
 final wearRelayHandlerProvider = Provider<WearRelayHandler>((ref) {
   final handler = WearRelayHandler(
     watch: ref.watch(watchConnectivityProvider),
+    authMode: () => ref.read(serverProfileProvider)?.authMode,
     dio: () => ref.read(serverProfileProvider) == null
         ? null
         : ref.read(apiClientProvider).dio,

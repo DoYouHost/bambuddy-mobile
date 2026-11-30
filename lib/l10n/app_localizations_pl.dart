@@ -11190,4 +11190,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mwNotAModel => 'Najpierw otwórz stronę modelu';
+
+  @override
+  String get mappingAuto => 'Automatycznie';
+
+  @override
+  String get mappingNeedsShort => 'Wymaga:';
 }

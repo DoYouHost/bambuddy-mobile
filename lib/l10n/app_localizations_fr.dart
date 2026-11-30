@@ -11211,4 +11211,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mwNotAModel => 'Ouvrez d’abord la page d’un modèle';
+
+  @override
+  String get mappingAuto => 'Automatique';
+
+  @override
+  String get mappingNeedsShort => 'Requis :';
 }

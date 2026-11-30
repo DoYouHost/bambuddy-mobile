@@ -12,6 +12,7 @@ import '../../data/printers_repository.dart';
 import '../../features/common/plate_clear.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
+import 'wear_queue_screen.dart';
 import '../wear_action.dart';
 import '../wear_theme.dart';
 import '../wear_providers.dart';
@@ -135,6 +136,10 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
               ..._faults(item),
               ..._actions(item, fleet?.queuePending),
               ..._plug(item),
+              Padding(
+                padding: const EdgeInsets.only(top: WearSpace.inGroup),
+                child: WearQueueEntry(pending: fleet?.queuePending),
+              ),
               if (widget.showSettings) ...[
                 const SizedBox(height: DashSpace.xs),
                 const WearSettingsEntry(),

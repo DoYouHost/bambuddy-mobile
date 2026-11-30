@@ -35,6 +35,45 @@ void main() {
     return WearRpcResponse.decode(watch.sent.single)!;
   }
 
+  group('the queue', () {
+    WearRelayHandler handler() =>
+        WearRelayHandler(watch: watch, dio: () => dio);
+
+    test('a queue command reaches the server', () async {
+      adapter.onPost(
+        '/api/v1/queue/4/cancel',
+        (s) => s.reply(200, {'message': 'ok'}),
+      );
+
+      final res = await roundTrip(
+        handler(),
+        WearRpcRequest.create(
+          WearRpcAction.queueWrite,
+          args: {'op': 'cancel', 'itemId': 4},
+        ),
+      );
+
+      expect(res.ok, isTrue, reason: '${res.error}');
+    });
+
+    // The action is what the retry rules read, so it must match the op.
+    for (final (action, args) in [
+      (WearRpcAction.queueWrite, {'op': 'duplicate', 'itemId': 4}),
+      (WearRpcAction.queueRead, {'op': 'cancel', 'itemId': 4}),
+      (WearRpcAction.queueWrite, {'op': 'unheard-of'}),
+      (WearRpcAction.queueWrite, {'op': 'cancel'}),
+    ]) {
+      test('${action.name} with $args is refused', () async {
+        final res = await roundTrip(
+          handler(),
+          WearRpcRequest.create(action, args: args),
+        );
+
+        expect(res.error, 'bad-request');
+      });
+    }
+  });
+
   group('the smart plug', () {
     WearRelayHandler handler() =>
         WearRelayHandler(watch: watch, dio: () => dio);

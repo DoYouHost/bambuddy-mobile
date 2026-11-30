@@ -10534,4 +10534,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mwNotAModel => '请先打开模型页面';
+
+  @override
+  String get mappingAuto => '自动';
+
+  @override
+  String get mappingNeedsShort => '需要：';
 }

@@ -74,6 +74,11 @@ import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/queue/queue_filaments.dart';
 import 'package:bambuddy_mobile/core/ams/filament_mapping.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
+import 'package:bambuddy_mobile/data/watch_queue_gateway.dart';
+import 'package:bambuddy_mobile/wear/screens/wear_queue_mapping_screen.dart';
+import 'package:bambuddy_mobile/wear/wear_queue.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Contract test: every repository the app uses must parse DemoBackend's
@@ -85,6 +90,38 @@ void main() {
       DemoBackend.instance.handle,
       latency: Duration.zero,
     );
+
+  test('the watch\'s queue screens have a list, a history and a mapping '
+      'with filaments to match', () async {
+    final gateway = WatchQueueGateway(
+      dio,
+      authMode: () => AuthMode.none,
+      // As the watch builds it.
+      serverVersion: ServerVersionService(dio),
+      demo: true,
+    );
+
+    final queue = WearQueue.fromJson(
+      await gateway.run(WearQueueOp.list, const {}),
+    );
+    final history = await gateway.run(WearQueueOp.history, {'limit': 20});
+    final job = queue.waiting.firstWhere(
+      (i) => i.archiveId != null || i.libraryFileId != null,
+    );
+    final mapping = wearMappingFromJson(
+      await gateway.run(WearQueueOp.mapping, {
+        'itemId': job.id,
+        'printerId': job.printerId ?? 1,
+      }),
+    );
+
+    expect(queue.waiting.length, greaterThan(1), reason: 'room to reorder');
+    expect(queue.startable, isNotEmpty);
+    expect(queue.mayDuplicate, isTrue);
+    expect(history['items'], isNotEmpty);
+    expect(mapping.requirements, isNotEmpty);
+    expect(buildLoadedFilaments(mapping.status), isNotEmpty);
+  });
 
   group('printers', () {
     test('the H3C shows the rack printer features', () async {

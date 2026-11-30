@@ -45,6 +45,7 @@ import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart'
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/wear/wear_shape.dart';
 import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
+import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -562,7 +563,8 @@ class FakeWearTransport implements WearTransport {
     for (final call in calls)
       if (call != 'getFleet' &&
           call != 'getServerVersion' &&
-          !call.startsWith('getPlug:'))
+          !call.startsWith('getPlug:') &&
+          !call.startsWith('queue:'))
         call,
   ];
 
@@ -611,6 +613,32 @@ class FakeWearTransport implements WearTransport {
     'executeHmsAction:$printerId:$printError:$action:${jobId ?? ''}',
     null,
   );
+
+  /// What `queueCall` answers per op; a missing op answers an empty map.
+  final Map<WearQueueOp, Map<String, dynamic>> queue = {};
+
+  /// Every queue command (not the reads) with its arguments, oldest first.
+  final List<(WearQueueOp, Map<String, dynamic>)> queueCommands = [];
+
+  /// Thrown by queue commands only, with the reads still answering.
+  Exception? queueError;
+
+  @override
+  Future<Map<String, dynamic>> queueCall(
+    WearQueueOp op, [
+    Map<String, dynamic> args = const {},
+  ]) {
+    final answer = _log(
+      'queue:${op.name}',
+      queue[op] ?? const <String, dynamic>{},
+    );
+    if (!op.isRead) {
+      queueCommands.add((op, args));
+      final e = queueError;
+      if (e != null) throw e;
+    }
+    return answer;
+  }
 
   /// What every `getPlug` answers; null is a printer without a plug.
   SmartPlugReading? plug;

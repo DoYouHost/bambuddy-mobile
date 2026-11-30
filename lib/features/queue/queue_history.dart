@@ -12,6 +12,7 @@ import '../../core/format/duration_format.dart';
 import '../../core/format/relative_time.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/json_utils.dart';
+import '../../core/models/queue_access.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -218,20 +219,6 @@ List<QueueHistoryRow> queueHistoryRows(List<QueueItem> sorted, int visible) {
     ));
   }
   return rows;
-}
-
-/// `canModify(resource, action, createdById)` (web `AuthContext.tsx`): the
-/// `_all` permission, or the `_own` one on the user's own item. Unknown
-/// identity offers it and lets the server decide, as [permissionProvider] does.
-bool canModifyOwned(
-  CurrentUser? me, {
-  required String all,
-  required String own,
-  required int? createdById,
-}) {
-  if (me == null || me.can(all)) return true;
-  if (!me.can(own)) return false;
-  return createdById != null && createdById == me.id;
 }
 
 /// The History tab's body.

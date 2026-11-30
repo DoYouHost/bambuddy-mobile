@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exceptions.dart';
+import '../core/models/printer_status.dart';
+import '../data/printers_repository.dart';
 import '../core/notifications/ongoing_text.dart';
 import '../core/printers/hms_readback.dart';
 import '../core/serial_queue.dart';
 import '../core/watch/watch_config_sync.dart';
 import '../data/smart_plugs_repository.dart';
+import '../data/watch_queue_gateway.dart';
 import '../providers.dart';
 import 'wear_fleet_cache.dart';
 import 'wear_ongoing.dart';
@@ -72,6 +75,12 @@ final wearTransportProvider = Provider<HybridWearTransport>((ref) {
     queue: ref.watch(queueRepositoryProvider),
     serverVersion: ref.watch(serverVersionServiceProvider),
     plugs: ref.watch(smartPlugsRepositoryProvider),
+    queueGateway: WatchQueueGateway(
+      ref.watch(apiClientProvider).dio,
+      authMode: () => profile?.authMode,
+      serverVersion: ref.watch(serverVersionServiceProvider),
+      demo: profile?.isDemo ?? false,
+    ),
   );
   // Demo runs in this process, so there is nothing for the phone to answer.
   if (profile != null && profile.isDemo) {
@@ -209,6 +218,34 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
         : const Duration(seconds: 5);
     _timer?.cancel();
     _timer = Timer(interval, refresh);
+  }
+
+  /// Marks [printerId]'s plate gate released on the fleet at hand, so that a
+  /// start tried again before the next good poll does not release it twice,
+  /// which the server refuses.
+  void plateGateAcknowledged(int printerId) {
+    final fleet = state.value;
+    if (fleet == null) return;
+    state = AsyncData(
+      WearFleet(
+        printers: [
+          for (final p in fleet.printers)
+            if (p.printer.id == printerId && p.status != null)
+              PrinterWithStatus(
+                printer: p.printer,
+                status: PrinterStatus(
+                  id: printerId,
+                  awaitingPlateClear: false,
+                ).mergedWith(p.status),
+              )
+            else
+              p,
+        ],
+        queuePending: fleet.queuePending,
+        raw: fleet.raw,
+        stale: fleet.stale,
+      ),
+    );
   }
 
   /// Stops the poll until something asks for a [refresh] again — which is what

@@ -12,11 +12,14 @@ import 'package:watch_connectivity/watch_connectivity.dart';
 import '../../data/printer_commands_repository.dart';
 import '../../data/queue_repository.dart';
 import '../../data/smart_plugs_repository.dart';
+import '../../data/watch_queue_gateway.dart';
 import '../api/api_exceptions.dart';
 import '../api/endpoints.dart';
 import '../api/server_version_service.dart';
 import '../models/queue_item.dart';
 import '../models/smart_plug.dart';
+import '../settings/server_profile.dart';
+import 'wear_queue_op.dart';
 import 'wear_relay_claim.dart';
 import 'wear_rpc.dart';
 
@@ -38,7 +41,9 @@ class WearRelayHandler {
     Map<String, dynamic>? Function(int printerId)? liveStatus,
     WearRelayClaim? claim,
     void Function(int printerId)? plateGateAcknowledged,
+    AuthMode? Function()? authMode,
   }) : _watch = watch,
+       _authMode = authMode ?? (() => null),
        _dio = dio,
        _liveStatus = liveStatus,
        _claim = claim,
@@ -48,6 +53,9 @@ class WearRelayHandler {
   final Dio? Function() _dio;
   final Map<String, dynamic>? Function(int printerId)? _liveStatus;
   final WearRelayClaim? _claim;
+
+  /// How the phone signs in, which the queue's permission rules turn on.
+  final AuthMode? Function() _authMode;
   final void Function(int printerId)? _plateGateAcknowledged;
 
   StreamSubscription<Map<String, dynamic>>? _sub;
@@ -65,6 +73,22 @@ class WearRelayHandler {
       _serverVersionFor = dio;
     }
     return _serverVersion!;
+  }
+
+  /// Cached per client like [_versionServiceFor]: it keeps the signed-in user.
+  WatchQueueGateway? _queueGateway;
+  Dio? _queueGatewayFor;
+
+  WatchQueueGateway _queueFor(Dio dio) {
+    if (!identical(_queueGatewayFor, dio)) {
+      _queueGateway = WatchQueueGateway(
+        dio,
+        authMode: _authMode,
+        serverVersion: _versionServiceFor(dio),
+      );
+      _queueGatewayFor = dio;
+    }
+    return _queueGateway!;
   }
 
   /// The tail of the start/stop chain — see [_sequenced].
@@ -162,6 +186,12 @@ class WearRelayHandler {
       final version = await _versionServiceFor(dio).reportedVersion();
       return WearRpcResponse.ok(req.id, {'version': ?version});
     }
+    if (req.action
+        case WearRpcAction.queueRead ||
+            WearRpcAction.queueWrite ||
+            WearRpcAction.queueDuplicate) {
+      return _runQueue(req, dio);
+    }
     final printerId = req.printerId;
     if (printerId == null) {
       return WearRpcResponse.failure(req.id, 'bad-request');
@@ -214,9 +244,27 @@ class WearRelayHandler {
       case WearRpcAction.getFleet:
       case WearRpcAction.getServerVersion:
       case WearRpcAction.getPlug:
+      case WearRpcAction.queueRead:
+      case WearRpcAction.queueWrite:
+      case WearRpcAction.queueDuplicate:
         throw StateError('unreachable'); // handled above
     }
     return WearRpcResponse.ok(req.id);
+  }
+
+  Future<WearRpcResponse> _runQueue(WearRpcRequest req, Dio dio) async {
+    final args = req.args ?? const <String, dynamic>{};
+    final op = WearQueueOp.values.asNameMap()[args['op']];
+    // The action decides what may be repeated, so an op sent under another
+    // action's name would be repeated by that one's rules.
+    if (op == null || queueActionFor(op) != req.action) {
+      return WearRpcResponse.failure(req.id, 'bad-request');
+    }
+    try {
+      return WearRpcResponse.ok(req.id, await _queueFor(dio).run(op, args));
+    } on FormatException {
+      return WearRpcResponse.failure(req.id, 'bad-request');
+    }
   }
 
   /// The raw JSON of the printer's card plug and of its status, which is left
