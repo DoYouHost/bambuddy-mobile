@@ -311,7 +311,7 @@ class _Content extends StatelessWidget {
           _thresholdLine(fair, const Color(0xFFD4A017), l10n.amsHistoryFair),
         ],
       ),
-      titlesData: historyAxes(axis: axis, window: window),
+      titlesData: historyAxes(context: context, axis: axis, window: window),
       lineBarsData: [dashLineSeries(spots, c)],
     );
   }

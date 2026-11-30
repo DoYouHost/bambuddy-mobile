@@ -217,7 +217,7 @@ class _Content extends StatelessWidget {
       maxY: hi + 5,
       gridData: const FlGridData(show: true, drawVerticalLine: false),
       borderData: FlBorderData(show: false),
-      titlesData: historyAxes(axis: axis, window: window),
+      titlesData: historyAxes(context: context, axis: axis, window: window),
       lineBarsData: [
         if (targets.isNotEmpty)
           LineChartBarData(
