@@ -62,9 +62,10 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
     final modelRackAms = rackAmsOfModel(printer?.model);
     final layout = status?.trayLayout;
     final rack = (layout?.rack ?? false) || modelRackAms != null;
-    final rackInputs = layout != null && layout.rack
-        ? layout.rackSlots
-        : rackSlotCount(modelRackAms ?? AmsType.zmultiA);
+    // The roster's model too: a status frame can come without one.
+    final rackInputs = rackSlotCount(
+      layout?.rackAms ?? modelRackAms ?? AmsType.zmultiA,
+    );
     // AMS units detected live (their ids) — if none, provide 0..3, or the rack
     // AMS on a rack printer.
     final unitIds =

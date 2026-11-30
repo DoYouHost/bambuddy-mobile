@@ -349,7 +349,8 @@ int? amsLoadTrayId({
 /// Mirrors the server's own validation (`printers.py` `ams_load`): AMS slots
 /// 0..15, the A2L AMS-Lite's normalised 24..27, the AMS 3H's 28..36 (#3442) and
 /// the AMS 3P's 37..43 (#3737; an older server answers 400, so a caller offers
-/// an AMS 3P load only where [AmsUnit.acceptsRackCommands]), an AMS-HT's 128..135 (from 1.3.0) and the two external ids.
+/// an AMS 3P load only where [AmsUnit.takesSlotCommands]), an AMS-HT's
+/// 128..135 (from 1.3.0) and the two external ids.
 bool _isLoadableTrayId(int trayId) =>
     (trayId >= 0 && trayId <= 15) ||
     (trayId >= 24 && trayId <= 27) ||

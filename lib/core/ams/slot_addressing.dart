@@ -142,8 +142,9 @@ class TrayLayout {
     Iterable<({int id, int? amsType})> units, [
     Iterable<int?> externalIds = const [],
     String? model,
-  ]) : units = {for (final u in units) u.id: unitAmsType(u.id, u.amsType)} {
-    final modelRackAms = rackAmsOfModel(model);
+  ]) : units = {for (final u in units) u.id: unitAmsType(u.id, u.amsType)},
+       _modelRackAms = rackAmsOfModel(model) {
+    final modelRackAms = _modelRackAms;
     if (this.units.isEmpty && modelRackAms != null) {
       this.units[rackUnitId(modelRackAms)] = modelRackAms;
     }
@@ -159,13 +160,18 @@ class TrayLayout {
   final Map<int, int> units;
   late final bool rack;
 
+  final int? _modelRackAms;
+
+  /// The rack AMS this printer has: the listed one, else its model's.
+  int? get rackAms =>
+      units.values.where(isRackAms).firstOrNull ?? _modelRackAms;
+
   /// Slots of the rack AMS, which is also how many external inputs and nozzle
-  /// rack positions the printer has; [maxRackSlotCount] where none is listed
-  /// (`rackSlotCount(…) || RACK_SLOT_COUNT`, `PrintersPage.tsx`).
-  int get rackSlots {
-    final type = units.values.where(isRackAms).firstOrNull;
-    return type == null ? maxRackSlotCount : rackSlotCount(type);
-  }
+  /// rack positions the printer has; [maxRackSlotCount] where neither a listed
+  /// unit nor the model says. The web asks the listed units only
+  /// (`PrintersPage.tsx`), which draws nine positions for a P3C with its AMS 3P
+  /// unplugged and another unit left.
+  int get rackSlots => rackSlotCount(rackAms ?? AmsType.zmultiA);
 
   int amsTypeOf(int amsId) => units[amsId] ?? unitAmsType(amsId);
 

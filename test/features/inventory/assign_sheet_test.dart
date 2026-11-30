@@ -33,6 +33,16 @@ class _Statuses extends PrinterStatusesNotifier {
   Map<int, PrinterStatus> build() => {
     // An H3C whose first frame lists no unit and names no model.
     4: const PrinterStatus(id: 4, connected: true),
+    // A P3C with its AMS 3P unplugged: an AMS-HT and the rack inputs, and no
+    // model on the frame.
+    6: const PrinterStatus(
+      id: 6,
+      connected: true,
+      vtTray: [AmsTray(id: 249)],
+      ams: [
+        AmsUnit(id: 128, trays: [AmsTray(id: 0)]),
+      ],
+    ),
     for (final (id, unit) in [(1, 32), (2, 0)])
       id: PrinterStatus(
         id: id,
@@ -83,6 +93,9 @@ void main() {
               ),
               PrinterWithStatus(
                 printer: Printer(id: 5, name: 'Seven', model: 'P3C'),
+              ),
+              PrinterWithStatus(
+                printer: Printer(id: 6, name: 'Unplugged', model: 'P3C'),
               ),
             ],
           ),
@@ -280,6 +293,19 @@ void main() {
     await settle(tester);
     final draft = shelf.drafts.single;
     expect((draft.printerId, draft.amsId, draft.trayId), (5, 33, 6));
+  });
+
+  testWidgets('a P3C without its AMS 3P listed still has seven inputs', (
+    tester,
+  ) async {
+    await openAssign(tester);
+    await choosePrinter(tester, 'Unplugged');
+    await tester.tap(find.text(pl.externalSpool));
+    await settle(tester);
+    await tester.tap(byLogId('spool_assign.input'));
+    await settle(tester);
+    expect(find.text('Ext-7 · ${pl.traySlotEmpty}'), findsWidgets);
+    expect(find.text('Ext-8 · ${pl.traySlotEmpty}'), findsNothing);
   });
 
   testWidgets('a P3C has seven inputs, and Ext-9 does not follow to it', (

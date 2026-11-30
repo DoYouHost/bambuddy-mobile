@@ -289,7 +289,18 @@ void main() {
       expect(bare.rackSlots, 7);
     });
 
-    test('nine positions where no rack AMS is listed, as on the web', () {
+    test('seven positions by its model where only another unit is listed', () {
+      // The AMS 3P unplugged and an AMS-HT left: still a seven-hotend rack.
+      final layout = TrayLayout.of(
+        const [(id: 128, amsType: null)],
+        const [249, 255],
+        'P3C',
+      );
+      expect(layout.rack, isTrue);
+      expect(layout.rackSlots, 7);
+    });
+
+    test('nine positions where neither a rack AMS nor the model says', () {
       expect(TrayLayout.of(const [], const [249]).rackSlots, 9);
     });
 
