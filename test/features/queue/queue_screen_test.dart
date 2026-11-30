@@ -397,6 +397,24 @@ void main() {
     });
   });
 
+  testWidgets('offers no mapping on a job the server would not save one for', (
+    tester,
+  ) async {
+    // The fixture is printing; the route changes pending rows only.
+    final printing = QueueItem.fromJson({
+      ...readFixture('queue_item.json') as Map<String, dynamic>,
+      'printer_id': 1,
+    });
+
+    await tester.pumpWidget(_screen([printing]));
+    await tester.pumpAndSettle();
+    await tester.tap(byLogId('queue.actions'));
+    await tester.pumpAndSettle();
+
+    expect(byLogId('queue.action.preview'), findsOneWidget);
+    expect(byLogId('queue.action.mapping'), findsNothing);
+  });
+
   testWidgets('a job with no owner is claimed by a bare start (#1670)', (
     tester,
   ) async {

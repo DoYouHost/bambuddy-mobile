@@ -790,8 +790,13 @@ class _QueueActions extends ConsumerWidget {
     final mayDuplicate =
         item.canDuplicate && ref.watch(mayDuplicateQueueProvider);
     final canPreview = item.archiveId != null || item.libraryFileId != null;
-    // Filament mapping needs a printer (for its AMS) and a source file.
-    final canMap = canPreview && item.printerId != null;
+    // Filament mapping needs a printer (for its AMS), a source file, and a row
+    // the server will save it on: a pending one a start would not claim.
+    final canMap =
+        canStart &&
+        canPreview &&
+        item.printerId != null &&
+        !ref.watch(startClaimsJobProvider(item.createdById));
 
     return logTag(
       'queue.actions',
