@@ -70,6 +70,22 @@ whole printer.
 - An assignment carries `printer_model` (#3442), which is how a label reads
   `Ext-n` where no live status is at hand.
 
+### The P3C: the AMS 3P and seven external inputs
+
+Server #3737. The P3C (SSDP code `N11`) is the other rack printer, numbered the
+same way with other counts.
+
+- The **AMS 3P** is unit 33 with seven slots, global **37-43** (37 + slot). 44 and
+  45 are not its slots: the count is per rack type (`rackSlotCount`).
+- Its **seven inputs are 249-255**. How many inputs and nozzle docks a printer has
+  comes from its rack AMS, listed or else its model's (`TrayLayout.rackSlots`); the
+  web asks the listed units only, which gives nine with the AMS 3P unplugged and
+  another unit left.
+- It reports tray state 27 for every slot, so which slot is in its hotend is the
+  server's `in_hotend`. Without that field the app offers no Load, Unload or
+  Unload all on it.
+- No drying: its module is `n11a`.
+
 ## Two backends behind one interface
 
 `SpoolInventorySource` has two implementations: `NativeInventorySource`

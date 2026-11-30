@@ -777,6 +777,12 @@ on a tray of the unit) and its lock while the printer is out of reach keep both 
 common, but a frame that went stale between the render and the tap still gets a 409, which
 the button words (`amsUnloadAllNoneLoaded`).
 
+The P3C's AMS 3P uses the same route and button (server #3737, commit 4c6996e7). Its tray
+state is 27 whether loaded or not, so the button, and Load and Unload on its slots, follow
+the tray's `in_hotend`, which arrived with the route's support for it. A server that sends
+none refuses the AMS 3P's tray ids (37-43) with a 400, and the app offers neither
+(`AmsUnit.takesSlotCommands`, `p3c_contract_test.dart`).
+
 ### queueDuplicate — 1.3.3 (server #3440, commit 42cd1fc)
 
 `POST /queue/duplicate` with `{item_ids}` (1 to 500): another copy of each queued or
