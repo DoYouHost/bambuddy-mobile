@@ -440,7 +440,7 @@ void main() {
           await publishReport(serial, atInlet);
           final s = await printers.fetchStatus(printerId);
           final slots = s?.ams?.where((u) => u.id == 32).firstOrNull;
-          return slots != null && !slots.hasAms3hSlotInHotend ? s : null;
+          return slots != null && !slots.hasRackSlotInHotend ? s : null;
         },
         within: const Duration(seconds: 30),
         every: const Duration(seconds: 2),

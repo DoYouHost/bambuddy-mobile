@@ -85,6 +85,7 @@ AmsTray _$AmsTrayFromJson(Map<String, dynamic> json) => AmsTray(
   trayUuid: json['tray_uuid'] as String?,
   state: toIntOrNull(json['state']),
   exists: json['exists'] as bool?,
+  inHotend: json['in_hotend'] as bool?,
 );
 
 NozzleInfo _$NozzleInfoFromJson(Map<String, dynamic> json) => NozzleInfo(

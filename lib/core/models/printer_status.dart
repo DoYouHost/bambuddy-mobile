@@ -947,11 +947,23 @@ class AmsUnit with ValueEquality {
   /// The H3C's nine-slot AMS 3H.
   bool get isAms3h => unitAmsType(id ?? -1, amsType) == AmsType.zmultiA;
 
-  /// Whether any slot has its filament in its hotend: what the web's Unload
-  /// all waits for (`ams3hHasLoadedSlot`).
-  bool get hasAms3hSlotInHotend =>
-      isAms3h &&
-      (trays ?? const <AmsTray>[]).any((t) => t.state == ams3hTrayInHotend);
+  /// The P3C's seven-slot AMS 3P.
+  bool get isAms3p => unitAmsType(id ?? -1, amsType) == AmsType.zmultiB;
+
+  /// Whether the server takes Load and Unload for this unit's slots. Only the
+  /// AMS 3P can say no: a server that sends no [AmsTray.inHotend] refuses its
+  /// tray ids with a 400.
+  bool get takesSlotCommands =>
+      !isAms3p || (trays ?? const <AmsTray>[]).any((t) => t.inHotend != null);
+
+  /// Whether any slot of a rack AMS has its filament in its hotend: what the
+  /// web's Unload all waits for (`rackHasLoadedSlot`). A server without
+  /// [AmsTray.inHotend] can only say it of the AMS 3H, through the state.
+  bool get hasRackSlotInHotend =>
+      isRackAms(unitAmsType(id ?? -1, amsType)) &&
+      (trays ?? const <AmsTray>[]).any(
+        (t) => t.inHotend ?? (isAms3h && t.state == ams3hTrayInHotend),
+      );
 
   /// Wider than [isDrying]: the web lights the dryer through every phase from
   /// checking to stopping (`ams3hDryerActive`, `PrintersPage.tsx`), not only 2.
@@ -1024,6 +1036,7 @@ class AmsTray with ValueEquality {
     this.trayUuid,
     this.state,
     this.exists,
+    this.inHotend,
   });
 
   factory AmsTray.fromJson(Map<String, dynamic> json) =>
@@ -1071,6 +1084,12 @@ class AmsTray with ValueEquality {
   /// did not send it, and always on an external spool.
   final bool? exists;
 
+  /// A rack AMS slot's filament is in its hotend (server #3737, null on any
+  /// other unit and from an older server). The server decides it: the AMS 3H
+  /// from [state], the AMS 3P from its hotends, as it reports the same state
+  /// for every slot.
+  final bool? inHotend;
+
   /// Why a slot with no material is blank: `amsHelpers.ts::getEmptySlotKind`.
   /// [EmptySlotKind.unconfigured] is a spool the printer sees but cannot name
   /// (no RFID, or swapped in mid-print, #2527); the presence bit decides, and
@@ -1114,6 +1133,7 @@ class AmsTray with ValueEquality {
     trayUuid,
     state,
     exists,
+    inHotend,
   ];
 }
 

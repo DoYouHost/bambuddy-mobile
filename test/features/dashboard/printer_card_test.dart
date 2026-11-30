@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' show max, min;
 import 'dart:ui' show Tristate;
 
+import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
@@ -2698,10 +2699,138 @@ void main() {
 
         // Replayed on an H3C by `h3c_contract_test.dart`.
         expectSentAsRecorded('ams3h_unload_all', writesOf(log.requests));
-        expect(find.text(pl.amsUnloadAllStarted), findsOneWidget);
+        expect(find.text(pl.amsUnloadAllStarted('AMS 3H')), findsOneWidget);
         // Still there after the usual four seconds: the next step is by hand.
         await tester.pump(const Duration(seconds: 5));
-        expect(find.text(pl.amsUnloadAllStarted), findsOneWidget);
+        expect(find.text(pl.amsUnloadAllStarted('AMS 3H')), findsOneWidget);
+      });
+
+      // The P3C's AMS 3P (#3737): state 27 on every slot, so only `in_hotend`
+      // says which is loaded, and only a server that sends it takes the slot
+      // commands.
+      const ams3p = {'id': 33, 'ams_type': 7, 'module_type': 'n11a'};
+      PrinterWithStatus p3c({required bool? inHotend}) => realItem(
+        unit: ams3p,
+        top: {'tray_now': 255, 'state': 'IDLE'},
+        trays: {
+          for (var i = 0; i < 4; i++)
+            i: {
+              'state': ams3hTrayInHotend,
+              if (inHotend != null) 'in_hotend': inHotend && i == 3,
+            },
+        },
+      );
+
+      Future<RequestLog> openP3cSlot(
+        WidgetTester tester,
+        PrinterWithStatus item, {
+        int status = 200,
+      }) async {
+        tester.view.physicalSize = const Size(360, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final dio = testDio();
+        mockServer(dio)
+          ..onPost(
+            '/api/v1/printers/1/ams/load',
+            (server) => server.reply(status, {'detail': 'no filament'}),
+            queryParameters: {'tray_id': 40},
+          )
+          ..onPost(
+            '/api/v1/printers/1/ams/unload',
+            (server) => server.reply(status, {'success': true}),
+            queryParameters: {'tray_id': 40},
+          );
+        final log = captureRequests(dio);
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(child: PrinterCard(item: item)),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                PrinterCommandsRepository(dio),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        final row = find
+            .byWidgetPredicate(
+              (w) =>
+                  w is Semantics &&
+                  (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
+            )
+            .first;
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        return log;
+      }
+
+      for (final (action, status, expected) in [
+        ('assign_spool.ams_load', 200, () => pl.amsLoadStarted),
+        ('assign_spool.ams_unload', 200, () => pl.amsUnloadStarted),
+        ('assign_spool.ams_load', 409, () => pl.amsLoadAms3pEmpty(4)),
+      ]) {
+        testWidgets('$action on an AMS 3P slot, answered $status', (
+          tester,
+        ) async {
+          final log = await openP3cSlot(
+            tester,
+            p3c(inHotend: true),
+            status: status,
+          );
+          await tester.tap(byLogId(action));
+          for (var i = 0; i < 5; i++) {
+            await tester.pump(const Duration(milliseconds: 200));
+          }
+
+          // Slot 4 of the AMS 3P: global 37 + 3.
+          expect(writesOf(log.requests).single.toString(), contains('40'));
+          expect(find.text(expected()), findsOneWidget);
+        });
+      }
+
+      testWidgets('an AMS 3P from a server without in_hotend offers no Load '
+          'or Unload', (tester) async {
+        await openP3cSlot(tester, p3c(inHotend: null));
+
+        expect(byLogId('assign_spool.ams_load'), findsNothing);
+        expect(byLogId('assign_spool.ams_unload'), findsNothing);
+        expect(byLogId('assign_spool.rfid_reread'), findsOneWidget);
+      });
+
+      for (final (why, inHotend, offered) in [
+        ('a slot is in its hotend', true, true),
+        ('no slot is', false, false),
+        ('the server sends no in_hotend, whatever the state', null, false),
+      ]) {
+        testWidgets('AMS 3P Unload all when $why', (tester) async {
+          await pumpAt(
+            tester,
+            1.0,
+            p3c(inHotend: inHotend),
+            extra: [unloadAllGate],
+          );
+
+          expect(unloadAll(), offered ? findsOneWidget : findsNothing);
+        });
+      }
+
+      testWidgets('AMS 3P Unload all names the AMS 3P', (tester) async {
+        await pumpAt(tester, 1.0, p3c(inHotend: true), extra: [unloadAllGate]);
+        await tester.ensureVisible(unloadAll());
+        await tester.tap(unloadAll());
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.text(pl.amsUnloadAllMessage('AMS 3P')), findsOneWidget);
       });
 
       testWidgets('without the drying control a chip shows the readings', (

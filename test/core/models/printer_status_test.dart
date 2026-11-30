@@ -1135,18 +1135,49 @@ void main() {
           });
 
       expect(
-        unit(amsType: 6, state: 27).ams!.single.hasAms3hSlotInHotend,
+        unit(amsType: 6, state: 27).ams!.single.hasRackSlotInHotend,
         isTrue,
       );
       expect(
-        unit(amsType: 6, state: 26).ams!.single.hasAms3hSlotInHotend,
+        unit(amsType: 6, state: 26).ams!.single.hasRackSlotInHotend,
         isFalse,
       );
       expect(
-        unit(amsType: 1, state: 27).ams!.single.hasAms3hSlotInHotend,
+        unit(amsType: 1, state: 27).ams!.single.hasRackSlotInHotend,
         isFalse,
       );
-      expect(h3c().ams!.single.hasAms3hSlotInHotend, isFalse);
+      expect(h3c().ams!.single.hasRackSlotInHotend, isFalse);
+    });
+
+    test('in_hotend decides where the server sends it (#3737)', () {
+      AmsUnit unit(int amsType, List<bool?> inHotend, {int state = 27}) =>
+          PrinterStatus.fromJson({
+            'id': 1,
+            'ams': [
+              {
+                'id': amsType == 7 ? 33 : 32,
+                'ams_type': amsType,
+                'tray': [
+                  for (final (i, value) in inHotend.indexed)
+                    {'id': i, 'state': state, 'in_hotend': value},
+                ],
+              },
+            ],
+          }).ams!.single;
+
+      // The AMS 3P says state 27 for every slot.
+      expect(unit(7, [false, true]).hasRackSlotInHotend, isTrue);
+      expect(unit(7, [false, false]).hasRackSlotInHotend, isFalse);
+      expect(unit(7, [null, null]).hasRackSlotInHotend, isFalse);
+      // It wins over the AMS 3H's state too.
+      expect(unit(6, [false, false]).hasRackSlotInHotend, isFalse);
+      expect(unit(6, [true], state: 26).hasRackSlotInHotend, isTrue);
+
+      expect(unit(7, [false]).takesSlotCommands, isTrue);
+      expect(unit(7, [null]).takesSlotCommands, isFalse);
+      expect(unit(7, const []).takesSlotCommands, isFalse);
+      expect(unit(6, [null]).takesSlotCommands, isTrue);
+      expect(unit(1, [null]).takesSlotCommands, isTrue);
     });
 
     test('the AMS 3H dries with the AMS-HT presets', () {

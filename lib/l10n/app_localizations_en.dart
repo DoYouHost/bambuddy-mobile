@@ -10759,12 +10759,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get amsUnloadAllTitle => 'Unload all slots?';
 
   @override
-  String get amsUnloadAllMessage =>
-      'The printer unloads every loaded AMS 3H slot, one after another. When it asks, pull the filament back out of the AMS 3H by hand, so stay at the printer.';
+  String amsUnloadAllMessage(String unit) {
+    return 'The printer unloads every loaded slot of the $unit, one after another. When it asks, pull the filament back out of the $unit by hand, so stay at the printer.';
+  }
 
   @override
-  String get amsUnloadAllStarted =>
-      'Unloading all loaded slots. When the printer asks, pull the filament out of the AMS 3H by hand.';
+  String amsUnloadAllStarted(String unit) {
+    return 'Unloading all loaded slots. When the printer asks, pull the filament out of the $unit by hand.';
+  }
 
   @override
   String get amsUnloadAllNoneLoaded => 'No slot has its filament in a hotend';
@@ -10993,4 +10995,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mappingNeedsShort => 'Needs:';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return 'Slot $slot holds no filament. Put a spool in the slot, set its filament, then load again.';
+  }
 }

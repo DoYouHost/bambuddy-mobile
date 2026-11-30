@@ -10316,11 +10316,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get amsUnloadAllTitle => '卸载所有槽位？';
 
   @override
-  String get amsUnloadAllMessage =>
-      '打印机会依次卸载 AMS 3H 中所有已装载的槽位。打印机提示时，请手动将耗材从 AMS 3H 中拉出，因此请留在打印机旁。';
+  String amsUnloadAllMessage(String unit) {
+    return '打印机会依次卸载 $unit 中所有已装载的槽位。打印机提示时，请手动将耗材从 $unit 中拉出，因此请留在打印机旁。';
+  }
 
   @override
-  String get amsUnloadAllStarted => '正在卸载所有已装载的槽位。打印机提示时，请手动将耗材从 AMS 3H 中拉出。';
+  String amsUnloadAllStarted(String unit) {
+    return '正在卸载所有已装载的槽位。打印机提示时，请手动将耗材从 $unit 中拉出。';
+  }
 
   @override
   String get amsUnloadAllNoneLoaded => '没有槽位的耗材在热端中';
@@ -10540,4 +10543,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mappingNeedsShort => '需要：';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return '料槽 $slot 中没有耗材。请将料盘放入料槽，设置其耗材后再次进料。';
+  }
 }

@@ -326,7 +326,7 @@ void main() {
         final repo = PrinterCommandsRepository(dio);
         final h3c = (await PrintersRepository(dio).fetchStatus(7))!;
 
-        expect(h3c.ams!.single.hasAms3hSlotInHotend, isTrue);
+        expect(h3c.ams!.single.hasRackSlotInHotend, isTrue);
         await repo.amsUnloadAll(7);
         await expectLater(
           repo.amsUnloadAll(1),

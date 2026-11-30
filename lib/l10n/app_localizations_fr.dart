@@ -10979,12 +10979,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get amsUnloadAllTitle => 'Décharger tous les emplacements ?';
 
   @override
-  String get amsUnloadAllMessage =>
-      'L\'imprimante décharge tous les emplacements chargés de l\'AMS 3H, l\'un après l\'autre. Quand elle le demande, retirez le filament de l\'AMS 3H à la main : restez près de l\'imprimante.';
+  String amsUnloadAllMessage(String unit) {
+    return 'L\'imprimante décharge tous les emplacements chargés de l\'$unit, l\'un après l\'autre. Quand elle le demande, retirez le filament de l\'$unit à la main : restez près de l\'imprimante.';
+  }
 
   @override
-  String get amsUnloadAllStarted =>
-      'Déchargement de tous les emplacements chargés. Quand l\'imprimante le demande, retirez le filament de l\'AMS 3H à la main.';
+  String amsUnloadAllStarted(String unit) {
+    return 'Déchargement de tous les emplacements chargés. Quand l\'imprimante le demande, retirez le filament de l\'$unit à la main.';
+  }
 
   @override
   String get amsUnloadAllNoneLoaded =>
@@ -11217,4 +11219,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get mappingNeedsShort => 'Requis :';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return 'L’emplacement $slot n’a pas de filament. Placez une bobine dans l’emplacement, réglez son filament, puis chargez à nouveau.';
+  }
 }

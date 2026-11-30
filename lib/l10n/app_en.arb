@@ -7973,8 +7973,22 @@
   "edgeTokenBanner": "Cloudflare refused the service token",
   "amsUnloadAll": "Unload all",
   "amsUnloadAllTitle": "Unload all slots?",
-  "amsUnloadAllMessage": "The printer unloads every loaded AMS 3H slot, one after another. When it asks, pull the filament back out of the AMS 3H by hand, so stay at the printer.",
-  "amsUnloadAllStarted": "Unloading all loaded slots. When the printer asks, pull the filament out of the AMS 3H by hand.",
+  "amsUnloadAllMessage": "The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.",
+  "@amsUnloadAllMessage": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "amsUnloadAllStarted": "Unloading all loaded slots. When the printer asks, pull the filament out of the {unit} by hand.",
+  "@amsUnloadAllStarted": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "amsUnloadAllNoneLoaded": "No slot has its filament in a hotend",
   "queueDuplicateAdded": "{count, plural, =1{Added 1 copy to the end of the queue} other{Added {count} copies to the end of the queue}}",
   "@queueDuplicateAdded": {
@@ -8167,5 +8181,13 @@
     "description": "Shown when Import to Bambuddy was tapped on a MakerWorld page that is not a model"
   },
   "mappingAuto": "Auto",
-  "mappingNeedsShort": "Needs:"
+  "mappingNeedsShort": "Needs:",
+  "amsLoadAms3pEmpty": "Slot {slot} holds no filament. Put a spool in the slot, set its filament, then load again.",
+  "@amsLoadAms3pEmpty": {
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  }
 }

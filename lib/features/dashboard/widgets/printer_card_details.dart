@@ -846,7 +846,9 @@ _SlotRef _amsSlotRef({
     label: amsSlotName(amsId, slot),
     printing: status.isPrinting && !status.isPaused,
     connected: status.connected != false,
-    loadTrayId: amsLoadTrayId(amsId: amsId, trayId: slot, amsHt: amsHtLoad),
+    loadTrayId: unit.takesSlotCommands
+        ? amsLoadTrayId(amsId: amsId, trayId: slot, amsHt: amsHtLoad)
+        : null,
     canRereadRfid: true,
     tagUid: tray.tagUid,
     trayUuid: tray.trayUuid,
@@ -1209,11 +1211,12 @@ class _AmsSection extends ConsumerWidget {
         // Under the rows, where a thumb is after reading what is loaded; the
         // web puts it in the header, which a phone's header has no room for at
         // large text.
-        if (unit.hasAms3hSlotInHotend &&
+        if (unit.hasRackSlotInHotend &&
             (ref.watch(ams3hUnloadAllProvider).orFalse) &&
             !ref.watch(controlRefusedProvider(ControlPermission.control)))
           _AmsUnloadAllButton(
             printerId: printerId,
+            unitName: amsUnitName(unit.id ?? unitIndex, amsType: unit.amsType),
             locked: printing || !connected,
           ),
       ],
@@ -1221,13 +1224,20 @@ class _AmsSection extends ConsumerWidget {
   }
 }
 
-/// Unloads every AMS 3H slot of an H3C whose filament is in its hotend, as the
-/// printer's own Unload All. Asks first: it moves every loaded slot, and the
+/// Unloads every rack AMS slot (AMS 3H, AMS 3P) whose filament is in its
+/// hotend, as the printer's own Unload All. Asks first: it moves every loaded slot, and the
 /// printer then waits for the filament to be pulled out by hand.
 class _AmsUnloadAllButton extends ConsumerWidget {
-  const _AmsUnloadAllButton({required this.printerId, required this.locked});
+  const _AmsUnloadAllButton({
+    required this.printerId,
+    required this.unitName,
+    required this.locked,
+  });
 
   final int printerId;
+
+  /// The rack AMS's product name, which the messages use.
+  final String unitName;
 
   /// A print is running or the printer is out of reach.
   final bool locked;
@@ -1241,7 +1251,7 @@ class _AmsUnloadAllButton extends ConsumerWidget {
     final confirmed = await confirmDialog(
       context,
       title: l10n.amsUnloadAllTitle,
-      message: l10n.amsUnloadAllMessage,
+      message: l10n.amsUnloadAllMessage(unitName),
       confirmLabel: l10n.amsUnloadAll,
       id: 'printer.ams3h_unload_all_confirm',
     );
@@ -1250,7 +1260,7 @@ class _AmsUnloadAllButton extends ConsumerWidget {
       context,
       l10n,
       () => controls.amsUnloadAll(printerId),
-      l10n.amsUnloadAllStarted,
+      l10n.amsUnloadAllStarted(unitName),
       // The printer's next step is a hand pull, so the toast stays long enough
       // to be read at the machine.
       startedFor: const Duration(seconds: 8),
@@ -2980,11 +2990,14 @@ Future<void> _startSlotLoad(
       () => controls.amsLoad(slot.printerId, loadTrayId),
       l10n.amsLoadStarted,
       beforeSend: beforeSend,
-      // The server refuses an AMS 3H slot the unit has not pulled filament
-      // into yet (`printers.py` `ams_load`).
-      wordFailure: (e) => e.statusCode == 409 && slot.amsId == ams3hUnit
-          ? l10n.amsLoadAms3hEmpty(slot.trayId + 1)
-          : null,
+      // The server refuses a rack AMS slot with no filament to feed: an AMS 3H
+      // slot it has not pulled any into, an AMS 3P slot with no filament set
+      // (`printers.py` `ams_load`).
+      wordFailure: (e) => switch ((e.statusCode, slot.amsId)) {
+        (409, ams3hUnit) => l10n.amsLoadAms3hEmpty(slot.trayId + 1),
+        (409, ams3pUnit) => l10n.amsLoadAms3pEmpty(slot.trayId + 1),
+        _ => null,
+      },
     );
     return;
   }

@@ -10894,12 +10894,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get amsUnloadAllTitle => '¿Descargar todas las ranuras?';
 
   @override
-  String get amsUnloadAllMessage =>
-      'La impresora descarga una a una todas las ranuras cargadas del AMS 3H. Cuando lo pida, retira a mano el filamento del AMS 3H, así que quédate junto a la impresora.';
+  String amsUnloadAllMessage(String unit) {
+    return 'La impresora descarga una a una todas las ranuras cargadas del $unit. Cuando lo pida, retira a mano el filamento del $unit, así que quédate junto a la impresora.';
+  }
 
   @override
-  String get amsUnloadAllStarted =>
-      'Descargando todas las ranuras cargadas. Cuando la impresora lo pida, retira a mano el filamento del AMS 3H.';
+  String amsUnloadAllStarted(String unit) {
+    return 'Descargando todas las ranuras cargadas. Cuando la impresora lo pida, retira a mano el filamento del $unit.';
+  }
 
   @override
   String get amsUnloadAllNoneLoaded =>
@@ -11131,4 +11133,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mappingNeedsShort => 'Requiere:';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return 'La ranura $slot no tiene filamento. Pon una bobina en la ranura, configura su filamento y vuelve a cargar.';
+  }
 }

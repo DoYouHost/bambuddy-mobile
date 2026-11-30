@@ -17894,14 +17894,14 @@ abstract class AppLocalizations {
   /// No description provided for @amsUnloadAllMessage.
   ///
   /// In en, this message translates to:
-  /// **'The printer unloads every loaded AMS 3H slot, one after another. When it asks, pull the filament back out of the AMS 3H by hand, so stay at the printer.'**
-  String get amsUnloadAllMessage;
+  /// **'The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.'**
+  String amsUnloadAllMessage(String unit);
 
   /// No description provided for @amsUnloadAllStarted.
   ///
   /// In en, this message translates to:
-  /// **'Unloading all loaded slots. When the printer asks, pull the filament out of the AMS 3H by hand.'**
-  String get amsUnloadAllStarted;
+  /// **'Unloading all loaded slots. When the printer asks, pull the filament out of the {unit} by hand.'**
+  String amsUnloadAllStarted(String unit);
 
   /// No description provided for @amsUnloadAllNoneLoaded.
   ///
@@ -18238,6 +18238,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Needs:'**
   String get mappingNeedsShort;
+
+  /// No description provided for @amsLoadAms3pEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot {slot} holds no filament. Put a spool in the slot, set its filament, then load again.'**
+  String amsLoadAms3pEmpty(int slot);
 }
 
 class _AppLocalizationsDelegate

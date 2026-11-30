@@ -5030,8 +5030,8 @@
   "edgeTokenBanner": "Cloudflare a refusé le jeton de service",
   "amsUnloadAll": "Tout décharger",
   "amsUnloadAllTitle": "Décharger tous les emplacements ?",
-  "amsUnloadAllMessage": "L'imprimante décharge tous les emplacements chargés de l'AMS 3H, l'un après l'autre. Quand elle le demande, retirez le filament de l'AMS 3H à la main : restez près de l'imprimante.",
-  "amsUnloadAllStarted": "Déchargement de tous les emplacements chargés. Quand l'imprimante le demande, retirez le filament de l'AMS 3H à la main.",
+  "amsUnloadAllMessage": "L'imprimante décharge tous les emplacements chargés de l'{unit}, l'un après l'autre. Quand elle le demande, retirez le filament de l'{unit} à la main : restez près de l'imprimante.",
+  "amsUnloadAllStarted": "Déchargement de tous les emplacements chargés. Quand l'imprimante le demande, retirez le filament de l'{unit} à la main.",
   "amsUnloadAllNoneLoaded": "Aucun emplacement n'a son filament dans un hotend",
   "queueDuplicateAdded": "{count, plural, =1{1 copie ajoutée à la fin de la file d'attente} other{{count} copies ajoutées à la fin de la file d'attente}}",
   "queueDuplicateSkipped": "{count, plural, =1{1 copie ajoutée} other{{count} copies ajoutées}} ; {skipped, plural, =1{1 élément ne peut pas être dupliqué} other{{skipped} éléments ne peuvent pas être dupliqués}}",
@@ -5087,5 +5087,6 @@
   "mwSelectedOnMakerworld": "Sélectionné sur MakerWorld",
   "mwNotAModel": "Ouvrez d’abord la page d’un modèle",
   "mappingAuto": "Automatique",
-  "mappingNeedsShort": "Requis :"
+  "mappingNeedsShort": "Requis :",
+  "amsLoadAms3pEmpty": "L’emplacement {slot} n’a pas de filament. Placez une bobine dans l’emplacement, réglez son filament, puis chargez à nouveau."
 }
