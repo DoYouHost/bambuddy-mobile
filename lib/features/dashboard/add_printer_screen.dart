@@ -35,7 +35,10 @@ const _modelGroups = <(String, List<(String, String)>)>[
     [('H2C', 'H2C'), ('H2D', 'H2D'), ('H2D Pro', 'H2D Pro'), ('H2S', 'H2S')],
   ),
   ('H3 Series', [('H3C', 'H3C')]),
-  ('P Series', [('P1P', 'P1P'), ('P1S', 'P1S'), ('P2S', 'P2S')]),
+  (
+    'P Series',
+    [('P1P', 'P1P'), ('P1S', 'P1S'), ('P2S', 'P2S'), ('P3C', 'P3C')],
+  ),
   ('X1 Series', [('X1', 'X1'), ('X1C', 'X1 Carbon'), ('X1E', 'X1E')]),
   ('X2 Series', [('X2D', 'X2D')]),
 ];

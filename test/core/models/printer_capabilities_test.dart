@@ -50,6 +50,13 @@ void main() {
         expect(supportsAirduct('N10'), isTrue);
       });
 
+      test('the P3C, by name and by its N11 code: a flap and no heater', () {
+        expect(supportsAirduct('P3C'), isTrue);
+        expect(supportsAirduct('N11'), isTrue);
+        expect(supportsChamberHeater('P3C'), isFalse);
+        expect(supportsChamberHeater('N11'), isFalse);
+      });
+
       test('normalizes case and surrounding whitespace', () {
         expect(supportsAirduct('  p2s  '), isTrue);
         expect(supportsAirduct('h2d'), isTrue);

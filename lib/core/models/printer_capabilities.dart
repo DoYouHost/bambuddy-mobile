@@ -26,9 +26,9 @@ const _chamberHeaterModels = <String>{
   'N10',
 };
 
-/// Models with a cooling/heating airduct flap toggle (P2S/X2D/H2*/H3C). Distinct
-/// from the heater set: P2S has the flap but no heater; X1E has a heater but
-/// no flap.
+/// Models with a cooling/heating airduct flap toggle (P2S/X2D/H2*/H3C/P3C). Distinct
+/// from the heater set: P2S and P3C have the flap but no heater; X1E has a
+/// heater but no flap.
 const _airductModels = <String>{
   'P2S',
   'X2D',
@@ -37,6 +37,7 @@ const _airductModels = <String>{
   'H2DPRO',
   'H2S',
   'H3C',
+  'P3C',
   'N7',
   'N6',
   'O1C',
@@ -46,6 +47,7 @@ const _airductModels = <String>{
   'O2D',
   'O1S',
   'N10',
+  'N11',
 };
 
 /// Whether the model can actively heat its chamber (M141 has an effect).

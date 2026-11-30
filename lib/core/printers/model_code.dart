@@ -15,6 +15,7 @@ const _ssdpCodes = {
   'O1C2': 'H2C',
   'O1S': 'H2S',
   'N10': 'H3C',
+  'N11': 'P3C',
   'BL-P001': 'X1C',
   'BL-P002': 'X1',
   'BL-P003': 'X1E',
