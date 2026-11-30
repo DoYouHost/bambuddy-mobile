@@ -726,7 +726,11 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
     if (fresh != null) _names = fresh;
     final filamentNames = idsKey.isEmpty ? const <String, String>{} : _names;
 
-    final rackCard = rackCardPositions(status.nozzleRack, rackPrinter: rack);
+    final rackCard = rackCardPositions(
+      status.nozzleRack,
+      rackPrinter: rack,
+      rackSize: status.trayLayout.rackSlots,
+    );
     final blocks = <Widget>[
       if (rackCard != null) _NozzleRackSection(positions: rackCard),
       for (var i = 0; i < ams.length; i++)

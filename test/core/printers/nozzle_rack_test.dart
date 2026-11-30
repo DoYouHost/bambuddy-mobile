@@ -69,6 +69,20 @@ void main() {
       expect(card.where((p) => p.mounted), isEmpty);
     });
 
+    test("a P3C's rack draws its seven positions", () {
+      final card = rackCardPositions(
+        [
+          nozzle(0, addr: 2),
+          for (var i = 0; i < 7; i++)
+            if (i != 2) nozzle(16 + i),
+        ],
+        rackPrinter: true,
+        rackSize: 7,
+      )!;
+      expect(card, hasLength(7));
+      expect(card[2].mounted, isTrue);
+    });
+
     test('an addr_id outside the rack places nothing', () {
       final card = rackCardPositions([
         nozzle(0, addr: 12),

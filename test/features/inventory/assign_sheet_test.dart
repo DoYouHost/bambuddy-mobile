@@ -81,6 +81,9 @@ void main() {
               PrinterWithStatus(
                 printer: Printer(id: 4, name: 'Waking', model: 'H3C'),
               ),
+              PrinterWithStatus(
+                printer: Printer(id: 5, name: 'Seven', model: 'P3C'),
+              ),
             ],
           ),
         ),
@@ -258,5 +261,46 @@ void main() {
     await tester.tap(find.text(pl.externalSpool));
     await settle(tester);
     expect(byLogId('spool_assign.input'), findsOneWidget);
+  });
+
+  testWidgets('a P3C offers its AMS 3P with seven slots', (tester) async {
+    await openAssign(tester);
+    await choosePrinter(tester, 'Seven');
+    expect(find.text('AMS 3P'), findsWidgets);
+    await tester.tap(byLogId('spool_assign.slot'));
+    await settle(tester);
+    expect(byLogId('spool_assign.slot.6'), findsWidgets);
+    expect(byLogId('spool_assign.slot.7'), findsNothing);
+    await tester.ensureVisible(byLogId('spool_assign.slot.6').last);
+    await settle(tester);
+    await tester.tap(byLogId('spool_assign.slot.6').last);
+    await settle(tester);
+
+    await tester.tap(byLogId('spool_assign.save'));
+    await settle(tester);
+    final draft = shelf.drafts.single;
+    expect((draft.printerId, draft.amsId, draft.trayId), (5, 33, 6));
+  });
+
+  testWidgets('a P3C has seven inputs, and Ext-9 does not follow to it', (
+    tester,
+  ) async {
+    await openAssign(tester);
+    await tester.tap(find.text(pl.externalSpool));
+    await settle(tester);
+    // Input 247, the H3C's Ext-9, is tray 2.
+    await pick(tester, 'spool_assign.input', 'spool_assign.input.2');
+    await choosePrinter(tester, 'Seven');
+    await tester.tap(byLogId('spool_assign.input'));
+    await settle(tester);
+    expect(find.text('Ext-7 · ${pl.traySlotEmpty}'), findsWidgets);
+    expect(find.text('Ext-8 · ${pl.traySlotEmpty}'), findsNothing);
+    await tester.tap(find.text('Ext-1 · ${pl.traySlotEmpty}').last);
+    await settle(tester);
+
+    await tester.tap(byLogId('spool_assign.save'));
+    await settle(tester);
+    final draft = shelf.drafts.single;
+    expect((draft.printerId, draft.amsId, draft.trayId), (5, 255, 1));
   });
 }

@@ -2140,7 +2140,7 @@ class DemoBackend {
       'tray_now': globalTrayId(amsId: ams3hUnit, trayId: 6),
       'active_extruder': 0,
       'nozzle_rack': [
-        for (var i = 0; i < rackSlotCount; i++)
+        for (var i = 0; i < maxRackSlotCount; i++)
           {
             // The toolhead's nozzle reports id 0 and its home in addr_id.
             'id': i == 6 ? 0 : 16 + i,

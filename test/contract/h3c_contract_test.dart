@@ -228,7 +228,7 @@ void main() {
 
       // The rack card: nine positions, the toolhead's nozzle at its home 7.
       final rack = rackCardPositions(status.nozzleRack, rackPrinter: true)!;
-      expect(rack, hasLength(rackSlotCount));
+      expect(rack, hasLength(maxRackSlotCount));
       expect(
         [
           for (final p in rack)

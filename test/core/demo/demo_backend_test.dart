@@ -131,7 +131,7 @@ void main() {
       final unit = h3c.ams!.single;
       expect(unit.isAms3h, isTrue);
       expect(unit.hasDryer, isTrue);
-      expect(unit.trays, hasLength(rackSlotCount));
+      expect(unit.trays, hasLength(maxRackSlotCount));
       expect(h3c.trayLayout.rack, isTrue);
       expect(h3c.activeTray?.trayColor, 'F7D959FF');
       expect(h3c.vtTray, hasLength(9));
@@ -152,7 +152,7 @@ void main() {
       ).fetchAll()).firstWhere((p) => p.printer.id == 7).status!;
       final rack = h3c.nozzleRack!;
 
-      expect(rack, hasLength(rackSlotCount));
+      expect(rack, hasLength(maxRackSlotCount));
       expect(rack.every((n) => n.wear != null && n.stat != null), isTrue);
       expect(rack.every((n) => (n.serialNumber ?? '').isNotEmpty), isTrue);
       expect(rack.singleWhere((n) => n.stat == 1).id, 0);

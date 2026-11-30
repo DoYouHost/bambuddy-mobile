@@ -273,6 +273,16 @@ void main() {
       expect(amsLoadTrayId(amsId: 7, trayId: 0), isNull);
     });
 
+    test('numbers the AMS 3P 37..43, and only the AMS 3P', () {
+      expect(amsLoadTrayId(amsId: 33, trayId: 0), 37);
+      expect(amsLoadTrayId(amsId: 33, trayId: 6), 43);
+      // It has seven slots.
+      expect(amsLoadTrayId(amsId: 33, trayId: 7), isNull);
+      // Units 9 and 10 land in 36..43 and must not name a rack slot.
+      expect(amsLoadTrayId(amsId: 9, trayId: 1), isNull);
+      expect(amsLoadTrayId(amsId: 10, trayId: 0), isNull);
+    });
+
     test('answers null for a unit between the AMS and A2L windows', () {
       // Unit 5 would be 20..23 — inside neither range, so the server 400s.
       expect(amsLoadTrayId(amsId: 5, trayId: 0), isNull);
