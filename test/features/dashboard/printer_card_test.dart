@@ -479,6 +479,28 @@ Widget _cardSwap(
   ),
 );
 
+/// Fixed pumps for a card or a sheet to finish moving: the card animates for
+/// ever, so `pumpAndSettle` never returns.
+Future<void> _settleCard(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+/// Opens the sheet of the first slot holding PLA on an expanded card.
+Future<void> _openPlaSlot(WidgetTester tester) async {
+  final row = find
+      .byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
+      )
+      .first;
+  await tester.ensureVisible(row);
+  await tester.tap(row);
+  await _settleCard(tester);
+}
+
 void main() {
   testWidgets('card renders name, progress and temperatures from fixture', (
     tester,
@@ -1828,9 +1850,7 @@ void main() {
       for (final scale in [1.0, 1.5, 2.0]) {
         testWidgets('reads "?", or the spool assigned to it, at text scale '
             '$scale', (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           await tester.pumpWidget(
             MediaQuery(
               data: MediaQueryData(
@@ -1896,9 +1916,7 @@ void main() {
           );
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
+          await _settleCard(tester);
           // An overflow is a FlutterError, which fails the test on its own.
           expect(find.text(pl.traySlotUnconfigured), findsOneWidget);
           expect(find.text('?'), findsOneWidget);
@@ -1914,9 +1932,7 @@ void main() {
           'Load and Unload on an AMS-HT slot: '
           '${supported ? 'sent by its unit id' : 'hidden on an older server'}',
           (tester) async {
-            tester.view.physicalSize = const Size(360, 3000);
-            tester.view.devicePixelRatio = 1;
-            addTearDown(tester.view.reset);
+            useLogicalWindow(tester, const Size(360, 3000));
             final dio = testDio();
             mockServer(dio).onPost(
               '/api/v1/printers/1/ams/load',
@@ -1945,25 +1961,11 @@ void main() {
                 ],
               ),
             );
-            Future<void> settle() async {
-              for (var i = 0; i < 5; i++) {
-                await tester.pump(const Duration(milliseconds: 200));
-              }
-            }
 
             await tester.pump();
             await tester.tap(find.text(pl.detailsShow));
-            await settle();
-            final row = find
-                .byWidgetPredicate(
-                  (w) =>
-                      w is Semantics &&
-                      (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
-                )
-                .first;
-            await tester.ensureVisible(row);
-            await tester.tap(row);
-            await settle();
+            await _settleCard(tester);
+            await _openPlaSlot(tester);
 
             if (!supported) {
               expect(byLogId('assign_spool.ams_load'), findsNothing);
@@ -1972,7 +1974,7 @@ void main() {
             }
             expect(byLogId('assign_spool.ams_unload'), findsOneWidget);
             await tester.tap(byLogId('assign_spool.ams_load'));
-            await settle();
+            await _settleCard(tester);
             // Replayed by `ams_ht_load_contract_test.dart`.
             expectSentAsRecorded('ams_ht_load', writesOf(log.requests));
           },
@@ -2010,9 +2012,7 @@ void main() {
         bool expand = true,
         List<Override> extra = const [],
       }) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         await tester.pumpWidget(
           MediaQuery(
             data: MediaQueryData(
@@ -2097,9 +2097,7 @@ void main() {
       testWidgets('starting a drying cycle sends what the server replays', (
         tester,
       ) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         final dio = testDio();
         mockServer(dio).onPost(
           '/api/v1/printers/1/drying/start',
@@ -2120,22 +2118,16 @@ void main() {
             ],
           ),
         );
-        // The card animates for ever: fixed pumps, never pumpAndSettle.
-        Future<void> settle() async {
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
-        }
 
         await tester.pump();
         await tester.tap(find.text(pl.detailsShow));
-        await settle();
+        await _settleCard(tester);
 
         await tester.tap(byLogId('printer.drying'));
-        await settle();
+        await _settleCard(tester);
         await tester.ensureVisible(byLogId('drying.start'));
         await tester.tap(byLogId('drying.start'));
-        await settle();
+        await _settleCard(tester);
 
         // Replayed on an H3C by `h3c_contract_test.dart`.
         expectSentAsRecorded('ams3h_drying_start', writesOf(log.requests));
@@ -2161,9 +2153,7 @@ void main() {
             ),
           );
           await tester.tap(byLogId('printer.drying'));
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
+          await _settleCard(tester);
           expect(find.text(pl.dryAms3hSlots(2, 4)), findsOneWidget);
           final combo = find.descendant(
             of: byLogId('drying.filament'),
@@ -2178,9 +2168,7 @@ void main() {
       ) async {
         await pumpAt(tester, 1.0, realItem(top: {'state': 'IDLE'}));
         await tester.tap(byLogId('printer.drying'));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
         final combo = find.descendant(
           of: byLogId('drying.filament'),
           matching: find.byType(EditableText),
@@ -2191,9 +2179,7 @@ void main() {
 
       for (final (status, expected) in [(200, 'unload'), (409, 'load409')]) {
         testWidgets('the AMS 3H snackbar after $expected', (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           final dio = testDio();
           mockServer(dio)
             ..onPost(
@@ -2225,25 +2211,11 @@ void main() {
               ],
             ),
           );
-          Future<void> settle() async {
-            for (var i = 0; i < 5; i++) {
-              await tester.pump(const Duration(milliseconds: 200));
-            }
-          }
 
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          await settle();
-          final row = find
-              .byWidgetPredicate(
-                (w) =>
-                    w is Semantics &&
-                    (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
-              )
-              .first;
-          await tester.ensureVisible(row);
-          await tester.tap(row);
-          await settle();
+          await _settleCard(tester);
+          await _openPlaSlot(tester);
           await tester.tap(
             byLogId(
               expected == 'unload'
@@ -2251,7 +2223,7 @@ void main() {
                   : 'assign_spool.ams_load',
             ),
           );
-          await settle();
+          await _settleCard(tester);
 
           expect(
             find.text(
@@ -2304,9 +2276,7 @@ void main() {
         testWidgets('$action on an AMS 3H slot sends what the server replays', (
           tester,
         ) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           final dio = testDio();
           mockServer(dio)
             ..onPost(
@@ -2339,28 +2309,14 @@ void main() {
               ],
             ),
           );
-          Future<void> settle() async {
-            for (var i = 0; i < 5; i++) {
-              await tester.pump(const Duration(milliseconds: 200));
-            }
-          }
 
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          await settle();
+          await _settleCard(tester);
           // Slot 4 of the AMS 3H, the fixture's one PLA: global 28 + 3.
-          final row = find
-              .byWidgetPredicate(
-                (w) =>
-                    w is Semantics &&
-                    (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
-              )
-              .first;
-          await tester.ensureVisible(row);
-          await tester.tap(row);
-          await settle();
+          await _openPlaSlot(tester);
           await tester.tap(byLogId(action));
-          await settle();
+          await _settleCard(tester);
 
           // Replayed on an H3C by `h3c_contract_test.dart`.
           expectSentAsRecorded(recording, writesOf(log.requests));
@@ -2478,9 +2434,7 @@ void main() {
         'Unload all locks when the printer drops off, before the card '
         'goes offline',
         (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           Widget card(PrinterWithStatus item) => _scope(
             Scaffold(
               body: SingleChildScrollView(child: PrinterCard(item: item)),
@@ -2490,9 +2444,7 @@ void main() {
           await tester.pumpWidget(card(realItem(unit: dryer, top: idle)));
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
+          await _settleCard(tester);
           expect(unloadAllEnabled(tester), isTrue);
 
           // The frame that says the printer is gone, inside the debounce.
@@ -2510,9 +2462,7 @@ void main() {
         'a slot sheet opened as the printer drops off locks Load, Unload '
         'and the RFID re-read',
         (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           Widget card(PrinterWithStatus item) => _scope(
             Scaffold(
               body: SingleChildScrollView(child: PrinterCard(item: item)),
@@ -2530,31 +2480,17 @@ void main() {
                   )
                   .onPressed !=
               null;
-          Future<void> settle() async {
-            for (var i = 0; i < 5; i++) {
-              await tester.pump(const Duration(milliseconds: 200));
-            }
-          }
 
           await tester.pumpWidget(card(realItem(unit: dryer, top: idle)));
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          await settle();
+          await _settleCard(tester);
           // The frame that says the printer is gone, inside the debounce.
           await tester.pumpWidget(
             card(realItem(unit: dryer, top: {...idle, 'connected': false})),
           );
           await tester.pump();
-          final row = find
-              .byWidgetPredicate(
-                (w) =>
-                    w is Semantics &&
-                    (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
-              )
-              .first;
-          await tester.ensureVisible(row);
-          await tester.tap(row);
-          await settle();
+          await _openPlaSlot(tester);
 
           expect(enabled('assign_spool.ams_load'), isFalse);
           expect(enabled('assign_spool.ams_unload'), isFalse);
@@ -2565,9 +2501,7 @@ void main() {
       testWidgets('Unload all asks first, and a cancel sends nothing', (
         tester,
       ) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         final dio = testDio();
         final log = captureRequests(dio);
         await tester.pumpWidget(
@@ -2589,9 +2523,7 @@ void main() {
         );
         await tester.pump();
         await tester.tap(find.text(pl.detailsShow));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
 
         await tester.ensureVisible(unloadAll());
         await tester.tap(unloadAll());
@@ -2607,9 +2539,7 @@ void main() {
       testWidgets(
         'Unload all words the 409 of slots that were unloaded since',
         (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           final dio = testDio();
           mockServer(dio).onPost(
             '/api/v1/printers/1/ams/unload-all',
@@ -2635,9 +2565,7 @@ void main() {
           );
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
+          await _settleCard(tester);
 
           await tester.ensureVisible(unloadAll());
           await tester.tap(unloadAll());
@@ -2652,9 +2580,7 @@ void main() {
 
       testWidgets('Unload all sends what the server replays, once, and says '
           'what to do next', (tester) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         final dio = testDio();
         mockServer(dio).onPost(
           '/api/v1/printers/1/ams/unload-all',
@@ -2684,9 +2610,7 @@ void main() {
         );
         await tester.pump();
         await tester.tap(find.text(pl.detailsShow));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
 
         await tester.ensureVisible(unloadAll());
         await tester.tap(unloadAll());
@@ -2727,9 +2651,7 @@ void main() {
         PrinterWithStatus item, {
         int status = 200,
       }) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         final dio = testDio();
         mockServer(dio)
           ..onPost(
@@ -2757,21 +2679,8 @@ void main() {
         );
         await tester.pump();
         await tester.tap(find.text(pl.detailsShow));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
-        final row = find
-            .byWidgetPredicate(
-              (w) =>
-                  w is Semantics &&
-                  (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
-            )
-            .first;
-        await tester.ensureVisible(row);
-        await tester.tap(row);
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
+        await _openPlaSlot(tester);
         return log;
       }
 
@@ -2794,9 +2703,7 @@ void main() {
             status: status,
           );
           await tester.tap(byLogId(action));
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
+          await _settleCard(tester);
 
           // Slot 4 of the AMS 3P: global 37 + 3. Replayed on a P3C by
           // `p3c_contract_test.dart`.
@@ -2945,9 +2852,7 @@ void main() {
       testWidgets('an empty input with a spool assigned keeps its row', (
         tester,
       ) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         // Input 251, Ext-5, is tray 6 under unit 255.
         await tester.pumpWidget(
           _scope(
@@ -2979,9 +2884,7 @@ void main() {
         );
         await tester.pump();
         await tester.tap(find.text(pl.detailsShow));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
         expect(find.text(pl.externalInputsEmpty(9)), findsNothing);
         // The input's badge, its hotend number.
         expect(find.text('5'), findsOneWidget);
@@ -3445,9 +3348,7 @@ void main() {
           realItem(unit: dryer, top: {'vt_tray': inputs(loaded: 254)}),
         );
         await tester.tap(find.text('PA6-CF'));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
         // The web keeps assigning and configuring; load and unload go.
         expect(find.textContaining('Ext-2'), findsWidgets);
         expect(byLogId('assign_spool.ams_load'), findsNothing);
@@ -3461,9 +3362,7 @@ void main() {
           '$scale', (tester) async {
         // At 2.0 the Polish closed-door label beside its icon was 1.6 px wider
         // than the card; it now wraps onto a second line.
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         await tester.pumpWidget(
           MediaQuery(
             data: MediaQueryData(
@@ -3851,9 +3750,7 @@ void main() {
       for (final scale in [1.0, 1.5, 2.0]) {
         testWidgets('white, green, translucent and black slots hold on a '
             '360 dp phone at text scale $scale', (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           await tester.pumpWidget(
             _scope(
               Scaffold(
@@ -4145,9 +4042,7 @@ void main() {
               ],
             ),
           );
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           await tester.pumpWidget(
             MediaQuery(
               data: MediaQueryData(
