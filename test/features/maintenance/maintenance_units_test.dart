@@ -383,6 +383,12 @@ void main() {
         enabled ? findsOneWidget : findsNothing,
       );
       expect(writesOf(server.log.requests), isEmpty);
+      // Nor does a tap on the switched-off button fall through to the row,
+      // which would open the task's history.
+      expect(
+        server.log.requests.where((r) => r.path.endsWith('/history')),
+        isEmpty,
+      );
     });
   }
 

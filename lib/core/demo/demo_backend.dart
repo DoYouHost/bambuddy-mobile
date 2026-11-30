@@ -6095,8 +6095,13 @@ class DemoBackend {
       'printer_name': printer['name'],
       'printer_model': printer['model'],
       'total_print_hours': _printerHours[printerId],
-      'due_count': items.where((i) => i['is_due'] == true).length,
-      'warning_count': items.where((i) => i['is_warning'] == true).length,
+      // A muted task counts as neither, as on the server (`if enabled`).
+      'due_count': items
+          .where((i) => i['enabled'] == true && i['is_due'] == true)
+          .length,
+      'warning_count': items
+          .where((i) => i['enabled'] == true && i['is_warning'] == true)
+          .length,
       'maintenance_items': items,
     };
   }

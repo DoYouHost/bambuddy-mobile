@@ -337,23 +337,29 @@ class _MaintenanceRow extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(width: DashSpace.xs),
-                IconButton(
-                  icon: const Icon(
-                    Icons.check_circle_outline,
-                    size: DashIcon.xl,
-                  ),
-                  // Matches the row's own urgency accent (orange when overdue)
-                  // instead of always green, so it doesn't clash with the rest.
-                  color: inkAccent,
-                  // The row's own fade is the whole disabled look: Material's
-                  // fainter ink on top of it would all but hide the button.
-                  disabledColor: inkAccent,
-                  tooltip: l10n.maintenancePerform,
-                  // Off on a muted task, as the web's Reset button is.
-                  onPressed: item.enabled
-                      ? () => _confirmPerform(context, ref, l10n)
-                      : null,
-                ).tagged('maintenance.perform'),
+                // A switched-off button takes no tap, so one on it would reach
+                // the row and open the history. This takes it instead.
+                GestureDetector(
+                  onTap: item.enabled ? null : () {},
+                  excludeFromSemantics: true,
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.check_circle_outline,
+                      size: DashIcon.xl,
+                    ),
+                    // Matches the row's own urgency accent (orange when overdue)
+                    // instead of always green, so it doesn't clash with the rest.
+                    color: inkAccent,
+                    // The row's own fade is the whole disabled look: Material's
+                    // fainter ink on top of it would all but hide the button.
+                    disabledColor: inkAccent,
+                    tooltip: l10n.maintenancePerform,
+                    // Off on a muted task, as the web's Reset button is.
+                    onPressed: item.enabled
+                        ? () => _confirmPerform(context, ref, l10n)
+                        : null,
+                  ).tagged('maintenance.perform'),
+                ),
               ],
             ),
           ),

@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/models/maintenance.dart';
 import 'package:bambuddy_mobile/core/models/printer_capabilities.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
@@ -1637,6 +1638,34 @@ void main() {
   });
 
   group('maintenance', () {
+    // `_get_printer_maintenance_internal` counts a task only `if enabled`.
+    test('a muted task counts neither as due nor as a warning', () async {
+      // Own backend: the mute must not leak into the shared one.
+      final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(DemoBackend.fresh().handle);
+      final repo = MaintenanceRepository(own);
+      Future<PrinterMaintenanceOverview> x1c() async =>
+          (await repo.fetchOverview()).firstWhere((o) => o.printerId == 1);
+      final before = await x1c();
+      final due = before.maintenanceItems.firstWhere((i) => i.isDue);
+
+      await repo.updateItem(due.id, enabled: false);
+
+      final after = await x1c();
+      expect(after.dueCount, before.dueCount - 1);
+      expect(after.warningCount, before.warningCount);
+      expect(
+        after.maintenanceItems.firstWhere((i) => i.id == due.id).enabled,
+        isFalse,
+      );
+
+      final warned = after.maintenanceItems.firstWhere(
+        (i) => i.isWarning && !i.isDue,
+      );
+      await repo.updateItem(warned.id, enabled: false);
+      expect((await x1c()).warningCount, after.warningCount - 1);
+    });
+
     test('overview, types, perform resets counters', () async {
       final repo = MaintenanceRepository(dio);
       final overview = await repo.fetchOverview();
