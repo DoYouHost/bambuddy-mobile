@@ -3,12 +3,10 @@ import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
-import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
-import 'sent_writes.dart';
 
 /// The P3C and its seven-slot AMS 3P (server #3737) as the app reads and drives
 /// them. The report is `FRAME` from the server's `test_p3c_ams3p.py` (firmware
@@ -93,29 +91,20 @@ void main() {
 
     setUpAll(() async {
       dio = await authenticatedDio();
-      final created = (await dio.post<Map<String, dynamic>>(
-        '/api/v1/printers/',
-        data: {
-          'name': 'Contract P3C',
-          'serial_number': serial,
-          'ip_address': contractBrokerIp,
-          'access_code': '12345678',
-          'model': 'P3C',
-        },
-      )).data!;
-      printerId = created['id'] as int;
-      final printers = PrintersRepository(dio);
-
-      status = await pollUntil(
-        'the AMS 3P',
-        () async {
-          await publishReport(serial, report);
-          final s = await printers.fetchStatus(printerId);
-          final unit = s?.ams?.where((u) => u.id == 33).firstOrNull;
-          return (unit?.trays?.length ?? 0) == 7 ? s : null;
-        },
-        within: const Duration(seconds: 30),
-        every: const Duration(seconds: 2),
+      printerId = await createBrokerPrinter(
+        dio,
+        name: 'Contract P3C',
+        serial: serial,
+        model: 'P3C',
+      );
+      status = await reportUntil(
+        dio,
+        printerId: printerId,
+        serial: serial,
+        report: report,
+        what: 'the AMS 3P',
+        ready: (s) =>
+            s.ams?.where((u) => u.id == 33).firstOrNull?.trays?.length == 7,
       );
 
       final raw = (await dio.get<Map<String, dynamic>>(
@@ -180,19 +169,14 @@ void main() {
           return;
         }
         // Recorded by the card's AMS 3P slot tests in printer_card_test.dart.
-        final sent = recordedWrites(recording);
-        late List<Response<dynamic>> answers;
-        final command = await firstRequest(
-          serial,
-          () async => answers = await replayWrites(dio, sent, item: printerId),
-          where: (print) => print['command'] == 'ams_change_filament',
-        );
+        final command = (await replayToPrinter(
+          dio,
+          serial: serial,
+          recording: recording,
+          printerId: printerId,
+          command: 'ams_change_filament',
+        )).command;
 
-        expect(
-          answers.single.statusCode,
-          200,
-          reason: '${answers.single.data}',
-        );
         expect(command['ams_id'], 33);
         expect(command['target'], target);
         expect(command['slot_id'], slotId);
@@ -207,16 +191,15 @@ void main() {
         return markTestSkipped('server predates the AMS 3P commands (#3737)');
       }
       // The write of the card's Unload all, the same route for both rack AMS.
-      final sent = recordedWrites('ams3h_unload_all');
-      late List<Response<dynamic>> answers;
-      final command = await firstRequest(
-        serial,
-        () async => answers = await replayWrites(dio, sent, item: printerId),
-        where: (print) => print['command'] == 'multi_slot_ams_change_filament',
+      final (:answer, :command) = await replayToPrinter(
+        dio,
+        serial: serial,
+        recording: 'ams3h_unload_all',
+        printerId: printerId,
+        command: 'multi_slot_ams_change_filament',
       );
 
-      expect(answers.single.statusCode, 200, reason: '${answers.single.data}');
-      expect((answers.single.data as Map)['count'], 4);
+      expect((answer.data as Map)['count'], 4);
       expect(
         [
           for (final r in command['request_array'] as List)

@@ -26,11 +26,13 @@ import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/group_write.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_create.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/user_write.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/account_repository.dart';
 import 'package:bambuddy_mobile/data/api_keys_repository.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
+import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/data/users_repository.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
@@ -38,6 +40,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
+import 'sent_writes.dart';
 
 /// Reason to skip, or `null` when a server was supplied. Pass straight to the
 /// `skip:` argument of `group`.
@@ -277,6 +280,74 @@ ProviderContainer contractContainer(Dio dio) {
   );
   addTearDown(container.dispose);
   return container;
+}
+
+/// A printer of a test's own on the stand-in broker, for the caller to delete:
+/// the seeded X1C then stays as the other files expect it. Returns its id.
+Future<int> createBrokerPrinter(
+  Dio dio, {
+  required String name,
+  required String serial,
+  String model = 'X1C',
+}) async =>
+    (await dio.post<Map<String, dynamic>>(
+          Endpoints.printers,
+          data: {
+            'name': name,
+            'serial_number': serial,
+            'ip_address': contractBrokerIp,
+            'access_code': '12345678',
+            'model': model,
+          },
+        )).data!['id']
+        as int;
+
+/// The first status [ready] accepts of printer [printerId] while it publishes
+/// [report]. Published again on every poll: the server subscribes some time
+/// after the printer is created, and a report before that is lost.
+Future<PrinterStatus> reportUntil(
+  Dio dio, {
+  required int printerId,
+  required String serial,
+  required Map<String, Object?> report,
+  required String what,
+  required bool Function(PrinterStatus status) ready,
+  Duration within = const Duration(seconds: 30),
+}) {
+  final printers = PrintersRepository(dio);
+  return pollUntil(
+    what,
+    () async {
+      await publishReport(serial, report);
+      final status = await printers.fetchStatus(printerId);
+      return status != null && ready(status) ? status : null;
+    },
+    within: within,
+    every: const Duration(seconds: 2),
+  );
+}
+
+/// Replays the one write a widget test recorded as [recording] on printer
+/// [printerId], expects the server to take it, and returns its answer with the
+/// [command] the stand-in printer got for it.
+Future<({Response<dynamic> answer, Map<String, dynamic> command})>
+replayToPrinter(
+  Dio dio, {
+  required String serial,
+  required String recording,
+  required int printerId,
+  required String command,
+}) async {
+  final sent = recordedWrites(recording);
+  late List<Response<dynamic>> answers;
+  final received = await firstRequest(
+    serial,
+    () async => answers = await replayWrites(dio, sent, item: printerId),
+    where: (print) => print['command'] == command,
+  );
+  final answer = answers.single;
+  expect(answer.statusCode, 200, reason: '${answer.data}');
+  return (answer: answer, command: received);
 }
 
 /// One report from the stand-in printer, as a Bambu printer publishes it.
