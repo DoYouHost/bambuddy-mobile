@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/models/printer_capabilities.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
 import 'dart:convert';
@@ -145,6 +146,27 @@ void main() {
       );
     });
 
+    test('the P3C shows its AMS 3P: seven slots, one in its hotend', () async {
+      final p3c = (await PrintersRepository(dio).fetchStatus(8))!;
+      final unit = p3c.ams!.single;
+      expect(unit.isAms3p, isTrue);
+      expect(unit.trays, hasLength(7));
+      expect(unit.takesSlotCommands, isTrue);
+      expect(unit.hasRackSlotInHotend, isTrue);
+      expect(p3c.activeTray?.trayColor, 'BB3D43FF');
+      expect(p3c.vtTray, hasLength(7));
+      expect(p3c.trayLayout.rackSlots, 7);
+      expect(
+        rackCardPositions(
+          p3c.nozzleRack,
+          rackPrinter: true,
+          rackSize: p3c.trayLayout.rackSlots,
+        )!.where((p) => p.mounted).single.position,
+        5,
+      );
+      expect(supportsAirduct(p3c.model), isTrue);
+    });
+
     test('the H3C rack nozzles report their own figures, one without a print '
         'time', () async {
       final h3c = (await PrintersRepository(
@@ -181,7 +203,7 @@ void main() {
         expect(printers.every((p) => p.servesDispatchPriority), isTrue);
         expect(
           {for (final p in printers) p.id: p.dispatchPriority},
-          {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null},
+          {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null, 8: null},
         );
         expect(
           QueueSettings.fromSettings(
@@ -231,8 +253,9 @@ void main() {
       // Five, not four: the second X1C exists so a pipeline can target the X1C
       // *class* and have more than one candidate — see `_statusSecondX1c`.
       // And a sixth, the H2D, for the one thing none of them has: two nozzles.
-      // The seventh, the H3C, is the only rack printer (AMS 3H, nine inputs).
-      expect(all, hasLength(7));
+      // The seventh and eighth are the rack printers: the H3C (AMS 3H, nine
+      // inputs) and the P3C (AMS 3P, seven).
+      expect(all, hasLength(8));
       final dual = all.firstWhere((p) => p.printer.id == 6);
       expect(dual.printer.nozzleCount, 2);
       expect(dual.status!.temperatures, contains('nozzle_2'));
@@ -321,13 +344,14 @@ void main() {
     );
 
     test(
-      'Unload All is answered for the H3C and refused for the rest',
+      'Unload All is answered for the rack printers and refused for the rest',
       () async {
         final repo = PrinterCommandsRepository(dio);
         final h3c = (await PrintersRepository(dio).fetchStatus(7))!;
 
         expect(h3c.ams!.single.hasRackSlotInHotend, isTrue);
         await repo.amsUnloadAll(7);
+        await repo.amsUnloadAll(8);
         await expectLater(
           repo.amsUnloadAll(1),
           throwsA(
@@ -1601,7 +1625,7 @@ void main() {
       final overview = await repo.fetchOverview();
       expect(
         overview,
-        hasLength(7),
+        hasLength(8),
         reason: 'one row per printer in the fleet',
       );
       final x1c = overview.firstWhere((o) => o.printerId == 1);
@@ -2156,10 +2180,10 @@ void main() {
       // REST poll, and the service isolate — which polls no statuses of its
       // own — never: the notification said "2 printing" while the dashboard
       // said three.
-      expect(DemoBackend.instance.printerIds, hasLength(7));
+      expect(DemoBackend.instance.printerIds, hasLength(8));
       expect(
         DemoBackend.instance.printerIds,
-        containsAll([1, 2, 3, 4, 5, 6, 7]),
+        containsAll([1, 2, 3, 4, 5, 6, 7, 8]),
       );
     });
 
@@ -3040,7 +3064,7 @@ void main() {
 
       expect(byName['Workshop']!.printerCount, 5);
       expect(byName['Workshop']!.icon, 'wrench');
-      expect(byName['Office']!.printerCount, 2);
+      expect(byName['Office']!.printerCount, 3);
       expect(byName['Storage']!.printerCount, 0);
       expect(rows.map((l) => l.name), orderedEquals([...byName.keys]..sort()));
     });
@@ -3062,12 +3086,12 @@ void main() {
             icon: 'home',
           ),
         );
-        expect(renamed.printerCount, 2);
+        expect(renamed.printerCount, 3);
         expect(
           (await PrintersRepository(
             dio,
           ).fetchAll()).where((p) => p.printer.location == 'Front office'),
-          hasLength(2),
+          hasLength(3),
         );
 
         await repo.update(

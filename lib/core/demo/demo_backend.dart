@@ -562,15 +562,20 @@ class DemoBackend {
         if (at(2, 'ams')) {
           // `ams/{ams}/tray/{tray}/reset` — the tray id sits past the literal.
           if (at(6, 'reset')) return _resetSlot(pid, id(3) ?? 0, id(5) ?? 0);
-          // Unload All names its refusals: only the H3C has an AMS 3H, and it
-          // has one slot on the toolhead.
+          // Unload All names its refusals: only the H3C and the P3C have a
+          // rack AMS, each with one slot's filament in its hotend.
           if (at(3, 'unload-all')) {
-            if (pid != 7) {
-              return demoRefuse(400, 'Unload all needs an AMS 3H');
+            final unit = switch (pid) {
+              7 => 'AMS 3H',
+              8 => 'AMS 3P',
+              _ => null,
+            };
+            if (unit == null) {
+              return demoRefuse(400, 'Unload all needs an AMS 3H or AMS 3P');
             }
-            return demoOk(const {
+            return demoOk({
               'success': true,
-              'message': 'Unloading 1 AMS 3H slots',
+              'message': 'Unloading 1 $unit slots',
               'count': 1,
             });
           }
@@ -1615,8 +1620,8 @@ class DemoBackend {
       'dispatch_priority': null,
       'nozzle_count': 2,
     },
-    // The only rack printer: an AMS 3H numbered 28-36 with its dryer, nine
-    // external inputs and the nine-nozzle rack, none of which another machine
+    // A rack printer: an AMS 3H numbered 28-36 with its dryer, nine external
+    // inputs and the nine-nozzle rack, none of which a regular machine
     // reports.
     {
       'id': 7,
@@ -1625,6 +1630,20 @@ class DemoBackend {
       'ip_address': '192.168.4.27',
       'access_code': '73059182',
       'model': 'H3C',
+      'location': 'Office',
+      'is_active': true,
+      'dispatch_priority': null,
+      'nozzle_count': 1,
+    },
+    // The other rack printer, for the AMS 3P: seven slots numbered 37-43, told
+    // apart as loaded only by `in_hotend`, seven inputs and seven nozzles.
+    {
+      'id': 8,
+      'name': 'P3C',
+      'serial_number': '33189A0C0400000',
+      'ip_address': '192.168.4.28',
+      'access_code': '64820517',
+      'model': 'P3C',
       'location': 'Office',
       'is_active': true,
       'dispatch_priority': null,
@@ -1648,6 +1667,7 @@ class DemoBackend {
       5 => _maybePrinting(5, _statusSecondX1c(), 'Server rack – plate 22'),
       6 => _maybePrinting(6, _statusDualNozzle(), 'Gear set'),
       7 => _statusH3c(),
+      8 => _statusP3c(),
       // Printer 3, and anything the fleet does not list. Written as the
       // fallback rather than as `3 =>` because an id that reached here at all
       // is one nothing should have asked about.
@@ -2165,6 +2185,103 @@ class DemoBackend {
       'firmware_version': '01.01.03.00',
       'cover_url': null,
       'supports_drying': true,
+      'awaiting_plate_clear': false,
+      'sdcard': true,
+      'ipcam': true,
+    };
+  }
+
+  /// The P3C as the server reports the live capture in `test_p3c_ams3p.py`:
+  /// slots 1-5 loaded, 6 and 7 empty, the hotend of slot 5 on the toolhead.
+  /// The AMS 3P says state 27 for every slot; `in_hotend` tells them apart.
+  Map<String, dynamic> _statusP3c() {
+    const colours = [
+      '00AE42FF',
+      '5E43B7FF',
+      'F4EE2AFF',
+      'FFFFFFFF',
+      'BB3D43FF',
+    ];
+    return {
+      'name': 'P3C',
+      'model': 'P3C',
+      'connected': true,
+      'state': 'IDLE',
+      'current_print': null,
+      'gcode_file': null,
+      'progress': 0,
+      'remaining_time': 0,
+      'layer_num': 0,
+      'total_layers': 0,
+      'temperatures': {
+        'nozzle': _r1(24.8 + _wiggle(0.3, phase: 25)),
+        'nozzle_target': 0.0,
+        'bed': _r1(24.1 + _wiggle(0.2, phase: 50)),
+        'bed_target': 0.0,
+        // A sensor and no heater.
+        'chamber': _r1(25.7 + _wiggle(0.3, phase: 70)),
+      },
+      'cooling_fan_speed': 0,
+      'big_fan1_speed': 0,
+      'big_fan2_speed': 0,
+      'heatbreak_fan_speed': 0,
+      'speed_level': _speedLevel[8] ?? 2,
+      'chamber_light': _chamberLight[8] ?? false,
+      'airduct_mode': _airductMode[8] ?? 0,
+      'wifi_signal': -52,
+      'door_open': false,
+      'ams_exists': true,
+      'ams': [
+        {
+          'id': ams3pUnit,
+          'ams_type': AmsType.zmultiB,
+          'module_type': 'n11a',
+          'humidity': 27,
+          'temp': 33.0,
+          'tray': [
+            for (var i = 0; i < rackSlotCount(AmsType.zmultiB); i++)
+              i < colours.length
+                  ? {
+                      'id': i,
+                      'state': ams3hTrayInHotend,
+                      'in_hotend': i == 4,
+                      'tray_type': 'PLA',
+                      'tray_sub_brands': 'PLA Basic',
+                      'tray_color': colours[i],
+                      'tray_info_idx': 'GFA00',
+                      'remain': 93 - i * 11,
+                    }
+                  : {'id': i, 'state': ams3hTrayInHotend, 'in_hotend': false},
+          ],
+        },
+      ],
+      // One input per hotend, Ext-1 to Ext-7, all empty.
+      'vt_tray': [
+        for (var id = 249; id <= 255; id++)
+          {'id': id, 'tray_type': '', 'tray_color': '', 'remain': 0},
+      ],
+      'tray_now': globalTrayId(amsId: ams3pUnit, trayId: 4),
+      'active_extruder': 0,
+      'nozzle_rack': [
+        for (var i = 0; i < colours.length; i++)
+          {
+            'id': i == 4 ? 0 : 16 + i,
+            'addr_id': i,
+            'nozzle_type': 'HS01',
+            'nozzle_diameter': '0.4',
+            'filament_color': colours[i],
+            'filament_type': 'PLA',
+            'wear': 4 + i * 6,
+            'print_time_s': 3600 * (i + 1),
+            'stat': i == 4 ? 1 : 0,
+            'max_temp': 300,
+            'serial_number': '33189${i}P3C00${i + 1}',
+          },
+      ],
+      'hms_errors': const <Object>[],
+      'firmware_version': '01.01.00.00',
+      'cover_url': null,
+      'supports_drying': false,
       'awaiting_plate_clear': false,
       'sdcard': true,
       'ipcam': true,
