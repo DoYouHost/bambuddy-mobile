@@ -10566,11 +10566,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String maintenanceDurationHours(int hours) {
-    return '$hours 小时';
-  }
-
-  @override
   String maintenanceDurationPrints(int count) {
     return '$count 次打印';
   }
@@ -10595,4 +10590,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get maintenanceOverdueNow => '已逾期';
+
+  @override
+  String maintenanceTimeLeft(String duration) {
+    return '剩余 $duration';
+  }
 }

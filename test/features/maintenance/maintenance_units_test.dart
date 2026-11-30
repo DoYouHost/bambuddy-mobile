@@ -118,7 +118,7 @@ void main() {
         (180.0, pl.maintenanceDurationMonths(6)),
         (200.0, pl.maintenanceDurationMonths(7)),
       ]) {
-        expect(days(left), pl.maintenanceDueIn(duration), reason: '$left');
+        expect(days(left), pl.maintenanceTimeLeft(duration), reason: '$left');
       }
     });
 
@@ -136,26 +136,66 @@ void main() {
       String text(String unit, double left) =>
           maintenanceStatusText(pl, _status(unit, left: left));
 
-      expect(
-        text('hours', 14.4),
-        pl.maintenanceDueIn(pl.maintenanceDurationHours(14)),
-      );
+      expect(text('hours', 14.4), pl.maintenanceTimeLeft('14h'));
+      expect(text('hours', -30), pl.maintenanceOverdueBy('1.3d'));
       expect(
         text('prints', 12),
-        pl.maintenanceDueIn(pl.maintenanceDurationPrints(12)),
+        pl.maintenanceTimeLeft(pl.maintenanceDurationPrints(12)),
       );
       expect(
         text('prints', -3),
         pl.maintenanceOverdueBy(pl.maintenanceDurationPrints(3)),
       );
-      expect(text('grams', 350), pl.maintenanceDueIn('350 g'));
-      expect(text('grams', -1200), pl.maintenanceOverdueBy('1.2 kg'));
+      expect(text('grams', 350), pl.maintenanceTimeLeft('350\u00a0g'));
+      expect(text('grams', -1200), pl.maintenanceOverdueBy('1.2\u00a0kg'));
+    });
+
+    // `getStatusText`: "due in" only once the server warns.
+    test('what is left reads "due in" only once the task is warned of', () {
+      for (final (unit, duration) in [
+        ('hours', '5.0h'),
+        ('days', pl.maintenanceDurationDays(5)),
+        ('prints', pl.maintenanceDurationPrints(5)),
+        ('grams', '5\u00a0g'),
+      ]) {
+        String text({required bool warning}) => maintenanceStatusText(
+          pl,
+          MaintenanceStatus.fromJson(_task(1, unit, left: 5, warning: warning)),
+        );
+
+        expect(text(warning: false), pl.maintenanceTimeLeft(duration));
+        expect(text(warning: true), pl.maintenanceDueIn(duration));
+      }
+    });
+
+    // `formatDuration`'s branch for print hours, at each edge.
+    test('print hours turn into minutes, days, weeks and months', () {
+      for (final (hours, text) in [
+        (0.0, '0m'),
+        (0.5, '30m'),
+        (0.99, '59m'),
+        (1.0, '1.0h'),
+        (9.94, '9.9h'),
+        (10.0, '10h'),
+        (23.4, '23h'),
+        (24.0, '1.0d'),
+        (47.0, '2.0d'),
+        (48.0, '2d'),
+        (167.0, '7d'),
+        (168.0, '1.0w'),
+        (336.0, '2w'),
+        (2015.0, '12w'),
+        (2016.0, '3mo'),
+        (8760.0, '13mo'),
+      ]) {
+        expect(formatPrintHours(hours), text, reason: '$hours');
+      }
     });
 
     test('grams turn into kilograms from 1000, whole from 10 kg', () {
       expect(
         [0.0, 999.4, 1000.0, 9949.0, 12400.0].map(formatMaintenanceGrams),
-        ['0 g', '999 g', '1.0 kg', '9.9 kg', '12 kg'],
+        ['0\u00a0g', '999\u00a0g', '1.0\u00a0kg', '9.9\u00a0kg', '12\u00a0kg'],
       );
     });
 
@@ -174,7 +214,7 @@ void main() {
       );
       expect(
         every(MaintenanceInterval.grams, 1000),
-        pl.maintenanceEveryWeight('1.0 kg'),
+        pl.maintenanceEveryWeight('1.0\u00a0kg'),
       );
     });
   });
@@ -374,7 +414,7 @@ void main() {
         },
       ],
     );
-    expect(find.text(pl.maintenanceEveryWeight('1.0 kg')), findsOneWidget);
+    expect(find.text(pl.maintenanceEveryWeight('1.0\u00a0kg')), findsOneWidget);
     await tester.tap(byLogId('maintenance_settings.type'));
     await tester.pumpAndSettle();
     await tester.tap(byLogId('maintenance_type_form.interval_type'));

@@ -18269,12 +18269,6 @@ abstract class AppLocalizations {
   /// **'Every {weight}'**
   String maintenanceEveryWeight(String weight);
 
-  /// No description provided for @maintenanceDurationHours.
-  ///
-  /// In en, this message translates to:
-  /// **'{hours} h'**
-  String maintenanceDurationHours(int hours);
-
   /// No description provided for @maintenanceDurationPrints.
   ///
   /// In en, this message translates to:
@@ -18310,6 +18304,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Overdue'**
   String get maintenanceOverdueNow;
+
+  /// No description provided for @maintenanceTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} left'**
+  String maintenanceTimeLeft(String duration);
 }
 
 class _AppLocalizationsDelegate

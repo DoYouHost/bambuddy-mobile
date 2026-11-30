@@ -1,7 +1,7 @@
 /// How a maintenance interval reads in each unit: the task row's status, the
-/// settings labels and the unit's glyph. Ports `formatDuration`, `formatCount`
-/// and `IntervalIcon` of the web's `MaintenancePage.tsx`; print hours stay in
-/// whole hours, as the app has always written them.
+/// settings labels and the unit's glyph. Ports `getStatusText`,
+/// `formatDuration`, `formatCount` and `IntervalIcon` of the web's
+/// `MaintenancePage.tsx`.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -30,9 +30,25 @@ String maintenanceIntervalName(
 
 /// "850 g", "1.2 kg", "12 kg".
 String formatMaintenanceGrams(double grams) {
-  if (grams.abs() < 1000) return '${grams.round()} g';
+  if (grams.abs() < 1000) return '${grams.round()}\u00a0g';
   final kg = grams / 1000;
-  return '${kg.abs() < 10 ? kg.toStringAsFixed(1) : kg.round()} kg';
+  return '${kg.abs() < 10 ? kg.toStringAsFixed(1) : kg.round()}\u00a0kg';
+}
+
+/// Print hours still to run, as the web writes them: minutes under an hour,
+/// hours under a day, then days, weeks and months of print time. The unit
+/// letters are the web's, the same in every language.
+String formatPrintHours(double hours) {
+  // One decimal under [below], whole from there on.
+  String short(double value, int below) =>
+      value < below ? value.toStringAsFixed(1) : '${value.round()}';
+  if (hours < 1) return '${(hours * 60).round()}m';
+  if (hours < 24) return '${short(hours, 10)}h';
+  final days = hours / 24;
+  if (days < 7) return '${short(days, 2)}d';
+  final weeks = days / 7;
+  if (weeks < 12) return '${short(weeks, 2)}w';
+  return '${(weeks / 4).round()}mo';
 }
 
 /// A day count the way the web rounds it: days under a week, weeks under six
@@ -44,11 +60,12 @@ String? _days(AppLocalizations l10n, double days) {
   return l10n.maintenanceDurationMonths((days / 30).round());
 }
 
-/// The task row's status line: "Due in 3 weeks", "Overdue by 1.2 kg".
+/// The task row's status line: "3 weeks left", "Due in 5.0h" once the server
+/// warns, "Overdue by 1.2 kg" once it is due.
 String maintenanceStatusText(AppLocalizations l10n, MaintenanceStatus item) {
   final left = item.isDue ? item.remaining.abs() : item.remaining;
   final duration = switch (item.interval) {
-    MaintenanceInterval.hours => l10n.maintenanceDurationHours(left.round()),
+    MaintenanceInterval.hours => formatPrintHours(left),
     MaintenanceInterval.days => _days(l10n, left),
     MaintenanceInterval.prints => l10n.maintenanceDurationPrints(left.round()),
     MaintenanceInterval.grams => formatMaintenanceGrams(left),
@@ -56,9 +73,10 @@ String maintenanceStatusText(AppLocalizations l10n, MaintenanceStatus item) {
   if (duration == null) {
     return item.isDue ? l10n.maintenanceOverdueNow : l10n.maintenanceDueToday;
   }
-  return item.isDue
-      ? l10n.maintenanceOverdueBy(duration)
-      : l10n.maintenanceDueIn(duration);
+  if (item.isDue) return l10n.maintenanceOverdueBy(duration);
+  return item.isWarning
+      ? l10n.maintenanceDueIn(duration)
+      : l10n.maintenanceTimeLeft(duration);
 }
 
 /// How often a task comes round: "Every 50 prints".

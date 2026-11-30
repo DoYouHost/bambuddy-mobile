@@ -11248,11 +11248,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String maintenanceDurationHours(int hours) {
-    return '$hours h';
-  }
-
-  @override
   String maintenanceDurationPrints(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11301,4 +11296,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get maintenanceOverdueNow => 'En retard';
+
+  @override
+  String maintenanceTimeLeft(String duration) {
+    return '$duration restant';
+  }
 }

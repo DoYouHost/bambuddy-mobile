@@ -3075,11 +3075,11 @@
   "maintenanceIntervalGrams": "耗材 (g)",
   "maintenanceEveryPrints": "每 {count} 次打印",
   "maintenanceEveryWeight": "每 {weight}",
-  "maintenanceDurationHours": "{hours} 小时",
   "maintenanceDurationPrints": "{count} 次打印",
   "maintenanceDurationDays": "{count} 天",
   "maintenanceDurationWeeks": "{count} 周",
   "maintenanceDurationMonths": "{count} 个月",
   "maintenanceDueToday": "今天到期",
-  "maintenanceOverdueNow": "已逾期"
+  "maintenanceOverdueNow": "已逾期",
+  "maintenanceTimeLeft": "剩余 {duration}"
 }

@@ -5093,11 +5093,11 @@
   "maintenanceIntervalGrams": "Filament (g)",
   "maintenanceEveryPrints": "{count, plural, one{Nach jedem Druck} other{Alle {count} Drucke}}",
   "maintenanceEveryWeight": "Alle {weight}",
-  "maintenanceDurationHours": "{hours} h",
   "maintenanceDurationPrints": "{count, plural, one{{count} Druck} other{{count} Drucke}}",
   "maintenanceDurationDays": "{count, plural, one{{count} Tag} other{{count} Tage}}",
   "maintenanceDurationWeeks": "{count, plural, one{{count} Woche} other{{count} Wochen}}",
   "maintenanceDurationMonths": "{count, plural, one{{count} Monat} other{{count} Monate}}",
   "maintenanceDueToday": "Heute fällig",
-  "maintenanceOverdueNow": "Überfällig"
+  "maintenanceOverdueNow": "Überfällig",
+  "maintenanceTimeLeft": "{duration} verbleibend"
 }

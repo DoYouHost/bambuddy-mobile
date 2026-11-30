@@ -8208,14 +8208,6 @@
       }
     }
   },
-  "maintenanceDurationHours": "{hours} h",
-  "@maintenanceDurationHours": {
-    "placeholders": {
-      "hours": {
-        "type": "int"
-      }
-    }
-  },
   "maintenanceDurationPrints": "{count, plural, one{{count} print} other{{count} prints}}",
   "@maintenanceDurationPrints": {
     "placeholders": {
@@ -8249,5 +8241,13 @@
     }
   },
   "maintenanceDueToday": "Due today",
-  "maintenanceOverdueNow": "Overdue"
+  "maintenanceOverdueNow": "Overdue",
+  "maintenanceTimeLeft": "{duration} left",
+  "@maintenanceTimeLeft": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  }
 }
