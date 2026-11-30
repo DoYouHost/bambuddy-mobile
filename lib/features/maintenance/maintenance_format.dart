@@ -61,8 +61,10 @@ String? _days(AppLocalizations l10n, double days) {
 }
 
 /// The task row's status line: "3 weeks left", "Due in 5.0h" once the server
-/// warns, "Overdue by 1.2 kg" once it is due.
+/// warns, "Overdue by 1.2 kg" once it is due, and for a muted task only that it
+/// is off.
 String maintenanceStatusText(AppLocalizations l10n, MaintenanceStatus item) {
+  if (!item.enabled) return l10n.maintenanceDisabled;
   final left = item.isDue ? item.remaining.abs() : item.remaining;
   final duration = switch (item.interval) {
     MaintenanceInterval.hours => formatPrintHours(left),

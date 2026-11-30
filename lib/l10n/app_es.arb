@@ -5099,5 +5099,6 @@
   "maintenanceDurationMonths": "{count, plural, one{{count} mes} other{{count} meses}}",
   "maintenanceDueToday": "Vence hoy",
   "maintenanceOverdueNow": "Vencida",
-  "maintenanceTimeLeft": "{duration} restante"
+  "maintenanceTimeLeft": "{duration} restante",
+  "maintenanceDisabled": "Desactivado"
 }

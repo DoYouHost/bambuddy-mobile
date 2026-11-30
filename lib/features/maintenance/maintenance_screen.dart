@@ -257,11 +257,17 @@ class _MaintenanceRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
-    final due = item.isDue;
-    // Binary accent: due/overdue gets the urgent orange, everything else (ok
-    // and not-yet-due warning) shares the neutral green tier.
-    final tileAccent = due ? t.accentOrange : t.accentGreen;
-    final inkAccent = due ? t.accentOrangeInk : t.accentGreenInk;
+    // A muted task has no urgency: grey throughout, as on the web
+    // (`getStatusColor`, `getProgressColor`). On the others the accent is
+    // binary: due/overdue gets the urgent orange, ok and not-yet-due warning
+    // share the neutral green.
+    final due = item.enabled && item.isDue;
+    final tileAccent = !item.enabled
+        ? t.textTertiary
+        : (due ? t.accentOrange : t.accentGreen);
+    final inkAccent = !item.enabled
+        ? t.textSecondary
+        : (due ? t.accentOrangeInk : t.accentGreenInk);
 
     final dueStyle = t.monoLabel.copyWith(
       color: due ? t.accentOrangeInk : t.textTertiary,
@@ -339,8 +345,14 @@ class _MaintenanceRow extends ConsumerWidget {
                   // Matches the row's own urgency accent (orange when overdue)
                   // instead of always green, so it doesn't clash with the rest.
                   color: inkAccent,
+                  // The row's own fade is the whole disabled look: Material's
+                  // fainter ink on top of it would all but hide the button.
+                  disabledColor: inkAccent,
                   tooltip: l10n.maintenancePerform,
-                  onPressed: () => _confirmPerform(context, ref, l10n),
+                  // Off on a muted task, as the web's Reset button is.
+                  onPressed: item.enabled
+                      ? () => _confirmPerform(context, ref, l10n)
+                      : null,
                 ).tagged('maintenance.perform'),
               ],
             ),

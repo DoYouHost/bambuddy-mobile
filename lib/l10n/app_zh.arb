@@ -3081,5 +3081,6 @@
   "maintenanceDurationMonths": "{count} 个月",
   "maintenanceDueToday": "今天到期",
   "maintenanceOverdueNow": "已逾期",
-  "maintenanceTimeLeft": "剩余 {duration}"
+  "maintenanceTimeLeft": "剩余 {duration}",
+  "maintenanceDisabled": "已禁用"
 }

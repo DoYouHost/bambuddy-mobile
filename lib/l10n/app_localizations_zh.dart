@@ -10595,4 +10595,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String maintenanceTimeLeft(String duration) {
     return '剩余 $duration';
   }
+
+  @override
+  String get maintenanceDisabled => '已禁用';
 }

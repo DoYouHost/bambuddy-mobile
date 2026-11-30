@@ -18310,6 +18310,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{duration} left'**
   String maintenanceTimeLeft(String duration);
+
+  /// No description provided for @maintenanceDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get maintenanceDisabled;
 }
 
 class _AppLocalizationsDelegate

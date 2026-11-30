@@ -4410,5 +4410,6 @@
   "maintenanceDurationMonths": "{count, plural, one{{count} miesiąc} few{{count} miesiące} many{{count} miesięcy} other{{count} miesiąca}}",
   "maintenanceDueToday": "Termin dzisiaj",
   "maintenanceOverdueNow": "Przeterminowane",
-  "maintenanceTimeLeft": "Pozostało: {duration}"
+  "maintenanceTimeLeft": "Pozostało: {duration}",
+  "maintenanceDisabled": "Wyłączone"
 }

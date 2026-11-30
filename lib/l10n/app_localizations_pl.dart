@@ -11290,4 +11290,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String maintenanceTimeLeft(String duration) {
     return 'Pozostało: $duration';
   }
+
+  @override
+  String get maintenanceDisabled => 'Wyłączone';
 }

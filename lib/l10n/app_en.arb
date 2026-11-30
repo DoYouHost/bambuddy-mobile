@@ -8249,5 +8249,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "maintenanceDisabled": "Disabled"
 }

@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/models/maintenance.dart';
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/data/maintenance_repository.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_format.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_screen.dart';
@@ -168,6 +169,22 @@ void main() {
       }
     });
 
+    test('a muted task says only that it is off, in every unit and state', () {
+      for (final unit in ['hours', 'days', 'prints', 'grams']) {
+        for (final left in [5.0, -5.0]) {
+          final item = MaintenanceStatus.fromJson({
+            ..._task(1, unit, left: left, warning: left > 0),
+            'enabled': false,
+          });
+          expect(
+            maintenanceStatusText(pl, item),
+            pl.maintenanceDisabled,
+            reason: '$unit $left',
+          );
+        }
+      }
+    });
+
     // `formatDuration`'s branch for print hours, at each edge.
     test('print hours turn into minutes, days, weeks and months', () {
       for (final (hours, text) in [
@@ -311,6 +328,61 @@ void main() {
         // The glyph grows with the line it opens.
         expect(tester.getSize(glyph).height, 12 * scale);
       }
+    });
+  }
+
+  testWidgets('a muted overdue task is grey, not in the urgent orange', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      const MaintenanceScreen(),
+      tasks: [
+        {..._task(1, 'prints', left: -3, every: 50), 'enabled': false},
+      ],
+    );
+
+    final text = find.text(pl.maintenanceDisabled);
+    final t = DashTokens.of(tester.element(text));
+    expect(tester.widget<Text>(text).style?.color, t.textTertiary);
+    expect(
+      tester
+          .widget<Icon>(
+            find.byIcon(maintenanceIntervalIcon(MaintenanceInterval.prints)),
+          )
+          .color,
+      t.textTertiary,
+    );
+    expect(
+      tester.widget<DashProgressBar>(find.byType(DashProgressBar)).color,
+      t.textTertiary,
+    );
+    expect(
+      tester.widget<DashIconTile>(find.byType(DashIconTile)).ink,
+      t.textSecondary,
+    );
+  });
+
+  // The web's Reset button is `disabled={!item.enabled}`.
+  for (final enabled in [true, false]) {
+    testWidgets('a task with enabled=$enabled can be marked done: $enabled', (
+      tester,
+    ) async {
+      final server = await open(
+        tester,
+        const MaintenanceScreen(),
+        tasks: [
+          {..._task(1, 'hours', left: -3), 'enabled': enabled},
+        ],
+      );
+      await tester.tap(byLogId('maintenance.perform'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(pl.maintenancePerformConfirm),
+        enabled ? findsOneWidget : findsNothing,
+      );
+      expect(writesOf(server.log.requests), isEmpty);
     });
   }
 

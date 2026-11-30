@@ -11077,4 +11077,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String maintenanceTimeLeft(String duration) {
     return '$duration left';
   }
+
+  @override
+  String get maintenanceDisabled => 'Disabled';
 }

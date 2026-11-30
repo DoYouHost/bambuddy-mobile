@@ -11191,4 +11191,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String maintenanceTimeLeft(String duration) {
     return '$duration verbleibend';
   }
+
+  @override
+  String get maintenanceDisabled => 'Deaktiviert';
 }
