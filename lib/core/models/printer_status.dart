@@ -4,6 +4,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import '../ams/fts_routing.dart';
 import '../ams/slot_addressing.dart';
+import '../printers/model_registry.dart';
 import 'next_pause.dart';
 import 'panda_breath.dart';
 import 'value_equality.dart';
@@ -534,7 +535,9 @@ class PrinterStatus {
   /// Mirrors the server's `uses_exhaust_fan_label`
   /// (`EXHAUST_FAN_LABEL_MODELS`, #3521, #3737), including its normalization, so
   /// a model reported as an internal code resolves the same way.
-  bool get usesExhaustFanLabel => _exhaustLabelModels.contains(_modelKey);
+  bool get usesExhaustFanLabel =>
+      (printerModelOf(model)?.fan ?? EnclosureFan.chamber) !=
+      EnclosureFan.chamber;
 
   /// Whether to offer the enclosure fan (big fan 2) at all.
   ///
@@ -547,18 +550,8 @@ class PrinterStatus {
   /// always offered (`MODELS_WITH_EXHAUST_KIT`, `PrintersPage.tsx`).
   bool get chamberFanAvailable =>
       bigFan2Speed != null &&
-      (!_exhaustKitModels.contains(_modelKey) || (exhaustFanPresent ?? true));
-
-  String? get _modelKey =>
-      model?.trim().toUpperCase().replaceAll(RegExp(r'[ -]'), '');
-
-  static const _exhaustLabelModels = {
-    ..._exhaustKitModels,
-    'H2D', 'H2DPRO', 'H2C', 'H2S', 'H3C', 'P3C', // display names
-    'O1D', 'O1E', 'O2D', 'O1C', 'O1C2', 'O1S', 'N10', 'N11', // internal codes
-  };
-
-  static const _exhaustKitModels = {'P2S', 'X2D', 'N7', 'N6'};
+      (printerModelOf(model)?.fan != EnclosureFan.exhaustKit ||
+          (exhaustFanPresent ?? true));
 
   /// true = heating, false = cooling, null = none/unknown mode.
   bool? get airductIsHeating => switch (airductMode) {

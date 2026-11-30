@@ -1,5 +1,5 @@
 import 'package:bambuddy_mobile/core/models/discovery.dart';
-import 'package:bambuddy_mobile/core/printers/model_code.dart';
+import 'package:bambuddy_mobile/core/printers/model_registry.dart';
 import 'package:bambuddy_mobile/data/discovery_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/add_printer_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';

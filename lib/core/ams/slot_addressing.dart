@@ -22,6 +22,8 @@
 /// and [TrayLayout].
 library;
 
+import '../printers/model_registry.dart';
+
 /// Bambu Studio's AMS type (`DevAmsType`), the server's `ams_type`.
 abstract final class AmsType {
   static const ams = 1;
@@ -120,13 +122,9 @@ int externalTrayId(int slotIndex) => (slotIndex == 0 || slotIndex == 1)
 /// from 1: "Ext-1" is input 255, which feeds hotend 0.
 String rackExternalLabel(int global) => 'Ext-${externalHotend(global) + 1}';
 
-/// The rack AMS a model comes with (`RACK_PRINTER_MODELS`), for what carries
-/// the printer's model but no status, as a stored assignment does.
-int? rackAmsOfModel(String? model) => switch (model?.trim().toUpperCase()) {
-  'H3C' || 'N10' => AmsType.zmultiA,
-  'P3C' || 'N11' => AmsType.zmultiB,
-  _ => null,
-};
+/// The rack AMS a model comes with, for what carries the printer's model but
+/// no status, as a stored assignment does.
+int? rackAmsOfModel(String? model) => printerModelOf(model)?.rackAms;
 
 bool isRackPrinterModel(String? model) => rackAmsOfModel(model) != null;
 

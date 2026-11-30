@@ -19,7 +19,7 @@ import '../../providers.dart';
 import '../common/dash_async.dart';
 import 'providers.dart';
 import '../../core/models/printer_location.dart';
-import '../../core/printers/model_code.dart';
+import '../../core/printers/model_registry.dart';
 import '../locations/printer_locations_providers.dart';
 import 'dashboard_filters.dart';
 
@@ -27,7 +27,8 @@ import 'dashboard_filters.dart';
 /// to mirror the web form. `value` is the code stored on the server; `label` is
 /// what the user sees (e.g. X1C → "X1 Carbon"). Free-form on the server, but a
 /// fixed list avoids typos.
-const _modelGroups = <(String, List<(String, String)>)>[
+@visibleForTesting
+const addPrinterModelGroups = <(String, List<(String, String)>)>[
   ('A1 Series', [('A1', 'A1'), ('A1 Mini', 'A1 Mini')]),
   ('A2 Series', [('A2L', 'A2L')]),
   (
@@ -51,7 +52,7 @@ const _modelNone = '';
 /// All known model codes (flat) — used to decide whether a discovered/prefilled
 /// model matches an entry we can show in the dropdown.
 Set<String> get _modelCodes => {
-  for (final (_, models) in _modelGroups)
+  for (final (_, models) in addPrinterModelGroups)
     for (final (v, _) in models) v,
 };
 
@@ -984,7 +985,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
             label: _model,
             labelWidget: logTag('add_printer.model_option', Text(_model)),
           ),
-        for (final (series, models) in _modelGroups) ...[
+        for (final (series, models) in addPrinterModelGroups) ...[
           DropdownMenuEntry(
             value: '::$series',
             label: series,
