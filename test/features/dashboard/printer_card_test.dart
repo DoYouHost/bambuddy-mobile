@@ -2774,10 +2774,15 @@ void main() {
         return log;
       }
 
-      for (final (action, status, expected) in [
-        ('assign_spool.ams_load', 200, () => pl.amsLoadStarted),
-        ('assign_spool.ams_unload', 200, () => pl.amsUnloadStarted),
-        ('assign_spool.ams_load', 409, () => pl.amsLoadAms3pEmpty(4)),
+      for (final (action, status, expected, recording) in [
+        ('assign_spool.ams_load', 200, () => pl.amsLoadStarted, 'ams3p_load'),
+        (
+          'assign_spool.ams_unload',
+          200,
+          () => pl.amsUnloadStarted,
+          'ams3p_unload',
+        ),
+        ('assign_spool.ams_load', 409, () => pl.amsLoadAms3pEmpty(4), null),
       ]) {
         testWidgets('$action on an AMS 3P slot, answered $status', (
           tester,
@@ -2792,8 +2797,12 @@ void main() {
             await tester.pump(const Duration(milliseconds: 200));
           }
 
-          // Slot 4 of the AMS 3P: global 37 + 3.
-          expect(writesOf(log.requests).single.toString(), contains('40'));
+          // Slot 4 of the AMS 3P: global 37 + 3. Replayed on a P3C by
+          // `p3c_contract_test.dart`.
+          expect(writesOf(log.requests).single.query, {'tray_id': 40});
+          if (recording != null) {
+            expectSentAsRecorded(recording, writesOf(log.requests));
+          }
           expect(find.text(expected()), findsOneWidget);
         });
       }
