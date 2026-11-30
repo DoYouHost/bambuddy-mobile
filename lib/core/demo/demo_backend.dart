@@ -1899,9 +1899,9 @@ class DemoBackend {
     };
   }
 
-  Map<String, dynamic> _statusIdle() => {
-    'name': 'P1S',
-    'model': 'P1S',
+  /// What a connected, idle printer of the demo reports. Each machine spreads it
+  /// first and then writes what is its own, which wins.
+  Map<String, dynamic> _idleReport(int id) => {
     'connected': true,
     'state': 'IDLE',
     'current_print': null,
@@ -1910,32 +1910,38 @@ class DemoBackend {
     'remaining_time': 0,
     'layer_num': 0,
     'total_layers': 0,
+    'cooling_fan_speed': 0,
+    'big_fan1_speed': 0,
+    'big_fan2_speed': 0,
+    'heatbreak_fan_speed': 0,
+    'speed_level': _speedLevel[id] ?? 2,
+    'chamber_light': _chamberLight[id] ?? false,
+    'door_open': false,
+    'ams_exists': true,
+    'tray_now': 255,
+    'active_extruder': 0,
+    'hms_errors': const <Object>[],
+    'cover_url': null,
+    'awaiting_plate_clear': false,
+    'sdcard': true,
+    'ipcam': true,
+  };
+
+  Map<String, dynamic> _statusIdle() => {
+    ..._idleReport(2),
+    'name': 'P1S',
+    'model': 'P1S',
     'temperatures': {
       'nozzle': _r1(23.8 + _wiggle(0.3, phase: 10)),
       'nozzle_target': 0.0,
       'bed': _r1(23.5 + _wiggle(0.2, phase: 45)),
       'bed_target': 0.0,
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[2] ?? 2,
-    'chamber_light': _chamberLight[2] ?? false,
     'wifi_signal': -61,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnit2()],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.07.01.00',
-    'cover_url': null,
     'supports_drying': false,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// The second X1C: idle, and loaded with PLA only.
@@ -1946,16 +1952,9 @@ class DemoBackend {
   /// the state the per-printer breakdown exists for, and one that needs two
   /// machines of one model to reach.
   Map<String, dynamic> _statusSecondX1c() => {
+    ..._idleReport(5),
     'name': 'X1 Carbon #2',
     'model': 'X1C',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.1 + _wiggle(0.3, phase: 25)),
       'nozzle_target': 0.0,
@@ -1963,41 +1962,19 @@ class DemoBackend {
       'bed_target': 0.0,
       'chamber': _r1(25.0 + _wiggle(0.3, phase: 80)),
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[5] ?? 2,
-    'chamber_light': _chamberLight[5] ?? false,
     'wifi_signal': -54,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnitPlaOnly()],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.08.02.00',
-    'cover_url': null,
     'supports_drying': true,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// An idle H2D: `nozzle_2` in the temperatures is what says it has two heads
   /// (the plain `nozzle` key is the left one), and it has a chamber heater.
   Map<String, dynamic> _statusDualNozzle() => {
+    ..._idleReport(6),
     'name': 'H2D',
     'model': 'H2D',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.6 + _wiggle(0.3, phase: 35)),
       'nozzle_target': 0.0,
@@ -2008,16 +1985,8 @@ class DemoBackend {
       'chamber': _r1(25.4 + _wiggle(0.3, phase: 90)),
       'chamber_target': 0.0,
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[6] ?? 2,
-    'chamber_light': _chamberLight[6] ?? false,
     'airduct_mode': _airductMode[6] ?? 0,
     'wifi_signal': -49,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnitPlaOnly()],
     // Both holders of a dual machine, the left one loaded: with the four AMS
     // slots they are the six tiles the compact view lays out.
@@ -2032,7 +2001,6 @@ class DemoBackend {
       },
       {'id': 255, 'tray_type': '', 'tray_color': '', 'remain': 0},
     ],
-    'tray_now': 255,
     // The left head, which is the plain `nozzle` key and the one a print here
     // heats ([_maybePrinting] sets only that one): index 0 is the right head,
     // `nozzle_2`, which would be marked active while it sat cold.
@@ -2062,13 +2030,8 @@ class DemoBackend {
         'serial_number': '09K00A9H2D0L001',
       },
     ],
-    'hms_errors': const <Object>[],
     'firmware_version': '01.01.00.00',
-    'cover_url': null,
     'supports_drying': true,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// The H3C as the server reports the live capture in `test_h3c_ams3h.py`:
@@ -2087,16 +2050,9 @@ class DemoBackend {
     ];
     final drying = (_dryTime[ams3hUnit] ?? 0) > 0;
     return {
+      ..._idleReport(7),
       'name': 'H3C',
       'model': 'H3C',
-      'connected': true,
-      'state': 'IDLE',
-      'current_print': null,
-      'gcode_file': null,
-      'progress': 0,
-      'remaining_time': 0,
-      'layer_num': 0,
-      'total_layers': 0,
       'temperatures': {
         'nozzle': _r1(25.1 + _wiggle(0.3, phase: 15)),
         'nozzle_target': 0.0,
@@ -2105,16 +2061,8 @@ class DemoBackend {
         'chamber': _r1(26.0 + _wiggle(0.3, phase: 65)),
         'chamber_target': 0.0,
       },
-      'cooling_fan_speed': 0,
-      'big_fan1_speed': 0,
-      'big_fan2_speed': 0,
-      'heatbreak_fan_speed': 0,
-      'speed_level': _speedLevel[7] ?? 2,
-      'chamber_light': _chamberLight[7] ?? false,
       'airduct_mode': _airductMode[7] ?? 0,
       'wifi_signal': -55,
-      'door_open': false,
-      'ams_exists': true,
       'ams': [
         {
           'id': ams3hUnit,
@@ -2158,7 +2106,6 @@ class DemoBackend {
               : {'id': id, 'tray_type': '', 'tray_color': '', 'remain': 0},
       ],
       'tray_now': globalTrayId(amsId: ams3hUnit, trayId: 6),
-      'active_extruder': 0,
       'nozzle_rack': [
         for (var i = 0; i < maxRackSlotCount; i++)
           {
@@ -2181,13 +2128,8 @@ class DemoBackend {
             'serial_number': '0K00A9${i}C3X00${i + 1}',
           },
       ],
-      'hms_errors': const <Object>[],
       'firmware_version': '01.01.03.00',
-      'cover_url': null,
       'supports_drying': true,
-      'awaiting_plate_clear': false,
-      'sdcard': true,
-      'ipcam': true,
     };
   }
 
@@ -2203,16 +2145,9 @@ class DemoBackend {
       'BB3D43FF',
     ];
     return {
+      ..._idleReport(8),
       'name': 'P3C',
       'model': 'P3C',
-      'connected': true,
-      'state': 'IDLE',
-      'current_print': null,
-      'gcode_file': null,
-      'progress': 0,
-      'remaining_time': 0,
-      'layer_num': 0,
-      'total_layers': 0,
       'temperatures': {
         'nozzle': _r1(24.8 + _wiggle(0.3, phase: 25)),
         'nozzle_target': 0.0,
@@ -2221,16 +2156,8 @@ class DemoBackend {
         // A sensor and no heater.
         'chamber': _r1(25.7 + _wiggle(0.3, phase: 70)),
       },
-      'cooling_fan_speed': 0,
-      'big_fan1_speed': 0,
-      'big_fan2_speed': 0,
-      'heatbreak_fan_speed': 0,
-      'speed_level': _speedLevel[8] ?? 2,
-      'chamber_light': _chamberLight[8] ?? false,
       'airduct_mode': _airductMode[8] ?? 0,
       'wifi_signal': -52,
-      'door_open': false,
-      'ams_exists': true,
       'ams': [
         {
           'id': ams3pUnit,
@@ -2261,7 +2188,6 @@ class DemoBackend {
           {'id': id, 'tray_type': '', 'tray_color': '', 'remain': 0},
       ],
       'tray_now': globalTrayId(amsId: ams3pUnit, trayId: 4),
-      'active_extruder': 0,
       'nozzle_rack': [
         for (var i = 0; i < colours.length; i++)
           {
@@ -2278,13 +2204,8 @@ class DemoBackend {
             'serial_number': '33189${i}P3C00${i + 1}',
           },
       ],
-      'hms_errors': const <Object>[],
       'firmware_version': '01.01.00.00',
-      'cover_url': null,
       'supports_drying': false,
-      'awaiting_plate_clear': false,
-      'sdcard': true,
-      'ipcam': true,
     };
   }
 
@@ -2294,16 +2215,9 @@ class DemoBackend {
   /// A base P2S sends the same payload with `left_aux_fan_speed: null` and
   /// `exhaust_fan_present: false`, which hides both.
   Map<String, dynamic> _statusAccessoryFans() => {
+    ..._idleReport(4),
     'name': 'P2S',
     'model': 'P2S',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.1 + _wiggle(0.3, phase: 20)),
       'nozzle_target': 0.0,
@@ -2316,24 +2230,13 @@ class DemoBackend {
     'left_aux_fan_speed': _fanSpeeds['aux2'] ?? 0,
     'big_fan2_speed': _fanSpeeds['chamber'] ?? 0,
     'exhaust_fan_present': true,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[4] ?? 2,
-    'chamber_light': _chamberLight[4] ?? false,
     'airduct_mode': _airductMode[4] ?? 0,
     'wifi_signal': -49,
-    'door_open': false,
     'ams_exists': false,
     'ams': const <Object>[],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.02.00.00',
-    'cover_url': null,
     'supports_drying': false,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// [tagUid] / [trayUuid] are what the AMS read off an RFID spool. Null on a
