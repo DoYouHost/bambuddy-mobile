@@ -761,8 +761,8 @@ void main() {
       expect(s.exhaustFanPresent, isNull);
     });
 
-    test('exhaust label on every model but the X1 family, P1 and A1, also by '
-        'internal code', () {
+    test('exhaust label on the P2S, X2D, H2, H3C and P3C, also by internal '
+        'code', () {
       for (final model in [
         'P2S', 'p2s', 'X2D', 'N7', 'N6', 'X2 D', //
         'H2D', 'H2D Pro', 'H2C', 'H2S', 'O1C2', 'O2D', // #3521

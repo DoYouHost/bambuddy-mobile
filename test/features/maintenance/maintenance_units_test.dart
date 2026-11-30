@@ -14,7 +14,8 @@ import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
 
 /// A task as the status list sends it, [left] in its own unit (negative once
-/// overdue). The hour fields are 0 on every other unit, as the server's are.
+/// overdue). On every other unit the server leaves 0 hours until due and still
+/// counts the hours run since the reset.
 Map<String, Object?> _task(
   int id,
   String unit, {
@@ -31,7 +32,7 @@ Map<String, Object?> _task(
     'maintenance_type_name': 'Task $id',
     'interval_hours': every,
     'interval_type': unit,
-    'hours_since_maintenance': unit == 'hours' ? every - left : 0,
+    'hours_since_maintenance': unit == 'hours' ? every - left : 61.5,
     'hours_until_due': unit == 'hours' ? left : 0,
     'days_since_maintenance': unit == 'days' ? every - left : null,
     'days_until_due': unit == 'days' ? left : null,
@@ -430,6 +431,22 @@ void main() {
         ]),
         isFalse,
       );
+    });
+
+    test('is settled by one printer\'s list as well', () async {
+      final dio = testDio();
+      mockServer(dio).onGet(
+        '/api/v1/maintenance/printers/1',
+        (s) => s.reply(200, {
+          'printer_id': 1,
+          'printer_name': 'X',
+          'maintenance_items': [_task(1, 'hours', left: 5)],
+        }),
+      );
+      final repo = MaintenanceRepository(dio);
+      await repo.fetchPrinter(1);
+
+      expect(await repo.countedCapability.supported, isTrue);
     });
 
     test('says no while no task and no version have spoken', () async {

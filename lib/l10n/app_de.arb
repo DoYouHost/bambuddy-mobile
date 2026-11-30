@@ -2048,16 +2048,16 @@
   "maintenanceDueIn": "Noch {duration}",
   "@maintenanceDueIn": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },
   "maintenanceOverdueBy": "Überfällig um {duration}",
   "@maintenanceOverdueBy": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },

@@ -2048,16 +2048,16 @@
   "maintenanceDueIn": "Vence en {duration}",
   "@maintenanceDueIn": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },
   "maintenanceOverdueBy": "Vencida por {duration}",
   "@maintenanceOverdueBy": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },

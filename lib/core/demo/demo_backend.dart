@@ -6147,7 +6147,8 @@ class DemoBackend {
     final since = item['since'] as double;
     final until = interval - since;
     // Each unit fills its own fields, as `_get_printer_maintenance_internal`
-    // does: the hour fields answer 0 on every other unit.
+    // does: on every other unit nothing is left in hours, while the hours run
+    // since the reset are still counted.
     final counted = unit == 'prints' || unit == 'grams';
     return {
       'id': itemId,
@@ -6162,7 +6163,7 @@ class DemoBackend {
       'interval_hours': interval,
       'interval_type': unit,
       'current_hours': _printerHours[printer['id']],
-      'hours_since_maintenance': unit == 'hours' ? _r1(since) : 0,
+      'hours_since_maintenance': unit == 'hours' ? _r1(since) : 61.5,
       'hours_until_due': unit == 'hours' ? _r1(until) : 0,
       'days_since_maintenance': unit == 'days' ? since : null,
       'days_until_due': unit == 'days' ? until : null,

@@ -36,7 +36,7 @@ class MaintenanceRepository {
 
   /// Whether the server counts intervals in prints and grams (#3086). An
   /// older one answers 422 to either, so the type form offers them only where
-  /// this says yes. Observed in the overview, which names the count fields.
+  /// this says yes. Observed in the task lists, which name the count fields.
   late final countedCapability = ObservedCapability(
     ServerFeature.maintenanceCountedIntervals,
     _serverVersion,
@@ -50,12 +50,12 @@ class MaintenanceRepository {
         PrinterMaintenanceOverview.fromJson,
       ),
     );
-    countedCapability.observeFirst(
-      overview.expand((p) => p.maintenanceItems),
-      (item) => item.servesCounts,
-    );
+    _observeCounts(overview.expand((p) => p.maintenanceItems));
     return overview;
   }
+
+  void _observeCounts(Iterable<MaintenanceStatus> items) =>
+      countedCapability.observeFirst(items, (item) => item.servesCounts);
 
   /// `GET /maintenance/printers/{id}` — one printer. Auth errors bubble up
   /// (UI → /setup); other errors degrade to `null`.
@@ -65,7 +65,10 @@ class MaintenanceRepository {
           Endpoints.maintenancePrinter(printerId),
         );
         final data = res.data;
-        return data == null ? null : PrinterMaintenanceOverview.fromJson(data);
+        if (data == null) return null;
+        final printer = PrinterMaintenanceOverview.fromJson(data);
+        _observeCounts(printer.maintenanceItems);
+        return printer;
       });
 
   /// `POST /maintenance/items/{id}/perform` — reset counter. Body `{"notes": notes}`.
@@ -203,7 +206,9 @@ class MaintenanceRepository {
   // --- Per-printer item management (Status tab) ---
 
   /// `PATCH /maintenance/items/{id}` — toggle mute ([enabled]) and/or set a
-  /// per-printer interval override ([customIntervalHours], null clears it).
+  /// per-printer interval override. A null [customIntervalHours] or
+  /// [customIntervalType] is left out of the write; [clearInterval] clears
+  /// both.
   Future<void> updateItem(
     int itemId, {
     bool? enabled,

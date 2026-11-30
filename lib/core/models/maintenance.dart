@@ -172,8 +172,9 @@ class MaintenanceStatus {
   MaintenanceInterval get interval => MaintenanceInterval.of(intervalType);
 
   /// What is left of the interval in its own unit, negative once overdue
-  /// (`getStatusText`, `MaintenancePage.tsx`). The hour fields are 0 on every
-  /// other type, so they answer for print hours only.
+  /// (`getStatusText`, `MaintenancePage.tsx`). The server sends 0 as
+  /// [hoursUntilDue] on every other type, and still counts
+  /// [hoursSinceMaintenance] there, so both speak for print hours only.
   double get remaining => switch (interval) {
     MaintenanceInterval.hours => hoursUntilDue,
     MaintenanceInterval.days => daysUntilDue ?? 0,

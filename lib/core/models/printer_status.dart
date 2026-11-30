@@ -530,8 +530,8 @@ class PrinterStatus {
   }
 
   /// Whether this model calls its enclosure fan the *exhaust* fan rather than
-  /// the chamber fan: every model but the X1 family and the P1S, as in Bambu
-  /// Studio. Mirrors the server's `uses_exhaust_fan_label`
+  /// the chamber fan, as Bambu Studio does on the P2S, X2D, H2, H3C and P3C.
+  /// Mirrors the server's `uses_exhaust_fan_label`
   /// (`EXHAUST_FAN_LABEL_MODELS`, #3521, #3737), including its normalization, so
   /// a model reported as an internal code resolves the same way.
   bool get usesExhaustFanLabel => _exhaustLabelModels.contains(_modelKey);
