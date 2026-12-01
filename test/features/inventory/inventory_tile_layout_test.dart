@@ -74,11 +74,16 @@ void main() {
   );
   final slot = find.text('AMS-A · 1');
 
+  /// What [part] was really painted with: a style inherited from above can cut
+  /// a `Text` whose own fields say nothing about it.
+  RenderParagraph paragraphOf(WidgetTester tester, Finder part) =>
+      tester.renderObject<RenderParagraph>(
+        find.descendant(of: part, matching: find.byType(RichText)),
+      );
+
   /// How many lines [part] was laid out on.
   int linesOf(WidgetTester tester, Finder part) {
-    final paragraph = tester.renderObject<RenderParagraph>(
-      find.descendant(of: part, matching: find.byType(RichText)),
-    );
+    final paragraph = paragraphOf(tester, part);
     return paragraph
         .getBoxesForSelection(
           TextSelection(
@@ -104,9 +109,12 @@ void main() {
 
       for (final part in [weight, number, dried, slot]) {
         expect(part, findsOneWidget);
-        final text = tester.widget<Text>(part);
-        expect(text.maxLines, isNull, reason: text.data);
-        expect(text.overflow, isNull, reason: text.data);
+        final paragraph = paragraphOf(tester, part);
+        final what = paragraph.text.toPlainText();
+        expect(paragraph.softWrap, isTrue, reason: what);
+        expect(paragraph.maxLines, isNull, reason: what);
+        expect(paragraph.overflow, TextOverflow.clip, reason: what);
+        expect(paragraph.didExceedMaxLines, isFalse, reason: what);
       }
       // The short parts have room on a line of their own at any size.
       for (final part in [number, dried, slot]) {
