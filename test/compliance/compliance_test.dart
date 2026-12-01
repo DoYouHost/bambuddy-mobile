@@ -181,7 +181,10 @@ void main() {
           .where((l) => l != 'en');
       expect(locales, isNotEmpty);
       for (final lang in locales) {
-        expect(listing, contains('($lang-'), reason: 'no $lang section');
+        // `pt_BR` is listed as "(pt-BR)", a bare `de` as "(de-DE)".
+        final tag = lang.replaceAll('_', '-');
+        final header = tag.contains('-') ? '($tag)' : '($tag-';
+        expect(listing, contains(header), reason: 'no $lang section');
       }
     });
   });
