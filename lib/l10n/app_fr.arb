@@ -5103,5 +5103,7 @@
   "maintenanceDisabled": "Désactivé",
   "archivePurgeFavoritesKept": "{count, plural, =1{1 favori est conservé} other{{count} favoris sont conservés}}",
   "inventorySpoolAssignedWaitsPrinter": "Attribuée. L’emplacement sera configuré lorsque l’imprimante sera de nouveau en ligne.",
-  "inventorySpoolAssignedWaitsSpool": "Attribuée. L’emplacement sera configuré à l’insertion de la bobine."
+  "inventorySpoolAssignedWaitsSpool": "Attribuée. L’emplacement sera configuré à l’insertion de la bobine.",
+  "queueSettingsRereadSpoolsTitle": "Lire les nouvelles bobines avant une tâche",
+  "queueSettingsRereadSpoolsDesc": "Lit les bobines de l’AMS chargées pendant une impression. L’imprimante est retenue 2 minutes au maximum."
 }

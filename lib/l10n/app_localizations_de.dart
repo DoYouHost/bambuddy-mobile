@@ -11213,4 +11213,12 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get inventorySpoolAssignedWaitsSpool =>
       'Zugewiesen. Der Slot wird beim Einsetzen der Spule konfiguriert.';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle =>
+      'Neue Spulen vor einem Auftrag lesen';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc =>
+      'Liest AMS-Spulen, die während eines Drucks eingelegt wurden. Hält den Drucker höchstens 2 Minuten an.';
 }

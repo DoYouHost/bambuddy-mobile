@@ -11314,4 +11314,12 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get inventorySpoolAssignedWaitsSpool =>
       'Przypisano. Slot zostanie skonfigurowany po włożeniu szpuli.';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle =>
+      'Odczyt nowych szpul przed zadaniem';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc =>
+      'Odczytuje szpule AMS włożone w trakcie druku. Wstrzymuje drukarkę najwyżej na 2 minuty.';
 }

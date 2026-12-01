@@ -169,7 +169,7 @@ void main() {
     });
 
     test('queue_reread_unidentified_spools: sent from the server that has it, '
-        'kept as a boolean', () async {
+        'and the switch\'s write is kept', () async {
       final settings = ServerSettingsRepository(dio);
       const setting = QueueSetting.rereadSpools;
       final before = await settings.fetch();
@@ -180,13 +180,16 @@ void main() {
       addTearDown(
         () => settings.update(QueueSettings.patch(setting, original)),
       );
+      await settings.update(QueueSettings.patch(setting, false));
 
-      for (final on in [!original, original]) {
-        final fresh = await settings.update(QueueSettings.patch(setting, on));
+      // What the switch on the queue settings screen sends to turn it on.
+      final [answer] = await replayWrites(
+        dio,
+        recordedWrites('queue_reread_spools'),
+      );
 
-        expect(fresh[setting.key], on);
-        expect((await settings.fetch())[setting.key], on);
-      }
+      expect(answer.statusCode, 200, reason: '${answer.data}');
+      expect((await settings.fetch())[setting.key], isTrue);
     });
 
     test('the server parses the blob rather than storing it whole', () async {

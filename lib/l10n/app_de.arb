@@ -5103,5 +5103,7 @@
   "maintenanceDisabled": "Deaktiviert",
   "archivePurgeFavoritesKept": "{count, plural, =1{1 Favorit bleibt erhalten} other{{count} Favoriten bleiben erhalten}}",
   "inventorySpoolAssignedWaitsPrinter": "Zugewiesen. Der Slot wird konfiguriert, sobald der Drucker wieder online ist.",
-  "inventorySpoolAssignedWaitsSpool": "Zugewiesen. Der Slot wird beim Einsetzen der Spule konfiguriert."
+  "inventorySpoolAssignedWaitsSpool": "Zugewiesen. Der Slot wird beim Einsetzen der Spule konfiguriert.",
+  "queueSettingsRereadSpoolsTitle": "Neue Spulen vor einem Auftrag lesen",
+  "queueSettingsRereadSpoolsDesc": "Liest AMS-Spulen, die während eines Drucks eingelegt wurden. Hält den Drucker höchstens 2 Minuten an."
 }

@@ -18334,6 +18334,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Assigned. The slot will be configured when you insert the spool.'**
   String get inventorySpoolAssignedWaitsSpool;
+
+  /// No description provided for @queueSettingsRereadSpoolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read new spools before a job'**
+  String get queueSettingsRereadSpoolsTitle;
+
+  /// No description provided for @queueSettingsRereadSpoolsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.'**
+  String get queueSettingsRereadSpoolsDesc;
 }
 
 class _AppLocalizationsDelegate

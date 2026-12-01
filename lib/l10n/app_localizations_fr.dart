@@ -11323,4 +11323,12 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get inventorySpoolAssignedWaitsSpool =>
       'Attribuée. L’emplacement sera configuré à l’insertion de la bobine.';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle =>
+      'Lire les nouvelles bobines avant une tâche';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc =>
+      'Lit les bobines de l’AMS chargées pendant une impression. L’imprimante est retenue 2 minutes au maximum.';
 }

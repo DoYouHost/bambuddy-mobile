@@ -10615,4 +10615,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inventorySpoolAssignedWaitsSpool => '已分配。插入料盘后将配置槽位。';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle => '作业前读取新料盘';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc => '读取打印期间装入 AMS 的料盘。打印机最多等待 2 分钟。';
 }

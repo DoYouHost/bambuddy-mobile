@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
@@ -11,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 
@@ -238,6 +240,88 @@ void main() {
         {'confirm_default_good_on_plate_clear': true},
       ]);
     });
+  });
+
+  group('reading new spools before a job (server #3131)', () {
+    Map<String, dynamic> served({bool? on = false}) => {
+      ...modernSettings(),
+      'queue_reread_unidentified_spools': ?on,
+    };
+
+    /// The screen over the real repository, so the request is the app's own.
+    Future<RequestLog> pumpReal(
+      WidgetTester tester,
+      Map<String, dynamic> settings, {
+      AuthMode authMode = AuthMode.none,
+      double textScale = 1,
+    }) async {
+      usePhoneWindow(tester, dp: 2400);
+      final dio = testDio();
+      mockServer(dio)
+        ..onGet(Endpoints.appSettings, (s) => s.reply(200, settings))
+        ..onPut(
+          Endpoints.appSettingsUpdate,
+          (s) => s.reply(200, served(on: true)),
+          data: {'queue_reread_unidentified_spools': true},
+        );
+      final log = captureRequests(dio);
+      await pumpPhone(
+        tester,
+        const QueueSettingsScreen(),
+        builder: textScaled(textScale),
+        overrides: [
+          fakeServerProfileOverride(authMode: authMode),
+          currentUserOverride(null),
+          serverSettingsRepositoryProvider.overrideWithValue(
+            ServerSettingsRepository(dio),
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      return log;
+    }
+
+    testWidgets('a server without the key has no such switch', (tester) async {
+      await pumpReal(tester, served(on: null));
+
+      expect(find.text(pl.queueSettingsRereadSpoolsTitle), findsNothing);
+      expect(find.text(pl.queueSettingsShortestFirstTitle), findsOneWidget);
+    });
+
+    testWidgets('turning it on sends that key alone', (tester) async {
+      final log = await pumpReal(tester, served());
+
+      await tester.tap(find.text(pl.queueSettingsRereadSpoolsTitle));
+      await tester.pumpAndSettle();
+
+      expect(log.statuses.last, 200, reason: 'the exact-body mock matched');
+      expect(
+        switchFor(tester, pl.queueSettingsRereadSpoolsTitle).value,
+        isTrue,
+      );
+      // Replayed by `settings_contract_test.dart`.
+      expectSentAsRecorded(
+        'queue_reread_spools',
+        writesOf(log.requests.where((r) => r.method == 'PUT')),
+      );
+    });
+
+    testWidgets('an API key reads it and cannot change it', (tester) async {
+      await pumpReal(tester, served(on: true), authMode: AuthMode.apiKey);
+
+      final row = switchFor(tester, pl.queueSettingsRereadSpoolsTitle);
+      expect(row.value, isTrue);
+      expect(row.onChanged, isNull);
+    });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('lays out at ${scale}x text', (tester) async {
+        // An overflow is a FlutterError, which fails the test on its own.
+        await pumpReal(tester, served(), textScale: scale);
+
+        expect(find.text(pl.queueSettingsRereadSpoolsDesc), findsOneWidget);
+      });
+    }
   });
 
   group('writing', () {

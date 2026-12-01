@@ -11099,4 +11099,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get inventorySpoolAssignedWaitsSpool =>
       'Assigned. The slot will be configured when you insert the spool.';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle => 'Read new spools before a job';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc =>
+      'Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.';
 }

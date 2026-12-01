@@ -11237,4 +11237,12 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get inventorySpoolAssignedWaitsSpool =>
       'Asignada. La ranura se configurará cuando inserte la bobina.';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle =>
+      'Leer bobinas nuevas antes de un trabajo';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc =>
+      'Lee las bobinas del AMS cargadas durante una impresión. Retiene la impresora 2 minutos como máximo.';
 }

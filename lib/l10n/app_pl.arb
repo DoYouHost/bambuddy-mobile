@@ -4414,5 +4414,7 @@
   "maintenanceDisabled": "Wyłączone",
   "archivePurgeFavoritesKept": "{count, plural, =1{1 ulubiony zostanie zachowany} few{{count} ulubione zostaną zachowane} many{{count} ulubionych zostanie zachowanych} other{{count} ulubionych zostanie zachowanych}}",
   "inventorySpoolAssignedWaitsPrinter": "Przypisano. Slot zostanie skonfigurowany, gdy drukarka wróci online.",
-  "inventorySpoolAssignedWaitsSpool": "Przypisano. Slot zostanie skonfigurowany po włożeniu szpuli."
+  "inventorySpoolAssignedWaitsSpool": "Przypisano. Slot zostanie skonfigurowany po włożeniu szpuli.",
+  "queueSettingsRereadSpoolsTitle": "Odczyt nowych szpul przed zadaniem",
+  "queueSettingsRereadSpoolsDesc": "Odczytuje szpule AMS włożone w trakcie druku. Wstrzymuje drukarkę najwyżej na 2 minuty."
 }

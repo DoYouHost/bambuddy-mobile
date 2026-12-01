@@ -3085,5 +3085,7 @@
   "maintenanceDisabled": "已禁用",
   "archivePurgeFavoritesKept": "{count, plural, =1{保留 1 个收藏} other{保留 {count} 个收藏}}",
   "inventorySpoolAssignedWaitsPrinter": "已分配。打印机重新上线后将配置该槽位。",
-  "inventorySpoolAssignedWaitsSpool": "已分配。插入料盘后将配置槽位。"
+  "inventorySpoolAssignedWaitsSpool": "已分配。插入料盘后将配置槽位。",
+  "queueSettingsRereadSpoolsTitle": "作业前读取新料盘",
+  "queueSettingsRereadSpoolsDesc": "读取打印期间装入 AMS 的料盘。打印机最多等待 2 分钟。"
 }
