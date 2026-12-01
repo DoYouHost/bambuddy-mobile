@@ -10,6 +10,7 @@ class ArchivePurgePreview {
     this.totalBytes = 0,
     this.sampleFilenames = const [],
     this.olderThanDays = 0,
+    this.favoritesKept = 0,
   });
 
   factory ArchivePurgePreview.fromJson(Map<String, dynamic> json) =>
@@ -18,6 +19,7 @@ class ArchivePurgePreview {
         totalBytes: toInt(json['total_bytes']),
         sampleFilenames: toStringList(json['sample_filenames']),
         olderThanDays: toInt(json['older_than_days']),
+        favoritesKept: toInt(json['favorites_kept']),
       );
 
   /// Number of archived prints eligible for purge.
@@ -31,6 +33,10 @@ class ArchivePurgePreview {
 
   /// Threshold the count was computed for (echoes the request).
   final int olderThanDays;
+
+  /// Favourites past the cutoff that the purge leaves alone (server #3700).
+  /// 0 from an older server, which purges them with the rest.
+  final int favoritesKept;
 
   bool get isEmpty => count == 0;
 }

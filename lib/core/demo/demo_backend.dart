@@ -855,6 +855,7 @@ class DemoBackend {
     // rather than falling back — and the two masters are on, so the sliders
     // they gate are live without a tap.
     'queue_shortest_first': true,
+    'queue_reread_unidentified_spools': true,
     'queue_max_concurrent_uploads': 2,
     'preheat_enabled': true,
     'preheat_max_wait_seconds': 1200,
@@ -4028,6 +4029,7 @@ class DemoBackend {
       // for what the camera saw when the print ended.
       String? media,
       List<String> photos = const [],
+      bool favorite = false,
     }) {
       final started = _daysAgo(daysAgo, hours: 3);
       final actualSec = status == 'completed'
@@ -4069,7 +4071,7 @@ class DemoBackend {
         'completed_at': isoUtc(started.add(Duration(seconds: actualSec))),
         'extra_data': <String, dynamic>{'filament_slots': ?filamentSlots},
         'external_url': externalUrl,
-        'is_favorite': false,
+        'is_favorite': favorite,
         'tags': tags,
         'notes': notes,
         'cost': cost ?? _r1(grams * 0.025),
@@ -4255,6 +4257,8 @@ class DemoBackend {
         type: 'TPU',
         color: '#0ACC38',
         media: 'vacuum-diffuser',
+        // The one the purge preview counts as kept.
+        favorite: true,
       ),
       // The same file printed again before each print was a run of one
       // archive: the duplicate "Merge duplicates" offers to fold into the
@@ -4688,7 +4692,12 @@ class DemoBackend {
         case 'purge':
           if (s.length >= 3 && s[2] == 'preview') {
             final days = intQuery(q, 'older_than_days', 0);
-            final old = _archivesOlderThan(days);
+            // Favourites are never purged, only counted (#3700).
+            final past = _archivesOlderThan(days);
+            final old = [
+              for (final a in past)
+                if (a['is_favorite'] != true) a,
+            ];
             return demoOk({
               'count': old.length,
               'total_bytes': old.fold<int>(
@@ -4697,6 +4706,7 @@ class DemoBackend {
               ),
               'sample_filenames': [for (final a in old.take(3)) a['filename']],
               'older_than_days': days,
+              'favorites_kept': past.length - old.length,
             });
           }
           if (m == 'POST') return demoOk(const {'deleted': 0});
@@ -7312,7 +7322,15 @@ class DemoBackend {
               'tray_id': body['tray_id'],
               'printer_name': rowById(_printers, body['printer_id'])?['name'],
             });
-            return demoOk(_assignments.last);
+            // An offline printer gets nothing until it is back (#3771).
+            final offline =
+                statusData(toInt(body['printer_id']))['connected'] != true;
+            return demoOk({
+              ..._assignments.last,
+              'configured': !offline,
+              'pending_config': offline,
+              'printer_offline': offline,
+            });
           }
         }
         if (s.length == 5 && m == 'DELETE') {

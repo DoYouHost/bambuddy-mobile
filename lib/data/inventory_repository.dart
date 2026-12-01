@@ -113,7 +113,7 @@ class InventoryRepository {
   Future<List<SpoolAssignment>> fetchAssignments({int? printerId}) =>
       _on((s) => s.fetchAssignments(printerId: printerId));
 
-  Future<void> assignSpool(SpoolAssignmentDraft draft) =>
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft) =>
       _on((s) => s.assignSpool(draft));
 
   Future<void> unassignSpool(int printerId, int amsId, int trayId) =>

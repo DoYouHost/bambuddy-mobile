@@ -22,10 +22,13 @@ class _Shelf extends FixedInventory {
   final drafts = <SpoolAssignmentDraft>[];
 
   @override
-  Future<void> assignSpool(
+  Future<SlotConfigOutcome> assignSpool(
     SpoolAssignmentDraft draft, {
     SpoolAssignment? from,
-  }) async => drafts.add(draft);
+  }) async {
+    drafts.add(draft);
+    return SlotConfigOutcome.configured;
+  }
 }
 
 class _Statuses extends PrinterStatusesNotifier {

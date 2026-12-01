@@ -976,6 +976,7 @@ void main() {
       expect(found, isNotEmpty);
       final preview = await repo.purgePreview(olderThanDays: 5);
       expect(preview.count, greaterThan(0));
+      expect(preview.favoritesKept, 1);
     });
 
     test('plates: one demo print is multi-plate, the rest are not', () async {
@@ -1698,6 +1699,31 @@ void main() {
     });
 
     final source = NativeInventorySource(dio);
+
+    test('assigning on an offline printer waits for it, a live one '
+        'is configured', () async {
+      for (final (printerId, outcome) in [
+        (1, SlotConfigOutcome.configured),
+        (3, SlotConfigOutcome.waitsForPrinter),
+      ]) {
+        final draft = SpoolAssignmentDraft(
+          spoolId: 7,
+          printerId: printerId,
+          amsId: 0,
+          trayId: 3,
+        );
+        expect(await source.assignSpool(draft), outcome);
+        // The demo is one instance across this file.
+        await source.unassignSpool(printerId, 0, 3);
+      }
+    });
+
+    test('the spool re-read before a job is on offer', () async {
+      final settings = QueueSettings.fromSettings(
+        await ServerSettingsRepository(dio).fetch(),
+      );
+      expect(settings.flag(QueueSetting.rereadSpools), isTrue);
+    });
 
     test('the printing job follows its backup spool', () async {
       final item = (await QueueRepository(

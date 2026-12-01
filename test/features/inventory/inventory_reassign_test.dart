@@ -29,11 +29,12 @@ class _FakeSource implements SpoolInventorySource {
       const [];
 
   @override
-  Future<void> assignSpool(SpoolAssignmentDraft draft) async {
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft) async {
     calls.add('assign ${draft.trayId}${draft.move ? ' move' : ''}');
     if (draft.trayId == refusesTray) {
       throw const ApiException(AppErrorCode.badResponse);
     }
+    return SlotConfigOutcome.configured;
   }
 
   @override

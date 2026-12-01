@@ -1,6 +1,8 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
+import 'package:bambuddy_mobile/core/models/queue_settings.dart';
 import 'package:bambuddy_mobile/core/settings/server_settings.dart';
+import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -163,6 +165,27 @@ void main() {
       }
       for (final minutes in [0, 121]) {
         expect((await put(minutes)).statusCode, 422, reason: '$minutes');
+      }
+    });
+
+    test('queue_reread_unidentified_spools: sent from the server that has it, '
+        'kept as a boolean', () async {
+      final settings = ServerSettingsRepository(dio);
+      const setting = QueueSetting.rereadSpools;
+      final before = await settings.fetch();
+      if (!before.containsKey(setting.key)) {
+        return markTestSkipped('server predates #3131');
+      }
+      final original = QueueSettings.fromSettings(before).flag(setting);
+      addTearDown(
+        () => settings.update(QueueSettings.patch(setting, original)),
+      );
+
+      for (final on in [!original, original]) {
+        final fresh = await settings.update(QueueSettings.patch(setting, on));
+
+        expect(fresh[setting.key], on);
+        expect((await settings.fetch())[setting.key], on);
       }
     });
 
