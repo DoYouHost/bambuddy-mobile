@@ -11315,4 +11315,12 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter =>
+      'Attribuée. L’emplacement sera configuré lorsque l’imprimante sera de nouveau en ligne.';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool =>
+      'Attribuée. L’emplacement sera configuré à l’insertion de la bobine.';
 }

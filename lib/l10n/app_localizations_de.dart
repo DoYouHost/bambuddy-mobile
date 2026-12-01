@@ -11205,4 +11205,12 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter =>
+      'Zugewiesen. Der Slot wird konfiguriert, sobald der Drucker wieder online ist.';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool =>
+      'Zugewiesen. Der Slot wird beim Einsetzen der Spule konfiguriert.';
 }

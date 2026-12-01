@@ -5101,5 +5101,7 @@
   "maintenanceOverdueNow": "Überfällig",
   "maintenanceTimeLeft": "{duration} verbleibend",
   "maintenanceDisabled": "Deaktiviert",
-  "archivePurgeFavoritesKept": "{count, plural, =1{1 Favorit bleibt erhalten} other{{count} Favoriten bleiben erhalten}}"
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 Favorit bleibt erhalten} other{{count} Favoriten bleiben erhalten}}",
+  "inventorySpoolAssignedWaitsPrinter": "Zugewiesen. Der Slot wird konfiguriert, sobald der Drucker wieder online ist.",
+  "inventorySpoolAssignedWaitsSpool": "Zugewiesen. Der Slot wird beim Einsetzen der Spule konfiguriert."
 }

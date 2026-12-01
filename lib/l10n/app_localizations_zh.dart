@@ -10609,4 +10609,10 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter => '已分配。打印机重新上线后将配置该槽位。';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool => '已分配。插入料盘后将配置槽位。';
 }

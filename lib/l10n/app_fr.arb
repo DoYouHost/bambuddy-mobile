@@ -5101,5 +5101,7 @@
   "maintenanceOverdueNow": "En retard",
   "maintenanceTimeLeft": "{duration} restant",
   "maintenanceDisabled": "Désactivé",
-  "archivePurgeFavoritesKept": "{count, plural, =1{1 favori est conservé} other{{count} favoris sont conservés}}"
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 favori est conservé} other{{count} favoris sont conservés}}",
+  "inventorySpoolAssignedWaitsPrinter": "Attribuée. L’emplacement sera configuré lorsque l’imprimante sera de nouveau en ligne.",
+  "inventorySpoolAssignedWaitsSpool": "Attribuée. L’emplacement sera configuré à l’insertion de la bobine."
 }

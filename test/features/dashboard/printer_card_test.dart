@@ -59,6 +59,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:http_mock_adapter/http_mock_adapter.dart' show Matchers;
 import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -2497,6 +2498,60 @@ void main() {
           expect(enabled('assign_spool.rfid_reread'), isFalse);
         },
       );
+
+      testWidgets('assigning from the slot sheet says an offline printer gets '
+          'the settings later', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        final server = mockServer(dio)
+          ..onGet(
+            '/api/v1/inventory/spools',
+            (s) => s.reply(200, [
+              {'id': 7, 'material': 'PLA', 'brand': 'Loose'},
+            ]),
+            queryParameters: {'include_archived': true},
+          )
+          ..onGet('/api/v1/inventory/assignments', (s) => s.reply(200, []));
+        server.onPost(
+          '/api/v1/inventory/assignments',
+          (s) =>
+              s.reply(200, {'pending_config': true, 'printer_offline': true}),
+          data: Matchers.any,
+        );
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: realItem(unit: dryer, top: idle),
+                ),
+              ),
+            ),
+            extra: [
+              inventorySourceProvider.overrideWith(
+                (ref) => NativeInventorySource(dio),
+              ),
+              printerCommandsRepositoryProvider.overrideWithValue(
+                RecordingCommands(),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        await _openPlaSlot(tester);
+
+        final option = byLogId('assign_spool.option@PLA');
+        await tester.ensureVisible(option);
+        await tester.tap(option);
+        await _settleCard(tester);
+
+        expect(
+          find.text(pl.inventorySpoolAssignedWaitsPrinter),
+          findsOneWidget,
+        );
+      });
 
       testWidgets('Unload all asks first, and a cancel sends nothing', (
         tester,

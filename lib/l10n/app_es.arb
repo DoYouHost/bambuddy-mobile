@@ -5101,5 +5101,7 @@
   "maintenanceOverdueNow": "Vencida",
   "maintenanceTimeLeft": "{duration} restante",
   "maintenanceDisabled": "Desactivado",
-  "archivePurgeFavoritesKept": "{count, plural, =1{1 favorito se conserva} other{{count} favoritos se conservan}}"
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 favorito se conserva} other{{count} favoritos se conservan}}",
+  "inventorySpoolAssignedWaitsPrinter": "Asignada. La ranura se configurará cuando la impresora vuelva a estar en línea.",
+  "inventorySpoolAssignedWaitsSpool": "Asignada. La ranura se configurará cuando inserte la bobina."
 }

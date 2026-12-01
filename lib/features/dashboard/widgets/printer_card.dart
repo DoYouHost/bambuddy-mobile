@@ -59,7 +59,8 @@ import '../../inventory/inventory_screen.dart'
         SpoolSwatch,
         assignmentSlotLabel,
         openSpoolInInventory,
-        parseSpoolColor;
+        parseSpoolColor,
+        spoolAssignedMessage;
 import '../../inventory/spool_scanner_screen.dart';
 import '../../maintenance/maintenance_providers.dart';
 import '../add_printer_screen.dart';

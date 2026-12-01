@@ -4412,5 +4412,7 @@
   "maintenanceOverdueNow": "Przeterminowane",
   "maintenanceTimeLeft": "Pozostało: {duration}",
   "maintenanceDisabled": "Wyłączone",
-  "archivePurgeFavoritesKept": "{count, plural, =1{1 ulubiony zostanie zachowany} few{{count} ulubione zostaną zachowane} many{{count} ulubionych zostanie zachowanych} other{{count} ulubionych zostanie zachowanych}}"
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 ulubiony zostanie zachowany} few{{count} ulubione zostaną zachowane} many{{count} ulubionych zostanie zachowanych} other{{count} ulubionych zostanie zachowanych}}",
+  "inventorySpoolAssignedWaitsPrinter": "Przypisano. Slot zostanie skonfigurowany, gdy drukarka wróci online.",
+  "inventorySpoolAssignedWaitsSpool": "Przypisano. Slot zostanie skonfigurowany po włożeniu szpuli."
 }

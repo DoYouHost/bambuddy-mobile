@@ -18322,6 +18322,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 favorite is kept} other{{count} favorites are kept}}'**
   String archivePurgeFavoritesKept(int count);
+
+  /// No description provided for @inventorySpoolAssignedWaitsPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned. The slot will be configured when the printer is back online.'**
+  String get inventorySpoolAssignedWaitsPrinter;
+
+  /// No description provided for @inventorySpoolAssignedWaitsSpool.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned. The slot will be configured when you insert the spool.'**
+  String get inventorySpoolAssignedWaitsSpool;
 }
 
 class _AppLocalizationsDelegate

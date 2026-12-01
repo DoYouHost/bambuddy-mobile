@@ -11091,4 +11091,12 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter =>
+      'Assigned. The slot will be configured when the printer is back online.';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool =>
+      'Assigned. The slot will be configured when you insert the spool.';
 }

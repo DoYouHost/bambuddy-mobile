@@ -333,6 +333,16 @@ class _LowBadge extends StatelessWidget {
   }
 }
 
+/// What to say once the server accepts an assignment, in the web's three
+/// answers (`AssignSpoolModal.tsx`).
+String spoolAssignedMessage(AppLocalizations l10n, SlotConfigOutcome outcome) =>
+    switch (outcome) {
+      SlotConfigOutcome.configured => l10n.inventorySpoolAssigned,
+      SlotConfigOutcome.waitsForSpool => l10n.inventorySpoolAssignedWaitsSpool,
+      SlotConfigOutcome.waitsForPrinter =>
+        l10n.inventorySpoolAssignedWaitsPrinter,
+    };
+
 /// Label of where a spool sits. Real AMS slot → "AMS-A · 2".
 /// External spool (id 254/255) is NOT an AMS unit — show extruder (left/right),
 /// consistent with dashboard; mapping from [SpoolAssignment.extruder].

@@ -3504,7 +3504,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
 
     Navigator.of(context).pop();
     try {
-      await ref
+      final outcome = await ref
           .read(inventoryProvider.notifier)
           .assignSpool(
             SpoolAssignmentDraft(
@@ -3515,7 +3515,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
             ),
             from: from,
           );
-      messenger.snack(l10n.inventorySpoolAssigned);
+      messenger.snack(spoolAssignedMessage(l10n, outcome));
     } on AppApiException catch (e) {
       showApiFailure(messenger, e, l10n, action: 'sheet.assign_spool');
     }

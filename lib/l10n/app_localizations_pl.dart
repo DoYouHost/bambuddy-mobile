@@ -11306,4 +11306,12 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter =>
+      'Przypisano. Slot zostanie skonfigurowany, gdy drukarka wróci online.';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool =>
+      'Przypisano. Slot zostanie skonfigurowany po włożeniu szpuli.';
 }

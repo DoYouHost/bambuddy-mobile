@@ -3083,5 +3083,7 @@
   "maintenanceOverdueNow": "已逾期",
   "maintenanceTimeLeft": "剩余 {duration}",
   "maintenanceDisabled": "已禁用",
-  "archivePurgeFavoritesKept": "{count, plural, =1{保留 1 个收藏} other{保留 {count} 个收藏}}"
+  "archivePurgeFavoritesKept": "{count, plural, =1{保留 1 个收藏} other{保留 {count} 个收藏}}",
+  "inventorySpoolAssignedWaitsPrinter": "已分配。打印机重新上线后将配置该槽位。",
+  "inventorySpoolAssignedWaitsSpool": "已分配。插入料盘后将配置槽位。"
 }

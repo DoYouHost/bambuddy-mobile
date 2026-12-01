@@ -11229,4 +11229,12 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter =>
+      'Asignada. La ranura se configurará cuando la impresora vuelva a estar en línea.';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool =>
+      'Asignada. La ranura se configurará cuando inserte la bobina.';
 }

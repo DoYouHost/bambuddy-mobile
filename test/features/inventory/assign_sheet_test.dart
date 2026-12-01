@@ -21,13 +21,15 @@ class _Shelf extends FixedInventory {
 
   final drafts = <SpoolAssignmentDraft>[];
 
+  SlotConfigOutcome outcome = SlotConfigOutcome.configured;
+
   @override
   Future<SlotConfigOutcome> assignSpool(
     SpoolAssignmentDraft draft, {
     SpoolAssignment? from,
   }) async {
     drafts.add(draft);
-    return SlotConfigOutcome.configured;
+    return outcome;
   }
 }
 
@@ -126,6 +128,24 @@ void main() {
     await settle(tester);
     await tester.tap(find.text(name).last);
     await settle(tester);
+  }
+
+  for (final (outcome, said) in [
+    (SlotConfigOutcome.configured, pl.inventorySpoolAssigned),
+    (SlotConfigOutcome.waitsForSpool, pl.inventorySpoolAssignedWaitsSpool),
+    (SlotConfigOutcome.waitsForPrinter, pl.inventorySpoolAssignedWaitsPrinter),
+  ]) {
+    testWidgets('saving says what happened to the slot: ${outcome.name}', (
+      tester,
+    ) async {
+      await openAssign(tester);
+      shelf.outcome = outcome;
+
+      await tester.tap(byLogId('spool_assign.save'));
+      await settle(tester);
+
+      expect(find.text(said), findsOneWidget);
+    });
   }
 
   testWidgets('an AMS 3H offers all nine slots', (tester) async {
