@@ -168,7 +168,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
   /// Executes a mutation, then reloads the list (server is source of truth —
   /// no optimistic updates because writes are rare and data is computed).
   /// Exceptions propagate to the caller (UI shows snackbar), but state refreshes anyway.
-  /// Returns the created/modified spool (or null).
+  /// Returns what [action] returns.
   Future<T> _mutate<T>(Future<T> Function(InventoryRepository) action) async {
     final repo = ref.read(inventoryRepositoryProvider);
     try {

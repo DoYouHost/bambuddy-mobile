@@ -1700,21 +1700,33 @@ void main() {
 
     final source = NativeInventorySource(dio);
 
-    test('assigning on an offline printer waits for it, a live one '
-        'is configured', () async {
-      for (final (printerId, outcome) in [
-        (1, SlotConfigOutcome.configured),
-        (3, SlotConfigOutcome.waitsForPrinter),
+    test('assigning a spool answers all three ways the server does', () async {
+      final loaded = (await PrintersRepository(
+        dio,
+      ).fetchStatus(5))!.ams!.first.trays!.first;
+      expect(loaded.trayType, isNotNull, reason: 'the configured case');
+      final held = {
+        for (final a in await source.fetchAssignments())
+          (a.printerId, a.amsId, a.trayId),
+      };
+
+      // A4 on the X1 Carbon is the demo's empty slot; the A1 mini is offline.
+      for (final (printerId, trayId, outcome) in [
+        (5, 0, SlotConfigOutcome.configured),
+        (1, 3, SlotConfigOutcome.waitsForSpool),
+        (3, 3, SlotConfigOutcome.waitsForPrinter),
       ]) {
+        // The demo is one instance across this file, so only a free slot is
+        // taken, and given back.
+        expect(held, isNot(contains((printerId, 0, trayId))));
         final draft = SpoolAssignmentDraft(
           spoolId: 7,
           printerId: printerId,
           amsId: 0,
-          trayId: 3,
+          trayId: trayId,
         );
-        expect(await source.assignSpool(draft), outcome);
-        // The demo is one instance across this file.
-        await source.unassignSpool(printerId, 0, 3);
+        expect(await source.assignSpool(draft), outcome, reason: '$printerId');
+        await source.unassignSpool(printerId, 0, trayId);
       }
     });
 

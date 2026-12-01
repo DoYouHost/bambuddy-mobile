@@ -2275,6 +2275,19 @@ class DemoBackend {
     'state': type == null && !present ? 9 : 11,
   };
 
+  /// Whether an AMS tray reports the firmware's empty states, 9 or 10.
+  static bool _readsEmpty(Map<String, dynamic> status, int amsId, int trayId) {
+    for (final unit in (status['ams'] as List? ?? const [])) {
+      if (unit['id'] != amsId) continue;
+      for (final tray in (unit['tray'] as List? ?? const [])) {
+        if (tray['id'] == trayId) {
+          return tray['state'] == 9 || tray['state'] == 10;
+        }
+      }
+    }
+    return false;
+  }
+
   // --- AMS slot configuration ---
 
   /// Long printer-preset name → short model code, as `/slicer/printer-models`
@@ -7322,13 +7335,20 @@ class DemoBackend {
               'tray_id': body['tray_id'],
               'printer_name': rowById(_printers, body['printer_id'])?['name'],
             });
-            // An offline printer gets nothing until it is back (#3771).
-            final offline =
-                statusData(toInt(body['printer_id']))['connected'] != true;
+            // As `slot_assignment.py`: nothing is sent to a slot that reads
+            // empty, and an offline printer gets nothing until it is back
+            // (#3771).
+            final status = statusData(toInt(body['printer_id']));
+            final empty = _readsEmpty(
+              status,
+              toInt(body['ams_id']),
+              toInt(body['tray_id']),
+            );
+            final offline = !empty && status['connected'] != true;
             return demoOk({
               ..._assignments.last,
-              'configured': !offline,
-              'pending_config': offline,
+              'configured': !empty && !offline,
+              'pending_config': empty || offline,
               'printer_offline': offline,
             });
           }

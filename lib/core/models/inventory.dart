@@ -820,7 +820,8 @@ enum SlotConfigOutcome {
   waitsForSpool,
 
   /// The printer was not connected, so it is configured once it is back
-  /// (#3771). An older server reports this as [waitsForSpool].
+  /// (#3771). Before that the built-in inventory reports it as
+  /// [waitsForSpool], and Spoolman as [configured].
   waitsForPrinter;
 
   /// `printer_offline` comes first: the server sets `pending_config` with it.
