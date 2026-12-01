@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import 'queue_settings_pump.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 
 /// The screen answers two questions the wire cannot: which rows this server
@@ -248,38 +249,22 @@ void main() {
       'queue_reread_unidentified_spools': ?on,
     };
 
-    /// The screen over the real repository, so the request is the app's own.
     Future<RequestLog> pumpReal(
       WidgetTester tester,
       Map<String, dynamic> settings, {
       AuthMode authMode = AuthMode.none,
       double textScale = 1,
-    }) async {
-      usePhoneWindow(tester, dp: 2400);
-      final dio = testDio();
-      mockServer(dio)
-        ..onGet(Endpoints.appSettings, (s) => s.reply(200, settings))
-        ..onPut(
-          Endpoints.appSettingsUpdate,
-          (s) => s.reply(200, served(on: true)),
-          data: {'queue_reread_unidentified_spools': true},
-        );
-      final log = captureRequests(dio);
-      await pumpPhone(
-        tester,
-        const QueueSettingsScreen(),
-        builder: textScaled(textScale),
-        overrides: [
-          fakeServerProfileOverride(authMode: authMode),
-          currentUserOverride(null),
-          serverSettingsRepositoryProvider.overrideWithValue(
-            ServerSettingsRepository(dio),
-          ),
-        ],
-      );
-      await tester.pumpAndSettle();
-      return log;
-    }
+    }) => pumpQueueSettings(
+      tester,
+      settings,
+      authMode: authMode,
+      textScale: textScale,
+      routes: (server) => server.onPut(
+        Endpoints.appSettingsUpdate,
+        (s) => s.reply(200, served(on: true)),
+        data: {'queue_reread_unidentified_spools': true},
+      ),
+    );
 
     testWidgets('a server without the key has no such switch', (tester) async {
       await pumpReal(tester, served(on: null));
