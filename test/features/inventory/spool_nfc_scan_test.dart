@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/nfc/nfc_reader.dart';
@@ -174,6 +175,17 @@ void main() {
 
         expect(statusIconsOf(tester), Brightness.light);
         expectBarReadsOnBlack(tester);
+      });
+
+      testWidgets('the $side side\'s back arrow grows with the text', (
+        tester,
+      ) async {
+        await open(tester, remembered: remembered, scale: 2);
+
+        expect(
+          tester.getSize(find.byType(BackButtonIcon)).width,
+          2 * DashIcon.md,
+        );
       });
     }
 

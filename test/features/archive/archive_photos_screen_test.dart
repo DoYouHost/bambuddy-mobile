@@ -1,6 +1,8 @@
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/features/archive/archive_photos_screen.dart';
 import 'package:bambuddy_mobile/features/archive/archive_providers.dart';
+import 'package:bambuddy_mobile/features/common/photo_pager.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +46,16 @@ void main() {
 
     expect(find.byType(PageView), findsOneWidget);
     expect(find.textContaining(' / '), findsNothing);
+  });
+
+  testWidgets('the viewer\'s back arrow grows with the text', (tester) async {
+    await pumpPushed(
+      tester,
+      Scaffold(appBar: photoViewerAppBar('Benchy')),
+      textScale: 2,
+    );
+
+    expect(tester.getSize(find.byType(BackButtonIcon)).width, 2 * DashIcon.md);
   });
 
   testWidgets('no photos → a message instead of an empty viewer', (

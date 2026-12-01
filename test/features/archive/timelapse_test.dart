@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/features/archive/archive_screen.dart';
 import 'package:bambuddy_mobile/features/archive/timelapse_screen.dart';
@@ -83,6 +84,17 @@ void main() {
       // broken sheet.
       expect(find.text(pl.archiveReprint), findsOneWidget);
     });
+  });
+
+  testWidgets('the player\'s back arrow grows with the text', (tester) async {
+    await pumpPushed(
+      tester,
+      const TimelapseScreen(archiveId: 42),
+      textScale: 2,
+      overrides: [noServerProfileOverride],
+    );
+
+    expect(tester.getSize(find.byType(BackButtonIcon)).width, 2 * DashIcon.md);
   });
 
   testWidgets(

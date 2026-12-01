@@ -153,8 +153,12 @@ class _QrScannerScreenState<T extends Object>
       appBar: loggedAppBar(
         AppBar(
           backgroundColor: Colors.transparent,
-          // Not `foregroundColor`: the theme's icon colour wins over it.
-          iconTheme: IconThemeData(color: t.textPrimary),
+          // Not `foregroundColor`: the theme's icon colour wins over it. This
+          // replaces the theme's whole, so it asks for text scaling again.
+          iconTheme: IconThemeData(
+            color: t.textPrimary,
+            applyTextScaling: true,
+          ),
           elevation: 0,
           title: Text(
             widget.title,

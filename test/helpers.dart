@@ -277,10 +277,53 @@ Brightness? statusIconsOf(WidgetTester tester) => tester
     .value
     .statusBarIconBrightness;
 
+/// [screen] opened over another one, as the app opens it, so that its bar has a
+/// back arrow.
+Future<void> pumpPushed(
+  WidgetTester tester,
+  Widget screen, {
+  List<Override> overrides = const [],
+  double textScale = 1,
+}) async {
+  await pumpPhone(
+    tester,
+    Builder(
+      builder: (context) => TextButton(
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => screen)),
+        child: const Text('open'),
+      ),
+    ),
+    overrides: overrides,
+    builder: textScaled(textScale),
+  );
+  await tester.tap(find.text('open'));
+  await settle(tester);
+}
+
 /// Every word and glyph of the app bar on screen, the back arrow among them,
 /// reads on black. Pump the screen as a pushed route, so that it has one.
 void expectBarReadsOnBlack(WidgetTester tester) {
   expect(find.byType(BackButton), findsOneWidget, reason: 'not pushed');
+  // White ink passes below whatever is behind it, so the ground is checked too.
+  expect(
+    tester
+        .widget<Scaffold>(
+          find
+              .ancestor(
+                of: find.byType(AppBar),
+                matching: find.byType(Scaffold),
+              )
+              .first,
+        )
+        .backgroundColor,
+    Colors.black,
+  );
+  expect(
+    tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+    anyOf(isNull, Colors.black, Colors.transparent),
+  );
   for (final element
       in find
           .descendant(of: find.byType(AppBar), matching: find.byType(RichText))

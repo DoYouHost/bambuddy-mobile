@@ -32,27 +32,22 @@ void main() {
     testWidgets('its back arrow and name read on black under a light theme', (
       tester,
     ) async {
-      await pumpPhone(
+      await pumpPushed(
         tester,
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    const CameraView(printerId: 1, printerName: 'Lab P1S'),
-              ),
-            ),
-            child: const Text('open'),
-          ),
-        ),
+        const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
           cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
         ],
       );
-      await tester.tap(find.text('open'));
-      await settle(tester);
 
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Lab P1S'),
+        ),
+        findsOneWidget,
+      );
       expectBarReadsOnBlack(tester);
     });
 
