@@ -5100,5 +5100,6 @@
   "maintenanceDueToday": "À faire aujourd’hui",
   "maintenanceOverdueNow": "En retard",
   "maintenanceTimeLeft": "{duration} restant",
-  "maintenanceDisabled": "Désactivé"
+  "maintenanceDisabled": "Désactivé",
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 favori est conservé} other{{count} favoris sont conservés}}"
 }

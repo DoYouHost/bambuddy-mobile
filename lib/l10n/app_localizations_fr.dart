@@ -11304,4 +11304,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get maintenanceDisabled => 'Désactivé';
+
+  @override
+  String archivePurgeFavoritesKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count favoris sont conservés',
+      one: '1 favori est conservé',
+    );
+    return '$_temp0';
+  }
 }

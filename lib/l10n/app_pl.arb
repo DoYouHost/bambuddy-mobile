@@ -4411,5 +4411,6 @@
   "maintenanceDueToday": "Termin dzisiaj",
   "maintenanceOverdueNow": "Przeterminowane",
   "maintenanceTimeLeft": "Pozostało: {duration}",
-  "maintenanceDisabled": "Wyłączone"
+  "maintenanceDisabled": "Wyłączone",
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 ulubiony zostanie zachowany} few{{count} ulubione zostaną zachowane} many{{count} ulubionych zostanie zachowanych} other{{count} ulubionych zostanie zachowanych}}"
 }

@@ -8250,5 +8250,13 @@
       }
     }
   },
-  "maintenanceDisabled": "Disabled"
+  "maintenanceDisabled": "Disabled",
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 favorite is kept} other{{count} favorites are kept}}",
+  "@archivePurgeFavoritesKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -11293,4 +11293,17 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get maintenanceDisabled => 'Wyłączone';
+
+  @override
+  String archivePurgeFavoritesKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ulubionych zostanie zachowanych',
+      many: '$count ulubionych zostanie zachowanych',
+      few: '$count ulubione zostaną zachowane',
+      one: '1 ulubiony zostanie zachowany',
+    );
+    return '$_temp0';
+  }
 }

@@ -3082,5 +3082,6 @@
   "maintenanceDueToday": "今天到期",
   "maintenanceOverdueNow": "已逾期",
   "maintenanceTimeLeft": "剩余 {duration}",
-  "maintenanceDisabled": "已禁用"
+  "maintenanceDisabled": "已禁用",
+  "archivePurgeFavoritesKept": "{count, plural, =1{保留 1 个收藏} other{保留 {count} 个收藏}}"
 }

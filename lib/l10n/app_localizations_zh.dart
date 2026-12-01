@@ -10598,4 +10598,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get maintenanceDisabled => '已禁用';
+
+  @override
+  String archivePurgeFavoritesKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '保留 $count 个收藏',
+      one: '保留 1 个收藏',
+    );
+    return '$_temp0';
+  }
 }

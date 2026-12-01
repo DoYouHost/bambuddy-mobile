@@ -18316,6 +18316,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disabled'**
   String get maintenanceDisabled;
+
+  /// No description provided for @archivePurgeFavoritesKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 favorite is kept} other{{count} favorites are kept}}'**
+  String archivePurgeFavoritesKept(int count);
 }
 
 class _AppLocalizationsDelegate

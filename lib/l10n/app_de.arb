@@ -5100,5 +5100,6 @@
   "maintenanceDueToday": "Heute fällig",
   "maintenanceOverdueNow": "Überfällig",
   "maintenanceTimeLeft": "{duration} verbleibend",
-  "maintenanceDisabled": "Deaktiviert"
+  "maintenanceDisabled": "Deaktiviert",
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 Favorit bleibt erhalten} other{{count} Favoriten bleiben erhalten}}"
 }
