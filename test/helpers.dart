@@ -277,6 +277,24 @@ Brightness? statusIconsOf(WidgetTester tester) => tester
     .value
     .statusBarIconBrightness;
 
+/// Every word and glyph of the app bar on screen, the back arrow among them,
+/// reads on black. Pump the screen as a pushed route, so that it has one.
+void expectBarReadsOnBlack(WidgetTester tester) {
+  expect(find.byType(BackButton), findsOneWidget, reason: 'not pushed');
+  for (final element
+      in find
+          .descendant(of: find.byType(AppBar), matching: find.byType(RichText))
+          .evaluate()) {
+    final text = (element.widget as RichText).text;
+    final ink = Color.alphaBlend(text.style!.color!, Colors.black);
+    expect(
+      (ink.computeLuminance() + 0.05) / 0.05,
+      greaterThanOrEqualTo(4.5),
+      reason: '${text.toPlainText().codeUnits} is painted $ink',
+    );
+  }
+}
+
 /// A window of [size] logical pixels at density 1, given back with the test.
 void useLogicalWindow(WidgetTester tester, Size size) {
   tester.view.devicePixelRatio = 1;

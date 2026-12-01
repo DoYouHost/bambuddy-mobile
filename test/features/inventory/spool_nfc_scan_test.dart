@@ -168,11 +168,12 @@ void main() {
     });
 
     for (final (side, remembered) in [('camera', false), ('NFC', true)]) {
-      testWidgets('the $side side asks for white status icons on its black '
+      testWidgets('the $side side\'s bar and status icons read on its black '
           'ground', (tester) async {
         await open(tester, remembered: remembered);
 
         expect(statusIconsOf(tester), Brightness.light);
+        expectBarReadsOnBlack(tester);
       });
     }
 

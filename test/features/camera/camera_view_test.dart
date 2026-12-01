@@ -29,6 +29,33 @@ void main() {
       expect(statusIconsOf(tester), Brightness.light);
     });
 
+    testWidgets('its back arrow and name read on black under a light theme', (
+      tester,
+    ) async {
+      await pumpPhone(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    const CameraView(printerId: 1, printerName: 'Lab P1S'),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+        overrides: [
+          fakeServerProfileOverride(),
+          cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
+        ],
+      );
+      await tester.tap(find.text('open'));
+      await settle(tester);
+
+      expectBarReadsOnBlack(tester);
+    });
+
     Future<void> pumpDemo(WidgetTester tester, int printerId) => pumpPhone(
       tester,
       CameraView(printerId: printerId, printerName: 'Demo X1C'),

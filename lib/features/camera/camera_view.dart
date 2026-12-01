@@ -6,6 +6,7 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/endpoints.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/photo_pager.dart';
 import 'mjpeg_view.dart';
 import 'demo_camera_feed.dart';
 
@@ -47,31 +48,34 @@ class _CameraViewState extends ConsumerState<CameraView> {
     final baseUrl = profile?.baseUrl;
     final tokenAsync = ref.watch(cameraTokenProvider);
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: loggedAppBar(
-        AppBar(
-          title: Text(widget.printerName),
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
+    // The theme's own bar colours win over a bar's `foregroundColor`, so a
+    // light theme drew the arrow and the name dark on black.
+    return OnBlack(
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: loggedAppBar(
+          AppBar(
+            title: Text(widget.printerName),
+            backgroundColor: Colors.black,
+          ),
         ),
-      ),
-      body: Center(
-        // The demo has no MJPEG source; it shows a frame it ships with, and
-        // explains when a printer has none (the offline one).
-        child: profile?.isDemo == true
-            ? DemoCameraFeed(
-                printerId: widget.printerId,
-                empty: _DemoUnavailable(text: l10n.cameraDemoUnavailable),
-              )
-            : baseUrl == null
-            ? _Message(text: l10n.cameraError, onRetry: _retry)
-            : tokenAsync.when(
-                loading: () => _Loading(text: l10n.cameraConnecting),
-                error: (_, _) =>
-                    _Message(text: l10n.cameraError, onRetry: _retry),
-                data: (token) => _stream(baseUrl, token, l10n),
-              ),
+        body: Center(
+          // The demo has no MJPEG source; it shows a frame it ships with, and
+          // explains when a printer has none (the offline one).
+          child: profile?.isDemo == true
+              ? DemoCameraFeed(
+                  printerId: widget.printerId,
+                  empty: _DemoUnavailable(text: l10n.cameraDemoUnavailable),
+                )
+              : baseUrl == null
+              ? _Message(text: l10n.cameraError, onRetry: _retry)
+              : tokenAsync.when(
+                  loading: () => _Loading(text: l10n.cameraConnecting),
+                  error: (_, _) =>
+                      _Message(text: l10n.cameraError, onRetry: _retry),
+                  data: (token) => _stream(baseUrl, token, l10n),
+                ),
+        ),
       ),
     );
   }

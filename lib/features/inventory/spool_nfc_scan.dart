@@ -192,7 +192,8 @@ class _SpoolNfcScanState extends ConsumerState<SpoolNfcScan> {
       appBar: loggedAppBar(
         AppBar(
           backgroundColor: Colors.transparent,
-          foregroundColor: t.textPrimary,
+          // Not `foregroundColor`: the theme's icon colour wins over it.
+          iconTheme: IconThemeData(color: t.textPrimary),
           elevation: 0,
           title: Text(
             l10n.spoolScanTitle,
