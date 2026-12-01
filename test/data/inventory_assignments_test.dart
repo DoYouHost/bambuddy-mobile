@@ -68,12 +68,38 @@ void main() {
       });
     }
 
-    test('an answer with no body reads as configured', () {
-      expect(
-        SlotConfigOutcome.fromAssignResponse(null),
-        SlotConfigOutcome.configured,
-      );
-    });
+    // The write has landed by then: an answer the app cannot read must not turn
+    // it into a failure.
+    for (final (name, body) in <(String, Object?)>[
+      ('no body', null),
+      ('a bare true', true),
+      ('a bare string', 'ok'),
+      ('a list', <Object>[]),
+    ]) {
+      test('$name reads as configured on both backends', () async {
+        const draft = SpoolAssignmentDraft(
+          spoolId: 12,
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+        );
+        for (final path in [
+          '/api/v1/inventory/assignments',
+          '/api/v1/spoolman/inventory/slot-assignments',
+        ]) {
+          adapter.onPost(path, (s) => s.reply(200, body), data: Matchers.any);
+        }
+
+        expect(
+          await NativeInventorySource(dio).assignSpool(draft),
+          SlotConfigOutcome.configured,
+        );
+        expect(
+          await SpoolmanInventorySource(dio).assignSpool(draft),
+          SlotConfigOutcome.configured,
+        );
+      });
+    }
   });
 
   group('native backend', () {
