@@ -266,6 +266,17 @@ Future<List<Object>> tapCapturingErrors(
   return errors;
 }
 
+/// The status bar icons the app bar on screen asks for.
+Brightness? statusIconsOf(WidgetTester tester) => tester
+    .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+      ),
+    )
+    .value
+    .statusBarIconBrightness;
+
 /// A window of [size] logical pixels at density 1, given back with the test.
 void useLogicalWindow(WidgetTester tester, Size size) {
   tester.view.devicePixelRatio = 1;

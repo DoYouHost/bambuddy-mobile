@@ -458,7 +458,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         },
         appBar: loggedAppBar(
           AppBar(
-            backgroundColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
             // Same button AppBar would build implicitly, but named for the log —

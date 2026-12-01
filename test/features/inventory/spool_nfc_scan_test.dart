@@ -167,6 +167,15 @@ void main() {
       expect(prefs.getBool('spool_scan_nfc'), isTrue);
     });
 
+    for (final (side, remembered) in [('camera', false), ('NFC', true)]) {
+      testWidgets('the $side side asks for white status icons on its black '
+          'ground', (tester) async {
+        await open(tester, remembered: remembered);
+
+        expect(statusIconsOf(tester), Brightness.light);
+      });
+    }
+
     testWidgets('and back to the camera, which is remembered too', (
       tester,
     ) async {

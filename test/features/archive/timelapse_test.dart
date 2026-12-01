@@ -97,6 +97,8 @@ void main() {
 
       expect(find.text(pl.timelapseError), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      // The player is black under the light harness theme.
+      expect(statusIconsOf(tester), Brightness.light);
     },
   );
 }

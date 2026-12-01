@@ -277,6 +277,8 @@ void main() {
     await tester.pumpWidget(_app(const DashboardState()));
     await tester.pump();
     expect(find.byType(DashLoading), findsOneWidget, reason: 'nothing tried');
+    // The harness theme is light: white icons would not be seen on it.
+    expect(statusIconsOf(tester), Brightness.dark);
 
     // What the first failed request records, wherever in the app it was made.
     ServerReachability.instance.reachable.value = false;

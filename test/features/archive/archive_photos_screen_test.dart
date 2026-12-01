@@ -34,6 +34,8 @@ void main() {
 
     expect(find.byType(PageView), findsOneWidget);
     expect(find.text('1 / 2'), findsOneWidget);
+    // The viewer is black under the light harness theme.
+    expect(statusIconsOf(tester), Brightness.light);
   });
 
   testWidgets('a single photo → no counter', (tester) async {

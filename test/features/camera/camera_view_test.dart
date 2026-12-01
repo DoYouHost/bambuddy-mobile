@@ -12,6 +12,23 @@ import '../../helpers.dart';
 
 void main() {
   group('CameraView', () {
+    // The harness app is light, and this screen is black whatever the theme.
+    testWidgets('asks for white status icons on its black ground', (
+      tester,
+    ) async {
+      await pumpPhone(
+        tester,
+        const CameraView(printerId: 1, printerName: 'Lab P1S'),
+        overrides: [
+          fakeServerProfileOverride(),
+          cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
+        ],
+      );
+      await tester.pump();
+
+      expect(statusIconsOf(tester), Brightness.light);
+    });
+
     Future<void> pumpDemo(WidgetTester tester, int printerId) => pumpPhone(
       tester,
       CameraView(printerId: printerId, printerName: 'Demo X1C'),
