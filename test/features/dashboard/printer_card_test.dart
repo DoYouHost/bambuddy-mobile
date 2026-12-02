@@ -5711,6 +5711,7 @@ void main() {
         fakeServerProfileOverride(),
         mediaAuthOverride(),
         ...inertDashboardPollOverrides,
+        ...inertCompactAmsOverrides,
         printerFirmwareProvider(1).overrideWithValue(info),
       ],
       child: plApp(

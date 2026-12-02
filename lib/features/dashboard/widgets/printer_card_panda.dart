@@ -41,10 +41,17 @@ void _openPandaBreathSheet(BuildContext context, int printerId) =>
 /// temperature grid (#1466). Read-only for a key that may not control, and for
 /// a heater the server cannot reach.
 class _PandaBreathTile extends ConsumerWidget {
-  const _PandaBreathTile({required this.printerId, required this.panda});
+  const _PandaBreathTile({
+    required this.printerId,
+    required this.panda,
+    this.dense = false,
+  });
 
   final int printerId;
   final PandaBreathState panda;
+
+  /// The tile of the dense card's single row: no setpoint, smaller digits.
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,6 +65,8 @@ class _PandaBreathTile extends ConsumerWidget {
       targetInk: reading.gaugeInk(t),
       actual: reading.actual,
       fraction: (reading.actual ?? 0) / pandaBreathMaxTargetC,
+      compact: dense,
+      dense: dense,
       glyph: panda.usable ? null : Icons.cloud_off,
       glyphColor: t.textTertiary,
       glyphLabel: l10n.pandaBreathOffline,

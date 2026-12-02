@@ -11331,4 +11331,28 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get queueSettingsRereadSpoolsDesc =>
       'Lit les bobines de l’AMS chargées pendant une impression. L’imprimante est retenue 2 minutes au maximum.';
+
+  @override
+  String get printerCardLayoutTitle => 'Disposition de la carte imprimante';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Écran des imprimantes avec une imprimante et un AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Standard';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Chaque commande est nommée. Faites défiler pour le filament.';
+
+  @override
+  String get printerCardLayoutDense => 'Dense';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'L’état dans l’icône, les outils sur une ligne, le filament toujours visible.';
+
+  @override
+  String get ctrlFans => 'Ventilateurs';
 }

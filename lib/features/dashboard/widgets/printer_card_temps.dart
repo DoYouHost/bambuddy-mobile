@@ -25,6 +25,7 @@ class _GaugeTile extends ConsumerWidget {
     required this.printing,
     this.nozzle,
     this.compact = false,
+    this.dense = false,
   });
 
   final TempReading reading;
@@ -32,6 +33,9 @@ class _GaugeTile extends ConsumerWidget {
 
   /// The tile of a row of three: tighter padding, see [tempGridColumns].
   final bool compact;
+
+  /// The tile of the dense card's row of four: no setpoint, smaller digits.
+  final bool dense;
 
   /// What this tile's nozzle reports about itself, shown at the end of its
   /// sheet. Null for the other sensors and for a printer that reports none.
@@ -124,7 +128,8 @@ class _GaugeTile extends ConsumerWidget {
             )
           : null,
       pictogramTag: tempGlyphTag(reading, dualNozzle: dualNozzle, l10n: l10n),
-      compact: compact,
+      compact: compact || dense,
+      dense: dense,
     );
 
     if (!editable && !hasHistory) return tile;
@@ -195,6 +200,7 @@ class _TempTileFace extends StatelessWidget {
     this.pictogram,
     this.pictogramTag,
     this.compact = false,
+    this.dense = false,
     this.glyph,
     this.glyphColor,
     this.glyphLabel,
@@ -216,6 +222,11 @@ class _TempTileFace extends StatelessWidget {
   /// Tighter padding for the tile of a row of three.
   final bool compact;
 
+  /// The tile of the dense card's row of four. The setpoint is left to the
+  /// sheet a tap opens: four across leave no room for it beside the name, and
+  /// the heat state is already the pictogram's colour.
+  final bool dense;
+
   /// A glyph before the digits (the Panda Breath's offline cloud).
   final IconData? glyph;
 
@@ -234,6 +245,41 @@ class _TempTileFace extends StatelessWidget {
     final actual = this.actual;
     final pictogram = this.pictogram;
     final neutral = pictogram != null;
+    if (dense) {
+      return Container(
+        padding: const EdgeInsets.all(DashSpace.sm),
+        decoration: t.subCardBox(DashRadius.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ?pictogram,
+                if (pictogramTag case final tag?) ...[
+                  const SizedBox(width: DashSpace.xs),
+                  ExcludeSemantics(child: Text(tag, style: t.monoLabel)),
+                ],
+              ],
+            ),
+            const SizedBox(height: DashSpace.xs),
+            Text(
+              actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
+              style: t.monoTitle,
+            ),
+            const SizedBox(height: DashSpace.xs),
+            ExcludeSemantics(
+              child: DashProgressBar(
+                value: fraction.clamp(0.0, 1.0),
+                height: DashBar.thin,
+                color: t.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       padding: EdgeInsets.all(compact ? DashSpace.sm : DashSpace.md),
       decoration: t.subCardBox(DashRadius.lg),

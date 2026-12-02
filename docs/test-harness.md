@@ -66,7 +66,11 @@ the real one. This file keeps the reasons; the code keeps one line each.
   `inertExternalLinksOverride`, `inertTotalPrintHoursOverride`, `inertChamberMaxOverride`,
   `inertCompactAmsOverride`, `inertFilamentNamesOverride`, `inertHistorySupportOverrides`, `inertSmartPlugsOverride`,
   `inertStatusesOverride`) keep a provider the screen reads while it renders off
-  the network. A real fetch leaves a hanging Dio timer, and a live poll
+  the network. `inertCompactAmsOverrides` also holds the printer card layout (the
+  standard card); a test of the dense card asks for it with
+  `printerCardLayoutOverride(PrinterCardLayout.dense)`, which replaces that one.
+  A test that builds its own `ProviderScope` around a `PrinterCard` has to include
+  `inertCompactAmsOverrides`, or the card reads `SharedPreferences` and throws. A real fetch leaves a hanging Dio timer, and a live poll
   outlives the test; both trip the framework's pending-timer check.
 - **`usePhoneWindow`**: the default 800×600 is wider than tall, a shape no screen
   here is designed for — a square preview claims the viewport and the list

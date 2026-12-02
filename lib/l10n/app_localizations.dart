@@ -18349,6 +18349,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.'**
   String get queueSettingsRereadSpoolsDesc;
+
+  /// No description provided for @printerCardLayoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer card layout'**
+  String get printerCardLayoutTitle;
+
+  /// No description provided for @printerCardLayoutPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Printers screen with one printer and an AMS'**
+  String get printerCardLayoutPreview;
+
+  /// No description provided for @printerCardLayoutStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get printerCardLayoutStandard;
+
+  /// No description provided for @printerCardLayoutStandardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every control labelled. Scroll for the filament.'**
+  String get printerCardLayoutStandardDesc;
+
+  /// No description provided for @printerCardLayoutDense.
+  ///
+  /// In en, this message translates to:
+  /// **'Dense'**
+  String get printerCardLayoutDense;
+
+  /// No description provided for @printerCardLayoutDenseDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'State in the printer icon, tools in one row, filament always shown.'**
+  String get printerCardLayoutDenseDesc;
+
+  /// No description provided for @ctrlFans.
+  ///
+  /// In en, this message translates to:
+  /// **'Fans'**
+  String get ctrlFans;
 }
 
 class _AppLocalizationsDelegate

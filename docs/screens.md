@@ -192,6 +192,64 @@ A compact printer card does not ask the server for names at all.
 Not done on purpose: the row's fill ring and its percent-over-grams column become the
 bar and two lines; the compact tile has no ring.
 
+### The dense card (`printer_card_layout`)
+
+A second look for the printer card, chosen in Settings, Dashboard, as a pair of pictures
+of the Printers screen (`PrinterCardLayoutPicker`), so the choice is made by looking.
+The key is `printer_card_layout` (`standard` or `dense`); absent, or a value a later
+version wrote, reads as `standard`, which is what every earlier version drew. It
+applies to every card at once; the offline card and the collapsed card are the same
+in both.
+
+The goal is one fully expanded printer card on one screen. Measured in the app for
+the demo X1C (printing "Bag dispenser", one AMS, 411 dp wide, 100 % text), without
+the firmware and hours line, which the demo's inert providers leave out:
+
+| | Standard, Details open | Dense |
+|---|---|---|
+| Printing | 1213 dp | 623 dp (about 647 dp with the firmware line) |
+| Idle | 1064 dp | 454 dp (about 478 dp with it) |
+
+A 411 x 900 dp phone leaves about 650 dp for the card between the summary and the tab
+bar, so a printing X1C fits with a few dp to spare and a second AMS unit does not. At
+200 % text every card scrolls. (An earlier figure, 486 and 651 dp, was for a lighter
+X2D fixture and overstated the fit.)
+
+- **Header**: no status chip and no printer glyph beside the name; the *glyph is the
+  state*. Green idle, amber with a ring that fills as the print does while printing,
+  amber paused, red `FAILED`. The state word is the glyph's spoken name
+  (`_stateChipLabel`), so colour is never the only carrier. The name has the whole
+  row at 200 % text, which the chip took from it. Firmware and total hours are one
+  line under the name.
+- **Print strip** (printing only): cover (48 dp), name, bar with percent, the meta row,
+  and Pause and Stop as 48 dp icon buttons. At a large text size the buttons drop
+  under the figures. A session that may not control prints the reason in their place.
+- **Temperatures**: two nozzles, bed and chamber in one row of four where the digits
+  and the pictogram fit; the tile has no setpoint (four across leave no room beside
+  the name; a tap opens the sheet that has it, and the heat state is the pictogram's
+  colour). Any other set of readings uses the standard grid.
+- **Tools**: one row of 48 dp icon buttons, each opening what its tile or sheet opens in
+  the standard card: light (a switch, state in the icon), fans (a sheet with the fan
+  cells), move while idle or speed while printing, files, camera, and skip objects
+  while printing. At most six: 6 x 48 dp and the gaps are 328 of the 345 dp a 411 dp
+  phone leaves, and the row wraps rather than shrink a target. Fans and speed are one
+  tap deeper than the always-visible tiles were.
+- **Filament**: always shown, always as compact tiles (the per-printer switch to the
+  list is not offered, and the standard card's own switch and the app setting are
+  not consulted), in a tighter frame. The "Filament" heading is dropped where a unit
+  header ("AMS-A", humidity, temperature) says what the block is. The tile
+  (`_CompactSlotTile(dense: true)`) has a swatch no taller than two lines of
+  material and the pill (about 53 dp, where the standard swatch is nearly square),
+  then the percent, the grams and the bar; **the colour's name is not drawn**, and is
+  still the tile's spoken label. That takes the tile from 140 dp to 93 dp at four
+  slots and from 114 dp to 93 dp at six.
+- **Footer**: Wi-Fi and the door, and the smart plug as a 48 dp button with its power
+  draw. The plug is not in the tool row, so that row is the same on every printer.
+
+Deviation from the mock-up the maintainer approved: the mock had an Info icon as the
+sixth tool; the real row has skip objects while printing instead, and firmware and hours
+moved to the line under the name, so a printing printer keeps all six within width.
+
 ### The movement sheet and its camera
 
 The printer card's Details has a Move tile that opens the sheet. The sheet shows the

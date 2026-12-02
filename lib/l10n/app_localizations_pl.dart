@@ -11322,4 +11322,28 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get queueSettingsRereadSpoolsDesc =>
       'Odczytuje szpule AMS włożone w trakcie druku. Wstrzymuje drukarkę najwyżej na 2 minuty.';
+
+  @override
+  String get printerCardLayoutTitle => 'Układ karty drukarki';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Ekran drukarek z jedną drukarką i AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Standardowy';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Kontrolki z podpisami. Filament trzeba przewinąć.';
+
+  @override
+  String get printerCardLayoutDense => 'Gęsty';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'Stan w ikonie drukarki, narzędzia w jednym rzędzie, filament zawsze widoczny.';
+
+  @override
+  String get ctrlFans => 'Wentylatory';
 }

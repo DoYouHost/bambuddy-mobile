@@ -41,6 +41,7 @@ import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
+import 'package:bambuddy_mobile/core/settings/printer_card_layout.dart';
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/wear/wear_shape.dart';
@@ -94,7 +95,28 @@ final inertChamberMaxOverride = chamberMaxTargetProvider.overrideWithValue(60);
 final inertCompactAmsOverrides = [
   compactAmsLayoutProvider.overrideWith(_InertCompactAms.new),
   printerCompactAmsProvider.overrideWith(_InertPrinterCompactAms.new),
+  printerCardLayoutProvider.overrideWith(_InertPrinterCardLayout.new),
 ];
+
+/// The printer card layout a test asks for, held in memory: the card reads it
+/// while it renders, so any test of a card needs one. The standard card unless
+/// [layout] says otherwise.
+Override printerCardLayoutOverride(PrinterCardLayout layout) =>
+    printerCardLayoutProvider.overrideWith(
+      () => _InertPrinterCardLayout(layout),
+    );
+
+class _InertPrinterCardLayout extends PrinterCardLayoutNotifier {
+  _InertPrinterCardLayout([this._layout = PrinterCardLayout.standard]);
+
+  final PrinterCardLayout _layout;
+
+  @override
+  PrinterCardLayout build() => _layout;
+
+  @override
+  Future<void> set(PrinterCardLayout layout) async => state = layout;
+}
 
 class _InertCompactAms extends CompactAmsLayoutNotifier {
   @override

@@ -8262,5 +8262,12 @@
   "inventorySpoolAssignedWaitsPrinter": "Assigned. The slot will be configured when the printer is back online.",
   "inventorySpoolAssignedWaitsSpool": "Assigned. The slot will be configured when you insert the spool.",
   "queueSettingsRereadSpoolsTitle": "Read new spools before a job",
-  "queueSettingsRereadSpoolsDesc": "Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes."
+  "queueSettingsRereadSpoolsDesc": "Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.",
+  "printerCardLayoutTitle": "Printer card layout",
+  "printerCardLayoutPreview": "Printers screen with one printer and an AMS",
+  "printerCardLayoutStandard": "Standard",
+  "printerCardLayoutStandardDesc": "Every control labelled. Scroll for the filament.",
+  "printerCardLayoutDense": "Dense",
+  "printerCardLayoutDenseDesc": "State in the printer icon, tools in one row, filament always shown.",
+  "ctrlFans": "Fans"
 }

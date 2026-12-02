@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
+import 'package:bambuddy_mobile/core/settings/printer_card_layout.dart';
 import 'package:bambuddy_mobile/core/models/ams_history.dart';
 import 'package:bambuddy_mobile/core/models/heater_history.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
@@ -53,6 +54,22 @@ void main() {
   ]) {
     _card('card, $name', demoId: id, shows: shows);
   }
+
+  // --- the dense layout ------------------------------------------------------
+
+  for (final (name, id, shows) in [
+    ('printing', 1, byLogId('controls.stop')),
+    ('idle', 2, byLogId('printer.move')),
+    ('dual nozzle printing', 6, byLogId('printer.temperature_nozzle_2')),
+  ]) {
+    _card('card, dense, $name', demoId: id, overrides: [_dense], shows: shows);
+  }
+  _card(
+    'card, dense, control refused',
+    overrides: [_refused, _dense],
+    status: _status(1, {}),
+    shows: byLogId('printer.files'),
+  );
 
   _card(
     'card, collapsed, printing',
@@ -805,6 +822,8 @@ InventoryNotifier _tagBound() => FixedInventory(
     linkedTags: const {_tagUid: LinkedSpool(id: 21)},
   ),
 );
+
+final _dense = printerCardLayoutOverride(PrinterCardLayout.dense);
 
 final _refused = controlRefusedProvider(
   ControlPermission.control,

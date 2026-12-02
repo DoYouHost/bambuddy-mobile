@@ -3038,5 +3038,12 @@
   "inventorySpoolAssignedWaitsPrinter": "Atribuído. O slot será configurado quando a impressora voltar a ficar online.",
   "inventorySpoolAssignedWaitsSpool": "Atribuído. O slot será configurado quando a bobina for inserida.",
   "queueSettingsRereadSpoolsTitle": "Ler novas bobinas antes de um trabalho",
-  "queueSettingsRereadSpoolsDesc": "Lê as bobinas do AMS carregadas durante uma impressão. Mantém a impressora parada por até 2 minutos."
+  "queueSettingsRereadSpoolsDesc": "Lê as bobinas do AMS carregadas durante uma impressão. Mantém a impressora parada por até 2 minutos.",
+  "printerCardLayoutTitle": "Layout do cartão da impressora",
+  "printerCardLayoutPreview": "Tela de impressoras com uma impressora e um AMS",
+  "printerCardLayoutStandard": "Padrão",
+  "printerCardLayoutStandardDesc": "Todos os controles com texto. Role para ver o filamento.",
+  "printerCardLayoutDense": "Compacto",
+  "printerCardLayoutDenseDesc": "Estado no ícone, ferramentas em uma linha, filamento sempre visível.",
+  "ctrlFans": "Ventiladores"
 }

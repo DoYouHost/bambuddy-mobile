@@ -10621,4 +10621,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get queueSettingsRereadSpoolsDesc => '读取打印期间装入 AMS 的料盘。打印机最多等待 2 分钟。';
+
+  @override
+  String get printerCardLayoutTitle => '打印机卡片布局';
+
+  @override
+  String get printerCardLayoutPreview => '带有一台打印机和一个 AMS 的打印机屏幕';
+
+  @override
+  String get printerCardLayoutStandard => '标准';
+
+  @override
+  String get printerCardLayoutStandardDesc => '所有控件都有文字说明。耗材需向下滚动查看。';
+
+  @override
+  String get printerCardLayoutDense => '紧凑';
+
+  @override
+  String get printerCardLayoutDenseDesc => '状态显示在打印机图标上，工具排成一行，耗材始终可见。';
+
+  @override
+  String get ctrlFans => '风扇';
 }

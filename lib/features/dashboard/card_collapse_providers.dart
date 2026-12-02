@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/settings/printer_card_layout.dart';
 import '../../providers.dart';
 
 /// The app setting: whether printer cards open collapsed.
@@ -117,5 +118,26 @@ class PrinterCompactAmsNotifier extends Notifier<PrinterCompactAms> {
       toggled: {...state.toggled, printerId: compact},
     );
     ref.read(settingsRepositoryProvider).saveCompactAmsPrinters(state.toggled);
+  }
+}
+
+/// The app setting: which layout printer cards draw. Applies to every card at
+/// once; the only per-card choices are collapsing and the AMS tiles.
+final printerCardLayoutProvider =
+    NotifierProvider<PrinterCardLayoutNotifier, PrinterCardLayout>(
+      PrinterCardLayoutNotifier.new,
+    );
+
+class PrinterCardLayoutNotifier extends Notifier<PrinterCardLayout> {
+  @override
+  PrinterCardLayout build() =>
+      ref.watch(settingsRepositoryProvider).loadPrinterCardLayout();
+
+  Future<void> set(PrinterCardLayout layout) async {
+    if (layout == state) return;
+    // State first, then disk, so a second tap before the write lands starts
+    // from this choice.
+    state = layout;
+    await ref.read(settingsRepositoryProvider).savePrinterCardLayout(layout);
   }
 }

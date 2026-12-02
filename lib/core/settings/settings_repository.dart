@@ -13,6 +13,7 @@ import 'appearance_prefs.dart';
 import 'controller_prefs.dart';
 import 'label_print_prefs.dart';
 import 'print_options.dart';
+import 'printer_card_layout.dart';
 import 'server_profile.dart';
 import 'sign_in_reason.dart';
 
@@ -43,6 +44,7 @@ class SettingsRepository {
   static const _mergeDismissedAtKey = 'archive_merge_dismissed_at';
   static const _printerCardsCollapsedKey = 'printer_cards_collapsed';
   static const _compactAmsLayoutKey = 'compact_ams_layout';
+  static const _printerCardLayoutKey = 'printer_card_layout';
   static const _compactAmsPrintersKey = 'compact_ams_printers';
   static const _wallKeepAwakeKey = 'wall_keep_screen_awake';
   static const _wallPanelExpandedKey = 'wall_panel_expanded';
@@ -329,6 +331,14 @@ class SettingsRepository {
 
   Future<void> saveCompactAmsLayout(bool compact) =>
       _prefs.setBool(_compactAmsLayoutKey, compact);
+
+  /// How printer cards are laid out. Absent or unknown reads as the standard
+  /// card, which is what every earlier version drew.
+  PrinterCardLayout loadPrinterCardLayout() =>
+      PrinterCardLayout.fromWire(_prefs.getString(_printerCardLayoutKey));
+
+  Future<void> savePrinterCardLayout(PrinterCardLayout layout) =>
+      _prefs.setString(_printerCardLayoutKey, layout.wire);
 
   /// Printer id → compact, for the cards switched by hand. Kept across a
   /// sign-out, like the wall's hidden printers.

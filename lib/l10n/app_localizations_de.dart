@@ -11221,4 +11221,28 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get queueSettingsRereadSpoolsDesc =>
       'Liest AMS-Spulen, die während eines Drucks eingelegt wurden. Hält den Drucker höchstens 2 Minuten an.';
+
+  @override
+  String get printerCardLayoutTitle => 'Layout der Druckerkarte';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Druckerbildschirm mit einem Drucker und einem AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Standard';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Alle Bedienelemente beschriftet. Für das Filament scrollen.';
+
+  @override
+  String get printerCardLayoutDense => 'Kompakt';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'Status im Druckersymbol, Werkzeuge in einer Reihe, Filament immer sichtbar.';
+
+  @override
+  String get ctrlFans => 'Lüfter';
 }

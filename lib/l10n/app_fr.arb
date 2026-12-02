@@ -5105,5 +5105,12 @@
   "inventorySpoolAssignedWaitsPrinter": "Attribuée. L’emplacement sera configuré lorsque l’imprimante sera de nouveau en ligne.",
   "inventorySpoolAssignedWaitsSpool": "Attribuée. L’emplacement sera configuré à l’insertion de la bobine.",
   "queueSettingsRereadSpoolsTitle": "Lire les nouvelles bobines avant une tâche",
-  "queueSettingsRereadSpoolsDesc": "Lit les bobines de l’AMS chargées pendant une impression. L’imprimante est retenue 2 minutes au maximum."
+  "queueSettingsRereadSpoolsDesc": "Lit les bobines de l’AMS chargées pendant une impression. L’imprimante est retenue 2 minutes au maximum.",
+  "printerCardLayoutTitle": "Disposition de la carte imprimante",
+  "printerCardLayoutPreview": "Écran des imprimantes avec une imprimante et un AMS",
+  "printerCardLayoutStandard": "Standard",
+  "printerCardLayoutStandardDesc": "Chaque commande est nommée. Faites défiler pour le filament.",
+  "printerCardLayoutDense": "Dense",
+  "printerCardLayoutDenseDesc": "L’état dans l’icône, les outils sur une ligne, le filament toujours visible.",
+  "ctrlFans": "Ventilateurs"
 }

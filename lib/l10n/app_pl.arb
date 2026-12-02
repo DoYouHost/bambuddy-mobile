@@ -4416,5 +4416,12 @@
   "inventorySpoolAssignedWaitsPrinter": "Przypisano. Slot zostanie skonfigurowany, gdy drukarka wróci online.",
   "inventorySpoolAssignedWaitsSpool": "Przypisano. Slot zostanie skonfigurowany po włożeniu szpuli.",
   "queueSettingsRereadSpoolsTitle": "Odczyt nowych szpul przed zadaniem",
-  "queueSettingsRereadSpoolsDesc": "Odczytuje szpule AMS włożone w trakcie druku. Wstrzymuje drukarkę najwyżej na 2 minuty."
+  "queueSettingsRereadSpoolsDesc": "Odczytuje szpule AMS włożone w trakcie druku. Wstrzymuje drukarkę najwyżej na 2 minuty.",
+  "printerCardLayoutTitle": "Układ karty drukarki",
+  "printerCardLayoutPreview": "Ekran drukarek z jedną drukarką i AMS",
+  "printerCardLayoutStandard": "Standardowy",
+  "printerCardLayoutStandardDesc": "Kontrolki z podpisami. Filament trzeba przewinąć.",
+  "printerCardLayoutDense": "Gęsty",
+  "printerCardLayoutDenseDesc": "Stan w ikonie drukarki, narzędzia w jednym rzędzie, filament zawsze widoczny.",
+  "ctrlFans": "Wentylatory"
 }

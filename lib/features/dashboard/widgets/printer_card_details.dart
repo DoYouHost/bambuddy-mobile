@@ -621,7 +621,17 @@ class _DetailsToggle extends StatelessWidget {
 /// Expanded details section: AMS unit(s) and external spool as list rows inside
 /// a grouping card, followed by the connectivity (Wi-Fi/door) row.
 class _DetailsPanel extends ConsumerStatefulWidget {
-  const _DetailsPanel({required this.status, this.serial, this.nozzleCount});
+  const _DetailsPanel({
+    required this.status,
+    this.serial,
+    this.nozzleCount,
+    this.dense = false,
+  });
+
+  /// The dense card's filament block: always the compact tiles, no switch to
+  /// the list, a tighter frame, and no connectivity row (the card's footer has
+  /// it).
+  final bool dense;
 
   final PrinterStatus status;
   final String? serial;
@@ -666,7 +676,9 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
     final switchable =
         ams.isNotEmpty && !rack && (anyTrays || spools.isNotEmpty);
     final compact =
-        switchable && ref.watch(printerCompactAmsProvider).isCompact(printerId);
+        switchable &&
+        (widget.dense ||
+            ref.watch(printerCompactAmsProvider).isCompact(printerId));
     TrayFill externalFill(int i) => assigned.fillOf(
       spools[i],
       amsId: externalHolderUnit,
@@ -753,6 +765,7 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           printing: status.isPrinting && !status.isPaused,
           connected: status.connected != false,
           compact: compact,
+          dense: widget.dense,
           filamentNames: filamentNames,
           external: i == ams.length - 1 && lastUnitHasTrays
               ? external
@@ -768,7 +781,7 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           ),
         ),
       if (compact && external.isNotEmpty && !lastUnitHasTrays)
-        _CompactTiles(ams: const [], external: external),
+        _CompactTiles(ams: const [], external: external, dense: widget.dense),
       if (rack && spools.isEmpty && reported.isNotEmpty)
         _ExternalInputsEmpty(count: reported.length),
       if (spools.isNotEmpty && !compact)
@@ -788,14 +801,16 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
     ];
 
     return Padding(
-      padding: const EdgeInsets.only(top: DashSpace.xs),
+      padding: EdgeInsets.only(top: widget.dense ? DashSpace.md : DashSpace.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (blocks.isNotEmpty)
             Container(
-              margin: const EdgeInsets.only(top: DashSpace.md),
-              padding: const EdgeInsets.all(DashSpace.lg),
+              margin: EdgeInsets.only(top: widget.dense ? 0 : DashSpace.md),
+              padding: EdgeInsets.all(
+                widget.dense ? DashSpace.md : DashSpace.lg,
+              ),
               decoration: BoxDecoration(
                 color: t.groupCard,
                 borderRadius: BorderRadius.circular(DashRadius.xl),
@@ -806,7 +821,10 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
                 children: [
                   // No gap under the title: its row and the unit header below it
                   // are each a 48 dp tap target, already 29 dp between the texts.
-                  if (switchable) _FilamentTitle(printerId: printerId),
+                  // The dense card's unit header says what the block is; the
+                  // heading is kept only where there is no unit (spools alone).
+                  if (switchable && !(widget.dense && ams.isNotEmpty))
+                    _FilamentTitle(printerId: printerId, dense: widget.dense),
                   for (var i = 0; i < blocks.length; i++) ...[
                     if (i > 0) const SizedBox(height: DashSpace.lg),
                     blocks[i],
@@ -815,7 +833,7 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
               ),
             ),
           // Connectivity row (has its own top hairline + spacing).
-          _InfoRow(status: status),
+          if (!widget.dense) _InfoRow(status: status),
         ],
       ),
     );
@@ -1013,9 +1031,13 @@ class _AmsSection extends ConsumerWidget {
     required this.connected,
     required this.slotRef,
     this.compact = false,
+    this.dense = false,
     this.external = const [],
     this.filamentNames = const {},
   });
+
+  /// The dense card: tiles without the colour name, see [_CompactTiles].
+  final bool dense;
 
   final AmsUnit unit;
   final int unitIndex;
@@ -1205,6 +1227,7 @@ class _AmsSection extends ConsumerWidget {
           _CompactTiles(
             ams: [for (final i in order) spec(i)],
             external: external,
+            dense: dense,
           )
         else
           for (final i in order) spec(i).row(last: i == order.last),

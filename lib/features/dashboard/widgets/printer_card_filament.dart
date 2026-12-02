@@ -40,31 +40,37 @@ class _TileSpec {
     filamentName: filamentName,
   );
 
-  Widget tile(double width, {required bool last}) => _CompactSlotTile(
-    width: width,
-    last: last,
-    tray: tray,
-    active: active,
-    fill: fill,
-    spool: spool,
-    preset: preset,
-    badge: badge,
-    dryerInk: dryerInk,
-    slot: slot,
-  );
+  Widget tile(double width, {required bool last, bool dense = false}) =>
+      _CompactSlotTile(
+        width: width,
+        last: last,
+        dense: dense,
+        tray: tray,
+        active: active,
+        fill: fill,
+        spool: spool,
+        preset: preset,
+        badge: badge,
+        dryerInk: dryerInk,
+        slot: slot,
+      );
 }
 
 /// The title of a printer's filament block, with the switch between the two
 /// views. The glyph is the view a tap leads to, and the choice is for this
 /// printer's whole block, every AMS unit and the external spools alike.
 class _FilamentTitle extends ConsumerWidget {
-  const _FilamentTitle({required this.printerId});
+  const _FilamentTitle({required this.printerId, this.dense = false});
 
   final int printerId;
+
+  /// The dense card has the tiles only, so there is no view to switch to.
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    if (dense) return SectionLabel(l10n.amsSlotFilament);
     final compact = ref.watch(printerCompactAmsProvider).isCompact(printerId);
     return Row(
       children: [
@@ -87,7 +93,14 @@ class _FilamentTitle extends ConsumerWidget {
 /// external group does not fit beside the AMS tiles gets the same heading the
 /// detailed list uses.
 class _CompactTiles extends StatelessWidget {
-  const _CompactTiles({required this.ams, required this.external});
+  const _CompactTiles({
+    required this.ams,
+    required this.external,
+    this.dense = false,
+  });
+
+  /// The dense card's tiles: shorter, with no colour name under the swatch.
+  final bool dense;
 
   final List<_TileSpec> ams;
   final List<_TileSpec> external;
@@ -129,6 +142,7 @@ class _CompactTiles extends StatelessWidget {
                     tiles[i].tile(
                       layout.rows[r].slot,
                       last: i == layout.rows[r].end - 1,
+                      dense: dense,
                     ),
                 ],
               ),

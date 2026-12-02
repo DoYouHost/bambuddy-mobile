@@ -16,7 +16,13 @@ class _CompactSlotTile extends ConsumerWidget {
     this.badge,
     this.dryerInk,
     this.slot,
+    this.dense = false,
   });
+
+  /// The dense card's tile: the swatch is no taller than its text and the pill
+  /// need, and the colour's name is left to the tile's spoken label. The
+  /// percent, the grams and the bar stay.
+  final bool dense;
 
   final double width;
 
@@ -99,10 +105,10 @@ class _CompactSlotTile extends ConsumerWidget {
     // does; scaling the product would come out short on a nonlinear scaler.
     final lineHeight =
         MediaQuery.textScalerOf(context).scale(DashFontSize.body) * _lineHeight;
-    final swatchHeight = max(
-      tileWidth * _squareness,
-      _materialLines * lineHeight + 2 * _pillOutset,
-    );
+    final shortest = _materialLines * lineHeight + 2 * _pillOutset;
+    final swatchHeight = dense
+        ? shortest
+        : max(tileWidth * _squareness, shortest);
 
     final swatch = SizedBox(
       height: swatchHeight,
@@ -186,7 +192,11 @@ class _CompactSlotTile extends ConsumerWidget {
       children: [
         swatch,
         const SizedBox(height: DashSpace.xs),
-        line(caption, t.bodyStrong.copyWith(color: dim ? t.textTertiary : ink)),
+        if (!dense)
+          line(
+            caption,
+            t.bodyStrong.copyWith(color: dim ? t.textTertiary : ink),
+          ),
         line(
           percent == null ? null : '$percent%',
           t.monoValue.copyWith(fontWeight: DashWeight.bold, color: ink),
@@ -224,20 +234,24 @@ class _CompactSlotTile extends ConsumerWidget {
         child: SizedBox(
           width: tileWidth,
           child: MergeSemantics(
-            child: slot == null
-                ? tile
-                : logTagMaterial(
-                    'printer.ams_slot',
-                    tray.trayType,
-                    InkWell(
-                      borderRadius: BorderRadius.circular(DashRadius.md),
-                      onTap: () => dashSheet<void>(
-                        context,
-                        builder: (_) => _AssignSlotSheet(slot: slot),
+            // The name the dense tile does not draw is still what it is called.
+            child: Semantics(
+              label: dense && caption.isNotEmpty ? caption : null,
+              child: slot == null
+                  ? tile
+                  : logTagMaterial(
+                      'printer.ams_slot',
+                      tray.trayType,
+                      InkWell(
+                        borderRadius: BorderRadius.circular(DashRadius.md),
+                        onTap: () => dashSheet<void>(
+                          context,
+                          builder: (_) => _AssignSlotSheet(slot: slot),
+                        ),
+                        child: tile,
                       ),
-                      child: tile,
                     ),
-                  ),
+            ),
           ),
         ),
       ),

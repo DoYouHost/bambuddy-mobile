@@ -5105,5 +5105,12 @@
   "inventorySpoolAssignedWaitsPrinter": "Zugewiesen. Der Slot wird konfiguriert, sobald der Drucker wieder online ist.",
   "inventorySpoolAssignedWaitsSpool": "Zugewiesen. Der Slot wird beim Einsetzen der Spule konfiguriert.",
   "queueSettingsRereadSpoolsTitle": "Neue Spulen vor einem Auftrag lesen",
-  "queueSettingsRereadSpoolsDesc": "Liest AMS-Spulen, die während eines Drucks eingelegt wurden. Hält den Drucker höchstens 2 Minuten an."
+  "queueSettingsRereadSpoolsDesc": "Liest AMS-Spulen, die während eines Drucks eingelegt wurden. Hält den Drucker höchstens 2 Minuten an.",
+  "printerCardLayoutTitle": "Layout der Druckerkarte",
+  "printerCardLayoutPreview": "Druckerbildschirm mit einem Drucker und einem AMS",
+  "printerCardLayoutStandard": "Standard",
+  "printerCardLayoutStandardDesc": "Alle Bedienelemente beschriftet. Für das Filament scrollen.",
+  "printerCardLayoutDense": "Kompakt",
+  "printerCardLayoutDenseDesc": "Status im Druckersymbol, Werkzeuge in einer Reihe, Filament immer sichtbar.",
+  "ctrlFans": "Lüfter"
 }

@@ -11205,6 +11205,30 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get queueSettingsRereadSpoolsDesc =>
       'Lê as bobinas do AMS carregadas durante uma impressão. Mantém a impressora parada até 2 minutos.';
+
+  @override
+  String get printerCardLayoutTitle => 'Disposição do cartão da impressora';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Ecrã das impressoras com uma impressora e um AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Padrão';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Todos os controlos com texto. Deslize para ver o filamento.';
+
+  @override
+  String get printerCardLayoutDense => 'Compacto';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'Estado no ícone, ferramentas numa linha, filamento sempre visível.';
+
+  @override
+  String get ctrlFans => 'Ventoinhas';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22419,4 +22443,28 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get queueSettingsRereadSpoolsDesc =>
       'Lê as bobinas do AMS carregadas durante uma impressão. Mantém a impressora parada por até 2 minutos.';
+
+  @override
+  String get printerCardLayoutTitle => 'Layout do cartão da impressora';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Tela de impressoras com uma impressora e um AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Padrão';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Todos os controles com texto. Role para ver o filamento.';
+
+  @override
+  String get printerCardLayoutDense => 'Compacto';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'Estado no ícone, ferramentas em uma linha, filamento sempre visível.';
+
+  @override
+  String get ctrlFans => 'Ventiladores';
 }

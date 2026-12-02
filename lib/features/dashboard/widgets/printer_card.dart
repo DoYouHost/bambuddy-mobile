@@ -28,6 +28,7 @@ import '../../../core/models/smart_plug.dart';
 import '../../../core/notifications/hms_actions.dart';
 import '../../../core/notifications/hms_catalog.dart';
 import '../../../core/slicer/loaded_spool_match.dart';
+import '../../../core/settings/printer_card_layout.dart';
 import '../../../core/settings/server_profile.dart';
 import '../../../data/inventory_source.dart';
 import '../../../data/printer_commands_repository.dart';
@@ -96,11 +97,12 @@ part 'printer_card_panda.dart';
 part 'printer_card_target.dart';
 part 'printer_card_movement.dart';
 part 'printer_card_collapsed.dart';
+part 'printer_card_dense.dart';
 part 'printer_card_compact.dart';
 part 'printer_card_filament.dart';
 part 'printer_card_nozzle.dart';
 
-class PrinterCard extends StatefulWidget {
+class PrinterCard extends ConsumerStatefulWidget {
   const PrinterCard({
     super.key,
     required this.item,
@@ -128,10 +130,10 @@ class PrinterCard extends StatefulWidget {
   final DateTime? inTouchSince;
 
   @override
-  State<PrinterCard> createState() => _PrinterCardState();
+  ConsumerState<PrinterCard> createState() => _PrinterCardState();
 }
 
-class _PrinterCardState extends State<PrinterCard> {
+class _PrinterCardState extends ConsumerState<PrinterCard> {
   /// Details section expansion state (AMS, spool, connectivity) — kept locally
   /// to survive polling/WS refreshes (card is keyed by printer id).
   bool _expanded = false;
@@ -288,6 +290,22 @@ class _PrinterCardState extends State<PrinterCard> {
       status,
       describe: HmsCatalog.instance.describe,
     );
+
+    if (ref.watch(printerCardLayoutProvider) == PrinterCardLayout.dense) {
+      return _CardShell(
+        tokens: t,
+        child: _DenseCard(
+          item: widget.item,
+          status: status,
+          printing: printing,
+          canMove: canMove,
+          hasFans: hasFans,
+          readings: readings,
+          hmsErrors: hmsErrors,
+          toggle: collapseButton,
+        ),
+      );
+    }
 
     return _CardShell(
       tokens: t,

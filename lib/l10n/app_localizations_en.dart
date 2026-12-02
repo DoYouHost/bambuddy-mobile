@@ -11106,4 +11106,28 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get queueSettingsRereadSpoolsDesc =>
       'Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.';
+
+  @override
+  String get printerCardLayoutTitle => 'Printer card layout';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Printers screen with one printer and an AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Standard';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Every control labelled. Scroll for the filament.';
+
+  @override
+  String get printerCardLayoutDense => 'Dense';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'State in the printer icon, tools in one row, filament always shown.';
+
+  @override
+  String get ctrlFans => 'Fans';
 }

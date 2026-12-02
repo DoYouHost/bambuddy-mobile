@@ -3,6 +3,43 @@ part of 'printer_card.dart';
 /// Connectivity row (design "network & door"): a hairline top border with Wi-Fi
 /// signal on the left and door state on the right, in mono type. Auto-hides when
 /// the server provides neither reading.
+/// The readings of the connectivity row: Wi-Fi strength and the door. Empty when
+/// the printer reports neither.
+List<Widget> _infoFigures(BuildContext context, PrinterStatus status) {
+  final t = DashTokens.of(context);
+  final l10n = AppLocalizations.of(context);
+  final dbm = status.wifiSignal;
+  final doorOpen = status.doorOpen;
+
+  Widget item(IconData icon, String text, Color color) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: DashIcon.sm, color: color),
+      const SizedBox(width: DashSpace.sm),
+      // At 200 % text on a 360 dp phone one reading alone is wider than the
+      // card; it wraps instead of overflowing.
+      Flexible(
+        child: Text(text, style: t.monoLabel.copyWith(color: color)),
+      ),
+    ],
+  );
+
+  return [
+    if (dbm != null)
+      item(
+        _wifiIcon(dbm),
+        '$dbm dBm',
+        _wifiColor(t, Theme.of(context).colorScheme, dbm),
+      ),
+    if (doorOpen != null)
+      item(
+        doorOpen ? Icons.meeting_room : Icons.meeting_room_outlined,
+        (doorOpen ? l10n.doorOpen : l10n.doorClosed).toUpperCase(),
+        doorOpen ? t.accentOrangeInk : t.textTertiary,
+      ),
+  ];
+}
+
 class _InfoRow extends StatelessWidget {
   const _InfoRow({required this.status});
 
@@ -11,23 +48,10 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    final l10n = AppLocalizations.of(context);
     final dbm = status.wifiSignal;
     final doorOpen = status.doorOpen;
     if (dbm == null && doorOpen == null) return const SizedBox.shrink();
-
-    Widget item(IconData icon, String text, Color color) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: DashIcon.sm, color: color),
-        const SizedBox(width: DashSpace.sm),
-        // At 200 % text on a 360 dp phone one reading alone is wider than the
-        // card; it wraps instead of overflowing.
-        Flexible(
-          child: Text(text, style: t.monoLabel.copyWith(color: color)),
-        ),
-      ],
-    );
+    final figures = _infoFigures(context, status);
 
     return Container(
       margin: const EdgeInsets.only(top: DashSpace.lg),
@@ -45,39 +69,26 @@ class _InfoRow extends StatelessWidget {
               ? WrapAlignment.end
               : WrapAlignment.spaceBetween,
           runSpacing: DashSpace.sm,
-          children: [
-            if (dbm != null)
-              item(
-                _wifiIcon(dbm),
-                '$dbm dBm',
-                _wifiColor(t, Theme.of(context).colorScheme, dbm),
-              ),
-            if (doorOpen != null)
-              item(
-                doorOpen ? Icons.meeting_room : Icons.meeting_room_outlined,
-                (doorOpen ? l10n.doorOpen : l10n.doorClosed).toUpperCase(),
-                doorOpen ? t.accentOrangeInk : t.textTertiary,
-              ),
-          ],
+          children: figures,
         ),
       ),
     );
   }
+}
 
-  /// Wi-Fi icon based on signal strength (dBm): closer to 0 is better.
-  IconData _wifiIcon(int dbm) {
-    if (dbm >= -55) return Icons.network_wifi;
-    if (dbm >= -65) return Icons.network_wifi_3_bar;
-    if (dbm >= -75) return Icons.network_wifi_2_bar;
-    return Icons.network_wifi_1_bar;
-  }
+/// Wi-Fi icon based on signal strength (dBm): closer to 0 is better.
+IconData _wifiIcon(int dbm) {
+  if (dbm >= -55) return Icons.network_wifi;
+  if (dbm >= -65) return Icons.network_wifi_3_bar;
+  if (dbm >= -75) return Icons.network_wifi_2_bar;
+  return Icons.network_wifi_1_bar;
+}
 
-  /// Color by quality: good → green accent, fair → orange, weak → error.
-  Color _wifiColor(DashTokens t, ColorScheme scheme, int dbm) {
-    if (dbm >= -60) return t.accentGreenInk;
-    if (dbm >= -72) return t.accentOrange;
-    return scheme.error;
-  }
+/// Color by quality: good → green accent, fair → orange, weak → error.
+Color _wifiColor(DashTokens t, ColorScheme scheme, int dbm) {
+  if (dbm >= -60) return t.accentGreenInk;
+  if (dbm >= -72) return t.accentOrange;
+  return scheme.error;
 }
 
 /// Firmware version under printer name (visible without expanding details).
@@ -174,6 +185,25 @@ Color? parseTrayColor(String? hex) {
 
 /// Active print panel: cover, name, progress bar with %, ETA, and layer count.
 /// Restyled to a dark sub-card in the modernized card.
+/// What the print panel lists under the bar — time, layer, the next pause and
+/// the AI verdict — shared by the standard panel and the dense card's strip.
+List<PrintMetaItem> _printMeta(
+  BuildContext context,
+  WidgetRef ref,
+  AppLocalizations l10n,
+  PrinterStatus status,
+  int printerId,
+) => <PrintMetaItem>[
+  ...timeMetaItems(context, l10n, status),
+  ?layerMetaItem(status),
+  ?pauseMetaItem(context, l10n, status),
+  ?aiDetectionMetaItem(
+    context,
+    l10n,
+    ref.watch(aiDetectionForProvider(printerId)),
+  ),
+];
+
 class _PrintPanel extends ConsumerWidget {
   const _PrintPanel({required this.printerId, required this.status});
 
@@ -187,16 +217,7 @@ class _PrintPanel extends ConsumerWidget {
     final progress = status.progress;
     final name = status.currentPrint ?? status.gcodeFile;
 
-    final meta = <PrintMetaItem>[
-      ...timeMetaItems(context, l10n, status),
-      ?layerMetaItem(status),
-      ?pauseMetaItem(context, l10n, status),
-      ?aiDetectionMetaItem(
-        context,
-        l10n,
-        ref.watch(aiDetectionForProvider(printerId)),
-      ),
-    ];
+    final meta = _printMeta(context, ref, l10n, status, printerId);
 
     final stage = status.preparingStage;
     final showStage = stage != null;
@@ -312,11 +333,12 @@ class _PrintProgressBar extends StatelessWidget {
 /// Cover thumbnail for the current print (fetched with the media credential).
 /// Placeholder instead of error — never crashes the card.
 class _CoverThumbnail extends StatelessWidget {
-  const _CoverThumbnail({required this.coverUrl});
+  const _CoverThumbnail({required this.coverUrl, this.size = 64});
 
   final String? coverUrl;
+  final double size;
 
-  static const _size = 64.0;
+  double get _size => size;
   static const _placeholderAsset = 'assets/icons/cover_placeholder.png';
 
   @override
@@ -438,9 +460,15 @@ class _TempGrid extends StatelessWidget {
     required this.printing,
     this.panda,
     this.nozzles,
+    this.dense = false,
   });
 
   final List<TempReading> readings;
+
+  /// The dense card: four readings (two nozzles, bed, chamber) share one row
+  /// where their digits and names fit it, whatever [tempGridColumns] says for
+  /// the standard tile.
+  final bool dense;
 
   /// What each nozzle reports about itself (`nozzle_rack`): a hotend's tile
   /// finds its own entry by hardware index (0 right, 1 left).
@@ -527,6 +555,58 @@ class _TempGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = DashSpace.sm;
+        // The Panda Breath is a tile like the others, so a P1S with one (nozzle,
+        // bed, Panda) is a row of three as an X1C is, and a two-nozzle printer
+        // with a bed and a chamber is a row of four.
+        final tileCount = readings.length + (panda == null ? 0 : 1);
+        if (dense && (tileCount == 3 || tileCount == 4)) {
+          final inner =
+              (constraints.maxWidth - (tileCount - 1) * spacing) / tileCount -
+              tileChromeCompact;
+          final widest = max(
+            _measuredWidth('000°', tokens.monoTitle, scaler, textDirection),
+            [
+              for (final r in readings) leadOf(r),
+              if (panda != null) TempGlyph.extent(scaler),
+            ].fold<double>(0, max),
+          );
+          if (widest <= inner) {
+            return Row(
+              children: [
+                for (var i = 0; i < readings.length; i++) ...[
+                  if (i > 0) const SizedBox(width: spacing),
+                  Expanded(
+                    child: _GaugeTile(
+                      reading: readings[i],
+                      printerId: printerId,
+                      model: model,
+                      chamberHeater: chamberHeater,
+                      nozzleIndex: hardwareIndex(readings[i]),
+                      dualNozzle: dual,
+                      activeExtruder: activeExtruder,
+                      printing: printing,
+                      nozzle: _hotendFigures(
+                        nozzles,
+                        hardwareIndex(readings[i]),
+                      ),
+                      dense: true,
+                    ),
+                  ),
+                ],
+                if (panda case final panda?) ...[
+                  if (readings.isNotEmpty) const SizedBox(width: spacing),
+                  Expanded(
+                    child: _PandaBreathTile(
+                      printerId: printerId,
+                      panda: panda,
+                      dense: true,
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }
+        }
         final columns = tempGridColumns(
           width: constraints.maxWidth,
           digits: digits,
