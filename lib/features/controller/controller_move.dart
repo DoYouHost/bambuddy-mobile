@@ -8,6 +8,7 @@ import '../../core/models/printer_status.dart';
 import '../../core/printers/bed_jog.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../camera/camera_pane.dart';
 import '../common/outcome_snack.dart';
 import '../dashboard/controls_providers.dart';
 import 'controller_controls.dart';
@@ -81,6 +82,12 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
     final model = item.printer.model;
     final dual = status.isDualNozzle(item.printer.nozzleCount);
     final page = controllerPaged(context);
+    // The head in view while the buttons are pressed. Only the layout that fits
+    // the screen below takes it: on a page (a large text size, which scrolls) it
+    // would scroll away with the buttons.
+    final camera =
+        connected &&
+        ref.watch(controllerPrefsProvider.select((p) => p.liveCamera));
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -109,7 +116,16 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
         if (page)
           _cards(status, model, dual, enabled, l10n, page: true)
         else
-          Expanded(child: _cards(status, model, dual, enabled, l10n)),
+          Expanded(
+            child: _cards(
+              status,
+              model,
+              dual,
+              enabled,
+              l10n,
+              cameraOf: camera ? item.printer.name : null,
+            ),
+          ),
       ],
     );
     return page ? ControllerPage(child: body) : body;
@@ -122,33 +138,77 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
     bool enabled,
     AppLocalizations l10n, {
     bool page = false,
+    String? cameraOf,
   }) {
+    final axes = ControllerCard(
+      sections: [
+        ControllerSection(
+          title: 'X / Y',
+          flex: _padSide.round(),
+          shrink: page,
+          child: _xyPad(enabled, page: page),
+        ),
+        ControllerSection(
+          title: 'Z',
+          flex: _zWidth.round(),
+          shrink: page,
+          child: _zPair(model, enabled, l10n, page: page),
+        ),
+      ],
+      // The step is the pad's and Z's, so it sits under them.
+      footer: _stepAndHome(enabled, l10n),
+    );
+    if (cameraOf != null) {
+      // The axes keep the width they have without a camera, and the extruder
+      // card shrinks to a row of buttons under the picture, in the column the
+      // card stood in.
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(flex: _axesWithCamera, child: axes),
+          const SizedBox(width: DashSpace.md),
+          Expanded(
+            flex: _cameraColumn,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AspectRatio(
+                  aspectRatio: _cameraAspect,
+                  child: CameraPane(
+                    printerId: widget.printerId,
+                    printerName: cameraOf,
+                  ),
+                ),
+                const SizedBox(height: DashSpace.sm),
+                Expanded(
+                  child: ControllerCard.single(
+                    title: l10n.controllerExtruder,
+                    // Two heads: the choice of nozzle rides in the title's row,
+                    // which is tall enough for it anyway.
+                    trailing: dual
+                        ? _NozzleChoice(
+                            printerId: widget.printerId,
+                            status: status,
+                            enabled: enabled,
+                            width: _nozzleInTitleWidth,
+                            height: ControllerSection.headerHeight,
+                          )
+                        : null,
+                    child: _extruderBeside(enabled, l10n),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     final cards = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Each card's share of the width is its design width, so both
         // cards are scaled by the same factor and the buttons match.
-        Expanded(
-          flex: (_padSide + _zWidth).round(),
-          child: ControllerCard(
-            sections: [
-              ControllerSection(
-                title: 'X / Y',
-                flex: _padSide.round(),
-                shrink: page,
-                child: _xyPad(enabled, page: page),
-              ),
-              ControllerSection(
-                title: 'Z',
-                flex: _zWidth.round(),
-                shrink: page,
-                child: _zPair(model, enabled, l10n, page: page),
-              ),
-            ],
-            // The step is the pad's and Z's, so it sits under them.
-            footer: _stepAndHome(enabled, l10n),
-          ),
-        ),
+        Expanded(flex: (_padSide + _zWidth).round(), child: axes),
         const SizedBox(width: DashSpace.md),
         Expanded(
           flex: _sideWidth.round(),
@@ -420,6 +480,68 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
     );
   }
 
+  /// Extrude and retract for the card under the camera: the length presets and
+  /// the two buttons side by side, so the card is a row shorter than [_extruder].
+  /// The nozzle choice of a dual-nozzle printer is in the card's title.
+  Widget _extruderBeside(bool enabled, AppLocalizations l10n) {
+    final t = DashTokens.of(context);
+    Widget jog(String id, IconData icon, String label, double sign) => Expanded(
+      child: _JogButton(
+        id: 'controller.jog_$id',
+        icon: icon,
+        label: label,
+        tone: t.accent,
+        ink: t.accentInk,
+        width: double.infinity,
+        height: double.infinity,
+        busy: _spin == id,
+        onTap: enabled
+            ? () => _send(
+                id,
+                () => _notifier.extruderJog(
+                  widget.printerId,
+                  sign * _length.toDouble(),
+                ),
+              )
+            : null,
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ControllerChoices(
+          id: 'controller.length_preset',
+          selectLabel: l10n.ctrlMoveLength,
+          labels: [for (final p in _lengthPresets) l10n.ctrlMoveMm(p)],
+          selected: _lengthPresets.indexOf(_length),
+          enabled: enabled,
+          onChanged: (i) => setState(() => _length = _lengthPresets[i]),
+        ),
+        const SizedBox(height: DashSpace.sm),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              jog(
+                'extrude',
+                Icons.arrow_downward_rounded,
+                l10n.ctrlMoveExtrude,
+                1,
+              ),
+              const SizedBox(width: DashSpace.sm),
+              jog(
+                'retract',
+                Icons.arrow_upward_rounded,
+                l10n.ctrlMoveRetract,
+                -1,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   /// The step presets and Home, in one row across the axes card, split the way
   /// the sections above it are: the presets under the pad, Home under Z, so
   /// their edges line up with the pad's and Z's.
@@ -481,6 +603,20 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
 
   /// The extruder and step cards: three mm presets side by side.
   static const _sideWidth = 168.0;
+
+  /// With the camera: the axes card and the column of picture and extruder share
+  /// the width 5 : 3, which leaves the axes the room they have without a camera
+  /// and the column about a third of the body.
+  static const _axesWithCamera = 5;
+  static const _cameraColumn = 3;
+
+  /// A little wider than the printers' 16:9, so that at the design height the
+  /// extruder buttons under the picture stay a touch target (`cover` crops
+  /// about 3% off the top and the bottom of the frame).
+  static const _cameraAspect = 1.9;
+
+  /// Two nozzle segments in the extruder card's title row.
+  static const _nozzleInTitleWidth = 120.0;
 }
 
 /// A jog or action button: icon only for the pad, icon and label otherwise. A
@@ -568,13 +704,15 @@ class _NozzleChoice extends ConsumerWidget {
     required this.printerId,
     required this.status,
     required this.enabled,
+    this.width = _ControllerMoveState._sideWidth,
+    this.height = _JogButton.size,
   });
 
   final int printerId;
   final PrinterStatus status;
   final bool enabled;
-
-  static const _width = _ControllerMoveState._sideWidth;
+  final double width;
+  final double height;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -590,7 +728,7 @@ class _NozzleChoice extends ConsumerWidget {
     // (label number, hardware index)
     const heads = [('1', 1), ('2', 0)];
     return SizedBox(
-      width: _width,
+      width: width,
       child: Row(
         children: [
           for (final (i, head) in heads.indexed) ...[
@@ -616,7 +754,7 @@ class _NozzleChoice extends ConsumerWidget {
                         ? () => _select(context, ref, head.$2)
                         : null,
                     child: Container(
-                      height: _JogButton.size,
+                      height: height,
                       alignment: Alignment.center,
                       child: Text(
                         l10n.tempNozzleNumbered(head.$1),

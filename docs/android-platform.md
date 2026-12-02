@@ -79,6 +79,21 @@ the platform side.
   cut before the UI thread's stack. Watch for repeats; without that stack there is
   nothing to fix.
 
+### Zoom and what it decodes
+
+`zoomable.dart` wraps the full-screen camera, the movement sheet's picture and the
+controller's Move tab picture (`camera_pane.dart`) in an `InteractiveViewer`: pinch,
+and a double tap that zooms to 2.5x about the finger and back out. The wall's tiles
+do not zoom.
+
+- **Pan is off at normal size.** An `InteractiveViewer` that keeps panning on
+  swallows a single finger, and the picture in the movement sheet sits in a sheet
+  that drags down to close.
+- **The decode width follows the zoom** (`cameraDecodeWidth`): the box in physical
+  pixels at normal size, and up to five times that, capped at 1920 px, while zoomed.
+  A frame decoded at the box width is a blur once enlarged; decoding the wide one
+  for every idle tile was the cost the 0.15 ANR work removed.
+
 ## Home-screen widgets
 
 Two App Widgets on `home_widget` and `RemoteViews` (not Glance; the Glance

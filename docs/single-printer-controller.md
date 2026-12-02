@@ -181,6 +181,18 @@ to a note, never a guess. Home is the full auto-home only (`G28`): the server
 ignores the `axes` argument (`routes/printers.py`, `home-axes`), so there is no
 per-axis home to offer.
 
+**With the camera.** With "Live camera" on and the printer answering, the Move tab
+shows the picture (`CameraPane`) beside the axes, so the head is in view while the
+jogs are pressed. The axes card keeps the width it has without a picture; the
+extruder card moves under the picture as a length row and Extrude beside Retract,
+and on two nozzles the choice of nozzle rides in the card's title row. Nothing
+scrolls. The picture is 1.9:1, a little wider than the printers' 16:9, because at
+the design height 16:9 leaves the extruder buttons 40 dp and 1.9 keeps them over 44
+(`cover` crops about 3% off the top and the bottom). At a large text size the tab is
+a scrolling page, where a picture would scroll away with the buttons, so it is left
+to the Overview. Pinch or a double tap zooms it, and the corner button opens the
+full-screen camera.
+
 ### Dual-nozzle printers (H2D, X2D)
 
 - Overview shows four readings (Nozzle 1, Nozzle 2, bed, chamber); the active

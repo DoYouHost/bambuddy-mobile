@@ -35,6 +35,7 @@ import '../../../data/printers_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/error_messages.dart';
 import '../../../providers.dart';
+import '../../camera/camera_pane.dart';
 import '../../camera/camera_view.dart';
 import '../../../core/ams/color_names.dart';
 import '../../common/api_failure_snack.dart';
@@ -389,7 +390,11 @@ class _PrinterCardState extends State<PrinterCard> {
                             status: status,
                           ),
                         if (canMove)
-                          _MovementTile(printerId: printerId, model: model),
+                          _MovementTile(
+                            printerId: printerId,
+                            printerName: name,
+                            model: model,
+                          ),
                         if (hasFans)
                           _FansGrid(status: status, printerId: printerId),
                         if (hasDetails)

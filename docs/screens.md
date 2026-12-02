@@ -192,6 +192,18 @@ A compact printer card does not ask the server for names at all.
 Not done on purpose: the row's fill ring and its percent-over-grams column become the
 bar and two lines; the compact tile has no ring.
 
+### The movement sheet and its camera
+
+The printer card's Details has a Move tile that opens the sheet. The sheet shows the
+camera (`CameraPane`, 16:9) under the title, and **the title with Home and the
+picture stay put while the controls scroll under them**: a jog is never pressed
+without the head in view. The pad has Z beside it, one button over the other, where
+the room allows (`_buildPadAndZ`: 96 dp beside a 184 dp pad); on a narrow screen, or
+at a large text size (above 130%), Z goes under the pad as it did before the camera.
+Pinch zooms the picture; the corner button opens the full-screen camera. Opening the
+sheet starts the stream and closing it ends it; the full-screen camera pauses the
+one underneath (`MjpegView` out-of-sight rule).
+
 ### Nozzle figures (#1908)
 
 A nozzle reports its own wear, print time (`p_t`), status code, temperature rating and

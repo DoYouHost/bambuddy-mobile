@@ -3,6 +3,7 @@ import 'dart:math' show max, min;
 import 'dart:ui' show Tristate;
 
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
+import 'package:bambuddy_mobile/features/camera/camera_pane.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
@@ -762,6 +763,74 @@ void main() {
       findsNothing,
       reason: 'the sheet is not left waiting for a write that is not coming',
     );
+  });
+
+  group('the movement sheet with the camera', () {
+    Future<void> openMovement(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _cardWithProviders(
+          const PrinterWithStatus(
+            printer: Printer(id: 3, name: 'X2D'),
+            status: PrinterStatus(id: 3, connected: true, state: 'IDLE'),
+          ),
+          extra: [cameraTokenProvider.overrideWith((ref) async => 'tok')],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('printer.details_toggle'));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('printer.move'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the head above the buttons it is moved with', (
+      tester,
+    ) async {
+      await openMovement(tester, const Size(411, 900));
+
+      final picture = tester.getRect(find.byType(CameraPane));
+      expect(picture.height, closeTo(picture.width * 9 / 16, 0.5));
+      expect(
+        picture.bottom,
+        lessThan(tester.getRect(find.byTooltip(pl.ctrlMoveAxisPlus('Y'))).top),
+      );
+    });
+
+    testWidgets('keeps the picture and Home where they are while the controls '
+        'scroll under them', (tester) async {
+      // Short enough that the controls cannot all be shown.
+      await openMovement(tester, const Size(411, 640));
+      final controls = find.descendant(
+        of: byLogId('sheet.movement'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      final picture = tester.getRect(find.byType(CameraPane));
+      final home = tester.getRect(find.text(pl.ctrlMoveHome));
+      final up = tester.getRect(find.byTooltip(pl.ctrlMoveAxisPlus('Y')));
+
+      await tester.drag(controls, const Offset(0, -150));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(find.byType(CameraPane)), picture);
+      expect(tester.getRect(find.text(pl.ctrlMoveHome)), home);
+      expect(
+        tester.getRect(find.byTooltip(pl.ctrlMoveAxisPlus('Y'))).top,
+        lessThan(up.top),
+        reason: 'the controls did scroll',
+      );
+    });
+
+    testWidgets('the picture opens the full-screen camera', (tester) async {
+      await openMovement(tester, const Size(411, 900));
+
+      await tester.tap(byLogId('camera.enlarge'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CameraView), findsOneWidget);
+    });
   });
 
   group('the movement sheet, when a move fails with an unexpected error', () {
@@ -6196,6 +6265,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+        expect(find.byType(CameraPane), findsOneWidget);
         expect(byLogId('movement.step_preset'), findsWidgets);
         final chips = [
           for (final chip in byLogId('movement.step_preset').evaluate())
@@ -6218,10 +6288,19 @@ void main() {
         );
         final up = button(pl.ctrlMoveZUp);
         final down = button(pl.ctrlMoveZDown);
-        expect(down.left, greaterThan(up.right), reason: 'jogs side by side');
         expect(down.right, lessThan(411));
-        if (up.left < 40) {
-          expect(down.right, greaterThan(411 - 40));
+        if (dashLargeTextScale < scale) {
+          expect(down.left, greaterThan(up.right), reason: 'jogs side by side');
+          if (up.left < 40) {
+            expect(down.right, greaterThan(411 - 40));
+            expect(down.width, closeTo(up.width, 0.5));
+          }
+        } else {
+          // Beside the pad, one under the other, so the camera, the step, the
+          // pad and the extruder fit one screen.
+          final pad = tester.getRect(find.byTooltip(pl.ctrlMoveAxisPlus('X')));
+          expect(up.left, greaterThan(pad.right), reason: 'Z beside the pad');
+          expect(down.top, greaterThan(up.bottom), reason: 'jogs stacked');
           expect(down.width, closeTo(up.width, 0.5));
         }
       });

@@ -9,6 +9,7 @@ import '../../providers.dart';
 import '../common/photo_pager.dart';
 import 'mjpeg_view.dart';
 import 'demo_camera_feed.dart';
+import 'zoomable.dart';
 
 /// Full-screen camera view (MJPEG). Stream lives only while screen is
 /// mounted: [MjpegView] closes the connection on `dispose` (pop route) and
@@ -63,9 +64,13 @@ class _CameraViewState extends ConsumerState<CameraView> {
           // The demo has no MJPEG source; it shows a frame it ships with, and
           // explains when a printer has none (the offline one).
           child: profile?.isDemo == true
-              ? DemoCameraFeed(
-                  printerId: widget.printerId,
-                  empty: _DemoUnavailable(text: l10n.cameraDemoUnavailable),
+              ? SizedBox.expand(
+                  child: Zoomable(
+                    builder: (_, _) => DemoCameraFeed(
+                      printerId: widget.printerId,
+                      empty: _DemoUnavailable(text: l10n.cameraDemoUnavailable),
+                    ),
+                  ),
                 )
               : baseUrl == null
               ? _Message(text: l10n.cameraError, onRetry: _retry)
@@ -83,29 +88,43 @@ class _CameraViewState extends ConsumerState<CameraView> {
   Widget _stream(String baseUrl, String token, AppLocalizations l10n) {
     final url =
         '$baseUrl${Endpoints.cameraStream(widget.printerId)}?token=$token';
-    return LayoutBuilder(
-      builder: (context, box) => MjpegView(
-        url: url,
-        fit: BoxFit.contain,
-        // `contain` never draws wider than the box, so neither is the decode.
-        cacheWidth: box.maxWidth.isFinite
-            ? (box.maxWidth * MediaQuery.devicePixelRatioOf(context)).round()
-            : null,
-        loading: (_) => _Loading(text: l10n.cameraConnecting),
-        retrying: (_) => const CameraRetryingBadge(),
-        error: (context, error) {
-          // 401 = token expired -> once force re-mint and restart stream.
-          if (_isTokenExpired(error) && _remintedFor != token) {
-            _remintedFor = token;
-            Future.microtask(() {
-              if (!mounted) return;
-              ref.read(cameraTokenServiceProvider).invalidate();
-              ref.invalidate(cameraTokenProvider);
-            });
-            return _Loading(text: l10n.cameraConnecting);
-          }
-          return _Message(text: l10n.cameraError, onRetry: _retry);
-        },
+    return SizedBox.expand(
+      child: Zoomable(
+        builder: (context, zoomed) => LayoutBuilder(
+          builder: (context, box) => MjpegView(
+            url: url,
+            fit: BoxFit.contain,
+            // `contain` never draws wider than the box; only a zoomed picture
+            // is decoded larger ([cameraDecodeWidth]).
+            cacheWidth: box.maxWidth.isFinite
+                ? cameraDecodeWidth(
+                    box.maxWidth,
+                    MediaQuery.devicePixelRatioOf(context),
+                    zoomed: zoomed,
+                  )
+                : null,
+            // Centred here: inside the zoom the child is given the whole box,
+            // where a bare `Column` would stick to its top.
+            loading: (_) =>
+                Center(child: _Loading(text: l10n.cameraConnecting)),
+            retrying: (_) => const CameraRetryingBadge(),
+            error: (context, error) {
+              // 401 = token expired -> once force re-mint and restart stream.
+              if (_isTokenExpired(error) && _remintedFor != token) {
+                _remintedFor = token;
+                Future.microtask(() {
+                  if (!mounted) return;
+                  ref.read(cameraTokenServiceProvider).invalidate();
+                  ref.invalidate(cameraTokenProvider);
+                });
+                return Center(child: _Loading(text: l10n.cameraConnecting));
+              }
+              return Center(
+                child: _Message(text: l10n.cameraError, onRetry: _retry),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
