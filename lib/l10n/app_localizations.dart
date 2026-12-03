@@ -18128,30 +18128,6 @@ abstract class AppLocalizations {
   /// **'Printer'**
   String get maintenanceLogPrinter;
 
-  /// No description provided for @compactAmsLayoutTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Compact AMS tiles'**
-  String get compactAmsLayoutTitle;
-
-  /// No description provided for @compactAmsLayoutDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Filament slots show as small tiles with colour, material and slot number. Any printer card can switch back to the detailed list.'**
-  String get compactAmsLayoutDesc;
-
-  /// No description provided for @amsViewCompact.
-  ///
-  /// In en, this message translates to:
-  /// **'Compact view'**
-  String get amsViewCompact;
-
-  /// No description provided for @amsViewDetailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Detailed view'**
-  String get amsViewDetailed;
-
   /// No description provided for @externalSpoolShort.
   ///
   /// In en, this message translates to:
@@ -18371,7 +18347,7 @@ abstract class AppLocalizations {
   /// No description provided for @printerCardLayoutStandardDesc.
   ///
   /// In en, this message translates to:
-  /// **'Every control labelled. Scroll for the filament.'**
+  /// **'Labelled controls. Filament under Details.'**
   String get printerCardLayoutStandardDesc;
 
   /// No description provided for @printerCardLayoutDense.
@@ -18391,6 +18367,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fans'**
   String get ctrlFans;
+
+  /// No description provided for @amsViewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AMS filament view'**
+  String get amsViewTitle;
+
+  /// No description provided for @amsViewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How the filament slots are drawn on every printer card.'**
+  String get amsViewHint;
+
+  /// No description provided for @amsViewList.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed list'**
+  String get amsViewList;
+
+  /// No description provided for @amsViewListDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One line per slot with the filament name.'**
+  String get amsViewListDesc;
+
+  /// No description provided for @amsViewTiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiles'**
+  String get amsViewTiles;
+
+  /// No description provided for @amsViewTilesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour, material, name and amount.'**
+  String get amsViewTilesDesc;
+
+  /// No description provided for @amsViewShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short tiles'**
+  String get amsViewShort;
+
+  /// No description provided for @amsViewShortDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour, material and amount, no name.'**
+  String get amsViewShortDesc;
+
+  /// No description provided for @amsQuickLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed filament list'**
+  String get amsQuickLook;
 }
 
 class _AppLocalizationsDelegate

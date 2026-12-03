@@ -380,8 +380,13 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
     if (!_retrying) return image;
     return Stack(
       fit: StackFit.passthrough,
-      alignment: AlignmentDirectional.topEnd,
-      children: [image, widget.retrying(context)],
+      children: [
+        image,
+        // Positioned, so the overlay is laid out loose: a parent that fills the
+        // screen hands the stack tight constraints, which a plain child would
+        // pass on and be stretched by.
+        PositionedDirectional(top: 0, end: 0, child: widget.retrying(context)),
+      ],
     );
   }
 }

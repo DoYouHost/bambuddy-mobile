@@ -6,7 +6,6 @@ import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
 import 'package:bambuddy_mobile/features/camera/camera_pane.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
-import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
 import 'package:bambuddy_mobile/core/ams/color_names.dart';
 import 'package:bambuddy_mobile/core/ams/slot_configuration.dart';
 import 'package:bambuddy_mobile/core/models/k_profile.dart';
@@ -36,6 +35,7 @@ import 'package:bambuddy_mobile/features/dashboard/temp_readings.dart';
 import 'package:bambuddy_mobile/core/printers/hms_readback.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/firmware_providers.dart';
+import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
@@ -823,6 +823,20 @@ void main() {
       );
     });
 
+    testWidgets('on a phone held sideways the picture leaves the controls '
+        'their room', (tester) async {
+      await openMovement(tester, const Size(844, 390));
+
+      expect(tester.takeException(), isNull, reason: 'nothing overflows');
+      final picture = tester.getRect(find.byType(CameraPane));
+      expect(picture.height, lessThanOrEqualTo(390 * 0.35 + 0.5));
+      final controls = find.descendant(
+        of: byLogId('sheet.movement'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getSize(controls).height, greaterThan(100));
+    });
+
     testWidgets('the picture opens the full-screen camera', (tester) async {
       await openMovement(tester, const Size(411, 900));
 
@@ -1196,9 +1210,7 @@ void main() {
                 asked.add(key);
                 return names;
               }),
-              compactAmsLayoutProvider.overrideWith(
-                compact ? _CompactAmsOn.new : _CompactAmsOff.new,
-              ),
+              amsViewOverride(compact ? AmsView.tiles : AmsView.list),
             ],
           ),
         );
@@ -1266,7 +1278,7 @@ void main() {
                   }
                 : pending.future,
           ),
-          compactAmsLayoutProvider.overrideWith(_CompactAmsOff.new),
+          amsViewOverride(AmsView.list),
         ];
         Widget card(PrinterWithStatus item) => _scope(
           Scaffold(
@@ -1323,6 +1335,7 @@ void main() {
         double width = 420,
         double scale = 1.0,
         bool compact = true,
+        AmsView? view,
         PrinterWithStatus? item,
         List<Override> overrides = const [],
       }) async {
@@ -1342,8 +1355,8 @@ void main() {
                 ),
               ),
               extra: [
-                compactAmsLayoutProvider.overrideWith(
-                  compact ? _CompactAmsOn.new : _CompactAmsOff.new,
+                amsViewOverride(
+                  view ?? (compact ? AmsView.tiles : AmsView.list),
                 ),
                 ...overrides,
               ],
@@ -1434,7 +1447,6 @@ void main() {
         // One slot per row, so six tops.
         expect(slots, findsNWidgets(6));
         expect(rowTops(tester), hasLength(6));
-        expect(find.byIcon(Icons.grid_view), findsOneWidget);
         expect(heading, findsOneWidget);
       });
 
@@ -1445,7 +1457,6 @@ void main() {
         expect(slots, findsNWidgets(6));
         expect(rowTops(tester), hasLength(1));
         expect(heading, findsNothing);
-        expect(find.byIcon(Icons.view_list), findsOneWidget);
         // The slot numbers and the sides stay on the tiles, not only in the
         // AMS header's own side badge.
         for (final badge in [
@@ -1548,15 +1559,12 @@ void main() {
         }
       }
 
-      testWidgets('the title row touches the unit header, which sits 8 dp over '
-          'the tiles', (tester) async {
-        // Each row is a 48 dp tap target; a gap between them is only air.
+      testWidgets('the filament title sits above the unit header, which sits '
+          '8 dp over the tiles', (tester) async {
         await pumpCompact(tester, width: 1080 / (420 / 160));
 
         final title = tester.getRect(
-          find.byWidgetPredicate(
-            (w) => w.runtimeType.toString() == '_FilamentTitle',
-          ),
+          find.text(pl.amsSlotFilament.toUpperCase()),
         );
         final header = tester.getRect(
           find
@@ -1571,33 +1579,55 @@ void main() {
             (w) => w.runtimeType.toString() == '_CompactTiles',
           ),
         );
-        expect(header.top - title.bottom, 0);
+        expect(header.top, greaterThanOrEqualTo(title.bottom));
         expect(tiles.top - header.bottom, 8);
       });
 
-      testWidgets('the switch changes this printer between the two views', (
-        tester,
-      ) async {
-        await pumpCompact(tester);
-        expect(heading, findsNothing);
+      group('the three views', () {
+        Set<String> texts(WidgetTester tester) => {
+          for (final e
+              in find
+                  .descendant(of: slots.first, matching: find.byType(Text))
+                  .evaluate())
+            (e.widget as Text).data ?? '',
+        };
 
-        await tester.tap(byLogId('printer.ams_layout'));
-        await tester.pump();
-        expect(heading, findsOneWidget);
-        expect(find.byIcon(Icons.grid_view), findsOneWidget);
+        for (final view in AmsView.values) {
+          testWidgets('${view.name}: no card has a switch of its own', (
+            tester,
+          ) async {
+            await pumpCompact(tester, view: view);
 
-        await tester.tap(byLogId('printer.ams_layout'));
-        await tester.pump();
-        expect(heading, findsNothing);
-      });
+            expect(byLogId('printer.ams_layout'), findsNothing);
+          });
+        }
 
-      testWidgets('a printer with no AMS has no switch', (tester) async {
-        await pumpCompact(
+        testWidgets('short tiles are shorter than tiles, and drop only the '
+            'colour name', (tester) async {
+          await pumpCompact(tester, view: AmsView.tiles);
+          final tilesHeight = tester.getSize(slots.first).height;
+          final tilesTexts = texts(tester);
+
+          await tester.pumpWidget(const SizedBox());
+          await pumpCompact(tester, view: AmsView.short);
+
+          expect(slots, findsNWidgets(6));
+          expect(tester.getSize(slots.first).height, lessThan(tilesHeight));
+          expect(tilesTexts.difference(texts(tester)), hasLength(1));
+        });
+
+        testWidgets('the list stays a list while a card has spools alone', (
           tester,
-          item: realItem(top: {'ams': const <Object?>[]}),
-        );
+        ) async {
+          await pumpCompact(
+            tester,
+            view: AmsView.short,
+            item: realItem(top: {'ams': const <Object?>[]}),
+          );
 
-        expect(byLogId('printer.ams_layout'), findsNothing);
+          // Nothing to switch without an AMS: the spools keep their rows.
+          expect(rowTops(tester), hasLength(2));
+        });
       });
 
       testWidgets('external spools are still drawn when the last AMS unit '
@@ -1607,19 +1637,6 @@ void main() {
         // Only the two spools: the unit has none to draw, and a dash stands in.
         expect(slots, findsNWidgets(2));
         expect(heading, findsOneWidget);
-        expect(byLogId('printer.ams_layout'), findsOneWidget);
-      });
-
-      testWidgets('a printer with nothing to draw has no switch', (
-        tester,
-      ) async {
-        await pumpCompact(
-          tester,
-          item: realItem(unit: {'tray': const []}, top: {'vt_tray': const []}),
-        );
-
-        expect(slots, findsNothing);
-        expect(byLogId('printer.ams_layout'), findsNothing);
       });
 
       testWidgets('with two AMS units the spools ride on the second only', (
@@ -1664,17 +1681,76 @@ void main() {
         expect(tilesAt(tops.first), 4);
         expect(tilesAt(tops.last), 6);
         expect(heading, findsNothing);
+        // One quick look for the printer, in the first unit's header.
+        expect(byLogId('printer.ams_quick_look'), findsOneWidget);
       });
 
-      testWidgets('a rack printer keeps its list and gets no switch', (
-        tester,
-      ) async {
+      group('a rack printer (H3C, P3C)', () {
         // Unit 32 is the AMS 3H, which is what makes a printer a rack printer.
-        await pumpCompact(tester, item: realItem(unit: {'id': 32}));
+        final rackItem = realItem(unit: {'id': 32});
 
-        expect(byLogId('printer.ams_layout'), findsNothing);
-        expect(slots, findsNWidgets(6));
-        expect(rowTops(tester), hasLength(6));
+        testWidgets('is a list where the list is chosen', (tester) async {
+          await pumpCompact(tester, item: rackItem, view: AmsView.list);
+
+          expect(slots, findsNWidgets(6));
+          expect(rowTops(tester), hasLength(6));
+        });
+
+        for (final view in [AmsView.tiles, AmsView.short]) {
+          testWidgets('is tiles for ${view.name}, not a row per slot', (
+            tester,
+          ) async {
+            await pumpCompact(tester, item: rackItem, view: view);
+
+            expect(slots, findsNWidgets(6));
+            expect(rowTops(tester).length, lessThan(6));
+            expect(
+              find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_CompactSlotTile',
+              ),
+              findsNWidgets(6),
+            );
+          });
+        }
+
+        testWidgets('badges its input with the number of its hotend', (
+          tester,
+        ) async {
+          // Nine inputs, one per hotend; 250 feeds hotend 5, shown as 6.
+          await pumpCompact(
+            tester,
+            view: AmsView.short,
+            item: realItem(
+              unit: {'id': 32},
+              top: {
+                'vt_tray': [
+                  for (var id = 247; id <= 255; id++)
+                    {
+                      'id': id,
+                      'tray_type': id == 250 ? 'PA6-CF' : '',
+                      'tray_color': id == 250 ? '2FBF5AFF' : '',
+                    },
+                ],
+              },
+            ),
+          );
+
+          // Beside the AMS tiles where they fit, with no heading; the heading a
+          // group gets when it does not fit is "External inputs", never
+          // "External spool".
+          expect(find.text(pl.externalSpool.toUpperCase()), findsNothing);
+          expect(
+            find.byWidgetPredicate(
+              (w) => w.runtimeType.toString() == '_CompactSlotTile',
+            ),
+            findsWidgets,
+          );
+          expect(
+            find.descendant(of: slots, matching: find.text('6')),
+            findsOneWidget,
+            reason: 'the input of hotend 6, as the row badges it',
+          );
+        });
       });
 
       testWidgets('a single-nozzle spool is badged with its short name', (
@@ -1701,42 +1777,6 @@ void main() {
           find.descendant(of: slots, matching: find.text(pl.extruderLeftShort)),
           findsNothing,
         );
-      });
-
-      testWidgets('the switch of one printer leaves another alone', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(420, 8000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(
-          _scope(
-            Scaffold(
-              body: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    PrinterCard(item: realItem()),
-                    PrinterCard(item: realItem(top: {'id': 2})),
-                  ],
-                ),
-              ),
-            ),
-            extra: [compactAmsLayoutProvider.overrideWith(_CompactAmsOn.new)],
-          ),
-        );
-        await tester.pump();
-        for (final toggle in find.text(pl.detailsShow).evaluate().toList()) {
-          await tester.tap(find.byWidget(toggle.widget).first);
-          await tester.pump();
-        }
-        await tester.pump(const Duration(milliseconds: 250));
-        expect(heading, findsNothing);
-
-        await tester.tap(byLogId('printer.ams_layout').first);
-        await tester.pump();
-
-        // One card is detailed now (its heading is back), the other is not.
-        expect(heading, findsOneWidget);
       });
 
       for (final scale in [1.0, 1.5, 2.0]) {
@@ -2893,9 +2933,7 @@ void main() {
               item,
               extra: [
                 unloadAllGate,
-                compactAmsLayoutProvider.overrideWith(
-                  compact ? _CompactAmsOn.new : _CompactAmsOff.new,
-                ),
+                amsViewOverride(compact ? AmsView.tiles : AmsView.list),
               ],
             );
             await tester.pump(const Duration(seconds: 1));
@@ -9047,14 +9085,4 @@ class _SlotPresetRepo implements AmsSlotConfigRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     '${invocation.memberName} is not part of this test',
   );
-}
-
-class _CompactAmsOn extends CompactAmsLayoutNotifier {
-  @override
-  bool build() => true;
-}
-
-class _CompactAmsOff extends CompactAmsLayoutNotifier {
-  @override
-  bool build() => false;
 }

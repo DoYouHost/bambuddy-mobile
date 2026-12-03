@@ -1,11 +1,12 @@
-import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/settings/ams_view.dart';
 import '../../core/settings/printer_card_layout.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../dashboard/card_collapse_providers.dart';
+import 'preview_choice.dart';
 
 /// The choice of printer card layout: two tiles, each a picture of the Printers
 /// screen as that layout draws it, so the choice is made by looking.
@@ -18,9 +19,18 @@ class PrinterCardLayoutPicker extends ConsumerWidget {
     final t = DashTokens.of(context);
     final chosen = ref.watch(printerCardLayoutProvider);
     final notifier = ref.read(printerCardLayoutProvider.notifier);
+    final view = ref.watch(amsViewProvider);
 
-    Widget tile(PrinterCardLayout layout) => _LayoutTile(
-      layout: layout,
+    Widget tile(PrinterCardLayout layout) => PreviewChoiceTile(
+      id: switch (layout) {
+        PrinterCardLayout.standard =>
+          'app_settings.printer_card_layout.standard',
+        PrinterCardLayout.dense => 'app_settings.printer_card_layout.dense',
+      },
+      preview: PrinterCardLayoutPreview(layout: layout, view: view),
+      // The picture is a whole phone, which at the width of the settings column
+      // would be a poster.
+      maxPicture: _maxPicture,
       title: switch (layout) {
         PrinterCardLayout.standard => l10n.printerCardLayoutStandard,
         PrinterCardLayout.dense => l10n.printerCardLayoutDense,
@@ -45,135 +55,34 @@ class PrinterCardLayoutPicker extends ConsumerWidget {
             style: t.bodyPlain.copyWith(color: t.textSecondary),
           ),
           const SizedBox(height: DashSpace.md),
-          // Side by side while the descriptions fit under their pictures; at a
-          // large text size they would be a column of a word a line, so the
-          // tiles stack.
-          if (dashLargeText(context))
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                tile(PrinterCardLayout.standard),
-                const SizedBox(height: DashSpace.md),
-                tile(PrinterCardLayout.dense),
-              ],
-            )
-          else
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: tile(PrinterCardLayout.standard)),
-                  const SizedBox(width: DashSpace.md),
-                  Expanded(child: tile(PrinterCardLayout.dense)),
-                ],
-              ),
-            ),
+          PreviewChoiceGroup(
+            tiles: [
+              tile(PrinterCardLayout.standard),
+              tile(PrinterCardLayout.dense),
+            ],
+          ),
         ],
       ),
     );
   }
 }
 
-class _LayoutTile extends StatelessWidget {
-  const _LayoutTile({
+/// The picture's widest: at a large text size the tile spans the settings
+/// column, and a phone that wide is a poster.
+const _maxPicture = DashSize.d160;
+
+class PrinterCardLayoutPreview extends StatelessWidget {
+  const PrinterCardLayoutPreview({
+    super.key,
     required this.layout,
-    required this.title,
-    required this.description,
-    required this.selected,
-    required this.onTap,
+    this.view = AmsView.list,
   });
 
   final PrinterCardLayout layout;
-  final String title;
-  final String description;
-  final bool selected;
-  final VoidCallback onTap;
 
-  /// The tile's picture, as wide as the room and no wider: at a large text size
-  /// the tile spans the settings column, and a phone that wide is a poster.
-  static const _maxPicture = DashSize.d160;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    final radius = BorderRadius.circular(DashRadius.lg);
-    final id = switch (layout) {
-      PrinterCardLayout.standard => 'app_settings.printer_card_layout.standard',
-      PrinterCardLayout.dense => 'app_settings.printer_card_layout.dense',
-    };
-    return logTag(
-      id,
-      Semantics(
-        button: true,
-        selected: selected,
-        inMutuallyExclusiveGroup: true,
-        label: title,
-        hint: description,
-        excludeSemantics: true,
-        onTap: onTap,
-        child: Material(
-          color: selected
-              ? t.accent.withValues(alpha: DashAlpha.faint)
-              : t.subCard,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: BorderSide(
-              color: selected ? t.accent : t.subCardBorder,
-              width: selected ? DashStroke.regular : DashStroke.hairline,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(DashSpace.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: _maxPicture),
-                    child: PrinterCardLayoutPreview(layout: layout),
-                  ),
-                  const SizedBox(height: DashSpace.md),
-                  Row(
-                    children: [
-                      Expanded(child: Text(title, style: t.titleSm)),
-                      if (selected)
-                        Icon(
-                          Icons.check_circle,
-                          size: DashIcon.md,
-                          color: t.accentInk,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: DashSpace.xs),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      description,
-                      style: t.bodyPlain.copyWith(color: t.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The Printers screen with one printer and an AMS, drawn to scale as blocks: a
-/// 411 dp phone shrunk to the room, the card's parts at the heights they have in
-/// the app. Not the card itself: its figures and names would say nothing at this
-/// size, and a real card would need a server to draw. What the picture does say is
-/// what fits — the standard card runs under the tab bar with its filament behind
-/// "Details", the dense card ends with room to spare.
-class PrinterCardLayoutPreview extends StatelessWidget {
-  const PrinterCardLayoutPreview({super.key, required this.layout});
-
-  final PrinterCardLayout layout;
+  /// The AMS view the cards are set to: it decides how tall the filament tiles
+  /// are, and so what the dense card leaves free.
+  final AmsView view;
 
   /// The design the blocks are measured in: a 411 x 880 dp phone.
   static const phone = Size(411, 880);
@@ -185,6 +94,7 @@ class PrinterCardLayoutPreview extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, box) => _Screen(
           layout: layout,
+          view: view,
           k: box.maxWidth / phone.width,
           tokens: DashTokens.of(context),
         ),
@@ -192,6 +102,28 @@ class PrinterCardLayoutPreview extends StatelessWidget {
     ),
   );
 }
+
+/// How tall a filament tile is drawn: the short tile's, or the one with the
+/// colour's name. The standard card keeps its list behind "Details", below the
+/// picture, so it is drawn there as the tall tile.
+@visibleForTesting
+double previewSlotHeight({
+  required PrinterCardLayout layout,
+  required AmsView view,
+}) {
+  final named =
+      view == AmsView.tiles ||
+      (layout == PrinterCardLayout.standard && view == AmsView.list);
+  return named ? _Dp.slot : _Dp.slotDense;
+}
+
+/// Whether the picture draws the filament as rows: the dense card shows the
+/// list when that is what the app is set to, however tall it makes the card.
+@visibleForTesting
+bool previewDrawsRows({
+  required PrinterCardLayout layout,
+  required AmsView view,
+}) => layout == PrinterCardLayout.dense && view == AmsView.list;
 
 /// One block of the picture in dp: the width (null fills the room), the height
 /// and the corner radius.
@@ -239,6 +171,9 @@ abstract final class _Dp {
   static const footer = _Block(150, 16, 8);
   static const slot = 113.0;
   static const slotDense = 93.0;
+
+  /// A row of the detailed list (`_FilamentRow`), measured in the app.
+  static const listRow = 60.0;
   static const unitHeader = _Block(null, 48, 12);
 
   /// The colour of a tile is most of it, with the name under; this share.
@@ -249,9 +184,15 @@ abstract final class _Dp {
 }
 
 class _Screen extends StatelessWidget {
-  const _Screen({required this.layout, required this.k, required this.tokens});
+  const _Screen({
+    required this.layout,
+    required this.view,
+    required this.k,
+    required this.tokens,
+  });
 
   final PrinterCardLayout layout;
+  final AmsView view;
 
   /// Preview pixels per dp.
   final double k;
@@ -312,16 +253,26 @@ class _Screen extends StatelessWidget {
     );
   }
 
-  Widget _bar(_Block b, {double inset = 0, Color? color}) => Container(
-    width: b.width == null ? null : b.width! * k,
-    height: b.height * k,
-    margin: EdgeInsets.symmetric(horizontal: inset * k),
-    decoration: BoxDecoration(
-      color: color ?? tokens.subCard,
-      borderRadius: BorderRadius.circular(b.radius * k),
-      border: Border.all(color: tokens.subCardBorder),
-    ),
-  );
+  Widget _bar(_Block b, {double inset = 0, Color? color}) {
+    final bar = Container(
+      width: b.width == null ? null : b.width! * k,
+      height: b.height * k,
+      margin: EdgeInsets.symmetric(horizontal: inset * k),
+      decoration: BoxDecoration(
+        color: color ?? tokens.subCard,
+        borderRadius: BorderRadius.circular(b.radius * k),
+        // A spacer is only room, so it has no outline.
+        border: color == Colors.transparent
+            ? null
+            : Border.all(color: tokens.subCardBorder),
+      ),
+    );
+    // A column that stretches its children would stretch a block with a width of
+    // its own to the full card; aligned, it keeps it.
+    return b.width == null
+        ? bar
+        : Align(alignment: AlignmentDirectional.centerStart, child: bar);
+  }
 
   Widget _gap([double dp = _Dp.gap]) => SizedBox(height: dp * k);
 
@@ -375,6 +326,37 @@ class _Screen extends StatelessWidget {
       _tiles(2, _Dp.tempTile),
       SizedBox(height: _Dp.tileGap * k),
       _tiles(2, _Dp.tempTile),
+    ],
+  );
+
+  /// The detailed list: one row per slot, the colour at its left.
+  Widget _rows() => Column(
+    children: [
+      for (var i = 0; i < _swatches.length; i++) ...[
+        if (i > 0) SizedBox(height: _Dp.slotGap * k),
+        Container(
+          height: _Dp.listRow * k,
+          padding: EdgeInsets.all(_Dp.swatchInset * k),
+          decoration: BoxDecoration(
+            color: tokens.subCard,
+            borderRadius: BorderRadius.circular(_Dp.slotRadius * k),
+            border: Border.all(color: tokens.subCardBorder),
+          ),
+          child: Row(
+            children: [
+              AspectRatio(
+                aspectRatio: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: _swatches[i],
+                    borderRadius: BorderRadius.circular(_Dp.swatchRadius * k),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     ],
   );
 
@@ -459,7 +441,11 @@ class _Screen extends StatelessWidget {
     _gap(),
     _tiles(3, _Dp.fans),
     _gap(),
-    _group([_bar(_Dp.filamentTitle), _gap(_Dp.tileGap), _slots(_Dp.slot)]),
+    _group([
+      _bar(_Dp.filamentTitle),
+      _gap(_Dp.tileGap),
+      _slots(previewSlotHeight(layout: layout, view: view)),
+    ]),
     _bar(_Dp.info, color: Colors.transparent),
     _gap(_Dp.gutter * 2),
   ]);
@@ -481,7 +467,10 @@ class _Screen extends StatelessWidget {
     _group([
       _bar(_Dp.unitHeader),
       _gap(_Dp.tileGap),
-      _slots(_Dp.slotDense),
+      if (previewDrawsRows(layout: layout, view: view))
+        _rows()
+      else
+        _slots(previewSlotHeight(layout: layout, view: view)),
     ], padding: _Dp.groupPadding),
     _gap(),
     _bar(_Dp.footer),

@@ -90,9 +90,19 @@ do not zoom.
   swallows a single finger, and the picture in the movement sheet sits in a sheet
   that drags down to close.
 - **The decode width follows the zoom** (`cameraDecodeWidth`): the box in physical
-  pixels at normal size, and up to five times that, capped at 1920 px, while zoomed.
-  A frame decoded at the box width is a blur once enlarged; decoding the wide one
-  for every idle tile was the cost the 0.15 ANR work removed.
+  pixels at normal size, and up to five times that while zoomed, never more than 1920
+  px either way (a phone wider than the camera decodes the same zoomed or not, so a
+  zoom does not restart the decode). A frame decoded at the box width is a blur once
+  enlarged; decoding the wide one for every idle tile was the cost the 0.15 ANR work
+  removed.
+- **The zoom is put back, and held there** (`ResetsZoom`, `ZoomScope`) while the
+  picture shows anything that is not the picture: an error with its Retry button, the
+  spinner of a stream asked for again, the badge of a retrying stream and the "live
+  paused" pill of the snapshot fallback all sit in the picture's space, and zoomed in
+  they pan off the screen, so a frozen frame would pass for live. While one is on
+  screen a pinch and a double tap do nothing. It is also put back when the room changes (the phone is turned, a
+  sheet resizes): the offset is in pixels of the old room. A double tap never zooms
+  past `maxScale`.
 
 ## Home-screen widgets
 

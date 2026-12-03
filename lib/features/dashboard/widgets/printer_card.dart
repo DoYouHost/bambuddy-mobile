@@ -18,6 +18,7 @@ import '../../../core/models/inventory.dart';
 import '../../../core/models/panda_breath.dart';
 import '../../../core/models/printer.dart';
 import '../../../core/models/printer_capabilities.dart';
+import '../../../core/models/ai_detection.dart';
 import '../../../core/models/printer_status.dart';
 import '../../../core/models/scheduled_drying.dart';
 import '../../../core/printers/bed_jog.dart';
@@ -28,6 +29,7 @@ import '../../../core/models/smart_plug.dart';
 import '../../../core/notifications/hms_actions.dart';
 import '../../../core/notifications/hms_catalog.dart';
 import '../../../core/slicer/loaded_spool_match.dart';
+import '../../../core/settings/ams_view.dart';
 import '../../../core/settings/printer_card_layout.dart';
 import '../../../core/settings/server_profile.dart';
 import '../../../data/inventory_source.dart';
@@ -420,6 +422,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                             status: status,
                             serial: widget.item.printer.serialNumber,
                             nozzleCount: widget.item.printer.nozzleCount,
+                            printerName: widget.item.printer.name,
                           ),
                       ],
                     )

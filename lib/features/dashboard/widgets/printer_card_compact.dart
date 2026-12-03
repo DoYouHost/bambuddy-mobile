@@ -16,13 +16,13 @@ class _CompactSlotTile extends ConsumerWidget {
     this.badge,
     this.dryerInk,
     this.slot,
-    this.dense = false,
+    this.short = false,
   });
 
-  /// The dense card's tile: the swatch is no taller than its text and the pill
-  /// need, and the colour's name is left to the tile's spoken label. The
-  /// percent, the grams and the bar stay.
-  final bool dense;
+  /// [AmsView.short]: the swatch is no taller than its text and the pill need,
+  /// and the colour's name is left to the tile's spoken label. The percent, the
+  /// grams and the bar stay.
+  final bool short;
 
   final double width;
 
@@ -106,7 +106,7 @@ class _CompactSlotTile extends ConsumerWidget {
     final lineHeight =
         MediaQuery.textScalerOf(context).scale(DashFontSize.body) * _lineHeight;
     final shortest = _materialLines * lineHeight + 2 * _pillOutset;
-    final swatchHeight = dense
+    final swatchHeight = short
         ? shortest
         : max(tileWidth * _squareness, shortest);
 
@@ -192,7 +192,7 @@ class _CompactSlotTile extends ConsumerWidget {
       children: [
         swatch,
         const SizedBox(height: DashSpace.xs),
-        if (!dense)
+        if (!short)
           line(
             caption,
             t.bodyStrong.copyWith(color: dim ? t.textTertiary : ink),
@@ -234,9 +234,9 @@ class _CompactSlotTile extends ConsumerWidget {
         child: SizedBox(
           width: tileWidth,
           child: MergeSemantics(
-            // The name the dense tile does not draw is still what it is called.
+            // The name the short tile does not draw is still what it is called.
             child: Semantics(
-              label: dense && caption.isNotEmpty ? caption : null,
+              label: short && caption.isNotEmpty ? caption : null,
               child: slot == null
                   ? tile
                   : logTagMaterial(

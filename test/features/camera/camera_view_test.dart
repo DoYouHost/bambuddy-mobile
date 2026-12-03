@@ -89,6 +89,17 @@ void main() {
       expect(find.text('Demo X1C'), findsOneWidget);
     });
 
+    testWidgets('in demo mode the notice does not zoom or pan', (tester) async {
+      await pumpDemo(tester, 3);
+      await settle(tester);
+
+      final viewer = tester.widget<InteractiveViewer>(
+        find.byType(InteractiveViewer),
+      );
+      expect(viewer.scaleEnabled, isFalse);
+      expect(viewer.panEnabled, isFalse);
+    });
+
     testWidgets('renders loading view while camera token is loading', (
       tester,
     ) async {
@@ -173,10 +184,12 @@ void main() {
           tester.widget<MjpegView>(find.byType(MjpegView)).cacheWidth;
       expect(decodeWidth(), 1080);
 
-      // Turned to landscape the picture may be drawn wider again.
+      // Turned to landscape the picture is drawn wider, but never decoded wider
+      // than the camera sends: a 1080p frame is not upscaled, and zooming must
+      // not change the width and restart the decode.
       tester.view.physicalSize = const Size(2400, 1080);
       await tester.pump();
-      expect(decodeWidth(), 2400);
+      expect(decodeWidth(), 1920);
     });
   });
 }

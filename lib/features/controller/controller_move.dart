@@ -24,6 +24,29 @@ class ControllerMove extends ConsumerStatefulWidget {
 
   final int printerId;
 
+  /// The least the extruder card under the picture can be: its padding and
+  /// border, its title row, the length choices, and the two buttons at 44 dp,
+  /// with the gaps.
+  static const _extruderCardMin =
+      2 * (DashSpace.md + DashStroke.hairline) +
+      ControllerSection.headerHeight +
+      DashSpace.sm +
+      controllerButtonHeight +
+      DashSpace.sm +
+      44;
+
+  /// A picture shorter than this has no room for its own button.
+  static const _cameraMinHeight = kMinInteractiveDimension + 2 * DashSpace.xs;
+
+  /// The tallest the picture may be in a column [columnHeight] tall — what is
+  /// left once the extruder card has its least — or null where that is too
+  /// little to draw a picture in.
+  @visibleForTesting
+  static double? cameraHeightCap(double columnHeight) {
+    final room = columnHeight - _extruderCardMin - DashSpace.sm;
+    return room < _cameraMinHeight ? null : room;
+  }
+
   @override
   ConsumerState<ControllerMove> createState() => _ControllerMoveState();
 }
@@ -169,35 +192,54 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
           const SizedBox(width: DashSpace.md),
           Expanded(
             flex: _cameraColumn,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AspectRatio(
-                  aspectRatio: _cameraAspect,
-                  child: CameraPane(
-                    printerId: widget.printerId,
-                    printerName: cameraOf,
-                  ),
-                ),
-                const SizedBox(height: DashSpace.sm),
-                Expanded(
-                  child: ControllerCard.single(
-                    title: l10n.controllerExtruder,
-                    // Two heads: the choice of nozzle rides in the title's row,
-                    // which is tall enough for it anyway.
-                    trailing: dual
-                        ? _NozzleChoice(
-                            printerId: widget.printerId,
-                            status: status,
-                            enabled: enabled,
-                            width: _nozzleInTitleWidth,
-                            height: ControllerSection.headerHeight,
-                          )
-                        : null,
-                    child: _extruderBeside(enabled, l10n),
-                  ),
-                ),
-              ],
+            // The picture is as tall as its width says, and a wider screen is
+            // a wider column: what it takes is the card's, so the picture gives
+            // way (narrower, centred) before the buttons under it drop below a
+            // touch target.
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final cap = ControllerMove.cameraHeightCap(box.maxHeight);
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // No picture at all where there is no room worth drawing: a
+                    // sliver would clip its button, and a stream behind a
+                    // 0 x 0 widget would run for nothing.
+                    if (cap != null) ...[
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: cap),
+                          child: AspectRatio(
+                            aspectRatio: _cameraAspect,
+                            child: CameraPane(
+                              printerId: widget.printerId,
+                              printerName: cameraOf,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: DashSpace.sm),
+                    ],
+                    Expanded(
+                      child: ControllerCard.single(
+                        title: l10n.controllerExtruder,
+                        // Two heads: the choice of nozzle rides in the title's
+                        // row, which is tall enough for it anyway.
+                        trailing: dual
+                            ? _NozzleChoice(
+                                printerId: widget.printerId,
+                                status: status,
+                                enabled: enabled,
+                                width: _nozzleInTitleWidth,
+                                height: ControllerSection.headerHeight,
+                              )
+                            : null,
+                        child: _extruderBeside(enabled, l10n),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -756,12 +798,16 @@ class _NozzleChoice extends ConsumerWidget {
                     child: Container(
                       height: height,
                       alignment: Alignment.center,
+                      // Cut with an ellipsis where it does not fit its half of the
+                      // title row, as every choice of the controller is: one scale
+                      // over the body, so no label shrinks on its own.
                       child: Text(
                         l10n.tempNozzleNumbered(head.$1),
                         style: active == head.$2
                             ? t.bodyBold.copyWith(color: t.accentInk)
                             : t.bodyBold,
                         maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),

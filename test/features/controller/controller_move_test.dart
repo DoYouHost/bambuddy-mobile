@@ -533,12 +533,74 @@ void main() {
     testWidgets('every jog is still a touch target at the design size', (
       tester,
     ) async {
-      await pump(tester, _status(), camera: true);
+      // The design size exactly: the body's 800 x 360 plus the padding the
+      // harness puts round it.
+      await pump(tester, _status(), camera: true, size: const Size(832, 392));
 
       for (final id in jogs) {
         final size = tester.getRect(byLogId(id)).size;
         expect(size.height, greaterThanOrEqualTo(44), reason: id);
         expect(size.width, greaterThanOrEqualTo(44), reason: id);
+      }
+    });
+
+    testWidgets('on a wider screen the picture gives way, and the buttons '
+        'under it stay touch targets', (tester) async {
+      // 1000 x 392: a long phone. The column is wider and a 1.9:1 picture
+      // would be taller than the extruder card has room for.
+      await pump(
+        tester,
+        _status(twoNozzles: true, extruder: 0),
+        camera: true,
+        size: const Size(1000, 392),
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final id in [
+        'controller.jog_extrude',
+        'controller.jog_retract',
+        'controller.jog_nozzle',
+        'controller.length_preset',
+      ]) {
+        final size = tester.getRect(byLogId(id).first).size;
+        expect(size.height, greaterThanOrEqualTo(44), reason: id);
+      }
+    });
+
+    test(
+      'the picture is left out where the column has no room worth drawing',
+      () {
+        // The extruder card's least (186: padding and border 26, title 44, the
+        // choices 56, the buttons 44, three gaps of 8 less the one below) and the
+        // gap under the picture.
+        const least = 186.0 + 8;
+        expect(ControllerMove.cameraHeightCap(least + 55), isNull);
+        expect(ControllerMove.cameraHeightCap(least + 56), 56);
+        expect(ControllerMove.cameraHeightCap(0), isNull);
+      },
+    );
+
+    testWidgets('two nozzles at a text size just under the large one keep '
+        'their labels on one line, cut rather than wrapped', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.29;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await pump(
+        tester,
+        _status(twoNozzles: true, extruder: 0),
+        camera: true,
+        size: const Size(832, 392),
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final choice in byLogId('controller.jog_nozzle').evaluate()) {
+        final label = find.descendant(
+          of: find.byWidget(choice.widget),
+          matching: find.byType(Text),
+        );
+        expect(tester.getSize(label).height, lessThan(40));
+        final text = tester.widget<Text>(label);
+        expect(text.maxLines, 1);
+        expect(text.overflow, TextOverflow.ellipsis);
       }
     });
 

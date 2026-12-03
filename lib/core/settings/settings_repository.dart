@@ -13,6 +13,7 @@ import 'appearance_prefs.dart';
 import 'controller_prefs.dart';
 import 'label_print_prefs.dart';
 import 'print_options.dart';
+import 'ams_view.dart';
 import 'printer_card_layout.dart';
 import 'server_profile.dart';
 import 'sign_in_reason.dart';
@@ -43,6 +44,10 @@ class SettingsRepository {
   static const _no3mfDismissedKey = 'archive_no3mf_dismissed';
   static const _mergeDismissedAtKey = 'archive_merge_dismissed_at';
   static const _printerCardsCollapsedKey = 'printer_cards_collapsed';
+  static const _amsViewKey = 'ams_view';
+
+  /// Written by the versions that had only the compact switch; read only while
+  /// [_amsViewKey] is absent, and removed with the first choice.
   static const _compactAmsLayoutKey = 'compact_ams_layout';
   static const _printerCardLayoutKey = 'printer_card_layout';
   static const _compactAmsPrintersKey = 'compact_ams_printers';
@@ -324,37 +329,48 @@ class SettingsRepository {
   Future<void> savePrinterCardsCollapsed(bool collapsed) =>
       _prefs.setBool(_printerCardsCollapsedKey, collapsed);
 
-  /// Whether the AMS and external spools of a printer card show as compact
-  /// tiles. Absent reads as the detailed rows, which is what every earlier
-  /// version drew.
-  bool loadCompactAmsLayout() => _prefs.getBool(_compactAmsLayoutKey) ?? false;
+  /// How printer cards draw the AMS. Absent reads as what the older compact
+  /// switch said (the list when it was never turned on), so an install that
+  /// chose before the three views keeps its choice.
+  AmsView loadAmsView() {
+    final wire = _prefs.getString(_amsViewKey);
+    return AmsView.fromStored(
+      wire,
+      legacyCompact:
+          wire == null && (_prefs.getBool(_compactAmsLayoutKey) ?? false),
+    );
+  }
 
-  Future<void> saveCompactAmsLayout(bool compact) =>
-      _prefs.setBool(_compactAmsLayoutKey, compact);
+  /// Throws when the write does not land, like [savePrinterCardLayout]. The
+  /// per-printer switches an earlier version kept, and its compact flag, are
+  /// forgotten with it: the card has no switch of its own any more, and the
+  /// choice made here is the one that counts. That clean-up is best effort, so
+  /// a failure of it cannot undo a choice already written.
+  Future<void> saveAmsView(AmsView view) async {
+    if (!await _prefs.setString(_amsViewKey, view.wire)) {
+      throw StateError('AMS view was not written');
+    }
+    for (final key in [_compactAmsPrintersKey, _compactAmsLayoutKey]) {
+      try {
+        await _prefs.remove(key);
+      } catch (_) {
+        // The old key is dead weight, not state.
+      }
+    }
+  }
 
   /// How printer cards are laid out. Absent or unknown reads as the standard
   /// card, which is what every earlier version drew.
   PrinterCardLayout loadPrinterCardLayout() =>
       PrinterCardLayout.fromWire(_prefs.getString(_printerCardLayoutKey));
 
-  Future<void> savePrinterCardLayout(PrinterCardLayout layout) =>
-      _prefs.setString(_printerCardLayoutKey, layout.wire);
-
-  /// Printer id → compact, for the cards switched by hand. Kept across a
-  /// sign-out, like the wall's hidden printers.
-  Map<int, bool> loadCompactAmsPrinters() => _loadJson(
-    _compactAmsPrintersKey,
-    const {},
-    (json) => {for (final e in json.entries) int.parse(e.key): e.value as bool},
-  );
-
-  Future<void> saveCompactAmsPrinters(Map<int, bool> printers) => _saveJson(
-    _compactAmsPrintersKey,
-    {for (final e in printers.entries) '${e.key}': e.value},
-  );
-
-  Future<void> clearCompactAmsPrinters() =>
-      _prefs.remove(_compactAmsPrintersKey);
+  /// Throws when the write does not land: on Android a failed write is a `false`,
+  /// not an error, and the choice would look kept until the next start.
+  Future<void> savePrinterCardLayout(PrinterCardLayout layout) async {
+    if (!await _prefs.setString(_printerCardLayoutKey, layout.wire)) {
+      throw StateError('printer card layout was not written');
+    }
+  }
 
   /// Whether wall mode holds the screen on. Absent reads as on: an always-on
   /// view is what the mode is for.

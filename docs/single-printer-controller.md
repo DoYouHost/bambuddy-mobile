@@ -188,7 +188,14 @@ extruder card moves under the picture as a length row and Extrude beside Retract
 and on two nozzles the choice of nozzle rides in the card's title row. Nothing
 scrolls. The picture is 1.9:1, a little wider than the printers' 16:9, because at
 the design height 16:9 leaves the extruder buttons 40 dp and 1.9 keeps them over 44
-(`cover` crops about 3% off the top and the bottom). At a large text size the tab is
+(`cover` crops about 3% off the top and the bottom). On a wider screen than the
+design (a 1000 x 392 window, say) the column is wider and the picture would be taller
+than the extruder card has room for, so its height is capped at what the card can
+spare (`_extruderCardMin`, which keeps the buttons at 44 dp) and it narrows instead;
+where the column has less than a picture with its button needs (56 dp) there is none,
+and no stream behind a 0 x 0 widget. The nozzle labels in the card's title row are cut with an
+ellipsis, not shrunk: one scale over the body.
+At a large text size the tab is
 a scrolling page, where a picture would scroll away with the buttons, so it is left
 to the Overview. Pinch or a double tap zooms it, and the corner button opens the
 full-screen camera.

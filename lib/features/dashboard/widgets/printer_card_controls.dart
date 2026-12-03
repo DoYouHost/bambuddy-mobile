@@ -285,14 +285,18 @@ class _SmartPlugButton extends ConsumerWidget {
     final stateLabel = on && power != null
         ? l10n.powerWatts(power.round())
         : (on ? l10n.smartPlugOn : l10n.smartPlugOff);
-    final tip = plug.isMonitorOnly
+    // A plug that does not answer has no reading to put beside a reason, and
+    // that is what the error colour says, whatever kind of plug it is.
+    final tip = !reachable
+        ? l10n.smartPlugUnreachable
+        : plug.isMonitorOnly
         // The reading is all such a plug can offer, so it stays next to the
         // reason the button is dead.
         ? '$stateLabel · ${l10n.smartPlugMonitorOnly}'
         : printing
-        ? l10n.smartPlugCantPowerOff
-        : !reachable
-        ? l10n.smartPlugUnreachable
+        ? '$stateLabel · ${l10n.smartPlugCantPowerOff}'
+        : forbidden
+        ? '$stateLabel · ${l10n.ctrlForbidden}'
         : stateLabel;
 
     final fg = !reachable
@@ -305,7 +309,9 @@ class _SmartPlugButton extends ConsumerWidget {
         icon: on ? Icons.power : Icons.power_off,
         label: on && power != null ? l10n.powerWatts(power.round()) : null,
         color: fg,
-        borderColor: on
+        borderColor: !reachable
+            ? scheme.error.withValues(alpha: DashAlpha.scrim)
+            : on
             ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
             : t.subCardBorder,
         onPressed: canControl ? () => _onToggle(context, ref, plug, !on) : null,

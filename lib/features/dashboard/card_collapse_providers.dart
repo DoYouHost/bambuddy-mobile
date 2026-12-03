@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/settings/ams_view.dart';
 import '../../core/settings/printer_card_layout.dart';
+import '../../core/settings/settings_repository.dart';
 import '../../providers.dart';
 
 /// The app setting: whether printer cards open collapsed.
@@ -59,85 +63,93 @@ class PrinterCardCollapseNotifier extends Notifier<PrinterCardCollapse> {
   );
 }
 
-/// The app setting: whether printer cards draw their filament as compact tiles.
-final compactAmsLayoutProvider =
-    NotifierProvider<CompactAmsLayoutNotifier, bool>(
-      CompactAmsLayoutNotifier.new,
-    );
+/// An app setting that is one choice among a few, kept in the preferences.
+///
+/// State first, then disk, so a second tap before the write lands starts from
+/// the choice just made. A write that fails puts the choice back to what is
+/// stored — and says so — or the screen would show a choice the next start does
+/// not have, and a second tap on it would be a no-op. Only the newest tap may do
+/// that: an older write failing under a newer choice must not undo it. Writes
+/// run one at a time, in the order of the taps, so a later one cannot settle
+/// before an earlier one and leave the stored value behind the screen's.
+abstract class StoredChoiceNotifier<T> extends Notifier<T> {
+  /// What the preferences hold: the last write that went through.
+  late T _stored;
 
-class CompactAmsLayoutNotifier extends Notifier<bool> {
+  /// Counts the taps, so a write answering late knows whether a newer tap has
+  /// taken over the state since.
+  int _taps = 0;
+
+  /// The last write asked for, which the next one waits for, and how many are
+  /// unfinished.
+  Future<void> _lastWrite = Future<void>.value();
+  int _unfinished = 0;
+
+  T load(SettingsRepository settings);
+
+  Future<void> save(SettingsRepository settings, T choice);
+
   @override
-  bool build() => ref.watch(settingsRepositoryProvider).loadCompactAmsLayout();
+  T build() => _stored = load(ref.watch(settingsRepositoryProvider));
 
-  Future<void> set(bool compact) async {
-    if (compact == state) return;
+  Future<void> set(T choice) async {
+    if (choice == state) return;
+    final tap = ++_taps;
+    // The preferences, the place in the queue and the tap's number are taken
+    // before the state changes: a listener that answers the change with a tap of
+    // its own queues behind this one, and a provider that goes away meanwhile
+    // does not take the write with it.
     final settings = ref.read(settingsRepositoryProvider);
-    // SharedPreferences updates its cache before the write completes: `state`
-    // follows with no await between, so a card switched meanwhile cannot write
-    // the forgotten choices back.
-    final writes = [
-      settings.clearCompactAmsPrinters(),
-      settings.saveCompactAmsLayout(compact),
-    ];
-    state = compact;
-    await Future.wait(writes);
+    // The first write starts at once (the preferences take it in this very
+    // call); one behind another waits for it.
+    final before = _unfinished > 0 ? _lastWrite : null;
+    _unfinished++;
+    final done = Completer<void>();
+    _lastWrite = done.future;
+    try {
+      state = choice;
+      if (before != null) await before;
+      await save(settings, choice);
+      _stored = choice;
+    } catch (_) {
+      if (ref.mounted && tap == _taps) state = _stored;
+      rethrow;
+    } finally {
+      _unfinished--;
+      done.complete();
+    }
   }
 }
 
-/// Which cards draw compact tiles right now: the setting, plus what the user
-/// switched by hand on a card, which is remembered across restarts. Held here
-/// for the same reason as [printerCardCollapseProvider] (a scrolled-out card is
-/// disposed). Changing the setting forgets the hand switches, so flipping it
-/// restyles every card.
-final printerCompactAmsProvider =
-    NotifierProvider<PrinterCompactAmsNotifier, PrinterCompactAms>(
-      PrinterCompactAmsNotifier.new,
-    );
+/// The app setting: how printer cards draw the AMS and the external spools.
+/// Applies to every card; a card has no switch of its own.
+final amsViewProvider = NotifierProvider<AmsViewNotifier, AmsView>(
+  AmsViewNotifier.new,
+);
 
-class PrinterCompactAms {
-  const PrinterCompactAms({required this.byDefault, this.toggled = const {}});
-
-  final bool byDefault;
-
-  /// Printer id → compact, for the cards switched by hand.
-  final Map<int, bool> toggled;
-
-  bool isCompact(int printerId) => toggled[printerId] ?? byDefault;
-}
-
-class PrinterCompactAmsNotifier extends Notifier<PrinterCompactAms> {
+class AmsViewNotifier extends StoredChoiceNotifier<AmsView> {
   @override
-  PrinterCompactAms build() => PrinterCompactAms(
-    byDefault: ref.watch(compactAmsLayoutProvider),
-    toggled: ref.watch(settingsRepositoryProvider).loadCompactAmsPrinters(),
-  );
+  AmsView load(SettingsRepository settings) => settings.loadAmsView();
 
-  void set(int printerId, bool compact) {
-    state = PrinterCompactAms(
-      byDefault: state.byDefault,
-      toggled: {...state.toggled, printerId: compact},
-    );
-    ref.read(settingsRepositoryProvider).saveCompactAmsPrinters(state.toggled);
-  }
+  @override
+  Future<void> save(SettingsRepository settings, AmsView choice) =>
+      settings.saveAmsView(choice);
 }
 
 /// The app setting: which layout printer cards draw. Applies to every card at
-/// once; the only per-card choices are collapsing and the AMS tiles.
+/// once; the only per-card choice is collapsing.
 final printerCardLayoutProvider =
     NotifierProvider<PrinterCardLayoutNotifier, PrinterCardLayout>(
       PrinterCardLayoutNotifier.new,
     );
 
-class PrinterCardLayoutNotifier extends Notifier<PrinterCardLayout> {
+class PrinterCardLayoutNotifier
+    extends StoredChoiceNotifier<PrinterCardLayout> {
   @override
-  PrinterCardLayout build() =>
-      ref.watch(settingsRepositoryProvider).loadPrinterCardLayout();
+  PrinterCardLayout load(SettingsRepository settings) =>
+      settings.loadPrinterCardLayout();
 
-  Future<void> set(PrinterCardLayout layout) async {
-    if (layout == state) return;
-    // State first, then disk, so a second tap before the write lands starts
-    // from this choice.
-    state = layout;
-    await ref.read(settingsRepositoryProvider).savePrinterCardLayout(layout);
-  }
+  @override
+  Future<void> save(SettingsRepository settings, PrinterCardLayout choice) =>
+      settings.savePrinterCardLayout(choice);
 }

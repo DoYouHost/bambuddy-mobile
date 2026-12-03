@@ -8148,10 +8148,6 @@
   "@maintenanceLogPrinter": {
     "description": "Label of the printer select of the maintenance log, shown when there are too many printers for chips."
   },
-  "compactAmsLayoutTitle": "Compact AMS tiles",
-  "compactAmsLayoutDesc": "Filament slots show as small tiles with colour, material and slot number. Any printer card can switch back to the detailed list.",
-  "amsViewCompact": "Compact view",
-  "amsViewDetailed": "Detailed view",
   "externalSpoolShort": "E",
   "announcementsSourceMobile": "Mobile app",
   "appUpdateTitle": "New app version available",
@@ -8266,8 +8262,17 @@
   "printerCardLayoutTitle": "Printer card layout",
   "printerCardLayoutPreview": "Printers screen with one printer and an AMS",
   "printerCardLayoutStandard": "Standard",
-  "printerCardLayoutStandardDesc": "Every control labelled. Scroll for the filament.",
+  "printerCardLayoutStandardDesc": "Labelled controls. Filament under Details.",
   "printerCardLayoutDense": "Dense",
   "printerCardLayoutDenseDesc": "State in the printer icon, tools in one row, filament always shown.",
-  "ctrlFans": "Fans"
+  "ctrlFans": "Fans",
+  "amsViewTitle": "AMS filament view",
+  "amsViewHint": "How the filament slots are drawn on every printer card.",
+  "amsViewList": "Detailed list",
+  "amsViewListDesc": "One line per slot with the filament name.",
+  "amsViewTiles": "Tiles",
+  "amsViewTilesDesc": "Colour, material, name and amount.",
+  "amsViewShort": "Short tiles",
+  "amsViewShortDesc": "Colour, material and amount, no name.",
+  "amsQuickLook": "Detailed filament list"
 }

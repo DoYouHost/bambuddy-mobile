@@ -34,7 +34,7 @@ class _GaugeTile extends ConsumerWidget {
   /// The tile of a row of three: tighter padding, see [tempGridColumns].
   final bool compact;
 
-  /// The tile of the dense card's row of four: no setpoint, smaller digits.
+  /// The tile of the dense card's single row: no setpoint, smaller digits.
   final bool dense;
 
   /// What this tile's nozzle reports about itself, shown at the end of its
@@ -222,7 +222,7 @@ class _TempTileFace extends StatelessWidget {
   /// Tighter padding for the tile of a row of three.
   final bool compact;
 
-  /// The tile of the dense card's row of four. The setpoint is left to the
+  /// The tile of the dense card's single row. The setpoint is left to the
   /// sheet a tap opens: four across leave no room for it beside the name, and
   /// the heat state is already the pictogram's colour.
   final bool dense;
@@ -253,20 +253,46 @@ class _TempTileFace extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // The sensor's drawing, or its name where it has none (an unknown
+            // key), as the standard tile does.
+            if (pictogram == null)
+              Text(
+                label.toUpperCase(),
+                style: t.caption,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              )
+            else
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  pictogram,
+                  if (pictogramTag case final tag?) ...[
+                    const SizedBox(width: DashSpace.xs),
+                    ExcludeSemantics(child: Text(tag, style: t.monoLabel)),
+                  ],
+                ],
+              ),
+            const SizedBox(height: DashSpace.xs),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ?pictogram,
-                if (pictogramTag case final tag?) ...[
+                // The Panda Breath's offline cloud, which says what a dash alone
+                // would not.
+                if (glyph != null) ...[
+                  Icon(
+                    glyph,
+                    size: DashIcon.sm,
+                    color: glyphColor ?? accent,
+                    semanticLabel: glyphLabel,
+                  ),
                   const SizedBox(width: DashSpace.xs),
-                  ExcludeSemantics(child: Text(tag, style: t.monoLabel)),
                 ],
+                Text(
+                  actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
+                  style: t.monoTitle,
+                ),
               ],
-            ),
-            const SizedBox(height: DashSpace.xs),
-            Text(
-              actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
-              style: t.monoTitle,
             ),
             const SizedBox(height: DashSpace.xs),
             ExcludeSemantics(

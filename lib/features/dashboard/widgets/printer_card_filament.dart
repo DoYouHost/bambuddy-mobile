@@ -40,11 +40,11 @@ class _TileSpec {
     filamentName: filamentName,
   );
 
-  Widget tile(double width, {required bool last, bool dense = false}) =>
+  Widget tile(double width, {required bool last, bool short = false}) =>
       _CompactSlotTile(
         width: width,
         last: last,
-        dense: dense,
+        short: short,
         tray: tray,
         active: active,
         fill: fill,
@@ -56,38 +56,6 @@ class _TileSpec {
       );
 }
 
-/// The title of a printer's filament block, with the switch between the two
-/// views. The glyph is the view a tap leads to, and the choice is for this
-/// printer's whole block, every AMS unit and the external spools alike.
-class _FilamentTitle extends ConsumerWidget {
-  const _FilamentTitle({required this.printerId, this.dense = false});
-
-  final int printerId;
-
-  /// The dense card has the tiles only, so there is no view to switch to.
-  final bool dense;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    if (dense) return SectionLabel(l10n.amsSlotFilament);
-    final compact = ref.watch(printerCompactAmsProvider).isCompact(printerId);
-    return Row(
-      children: [
-        Expanded(child: SectionLabel(l10n.amsSlotFilament)),
-        _HeaderIconButton(
-          id: 'printer.ams_layout',
-          icon: compact ? Icons.view_list : Icons.grid_view,
-          tooltip: compact ? l10n.amsViewDetailed : l10n.amsViewCompact,
-          onPressed: () => ref
-              .read(printerCompactAmsProvider.notifier)
-              .set(printerId, !compact),
-        ),
-      ],
-    );
-  }
-}
-
 /// The compact tiles of one AMS unit, and the external spools when this is the
 /// printer's last unit. [compactBlockLayout] decides the rows; a block whose
 /// external group does not fit beside the AMS tiles gets the same heading the
@@ -96,11 +64,15 @@ class _CompactTiles extends StatelessWidget {
   const _CompactTiles({
     required this.ams,
     required this.external,
-    this.dense = false,
+    this.short = false,
+    this.rack = false,
   });
 
-  /// The dense card's tiles: shorter, with no colour name under the swatch.
-  final bool dense;
+  /// A rack printer's inputs sit under "External inputs", not "External spool".
+  final bool rack;
+
+  /// [AmsView.short]: shorter tiles, with no colour name under the swatch.
+  final bool short;
 
   final List<_TileSpec> ams;
   final List<_TileSpec> external;
@@ -127,7 +99,7 @@ class _CompactTiles extends StatelessWidget {
             for (var r = 0; r < layout.rows.length; r++) ...[
               if (r == layout.externalFromRow) ...[
                 if (r > 0) const SizedBox(height: DashSpace.md),
-                const _ExternalTitle(rack: false),
+                _ExternalTitle(rack: rack),
                 const SizedBox(height: DashSpace.sm),
               ] else if (r > 0)
                 const SizedBox(height: DashSpace.sm),
@@ -142,7 +114,7 @@ class _CompactTiles extends StatelessWidget {
                     tiles[i].tile(
                       layout.rows[r].slot,
                       last: i == layout.rows[r].end - 1,
-                      dense: dense,
+                      short: short,
                     ),
                 ],
               ),
@@ -150,6 +122,169 @@ class _CompactTiles extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// The tiles' way to the detailed list: an icon at the end of the first unit's
+/// header, with no outline or fill, a 48 dp target.
+class _QuickLookButton extends StatelessWidget {
+  const _QuickLookButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    return logTag(
+      'printer.ams_quick_look',
+      IconButton(
+        tooltip: AppLocalizations.of(context).amsQuickLook,
+        onPressed: onPressed,
+        icon: Icon(Icons.view_list, size: DashIcon.md),
+        style: IconButton.styleFrom(
+          foregroundColor: t.textSecondary,
+          minimumSize: const Size.square(kMinInteractiveDimension),
+          padding: EdgeInsets.zero,
+        ),
+      ),
+    );
+  }
+}
+
+/// The detailed list of one printer's filament in a popup nearly the size of the
+/// screen, for a look at what the tiles abbreviate. Closes by its X, by Back and
+/// by a tap on the scrim. The rows are the card's own, so a tap on a slot opens
+/// its sheet over the popup.
+Future<void> showFilamentQuickLook(
+  BuildContext context, {
+  required PrinterStatus status,
+  String? printerName,
+  String? serial,
+  int? nozzleCount,
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _FilamentQuickLook(
+    status: status,
+    printerName: printerName,
+    serial: serial,
+    nozzleCount: nozzleCount,
+  ),
+);
+
+class _FilamentQuickLook extends ConsumerWidget {
+  const _FilamentQuickLook({
+    required this.status,
+    this.printerName,
+    this.serial,
+    this.nozzleCount,
+  });
+
+  /// The status the popup was opened with, for the moment the live map has no
+  /// entry for this printer.
+  final PrinterStatus status;
+  final String? printerName;
+  final String? serial;
+  final int? nozzleCount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = DashTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    // Live: the slots change while a print runs, and a popup that kept the status
+    // it was opened with would show the old percent for as long as it was open.
+    final live = ref.watch(printerStatusesProvider.select((s) => s[status.id]));
+    final current = live ?? status;
+    return logTag(
+      'sheet.ams_quick_look',
+      Dialog(
+        insetPadding: const EdgeInsets.all(DashSpace.md),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DashRadius.xl),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox.expand(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // The title and the X in one row, so the list always starts below
+              // the 48 dp button and the row mirrors as it should.
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: DashSpace.lg,
+                        top: DashSpace.lg,
+                        bottom: DashSpace.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (printerName != null)
+                            Text(
+                              printerName!,
+                              style: t.titleLg,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          Text(
+                            l10n.amsSlotFilament,
+                            style: t.bodyPlain.copyWith(color: t.textSecondary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(DashSpace.xs),
+                    child: logTag(
+                      'ams_quick_look.close',
+                      IconButton(
+                        tooltip: MaterialLocalizations.of(
+                          context,
+                        ).closeButtonTooltip,
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
+                        style: IconButton.styleFrom(
+                          foregroundColor: t.textPrimary,
+                          minimumSize: const Size.square(
+                            kMinInteractiveDimension,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    DashSpace.lg,
+                    0,
+                    DashSpace.lg,
+                    DashSpace.lg,
+                  ),
+                  // A printer that went away has no slots to list, as its fans
+                  // have no speeds.
+                  child: current.connected == false
+                      ? Text(
+                          l10n.statusOffline,
+                          style: t.bodyPlain.copyWith(color: t.textSecondary),
+                        )
+                      : _DetailsPanel(
+                          status: current,
+                          serial: serial,
+                          nozzleCount: nozzleCount,
+                          quickLook: true,
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

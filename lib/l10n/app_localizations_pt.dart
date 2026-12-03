@@ -11037,19 +11037,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get maintenanceLogPrinter => 'Impressora';
 
   @override
-  String get compactAmsLayoutTitle => 'Blocos AMS compactos';
-
-  @override
-  String get compactAmsLayoutDesc =>
-      'Os slots de filamento aparecem como blocos pequenos com cor, material e número do slot. Qualquer cartão de impressora pode voltar à lista detalhada.';
-
-  @override
-  String get amsViewCompact => 'Vista compacta';
-
-  @override
-  String get amsViewDetailed => 'Vista detalhada';
-
-  @override
   String get externalSpoolShort => 'E';
 
   @override
@@ -11218,7 +11205,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get printerCardLayoutStandardDesc =>
-      'Todos os controlos com texto. Deslize para ver o filamento.';
+      'Controlos com texto. Filamento em Detalhes.';
 
   @override
   String get printerCardLayoutDense => 'Compacto';
@@ -11229,6 +11216,34 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get ctrlFans => 'Ventoinhas';
+
+  @override
+  String get amsViewTitle => 'Vista do filamento AMS';
+
+  @override
+  String get amsViewHint =>
+      'Como os slots de filamento aparecem em cada cartão de impressora.';
+
+  @override
+  String get amsViewList => 'Lista detalhada';
+
+  @override
+  String get amsViewListDesc => 'Uma linha por slot com o nome do filamento.';
+
+  @override
+  String get amsViewTiles => 'Blocos';
+
+  @override
+  String get amsViewTilesDesc => 'Cor, material, nome e quantidade.';
+
+  @override
+  String get amsViewShort => 'Blocos curtos';
+
+  @override
+  String get amsViewShortDesc => 'Cor, material e quantidade, sem nome.';
+
+  @override
+  String get amsQuickLook => 'Lista detalhada do filamento';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22270,19 +22285,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get maintenanceLogPrinter => 'Impressora';
 
   @override
-  String get compactAmsLayoutTitle => 'Blocos AMS compactos';
-
-  @override
-  String get compactAmsLayoutDesc =>
-      'Os slots de filamento aparecem como blocos pequenos com cor, material e número do slot. Qualquer cartão de impressora pode voltar à lista detalhada.';
-
-  @override
-  String get amsViewCompact => 'Visão compacta';
-
-  @override
-  String get amsViewDetailed => 'Visão detalhada';
-
-  @override
   String get externalSpoolShort => 'E';
 
   @override
@@ -22456,7 +22458,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get printerCardLayoutStandardDesc =>
-      'Todos os controles com texto. Role para ver o filamento.';
+      'Controles com texto. Filamento em Detalhes.';
 
   @override
   String get printerCardLayoutDense => 'Compacto';
@@ -22467,4 +22469,32 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get ctrlFans => 'Ventiladores';
+
+  @override
+  String get amsViewTitle => 'Visão do filamento AMS';
+
+  @override
+  String get amsViewHint =>
+      'Como os slots de filamento aparecem em cada cartão de impressora.';
+
+  @override
+  String get amsViewList => 'Lista detalhada';
+
+  @override
+  String get amsViewListDesc => 'Uma linha por slot com o nome do filamento.';
+
+  @override
+  String get amsViewTiles => 'Blocos';
+
+  @override
+  String get amsViewTilesDesc => 'Cor, material, nome e quantidade.';
+
+  @override
+  String get amsViewShort => 'Blocos curtos';
+
+  @override
+  String get amsViewShortDesc => 'Cor, material e quantidade, sem nome.';
+
+  @override
+  String get amsQuickLook => 'Lista detalhada do filamento';
 }

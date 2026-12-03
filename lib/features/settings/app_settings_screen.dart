@@ -16,6 +16,7 @@ import '../wall/wall_providers.dart';
 import '../label_printer/label_printer_screen.dart';
 import 'certificates_card.dart';
 import 'edge_access_tile.dart';
+import 'ams_view_picker.dart';
 import 'printer_card_layout_picker.dart';
 import 'demo_printers_provider.dart';
 import 'watch_settings.dart';
@@ -119,13 +120,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                 .read(printerCardsCollapsedByDefaultProvider.notifier)
                 .set,
           ),
-          SettingsSwitchRow(
-            tag: 'app_settings.compact_ams_layout',
-            title: l10n.compactAmsLayoutTitle,
-            subtitle: l10n.compactAmsLayoutDesc,
-            value: ref.watch(compactAmsLayoutProvider),
-            onChanged: ref.read(compactAmsLayoutProvider.notifier).set,
-          ),
+          const AmsViewPicker(),
         ],
       ),
       const SizedBox(height: DashSpace.xl),

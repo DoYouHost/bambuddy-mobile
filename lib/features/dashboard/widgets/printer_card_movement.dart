@@ -211,11 +211,23 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
                       ],
                     ),
                     const SizedBox(height: DashSpace.md),
-                    AspectRatio(
-                      aspectRatio: _cameraAspect,
-                      child: CameraPane(
-                        printerId: widget.printerId,
-                        printerName: widget.printerName,
+                    // Never more than a share of the screen: on a phone held
+                    // sideways a 16:9 picture as wide as the sheet is taller than
+                    // the screen, and the controls under it get no room at all.
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight:
+                              MediaQuery.sizeOf(context).height *
+                              _cameraMaxHeight,
+                        ),
+                        child: AspectRatio(
+                          aspectRatio: _cameraAspect,
+                          child: CameraPane(
+                            printerId: widget.printerId,
+                            printerName: widget.printerName,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -269,6 +281,9 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
 
   /// The camera's shape: what the printers send.
   static const _cameraAspect = 16 / 9;
+
+  /// The most of the screen's height the picture may take.
+  static const _cameraMaxHeight = 0.35;
 
   /// The pad is three buttons and the gaps between them wide.
   static const _padWidth = 3 * DashSize.d56 + 2 * DashSpace.sm;

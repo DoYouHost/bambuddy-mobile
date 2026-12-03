@@ -10939,19 +10939,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get maintenanceLogPrinter => 'Printer';
 
   @override
-  String get compactAmsLayoutTitle => 'Compact AMS tiles';
-
-  @override
-  String get compactAmsLayoutDesc =>
-      'Filament slots show as small tiles with colour, material and slot number. Any printer card can switch back to the detailed list.';
-
-  @override
-  String get amsViewCompact => 'Compact view';
-
-  @override
-  String get amsViewDetailed => 'Detailed view';
-
-  @override
   String get externalSpoolShort => 'E';
 
   @override
@@ -11119,7 +11106,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get printerCardLayoutStandardDesc =>
-      'Every control labelled. Scroll for the filament.';
+      'Labelled controls. Filament under Details.';
 
   @override
   String get printerCardLayoutDense => 'Dense';
@@ -11130,4 +11117,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ctrlFans => 'Fans';
+
+  @override
+  String get amsViewTitle => 'AMS filament view';
+
+  @override
+  String get amsViewHint =>
+      'How the filament slots are drawn on every printer card.';
+
+  @override
+  String get amsViewList => 'Detailed list';
+
+  @override
+  String get amsViewListDesc => 'One line per slot with the filament name.';
+
+  @override
+  String get amsViewTiles => 'Tiles';
+
+  @override
+  String get amsViewTilesDesc => 'Colour, material, name and amount.';
+
+  @override
+  String get amsViewShort => 'Short tiles';
+
+  @override
+  String get amsViewShortDesc => 'Colour, material and amount, no name.';
+
+  @override
+  String get amsQuickLook => 'Detailed filament list';
 }

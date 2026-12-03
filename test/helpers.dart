@@ -41,6 +41,7 @@ import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
+import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/printer_card_layout.dart';
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -90,17 +91,33 @@ final inertTotalPrintHoursOverride = printerTotalPrintHoursProvider
 /// gauges and sliders behave as before the probe lands.
 final inertChamberMaxOverride = chamberMaxTargetProvider.overrideWithValue(60);
 
-/// The compact AMS tiles off and hand switches held in memory, with no
-/// SharedPreferences behind them: the printer card reads both while it renders.
+/// The AMS view and the card layout held in memory, with no SharedPreferences
+/// behind them: the printer card reads both while it renders. The list and the
+/// standard card, which every earlier version drew.
 final inertCompactAmsOverrides = [
-  compactAmsLayoutProvider.overrideWith(_InertCompactAms.new),
-  printerCompactAmsProvider.overrideWith(_InertPrinterCompactAms.new),
+  amsViewOverride(AmsView.list),
   printerCardLayoutProvider.overrideWith(_InertPrinterCardLayout.new),
 ];
 
+/// The AMS view a test asks for, held in memory.
+Override amsViewOverride(AmsView view) =>
+    amsViewProvider.overrideWith(() => _InertAmsView(view));
+
+class _InertAmsView extends AmsViewNotifier {
+  _InertAmsView(this._view);
+
+  final AmsView _view;
+
+  @override
+  AmsView build() => _view;
+
+  @override
+  Future<void> set(AmsView view) async => state = view;
+}
+
 /// The printer card layout a test asks for, held in memory: the card reads it
-/// while it renders, so any test of a card needs one. The standard card unless
-/// [layout] says otherwise.
+/// while it renders, so any test of a card needs one. [inertCompactAmsOverrides]
+/// carries the standard card for the tests that do not ask.
 Override printerCardLayoutOverride(PrinterCardLayout layout) =>
     printerCardLayoutProvider.overrideWith(
       () => _InertPrinterCardLayout(layout),
@@ -116,23 +133,6 @@ class _InertPrinterCardLayout extends PrinterCardLayoutNotifier {
 
   @override
   Future<void> set(PrinterCardLayout layout) async => state = layout;
-}
-
-class _InertCompactAms extends CompactAmsLayoutNotifier {
-  @override
-  bool build() => false;
-}
-
-class _InertPrinterCompactAms extends PrinterCompactAmsNotifier {
-  @override
-  PrinterCompactAms build() =>
-      PrinterCompactAms(byDefault: ref.watch(compactAmsLayoutProvider));
-
-  @override
-  void set(int printerId, bool compact) => state = PrinterCompactAms(
-    byDefault: state.byDefault,
-    toggled: {...state.toggled, printerId: compact},
-  );
 }
 
 /// No filament names from the server: the printer card's detailed rows ask for

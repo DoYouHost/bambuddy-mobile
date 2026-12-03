@@ -11077,19 +11077,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get maintenanceLogPrinter => 'Impresora';
 
   @override
-  String get compactAmsLayoutTitle => 'Mosaicos AMS compactos';
-
-  @override
-  String get compactAmsLayoutDesc =>
-      'Las ranuras de filamento se muestran como mosaicos pequeños con color, material y número. Cualquier tarjeta de impresora puede volver a la lista detallada.';
-
-  @override
-  String get amsViewCompact => 'Vista compacta';
-
-  @override
-  String get amsViewDetailed => 'Vista detallada';
-
-  @override
   String get externalSpoolShort => 'E';
 
   @override
@@ -11258,7 +11245,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get printerCardLayoutStandardDesc =>
-      'Todos los controles con texto. Desplázate para ver el filamento.';
+      'Controles con texto. Filamento en «Detalles».';
 
   @override
   String get printerCardLayoutDense => 'Compacto';
@@ -11269,4 +11256,33 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get ctrlFans => 'Ventiladores';
+
+  @override
+  String get amsViewTitle => 'Vista del filamento AMS';
+
+  @override
+  String get amsViewHint =>
+      'Cómo se muestran las ranuras de filamento en cada tarjeta de impresora.';
+
+  @override
+  String get amsViewList => 'Lista detallada';
+
+  @override
+  String get amsViewListDesc =>
+      'Una línea por ranura con el nombre del filamento.';
+
+  @override
+  String get amsViewTiles => 'Mosaicos';
+
+  @override
+  String get amsViewTilesDesc => 'Color, material, nombre y cantidad.';
+
+  @override
+  String get amsViewShort => 'Mosaicos cortos';
+
+  @override
+  String get amsViewShortDesc => 'Color, material y cantidad, sin nombre.';
+
+  @override
+  String get amsQuickLook => 'Lista detallada del filamento';
 }

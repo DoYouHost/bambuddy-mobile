@@ -11163,19 +11163,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get maintenanceLogPrinter => 'Imprimante';
 
   @override
-  String get compactAmsLayoutTitle => 'Tuiles AMS compactes';
-
-  @override
-  String get compactAmsLayoutDesc =>
-      'Les emplacements de filament s\'affichent en petites tuiles avec couleur, matière et numéro. Chaque carte d\'imprimante peut revenir à la liste détaillée.';
-
-  @override
-  String get amsViewCompact => 'Vue compacte';
-
-  @override
-  String get amsViewDetailed => 'Vue détaillée';
-
-  @override
   String get externalSpoolShort => 'E';
 
   @override
@@ -11344,7 +11331,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get printerCardLayoutStandardDesc =>
-      'Chaque commande est nommée. Faites défiler pour le filament.';
+      'Commandes nommées. Filament sous « Détails ».';
 
   @override
   String get printerCardLayoutDense => 'Dense';
@@ -11355,4 +11342,33 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get ctrlFans => 'Ventilateurs';
+
+  @override
+  String get amsViewTitle => 'Affichage du filament AMS';
+
+  @override
+  String get amsViewHint =>
+      'Comment les emplacements de filament s’affichent sur chaque carte d’imprimante.';
+
+  @override
+  String get amsViewList => 'Liste détaillée';
+
+  @override
+  String get amsViewListDesc =>
+      'Une ligne par emplacement avec le nom du filament.';
+
+  @override
+  String get amsViewTiles => 'Tuiles';
+
+  @override
+  String get amsViewTilesDesc => 'Couleur, matière, nom et quantité.';
+
+  @override
+  String get amsViewShort => 'Tuiles courtes';
+
+  @override
+  String get amsViewShortDesc => 'Couleur, matière et quantité, sans nom.';
+
+  @override
+  String get amsQuickLook => 'Liste détaillée du filament';
 }

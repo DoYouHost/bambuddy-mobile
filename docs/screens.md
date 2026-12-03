@@ -80,11 +80,12 @@ and readings cards, where the pictogram stands beside the text name instead of r
   mounted nozzle's rack position beside the pictogram; a single hotend shows nothing. The
   spoken name is the word, not the letter ("Nozzle 1" and "Nozzle 2", as on the controller),
   so a screen reader gets the same name a sighted reader gets from the letter.
-- **A row of three** is taken only for exactly one nozzle, the bed and the chamber, with no
-  Panda Breath and no second head. `tempGridColumns` tries three (8 dp padding, `compact`),
-  then two, then one, and takes the first where the digits and each tile's first line fit,
-  measured with the text scale, so a larger text size steps down by itself. Four tiles never
-  make a row, so a card with a Panda Breath keeps two columns.
+- **A row of three** is taken only for exactly one nozzle and the bed, with a chamber
+  sensor or with a Panda Breath (a P1S has no chamber sensor), and no second head.
+  `tempGridColumns` tries three (8 dp padding, `compact`, setpoints kept), then two, then
+  one, and takes the first where the digits and each tile's first line fit, measured with
+  the text scale, so a larger text size steps down by itself. A chamber sensor and a Panda
+  Breath together are four tiles, which never make a row.
 - **The Panda Breath has a pictogram too** (`TempGlyph.panda`, an air-flow drawing), tinted by
   its heat state, grey while the server cannot reach it. Its sheet has it in the header.
 - **A sensor the app does not know keeps its text name and the old colouring**: an unknown key
@@ -151,14 +152,33 @@ reads "PLA Matte" in the tile and "Bambu PLA Matte" in the row, which is the mai
 choice ([the deviation](server-contract-traps.md#deliberate-deviations-from-the-web)).
 A compact printer card does not ask the server for names at all.
 
-- **Switching**: the setting `compact_ams_layout` (Settings, Dashboard; off by
-  default, which is what every earlier version drew) and a switch in the filament
-  block's title row. The switch is per printer and is remembered across restarts
-  and sign-outs (`printerCompactAmsProvider`, key `compact_ams_printers`);
-  changing the setting forgets those choices and resets every printer to it. It governs all AMS units and the
-  external spools of the printer together. Its glyph is the view a tap leads to.
-  A rack printer keeps the list (its inputs are named by hotend) and a printer with
-  no AMS, or with nothing to draw, has no switch.
+- **Switching**: one app setting, `ams_view` (Settings, Dashboard, a choice of three
+  with a drawn picture each: the detailed list, the tiles, the short tiles; the list is
+  the default, which is what every earlier version drew). A card has no switch of its
+  own: an earlier version had one per printer (`compact_ams_printers`), which is
+  forgotten, and not read, from the first choice made. An install that had only the old
+  on/off `compact_ams_layout` reads as tiles when it was on and as the list when it was
+  off, until it chooses; the key is read, never written. The choice governs all AMS
+  units and the external spools of every printer together, a rack printer (H3C, P3C)
+  included: its inputs wear the number of their hotend in the pill, as the rows' badge
+  does, and sit under "External inputs" when they do not fit beside the AMS tiles. A
+  printer with no AMS, or with nothing to draw, has no tiles to switch.
+- **The quick look**: while the slots are tiles (either kind), the first unit's header
+  ends in a bare 48 dp icon (`printer.ams_quick_look`, no outline or fill). It opens a
+  popup nearly the size of the screen (`sheet.ams_quick_look`, 12 dp of scrim) with the
+  printer's name, "Filament", an X in the corner (`ams_quick_look.close`, 48 dp) and the
+  detailed list of every unit and external spool (`_DetailsPanel(quickLook: true)`: no
+  frame, heading, nozzle rack or connectivity row). The rows are the card's own, so a tap
+  on a slot opens its sheet over the popup, and the popup reads the live status. X, Back
+  and a tap on the scrim close it. One button per printer, so a card with two units has
+  it on the first; the list view has none, being the list. **It costs height where the
+  unit has a drying control**: the name, the two readings, that control and the 48 dp
+  button are wider than the 319 dp row of a 411 dp phone, so the readings drop to a line
+  of their own (+27 dp: the X2D fixture is 481 dp idle and 623 dp printing, up from 454
+  and 596). The demo X1C, with no dryer, is unchanged at 607 dp.
+- **Short tiles** are the dense card's tile (below) on any card: the swatch is the
+  height of its text, the colour's name is the tile's spoken label only, 93 dp where the
+  tile is 140 dp at four slots.
 - **Rows** (`compactBlockLayout`, pure and tested over every width and text size):
   a visible tile is never narrower than 48 dp times the text scale, and the slot
   adds a 4 dp gap. If the AMS tiles and the external spools fit one row at that
@@ -177,11 +197,11 @@ A compact printer card does not ask the server for names at all.
   one gap to the width and the last tile of a row is drawn one gap narrower, so a full
   row ends flush with the area. A 384 dp phone (the same Samsung in FHD+) fits five in
   a row, so six split four and two.
-- **Header gaps**: the filament title row and the unit header are each a 48 dp tap
-  target (a 34 dp button, 19 dp of text), so the texts are already 29 dp apart with
-  no gap between the rows; none is added. The header sits 8 dp over the tiles, in the
-  detailed list too. The 48 dp rows cannot shrink without failing the tap-target
-  guideline.
+- **Header gaps**: the "Filament" heading (19 dp of text, 4 dp over the first unit's
+  header, which is a 48 dp tap target) sits over the first unit, not over the block: a
+  rack printer's nozzle rack comes first and has a heading of its own. The header sits
+  8 dp over the tiles, in the detailed list too. The 48 dp rows cannot shrink without
+  failing the tap-target guideline.
 - **Spools**: they ride on the printer's last AMS unit, so they can share its row.
   A last unit with no trays draws a dash, and the spools get a block of their own.
 - **Reading**: the tile is one merged node for a screen reader. The bar is outside
@@ -207,44 +227,73 @@ the firmware and hours line, which the demo's inert providers leave out:
 
 | | Standard, Details open | Dense |
 |---|---|---|
-| Printing | 1213 dp | 623 dp (about 647 dp with the firmware line) |
-| Idle | 1064 dp | 454 dp (about 478 dp with it) |
+| Printing | 1213 dp | 607 dp (about 631 dp with the firmware line) |
+| Idle | 1064 dp | 465 dp (about 489 dp with it) |
 
+The X2D fixture (an AMS and two external spools) is 623 dp printing and 481 dp idle with short tiles; 596 and 454 dp without the quick look's button, whose 27 dp come from the unit header wrapping (see the quick look).
 A 411 x 900 dp phone leaves about 650 dp for the card between the summary and the tab
-bar, so a printing X1C fits with a few dp to spare and a second AMS unit does not. At
-200 % text every card scrolls. (An earlier figure, 486 and 651 dp, was for a lighter
-X2D fixture and overstated the fit.)
+bar, so a printing X1C fits with about 20 dp to spare and a second AMS unit does not. At
+200 % text every card scrolls. `printer_card_dense_test.dart` holds ceilings just above
+these numbers.
 
 - **Header**: no status chip and no printer glyph beside the name; the *glyph is the
-  state*. Green idle, amber with a ring that fills as the print does while printing,
-  amber paused, red `FAILED`. The state word is the glyph's spoken name
+  state*. Green when ready, green with a ring that fills as the print does while
+  printing (amber and red mean a pause and a failure, so printing, which is neither,
+  does not borrow them), amber paused, red `FAILED`. The state word is the glyph's spoken name
   (`_stateChipLabel`), so colour is never the only carrier. The name has the whole
   row at 200 % text, which the chip took from it. Firmware and total hours are one
   line under the name.
-- **Print strip** (printing only): cover (48 dp), name, bar with percent, the meta row,
-  and Pause and Stop as 48 dp icon buttons. At a large text size the buttons drop
-  under the figures. A session that may not control prints the reason in their place.
-- **Temperatures**: two nozzles, bed and chamber in one row of four where the digits
-  and the pictogram fit; the tile has no setpoint (four across leave no room beside
-  the name; a tap opens the sheet that has it, and the heat state is the pictogram's
-  colour). Any other set of readings uses the standard grid.
+- **Print strip** (printing only): the cover (48 dp) with the AI verdict as a round
+  badge on its corner, the name over the bar with its percentage, Pause and Stop as
+  48 dp icon buttons, and under them the meta row (time left, ETA, layers, next pause).
+  The bar shares the column beside the cover, so it has no row of its own, and the
+  verdict is a badge instead of a fifth meta item: five items were three lines in
+  `PrintMetaRow`'s two-column grid, four are two. 181 dp before, **126 dp** now, for the
+  demo X1C with a verdict. The badge is the eye of `aiDetectionMetaItem` in the
+  verdict's colour (green safe, amber warning, red failure, orange not checking); a
+  warning and a failure have an icon of their own (a triangle, a circled bang), so
+  colour is not all that tells them from "Safe". Its sentence is the badge's spoken
+  name and what a tap shows (an error's reason and a score are only there); no entry,
+  no badge. The badge is 24 dp inside a 48 dp target over the cover's corner, all
+  within its stack's bounds (a hit test stops at the stack's edge). The cost is that "Safe" and "Failure" are an icon and a
+  colour on this card, not a word. At a large text size the buttons drop under the rest. A session that may not
+  control prints the reason in their place.
+- **Temperatures**: four tiles (two nozzles, bed and chamber, or nozzle, bed, chamber
+  and the Panda Breath) are one row where the digits and the pictogram fit; the tile
+  has no setpoint (they leave no room beside the name; a tap opens the sheet that has
+  it, and the heat state is the pictogram's colour), keeps the Panda's offline cloud
+  and an unknown sensor's name. Three tiles (nozzle, bed and chamber, or nozzle, bed
+  and the Panda Breath) are the standard grid's row of three with their setpoints, as
+  on the standard card, and so is any other set.
 - **Tools**: one row of 48 dp icon buttons, each opening what its tile or sheet opens in
-  the standard card: light (a switch, state in the icon), fans (a sheet with the fan
-  cells), move while idle or speed while printing, files, camera, and skip objects
-  while printing. At most six: 6 x 48 dp and the gaps are 328 of the 345 dp a 411 dp
-  phone leaves, and the row wraps rather than shrink a target. Fans and speed are one
-  tap deeper than the always-visible tiles were.
-- **Filament**: always shown, always as compact tiles (the per-printer switch to the
-  list is not offered, and the standard card's own switch and the app setting are
-  not consulted), in a tighter frame. The "Filament" heading is dropped where a unit
+  the standard card: light (a switch: state in the icon, and `toggled` to a reader), fans (a sheet with
+  the fan cells, read from the live status like the standard card's, and an offline
+  note if the printer goes away with it open), move while idle or speed
+  while printing, files, camera, and skip objects while printing. Five or six are
+  spread over the card's width; at most six, because 6 x 48 dp is 288 of the 294 dp a
+  360 dp phone leaves, and the row wraps rather than shrink a target. Fewer sit together
+  at the start. Fans and speed are one tap deeper than the always-visible tiles were.
+  A session that may not control keeps files, camera and fans, and an idle card says
+  why the rest are gone (the standard card's note), as the print strip does while
+  printing.
+- **Filament**: always shown, in a tighter frame, **in the app's AMS view, whatever it
+  is**: the list stays the detailed list. The 650 dp budget below is for short tiles;
+  tiles with the colour's name make the demo X1C card 654 dp printing and the list 750 dp
+  (X2D: 760 dp), so those two scroll. That is the user's choice to make, so the card does
+  not override it. There is no "Filament" heading: the unit
   header ("AMS-A", humidity, temperature) says what the block is. The tile
-  (`_CompactSlotTile(dense: true)`) has a swatch no taller than two lines of
+  (`_CompactSlotTile(short: true)`) has a swatch no taller than two lines of
   material and the pill (about 53 dp, where the standard swatch is nearly square),
   then the percent, the grams and the bar; **the colour's name is not drawn**, and is
   still the tile's spoken label. That takes the tile from 140 dp to 93 dp at four
   slots and from 114 dp to 93 dp at six.
 - **Footer**: Wi-Fi and the door, and the smart plug as a 48 dp button with its power
-  draw. The plug is not in the tool row, so that row is the same on every printer.
+  draw (a button to a reader, with its tap; while it cannot be switched the icon and the
+  border are dimmed and the power draw stays readable; an error border while it cannot
+  be reached). The plug is not in the tool row, so that row is the same
+  on every printer. At a large text size the plug goes under the readings. A footer
+  with nothing in it takes no room, and neither does an empty tool row or a filament
+  block with no AMS and no spools.
 
 Deviation from the mock-up the maintainer approved: the mock had an Info icon as the
 sixth tool; the real row has skip objects while printing instead, and firmware and hours
@@ -256,7 +305,9 @@ The printer card's Details has a Move tile that opens the sheet. The sheet shows
 camera (`CameraPane`, 16:9) under the title, and **the title with Home and the
 picture stay put while the controls scroll under them**: a jog is never pressed
 without the head in view. The pad has Z beside it, one button over the other, where
-the room allows (`_buildPadAndZ`: 96 dp beside a 184 dp pad); on a narrow screen, or
+the room allows (`_buildPadAndZ`: 96 dp beside a 184 dp pad). The picture is never
+taller than 35 % of the screen: sideways on a phone a 16:9 picture as wide as the
+sheet is taller than the screen and left the controls no room; on a narrow screen, or
 at a large text size (above 130%), Z goes under the pad as it did before the camera.
 Pinch zooms the picture; the corner button opens the full-screen camera. Opening the
 sheet starts the stream and closing it ends it; the full-screen camera pauses the

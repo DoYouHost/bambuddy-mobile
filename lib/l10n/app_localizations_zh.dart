@@ -10488,18 +10488,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get maintenanceLogPrinter => '打印机';
 
   @override
-  String get compactAmsLayoutTitle => '紧凑 AMS 磁贴';
-
-  @override
-  String get compactAmsLayoutDesc => '耗材槽以小磁贴显示颜色、材质和槽位编号。任何打印机卡片都可以切换回详细列表。';
-
-  @override
-  String get amsViewCompact => '紧凑视图';
-
-  @override
-  String get amsViewDetailed => '详细视图';
-
-  @override
   String get externalSpoolShort => '外';
 
   @override
@@ -10632,7 +10620,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get printerCardLayoutStandard => '标准';
 
   @override
-  String get printerCardLayoutStandardDesc => '所有控件都有文字说明。耗材需向下滚动查看。';
+  String get printerCardLayoutStandardDesc => '控件带文字说明。耗材在“详情”里。';
 
   @override
   String get printerCardLayoutDense => '紧凑';
@@ -10642,4 +10630,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ctrlFans => '风扇';
+
+  @override
+  String get amsViewTitle => 'AMS 耗材视图';
+
+  @override
+  String get amsViewHint => '每张打印机卡片上耗材槽的显示方式。';
+
+  @override
+  String get amsViewList => '详细列表';
+
+  @override
+  String get amsViewListDesc => '每个槽位一行，含耗材名称。';
+
+  @override
+  String get amsViewTiles => '磁贴';
+
+  @override
+  String get amsViewTilesDesc => '颜色、材质、名称和余量。';
+
+  @override
+  String get amsViewShort => '短磁贴';
+
+  @override
+  String get amsViewShortDesc => '颜色、材质和余量，无名称。';
+
+  @override
+  String get amsQuickLook => '详细耗材列表';
 }

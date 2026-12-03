@@ -11142,19 +11142,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get maintenanceLogPrinter => 'Drukarka';
 
   @override
-  String get compactAmsLayoutTitle => 'Kompaktowe kafelki AMS';
-
-  @override
-  String get compactAmsLayoutDesc =>
-      'Sloty filamentu jako małe kafelki z kolorem, materiałem i numerem slotu. Każdą kartę drukarki można przełączyć na szczegółową listę.';
-
-  @override
-  String get amsViewCompact => 'Widok kompaktowy';
-
-  @override
-  String get amsViewDetailed => 'Widok szczegółowy';
-
-  @override
   String get externalSpoolShort => 'Z';
 
   @override
@@ -11335,15 +11322,43 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get printerCardLayoutStandardDesc =>
-      'Kontrolki z podpisami. Filament trzeba przewinąć.';
+      'Przyciski z podpisami. Filament w Szczegółach.';
 
   @override
-  String get printerCardLayoutDense => 'Gęsty';
+  String get printerCardLayoutDense => 'Zwarty';
 
   @override
   String get printerCardLayoutDenseDesc =>
-      'Stan w ikonie drukarki, narzędzia w jednym rzędzie, filament zawsze widoczny.';
+      'Stan w ikonie drukarki, przyciski w jednym rzędzie ikon, filament zawsze widoczny.';
 
   @override
   String get ctrlFans => 'Wentylatory';
+
+  @override
+  String get amsViewTitle => 'Widok filamentu AMS';
+
+  @override
+  String get amsViewHint =>
+      'Jak wyglądają sloty filamentu na każdej karcie drukarki.';
+
+  @override
+  String get amsViewList => 'Lista szczegółowa';
+
+  @override
+  String get amsViewListDesc => 'Jeden wiersz na slot, z nazwą filamentu.';
+
+  @override
+  String get amsViewTiles => 'Kafelki';
+
+  @override
+  String get amsViewTilesDesc => 'Kolor, materiał, nazwa i ilość.';
+
+  @override
+  String get amsViewShort => 'Krótkie kafelki';
+
+  @override
+  String get amsViewShortDesc => 'Kolor, materiał i ilość, bez nazwy.';
+
+  @override
+  String get amsQuickLook => 'Szczegółowa lista filamentu';
 }

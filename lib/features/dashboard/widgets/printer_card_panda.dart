@@ -45,10 +45,15 @@ class _PandaBreathTile extends ConsumerWidget {
     required this.printerId,
     required this.panda,
     this.dense = false,
+    this.compact = false,
   });
 
   final int printerId;
   final PandaBreathState panda;
+
+  /// The tile of a row of three on the standard card: the tighter padding of
+  /// the other tiles of the row, with the setpoint kept.
+  final bool compact;
 
   /// The tile of the dense card's single row: no setpoint, smaller digits.
   final bool dense;
@@ -65,7 +70,7 @@ class _PandaBreathTile extends ConsumerWidget {
       targetInk: reading.gaugeInk(t),
       actual: reading.actual,
       fraction: (reading.actual ?? 0) / pandaBreathMaxTargetC,
-      compact: dense,
+      compact: compact || dense,
       dense: dense,
       glyph: panda.usable ? null : Icons.cloud_off,
       glyphColor: t.textTertiary,

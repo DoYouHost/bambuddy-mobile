@@ -23,6 +23,12 @@ void main() {
       );
     });
 
+    test('a phone wider than the camera decodes the same zoomed or not', () {
+      // 2400 px of box: more than the camera sends, zoomed or not.
+      expect(cameraDecodeWidth(800, 3, zoomed: false), 1920);
+      expect(cameraDecodeWidth(800, 3, zoomed: true), 1920);
+    });
+
     test('a box not laid out yet decodes at zero, which MjpegView ignores', () {
       expect(cameraDecodeWidth(0, 3, zoomed: false), 0);
       expect(cameraDecodeWidth(0, 3, zoomed: true), 0);
@@ -65,8 +71,12 @@ void main() {
         centre + const Offset(20, 0),
         pointer: 2,
       );
-      await a.moveBy(Offset(-by, 0));
-      await b.moveBy(Offset(by, 0));
+      // In steps: one jump is read as the scale of its first sample only.
+      for (var i = 0; i < 10; i++) {
+        await a.moveBy(Offset(-by / 10, 0));
+        await b.moveBy(Offset(by / 10, 0));
+        await tester.pump();
+      }
       await a.up();
       await b.up();
       await tester.pumpAndSettle();
@@ -103,9 +113,9 @@ void main() {
     testWidgets('a huge pinch stops at the maximum', (tester) async {
       await pump(tester);
 
-      await pinchOut(tester, by: 140);
+      await pinchOut(tester, by: 400);
 
-      expect(scale(tester), lessThanOrEqualTo(Zoomable.defaultMaxScale + 1e-6));
+      expect(scale(tester), closeTo(Zoomable.defaultMaxScale, 1e-6));
     });
 
     testWidgets(
@@ -132,6 +142,196 @@ void main() {
         expect(seen.last, isFalse);
       },
     );
+
+    testWidgets('a double tap never zooms past the maximum it was given', (
+      tester,
+    ) async {
+      seen = [];
+      await pumpPhone(
+        tester,
+        SizedBox(
+          width: 300,
+          height: 200,
+          child: Zoomable(
+            maxScale: 2,
+            builder: (_, zoomed) {
+              seen.add(zoomed);
+              return const ColoredBox(color: Colors.red);
+            },
+          ),
+        ),
+      );
+
+      await doubleTap(tester, tester.getCenter(find.byType(Zoomable)));
+
+      expect(scale(tester), closeTo(2, 1e-6));
+    });
+
+    testWidgets('a zoomed picture goes back to normal when the room changes', (
+      tester,
+    ) async {
+      final size = ValueNotifier(const Size(300, 200));
+      addTearDown(size.dispose);
+      await pumpPhone(
+        tester,
+        ValueListenableBuilder<Size>(
+          valueListenable: size,
+          // Centred, or the root's tight constraints would ignore the size.
+          builder: (_, s, _) => Center(
+            child: SizedBox(
+              width: s.width,
+              height: s.height,
+              child: Zoomable(
+                builder: (_, _) => const ColoredBox(color: Colors.red),
+              ),
+            ),
+          ),
+        ),
+      );
+      await pinchOut(tester);
+      expect(scale(tester), greaterThan(1));
+
+      // The phone is turned: the offset was in pixels of the old room.
+      size.value = const Size(200, 300);
+      await tester.pumpAndSettle();
+
+      expect(scale(tester), 1);
+    });
+
+    testWidgets('what the picture shows besides the picture puts the zoom '
+        'back, so it is on screen', (tester) async {
+      final stalled = ValueNotifier(false);
+      addTearDown(stalled.dispose);
+      await pumpPhone(
+        tester,
+        SizedBox(
+          width: 300,
+          height: 200,
+          child: Zoomable(
+            builder: (_, _) => ValueListenableBuilder<bool>(
+              valueListenable: stalled,
+              builder: (_, isStalled, _) => isStalled
+                  ? const ResetsZoom(child: Text('stalled'))
+                  : const ColoredBox(color: Colors.red),
+            ),
+          ),
+        ),
+      );
+      await pinchOut(tester);
+      expect(scale(tester), greaterThan(1));
+
+      stalled.value = true;
+      await tester.pumpAndSettle();
+
+      expect(scale(tester), 1);
+    });
+
+    testWidgets(
+      'while that is on screen the picture cannot be zoomed away from '
+      'it',
+      (tester) async {
+        final stalled = ValueNotifier(true);
+        addTearDown(stalled.dispose);
+        await pumpPhone(
+          tester,
+          SizedBox(
+            width: 300,
+            height: 200,
+            child: Zoomable(
+              builder: (_, _) => ValueListenableBuilder<bool>(
+                valueListenable: stalled,
+                builder: (_, isStalled, _) => isStalled
+                    ? const ResetsZoom(child: Text('stalled'))
+                    : const ColoredBox(color: Colors.red),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await pinchOut(tester);
+        expect(
+          scale(tester),
+          1,
+          reason: 'a pinch does nothing under the badge',
+        );
+        await doubleTap(tester, tester.getCenter(find.byType(Zoomable)));
+        expect(scale(tester), 1, reason: 'nor does a double tap');
+
+        // Gone, and the picture zooms again.
+        stalled.value = false;
+        await tester.pumpAndSettle();
+        await pinchOut(tester);
+        expect(scale(tester), greaterThan(1));
+      },
+    );
+
+    testWidgets('a tap on a button over a stalled picture lands at once, not '
+        'after the double-tap window', (tester) async {
+      var taps = 0;
+      await pumpPhone(
+        tester,
+        SizedBox(
+          width: 300,
+          height: 200,
+          child: Zoomable(
+            builder: (_, _) => Center(
+              child: ResetsZoom(
+                child: FilledButton(
+                  onPressed: () => taps++,
+                  child: const Text('Retry'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+
+      expect(taps, 1);
+    });
+
+    testWidgets('a reset asked for after the picture is gone takes no error '
+        'with it', (tester) async {
+      final show = ValueNotifier(true);
+      addTearDown(show.dispose);
+      ZoomScope? scope;
+      await pumpPhone(
+        tester,
+        ValueListenableBuilder<bool>(
+          valueListenable: show,
+          builder: (_, shown, _) => shown
+              ? SizedBox(
+                  width: 300,
+                  height: 200,
+                  child: Zoomable(
+                    // Inside the scope, as a ResetsZoom is.
+                    builder: (_, _) => Builder(
+                      builder: (context) {
+                        scope = ZoomScope.maybeOf(context);
+                        return const SizedBox();
+                      },
+                    ),
+                  ),
+                )
+              : const SizedBox(),
+        ),
+      );
+      expect(scope, isNotNull);
+      // Zoomed in, so that the reset has something to change.
+      await pinchOut(tester);
+
+      // A ResetsZoom that was mounted with the picture asks after the frame; by
+      // then the picture can be gone and its controller disposed.
+      show.value = false;
+      await tester.pump();
+      scope!.reset();
+
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('a single tap changes nothing', (tester) async {
       await pump(tester);

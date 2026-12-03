@@ -11053,19 +11053,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get maintenanceLogPrinter => 'Drucker';
 
   @override
-  String get compactAmsLayoutTitle => 'Kompakte AMS-Kacheln';
-
-  @override
-  String get compactAmsLayoutDesc =>
-      'Filamentslots erscheinen als kleine Kacheln mit Farbe, Material und Slotnummer. Jede Druckerkarte lässt sich auf die Detailliste umstellen.';
-
-  @override
-  String get amsViewCompact => 'Kompakte Ansicht';
-
-  @override
-  String get amsViewDetailed => 'Detailansicht';
-
-  @override
   String get externalSpoolShort => 'E';
 
   @override
@@ -11227,22 +11214,50 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get printerCardLayoutPreview =>
-      'Druckerbildschirm mit einem Drucker und einem AMS';
+      'Ansicht „Drucker“ mit einem Drucker und einem AMS';
 
   @override
   String get printerCardLayoutStandard => 'Standard';
 
   @override
   String get printerCardLayoutStandardDesc =>
-      'Alle Bedienelemente beschriftet. Für das Filament scrollen.';
+      'Beschriftete Bedienelemente. Filament unter „Details“.';
 
   @override
   String get printerCardLayoutDense => 'Kompakt';
 
   @override
   String get printerCardLayoutDenseDesc =>
-      'Status im Druckersymbol, Werkzeuge in einer Reihe, Filament immer sichtbar.';
+      'Status im Druckersymbol, Aktionen als Symbolreihe, Filament immer sichtbar.';
 
   @override
   String get ctrlFans => 'Lüfter';
+
+  @override
+  String get amsViewTitle => 'AMS-Filamentansicht';
+
+  @override
+  String get amsViewHint =>
+      'So werden die Filamentslots auf jeder Druckerkarte dargestellt.';
+
+  @override
+  String get amsViewList => 'Detailliste';
+
+  @override
+  String get amsViewListDesc => 'Eine Zeile pro Slot mit dem Filamentnamen.';
+
+  @override
+  String get amsViewTiles => 'Kacheln';
+
+  @override
+  String get amsViewTilesDesc => 'Farbe, Material, Name und Menge.';
+
+  @override
+  String get amsViewShort => 'Kurze Kacheln';
+
+  @override
+  String get amsViewShortDesc => 'Farbe, Material und Menge, ohne Namen.';
+
+  @override
+  String get amsQuickLook => 'Detaillierte Filamentliste';
 }

@@ -68,7 +68,11 @@ class _CameraViewState extends ConsumerState<CameraView> {
                   child: Zoomable(
                     builder: (_, _) => DemoCameraFeed(
                       printerId: widget.printerId,
-                      empty: _DemoUnavailable(text: l10n.cameraDemoUnavailable),
+                      empty: ResetsZoom(
+                        child: _DemoUnavailable(
+                          text: l10n.cameraDemoUnavailable,
+                        ),
+                      ),
                     ),
                   ),
                 )
@@ -105,8 +109,9 @@ class _CameraViewState extends ConsumerState<CameraView> {
                 : null,
             // Centred here: inside the zoom the child is given the whole box,
             // where a bare `Column` would stick to its top.
-            loading: (_) =>
-                Center(child: _Loading(text: l10n.cameraConnecting)),
+            loading: (_) => Center(
+              child: ResetsZoom(child: _Loading(text: l10n.cameraConnecting)),
+            ),
             retrying: (_) => const CameraRetryingBadge(),
             error: (context, error) {
               // 401 = token expired -> once force re-mint and restart stream.
@@ -117,10 +122,16 @@ class _CameraViewState extends ConsumerState<CameraView> {
                   ref.read(cameraTokenServiceProvider).invalidate();
                   ref.invalidate(cameraTokenProvider);
                 });
-                return Center(child: _Loading(text: l10n.cameraConnecting));
+                return Center(
+                  child: ResetsZoom(
+                    child: _Loading(text: l10n.cameraConnecting),
+                  ),
+                );
               }
               return Center(
-                child: _Message(text: l10n.cameraError, onRetry: _retry),
+                child: ResetsZoom(
+                  child: _Message(text: l10n.cameraError, onRetry: _retry),
+                ),
               );
             },
           ),
@@ -188,21 +199,23 @@ class CameraRetryingBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: AppLocalizations.of(context).cameraConnecting,
-      liveRegion: true,
-      child: Container(
-        margin: const EdgeInsets.all(DashSpace.md),
-        padding: const EdgeInsets.all(DashSpace.sm),
-        decoration: const BoxDecoration(
-          color: Colors.black54,
-          shape: BoxShape.circle,
-        ),
-        child: const SizedBox.square(
-          dimension: DashSize.d16,
-          child: CircularProgressIndicator(
-            strokeWidth: DashStroke.regular,
-            color: Colors.white,
+    return ResetsZoom(
+      child: Semantics(
+        label: AppLocalizations.of(context).cameraConnecting,
+        liveRegion: true,
+        child: Container(
+          margin: const EdgeInsets.all(DashSpace.md),
+          padding: const EdgeInsets.all(DashSpace.sm),
+          decoration: const BoxDecoration(
+            color: Colors.black54,
+            shape: BoxShape.circle,
+          ),
+          child: const SizedBox.square(
+            dimension: DashSize.d16,
+            child: CircularProgressIndicator(
+              strokeWidth: DashStroke.regular,
+              color: Colors.white,
+            ),
           ),
         ),
       ),

@@ -625,11 +625,23 @@ class _DetailsPanel extends ConsumerStatefulWidget {
     required this.status,
     this.serial,
     this.nozzleCount,
+    this.printerName,
     this.dense = false,
+    this.quickLook = false,
   });
 
-  /// The dense card's filament block: always the compact tiles, no switch to
-  /// the list, a tighter frame, and no connectivity row (the card's footer has
+  /// The printer's name, for the quick look's title.
+  final String? printerName;
+
+  /// The filament quick look's content: the AMS units and the external spools
+  /// as the detailed list, whatever the app's view is, and nothing else (no
+  /// frame, no heading, no nozzle rack, no connectivity row). Opened from the
+  /// tiles' button, so it never has the button itself.
+  final bool quickLook;
+
+  /// The dense card's filament block: always open, in the app's AMS view like
+  /// any card (a list stays a list, however tall that makes the card), no
+  /// heading, a tighter frame, and no connectivity row (the card's footer has
   /// it).
   final bool dense;
 
@@ -670,15 +682,14 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
     int trayIdOf(int i) =>
         externalSlotIndex(spools[i].id ?? externalTrayIdBase);
 
-    // A rack printer names its inputs by hotend, which a tile has no room for,
-    // and a printer with no AMS has nothing to switch.
+    // A printer with no AMS has no tiles to draw. A rack printer has them like
+    // any other: its inputs wear the number of their hotend in the pill, as the
+    // rows' badge does.
     final anyTrays = ams.any((u) => (u.trays ?? const []).isNotEmpty);
-    final switchable =
-        ams.isNotEmpty && !rack && (anyTrays || spools.isNotEmpty);
-    final compact =
-        switchable &&
-        (widget.dense ||
-            ref.watch(printerCompactAmsProvider).isCompact(printerId));
+    final switchable = ams.isNotEmpty && (anyTrays || spools.isNotEmpty);
+    final view = ref.watch(amsViewProvider);
+    final compact = !widget.quickLook && switchable && view != AmsView.list;
+    final short = view == AmsView.short;
     TrayFill externalFill(int i) => assigned.fillOf(
       spools[i],
       amsId: externalHolderUnit,
@@ -711,13 +722,15 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
                 fill: externalFill(i),
                 spool: externalSpool(i),
                 preset: presets[(externalHolderUnit, trayIdOf(i))],
-                badge: switch (dual
-                    ? status.extruderForExternal(spools[i].id)
-                    : null) {
-                  1 => AppLocalizations.of(context).extruderLeftShort,
-                  0 => AppLocalizations.of(context).extruderRightShort,
-                  _ => AppLocalizations.of(context).externalSpoolShort,
-                },
+                badge: rack
+                    ? '${externalHotend(spools[i].id ?? 255) + 1}'
+                    : switch (dual
+                          ? status.extruderForExternal(spools[i].id)
+                          : null) {
+                        1 => AppLocalizations.of(context).extruderLeftShort,
+                        0 => AppLocalizations.of(context).extruderRightShort,
+                        _ => AppLocalizations.of(context).externalSpoolShort,
+                      },
                 slot: externalRef(i),
               ),
           ]
@@ -744,7 +757,8 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
       rackSize: status.trayLayout.rackSlots,
     );
     final blocks = <Widget>[
-      if (rackCard != null) _NozzleRackSection(positions: rackCard),
+      if (rackCard != null && !widget.quickLook)
+        _NozzleRackSection(positions: rackCard),
       for (var i = 0; i < ams.length; i++)
         _AmsSection(
           unit: ams[i],
@@ -765,7 +779,18 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           printing: status.isPrinting && !status.isPaused,
           connected: status.connected != false,
           compact: compact,
-          dense: widget.dense,
+          short: short,
+          rack: rack,
+          // One button per printer, in the first unit's header.
+          onQuickLook: compact && i == 0
+              ? () => showFilamentQuickLook(
+                  context,
+                  status: status,
+                  printerName: widget.printerName,
+                  serial: serial,
+                  nozzleCount: nozzleCount,
+                )
+              : null,
           filamentNames: filamentNames,
           external: i == ams.length - 1 && lastUnitHasTrays
               ? external
@@ -781,7 +806,12 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           ),
         ),
       if (compact && external.isNotEmpty && !lastUnitHasTrays)
-        _CompactTiles(ams: const [], external: external, dense: widget.dense),
+        _CompactTiles(
+          ams: const [],
+          external: external,
+          short: short,
+          rack: rack,
+        ),
       if (rack && spools.isEmpty && reported.isNotEmpty)
         _ExternalInputsEmpty(count: reported.length),
       if (spools.isNotEmpty && !compact)
@@ -799,6 +829,47 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           slotRef: externalRef,
         ),
     ];
+
+    // The "Filament" heading goes over the first unit, not over the block: on a
+    // rack printer the nozzle rack comes first and has a heading of its own. Not
+    // on the dense card, whose unit header ("AMS-A", humidity, temperature) says
+    // what the block is, and only where there is something to draw: spools alone
+    // have no heading, nor does an AMS with no tray and no spool (as before the
+    // heading lost its switch).
+    final firstUnit = blocks.indexWhere((b) => b is _AmsSection);
+    if (switchable && !widget.dense && !widget.quickLook && firstUnit >= 0) {
+      blocks[firstUnit] = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(AppLocalizations.of(context).amsSlotFilament),
+          const SizedBox(height: DashSpace.xs),
+          blocks[firstUnit],
+        ],
+      );
+    }
+
+    // The quick look is the units and the spools and nothing around them: the
+    // popup is its frame and its title.
+    if (widget.quickLook) {
+      if (blocks.isEmpty) {
+        return Text(
+          AppLocalizations.of(context).sliceLoadedNothing,
+          style: t.bodyPlain.copyWith(color: t.textSecondary),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < blocks.length; i++) ...[
+            if (i > 0) const SizedBox(height: DashSpace.lg),
+            blocks[i],
+          ],
+        ],
+      );
+    }
+
+    // The dense card gives an empty block no room, not even its gap.
+    if (widget.dense && blocks.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: EdgeInsets.only(top: widget.dense ? DashSpace.md : DashSpace.xs),
@@ -819,12 +890,6 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // No gap under the title: its row and the unit header below it
-                  // are each a 48 dp tap target, already 29 dp between the texts.
-                  // The dense card's unit header says what the block is; the
-                  // heading is kept only where there is no unit (spools alone).
-                  if (switchable && !(widget.dense && ams.isNotEmpty))
-                    _FilamentTitle(printerId: printerId, dense: widget.dense),
                   for (var i = 0; i < blocks.length; i++) ...[
                     if (i > 0) const SizedBox(height: DashSpace.lg),
                     blocks[i],
@@ -1031,13 +1096,25 @@ class _AmsSection extends ConsumerWidget {
     required this.connected,
     required this.slotRef,
     this.compact = false,
-    this.dense = false,
+    this.short = false,
+    this.rack = false,
+    this.onQuickLook,
     this.external = const [],
     this.filamentNames = const {},
   });
 
-  /// The dense card: tiles without the colour name, see [_CompactTiles].
-  final bool dense;
+  /// [AmsView.short]: tiles without the colour name, see [_CompactTiles].
+  final bool short;
+
+  /// A rack printer: its inputs are named by hotend, see [_CompactTiles].
+  final bool rack;
+
+  /// Opens the printer's filament quick look: set on the first unit's header,
+  /// at the end of its readings, while the slots are tiles, null elsewhere. On a
+  /// unit with a drying control the name, the readings, that control and this
+  /// 48 dp button are wider than a phone's row, which drops the readings to a
+  /// line of their own: 27 dp more on that card.
+  final VoidCallback? onQuickLook;
 
   final AmsUnit unit;
   final int unitIndex;
@@ -1178,7 +1255,9 @@ class _AmsSection extends ConsumerWidget {
                   ],
                 ],
               ),
-              if (metaParts.isNotEmpty || (supportsDrying && unit.canDry))
+              if (metaParts.isNotEmpty ||
+                  (supportsDrying && unit.canDry) ||
+                  onQuickLook != null)
                 Wrap(
                   spacing: DashSpace.md,
                   runSpacing: DashSpace.xs,
@@ -1197,6 +1276,8 @@ class _AmsSection extends ConsumerWidget {
                         ),
                         unit: unit,
                       ),
+                    if (onQuickLook != null)
+                      _QuickLookButton(onPressed: onQuickLook!),
                   ],
                 ),
             ],
@@ -1227,7 +1308,8 @@ class _AmsSection extends ConsumerWidget {
           _CompactTiles(
             ams: [for (final i in order) spec(i)],
             external: external,
-            dense: dense,
+            short: short,
+            rack: rack,
           )
         else
           for (final i in order) spec(i).row(last: i == order.last),

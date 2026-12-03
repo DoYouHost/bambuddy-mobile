@@ -95,9 +95,16 @@ Color _wifiColor(DashTokens t, ColorScheme scheme, int dbm) {
 /// When an update is available — accent-colored with target version
 /// (`current → latest`); otherwise neutral mono. Auto-hides without data.
 class _FirmwareLine extends ConsumerWidget {
-  const _FirmwareLine({required this.printerId});
+  const _FirmwareLine({required this.printerId, this.inline = false});
 
   final int printerId;
+
+  /// Beside the hours on one line (the dense card): no gap above, which the
+  /// standard card's stacked lines keep, or the two texts sit at two heights.
+  /// An update is the icon beside the current version there, not the new
+  /// version as text: the line is short, and the tooltip and the spoken label
+  /// carry the version and the notes.
+  final bool inline;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,7 +116,7 @@ class _FirmwareLine extends ConsumerWidget {
     final update =
         info.updateAvailable && (info.latestVersion?.isNotEmpty ?? false);
     final color = update ? t.accentGreenInk : t.textTertiary;
-    final text = update
+    final text = update && !inline
         ? '${info.currentVersion} → ${info.latestVersion}'
         : info.currentVersion!;
     final tooltip = update
@@ -118,31 +125,41 @@ class _FirmwareLine extends ConsumerWidget {
     final notes = info.releaseNotes?.trim();
 
     return Padding(
-      padding: const EdgeInsets.only(top: DashSpace.sm),
+      padding: EdgeInsets.only(top: inline ? 0 : DashSpace.sm),
       child: Tooltip(
         message: update && notes != null && notes.isNotEmpty
             ? '$tooltip\n\n$notes'
             : tooltip,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (update) ...[
-              Icon(Icons.system_update, size: DashIcon.xs, color: color),
-              const SizedBox(width: DashSpace.xs),
-            ],
-            Flexible(
-              child: Text(
-                text,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: DashTokens.fontMono,
-                  fontSize: DashFontSize.label,
-                  fontWeight: update ? DashWeight.bold : DashWeight.semibold,
-                  color: color,
+        child: MergeSemantics(
+          child: Semantics(
+            // What the icon alone would leave a reader without.
+            label: inline && update ? tooltip : null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (update) ...[
+                  Icon(Icons.system_update, size: DashIcon.xs, color: color),
+                  const SizedBox(width: DashSpace.xs),
+                ],
+                Flexible(
+                  child: Text(
+                    text,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: DashTokens.fontMono,
+                      fontSize: DashFontSize.label,
+                      // Beside the hours, the version reads like them and the
+                      // icon alone is the colour.
+                      fontWeight: update && !inline
+                          ? DashWeight.bold
+                          : DashWeight.semibold,
+                      color: inline ? t.textTertiary : color,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -152,9 +169,13 @@ class _FirmwareLine extends ConsumerWidget {
 /// Total print time (hours) under printer name — historical, shown even offline.
 /// Rendered inline after firmware with a mono middle dot. Auto-hides without data.
 class _TotalPrintTimeLine extends ConsumerWidget {
-  const _TotalPrintTimeLine({required this.printerId});
+  const _TotalPrintTimeLine({required this.printerId, this.inline = false});
 
   final int printerId;
+
+  /// Beside the firmware on one line (the dense card): no gap above, and the
+  /// firmware's size, so the two read as one line.
+  final bool inline;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -164,11 +185,18 @@ class _TotalPrintTimeLine extends ConsumerWidget {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: DashSpace.xs),
+      padding: EdgeInsets.only(top: inline ? 0 : DashSpace.xs),
       child: Text(
         l10n.maintenanceTotalHours(hours.round()),
         overflow: TextOverflow.ellipsis,
-        style: t.monoLabel,
+        style: inline
+            ? TextStyle(
+                fontFamily: DashTokens.fontMono,
+                fontSize: DashFontSize.label,
+                fontWeight: DashWeight.semibold,
+                color: t.textTertiary,
+              )
+            : t.monoLabel,
       ),
     );
   }
@@ -186,22 +214,25 @@ Color? parseTrayColor(String? hex) {
 /// Active print panel: cover, name, progress bar with %, ETA, and layer count.
 /// Restyled to a dark sub-card in the modernized card.
 /// What the print panel lists under the bar — time, layer, the next pause and
-/// the AI verdict — shared by the standard panel and the dense card's strip.
+/// the AI verdict — shared by the standard panel and the dense card's strip, which
+/// shows the verdict as a badge on the cover instead ([withAi] false).
 List<PrintMetaItem> _printMeta(
   BuildContext context,
   WidgetRef ref,
   AppLocalizations l10n,
   PrinterStatus status,
-  int printerId,
-) => <PrintMetaItem>[
+  int printerId, {
+  bool withAi = true,
+}) => <PrintMetaItem>[
   ...timeMetaItems(context, l10n, status),
   ?layerMetaItem(status),
   ?pauseMetaItem(context, l10n, status),
-  ?aiDetectionMetaItem(
-    context,
-    l10n,
-    ref.watch(aiDetectionForProvider(printerId)),
-  ),
+  if (withAi)
+    ?aiDetectionMetaItem(
+      context,
+      l10n,
+      ref.watch(aiDetectionForProvider(printerId)),
+    ),
 ];
 
 class _PrintPanel extends ConsumerWidget {
@@ -465,9 +496,10 @@ class _TempGrid extends StatelessWidget {
 
   final List<TempReading> readings;
 
-  /// The dense card: four readings (two nozzles, bed, chamber) share one row
-  /// where their digits and names fit it, whatever [tempGridColumns] says for
-  /// the standard tile.
+  /// The dense card: four tiles (two nozzles, bed, chamber, or with a Panda
+  /// Breath) share one row where their digits and names fit it, whatever
+  /// [tempGridColumns] says for the standard tile. Three keep the standard
+  /// grid's row, with their setpoints.
   final bool dense;
 
   /// What each nozzle reports about itself (`nozzle_rack`): a hotend's tile
@@ -507,15 +539,20 @@ class _TempGrid extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
     // A row of three is for the common card only: one nozzle, the bed and the
-    // chamber. Two heads, a sensor of another kind or the Panda Breath make it a
-    // grid of four or more, which has no row.
+    // chamber, or, on a printer with no chamber sensor, the nozzle, the bed and
+    // the Panda Breath. Two heads or a sensor of another kind make it a grid of
+    // four or more, which has no row.
     final row =
         !dual &&
-        panda == null &&
-        readings.length == 3 &&
-        readings[0].kind == TempKind.nozzle &&
-        readings[1].kind == TempKind.bed &&
-        readings[2].kind == TempKind.chamber;
+        ((panda == null &&
+                readings.length == 3 &&
+                readings[0].kind == TempKind.nozzle &&
+                readings[1].kind == TempKind.bed &&
+                readings[2].kind == TempKind.chamber) ||
+            (panda != null &&
+                readings.length == 2 &&
+                readings[0].kind == TempKind.nozzle &&
+                readings[1].kind == TempKind.bed));
     // What each tile spends on its first line before the setpoint: the
     // pictogram with its mark, or the label as text.
     double leadOf(TempReading r) {
@@ -555,11 +592,12 @@ class _TempGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const spacing = DashSpace.sm;
-        // The Panda Breath is a tile like the others, so a P1S with one (nozzle,
-        // bed, Panda) is a row of three as an X1C is, and a two-nozzle printer
-        // with a bed and a chamber is a row of four.
+        // The Panda Breath is a tile like the others: nozzle, bed and Panda (a P1S
+        // has no chamber sensor) are a row of three, as nozzle, bed and chamber
+        // are, with their setpoints; a two-nozzle printer with a bed and a
+        // chamber is four tiles, which only the dense card draws as a row.
         final tileCount = readings.length + (panda == null ? 0 : 1);
-        if (dense && (tileCount == 3 || tileCount == 4)) {
+        if (dense && tileCount == 4) {
           final inner =
               (constraints.maxWidth - (tileCount - 1) * spacing) / tileCount -
               tileChromeCompact;
@@ -625,6 +663,16 @@ class _TempGrid extends StatelessWidget {
               for (var i = 0; i < readings.length; i++) ...[
                 if (i > 0) const SizedBox(width: spacing),
                 Expanded(child: gauge(readings[i], compact: true)),
+              ],
+              if (panda case final panda?) ...[
+                const SizedBox(width: spacing),
+                Expanded(
+                  child: _PandaBreathTile(
+                    printerId: printerId,
+                    panda: panda,
+                    compact: true,
+                  ),
+                ),
               ],
             ],
           );
