@@ -406,11 +406,12 @@ class _Pane extends ConsumerWidget {
     final rack = status.trayLayout.rack;
     final chosen = slot;
     // A slot this server cannot address by a global tray number (an AMS-HT
-    // before 1.3.0) cannot be loaded by one, and the web offers no load on a
-    // rack printer's inputs.
+    // before 1.3.0, an AMS 3P before #3737) cannot be loaded by one, and the
+    // web offers no load on a rack printer's inputs.
     final addressable =
         chosen != null &&
         !(unit == null && rack) &&
+        (unit?.takesSlotCommands ?? true) &&
         amsLoadTrayId(
               amsId: amsId,
               trayId: unit == null

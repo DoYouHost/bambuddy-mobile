@@ -3682,13 +3682,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String maintenanceDueIn(int hours) {
-    return '$hours 小时后到期';
+  String maintenanceDueIn(String duration) {
+    return '$duration后到期';
   }
 
   @override
-  String maintenanceOverdueBy(int hours) {
-    return '已逾期 $hours 小时';
+  String maintenanceOverdueBy(String duration) {
+    return '已逾期 $duration';
   }
 
   @override
@@ -4789,9 +4789,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mfErrFailed => 'Manyfold 返回了错误。';
-
-  @override
-  String get mwIntro => '粘贴 MakerWorld 模型链接，即可直接从 Bambuddy 导入并打印。';
 
   @override
   String get mwUrlHint =>
@@ -9445,7 +9442,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get announcementsReadMore => '阅读全文';
 
   @override
-  String get announcementsSource => '来自 Bambuddy 维护团队，从 GitHub 获取。';
+  String get announcementsSource => 'Bambuddy 的条目来自其维护团队，从 GitHub 获取。';
 
   @override
   String get announcementLevelInfo => '信息';
@@ -10311,4 +10308,353 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get edgeTokenBanner => 'Cloudflare 拒绝了服务令牌';
+
+  @override
+  String get amsUnloadAll => '全部卸载';
+
+  @override
+  String get amsUnloadAllTitle => '卸载所有槽位？';
+
+  @override
+  String amsUnloadAllMessage(String unit) {
+    return '打印机会依次卸载 $unit 中所有已装载的槽位。打印机提示时，请手动将耗材从 $unit 中拉出，因此请留在打印机旁。';
+  }
+
+  @override
+  String amsUnloadAllStarted(String unit) {
+    return '正在卸载所有已装载的槽位。打印机提示时，请手动将耗材从 $unit 中拉出。';
+  }
+
+  @override
+  String get amsUnloadAllNoneLoaded => '没有槽位的耗材在热端中';
+
+  @override
+  String queueDuplicateAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已将 $count 份副本添加到队列末尾',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String queueDuplicateSkipped(int count, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已添加 $count 份副本',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped 项无法复制',
+    );
+    return '$_temp0；$_temp1';
+  }
+
+  @override
+  String get queueDuplicateNone => '这些都无法复制';
+
+  @override
+  String get queueDuplicate => '复制';
+
+  @override
+  String get maintenanceLog => '维护日志';
+
+  @override
+  String maintenanceLogTitle(String printer) {
+    return '日志 · $printer';
+  }
+
+  @override
+  String get maintenanceLogEmpty => '这台打印机尚无维护记录';
+
+  @override
+  String maintenanceLogLoadMore(int shown, int total) {
+    return '加载更多 · $shown/$total';
+  }
+
+  @override
+  String maintenanceLogHours(int hours) {
+    return '$hours 小时';
+  }
+
+  @override
+  String get maintenanceLogExportPrinter => '导出 CSV（此打印机）';
+
+  @override
+  String get maintenanceLogExportAll => '导出 CSV（所有打印机）';
+
+  @override
+  String get maintenanceLogCleanUpPrinter => '清理（此打印机）…';
+
+  @override
+  String get maintenanceLogCleanUpAll => '清理（所有打印机）…';
+
+  @override
+  String maintenanceLogSaved(String name) {
+    return '日志已保存：$name';
+  }
+
+  @override
+  String get maintenanceLogCleanUpTitle => '删除旧记录？';
+
+  @override
+  String maintenanceLogCleanUpMessage(String printer) {
+    return '将永久删除 $printer 中早于所选时间的记录。最近一天的记录始终保留，各任务的计数器不会改变。如需备份，请先导出日志。';
+  }
+
+  @override
+  String get maintenanceLogCleanUpMessageAll =>
+      '将永久删除你可见的所有打印机中早于所选时间的记录。最近一天的记录始终保留，各任务的计数器不会改变。如需备份，请先导出日志。';
+
+  @override
+  String maintenanceLogAge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days 天',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceLogCleanedUp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已删除 $count 条记录',
+      zero: '没有删除任何记录',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceLogDeleteEntryTitle => '删除这条日志记录？';
+
+  @override
+  String maintenanceLogDeleteEntryMessage(String task, String date) {
+    return '「$task」（$date）将从日志中永久删除。任务最近一次重置保持不变：删除记录不会撤销它。';
+  }
+
+  @override
+  String get maintenanceLogEntryDeleted => '记录已删除';
+
+  @override
+  String get maintenanceLogDelete => '删除';
+
+  @override
+  String get maintenanceLogYear => '1 年';
+
+  @override
+  String get spoolScanTitle => '扫描料盘';
+
+  @override
+  String get spoolScanModeCamera => '相机';
+
+  @override
+  String get spoolScanModeNfc => 'NFC';
+
+  @override
+  String get spoolScanNfcHint => '将料盘靠近手机背面';
+
+  @override
+  String get spoolScanNfcHelp => '标签在 NFC 天线处读取，通常靠近摄像头。';
+
+  @override
+  String get spoolScanNfcOff => 'NFC 已关闭';
+
+  @override
+  String get spoolScanNfcOffHelp => '请在系统设置中开启后再扫描标签。';
+
+  @override
+  String get spoolScanNfcOpenSettings => '打开设置';
+
+  @override
+  String get spoolScanTagUnknown => '没有料盘使用此标签';
+
+  @override
+  String spoolScanTagUnknownHelp(String tag) {
+    return '标签 $tag 未与耗材中的任何料盘关联。请先在 SpoolBuddy 中关联，然后重试。';
+  }
+
+  @override
+  String spoolScanOpening(String name) {
+    return '正在打开 $name';
+  }
+
+  @override
+  String get maintenanceLogPrinter => '打印机';
+
+  @override
+  String get externalSpoolShort => '外';
+
+  @override
+  String get announcementsSourceMobile => '移动应用';
+
+  @override
+  String get appUpdateTitle => '应用有新版本可用';
+
+  @override
+  String get appUpdateBody => '可从 Google Play 获取。';
+
+  @override
+  String get appUpdateDownloading => '正在下载…';
+
+  @override
+  String get appUpdateButton => '更新';
+
+  @override
+  String get appUpdateReady => '更新已下载';
+
+  @override
+  String get appUpdateRestart => '重启';
+
+  @override
+  String get mwBrowse => '浏览 MakerWorld';
+
+  @override
+  String get mwOrPaste => '或粘贴模型链接';
+
+  @override
+  String get mwImportToBambuddy => '导入到 Bambuddy';
+
+  @override
+  String get mwSelectedOnMakerworld => '在 MakerWorld 上选择';
+
+  @override
+  String get mwNotAModel => '请先打开模型页面';
+
+  @override
+  String get mappingAuto => '自动';
+
+  @override
+  String get mappingNeedsShort => '需要：';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return '料槽 $slot 中没有耗材。请将料盘放入料槽，设置其耗材后再次进料。';
+  }
+
+  @override
+  String get maintenanceIntervalPrints => '打印次数';
+
+  @override
+  String get maintenanceIntervalGrams => '耗材 (g)';
+
+  @override
+  String maintenanceEveryPrints(int count) {
+    return '每 $count 次打印';
+  }
+
+  @override
+  String maintenanceEveryWeight(String weight) {
+    return '每 $weight';
+  }
+
+  @override
+  String maintenanceDurationPrints(int count) {
+    return '$count 次打印';
+  }
+
+  @override
+  String maintenanceDurationDays(int count) {
+    return '$count 天';
+  }
+
+  @override
+  String maintenanceDurationWeeks(int count) {
+    return '$count 周';
+  }
+
+  @override
+  String maintenanceDurationMonths(int count) {
+    return '$count 个月';
+  }
+
+  @override
+  String get maintenanceDueToday => '今天到期';
+
+  @override
+  String get maintenanceOverdueNow => '已逾期';
+
+  @override
+  String maintenanceTimeLeft(String duration) {
+    return '剩余 $duration';
+  }
+
+  @override
+  String get maintenanceDisabled => '已禁用';
+
+  @override
+  String archivePurgeFavoritesKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '保留 $count 个收藏',
+      one: '保留 1 个收藏',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter => '已分配。打印机重新上线后将配置该槽位。';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool => '已分配。插入料盘后将配置槽位。';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle => '作业前读取新料盘';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc => '读取打印期间装入 AMS 的料盘。打印机最多等待 2 分钟。';
+
+  @override
+  String get printerCardLayoutTitle => '打印机卡片布局';
+
+  @override
+  String get printerCardLayoutPreview => '带有一台打印机和一个 AMS 的打印机屏幕';
+
+  @override
+  String get printerCardLayoutStandard => '标准';
+
+  @override
+  String get printerCardLayoutStandardDesc => '控件带文字说明。耗材在“详情”里。';
+
+  @override
+  String get printerCardLayoutDense => '紧凑';
+
+  @override
+  String get printerCardLayoutDenseDesc => '状态显示在打印机图标上，工具排成一行，耗材始终可见。';
+
+  @override
+  String get ctrlFans => '风扇';
+
+  @override
+  String get amsViewTitle => 'AMS 耗材视图';
+
+  @override
+  String get amsViewHint => '每张打印机卡片上耗材槽的显示方式。';
+
+  @override
+  String get amsViewList => '详细列表';
+
+  @override
+  String get amsViewListDesc => '每个槽位一行，含耗材名称。';
+
+  @override
+  String get amsViewTiles => '磁贴';
+
+  @override
+  String get amsViewTilesDesc => '颜色、材质、名称和余量。';
+
+  @override
+  String get amsViewShort => '短磁贴';
+
+  @override
+  String get amsViewShortDesc => '颜色、材质和余量，无名称。';
+
+  @override
+  String get amsQuickLook => '详细耗材列表';
 }

@@ -110,6 +110,7 @@ void main() {
     String? uuid = 'CD',
     int? state = 11,
     bool? exists = true,
+    bool? inHotend = false,
   }) => AmsTray(
     id: id,
     trayColor: color,
@@ -122,6 +123,7 @@ void main() {
     trayUuid: uuid,
     state: state,
     exists: exists,
+    inHotend: inHotend,
   );
 
   AmsUnit unit({
@@ -253,6 +255,7 @@ void main() {
       'state': () => tray(state: 9),
       'exists': () => tray(exists: false),
       'trayUuid': () => tray(uuid: 'GH'),
+      'inHotend': () => tray(inHotend: true),
     }),
     _Case('AmsUnit', unit, {
       'id': () => unit(id: 1),

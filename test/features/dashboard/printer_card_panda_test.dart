@@ -89,6 +89,8 @@ void main() {
             inertFirmwareOverride,
             inertTotalPrintHoursOverride,
             inertChamberMaxOverride,
+            ...inertCompactAmsOverrides,
+            inertFilamentNamesOverride,
             ...inertHistorySupportOverrides,
             ...inertDashboardPollOverrides,
           ],

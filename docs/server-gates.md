@@ -761,3 +761,73 @@ The three routes settle nothing: a 404 there is a printer gone, a 403 a missing
 the hub entry until the first printer listing comes back without the key. On 1.2.5 the
 three routes answer 405, not 404 (a `GET` route takes the path); the app never calls
 them there, so nothing reads that status.
+
+### ams3hUnloadAll — 1.3.3 (server #3531, commit e45aead)
+
+`POST /printers/{id}/ams/unload-all`: unloads every AMS 3H slot of an H3C whose filament
+is in its hotend, one after another, as the printer's own Unload All. The commit landed
+on the 1.3.3b1 dailies on 2026-11-21, so the row is 1.3.3 and the release that carries it
+is not out yet. Measured on the images (`h3c_contract_test.dart`): 1.3.2 answers 404 or
+405 to the path, the 1.3.3b1 daily serves it. A refusal and not a silent drop, but the app
+sends nothing until the row says yes, so nothing is observed and the row decides. Being early costs one 404 shown after a tap, on a 1.3.3b1 daily older
+than the commit; being late hides the button, as every app version before this one did.
+The route's own refusals are 400 (no AMS 3H on the printer, or the printer not connected)
+and 409 (no slot has its filament in the hotend). The button's visibility rule (`state == 27`
+on a tray of the unit) and its lock while the printer is out of reach keep both from being
+common, but a frame that went stale between the render and the tap still gets a 409, which
+the button words (`amsUnloadAllNoneLoaded`).
+
+The P3C's AMS 3P uses the same route and button (server #3737, commit 4c6996e7). Its tray
+state is 27 whether loaded or not, so the button, and Load and Unload on its slots, follow
+the tray's `in_hotend`, which arrived with the route's support for it. A server that sends
+none refuses the AMS 3P's tray ids (37-43) with a 400, and the app offers neither
+(`AmsUnit.takesSlotCommands`, `p3c_contract_test.dart`).
+
+### queueDuplicate — 1.3.3 (server #3440, commit 42cd1fc)
+
+`POST /queue/duplicate` with `{item_ids}` (1 to 500): another copy of each queued or
+printing job at the end of the queue, cloned on the server so it keeps what the queue
+response cannot carry (project, rack pick, a virtual printer job's slicer mapping). The
+answer is `{created_ids, skipped_count}`: a job the caller may not see or queue, one that
+is not `pending` or `printing`, and a printer-card upload whose file goes when the
+original dispatches, are skipped and counted, never refused, so a 200 is not "all done".
+The commit landed on the 1.3.3b1 dailies on 2026-11-22, so the row is 1.3.3 and the release
+that carries it is not out yet. Measured on the images (`queue_duplicate_contract_test.dart`):
+1.3.2 answers 404 or 405 to the path, the 1.3.3b1 daily serves it. A refusal and not a
+silent drop, but the app sends nothing until the row says yes, so nothing is observed and
+the row decides. Being early costs one 404 shown after a tap, on a 1.3.3b1
+daily older than the commit; being late hides the action, as every app version before this
+one did. The request is cut into pieces of 500 ids, the route's own limit.
+
+### maintenanceLog — 1.3.2 (server #3557, commit fab0025)
+
+A log of every maintenance reset, with who made it, when, the printer's running hours and
+the comment: `GET /maintenance/printers/{id}/log` (pages of 1..500, newest first, `{items,
+total}`), the CSV of one printer (`.../log/export`) and of every printer
+(`/maintenance/log/export`), the cleanup of entries older than N days (`DELETE
+.../log?older_than_days=`, 1..36500, for one printer or all) and the delete of one entry
+(`DELETE /maintenance/log/{id}`, which does not undo the reset). The commit landed on the
+1.3.2b1 dailies on 2026-11-17 and is in the 1.3.2 release: measured on the images
+(`maintenance_log_contract_test.dart`), 1.3.2 and the 1.3.3b1 daily both serve it. A server
+before it was not measured; the routes are new, so 404 or 405 is the expectation. The app
+asks for nothing until the row says yes, so nothing is observed and the row decides; being
+early costs one 404 on a 1.3.2b1 daily older than the commit.
+
+What an API key can do, per surface: reading the log and both exports is `can_read_status`
+(full); the cleanup and the delete need `maintenance:delete`, which maps to
+`can_manage_maintenance` only. A key without it reads and exports but is refused (403) on
+the other two. The CSV starts with a byte order mark (so Excel reads UTF-8) and its text
+columns are written as text, never as formulas; the cleanup keeps at least the last day, and
+an age outside 1..36500 is a 422, not clamped.
+
+### maintenanceCountedIntervals — 1.3.3 (server #3086, commit 7feb5fe4)
+
+`prints` and `grams` as `interval_type` on a maintenance type and as
+`custom_interval_type` on a printer's task, with `count_since_maintenance` and
+`count_until_due` on each task's status. An older server holds both fields to
+`^(hours|days)$`, so a write is a **422** and not a silent drop. Only the type form
+reads the gate: what a task is counted in comes from the task itself.
+`MaintenanceRepository.countedCapability` settles it off the overview, where a server
+from the commit on names the count fields on every task, null on the clock types. A fleet
+with no task leaves the version to decide. Being early costs one refused save on a
+1.3.3b1 daily older than the commit, until the overview has been read.

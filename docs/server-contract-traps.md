@@ -301,7 +301,8 @@ The catalog is `/library/tags` (CRUD), assignment is `bulk-assign`, and the filt
 
 The tab lives in **Model Sources**, beside Manyfold; the drawer entry is
 `drawer.makerworld` and the old `/makerworld` route redirects to `/model-sources`.
-Flow: paste a URL, resolve it, pick a plate, import to the library.
+Flow: browse MakerWorld (below) or paste a URL, resolve it, pick a plate, import to
+the library.
 
 - **"Signing in to MakerWorld" is signing in to the Bambu cloud.** The gate is
   `GET /makerworld/status` -> `{has_cloud_token, can_download}`. Without
@@ -318,6 +319,12 @@ Flow: paste a URL, resolve it, pick a plate, import to the library.
 - `POST /makerworld/resolve {url}` works **without** a token; only
   `POST /makerworld/import` needs one, and it is idempotent (`was_existing=true`,
   no second download).
+- **`#profileId-N` is not a `profileId`.** `resolve` echoes it as `profile_id`, and
+  it is an instance's `id` (`instances[].id`); the instance's own `profileId` is
+  another number, and that one is what `import` takes. The tab puts the instance the
+  address names first and folds the others; the web only builds a link with it
+  (`MakerworldPage.tsx`), a deviation the maintainer chose. It never imports by
+  itself: makerworld.com adds the fragment on opening a model, before anyone picks.
 - `design` and `instances` are MakerWorld's own opaque maps: parse them defensively.
   The keys are camelCase (`profileId`, `cover`).
 - `GET /makerworld/thumbnail?url=<enc>` is **public on purpose** (an `<img>` cannot
@@ -341,6 +348,36 @@ Flow: paste a URL, resolve it, pick a plate, import to the library.
 - The contract test runs against a real Manyfold in the `daily` CI job
   (`tool/ci/manyfold_setup.rb`, the `BAMBUDDY_CONTRACT_MANYFOLD_*` variables).
 
+## Filament names (`POST /cloud/filament-info`)
+
+The web names a slot row with `cloudInfo.name` before it falls back to
+`tray_sub_brands` (`PrintersPage.tsx`), and the detailed row does the same
+(`slotNaming(filamentName:)`, `filamentNamesProvider`).
+
+- **The body is a bare JSON array of filament ids** (`tray_info_idx`). Dio infers JSON
+  for a map but **not for a list**: without an explicit content type the list goes out as
+  text and the server answers `422 "Input should be a valid list"`. A mocked adapter never
+  sees it; the repository test matches the `content-type` header, and the contract test
+  (`filament_info_contract_test.dart`) is what found it.
+- **The answer is an object with an entry for every id asked**, `{name, k}`, and an empty
+  `name` where nothing resolved. The repository keeps only the non-empty ones.
+- **Lookup order on the server** is its cache (five minutes, per account), the caller's
+  Bambu Cloud presets, the imported profiles, then the built-in table
+  (`cloud.py::get_filament_info`). Without a cloud login the answer is still 200, from the
+  last two. A name from an imported profile is the preset's own name and can carry an
+  `@printer` suffix, which the row cuts like a slot preset's (`presetDisplayName`; see the deviations below).
+- **An API key needs `can_access_cloud` and the route's own scope, `can_read_status`.** The
+  router-level cloud gate runs first (`cloud.py::_cloud_api_key_gate`: a key from before
+  per-user ownership is a 401, one without the cloud scope a 403), then the route's own
+  permission (`FILAMENTS_READ`, which a key holds as `can_read_status`). So the cloud scope
+  alone is a 403 naming `can_read_status`, and a read-status key without it is a 403 from
+  the gate. The call only decorates a row, so every API failure, the 401 included, reads as
+  no names and ends no session.
+- **Measured on** the `1.2.5`, `latest` (1.3.2) and `daily` (1.3.3b1) images: same shape,
+  same fences, so there is no version gate. A server without the route answers 404 or 405
+  ([above](#an-unknown-route-answers-404-or-405)) and the rows keep the older chain.
+- The `k` (pressure advance) the answer also carries is not read.
+
 ## Deliberate deviations from the web
 
 The web is the default ([AGENTS.md](../AGENTS.md)); these are the places the app follows
@@ -361,6 +398,21 @@ maintainer. Add to the list instead of deviating silently.
   center, an empty budget amount means no budget, the ledger pages with "load more"
   instead of page buttons, and the personal center's edit sends only the budget. See
   [billing.md](billing.md).
+- **The compact AMS tile names a slot from its material on, brand dropped**
+  (`slotNaming(subBrandFirst: true)`: `tray_sub_brands`, then the preset, the spool, the
+  type, then `fromMaterial` cuts everything before the slot's `tray_type`). The server
+  writes a configured slot's sub-brand as "brand material subtype" (`inventory.py`), so
+  the brand is already in it; the row, like the web, keeps it. A slot holding a Bambu spool
+  reads "PLA Matte" in the tile and "Bambu PLA Matte" in the row; a name that does not hold
+  the material as a whole word, or reads "Support for PLA", stays whole. A modifier in front
+  of the material ("eSun Silk PLA") is cut with the brand: it cannot be told from a
+  two-word brand without a list. The sub-brand also hides a preset or spool the slot was given,
+  and the tile has no third line to say so. The tile never asks the server for a name.
+  `printer_card_compact.dart`.
+- **A server filament name loses its ` @printer` tail** ("Bambu PETG HF @BBL X1C" reads
+  "Bambu PETG HF"): the row sits under its printer already and the tail only eats the
+  line. The web shows it whole. Cut in `AmsSlotConfigRepository.filamentNames` by `presetDisplayName`,
+  from the last `@`.
 - **"Dismiss all" reads the status back** and says "the printer still reports N errors"
   when the fault returned; the web shows its "cleared" toast on the 200 alone.
   Phone and watch. [The section above](#clearing-hms-errors-does-not-clear-a-standing-fault).

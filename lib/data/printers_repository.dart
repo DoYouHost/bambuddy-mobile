@@ -110,13 +110,19 @@ class PrintersRepository {
   /// for every binding (`slot_materials`). Empty on any failure short of a
   /// lost session, a 403 included — it only orders and names slots, as the
   /// web's query.
-  Future<SlotInventory> fetchInventoryRemain(int printerId) async {
-    final body = await guardOrNullAllowingForbidden(() async {
-      final res = await _dio.get<Map<String, dynamic>>(
-        Endpoints.printerInventoryRemain(printerId),
-      );
-      return res.data;
-    });
+  Future<SlotInventory> fetchInventoryRemain(int printerId) async =>
+      slotInventoryFrom(await fetchInventoryRemainBody(printerId));
+
+  /// The body [fetchInventoryRemain] parses, null where it has nothing to say.
+  Future<Map<String, dynamic>?> fetchInventoryRemainBody(int printerId) =>
+      guardOrNullAllowingForbidden(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          Endpoints.printerInventoryRemain(printerId),
+        );
+        return res.data;
+      });
+
+  static SlotInventory slotInventoryFrom(Map<String, dynamic>? body) {
     final grams = <int, double>{};
     if (body?['inventory_remain_g'] case final Map<String, dynamic> raw) {
       for (final MapEntry(:key, :value) in raw.entries) {

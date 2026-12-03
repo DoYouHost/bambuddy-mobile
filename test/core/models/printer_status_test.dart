@@ -625,6 +625,25 @@ void main() {
       expect(merged.chamberLight, isNull);
     });
 
+    test('a WebSocket frame, which carries no heater flag, keeps the one the '
+        'status route sent', () {
+      final polled = PrinterStatus.fromJson(const {
+        'id': 1,
+        'connected': true,
+        'supports_chamber_heater': true,
+      });
+      expect(polled.supportsChamberHeater, isTrue);
+      final frame = PrinterStatus.fromJson(const {'id': 1, 'connected': true});
+      expect(frame.supportsChamberHeater, isNull);
+
+      expect(frame.mergedWith(polled).supportsChamberHeater, isTrue);
+      const offline = PrinterStatus(id: 1, connected: false);
+      expect(offline.mergedWith(polled).supportsChamberHeater, isTrue);
+      // A later answer that says no wins over the remembered yes.
+      const no = PrinterStatus(id: 1, supportsChamberHeater: false);
+      expect(no.mergedWith(polled).supportsChamberHeater, isFalse);
+    });
+
     test('offline preserves identity, hardware, AMS storage and hms_errors', () {
       const prev = PrinterStatus(
         id: 1,
@@ -761,20 +780,38 @@ void main() {
       expect(s.exhaustFanPresent, isNull);
     });
 
-    test('exhaust label only for P2S/X2D, also by internal code', () {
-      for (final model in ['P2S', 'p2s', 'X2D', 'N7', 'N6', 'X2 D']) {
+    test('exhaust label on the P2S, X2D, H2, H3C and P3C, also by internal '
+        'code', () {
+      for (final model in [
+        'P2S', 'p2s', 'X2D', 'N7', 'N6', 'X2 D', //
+        'H2D', 'H2D Pro', 'H2C', 'H2S', 'O1C2', 'O2D', // #3521
+        'H3C', 'N10', 'P3C', 'N11',
+      ]) {
         expect(
           PrinterStatus(id: 1, model: model).usesExhaustFanLabel,
           isTrue,
           reason: model,
         );
       }
-      for (final model in ['X1C', 'P1S', 'H2D', 'A1 mini', null]) {
+      for (final model in ['X1C', 'X1', 'X1E', 'P1S', 'A1 mini', null]) {
         expect(
           PrinterStatus(id: 1, model: model).usesExhaustFanLabel,
           isFalse,
           reason: '$model',
         );
+      }
+    });
+
+    test('a built-in exhaust fan is offered whatever the server says of a '
+        'kit', () {
+      for (final model in ['H2D', 'H3C', 'P3C', 'N11']) {
+        final s = PrinterStatus(
+          id: 1,
+          model: model,
+          bigFan2Speed: 0,
+          exhaustFanPresent: false,
+        );
+        expect(s.chamberFanAvailable, isTrue, reason: model);
       }
     });
 
@@ -1116,6 +1153,68 @@ void main() {
     test('an input 247-253 is the active spool by its own id', () {
       expect(h3c(trayNow: 250).activeTray?.trayType, 'PETG');
       expect(h3c(trayNow: 250).activeTray?.id, 250);
+    });
+
+    test('a slot in its hotend is state 27, and only on an AMS 3H', () {
+      PrinterStatus unit({required int amsType, required int state}) =>
+          PrinterStatus.fromJson({
+            'id': 1,
+            'ams': [
+              {
+                'id': 32,
+                'ams_type': amsType,
+                'tray': [
+                  {'id': 0, 'tray_type': 'PLA', 'state': 26},
+                  {'id': 1, 'tray_type': 'PLA', 'state': state},
+                ],
+              },
+            ],
+          });
+
+      expect(
+        unit(amsType: 6, state: 27).ams!.single.hasRackSlotInHotend,
+        isTrue,
+      );
+      expect(
+        unit(amsType: 6, state: 26).ams!.single.hasRackSlotInHotend,
+        isFalse,
+      );
+      expect(
+        unit(amsType: 1, state: 27).ams!.single.hasRackSlotInHotend,
+        isFalse,
+      );
+      expect(h3c().ams!.single.hasRackSlotInHotend, isFalse);
+    });
+
+    test('in_hotend decides where the server sends it (#3737)', () {
+      AmsUnit unit(int amsType, List<bool?> inHotend, {int state = 27}) =>
+          PrinterStatus.fromJson({
+            'id': 1,
+            'ams': [
+              {
+                'id': amsType == 7 ? 33 : 32,
+                'ams_type': amsType,
+                'tray': [
+                  for (final (i, value) in inHotend.indexed)
+                    {'id': i, 'state': state, 'in_hotend': value},
+                ],
+              },
+            ],
+          }).ams!.single;
+
+      // The AMS 3P says state 27 for every slot.
+      expect(unit(7, [false, true]).hasRackSlotInHotend, isTrue);
+      expect(unit(7, [false, false]).hasRackSlotInHotend, isFalse);
+      expect(unit(7, [null, null]).hasRackSlotInHotend, isFalse);
+      // It wins over the AMS 3H's state too.
+      expect(unit(6, [false, false]).hasRackSlotInHotend, isFalse);
+      expect(unit(6, [true], state: 26).hasRackSlotInHotend, isTrue);
+
+      expect(unit(7, [false]).takesSlotCommands, isTrue);
+      expect(unit(7, [null]).takesSlotCommands, isFalse);
+      expect(unit(7, const []).takesSlotCommands, isFalse);
+      expect(unit(6, [null]).takesSlotCommands, isTrue);
+      expect(unit(1, [null]).takesSlotCommands, isTrue);
     });
 
     test('the AMS 3H dries with the AMS-HT presets', () {

@@ -11,12 +11,16 @@ import 'smart_plugs_providers.dart';
 /// Switch a smart plug on or off after the user confirms — shared by the printer
 /// card and the single-printer controller, so one tap means the same on both.
 /// [confirmId] names the dialog's buttons in the diagnostic log.
+/// [printingNow] is asked after the question, for a caller that stays mounted
+/// when a print starts: its lock is behind the dialog. The controller rebuilds
+/// without the tile then, which already drops the answer.
 Future<void> confirmAndSwitchPlug(
   BuildContext context,
   WidgetRef ref,
   SmartPlug plug,
   bool want, {
   required String confirmId,
+  bool Function()? printingNow,
 }) async {
   final l10n = AppLocalizations.of(context);
   final confirmed = await confirmDialog(
@@ -30,6 +34,12 @@ Future<void> confirmAndSwitchPlug(
     id: confirmId,
   );
   if (!confirmed || !context.mounted) return;
+  if (printingNow?.call() ?? false) {
+    ScaffoldMessenger.of(
+      context,
+    ).snack(l10n.smartPlugCantPowerOff, clearQueue: true);
+    return;
+  }
 
   final result = await ref
       .read(smartPlugsProvider.notifier)

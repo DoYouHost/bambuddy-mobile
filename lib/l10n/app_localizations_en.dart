@@ -3837,13 +3837,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String maintenanceDueIn(int hours) {
-    return 'Due in $hours h';
+  String maintenanceDueIn(String duration) {
+    return 'Due in $duration';
   }
 
   @override
-  String maintenanceOverdueBy(int hours) {
-    return 'Overdue by $hours h';
+  String maintenanceOverdueBy(String duration) {
+    return 'Overdue by $duration';
   }
 
   @override
@@ -4972,10 +4972,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mfErrFailed => 'Manyfold answered with an error.';
-
-  @override
-  String get mwIntro =>
-      'Paste a MakerWorld model URL to import and print it directly from Bambuddy.';
 
   @override
   String get mwUrlHint =>
@@ -9848,7 +9844,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get announcementsSource =>
-      'From the Bambuddy maintainers, fetched from GitHub.';
+      'Bambuddy entries come from its maintainers, fetched from GitHub.';
 
   @override
   String get announcementLevelInfo => 'Info';
@@ -10755,4 +10751,398 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get edgeTokenBanner => 'Cloudflare refused the service token';
+
+  @override
+  String get amsUnloadAll => 'Unload all';
+
+  @override
+  String get amsUnloadAllTitle => 'Unload all slots?';
+
+  @override
+  String amsUnloadAllMessage(String unit) {
+    return 'The printer unloads every loaded slot of the $unit, one after another. When it asks, pull the filament back out of the $unit by hand, so stay at the printer.';
+  }
+
+  @override
+  String amsUnloadAllStarted(String unit) {
+    return 'Unloading all loaded slots. When the printer asks, pull the filament out of the $unit by hand.';
+  }
+
+  @override
+  String get amsUnloadAllNoneLoaded => 'No slot has its filament in a hotend';
+
+  @override
+  String queueDuplicateAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $count copies to the end of the queue',
+      one: 'Added 1 copy to the end of the queue',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String queueDuplicateSkipped(int count, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $count copies',
+      one: 'Added 1 copy',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped jobs can\'t be duplicated',
+      one: '1 job can\'t be duplicated',
+    );
+    return '$_temp0; $_temp1';
+  }
+
+  @override
+  String get queueDuplicateNone => 'None of these can be duplicated';
+
+  @override
+  String get queueDuplicate => 'Duplicate';
+
+  @override
+  String get maintenanceLog => 'Maintenance log';
+
+  @override
+  String maintenanceLogTitle(String printer) {
+    return 'Log · $printer';
+  }
+
+  @override
+  String get maintenanceLogEmpty =>
+      'No maintenance has been logged for this printer yet';
+
+  @override
+  String maintenanceLogLoadMore(int shown, int total) {
+    return 'Load more · $shown of $total';
+  }
+
+  @override
+  String maintenanceLogHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String get maintenanceLogExportPrinter => 'Export CSV, this printer';
+
+  @override
+  String get maintenanceLogExportAll => 'Export CSV, all printers';
+
+  @override
+  String get maintenanceLogCleanUpPrinter => 'Clean up, this printer…';
+
+  @override
+  String get maintenanceLogCleanUpAll => 'Clean up, all printers…';
+
+  @override
+  String maintenanceLogSaved(String name) {
+    return 'Log saved: $name';
+  }
+
+  @override
+  String get maintenanceLogCleanUpTitle => 'Delete old log entries?';
+
+  @override
+  String maintenanceLogCleanUpMessage(String printer) {
+    return 'Permanently deletes the entries of $printer older than the age you choose. The last day always stays, and the tasks\' counters are not changed. Export the log first to keep a copy.';
+  }
+
+  @override
+  String get maintenanceLogCleanUpMessageAll =>
+      'Permanently deletes the entries of every printer you can see that are older than the age you choose. The last day always stays, and the tasks\' counters are not changed. Export the log first to keep a copy.';
+
+  @override
+  String maintenanceLogAge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days',
+      one: '$days day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceLogCleanedUp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Deleted $count entries',
+      one: 'Deleted 1 entry',
+      zero: 'No entries deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceLogDeleteEntryTitle => 'Delete this log entry?';
+
+  @override
+  String maintenanceLogDeleteEntryMessage(String task, String date) {
+    return '“$task” from $date is permanently removed from the log. The task\'s last reset stays as it is: deleting the entry does not undo it.';
+  }
+
+  @override
+  String get maintenanceLogEntryDeleted => 'Log entry deleted';
+
+  @override
+  String get maintenanceLogDelete => 'Delete';
+
+  @override
+  String get maintenanceLogYear => '1 year';
+
+  @override
+  String get spoolScanTitle => 'Scan a spool';
+
+  @override
+  String get spoolScanModeCamera => 'Camera';
+
+  @override
+  String get spoolScanModeNfc => 'NFC';
+
+  @override
+  String get spoolScanNfcHint => 'Hold the spool to the back of the phone';
+
+  @override
+  String get spoolScanNfcHelp =>
+      'Its tag is read where the NFC antenna is, usually near the camera.';
+
+  @override
+  String get spoolScanNfcOff => 'NFC is off';
+
+  @override
+  String get spoolScanNfcOffHelp =>
+      'Turn it on in the system settings to scan tags.';
+
+  @override
+  String get spoolScanNfcOpenSettings => 'Open settings';
+
+  @override
+  String get spoolScanTagUnknown => 'No spool has this tag';
+
+  @override
+  String spoolScanTagUnknownHelp(String tag) {
+    return 'Tag $tag is not linked to any spool in Filaments. Link it with SpoolBuddy, then try again.';
+  }
+
+  @override
+  String spoolScanOpening(String name) {
+    return 'Opening $name';
+  }
+
+  @override
+  String get maintenanceLogPrinter => 'Printer';
+
+  @override
+  String get externalSpoolShort => 'E';
+
+  @override
+  String get announcementsSourceMobile => 'Mobile app';
+
+  @override
+  String get appUpdateTitle => 'New app version available';
+
+  @override
+  String get appUpdateBody => 'Available on Google Play.';
+
+  @override
+  String get appUpdateDownloading => 'Downloading…';
+
+  @override
+  String get appUpdateButton => 'Update';
+
+  @override
+  String get appUpdateReady => 'Update downloaded';
+
+  @override
+  String get appUpdateRestart => 'Restart';
+
+  @override
+  String get mwBrowse => 'Browse MakerWorld';
+
+  @override
+  String get mwOrPaste => 'Or paste a model link';
+
+  @override
+  String get mwImportToBambuddy => 'Import to Bambuddy';
+
+  @override
+  String get mwSelectedOnMakerworld => 'Selected on MakerWorld';
+
+  @override
+  String get mwNotAModel => 'Open a model page first';
+
+  @override
+  String get mappingAuto => 'Auto';
+
+  @override
+  String get mappingNeedsShort => 'Needs:';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return 'Slot $slot holds no filament. Put a spool in the slot, set its filament, then load again.';
+  }
+
+  @override
+  String get maintenanceIntervalPrints => 'Number of prints';
+
+  @override
+  String get maintenanceIntervalGrams => 'Filament (g)';
+
+  @override
+  String maintenanceEveryPrints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Every $count prints',
+      one: 'Every print',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceEveryWeight(String weight) {
+    return 'Every $weight';
+  }
+
+  @override
+  String maintenanceDurationPrints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count prints',
+      one: '$count print',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '$count day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weeks',
+      one: '$count week',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count months',
+      one: '$count month',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceDueToday => 'Due today';
+
+  @override
+  String get maintenanceOverdueNow => 'Overdue';
+
+  @override
+  String maintenanceTimeLeft(String duration) {
+    return '$duration left';
+  }
+
+  @override
+  String get maintenanceDisabled => 'Disabled';
+
+  @override
+  String archivePurgeFavoritesKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count favorites are kept',
+      one: '1 favorite is kept',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter =>
+      'Assigned. The slot will be configured when the printer is back online.';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool =>
+      'Assigned. The slot will be configured when you insert the spool.';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle => 'Read new spools before a job';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc =>
+      'Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.';
+
+  @override
+  String get printerCardLayoutTitle => 'Printer card layout';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Printers screen with one printer and an AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Standard';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Labelled controls. Filament under Details.';
+
+  @override
+  String get printerCardLayoutDense => 'Dense';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'State in the printer icon, tools in one row, filament always shown.';
+
+  @override
+  String get ctrlFans => 'Fans';
+
+  @override
+  String get amsViewTitle => 'AMS filament view';
+
+  @override
+  String get amsViewHint =>
+      'How the filament slots are drawn on every printer card.';
+
+  @override
+  String get amsViewList => 'Detailed list';
+
+  @override
+  String get amsViewListDesc => 'One line per slot with the filament name.';
+
+  @override
+  String get amsViewTiles => 'Tiles';
+
+  @override
+  String get amsViewTilesDesc => 'Colour, material, name and amount.';
+
+  @override
+  String get amsViewShort => 'Short tiles';
+
+  @override
+  String get amsViewShortDesc => 'Colour, material and amount, no name.';
+
+  @override
+  String get amsQuickLook => 'Detailed filament list';
 }

@@ -12,6 +12,7 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -659,6 +660,49 @@ void main() {
       expect(find.text('PETG'), findsOneWidget);
       expect(find.text(pl.traySlotEmpty), findsOneWidget);
     });
+  });
+
+  group('a P3C', () {
+    final ams3p = AmsUnit(
+      id: 33,
+      amsType: 7,
+      humidity: 27,
+      trays: [
+        for (var slot = 0; slot < 7; slot++)
+          _tray(slot, slot == 4 ? 'PETG' : 'PLA', 'DE4343FF'),
+      ],
+    );
+    Finder card(String number) =>
+        find.ancestor(of: find.text(number), matching: slots());
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('shows the seven slots of the AMS 3P in one row, as the web '
+          'does, at text scale $scale', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(
+          tester,
+          _status(ams: [ams3p]),
+          size: scale > 1 ? const Size(891, 450) : _phone,
+          reflows: scale > 1,
+        );
+        expect(tester.takeException(), isNull);
+
+        expect(slots(), findsNWidgets(7));
+        final rects = [
+          for (var n = 1; n <= 7; n++) tester.getRect(card('$n').first),
+        ];
+        expect(rects.map((r) => r.top).toSet(), hasLength(1));
+        // Wide enough to name the material, as on the AMS 3H.
+        expect(rects.first.width, greaterThan(60));
+        // And the material is not cut off.
+        for (final text in tester.renderObjectList<RenderParagraph>(
+          find.descendant(of: slots(), matching: find.text('PLA')),
+        )) {
+          expect(text.didExceedMaxLines, isFalse);
+        }
+      });
+    }
   });
 
   group('an H3C', () {

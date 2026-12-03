@@ -6,6 +6,8 @@ import 'package:watch_connectivity/watch_connectivity.dart';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../notifications/background_api.dart';
+import '../settings/server_profile.dart';
+import '../settings/settings_repository.dart';
 import 'wear_relay_handler.dart';
 import 'wear_rpc.dart';
 import '../diagnostics/diagnostics_wiring.dart';
@@ -51,6 +53,7 @@ class WearRelayEngine {
   WearRelayHandler? _handler;
   Dio? _dio;
   bool _dioOpened = false;
+  AuthMode? _authMode;
 
   /// True until the first request is handled — that one, and only that one, is
   /// the request that woke this process.
@@ -91,10 +94,16 @@ class WearRelayEngine {
       if (!_dioOpened) {
         _dioOpened = true;
         _dio = await _openDio();
+        _authMode = _dio == null
+            ? null
+            : SettingsRepository(
+                await SharedPreferences.getInstance(),
+              ).loadProfile()?.authMode;
       }
       final handler = _handler ??= WearRelayHandler(
         watch: _watch,
         dio: () => _dio,
+        authMode: () => _authMode,
       );
       await handler.handle(req);
       return true;

@@ -3,36 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('printer_capabilities', () {
-    group('supportsChamberHeater', () {
-      test('returns true for models with active chamber heater', () {
-        expect(supportsChamberHeater('H2C'), isTrue);
-        expect(supportsChamberHeater('H2D'), isTrue);
-        expect(supportsChamberHeater('H2DPRO'), isTrue);
-        expect(supportsChamberHeater('H2S'), isTrue);
-        expect(supportsChamberHeater('X2D'), isTrue);
-        expect(supportsChamberHeater('N6'), isTrue);
-        expect(supportsChamberHeater('O1C'), isTrue);
-      });
-
-      test('the H3C, by name and by its N10 code', () {
-        expect(supportsChamberHeater('H3C'), isTrue);
-        expect(supportsChamberHeater('N10'), isTrue);
-      });
-
-      test('normalizes case and surrounding whitespace', () {
-        expect(supportsChamberHeater('  h2d  '), isTrue);
-        expect(supportsChamberHeater('h2c'), isTrue);
-        expect(supportsChamberHeater('x2d'), isTrue);
-      });
-
-      test('returns false for models without active chamber heater', () {
-        expect(supportsChamberHeater('X1C'), isFalse);
-        expect(supportsChamberHeater('P1S'), isFalse);
-        expect(supportsChamberHeater('A1'), isFalse);
-        expect(supportsChamberHeater('A1_MINI'), isFalse);
-        expect(supportsChamberHeater(''), isFalse);
-        expect(supportsChamberHeater(null), isFalse);
-      });
+    // The add form stores "H2D Pro" with its space, which the server strips
+    // before matching (`_normalize_model`, #3335).
+    test('an H2D Pro as it is stored has its flap and two nozzles', () {
+      for (final model in ['H2D Pro', 'h2d pro', 'H2D-Pro', ' H2D Pro ']) {
+        expect(supportsAirduct(model), isTrue, reason: model);
+        expect(hasDualNozzle(model), isTrue, reason: model);
+      }
+      for (final model in ['H2S', 'H3C', 'X1C', '', null]) {
+        expect(hasDualNozzle(model), isFalse, reason: '$model');
+      }
     });
 
     group('supportsAirduct', () {
@@ -48,6 +28,11 @@ void main() {
       test('the H3C, by name and by its N10 code', () {
         expect(supportsAirduct('H3C'), isTrue);
         expect(supportsAirduct('N10'), isTrue);
+      });
+
+      test('the P3C, by name and by its N11 code', () {
+        expect(supportsAirduct('P3C'), isTrue);
+        expect(supportsAirduct('N11'), isTrue);
       });
 
       test('normalizes case and surrounding whitespace', () {

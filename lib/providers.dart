@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 
+import 'core/demo/demo_nfc.dart';
+import 'core/nfc/nfc_reader.dart';
 import 'core/api/api_client.dart';
 import 'core/api/api_exceptions.dart';
 import 'core/api/camera_token.dart';
@@ -135,6 +137,7 @@ final watchConfigSyncProvider = Provider<WatchConfigSync>(
 final wearRelayHandlerProvider = Provider<WearRelayHandler>((ref) {
   final handler = WearRelayHandler(
     watch: ref.watch(watchConnectivityProvider),
+    authMode: () => ref.read(serverProfileProvider)?.authMode,
     dio: () => ref.read(serverProfileProvider) == null
         ? null
         : ref.read(apiClientProvider).dio,
@@ -240,9 +243,9 @@ final diagnosticRecorderProvider = Provider<DiagnosticRecorder>(
     loadFacts: ref.watch(sessionFactsProvider),
     sessionDuration: recordingLimit,
     sessionBytes: recordingSizeLimit,
-    // The socket probe is bambuddy's own, so the recorder cannot know to open
-    // and flush it; it is handed over here instead.
-    listeners: const [WsSessionListener()],
+    // bambuddy's own probes, which the recorder cannot know to open and flush;
+    // they are handed over here instead.
+    listeners: const [WsSessionListener(), PlayCheckProbe()],
   ),
 );
 
@@ -806,6 +809,13 @@ final amsHtLoadProvider = capabilityGate(
   (ref) => ref.watch(printerCommandsRepositoryProvider).amsHtLoadCapability,
 );
 
+/// Whether the server has Unload All for an AMS 3H. See
+/// `PrinterCommandsRepository.ams3hUnloadAllCapability`.
+final ams3hUnloadAllProvider = capabilityGate(
+  (ref) =>
+      ref.watch(printerCommandsRepositoryProvider).ams3hUnloadAllCapability,
+);
+
 /// Filament presets and the two slot-configuration commands.
 final amsSlotConfigRepositoryProvider = Provider<AmsSlotConfigRepository>(
   (ref) => AmsSlotConfigRepository(ref.watch(apiClientProvider).dio),
@@ -1002,6 +1012,12 @@ final triStateCalibrationProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).triStateCapability,
 );
 
+/// Whether the server has `POST /queue/duplicate`. See
+/// `QueueRepository.duplicateCapability`.
+final queueDuplicateProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).duplicateCapability,
+);
+
 /// Whether a queued job can ask for its outcome (#1898) — the print form's
 /// "Ask for outcome" switch. See `QueueRepository.outcomeCapability`.
 final queueOutcomeProvider = capabilityGate(
@@ -1113,8 +1129,33 @@ final statsRepositoryProvider = Provider<StatsRepository>(
   (ref) => StatsRepository(ref.watch(apiClientProvider).dio),
 );
 
+/// The phone's NFC reader; tests replace it with a fake. The demo has its own, so
+/// that every feature shows on a device without NFC.
+final nfcReaderProvider = Provider<NfcReader>(
+  // Only whether it is the demo: a profile that changes otherwise must not make
+  // a second reader, whose event channel would take the first one's handler.
+  (ref) => ref.watch(serverProfileProvider.select((p) => p?.isDemo ?? false))
+      ? const DemoNfcReader()
+      : ChannelNfcReader(),
+);
+
 final maintenanceRepositoryProvider = Provider<MaintenanceRepository>(
-  (ref) => MaintenanceRepository(ref.watch(apiClientProvider).dio),
+  (ref) => MaintenanceRepository(
+    ref.watch(apiClientProvider).dio,
+    ref.watch(serverVersionServiceProvider),
+  ),
+);
+
+/// Whether the server keeps the log of maintenance resets. See
+/// `MaintenanceRepository.logCapability`.
+final maintenanceLogSupportedProvider = capabilityGate(
+  (ref) => ref.watch(maintenanceRepositoryProvider).logCapability,
+);
+
+/// Whether a maintenance interval can be counted in prints or grams. See
+/// `MaintenanceRepository.countedCapability`.
+final maintenanceCountedIntervalsProvider = capabilityGate(
+  (ref) => ref.watch(maintenanceRepositoryProvider).countedCapability,
 );
 
 final firmwareRepositoryProvider = Provider<FirmwareRepository>(

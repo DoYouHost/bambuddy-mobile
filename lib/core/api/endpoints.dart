@@ -268,9 +268,8 @@ abstract final class Endpoints {
   /// own `MAX_CHAMBER_TEMP_C` — **60 up to 1.2.5.x, 65 from 1.2.6** (commit
   /// `b04664c6`). The bound is a `Query(le=…)`, so an older server answers 422
   /// rather than clamping; gate on [ServerVersion.chamberMaxTargetC]. Returns
-  /// 400 unless the model has an active chamber heater (H2C/H2D/H2D
-  /// Pro/H2S/X2D) — gate client-side via `supportsChamberHeater` before
-  /// calling.
+  /// 400 unless the model has an active chamber heater, which the status says
+  /// ([PrinterStatus.supportsChamberHeater]) — gate on it before calling.
   static String chamberTemperature(int printerId) =>
       '$apiPrefix/printers/$printerId/temperature/chamber';
 
@@ -376,6 +375,11 @@ abstract final class Endpoints {
   static String amsUnload(int printerId) =>
       '$apiPrefix/printers/$printerId/ams/unload';
 
+  /// Unload every loaded slot of an H3C's AMS 3H. 400 when the printer has no
+  /// AMS 3H or is not connected, 409 when no slot has its filament in a hotend.
+  static String amsUnloadAll(int printerId) =>
+      '$apiPrefix/printers/$printerId/ams/unload-all';
+
   /// Re-read one AMS slot's RFID tag. Path ids are **local** (unit id, slot
   /// within the unit) — not the global number [amsLoad] takes. Gated on
   /// `printers:ams_rfid`, a permission of its own: a key allowed to control the
@@ -469,6 +473,12 @@ abstract final class Endpoints {
   /// (not pending, claimed by a dispatch, not the caller's) are only counted.
   /// Present since server v0.1.2.
   static const queueBulk = '$apiPrefix/queue/bulk';
+
+  /// `POST` — `{item_ids}` (1 to 500): another copy of each queued or printing
+  /// job at the end of the queue. Answers `{created_ids, skipped_count}`: the
+  /// jobs it may not copy are counted, not refused. Needs `queue:create` (a key
+  /// with `can_queue`). Since server 1.3.3.
+  static const queueDuplicate = '$apiPrefix/queue/duplicate';
 
   /// `POST` — acknowledge the failed prints behind a printer's
   /// `require_previous_success` gate and put the jobs it skipped back to
@@ -996,6 +1006,29 @@ abstract final class Endpoints {
   /// Task execution history (`MaintenanceHistoryResponse[]`).
   static String maintenanceHistory(int itemId) =>
       '$apiPrefix/maintenance/items/$itemId/history';
+
+  /// A printer's maintenance log, newest first (`MaintenanceLogPage`): `GET`
+  /// with `limit` (1..500, default 50) and `offset`; `DELETE` with
+  /// `older_than_days` (1..36500) removes the entries older than that and answers
+  /// `{deleted}`. Since server 1.3.2 (#3557).
+  static String maintenancePrinterLog(int printerId) =>
+      '$apiPrefix/maintenance/printers/$printerId/log';
+
+  /// `GET` — that printer's log as CSV.
+  static String maintenancePrinterLogExport(int printerId) =>
+      '$apiPrefix/maintenance/printers/$printerId/log/export';
+
+  /// `DELETE` with `older_than_days`: the cleanup across every printer the
+  /// caller may see (`{deleted}`). Needs `maintenance:delete`, which no API key
+  /// scope but `can_manage_maintenance` carries.
+  static const maintenanceLog = '$apiPrefix/maintenance/log';
+
+  /// `GET` — the log of every printer the caller may see, as CSV.
+  static const maintenanceLogExport = '$apiPrefix/maintenance/log/export';
+
+  /// `DELETE` — one entry of the log. The task's last reset stays as it is.
+  static String maintenanceLogEntry(int entryId) =>
+      '$apiPrefix/maintenance/log/$entryId';
 
   // --- Filaments: spool inventory ---
   //
@@ -1618,6 +1651,14 @@ abstract final class Endpoints {
   /// which the built-in table cannot name. Needs a cloud login: without one
   /// the answer is an error, and the built-in names are all there is.
   static const cloudFilamentIdMap = '$apiPrefix/cloud/filament-id-map';
+
+  /// `POST` a JSON list of filament ids (`tray_info_idx`) → `{id: {name, k}}`, one
+  /// entry for **every** id asked, with an empty `name` where nothing resolved. The
+  /// server looks in its cache, then the caller's Bambu Cloud presets, then the
+  /// imported profiles, then the built-in table, so without a cloud login the answer
+  /// is still 200. An API key needs the cloud scope (403 without it, 401 for a key
+  /// that predates per-user ownership). This is the web's `cloudInfo` (`PrintersPage`).
+  static const cloudFilamentInfo = '$apiPrefix/cloud/filament-info';
 
   /// `GET` → the colour catalogue, `{colors: {hex: name}, by_material:
   /// {"material|hex": name}}`. Not gated on an inventory permission:

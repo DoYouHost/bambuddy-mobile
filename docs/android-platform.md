@@ -79,6 +79,31 @@ the platform side.
   cut before the UI thread's stack. Watch for repeats; without that stack there is
   nothing to fix.
 
+### Zoom and what it decodes
+
+`zoomable.dart` wraps the full-screen camera, the movement sheet's picture and the
+controller's Move tab picture (`camera_pane.dart`) in an `InteractiveViewer`: pinch,
+and a double tap that zooms to 2.5x about the finger and back out. The wall's tiles
+do not zoom.
+
+- **Pan is off at normal size.** An `InteractiveViewer` that keeps panning on
+  swallows a single finger, and the picture in the movement sheet sits in a sheet
+  that drags down to close.
+- **The decode width follows the zoom** (`cameraDecodeWidth`): the box in physical
+  pixels at normal size, and up to five times that while zoomed, never more than 1920
+  px either way (a phone wider than the camera decodes the same zoomed or not, so a
+  zoom does not restart the decode). A frame decoded at the box width is a blur once
+  enlarged; decoding the wide one for every idle tile was the cost the 0.15 ANR work
+  removed.
+- **The zoom is put back, and held there** (`ResetsZoom`, `ZoomScope`) while the
+  picture shows anything that is not the picture: an error with its Retry button, the
+  spinner of a stream asked for again, the badge of a retrying stream and the "live
+  paused" pill of the snapshot fallback all sit in the picture's space, and zoomed in
+  they pan off the screen, so a frozen frame would pass for live. While one is on
+  screen a pinch and a double tap do nothing. It is also put back when the room changes (the phone is turned, a
+  sheet resizes): the offset is in pixels of the old room. A double tap never zooms
+  past `maxScale`.
+
 ## Home-screen widgets
 
 Two App Widgets on `home_widget` and `RemoteViews` (not Glance; the Glance
@@ -497,3 +522,73 @@ config (`WatchConfigCodec`, one JSON string under `edge`), as it does the certif
 watch's. The codec binds it to the profile's server on both ends (`https` and the same
 host) and takes a session's expiry from its cookie again on decode. The phone re-pushes
 whenever the identity changes, a re-sign-in included.
+
+## Google Play in-app updates
+
+The check, the download and the install are `app_update` in app-shared; the entry
+on the Announcements screen and the dashboard's restart banner are
+`lib/features/announcements/app_update.dart`. The entry is the app's own and never
+reaches the server: the maintainers' feed is signed, and the server has no route
+that adds to it.
+
+- **Which version is offered is Play's choice** and the API does not name the track:
+  production users hear of production releases, a tester of the track they are on.
+  Internal testers hear of a `play-internal` upload before it is promoted.
+- **Only a Play install asks** (`installerStore`). It cannot be tried from a local
+  build; use [internal app sharing](https://developer.android.com/guide/playcore/in-app-updates/test).
+- **A missing entry is explained by `play_check`** in the diagnostic log: the
+  installer and, for a Play install, what Play answered. The last one is written
+  again when a recording starts.
+- **The watch has no in-app updates.** `in_app_update` and Play Core are still in
+  its APK, because the generated plugin registrant names the plugin in both flavors
+  and catches only `Exception`, so excluding the library is not an option. Nothing
+  calls it there. Its activity is stripped in the wear manifest. It adds no
+  permission; the release APK grew by 33 KB when it came in.
+
+## MakerWorld in a Custom Tab
+
+"Browse MakerWorld" opens makerworld.com in the browser's Custom Tab with an
+"Import to Bambuddy" bar under the page (`MakerWorldBrowser.kt`, mobile only).
+A Custom Tab and not a WebView: it is what Android recommends for another
+domain, it shares the browser's cookies, and no third-party page runs inside the
+app. A WebView also stuck on Cloudflare's check in one of four runs.
+
+The tap comes back through a mutable `PendingIntent.getActivity`: the browser puts
+the tab's current address in the intent's data, and `CLEAR_TOP | SINGLE_TOP`
+closes the tab. Measured on Chrome 124, API 35: the address follows in-page
+navigation and profile switches, `#profileId-` included, and a tap after the app's
+process was killed behind the tab still arrives. At 200 % text the English label
+grows, stays on one line and is not clipped. Not measured: longer translations
+there, other browsers (one without a secondary toolbar shows no button; pasting
+the link still works).
+
+- **Take the data off before Flutter sees the intent** (`makerWorldCapture`, called
+  before `super`), or its deep linking routes to the address.
+- **`MainActivity` is exported**, so the action alone proves nothing: the intent
+  must carry the token only our `PendingIntent` holds. It is stored, as the process
+  may die while the tab is open. The address is still checked in Dart
+  (`makerWorldModelUrl`).
+- **The tap may restart the app**, so native keeps the address until Dart takes it.
+- **The browser is named** (`setPackage`, with the `<queries>` entry), or an app
+  that claims makerworld.com links opens instead of the tab.
+- The button is on every page: the browser does not report where the tab is, so a
+  tap off a model page is answered in the app.
+- **One channel per engine** (as `PrintAlarm`). With a single shared one, cleaning
+  up an older activity took the handler off a newer one, and 1.0.0-dev.7 answered
+  "Couldn't open the link" until it was force-stopped. Reproduced on API 35:
+  `am start -f 0x18080000` for a second `MainActivity`, then `am stack remove` of
+  the first one's task. How a phone gets a second one is not known. A failed
+  `open` records why (`app` / `makerworld_browser`: `no_channel`, `no_browser` or
+  what Android threw).
+
+"Share > Bambuddy" ends in the same place: the shared text becomes the picked
+page, `makerWorldModelUrlIn` takes the model link out of it, and the user still
+confirms the import. It goes through `MakerWorldShareActivity`, because Android
+starts a share target in the sharing app's task, where `MainActivity` would be a
+second app. It adds the same token as the `PendingIntent`, so a share sent
+straight to `MainActivity` is ignored. The filter takes any `text/plain`, so
+anything but a model link is answered in the app. On API 35 a share from Chrome
+reached the one running `MainActivity` (warm, cold, and from the Custom Tab,
+which it closed), `taskAffinity=""` included. The
+"Open in Bambu Handy" links are not handled, by the maintainer's choice.
+

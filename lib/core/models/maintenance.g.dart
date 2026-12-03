@@ -50,6 +50,9 @@ MaintenanceStatus _$MaintenanceStatusFromJson(Map<String, dynamic> json) =>
           : toDouble(json['hours_until_due']),
       daysSinceMaintenance: toDoubleOrNull(json['days_since_maintenance']),
       daysUntilDue: toDoubleOrNull(json['days_until_due']),
+      countSinceMaintenance: toDoubleOrNull(json['count_since_maintenance']),
+      countUntilDue: toDoubleOrNull(json['count_until_due']),
+      servesCounts: _namesCounts(json, 'serves_counts') as bool? ?? false,
       isDue: json['is_due'] as bool? ?? false,
       isWarning: json['is_warning'] as bool? ?? false,
       lastPerformedAtRaw: json['last_performed_at'] as String?,
@@ -80,3 +83,19 @@ MaintenanceHistoryEntry _$MaintenanceHistoryEntryFromJson(
       : toDouble(json['hours_at_maintenance']),
   notes: json['notes'] as String?,
 );
+
+MaintenanceLogEntry _$MaintenanceLogEntryFromJson(Map<String, dynamic> json) =>
+    MaintenanceLogEntry(
+      id: (json['id'] as num).toInt(),
+      printerId: (json['printer_id'] as num?)?.toInt(),
+      printerName: json['printer_name'] as String? ?? '',
+      maintenanceTypeId: (json['maintenance_type_id'] as num?)?.toInt(),
+      maintenanceTypeName: json['maintenance_type_name'] as String? ?? '',
+      hoursAtMaintenance: json['hours_at_maintenance'] == null
+          ? 0
+          : toDouble(json['hours_at_maintenance']),
+      notes: json['notes'] as String?,
+      performedById: (json['performed_by_id'] as num?)?.toInt(),
+      performedByUsername: json['performed_by_username'] as String?,
+      performedAt: json['performed_at'] as String?,
+    );

@@ -121,24 +121,27 @@ void main() {
     String url = 'http://printer.test/stream?token=t',
     int? cacheWidth,
     bool shown = true,
+    bool expand = false,
+    Widget? retrying,
     List<Duration> reconnectDelays = const [
       Duration(milliseconds: 100),
       Duration(milliseconds: 200),
       Duration(milliseconds: 400),
     ],
   }) async {
+    final view = MjpegView(
+      url: url,
+      cacheWidth: cacheWidth,
+      loading: (_) => const Text('connecting'),
+      error: (_, _) => const Text('failed'),
+      retrying: (_) => retrying ?? const Text('retrying'),
+      reconnectDelays: reconnectDelays,
+    );
     await tester.pumpWidget(
       MaterialApp(
         home: TickerMode(
           enabled: shown,
-          child: MjpegView(
-            url: url,
-            cacheWidth: cacheWidth,
-            loading: (_) => const Text('connecting'),
-            error: (_, _) => const Text('failed'),
-            retrying: (_) => const Text('retrying'),
-            reconnectDelays: reconnectDelays,
-          ),
+          child: expand ? SizedBox.expand(child: view) : view,
         ),
       ),
     );
@@ -423,6 +426,28 @@ void main() {
     await tester.pump();
     await tester.pump();
   }
+
+  testWidgets('the retrying badge keeps its own size under tight constraints', (
+    tester,
+  ) async {
+    // A parent that fills the screen (the full-screen camera inside its zoom)
+    // hands the stack tight constraints; the badge must still sit in the corner
+    // at its own size, not stretch over the frozen frame.
+    await show(
+      tester,
+      expand: true,
+      retrying: const SizedBox.square(key: Key('badge'), dimension: 20),
+    );
+    await feedFrame(tester);
+    await drop(tester);
+
+    expect(tester.getSize(find.byKey(const Key('badge'))), const Size(20, 20));
+    expect(
+      tester.getTopRight(find.byKey(const Key('badge'))),
+      tester.getTopRight(find.byType(Image)),
+    );
+    await quiesce(tester);
+  });
 
   testWidgets('keeps the last frame while the backoff is retrying', (
     tester,

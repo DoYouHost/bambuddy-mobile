@@ -1,5 +1,5 @@
 import 'package:bambuddy_mobile/core/models/discovery.dart';
-import 'package:bambuddy_mobile/core/printers/model_code.dart';
+import 'package:bambuddy_mobile/core/printers/model_registry.dart';
 import 'package:bambuddy_mobile/data/discovery_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/add_printer_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -11,6 +11,7 @@ void main() {
   group('mapModelCode', () {
     test('turns the SSDP code into the short name the form stores', () {
       expect(mapModelCode('N10'), 'H3C');
+      expect(mapModelCode('N11'), 'P3C');
       expect(mapModelCode('O1D'), 'H2D');
       expect(mapModelCode('BL-P001'), 'X1C');
     });

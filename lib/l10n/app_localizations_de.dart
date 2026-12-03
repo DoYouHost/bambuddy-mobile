@@ -3885,13 +3885,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String maintenanceDueIn(int hours) {
-    return 'Fällig in $hours h';
+  String maintenanceDueIn(String duration) {
+    return 'Noch $duration';
   }
 
   @override
-  String maintenanceOverdueBy(int hours) {
-    return 'Seit $hours h überfällig';
+  String maintenanceOverdueBy(String duration) {
+    return 'Überfällig um $duration';
   }
 
   @override
@@ -5028,10 +5028,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mfErrFailed => 'Manyfold hat mit einem Fehler geantwortet.';
-
-  @override
-  String get mwIntro =>
-      'Füge eine MakerWorld-Modell-URL ein, um es direkt aus Bambuddy zu importieren und zu drucken.';
 
   @override
   String get mwUrlHint =>
@@ -9951,7 +9947,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get announcementsSource =>
-      'Von den Bambuddy-Entwicklern, über GitHub bereitgestellt.';
+      'Bambuddy-Einträge stammen von den Entwicklern und werden über GitHub bereitgestellt.';
 
   @override
   String get announcementLevelInfo => 'Hinweis';
@@ -10868,4 +10864,400 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get edgeTokenBanner => 'Cloudflare hat das Service-Token abgelehnt';
+
+  @override
+  String get amsUnloadAll => 'Alle entladen';
+
+  @override
+  String get amsUnloadAllTitle => 'Alle Slots entladen?';
+
+  @override
+  String amsUnloadAllMessage(String unit) {
+    return 'Der Drucker entlädt nacheinander jeden geladenen Slot des $unit. Sobald er dazu auffordert, zieh das Filament von Hand aus dem $unit zurück. Bleib also am Drucker.';
+  }
+
+  @override
+  String amsUnloadAllStarted(String unit) {
+    return 'Alle geladenen Slots werden entladen. Sobald der Drucker dazu auffordert, zieh das Filament von Hand aus dem $unit zurück.';
+  }
+
+  @override
+  String get amsUnloadAllNoneLoaded => 'Kein Slot hat sein Filament im Hotend';
+
+  @override
+  String queueDuplicateAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Kopien ans Ende der Warteschlange gestellt',
+      one: '1 Kopie ans Ende der Warteschlange gestellt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String queueDuplicateSkipped(int count, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Kopien hinzugefügt',
+      one: '1 Kopie hinzugefügt',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped Einträge lassen sich nicht kopieren',
+      one: '1 Eintrag lässt sich nicht kopieren',
+    );
+    return '$_temp0; $_temp1';
+  }
+
+  @override
+  String get queueDuplicateNone => 'Keiner davon lässt sich kopieren';
+
+  @override
+  String get queueDuplicate => 'Duplizieren';
+
+  @override
+  String get maintenanceLog => 'Wartungsprotokoll';
+
+  @override
+  String maintenanceLogTitle(String printer) {
+    return 'Protokoll · $printer';
+  }
+
+  @override
+  String get maintenanceLogEmpty =>
+      'Für diesen Drucker wurde noch keine Wartung protokolliert';
+
+  @override
+  String maintenanceLogLoadMore(int shown, int total) {
+    return 'Mehr laden · $shown von $total';
+  }
+
+  @override
+  String maintenanceLogHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String get maintenanceLogExportPrinter => 'CSV exportieren, dieser Drucker';
+
+  @override
+  String get maintenanceLogExportAll => 'CSV exportieren, alle Drucker';
+
+  @override
+  String get maintenanceLogCleanUpPrinter => 'Bereinigen, dieser Drucker…';
+
+  @override
+  String get maintenanceLogCleanUpAll => 'Bereinigen, alle Drucker…';
+
+  @override
+  String maintenanceLogSaved(String name) {
+    return 'Protokoll gespeichert: $name';
+  }
+
+  @override
+  String get maintenanceLogCleanUpTitle => 'Alte Einträge löschen?';
+
+  @override
+  String maintenanceLogCleanUpMessage(String printer) {
+    return 'Löscht die Einträge von $printer, die älter sind als das gewählte Alter, endgültig. Der letzte Tag bleibt immer erhalten, und die Zähler der Aufgaben ändern sich nicht. Exportiere das Protokoll zuerst, wenn du eine Kopie behalten willst.';
+  }
+
+  @override
+  String get maintenanceLogCleanUpMessageAll =>
+      'Löscht die Einträge aller Drucker, die du sehen kannst und die älter sind als das gewählte Alter, endgültig. Der letzte Tag bleibt immer erhalten, und die Zähler der Aufgaben ändern sich nicht. Exportiere das Protokoll zuerst, wenn du eine Kopie behalten willst.';
+
+  @override
+  String maintenanceLogAge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days Tage',
+      one: '$days Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceLogCleanedUp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Einträge gelöscht',
+      one: '1 Eintrag gelöscht',
+      zero: 'Keine Einträge gelöscht',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceLogDeleteEntryTitle =>
+      'Diesen Protokolleintrag löschen?';
+
+  @override
+  String maintenanceLogDeleteEntryMessage(String task, String date) {
+    return '„$task“ vom $date wird endgültig aus dem Protokoll entfernt. Das letzte Zurücksetzen der Aufgabe bleibt bestehen: Das Löschen des Eintrags macht es nicht rückgängig.';
+  }
+
+  @override
+  String get maintenanceLogEntryDeleted => 'Eintrag gelöscht';
+
+  @override
+  String get maintenanceLogDelete => 'Löschen';
+
+  @override
+  String get maintenanceLogYear => '1 Jahr';
+
+  @override
+  String get spoolScanTitle => 'Spule scannen';
+
+  @override
+  String get spoolScanModeCamera => 'Kamera';
+
+  @override
+  String get spoolScanModeNfc => 'NFC';
+
+  @override
+  String get spoolScanNfcHint => 'Halte die Spule an die Rückseite des Handys';
+
+  @override
+  String get spoolScanNfcHelp =>
+      'Der Tag wird dort gelesen, wo die NFC-Antenne sitzt, meist in der Nähe der Kamera.';
+
+  @override
+  String get spoolScanNfcOff => 'NFC ist aus';
+
+  @override
+  String get spoolScanNfcOffHelp =>
+      'Schalte es in den Systemeinstellungen ein, um Tags zu scannen.';
+
+  @override
+  String get spoolScanNfcOpenSettings => 'Einstellungen öffnen';
+
+  @override
+  String get spoolScanTagUnknown => 'Keine Spule hat diesen Tag';
+
+  @override
+  String spoolScanTagUnknownHelp(String tag) {
+    return 'Der Tag $tag ist mit keiner Spule in den Filamenten verknüpft. Verknüpfe ihn in SpoolBuddy und versuche es erneut.';
+  }
+
+  @override
+  String spoolScanOpening(String name) {
+    return '$name wird geöffnet';
+  }
+
+  @override
+  String get maintenanceLogPrinter => 'Drucker';
+
+  @override
+  String get externalSpoolShort => 'E';
+
+  @override
+  String get announcementsSourceMobile => 'Mobile App';
+
+  @override
+  String get appUpdateTitle => 'Neue App-Version verfügbar';
+
+  @override
+  String get appUpdateBody => 'Bei Google Play erhältlich.';
+
+  @override
+  String get appUpdateDownloading => 'Wird heruntergeladen…';
+
+  @override
+  String get appUpdateButton => 'Aktualisieren';
+
+  @override
+  String get appUpdateReady => 'Update heruntergeladen';
+
+  @override
+  String get appUpdateRestart => 'Neustart';
+
+  @override
+  String get mwBrowse => 'MakerWorld durchsuchen';
+
+  @override
+  String get mwOrPaste => 'Oder Modell-Link einfügen';
+
+  @override
+  String get mwImportToBambuddy => 'In Bambuddy importieren';
+
+  @override
+  String get mwSelectedOnMakerworld => 'Auf MakerWorld ausgewählt';
+
+  @override
+  String get mwNotAModel => 'Öffne zuerst eine Modellseite';
+
+  @override
+  String get mappingAuto => 'Automatisch';
+
+  @override
+  String get mappingNeedsShort => 'Benötigt:';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return 'Slot $slot hat kein Filament. Lege eine Spule in den Slot, stelle ihr Filament ein und lade erneut.';
+  }
+
+  @override
+  String get maintenanceIntervalPrints => 'Anzahl Drucke';
+
+  @override
+  String get maintenanceIntervalGrams => 'Filament (g)';
+
+  @override
+  String maintenanceEveryPrints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Alle $count Drucke',
+      one: 'Nach jedem Druck',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceEveryWeight(String weight) {
+    return 'Alle $weight';
+  }
+
+  @override
+  String maintenanceDurationPrints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Drucke',
+      one: '$count Druck',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Tage',
+      one: '$count Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Wochen',
+      one: '$count Woche',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Monate',
+      one: '$count Monat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceDueToday => 'Heute fällig';
+
+  @override
+  String get maintenanceOverdueNow => 'Überfällig';
+
+  @override
+  String maintenanceTimeLeft(String duration) {
+    return '$duration verbleibend';
+  }
+
+  @override
+  String get maintenanceDisabled => 'Deaktiviert';
+
+  @override
+  String archivePurgeFavoritesKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Favoriten bleiben erhalten',
+      one: '1 Favorit bleibt erhalten',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter =>
+      'Zugewiesen. Der Slot wird konfiguriert, sobald der Drucker wieder online ist.';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool =>
+      'Zugewiesen. Der Slot wird beim Einsetzen der Spule konfiguriert.';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle =>
+      'Neue Spulen vor einem Auftrag lesen';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc =>
+      'Liest AMS-Spulen, die während eines Drucks eingelegt wurden. Hält den Drucker höchstens 2 Minuten an.';
+
+  @override
+  String get printerCardLayoutTitle => 'Layout der Druckerkarte';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Ansicht „Drucker“ mit einem Drucker und einem AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Standard';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Beschriftete Bedienelemente. Filament unter „Details“.';
+
+  @override
+  String get printerCardLayoutDense => 'Kompakt';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'Status im Druckersymbol, Aktionen als Symbolreihe, Filament immer sichtbar.';
+
+  @override
+  String get ctrlFans => 'Lüfter';
+
+  @override
+  String get amsViewTitle => 'AMS-Filamentansicht';
+
+  @override
+  String get amsViewHint =>
+      'So werden die Filamentslots auf jeder Druckerkarte dargestellt.';
+
+  @override
+  String get amsViewList => 'Detailliste';
+
+  @override
+  String get amsViewListDesc => 'Eine Zeile pro Slot mit dem Filamentnamen.';
+
+  @override
+  String get amsViewTiles => 'Kacheln';
+
+  @override
+  String get amsViewTilesDesc => 'Farbe, Material, Name und Menge.';
+
+  @override
+  String get amsViewShort => 'Kurze Kacheln';
+
+  @override
+  String get amsViewShortDesc => 'Farbe, Material und Menge, ohne Namen.';
+
+  @override
+  String get amsQuickLook => 'Detaillierte Filamentliste';
 }

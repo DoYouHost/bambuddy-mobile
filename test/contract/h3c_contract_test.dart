@@ -1,11 +1,13 @@
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/ams/filament_mapping.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
-import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -126,31 +128,20 @@ void main() {
 
     setUpAll(() async {
       dio = await authenticatedDio();
-      final created = (await dio.post<Map<String, dynamic>>(
-        '/api/v1/printers/',
-        data: {
-          'name': 'Contract H3C',
-          'serial_number': serial,
-          'ip_address': contractBrokerIp,
-          'access_code': '12345678',
-          'model': 'H3C',
-        },
-      )).data!;
-      printerId = created['id'] as int;
-      final printers = PrintersRepository(dio);
-
-      // Published again on every poll: the server subscribes some time after
-      // the printer is created, and a report before that is lost.
-      status = await pollUntil(
-        'the AMS 3H',
-        () async {
-          await publishReport(serial, report);
-          final s = await printers.fetchStatus(printerId);
-          final unit = s?.ams?.where((u) => u.id == 32).firstOrNull;
-          return (unit?.trays?.length ?? 0) == 9 ? s : null;
-        },
-        within: const Duration(seconds: 30),
-        every: const Duration(seconds: 2),
+      printerId = await createBrokerPrinter(
+        dio,
+        name: 'Contract H3C',
+        serial: serial,
+        model: 'H3C',
+      );
+      status = await reportUntil(
+        dio,
+        printerId: printerId,
+        serial: serial,
+        report: report,
+        what: 'the AMS 3H',
+        ready: (s) =>
+            s.ams?.where((u) => u.id == 32).firstOrNull?.trays?.length == 9,
       );
 
       final raw = (await dio.get<Map<String, dynamic>>(
@@ -225,7 +216,7 @@ void main() {
 
       // The rack card: nine positions, the toolhead's nozzle at its home 7.
       final rack = rackCardPositions(status.nozzleRack, rackPrinter: true)!;
-      expect(rack, hasLength(rackSlotCount));
+      expect(rack, hasLength(maxRackSlotCount));
       expect(
         [
           for (final p in rack)
@@ -285,22 +276,20 @@ void main() {
         return;
       }
       // Recorded by the card's drying test in printer_card_test.dart.
-      final sent = recordedWrites('ams3h_drying_start');
-      late List<Response<dynamic>> answers;
-      final command = await firstRequest(
-        serial,
-        () async => answers = await replayWrites(dio, sent, item: printerId),
-        where: (print) => print['command'] == 'ams_filament_drying',
+      final (:answer, :command) = await replayToPrinter(
+        dio,
+        serial: serial,
+        recording: 'ams3h_drying_start',
+        printerId: printerId,
+        command: 'ams_filament_drying',
       );
-
-      expect(answers.single.statusCode, 200, reason: '${answers.single.data}');
       // `send_drying_command`: the firmware's own unit id and the zone that
       // holds two slots, and no spool turning on an AMS 3H.
       expect(command['ams_id'], 32);
       expect(command['zone_id'], 0);
       expect(command['mode'], 1);
       expect(command['rotate_tray'], isFalse);
-      final query = sent.single.query!;
+      final query = answer.requestOptions.queryParameters;
       expect(command['temp'], query['temp']);
       expect(command['duration'], query['duration']);
     });
@@ -317,24 +306,84 @@ void main() {
           return;
         }
         // Recorded by the card's AMS 3H slot tests in printer_card_test.dart.
-        final sent = recordedWrites(recording);
-        late List<Response<dynamic>> answers;
-        final command = await firstRequest(
-          serial,
-          () async => answers = await replayWrites(dio, sent, item: printerId),
-          where: (print) => print['command'] == 'ams_change_filament',
-        );
+        final command = (await replayToPrinter(
+          dio,
+          serial: serial,
+          recording: recording,
+          printerId: printerId,
+          command: 'ams_change_filament',
+        )).command;
 
-        expect(
-          answers.single.statusCode,
-          200,
-          reason: '${answers.single.data}',
-        );
         expect(command['ams_id'], 32);
         expect(command['target'], target);
         expect(command['slot_id'], slotId);
       });
     }
+
+    // `ams_unload_all` (#3531): one `multi_slot_ams_change_filament` listing
+    // every slot whose filament is in its hotend, as feeder 255 - slot.
+    test(
+      'ams3h_unload_all reaches the printer as its Unload All does',
+      () async {
+        if (!knowsH3c) {
+          return markTestSkipped('server predates the H3C (#3442)');
+        }
+        final served = (await contractServerVersion()).supports(
+          ServerFeature.ams3hUnloadAll,
+        );
+        // Recorded by the card's Unload all test in printer_card_test.dart.
+        if (!served) {
+          final refused = await replayWrites(
+            dio,
+            recordedWrites('ams3h_unload_all'),
+            item: printerId,
+          );
+          expect(refused.single.statusCode, anyOf(404, 405));
+          return;
+        }
+        final (:answer, :command) = await replayToPrinter(
+          dio,
+          serial: serial,
+          recording: 'ams3h_unload_all',
+          printerId: printerId,
+          command: 'multi_slot_ams_change_filament',
+        );
+
+        // The report's slots 0-6 and 8 are in their hotends (state 27); slot 7
+        // holds nothing (state 160).
+        const loaded = [0, 1, 2, 3, 4, 5, 6, 8];
+        expect((answer.data as Map)['count'], loaded.length);
+        expect(command['is_load'], isFalse);
+        expect(
+          [
+            for (final r in command['request_array'] as List)
+              ((r as Map)['ams_id'], r['slot_id']),
+          ],
+          [for (final slot in loaded) (32, 255 - slot)],
+        );
+      },
+    );
+
+    test('Unload all on a printer without an AMS 3H is a 400', () async {
+      if (!(await contractServerVersion()).supports(
+        ServerFeature.ams3hUnloadAll,
+      )) {
+        return markTestSkipped('the server predates Unload all');
+      }
+      final printers = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
+      final other =
+          printers.cast<Map<String, dynamic>>().firstWhere(
+                (p) => p['id'] != printerId,
+              )['id']
+              as int;
+
+      final answer = await dio.post<dynamic>(
+        Endpoints.amsUnloadAll(other),
+        options: Options(validateStatus: (_) => true),
+      );
+
+      expect(answer.statusCode, 400, reason: '${answer.data}');
+    });
 
     test('loading an AMS 3H slot that holds no filament is a 409', () async {
       if (!knowsH3c) {
@@ -347,6 +396,39 @@ void main() {
         queryParameters: {'tray_id': 35},
         options: Options(validateStatus: (_) => true),
       );
+      expect(answer.statusCode, 409, reason: '${answer.data}');
+    });
+
+    // Last: it takes the filament out of every hotend of the report.
+    test('Unload all with no slot in a hotend is a 409', () async {
+      if (!(await contractServerVersion()).supports(
+        ServerFeature.ams3hUnloadAll,
+      )) {
+        return markTestSkipped('the server predates Unload all');
+      }
+      // The inlet is state 26; the same report with every slot held there.
+      final atInlet = jsonDecode(jsonEncode(report)) as Map<String, Object?>;
+      final unit = (((atInlet['ams'] as Map)['ams'] as List).single as Map);
+      for (final tray in unit['tray'] as List) {
+        (tray as Map)['state'] = 26;
+      }
+      await reportUntil(
+        dio,
+        printerId: printerId,
+        serial: serial,
+        report: atInlet,
+        what: 'every slot at the inlet',
+        ready: (s) {
+          final slots = s.ams?.where((u) => u.id == 32).firstOrNull;
+          return slots != null && !slots.hasRackSlotInHotend;
+        },
+      );
+
+      final answer = await dio.post<dynamic>(
+        Endpoints.amsUnloadAll(printerId),
+        options: Options(validateStatus: (_) => true),
+      );
+
       expect(answer.statusCode, 409, reason: '${answer.data}');
     });
   });

@@ -102,6 +102,21 @@ class SlicerRepository {
     required bool isArchive,
     int plateId = 1,
     bool fullSlots = true,
+  }) async => FilamentRequirement.parseList(
+    await filamentRequirementsBody(
+      id: id,
+      isArchive: isArchive,
+      plateId: plateId,
+      fullSlots: fullSlots,
+    ),
+  );
+
+  /// The body [filamentRequirements] parses; empty on any failure.
+  Future<Map<String, dynamic>> filamentRequirementsBody({
+    required int id,
+    required bool isArchive,
+    int plateId = 1,
+    bool fullSlots = true,
   }) async {
     final path = isArchive
         ? Endpoints.archiveFilamentRequirements(id)
@@ -114,9 +129,9 @@ class SlicerRepository {
           'plate_id': plateId,
         },
       );
-      return FilamentRequirement.parseList(res.data ?? const {});
+      return res.data ?? const {};
     } on DioException {
-      return const [];
+      return const {};
     }
   }
 

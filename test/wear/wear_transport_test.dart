@@ -83,6 +83,20 @@ void main() {
       );
     });
 
+    test('a switch waits as long as a slow plug takes', () async {
+      final done = relay.setPlug(7, 3, on: false);
+      await pumpEventQueue();
+      // Past the normal deadline, which a command to a slow plug outlasts.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      watch.deliver(
+        WearRpcResponse.ok(watch.sent.single['id'] as String).encode(),
+      );
+
+      await done;
+      expect(watch.sent.single['action'], 'plugOff');
+      expect(watch.sent.single['plugId'], 3);
+    });
+
     test('command sends printerId and resolves on ok', () async {
       watch.autoRespond = (req) =>
           WearRpcResponse.ok(req['id'] as String).encode();

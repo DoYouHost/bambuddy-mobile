@@ -2,8 +2,9 @@
 
 Copy-paste source for the Play Console "Main store listing" page.
 Default language: **English (en-US)**. Polish (pl-PL), German (de-DE), Spanish
-(es-ES), French (fr-FR) and Simplified Chinese (zh-CN) provided as additional
-translations — the six languages the app ships in.
+(es-ES), French (fr-FR), Simplified Chinese (zh-CN), European Portuguese (pt-PT) and
+Brazilian Portuguese (pt-BR) provided as additional translations — the eight
+languages the app ships in.
 
 ---
 
@@ -414,6 +415,130 @@ Bambuddy mobile 是遵循 AGPL-3.0 许可证的自由软件。
 ```
 
 ---
+
+## European Portuguese translation (pt-PT) — optional
+
+### Short description (max 80 chars)
+```
+App não oficial para monitorizar e controlar impressoras Bambu Lab via bambuddy.
+```
+
+### Full description
+```
+O Bambuddy mobile é uma aplicação para Android e Wear OS que permite monitorizar e controlar
+impressoras 3D Bambu Lab através do seu próprio servidor "bambuddy", alojado por si. Funciona
+com as impressoras Bambu Lab que o servidor suporta, incluindo as séries X1, P1, A1, H2 e P2.
+
+É uma aplicação open source não oficial: NÃO é uma aplicação oficial da Bambu Lab e não está
+associada nem é apoiada pela Bambu Lab.
+
+IMPORTANTE: o Bambuddy mobile precisa de um servidor bambuddy seu, em funcionamento. Não se
+liga sozinho à cloud da Bambu Lab e não funciona sem um servidor para onde o apontar.
+
+MONITORIZAÇÃO DAS IMPRESSÕES
+• Estado da impressora em direto: estado, progresso, camada, ETA e temperaturas
+• Imagem da câmara em direto
+• Notificação permanente durante uma impressão, para saber sempre o que se passa
+• Alertas configuráveis para eventos de impressão e erros de hardware (HMS)
+
+CONTROLO DAS IMPRESSORAS
+• Pausar, retomar e parar impressões
+• Limpar a placa e iniciar o trabalho seguinte da fila
+• Reordenar e gerir a fila de impressão
+• Fatiar ficheiros com o slicer do servidor
+
+GESTÃO DE FILAMENTO E EQUIPAMENTO
+• Acompanhe o inventário de bobinas e atribua-as às posições do AMS
+• Leia os códigos QR das bobinas com a câmara para chegar logo à bobina certa
+• Controlo de tomadas inteligentes e medição do consumo
+• Registo de manutenção com lembretes
+
+E MAIS
+• Arquivo de impressões e estatísticas
+• Biblioteca de ficheiros com importação do MakerWorld e do Manyfold
+• Vista geral de projetos, placas e peças
+• Modo mural: vista horizontal sempre ligada para um telemóvel ou tablet num suporte, com câmara em direto e mosaicos de estado, painel lateral com os erros ativos e a fila de impressão
+• Widget para o ecrã principal com o estado da impressora e um atalho para ler bobinas
+• Companheiro para Wear OS: veja o estado e controle as impressões no relógio
+
+PRIVACIDADE
+Enquanto o utiliza, o Bambuddy mobile comunica apenas com o servidor bambuddy que configurar.
+Não há análises de utilização, publicidade nem serviço na cloud. As suas credenciais ficam
+guardadas no dispositivo, em armazenamento cifrado com Keystore, e só são enviadas ao seu
+próprio servidor. Se decidir comunicar um erro a partir da aplicação, a sua descrição e um
+registo de diagnóstico — que lê antes — são publicados como um issue público no GitHub. Nada é
+enviado sem a sua decisão.
+
+CÓDIGO ABERTO
+O Bambuddy mobile é software livre sob a licença AGPL-3.0.
+Código-fonte: https://github.com/DoYouHost/bambuddy-mobile
+
+"Bambu Lab" e "Bambu" são marcas comerciais dos respetivos proprietários. O Bambuddy mobile
+é uma aplicação independente, feita pela comunidade, e não está associada à Bambu Lab.
+```
+
+---
+
+## Brazilian Portuguese translation (pt-BR) — optional
+
+### Short description (max 80 chars)
+```
+App não oficial para monitorar e controlar impressoras Bambu Lab via bambuddy.
+```
+
+### Full description
+```
+O Bambuddy mobile é um app para Android e Wear OS que permite monitorar e controlar
+impressoras 3D Bambu Lab pelo seu próprio servidor "bambuddy", hospedado por você. Funciona
+com as impressoras Bambu Lab que o servidor suporta, incluindo as séries X1, P1, A1, H2 e P2.
+
+É um app open source não oficial: NÃO é um app oficial da Bambu Lab e não tem vínculo nem
+apoio da Bambu Lab.
+
+IMPORTANTE: o Bambuddy mobile precisa de um servidor bambuddy seu, em funcionamento. Ele não
+se conecta sozinho à nuvem da Bambu Lab e não funciona sem um servidor para apontar.
+
+MONITORE AS IMPRESSÕES
+• Status da impressora ao vivo: estado, progresso, camada, ETA e temperaturas
+• Imagem da câmera ao vivo
+• Notificação fixa durante uma impressão, para você saber sempre o que está acontecendo
+• Alertas configuráveis para eventos de impressão e erros de hardware (HMS)
+
+CONTROLE AS IMPRESSORAS
+• Pausar, retomar e parar impressões
+• Limpar a placa e iniciar o próximo trabalho da fila
+• Reordenar e gerenciar a fila de impressão
+• Fatiar arquivos com o fatiador do servidor
+
+GERENCIE FILAMENTO E EQUIPAMENTO
+• Acompanhe o estoque de bobinas e atribua-as aos slots do AMS
+• Escaneie o QR code das bobinas com a câmera para ir direto à bobina certa
+• Controle de tomadas inteligentes e medição de consumo
+• Registro de manutenção com lembretes
+
+E MAIS
+• Arquivo de impressões e estatísticas
+• Biblioteca de arquivos com importação do MakerWorld e do Manyfold
+• Visão geral de projetos, placas e peças
+• Modo mural: tela horizontal sempre ligada para um celular ou tablet em um suporte, com câmera ao vivo e blocos de status, painel lateral com os erros ativos e a fila de impressão
+• Widget para a tela inicial com o status da impressora e um atalho para escanear bobinas
+• Companheiro para Wear OS: veja o status e controle as impressões pelo relógio
+
+PRIVACIDADE
+Enquanto você usa, o Bambuddy mobile se comunica apenas com o servidor bambuddy que você
+configurar. Não há análise de uso, publicidade nem serviço na nuvem. Suas credenciais ficam
+guardadas no dispositivo, em armazenamento criptografado com Keystore, e só são enviadas ao seu
+próprio servidor. Se você decidir relatar um erro pelo app, sua descrição e um log de
+diagnóstico — que você lê antes — são publicados como um issue público no GitHub. Nada é enviado
+sem a sua decisão.
+
+CÓDIGO ABERTO
+O Bambuddy mobile é software livre sob a licença AGPL-3.0.
+Código-fonte: https://github.com/DoYouHost/bambuddy-mobile
+
+"Bambu Lab" e "Bambu" são marcas registradas de seus respectivos proprietários. O Bambuddy
+mobile é um app independente, feito pela comunidade, e não tem vínculo com a Bambu Lab.
+```
 
 ---
 

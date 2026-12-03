@@ -329,6 +329,9 @@ void main() {
 }
 
 class _Transport implements WearTransport {
+  @override
+  Future<Never?> getPlug(int printerId) async => null;
+
   _Transport(this.onCall);
 
   final void Function() onCall;

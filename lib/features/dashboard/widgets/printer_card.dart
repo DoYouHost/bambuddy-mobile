@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ams/compact_tile_layout.dart';
 import '../../../core/ams/drying_presets.dart';
 import '../../../core/ams/slot_addressing.dart';
 import '../../../core/api/action_outcome.dart';
@@ -17,6 +18,7 @@ import '../../../core/models/inventory.dart';
 import '../../../core/models/panda_breath.dart';
 import '../../../core/models/printer.dart';
 import '../../../core/models/printer_capabilities.dart';
+import '../../../core/models/ai_detection.dart';
 import '../../../core/models/printer_status.dart';
 import '../../../core/models/scheduled_drying.dart';
 import '../../../core/printers/bed_jog.dart';
@@ -27,6 +29,8 @@ import '../../../core/models/smart_plug.dart';
 import '../../../core/notifications/hms_actions.dart';
 import '../../../core/notifications/hms_catalog.dart';
 import '../../../core/slicer/loaded_spool_match.dart';
+import '../../../core/settings/ams_view.dart';
+import '../../../core/settings/printer_card_layout.dart';
 import '../../../core/settings/server_profile.dart';
 import '../../../data/inventory_source.dart';
 import '../../../data/printer_commands_repository.dart';
@@ -34,6 +38,7 @@ import '../../../data/printers_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/error_messages.dart';
 import '../../../providers.dart';
+import '../../camera/camera_pane.dart';
 import '../../camera/camera_view.dart';
 import '../../../core/ams/color_names.dart';
 import '../../common/api_failure_snack.dart';
@@ -58,7 +63,8 @@ import '../../inventory/inventory_screen.dart'
         SpoolSwatch,
         assignmentSlotLabel,
         openSpoolInInventory,
-        parseSpoolColor;
+        parseSpoolColor,
+        spoolAssignedMessage;
 import '../../inventory/spool_scanner_screen.dart';
 import '../../maintenance/maintenance_providers.dart';
 import '../add_printer_screen.dart';
@@ -77,6 +83,7 @@ import '../ws_providers.dart';
 import '../skip_objects_screen.dart';
 import '../smart_plugs_providers.dart';
 import '../../../core/theme/dash_theme.dart';
+import '../card_collapse_providers.dart';
 import 'ams_slot_config_sheet.dart';
 import 'ams_history_sheet.dart';
 import 'heater_history_sheet.dart';
@@ -92,9 +99,12 @@ part 'printer_card_panda.dart';
 part 'printer_card_target.dart';
 part 'printer_card_movement.dart';
 part 'printer_card_collapsed.dart';
+part 'printer_card_dense.dart';
+part 'printer_card_compact.dart';
+part 'printer_card_filament.dart';
 part 'printer_card_nozzle.dart';
 
-class PrinterCard extends StatefulWidget {
+class PrinterCard extends ConsumerStatefulWidget {
   const PrinterCard({
     super.key,
     required this.item,
@@ -122,10 +132,10 @@ class PrinterCard extends StatefulWidget {
   final DateTime? inTouchSince;
 
   @override
-  State<PrinterCard> createState() => _PrinterCardState();
+  ConsumerState<PrinterCard> createState() => _PrinterCardState();
 }
 
-class _PrinterCardState extends State<PrinterCard> {
+class _PrinterCardState extends ConsumerState<PrinterCard> {
   /// Details section expansion state (AMS, spool, connectivity) — kept locally
   /// to survive polling/WS refreshes (card is keyed by printer id).
   bool _expanded = false;
@@ -283,6 +293,22 @@ class _PrinterCardState extends State<PrinterCard> {
       describe: HmsCatalog.instance.describe,
     );
 
+    if (ref.watch(printerCardLayoutProvider) == PrinterCardLayout.dense) {
+      return _CardShell(
+        tokens: t,
+        child: _DenseCard(
+          item: widget.item,
+          status: status,
+          printing: printing,
+          canMove: canMove,
+          hasFans: hasFans,
+          readings: readings,
+          hmsErrors: hmsErrors,
+          toggle: collapseButton,
+        ),
+      );
+    }
+
     return _CardShell(
       tokens: t,
       child: Column(
@@ -348,6 +374,7 @@ class _PrinterCardState extends State<PrinterCard> {
               panda: status?.pandaBreath,
               printerId: printerId,
               model: model,
+              chamberHeater: status?.supportsChamberHeater == true,
               activeExtruder: status?.activeExtruder,
               printing: printing,
               nozzles: status?.nozzleRack,
@@ -383,7 +410,11 @@ class _PrinterCardState extends State<PrinterCard> {
                             status: status,
                           ),
                         if (canMove)
-                          _MovementTile(printerId: printerId, model: model),
+                          _MovementTile(
+                            printerId: printerId,
+                            printerName: name,
+                            model: model,
+                          ),
                         if (hasFans)
                           _FansGrid(status: status, printerId: printerId),
                         if (hasDetails)
@@ -391,6 +422,7 @@ class _PrinterCardState extends State<PrinterCard> {
                             status: status,
                             serial: widget.item.printer.serialNumber,
                             nozzleCount: widget.item.printer.nozzleCount,
+                            printerName: widget.item.printer.name,
                           ),
                       ],
                     )

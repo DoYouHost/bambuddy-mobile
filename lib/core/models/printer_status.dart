@@ -4,6 +4,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import '../ams/fts_routing.dart';
 import '../ams/slot_addressing.dart';
+import '../printers/model_registry.dart';
 import 'next_pause.dart';
 import 'panda_breath.dart';
 import 'value_equality.dart';
@@ -57,6 +58,7 @@ class PrinterStatus {
     this.awaitingPlateClear,
     this.hmsErrors,
     this.supportsDrying,
+    this.supportsChamberHeater,
     this.nozzles,
     this.nozzleRack,
     this.filaSwitch,
@@ -223,6 +225,12 @@ class PrinterStatus {
   /// (`supports_drying`, printer-level). Gates the AMS Dry action.
   final bool? supportsDrying;
 
+  /// Whether the printer has an active chamber heater, so takes a chamber target
+  /// (`supports_chamber_heater`). The web offers the control on `true` only
+  /// (`PrintersPage.tsx`). Every server with the route sends it, over REST and
+  /// not in a WebSocket frame.
+  final bool? supportsChamberHeater;
+
   /// Fitted nozzles, index 0 first (left/primary). Read for the diameter, which
   /// the AMS slot configuration has to send and which nothing else reports.
   @JsonKey(fromJson: _toNozzleListOrNull)
@@ -360,6 +368,7 @@ class PrinterStatus {
     awaitingPlateClear,
     hmsErrors,
     supportsDrying,
+    supportsChamberHeater,
     nozzles,
     nozzleRack,
     filaSwitch,
@@ -450,6 +459,8 @@ class PrinterStatus {
       awaitingPlateClear: awaitingPlateClear ?? previous.awaitingPlateClear,
       hmsErrors: hmsErrors ?? previous.hmsErrors,
       supportsDrying: supportsDrying ?? previous.supportsDrying,
+      supportsChamberHeater:
+          supportsChamberHeater ?? previous.supportsChamberHeater,
       nozzles: nozzles ?? previous.nozzles,
       nozzleRack: nozzleRack ?? previous.nozzleRack,
       filaSwitch: filaSwitch ?? previous.filaSwitch,
@@ -488,8 +499,8 @@ class PrinterStatus {
   /// wins over the inherited value in [mergedWith] the same as any other field.
   ///
   /// Kept: identity/hardware
-  /// (`name`/`model`/`supportsDrying`/`nozzles`/`nozzleRack`/`filaSwitch`/
-  /// `amsFilamentBackup`),
+  /// (`name`/`model`/`supportsDrying`/`supportsChamberHeater`/`nozzles`/
+  /// `nozzleRack`/`filaSwitch`/`amsFilamentBackup`),
   /// the physical AMS inventory
   /// (`ams`/`vtTray`/`amsExtruderMap`/`amsSwitchInlet`/`extruderSlots`/`trayNow`/`activeExtruder`)
   /// which survives a power-off, and `hmsErrors` — [PrintMonitor] pauses its HMS
@@ -503,6 +514,7 @@ class PrinterStatus {
       connected: false,
       model: model,
       supportsDrying: supportsDrying,
+      supportsChamberHeater: supportsChamberHeater,
       nozzles: nozzles,
       nozzleRack: nozzleRack,
       exhaustFanPresent: exhaustFanPresent,
@@ -530,16 +542,13 @@ class PrinterStatus {
   }
 
   /// Whether this model calls its enclosure fan the *exhaust* fan rather than
-  /// the chamber fan. P2S/X2D follow the printer's own screen and Bambu Studio
-  /// here; every other enclosed model (X1/P1S/H2*) says "chamber". Mirrors the
-  /// server's `uses_exhaust_fan_label`, including its normalization, so a model
-  /// reported as an internal code (`N7`/`N6`) resolves the same way.
-  bool get usesExhaustFanLabel => const {
-    'P2S',
-    'X2D',
-    'N7',
-    'N6',
-  }.contains(model?.trim().toUpperCase().replaceAll(RegExp(r'[ -]'), ''));
+  /// the chamber fan, as Bambu Studio does on the P2S, X2D, H2, H3C and P3C.
+  /// Mirrors the server's `uses_exhaust_fan_label`
+  /// (`EXHAUST_FAN_LABEL_MODELS`, #3521, #3737), including its normalization, so
+  /// a model reported as an internal code resolves the same way.
+  bool get usesExhaustFanLabel =>
+      (printerModelOf(model)?.fan ?? EnclosureFan.chamber) !=
+      EnclosureFan.chamber;
 
   /// Whether to offer the enclosure fan (big fan 2) at all.
   ///
@@ -548,10 +557,12 @@ class PrinterStatus {
   /// so the speed alone cannot tell a fitted machine from a base one. Servers
   /// from 1.2.5.2 answer that with [exhaustFanPresent]; older ones don't know,
   /// and `null` there keeps the pre-1.2.5.2 behaviour of showing the fan rather
-  /// than hiding a control that works.
+  /// than hiding a control that works. Everywhere else the fan is built in and
+  /// always offered (`MODELS_WITH_EXHAUST_KIT`, `PrintersPage.tsx`).
   bool get chamberFanAvailable =>
       bigFan2Speed != null &&
-      (!usesExhaustFanLabel || (exhaustFanPresent ?? true));
+      (printerModelOf(model)?.fan != EnclosureFan.exhaustKit ||
+          (exhaustFanPresent ?? true));
 
   /// true = heating, false = cooling, null = none/unknown mode.
   bool? get airductIsHeating => switch (airductMode) {
@@ -947,6 +958,24 @@ class AmsUnit with ValueEquality {
   /// The H3C's nine-slot AMS 3H.
   bool get isAms3h => unitAmsType(id ?? -1, amsType) == AmsType.zmultiA;
 
+  /// The P3C's seven-slot AMS 3P.
+  bool get isAms3p => unitAmsType(id ?? -1, amsType) == AmsType.zmultiB;
+
+  /// Whether the server takes Load and Unload for this unit's slots. Only the
+  /// AMS 3P can say no: a server that sends no [AmsTray.inHotend] refuses its
+  /// tray ids with a 400.
+  bool get takesSlotCommands =>
+      !isAms3p || (trays ?? const <AmsTray>[]).any((t) => t.inHotend != null);
+
+  /// Whether any slot of a rack AMS has its filament in its hotend: what the
+  /// web's Unload all waits for (`rackHasLoadedSlot`). A server without
+  /// [AmsTray.inHotend] can only say it of the AMS 3H, through the state.
+  bool get hasRackSlotInHotend =>
+      isRackAms(unitAmsType(id ?? -1, amsType)) &&
+      (trays ?? const <AmsTray>[]).any(
+        (t) => t.inHotend ?? (isAms3h && t.state == ams3hTrayInHotend),
+      );
+
   /// Wider than [isDrying]: the web lights the dryer through every phase from
   /// checking to stopping (`ams3hDryerActive`, `PrintersPage.tsx`), not only 2.
   /// Unlike the web's dryer box, a parked timer stays dark — the server flags
@@ -1018,6 +1047,7 @@ class AmsTray with ValueEquality {
     this.trayUuid,
     this.state,
     this.exists,
+    this.inHotend,
   });
 
   factory AmsTray.fromJson(Map<String, dynamic> json) =>
@@ -1065,6 +1095,12 @@ class AmsTray with ValueEquality {
   /// did not send it, and always on an external spool.
   final bool? exists;
 
+  /// A rack AMS slot's filament is in its hotend (server #3737, null on any
+  /// other unit and from an older server). The server decides it: the AMS 3H
+  /// from [state], the AMS 3P from its hotends, as it reports the same state
+  /// for every slot.
+  final bool? inHotend;
+
   /// Why a slot with no material is blank: `amsHelpers.ts::getEmptySlotKind`.
   /// [EmptySlotKind.unconfigured] is a spool the printer sees but cannot name
   /// (no RFID, or swapped in mid-print, #2527); the presence bit decides, and
@@ -1108,6 +1144,7 @@ class AmsTray with ValueEquality {
     trayUuid,
     state,
     exists,
+    inHotend,
   ];
 }
 

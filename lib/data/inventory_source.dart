@@ -113,7 +113,7 @@ abstract class SpoolInventorySource {
   Future<List<SpoolAssignment>> fetchAssignments({int? printerId});
 
   /// Assigns a spool to a slot (printer/AMS unit/tray).
-  Future<void> assignSpool(SpoolAssignmentDraft draft);
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft);
 
   /// Unassigns a spool from a slot.
   Future<void> unassignSpool(int printerId, int amsId, int trayId);
@@ -393,12 +393,14 @@ class NativeInventorySource implements SpoolInventorySource {
   }
 
   @override
-  Future<void> assignSpool(SpoolAssignmentDraft draft) => guard(
-    () => _dio.post<dynamic>(
-      Endpoints.inventoryAssignments,
-      data: draft.toNativeJson(),
-    ),
-  );
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft) =>
+      guard(() async {
+        final res = await _dio.post<dynamic>(
+          Endpoints.inventoryAssignments,
+          data: draft.toNativeJson(),
+        );
+        return SlotConfigOutcome.fromAssignResponse(res.data);
+      });
 
   @override
   Future<void> unassignSpool(int printerId, int amsId, int trayId) => guard(
@@ -636,18 +638,20 @@ class SpoolmanInventorySource implements SpoolInventorySource {
   }
 
   @override
-  Future<void> assignSpool(SpoolAssignmentDraft draft) => guard(
-    () => _dio.post<dynamic>(
-      Endpoints.spoolmanSlotAssignment,
-      data: {
-        'spoolman_spool_id': draft.spoolId,
-        'printer_id': draft.printerId,
-        'ams_id': draft.amsId,
-        'tray_id': draft.trayId,
-        if (draft.move) 'move': true,
-      },
-    ),
-  );
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft) =>
+      guard(() async {
+        final res = await _dio.post<dynamic>(
+          Endpoints.spoolmanSlotAssignment,
+          data: {
+            'spoolman_spool_id': draft.spoolId,
+            'printer_id': draft.printerId,
+            'ams_id': draft.amsId,
+            'tray_id': draft.trayId,
+            if (draft.move) 'move': true,
+          },
+        );
+        return SlotConfigOutcome.fromAssignResponse(res.data);
+      });
 
   /// The route is keyed on the spool, so the slot resolves to one first. An
   /// empty slot is not an error, the same way it is not on the native path.

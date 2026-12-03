@@ -79,6 +79,8 @@ void main() {
       expect(isGcodeCompatible('O1D', 'H2D'), isTrue);
       expect(isGcodeCompatible('O1C2', 'H2C'), isTrue);
       expect(isGcodeCompatible('N10', 'H3C'), isTrue);
+      expect(isGcodeCompatible('N11', 'P3C'), isTrue);
+      expect(isGcodeCompatible('N11', 'N10'), isFalse);
       expect(isGcodeCompatible('H3C', 'N10'), isTrue);
       expect(isGcodeCompatible('N10', 'H2C'), isFalse);
     });
@@ -116,6 +118,7 @@ void main() {
       expect(isGcodeCompatible('Bambu Lab A1 mini', 'A1 Mini'), isTrue);
       expect(isGcodeCompatible('Bambu Lab H2D', 'O1D'), isTrue);
       expect(isGcodeCompatible('Bambu Lab H3C', 'N10'), isTrue);
+      expect(isGcodeCompatible('Bambu Lab P3C', 'N11'), isTrue);
     });
 
     test('are matched whatever their case', () {

@@ -37,6 +37,9 @@ class _Server implements HttpClientAdapter {
   /// A host the request is sent on to before Cloudflare, as an alias is.
   final String? via;
 
+  /// The URL of each request, in order.
+  final urls = <Uri>[];
+
   /// The host of each request, in order.
   final hosts = <String>[];
   var calls = 0;
@@ -49,15 +52,20 @@ class _Server implements HttpClientAdapter {
   ) async {
     calls++;
     hosts.add(options.uri.host);
+    urls.add(options.uri);
     if (mode == _Mode.down) {
       throw DioException.connectionError(
         requestOptions: options,
         reason: 'no route',
       );
     }
-    final signIn =
-        mode == _Mode.refusing ||
-        (mode == _Mode.behind && presentedEdgeAccess() == null);
+    // As `EdgeHttpClient` does it: the URL a request starts on decides whether it
+    // carries the credential, and a redirect that follows never adds it.
+    final carried = presentedEdgeAccess()?.appliesTo(options.uri) ?? false;
+    final signIn = mode == _Mode.refusing || (mode == _Mode.behind && !carried);
+    final guarded = Uri.parse('https://${via ?? options.uri.host}/');
+    final moved =
+        !options.uri.isScheme('https') || options.uri.host != guarded.host;
     if (signIn) {
       return ResponseBody.fromString(
           '<html>Sign in</html>',
@@ -67,8 +75,7 @@ class _Server implements HttpClientAdapter {
           },
         )
         ..redirects = [
-          if (via != null)
-            RedirectRecord(301, 'GET', Uri.parse('https://$via/')),
+          if (moved) RedirectRecord(301, 'GET', guarded),
           RedirectRecord(302, 'GET', Uri.parse(_login)),
         ];
     }
@@ -128,8 +135,8 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> probe(WidgetTester tester) async {
-    await tester.enterText(find.byType(TextField).first, _url);
+  Future<void> probe(WidgetTester tester, [String url = _url]) async {
+    await tester.enterText(find.byType(TextField).first, url);
     await tester.tap(byLogId('setup.test_connection'));
     await tester.pumpAndSettle();
   }
@@ -306,6 +313,56 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'abc.access'), findsOneWidget);
     expect(saveEnabled(tester), isFalse, reason: 'the secret is typed again');
+  });
+
+  Future<void> saveToken(WidgetTester tester) async {
+    await tester.tap(setUp_);
+    await tester.pumpAndSettle();
+    await tester.enterText(idField, 'abc.access');
+    await tester.enterText(secretField, 's3cret');
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+  }
+
+  // An address typed without a scheme is plain http, which never carries the
+  // token, and an alias is a host it is not for: Cloudflare moves both to the
+  // guarded address, and the probe has to be asked there.
+  for (final (typed, alias) in <(String, String?)>[
+    ('printers.example.com', null),
+    ('http://printers.example.com:8000', null),
+    ('https://example.com', 'www.example.com'),
+    // The port is the one of the hop that went to Cloudflare, not a fixed 443.
+    ('https://example.com', 'www.example.com:8443'),
+    ('http://printers.example.com:8080', 'printers.example.com:8443'),
+  ]) {
+    testWidgets('a saved token connects from $typed', (tester) async {
+      via = alias;
+      await pump(tester);
+      await probe(tester, typed);
+      await saveToken(tester);
+
+      final reached = 'https://${alias ?? 'printers.example.com'}';
+      expect(find.text(pl.errEdgeAccessRejected), findsNothing);
+      expect(container.read(setupControllerProvider).probe, isNotNull);
+      expect(container.read(setupControllerProvider).baseUrl, reached);
+    });
+  }
+
+  testWidgets('a token refused from an http address is asked about once', (
+    tester,
+  ) async {
+    mode = _Mode.refusing;
+    await pump(tester);
+    await probe(tester, 'printers.example.com');
+    await saveToken(tester);
+    server.urls.clear();
+
+    await tester.tap(byLogId('setup.test_connection'));
+    await tester.pumpAndSettle();
+
+    expect(server.urls.map((u) => u.scheme), ['http', 'https']);
+    expect(find.text(pl.errEdgeAccessRejected), findsOneWidget);
   });
 
   for (final scale in [1.0, 1.5, 2.0]) {

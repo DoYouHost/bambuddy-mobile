@@ -35,6 +35,190 @@ void main() {
     return WearRpcResponse.decode(watch.sent.single)!;
   }
 
+  group('the plate-clear setting beside the fleet', () {
+    void fleet({required bool awaiting}) {
+      adapter
+        ..onGet(
+          '/api/v1/printers/',
+          (s) => s.reply(200, [
+            {'id': 1, 'name': 'X1C'},
+          ]),
+        )
+        ..onGet(
+          '/api/v1/printers/1/status',
+          (s) => s.reply(200, {'id': 1, 'awaiting_plate_clear': awaiting}),
+        );
+    }
+
+    Future<Map<String, dynamic>> read() async => (await roundTrip(
+      WearRelayHandler(watch: watch, dio: () => dio),
+      WearRpcRequest.create(WearRpcAction.getFleet),
+    )).data!;
+
+    for (final required in [true, false]) {
+      test('says $required where a printer waits for its plate', () async {
+        fleet(awaiting: true);
+        adapter.onGet(
+          '/api/v1/settings',
+          (s) => s.reply(200, {'require_plate_clear': required}),
+        );
+
+        expect((await read())['plateGate'], required);
+      });
+    }
+
+    test('is left out, not "no", when the settings cannot be read', () async {
+      fleet(awaiting: true);
+      adapter.onGet(
+        '/api/v1/settings',
+        (s) => s.reply(500, {'detail': 'boom'}),
+      );
+
+      final data = await read();
+
+      expect(data.containsKey('plateGate'), isFalse);
+      expect(data['printers'], hasLength(1));
+    });
+
+    test('is not asked for while no printer waits', () async {
+      fleet(awaiting: false);
+      final log = captureRequests(dio);
+
+      expect((await read()).containsKey('plateGate'), isFalse);
+      expect([
+        for (final r in log.requests) r.path,
+      ], isNot(contains('/api/v1/settings')));
+    });
+  });
+
+  group('the queue', () {
+    WearRelayHandler handler() =>
+        WearRelayHandler(watch: watch, dio: () => dio);
+
+    test('a queue command reaches the server', () async {
+      adapter.onPost(
+        '/api/v1/queue/4/cancel',
+        (s) => s.reply(200, {'message': 'ok'}),
+      );
+
+      final res = await roundTrip(
+        handler(),
+        WearRpcRequest.create(
+          WearRpcAction.queueWrite,
+          args: {'op': 'cancel', 'itemId': 4},
+        ),
+      );
+
+      expect(res.ok, isTrue, reason: '${res.error}');
+    });
+
+    // The action is what the retry rules read, so it must match the op.
+    for (final (action, args) in [
+      (WearRpcAction.queueWrite, {'op': 'duplicate', 'itemId': 4}),
+      (WearRpcAction.queueRead, {'op': 'cancel', 'itemId': 4}),
+      (WearRpcAction.queueWrite, {'op': 'unheard-of'}),
+      (WearRpcAction.queueWrite, {'op': 'cancel'}),
+    ]) {
+      test('${action.name} with $args is refused', () async {
+        final res = await roundTrip(
+          handler(),
+          WearRpcRequest.create(action, args: args),
+        );
+
+        expect(res.error, 'bad-request');
+      });
+    }
+  });
+
+  group('the smart plug', () {
+    WearRelayHandler handler() =>
+        WearRelayHandler(watch: watch, dio: () => dio);
+
+    Future<WearRpcResponse> read() => roundTrip(
+      handler(),
+      WearRpcRequest.create(WearRpcAction.getPlug, printerId: 1),
+    );
+
+    void plugs(List<Map<String, dynamic>> list) =>
+        adapter.onGet('/api/v1/smart-plugs/', (s) => s.reply(200, list));
+
+    test('getPlug answers with the printer\'s main plug, raw', () async {
+      plugs([
+        {'id': 1, 'printer_id': 1, 'controls_printer_power': false},
+        {'id': 2, 'printer_id': 1, 'name': 'Outlet', 'extra': 'kept'},
+        {'id': 3, 'printer_id': 2},
+      ]);
+      adapter.onGet(
+        '/api/v1/smart-plugs/2/status',
+        (s) => s.reply(200, {'state': 'ON'}),
+      );
+
+      final res = await read();
+
+      expect(res.data!['plug'], {
+        'id': 2,
+        'printer_id': 1,
+        'name': 'Outlet',
+        'extra': 'kept',
+      });
+      expect(res.data!['status'], {'state': 'ON'});
+    });
+
+    test('getPlug of a printer without one is an empty ok', () async {
+      plugs([
+        {'id': 3, 'printer_id': 2},
+      ]);
+
+      final res = await read();
+
+      expect(res.ok, isTrue);
+      expect(res.data, isEmpty);
+    });
+
+    test('a status that cannot be read leaves the plug', () async {
+      plugs([
+        {'id': 2, 'printer_id': 1},
+      ]);
+      adapter.onGet(
+        '/api/v1/smart-plugs/2/status',
+        (s) => s.reply(500, {'detail': 'boom'}),
+      );
+
+      final res = await read();
+
+      expect(res.data!.keys, ['plug']);
+    });
+
+    for (final (action, wire) in [
+      (WearRpcAction.plugOn, 'on'),
+      (WearRpcAction.plugOff, 'off'),
+    ]) {
+      test('${action.name} switches the named plug', () async {
+        adapter.onPost(
+          '/api/v1/smart-plugs/9/control',
+          (s) => s.reply(200, {'success': true}),
+          data: {'action': wire},
+        );
+
+        final res = await roundTrip(
+          handler(),
+          WearRpcRequest.create(action, printerId: 1, plugId: 9),
+        );
+
+        expect(res.ok, isTrue, reason: '${res.error}');
+      });
+    }
+
+    test('a switch without a plug id is a bad request', () async {
+      final res = await roundTrip(
+        handler(),
+        WearRpcRequest.create(WearRpcAction.plugOff, printerId: 1),
+      );
+
+      expect(res.error, 'bad-request');
+    });
+  });
+
   test('getFleet: raw list + statuses pass through, correlated id', () async {
     adapter
       ..onGet(

@@ -99,7 +99,7 @@ void main() {
       expect(unitAmsType(5, 99), AmsType.ams, reason: 'nonsense type');
     });
 
-    test('the AMS 3H numbers its nine slots 28-36, an AMS-B from 37', () {
+    test('the AMS 3H numbers its nine slots 28-36, an AMS 3P from 37', () {
       expect(
         [for (var s = 0; s < 9; s++) globalTrayId(amsId: 32, trayId: s)],
         [for (var s = 0; s < 9; s++) 28 + s],
@@ -114,7 +114,7 @@ void main() {
 
     test('numbers the H3C both ways', () {
       expect(h3c.rack, isTrue);
-      for (var slot = 0; slot < rackSlotCount; slot++) {
+      for (var slot = 0; slot < maxRackSlotCount; slot++) {
         final tray = h3c.globalTrayIdOf(32, slot);
         expect(tray, 28 + slot);
         expect(h3c.locate(tray), (amsId: 32, trayId: slot));
@@ -235,6 +235,80 @@ void main() {
       expect(amsSlotName(32, 6), 'AMS 3H · 7');
       expect(formatSlotLabel(32, 6, isHt: false), '3H-7');
       expect(formatSlotLabel(1, 2, isHt: false), 'B3');
+    });
+  });
+
+  // Server #3737 (`tray_ids.py`, `trayIds.ts`).
+  group('rack printer (P3C)', () {
+    final p3c = TrayLayout.of(const [(id: 33, amsType: AmsType.zmultiB)]);
+
+    test('unit 33 is the AMS 3P where the server names no type', () {
+      expect(unitAmsType(33), AmsType.zmultiB);
+      expect(unitAmsType(33, AmsType.ams), AmsType.ams, reason: 'type wins');
+    });
+
+    test('numbers its seven slots 37-43 both ways', () {
+      expect(p3c.rack, isTrue);
+      expect(p3c.rackSlots, 7);
+      for (var slot = 0; slot < 7; slot++) {
+        final tray = p3c.globalTrayIdOf(33, slot);
+        expect(tray, 37 + slot);
+        expect(p3c.locate(tray), (amsId: 33, trayId: slot));
+        expect(localSlotOf(tray, p3c), (amsId: 33, trayId: slot));
+      }
+    });
+
+    test('44 and 45 are not its slots: it has seven, not nine', () {
+      expect(p3c.locate(44), (amsId: 11, trayId: 0));
+      expect(p3c.locate(45), (amsId: 11, trayId: 1));
+    });
+
+    test('37-43 are the AMS 3P without live data, even past a unit 7', () {
+      for (final layout in [
+        TrayLayout.of(const []),
+        TrayLayout.of(const [(id: 7, amsType: null)]),
+      ]) {
+        expect(layout.locate(37), (amsId: 33, trayId: 0));
+        expect(layout.locate(43), (amsId: 33, trayId: 6));
+        expect(layout.locate(44), (amsId: 11, trayId: 0));
+      }
+    });
+
+    test('a listed AMS 3H does not give 37 to an AMS 3P', () {
+      final h3c = TrayLayout.of(const [(id: 32, amsType: AmsType.zmultiA)]);
+      expect(h3c.locate(37), (amsId: 9, trayId: 1));
+      expect(h3c.rackSlots, 9);
+    });
+
+    test('a P3C is a rack printer by its model, with an AMS 3P', () {
+      for (final model in ['P3C', 'p3c', ' N11 ']) {
+        expect(rackAmsOfModel(model), AmsType.zmultiB, reason: model);
+      }
+      final bare = TrayLayout.of(const [], const [254, 255], 'N11');
+      expect(bare.units, {ams3pUnit: AmsType.zmultiB});
+      expect(bare.rackSlots, 7);
+    });
+
+    test('seven positions by its model where only another unit is listed', () {
+      // The AMS 3P unplugged and an AMS-HT left: still a seven-hotend rack.
+      final layout = TrayLayout.of(
+        const [(id: 128, amsType: null)],
+        const [249, 255],
+        'P3C',
+      );
+      expect(layout.rack, isTrue);
+      expect(layout.rackSlots, 7);
+    });
+
+    test('nine positions where neither a rack AMS nor the model says', () {
+      expect(TrayLayout.of(const [], const [249]).rackSlots, 9);
+    });
+
+    test('names the AMS 3P and its slots as the web does', () {
+      expect(amsUnitName(33), 'AMS 3P');
+      expect(amsUnitName(40, amsType: AmsType.zmultiB), 'AMS 3P');
+      expect(amsSlotName(33, 4), 'AMS 3P · 5');
+      expect(formatSlotLabel(33, 4, isHt: false), '3P-5');
     });
   });
 

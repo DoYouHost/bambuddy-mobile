@@ -5,7 +5,7 @@ import '../models/process_option.dart';
 /// slot.
 ///
 /// The server panel's own set, copied rather than widened
-/// (`frontend/src/components/SlicerSettingsPanel.tsx::FILAMENT_SLOT_OPTIONS`).
+/// (`frontend/src/utils/processFilamentSlots.ts::FILAMENT_SLOT_OPTIONS`).
 /// `wipe_tower_filament` holds the same kind of integer and is deliberately not
 /// among them: its 0 means "whichever is available, preferring non-soluble", so
 /// offering it as "Default" would name a behaviour the slicer does not have.

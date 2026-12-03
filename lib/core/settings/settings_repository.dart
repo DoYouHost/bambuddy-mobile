@@ -13,6 +13,8 @@ import 'appearance_prefs.dart';
 import 'controller_prefs.dart';
 import 'label_print_prefs.dart';
 import 'print_options.dart';
+import 'ams_view.dart';
+import 'printer_card_layout.dart';
 import 'server_profile.dart';
 import 'sign_in_reason.dart';
 
@@ -28,6 +30,8 @@ class SettingsRepository {
   static const _notifPrefsKey = 'notification_prefs';
   static const _maintNotifiedKey = 'maintenance_notified_due_ids';
   static const _maintDirtyKey = 'maintenance_dirty';
+  static const _maintLogPrinterKey = 'maintenance_log_printer';
+  static const _spoolScanNfcKey = 'spool_scan_nfc';
 
   /// `FinishAlertMemory`'s entry; named here because a server change clears it.
   static const finishAlertKey = 'finish_alert_last';
@@ -40,6 +44,13 @@ class SettingsRepository {
   static const _no3mfDismissedKey = 'archive_no3mf_dismissed';
   static const _mergeDismissedAtKey = 'archive_merge_dismissed_at';
   static const _printerCardsCollapsedKey = 'printer_cards_collapsed';
+  static const _amsViewKey = 'ams_view';
+
+  /// Written by the versions that had only the compact switch; read only while
+  /// [_amsViewKey] is absent, and removed with the first choice.
+  static const _compactAmsLayoutKey = 'compact_ams_layout';
+  static const _printerCardLayoutKey = 'printer_card_layout';
+  static const _compactAmsPrintersKey = 'compact_ams_printers';
   static const _wallKeepAwakeKey = 'wall_keep_screen_awake';
   static const _wallPanelExpandedKey = 'wall_panel_expanded';
   static const _wallLiveCameraKey = 'wall_live_camera';
@@ -135,6 +146,7 @@ class SettingsRepository {
   Future<void> _forgetServerState() async {
     await _prefs.remove(_maintNotifiedKey);
     await _prefs.remove(finishAlertKey);
+    await _prefs.remove(_maintLogPrinterKey);
   }
 
   /// Not a secret: a CA certificate is public by design. Kept across "change
@@ -293,6 +305,22 @@ class SettingsRepository {
   Future<void> saveMergeDismissedAt(int groups) =>
       _prefs.setInt(_mergeDismissedAtKey, groups);
 
+  /// Whether the spool scanner last read NFC rather than the camera, so it opens
+  /// on the one that was used. Absent reads as the camera, the only way it
+  /// scanned before NFC. A choice of this device, kept across servers.
+  bool loadSpoolScanNfc() => _prefs.getBool(_spoolScanNfcKey) ?? false;
+
+  Future<void> saveSpoolScanNfc(bool nfc) =>
+      _prefs.setBool(_spoolScanNfcKey, nfc);
+
+  /// The printer whose maintenance log was open last, so the log opens on it
+  /// again. Null until one was opened. A printer id means something only on the
+  /// server that issued it, so a new server forgets it.
+  int? loadMaintenanceLogPrinter() => _prefs.getInt(_maintLogPrinterKey);
+
+  Future<void> saveMaintenanceLogPrinter(int printerId) =>
+      _prefs.setInt(_maintLogPrinterKey, printerId);
+
   /// Whether dashboard printer cards open collapsed. Absent reads as expanded,
   /// the only look installs had before the setting existed.
   bool loadPrinterCardsCollapsed() =>
@@ -300,6 +328,49 @@ class SettingsRepository {
 
   Future<void> savePrinterCardsCollapsed(bool collapsed) =>
       _prefs.setBool(_printerCardsCollapsedKey, collapsed);
+
+  /// How printer cards draw the AMS. Absent reads as what the older compact
+  /// switch said (the list when it was never turned on), so an install that
+  /// chose before the three views keeps its choice.
+  AmsView loadAmsView() {
+    final wire = _prefs.getString(_amsViewKey);
+    return AmsView.fromStored(
+      wire,
+      legacyCompact:
+          wire == null && (_prefs.getBool(_compactAmsLayoutKey) ?? false),
+    );
+  }
+
+  /// Throws when the write does not land, like [savePrinterCardLayout]. The
+  /// per-printer switches an earlier version kept, and its compact flag, are
+  /// forgotten with it: the card has no switch of its own any more, and the
+  /// choice made here is the one that counts. That clean-up is best effort, so
+  /// a failure of it cannot undo a choice already written.
+  Future<void> saveAmsView(AmsView view) async {
+    if (!await _prefs.setString(_amsViewKey, view.wire)) {
+      throw StateError('AMS view was not written');
+    }
+    for (final key in [_compactAmsPrintersKey, _compactAmsLayoutKey]) {
+      try {
+        await _prefs.remove(key);
+      } catch (_) {
+        // The old key is dead weight, not state.
+      }
+    }
+  }
+
+  /// How printer cards are laid out. Absent or unknown reads as the standard
+  /// card, which is what every earlier version drew.
+  PrinterCardLayout loadPrinterCardLayout() =>
+      PrinterCardLayout.fromWire(_prefs.getString(_printerCardLayoutKey));
+
+  /// Throws when the write does not land: on Android a failed write is a `false`,
+  /// not an error, and the choice would look kept until the next start.
+  Future<void> savePrinterCardLayout(PrinterCardLayout layout) async {
+    if (!await _prefs.setString(_printerCardLayoutKey, layout.wire)) {
+      throw StateError('printer card layout was not written');
+    }
+  }
 
   /// Whether wall mode holds the screen on. Absent reads as on: an always-on
   /// view is what the mode is for.

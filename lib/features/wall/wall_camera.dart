@@ -9,6 +9,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../camera/camera_view.dart';
 import '../camera/mjpeg_view.dart';
+import '../camera/zoomable.dart';
 import '../camera/demo_camera_feed.dart';
 
 /// A printer's camera filling its wall tile (docs/tv-flavor.md §13.2, D12).
@@ -215,14 +216,18 @@ class _SnapshotsState extends State<_Snapshots> {
           child: Padding(
             padding: const EdgeInsets.all(DashSpace.sm),
             // A pill does not ellipsize; on a narrow tile it shrinks instead.
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: DashPill(
-                label: l10n.wallLivePaused,
-                accent: t.accentOrange,
-                accentInk: t.accentOrangeInk,
-                icon: Icons.pause_circle_outline_rounded,
-                dense: true,
+            // Back to normal size when a zoomed picture falls to snapshots: the
+            // pill must be on screen, or a still frame passes for live.
+            child: ResetsZoom(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: DashPill(
+                  label: l10n.wallLivePaused,
+                  accent: t.accentOrange,
+                  accentInk: t.accentOrangeInk,
+                  icon: Icons.pause_circle_outline_rounded,
+                  dense: true,
+                ),
               ),
             ),
           ),

@@ -809,6 +809,30 @@ class SpoolAssignment {
   String get slotLabel => amsSlotName(amsId, trayId, unit: amsLabel);
 }
 
+/// What an accepted assignment did to the printer's slot, read from the answer
+/// to the assign request of either backend.
+enum SlotConfigOutcome {
+  /// Sent to the printer, or the server says nothing about it (Spoolman before
+  /// server #3771).
+  configured,
+
+  /// The slot read empty, so it is configured when the spool goes in (#1680).
+  waitsForSpool,
+
+  /// The printer was not connected, so it is configured once it is back
+  /// (#3771). Before that the built-in inventory reports it as
+  /// [waitsForSpool], and Spoolman as [configured].
+  waitsForPrinter;
+
+  /// `printer_offline` comes first: the server sets `pending_config` with it.
+  static SlotConfigOutcome fromAssignResponse(Object? json) {
+    if (json is! Map) return configured;
+    if (json['printer_offline'] == true) return waitsForPrinter;
+    if (json['pending_config'] == true) return waitsForSpool;
+    return configured;
+  }
+}
+
 /// Spool-to-slot assignment request (`SpoolAssignmentCreate`). Physical key
 /// is triple (printer, AMS unit, tray); for external spool `amsId=255`,
 /// `trayId` distinguishes extruder (0=left, 1=right — see [SpoolAssignment]).

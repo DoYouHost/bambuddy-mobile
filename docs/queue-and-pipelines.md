@@ -3,6 +3,24 @@
 What the server does on these surfaces that the schema does not say. Billing's effect on
 queue writes is in [billing.md](billing.md).
 
+## The watch's queue
+
+`lib/wear/screens/wear_queue_*.dart`, fed by `WatchQueueGateway`
+([wear-relay.md](wear-relay.md)). It has the phone's list, reorder, start (printer
+picker, filament mapping, plate question), the three removals with the same
+questions, duplicate, resume after failure, and the history with remove and clear.
+**Left on the phone on purpose** (the maintainer's call, 2026-11-30): the edit
+form, bulk edit, queueing a history row again (it opens the print form) and the
+G-code preview. The mapping screen matches with the same core functions as the
+phone's sheet; from the queue neither offers "force colour match" nor changes a
+rack position.
+
+**Reorder is a long press and a drag** (picked over buttons and a move screen).
+One recognizer serves the whole list: the curved list disposes rows it scrolls
+away, and `ReorderableListView` cannot draw in it. At the face's edge
+`EdgeDraggingAutoScroller` scrolls. A screen reader moves a row with the custom
+actions "Move up" and "Move down". The 10 s poll waits while a row is lifted.
+
 ## Leaving the queue: three routes, not one
 
 `print_queue.py` splits it, and each route refuses what the others handle. All three are
@@ -65,16 +83,51 @@ whenever the lengths differ was rejected: a shortened list does not say where it
 shortened, so it would also blank rows that are right today. The real fix is server-side
 (the same filter on both joins); it has not been reported upstream.
 
-## The filament chips on a queue row
+## The queue card
+
+`lib/features/queue/queue_card.dart` draws a row; `queue_card_text.dart` its text,
+`queue_filament_row.dart` the filaments, `queue_card_actions.dart` the three-dot menu.
+
+- **One rule for position.** The drag handle, the picture and the menu are centred on
+  the height of the card, whatever it holds. The text block (name, grey line, batch,
+  filaments) is the only thing that decides that height. Earlier the handle sat at the
+  top, the picture followed the header and the printing card had no handle, so pictures
+  stood in two columns. `queue_screen_test.dart` ("where the handle, the picture and the
+  menu stand") measures three cards of different height.
+- **The slots stay.** The handle and the menu each have a 48 dp slot flush with the
+  card's edge, the 24 dp glyph in its middle. The printing card keeps an empty handle
+  slot, and a selection empties both slots instead of removing them, so no picture
+  moves under the finger. On a 411 dp phone the text column is 221 dp wide.
+- **From 150% text** the handle, the picture and the menu are a bar of their own, a
+  fixed 48 dp on every card, and the text takes the card's width under it, starting on
+  the picture's left edge. Measured in a mock-up with the real fonts, four cards took
+  about 960 dp against about 1030 dp for one row with a three-line name; the bar costs
+  height but keeps names whole.
+- **A waiting job writes no status.** Every row in the queue is waiting, so the grey line
+  starts with a status only when that is news: Printing, Paused, Scheduled, or a status
+  this app does not know, in its colour. The Staged badge, the printer or target, the
+  time and the slicer marker follow. A screen reader always hears the name and the
+  status in one stop (`Hook, Waiting, A1 mini`).
+- **The filaments are one capsule**, not one chip each: the colour discs side by side
+  (at most six, each covering 30 % of the one before), then the materials counted
+  (`PLA ×2 · PETG`) and the empty trays in the warning colour (`Empty ×2`). A row of six
+  trays took three rows of chips. The tray, the spool and the colour name of each
+  filament are in the spoken label (`A1 · PETG · Blue`), as the web's chips write them,
+  but are no longer drawn. An empty tray is a ring in the warning colour, not the
+  dashed one of the mock-up.
+
+### Which filaments a row shows
 
 `resolveQueueFilaments` (`lib/features/queue/queue_filaments.dart`) ports the web's
 function of the same name in `QueuePage.tsx`. The plate metadata decides which slots
 the job uses (`used_in_plate` and `used_grams > 0`), each slot's queue override
-replaces only that slot (#3132), and where `ams_mapping` names a tray the chip shows
-the tray's live filament and label (`A1 · PETG · Blue`). Before the plates arrive,
+replaces only that slot (#3132), and where `ams_mapping` names a tray the row takes
+the tray's live filament and label (`A1 · PETG · Blue`, which the capsule's spoken
+label keeps). Before the plates arrive,
 or for a file without them, the overrides and then the item's own colour stand in.
 
-A mapped tray gets the warning chip (`A2 · Empty · White`) only when the printer
+A mapped tray is flagged (a warning ring in the capsule, `Empty` counted, and
+`A2 · Empty · White` spoken) only when the printer
 **positively** reports it empty (`AmsTray.emptyKind` is `empty`): the scheduler
 dispatches a stored mapping as-is, so a spool unloaded after queueing sends the job to
 an empty slot. Offline, a unit gone, an external input (it sends no presence signal)
@@ -201,6 +254,19 @@ of the model the caller may use and restores nothing; the toast is the plain "Qu
 resumed". A server older than the route never writes the reason, so the banner and
 the route arrive together. The demo's item 108 (any P1S) waits behind the same failed
 print; the contract test replays the banner's recorded write on the seeded X1C.
+
+## Duplicate (server 1.3.3)
+
+A row's ⋮ menu and the selection bar (`mayDuplicateQueueProvider`: the gate row
+`queueDuplicate` and `queue:create`) send `POST /queue/duplicate`; the entry is
+absent, not greyed as on the web, where it cannot work. The row offers it for what
+`QueueItem.canDuplicate` allows (queued or printing, not a printer-card upload), the bar
+sends the whole selection (and shows only while something picked can be copied; a user with `queue:create` alone can still pick, as on the web) and the notifier counts what it left out with what the server
+skipped. A selection holds queued jobs only, so a printing job is copied from its own row.
+`QueueNotifier.duplicating` drops a second tap while a request is in flight: two taps
+would add two sets of copies. The picks clear after a bulk copy that made one and stay after a refusal or a copy of none.
+The bar's write is recorded in `test/fixtures/sent/queue_duplicate.json` and replayed by
+the contract test.
 
 ## Slicer pipelines
 

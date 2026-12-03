@@ -9,8 +9,8 @@ import '../../core/api/api_exceptions.dart';
 import '../../core/models/available_filament.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/printer.dart';
+import '../../core/models/queue_access.dart';
 import '../../core/models/queue_item.dart';
-import '../../core/settings/server_profile.dart';
 import '../../data/queue_repository.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
@@ -35,22 +35,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     final profile = ref.watch(serverProfileProvider);
     if (profile == null) return const [];
     final all = await ref.read(queueRepositoryProvider).fetchActive();
-    return _activeSorted(all);
-  }
-
-  static int _printingFirst(QueueItem i) =>
-      i.statusKind == QueueItemStatusKind.printing ? 0 : 1;
-
-  List<QueueItem> _activeSorted(List<QueueItem> items) {
-    // Printing always on top (pinned, non-reorderable in UI), then rest by
-    // `position` with `id` as tiebreaker: server defaults all to `position == 1`
-    // until queue is arranged, so stable tiebreaker is needed or order is undefined.
-    return items.where((i) => i.isActive).toList()..sort((a, b) {
-      final byPrinting = _printingFirst(a).compareTo(_printingFirst(b));
-      if (byPrinting != 0) return byPrinting;
-      final byPos = a.position.compareTo(b.position);
-      return byPos != 0 ? byPos : a.id.compareTo(b.id);
-    });
+    return activeQueue(all);
   }
 
   /// Pull-to-refresh / refresh after mutation. Keeps previous list underneath
@@ -72,7 +57,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
         : Future<void>.value();
     final next = await AsyncValue.guard(
       () async =>
-          _activeSorted(await ref.read(queueRepositoryProvider).fetchActive()),
+          activeQueue(await ref.read(queueRepositoryProvider).fetchActive()),
     );
     if (!ref.mounted) return;
     state = next;
@@ -137,7 +122,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   /// keep the order they have *now*, so a delete, a reorder or a refresh that
   /// landed while the request was out survives its rollback.
   ///
-  /// Not [_activeSorted]: a reorder that succeeded leaves the rows' `position`
+  /// Not [activeQueue]: a reorder that succeeded leaves the rows' `position`
   /// fields as they were, so sorting by them would undo it.
   List<QueueItem> _placedBack(
     QueueItem item,
@@ -149,8 +134,8 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     // the pin below is the queue's own.
     var at = restoredPositionOf(out, item, before, idOf: (i) => i.id);
     // Printing rows stay pinned on top whatever the rows around them did.
-    final pinned = out.takeWhile((i) => _printingFirst(i) == 0).length;
-    at = _printingFirst(item) == 0
+    final pinned = out.takeWhile((i) => queuePrintingFirst(i) == 0).length;
+    at = queuePrintingFirst(item) == 0
         ? math.min(at, pinned)
         : math.max(at, pinned);
     return out..insert(at, item);
@@ -227,6 +212,61 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
       onSuccess: refresh,
     );
     return (outcome: outcome, result: result);
+  }
+
+  /// Another copy of each of [items] at the end of the queue
+  /// (`POST /queue/duplicate`). Only what the route can copy is sent, as the
+  /// web does; [notCopied] adds those left out here to the ones the server
+  /// skipped, because a 200 is not "all done". The list is reloaded on success.
+  /// [logId] is the control that asked, in the `logTag` vocabulary: a row's
+  /// action and the selection's bar are two different controls.
+  Future<({ActionOutcome outcome, int added, int notCopied})> duplicate(
+    List<QueueItem> items, {
+    required String logId,
+  }) async {
+    duplicating = true;
+    try {
+      return await _duplicate(items, logId: logId);
+    } finally {
+      duplicating = false;
+    }
+  }
+
+  /// True while a copy request is in flight: a second tap meanwhile would add a
+  /// second set of copies, so [duplicateQueueItems] ignores it.
+  bool duplicating = false;
+
+  Future<({ActionOutcome outcome, int added, int notCopied})> _duplicate(
+    List<QueueItem> items, {
+    required String logId,
+  }) async {
+    final copiable = [
+      for (final item in items)
+        if (item.canDuplicate) item.id,
+    ];
+    var notCopied = items.length - copiable.length;
+    var added = 0;
+    if (copiable.isEmpty) {
+      return (outcome: ActionOutcome.ok, added: 0, notCopied: notCopied);
+    }
+    final outcome = await runAction(
+      () async {
+        final result = await ref
+            .read(queueRepositoryProvider)
+            .duplicate(copiable);
+        added = result.created.length;
+        notCopied += result.skipped;
+      },
+      logId: logId,
+      onSuccess: refresh,
+    );
+    // A list longer than one request goes in pieces, and an early piece may have
+    // been copied before a later one failed: show what is there.
+    if (!outcome.isOk &&
+        copiable.length > QueueRepository.duplicateBatchLimit) {
+      await refresh();
+    }
+    return (outcome: outcome, added: added, notCopied: notCopied);
   }
 
   /// Clear the previous-print gate on [printerId] and restore the jobs it
@@ -363,59 +403,45 @@ class QueueSkippedNotifier extends AsyncNotifier<List<QueueItem>> {
 /// OFFLINE printers (bambuddy will wake them before start).
 typedef PrinterCandidate = ({Printer printer, bool online, bool hasPlug});
 
-/// Whether the signed-in user's jobs wait for a reviewer to start them, and
-/// they may start none (#1620) — the web's `needsReview`. No for an unknown
-/// identity and for a server not known to have the gate: the server says so
-/// itself then (`queueWriteMessage`).
-final awaitingReviewProvider = Provider<bool>((ref) {
-  if (!ref.watch(queueReviewGateProvider).orFalse) return false;
-  final me = ref.watch(currentUserProvider).value;
-  return me != null &&
-      !me.can(Permissions.queueStartUnreviewed) &&
-      !me.can(Permissions.queueUpdateAll);
-});
+/// [queueAwaitingReview] for the signed-in user.
+final awaitingReviewProvider = Provider<bool>(
+  (ref) => queueAwaitingReview(
+    reviewGate: ref.watch(queueReviewGateProvider).orFalse,
+    me: ref.watch(currentUserProvider).value,
+  ),
+);
 
 /// The job a Start is asked about: who queued it, and the printer it already
 /// has.
 typedef StartTarget = ({int? createdById, int? printerId});
 
-/// Whether starting a job [createdById] queued would claim it: it has no owner
-/// and the user may only touch their own jobs. The server then refuses every
-/// `PATCH` (`print_queue.py::update_queue_item`) until `/start` has made the
-/// job theirs (#1670), so such a start can neither assign a printer nor save a
-/// mapping first — it goes straight to the route, as the web's Play does.
-final startClaimsJobProvider = Provider.family<bool, int?>((ref, createdById) {
-  if (createdById != null) return false;
-  if (ref.watch(serverProfileProvider)?.authMode == AuthMode.apiKey) {
-    return false;
-  }
-  final me = ref.watch(currentUserProvider).value;
-  return me != null && !me.can(Permissions.queueUpdateAll);
-});
+/// [queueStartClaims] for this session.
+final startClaimsJobProvider = Provider.family<bool, int?>(
+  (ref, createdById) => queueStartClaims(
+    createdById: createdById,
+    authMode: ref.watch(serverProfileProvider)?.authMode,
+    me: ref.watch(currentUserProvider).value,
+  ),
+);
 
-/// Whether to offer Start on [target] — the server's rule
-/// (`print_queue.py::start_queue_item`, `auth.py::may_start_queue_item`) plus
-/// #1620, not the web's. The web greys Start on a job with no owner unless the
-/// user holds update-all, but the route lets update-own start one and makes
-/// them its owner: jobs from the virtual printer arrive that way (#1670). Only
-/// with a printer already on it — see [startClaimsJobProvider].
-///
-/// An API key is checked against update-all alone
-/// (`require_ownership_permission`), so its owner's own jobs are not enough.
-final mayStartQueueItemProvider = Provider.family<bool, StartTarget>((
-  ref,
-  target,
-) {
-  if (ref.watch(awaitingReviewProvider)) return false;
-  final me = ref.watch(currentUserProvider).value;
-  if (ref.watch(serverProfileProvider)?.authMode == AuthMode.apiKey) {
-    return me?.can(Permissions.queueUpdateAll) ?? true;
-  }
-  if (me == null || me.can(Permissions.queueUpdateAll)) return true;
-  if (!me.can(Permissions.queueUpdateOwn)) return false;
-  return target.createdById == me.id ||
-      (target.createdById == null && target.printerId != null);
-});
+/// [mayStartQueuedJob] for this session.
+final mayStartQueueItemProvider = Provider.family<bool, StartTarget>(
+  (ref, target) => mayStartQueuedJob(
+    createdById: target.createdById,
+    printerId: target.printerId,
+    awaitingReview: ref.watch(awaitingReviewProvider),
+    authMode: ref.watch(serverProfileProvider)?.authMode,
+    me: ref.watch(currentUserProvider).value,
+  ),
+);
+
+/// Whether to offer Duplicate: the route needs `queue:create` and exists since
+/// server 1.3.3. Hidden, not greyed, where it cannot work (the web greys it).
+final mayDuplicateQueueProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(queueDuplicateProvider).orFalse &&
+      ref.watch(permissionProvider(Permissions.queueCreate)),
+);
 
 /// Filaments loaded on active printers of a model, for the Edit Queue Item
 /// filament-override dropdowns. Keyed by `(model, location)` — location `''`

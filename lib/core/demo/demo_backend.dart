@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -21,6 +22,7 @@ import 'demo_label_templates.dart';
 import 'demo_labels.dart';
 import 'demo_finance.dart';
 import 'demo_manyfold.dart';
+import 'demo_nfc.dart';
 
 /// In-process fake bambuddy server for demo mode (see [DemoConfig]).
 ///
@@ -406,13 +408,13 @@ class DemoBackend {
         // gated control appears over data that is not there — and the queue
         // form would offer two states over three-state calibrations.
         //
-        // 1.3.1 is the newest row of the gate table (`move` on an assignment);
+        // 1.3.3 is the newest row of the gate table (Unload All on an AMS 3H);
         // the beta suffix because that is where the contract really lives
         // today. Every older row is below it, so no gate hides a demo feature —
         // the users listing is the one thing decided by probing instead.
         if (at(1, 'version')) {
           return demoOk(const {
-            'version': '1.3.1b1',
+            'version': '1.3.3b1',
             'repo': 'maziggy/bambuddy',
           });
         }
@@ -560,6 +562,23 @@ class DemoBackend {
         if (at(2, 'ams')) {
           // `ams/{ams}/tray/{tray}/reset` — the tray id sits past the literal.
           if (at(6, 'reset')) return _resetSlot(pid, id(3) ?? 0, id(5) ?? 0);
+          // Unload All names its refusals: only the H3C and the P3C have a
+          // rack AMS, each with one slot's filament in its hotend.
+          if (at(3, 'unload-all')) {
+            final unit = switch (pid) {
+              7 => 'AMS 3H',
+              8 => 'AMS 3P',
+              _ => null,
+            };
+            if (unit == null) {
+              return demoRefuse(400, 'Unload all needs an AMS 3H or AMS 3P');
+            }
+            return demoOk({
+              'success': true,
+              'message': 'Unloading 1 $unit slots',
+              'count': 1,
+            });
+          }
           // Load, unload and the RFID re-read change nothing a demo can show:
           // there is no filament path to move anything along.
           return demoOk(const {'ok': true});
@@ -615,7 +634,7 @@ class DemoBackend {
         return _plugsRoute(m, s, body);
 
       case 'maintenance':
-        return _maintenanceRoute(m, s, body);
+        return _maintenanceRoute(m, s, q, body);
 
       case 'inventory':
         return _inventoryRoute(m, s, q, body, rawBody);
@@ -712,6 +731,9 @@ class DemoBackend {
           return demoRefuse(401, 'Not authenticated');
         }
         if (at(1, 'builtin-filaments')) return demoOk(_builtinFilaments);
+        if (at(1, 'filament-info') && m == 'POST') {
+          return demoOk(_filamentInfo(rawBody));
+        }
         return _fallback(m);
 
       case 'local-presets':
@@ -833,6 +855,7 @@ class DemoBackend {
     // rather than falling back — and the two masters are on, so the sliders
     // they gate are live without a tap.
     'queue_shortest_first': true,
+    'queue_reread_unidentified_spools': true,
     'queue_max_concurrent_uploads': 2,
     'preheat_enabled': true,
     'preheat_max_wait_seconds': 1200,
@@ -1444,6 +1467,7 @@ class DemoBackend {
       'wear_cost': null,
       'created_at': isoUtc(DateTime.now()),
     };
+    _setRunTotals(archive, _printLog);
     _archives.insert(0, archive);
     return archive;
   }
@@ -1597,8 +1621,8 @@ class DemoBackend {
       'dispatch_priority': null,
       'nozzle_count': 2,
     },
-    // The only rack printer: an AMS 3H numbered 28-36 with its dryer, nine
-    // external inputs and the nine-nozzle rack, none of which another machine
+    // A rack printer: an AMS 3H numbered 28-36 with its dryer, nine external
+    // inputs and the nine-nozzle rack, none of which a regular machine
     // reports.
     {
       'id': 7,
@@ -1607,6 +1631,20 @@ class DemoBackend {
       'ip_address': '192.168.4.27',
       'access_code': '73059182',
       'model': 'H3C',
+      'location': 'Office',
+      'is_active': true,
+      'dispatch_priority': null,
+      'nozzle_count': 1,
+    },
+    // The other rack printer, for the AMS 3P: seven slots numbered 37-43, told
+    // apart as loaded only by `in_hotend`, seven inputs and seven nozzles.
+    {
+      'id': 8,
+      'name': 'P3C',
+      'serial_number': '33189A0C0400000',
+      'ip_address': '192.168.4.28',
+      'access_code': '64820517',
+      'model': 'P3C',
       'location': 'Office',
       'is_active': true,
       'dispatch_priority': null,
@@ -1630,6 +1668,7 @@ class DemoBackend {
       5 => _maybePrinting(5, _statusSecondX1c(), 'Server rack – plate 22'),
       6 => _maybePrinting(6, _statusDualNozzle(), 'Gear set'),
       7 => _statusH3c(),
+      8 => _statusP3c(),
       // Printer 3, and anything the fleet does not list. Written as the
       // fallback rather than as `3 =>` because an id that reached here at all
       // is one nothing should have asked about.
@@ -1852,6 +1891,7 @@ class DemoBackend {
       'hms_errors': const <Object>[],
       'firmware_version': '01.08.02.00',
       'cover_url': printing ? '/api/v1/printers/1/cover' : null,
+      'supports_chamber_heater': false,
       'supports_drying': true,
       'current_plate_id': 1,
       'awaiting_plate_clear': false,
@@ -1861,10 +1901,12 @@ class DemoBackend {
     };
   }
 
-  Map<String, dynamic> _statusIdle() => {
-    'name': 'P1S',
-    'model': 'P1S',
+  /// What a connected, idle printer of the demo reports. Each machine spreads it
+  /// first and then writes what is its own, which wins.
+  Map<String, dynamic> _idleReport(int id) => {
     'connected': true,
+    // Sent on every printer, true on the ones that heat their chamber.
+    'supports_chamber_heater': false,
     'state': 'IDLE',
     'current_print': null,
     'gcode_file': null,
@@ -1872,32 +1914,38 @@ class DemoBackend {
     'remaining_time': 0,
     'layer_num': 0,
     'total_layers': 0,
+    'cooling_fan_speed': 0,
+    'big_fan1_speed': 0,
+    'big_fan2_speed': 0,
+    'heatbreak_fan_speed': 0,
+    'speed_level': _speedLevel[id] ?? 2,
+    'chamber_light': _chamberLight[id] ?? false,
+    'door_open': false,
+    'ams_exists': true,
+    'tray_now': 255,
+    'active_extruder': 0,
+    'hms_errors': const <Object>[],
+    'cover_url': null,
+    'awaiting_plate_clear': false,
+    'sdcard': true,
+    'ipcam': true,
+  };
+
+  Map<String, dynamic> _statusIdle() => {
+    ..._idleReport(2),
+    'name': 'P1S',
+    'model': 'P1S',
     'temperatures': {
       'nozzle': _r1(23.8 + _wiggle(0.3, phase: 10)),
       'nozzle_target': 0.0,
       'bed': _r1(23.5 + _wiggle(0.2, phase: 45)),
       'bed_target': 0.0,
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[2] ?? 2,
-    'chamber_light': _chamberLight[2] ?? false,
     'wifi_signal': -61,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnit2()],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.07.01.00',
-    'cover_url': null,
     'supports_drying': false,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// The second X1C: idle, and loaded with PLA only.
@@ -1908,16 +1956,9 @@ class DemoBackend {
   /// the state the per-printer breakdown exists for, and one that needs two
   /// machines of one model to reach.
   Map<String, dynamic> _statusSecondX1c() => {
+    ..._idleReport(5),
     'name': 'X1 Carbon #2',
     'model': 'X1C',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.1 + _wiggle(0.3, phase: 25)),
       'nozzle_target': 0.0,
@@ -1925,41 +1966,19 @@ class DemoBackend {
       'bed_target': 0.0,
       'chamber': _r1(25.0 + _wiggle(0.3, phase: 80)),
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[5] ?? 2,
-    'chamber_light': _chamberLight[5] ?? false,
     'wifi_signal': -54,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnitPlaOnly()],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.08.02.00',
-    'cover_url': null,
     'supports_drying': true,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// An idle H2D: `nozzle_2` in the temperatures is what says it has two heads
   /// (the plain `nozzle` key is the left one), and it has a chamber heater.
   Map<String, dynamic> _statusDualNozzle() => {
+    ..._idleReport(6),
     'name': 'H2D',
     'model': 'H2D',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.6 + _wiggle(0.3, phase: 35)),
       'nozzle_target': 0.0,
@@ -1970,19 +1989,22 @@ class DemoBackend {
       'chamber': _r1(25.4 + _wiggle(0.3, phase: 90)),
       'chamber_target': 0.0,
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[6] ?? 2,
-    'chamber_light': _chamberLight[6] ?? false,
     'airduct_mode': _airductMode[6] ?? 0,
     'wifi_signal': -49,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnitPlaOnly()],
-    'vt_tray': const <Object>[],
-    'tray_now': 255,
+    // Both holders of a dual machine, the left one loaded: with the four AMS
+    // slots they are the six tiles the compact view lays out.
+    'vt_tray': [
+      {
+        'id': 254,
+        'tray_type': 'TPU',
+        'tray_sub_brands': 'TPU 95A HF',
+        'tray_color': '4FAE7AFF',
+        'tray_info_idx': 'GFU01',
+        'remain': 71,
+      },
+      {'id': 255, 'tray_type': '', 'tray_color': '', 'remain': 0},
+    ],
     // The left head, which is the plain `nozzle` key and the one a print here
     // heats ([_maybePrinting] sets only that one): index 0 is the right head,
     // `nozzle_2`, which would be marked active while it sat cold.
@@ -2012,13 +2034,9 @@ class DemoBackend {
         'serial_number': '09K00A9H2D0L001',
       },
     ],
-    'hms_errors': const <Object>[],
     'firmware_version': '01.01.00.00',
-    'cover_url': null,
+    'supports_chamber_heater': true,
     'supports_drying': true,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// The H3C as the server reports the live capture in `test_h3c_ams3h.py`:
@@ -2037,16 +2055,9 @@ class DemoBackend {
     ];
     final drying = (_dryTime[ams3hUnit] ?? 0) > 0;
     return {
+      ..._idleReport(7),
       'name': 'H3C',
       'model': 'H3C',
-      'connected': true,
-      'state': 'IDLE',
-      'current_print': null,
-      'gcode_file': null,
-      'progress': 0,
-      'remaining_time': 0,
-      'layer_num': 0,
-      'total_layers': 0,
       'temperatures': {
         'nozzle': _r1(25.1 + _wiggle(0.3, phase: 15)),
         'nozzle_target': 0.0,
@@ -2055,16 +2066,8 @@ class DemoBackend {
         'chamber': _r1(26.0 + _wiggle(0.3, phase: 65)),
         'chamber_target': 0.0,
       },
-      'cooling_fan_speed': 0,
-      'big_fan1_speed': 0,
-      'big_fan2_speed': 0,
-      'heatbreak_fan_speed': 0,
-      'speed_level': _speedLevel[7] ?? 2,
-      'chamber_light': _chamberLight[7] ?? false,
       'airduct_mode': _airductMode[7] ?? 0,
       'wifi_signal': -55,
-      'door_open': false,
-      'ams_exists': true,
       'ams': [
         {
           'id': ams3hUnit,
@@ -2088,6 +2091,8 @@ class DemoBackend {
                       'tray_color': colour,
                       'tray_info_idx': 'GFA00',
                       'remain': 40 + i * 6,
+                      // Slot 6 is the one on the toolhead.
+                      if (i == 6) 'state': ams3hTrayInHotend,
                     },
           ],
         },
@@ -2106,9 +2111,8 @@ class DemoBackend {
               : {'id': id, 'tray_type': '', 'tray_color': '', 'remain': 0},
       ],
       'tray_now': globalTrayId(amsId: ams3hUnit, trayId: 6),
-      'active_extruder': 0,
       'nozzle_rack': [
-        for (var i = 0; i < rackSlotCount; i++)
+        for (var i = 0; i < maxRackSlotCount; i++)
           {
             // The toolhead's nozzle reports id 0 and its home in addr_id.
             'id': i == 6 ? 0 : 16 + i,
@@ -2129,13 +2133,85 @@ class DemoBackend {
             'serial_number': '0K00A9${i}C3X00${i + 1}',
           },
       ],
-      'hms_errors': const <Object>[],
       'firmware_version': '01.01.03.00',
-      'cover_url': null,
+      'supports_chamber_heater': true,
       'supports_drying': true,
-      'awaiting_plate_clear': false,
-      'sdcard': true,
-      'ipcam': true,
+    };
+  }
+
+  /// The P3C as the server reports the live capture in `test_p3c_ams3p.py`:
+  /// slots 1-5 loaded, 6 and 7 empty, the hotend of slot 5 on the toolhead.
+  /// The AMS 3P says state 27 for every slot; `in_hotend` tells them apart.
+  Map<String, dynamic> _statusP3c() {
+    const colours = [
+      '00AE42FF',
+      '5E43B7FF',
+      'F4EE2AFF',
+      'FFFFFFFF',
+      'BB3D43FF',
+    ];
+    return {
+      ..._idleReport(8),
+      'name': 'P3C',
+      'model': 'P3C',
+      'temperatures': {
+        'nozzle': _r1(24.8 + _wiggle(0.3, phase: 25)),
+        'nozzle_target': 0.0,
+        'bed': _r1(24.1 + _wiggle(0.2, phase: 50)),
+        'bed_target': 0.0,
+        // A sensor and no heater.
+        'chamber': _r1(25.7 + _wiggle(0.3, phase: 70)),
+      },
+      'airduct_mode': _airductMode[8] ?? 0,
+      'wifi_signal': -52,
+      'ams': [
+        {
+          'id': ams3pUnit,
+          'ams_type': AmsType.zmultiB,
+          'module_type': 'n11a',
+          'humidity': 27,
+          'temp': 33.0,
+          'tray': [
+            for (var i = 0; i < rackSlotCount(AmsType.zmultiB); i++)
+              i < colours.length
+                  ? {
+                      'id': i,
+                      'state': ams3hTrayInHotend,
+                      'in_hotend': i == 4,
+                      'tray_type': 'PLA',
+                      'tray_sub_brands': 'PLA Basic',
+                      'tray_color': colours[i],
+                      'tray_info_idx': 'GFA00',
+                      'remain': 93 - i * 11,
+                    }
+                  : {'id': i, 'state': ams3hTrayInHotend, 'in_hotend': false},
+          ],
+        },
+      ],
+      // One input per hotend, Ext-1 to Ext-7, all empty.
+      'vt_tray': [
+        for (var id = 249; id <= 255; id++)
+          {'id': id, 'tray_type': '', 'tray_color': '', 'remain': 0},
+      ],
+      'tray_now': globalTrayId(amsId: ams3pUnit, trayId: 4),
+      'nozzle_rack': [
+        for (var i = 0; i < colours.length; i++)
+          {
+            'id': i == 4 ? 0 : 16 + i,
+            'addr_id': i,
+            'nozzle_type': 'HS01',
+            'nozzle_diameter': '0.4',
+            'filament_color': colours[i],
+            'filament_type': 'PLA',
+            'wear': 4 + i * 6,
+            'print_time_s': 3600 * (i + 1),
+            'stat': i == 4 ? 1 : 0,
+            'max_temp': 300,
+            'serial_number': '33189${i}P3C00${i + 1}',
+          },
+      ],
+      'firmware_version': '01.01.00.00',
+      'supports_drying': false,
     };
   }
 
@@ -2145,16 +2221,9 @@ class DemoBackend {
   /// A base P2S sends the same payload with `left_aux_fan_speed: null` and
   /// `exhaust_fan_present: false`, which hides both.
   Map<String, dynamic> _statusAccessoryFans() => {
+    ..._idleReport(4),
     'name': 'P2S',
     'model': 'P2S',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.1 + _wiggle(0.3, phase: 20)),
       'nozzle_target': 0.0,
@@ -2167,24 +2236,13 @@ class DemoBackend {
     'left_aux_fan_speed': _fanSpeeds['aux2'] ?? 0,
     'big_fan2_speed': _fanSpeeds['chamber'] ?? 0,
     'exhaust_fan_present': true,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[4] ?? 2,
-    'chamber_light': _chamberLight[4] ?? false,
     'airduct_mode': _airductMode[4] ?? 0,
     'wifi_signal': -49,
-    'door_open': false,
     'ams_exists': false,
     'ams': const <Object>[],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.02.00.00',
-    'cover_url': null,
     'supports_drying': false,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// [tagUid] / [trayUuid] are what the AMS read off an RFID spool. Null on a
@@ -2217,6 +2275,19 @@ class DemoBackend {
     'state': type == null && !present ? 9 : 11,
   };
 
+  /// Whether an AMS tray reports the firmware's empty states, 9 or 10.
+  static bool _readsEmpty(Map<String, dynamic> status, int amsId, int trayId) {
+    for (final unit in (status['ams'] as List? ?? const [])) {
+      if (unit['id'] != amsId) continue;
+      for (final tray in (unit['tray'] as List? ?? const [])) {
+        if (tray['id'] == trayId) {
+          return tray['state'] == 9 || tray['state'] == 10;
+        }
+      }
+    }
+    return false;
+  }
+
   // --- AMS slot configuration ---
 
   /// Long printer-preset name → short model code, as `/slicer/printer-models`
@@ -2242,6 +2313,19 @@ class DemoBackend {
     {'filament_id': 'GFG99', 'name': 'Generic PETG'},
     {'filament_id': 'GFB99', 'name': 'Generic ABS'},
   ];
+
+  /// `POST /cloud/filament-info`: an entry for every id asked, named from the
+  /// built-in table and empty where it has none, as the server answers without
+  /// a cloud login. The detailed rows lead with these names.
+  Map<String, dynamic> _filamentInfo(Object? ids) {
+    final names = {
+      for (final f in _builtinFilaments) f['filament_id']!: f['name']!,
+    };
+    return {
+      for (final id in (ids is List ? ids : const []).whereType<String>())
+        id: {'name': names[id] ?? '', 'k': null},
+    };
+  }
 
   /// Presets imported from a slicer bundle. The P1S one is here to show the
   /// printer filter doing something on the X1C card, and the ASA one to show a
@@ -3267,6 +3351,9 @@ class DemoBackend {
     if (s.length == 4 && s[1] == 'model' && s[3] == 'resume' && m == 'POST') {
       return _resumeModelAfterFailure(Uri.decodeComponent(s[2]));
     }
+    if (s.length == 2 && s[1] == 'duplicate' && m == 'POST') {
+      return _duplicateQueued(body);
+    }
     if (s.length >= 2 && s[1] == 'reorder') {
       final items = body['items'];
       if (items is List) {
@@ -3298,6 +3385,8 @@ class DemoBackend {
     }
     final item = rowById(_queue, itemId);
     if (item == null) return demoNotFound();
+    // One row, which the watch's queue reads before a start or a mapping.
+    if (m == 'GET' && s.length == 2) return demoOk(item);
     if (m == 'DELETE') {
       _queue.remove(item);
       return demoOk(const {'ok': true});
@@ -3341,6 +3430,45 @@ class DemoBackend {
   }
 
   int _nextQueueId = 200;
+
+  /// `POST /queue/duplicate`: a copy of each queued or printing job at the end
+  /// of the queue, and a count of the ones it may not copy (not queued or
+  /// printing, or a printer-card upload whose file goes with the original).
+  DemoResult _duplicateQueued(Map<String, dynamic> body) {
+    final asked = body['item_ids'];
+    if (asked is! List || asked.isEmpty || asked.length > 500) {
+      return demoRefuse(422, 'item_ids takes 1 to 500 ids');
+    }
+    final created = <int>[];
+    for (final id in asked.toSet()) {
+      final source = rowById([?_printingRow, ..._queue], id);
+      final copiable =
+          source != null &&
+          (source['status'] == 'pending' || source['status'] == 'printing') &&
+          source['archive_deleted'] != true &&
+          !(source['cleanup_library_after_dispatch'] == true &&
+              source['archive_id'] == null);
+      if (!copiable) continue;
+      final copy = {
+        ...source,
+        'id': _nextQueueId++,
+        'status': 'pending',
+        'position': _queue.length + 1,
+        'started_at': null,
+        'completed_at': null,
+        'batch_id': null,
+        'batch_name': null,
+        'manual_start': false,
+        'created_at': isoUtc(DateTime.now()),
+      };
+      _queue.add(copy);
+      created.add(copy['id'] as int);
+    }
+    return demoOk({
+      'created_ids': created,
+      'skipped_count': asked.toSet().length - created.length,
+    });
+  }
 
   /// The job printer 1 is running, as the queue lists it while it runs: the
   /// card on the Printers tab and the top of the queue are the same print. Built
@@ -3858,7 +3986,14 @@ class DemoBackend {
 
   // --- Archives + stats ---
 
-  late final List<Map<String, dynamic>> _archives = _buildArchives();
+  late final List<Map<String, dynamic>> _archiveRows = _buildArchives();
+
+  /// Reading the archives builds the print log first: the run totals on each
+  /// row are summed from it (`_setRunTotals`).
+  List<Map<String, dynamic>> get _archives {
+    _printLog;
+    return _archiveRows;
+  }
 
   List<Map<String, dynamic>> _buildArchives() {
     var id = 40;
@@ -3907,6 +4042,7 @@ class DemoBackend {
       // for what the camera saw when the print ended.
       String? media,
       List<String> photos = const [],
+      bool favorite = false,
     }) {
       final started = _daysAgo(daysAgo, hours: 3);
       final actualSec = status == 'completed'
@@ -3948,7 +4084,7 @@ class DemoBackend {
         'completed_at': isoUtc(started.add(Duration(seconds: actualSec))),
         'extra_data': <String, dynamic>{'filament_slots': ?filamentSlots},
         'external_url': externalUrl,
-        'is_favorite': false,
+        'is_favorite': favorite,
         'tags': tags,
         'notes': notes,
         'cost': cost ?? _r1(grams * 0.025),
@@ -4134,6 +4270,8 @@ class DemoBackend {
         type: 'TPU',
         color: '#0ACC38',
         media: 'vacuum-diffuser',
+        // The one the purge preview counts as kept.
+        favorite: true,
       ),
       // The same file printed again before each print was a run of one
       // archive: the duplicate "Merge duplicates" offers to fold into the
@@ -4236,7 +4374,7 @@ class DemoBackend {
       };
     }
 
-    final multi = _archives.firstWhere((a) => a['run_count'] == 3);
+    final multi = _archiveRows.firstWhere((a) => a['run_count'] == 3);
 
     Map<String, dynamic> orphan(
       String name,
@@ -4276,7 +4414,7 @@ class DemoBackend {
       };
     }
 
-    return [
+    final log = [
       // Newest first, the order the server sorts by.
       orphan(
         'Bracket v3 (deleted archive)',
@@ -4286,7 +4424,7 @@ class DemoBackend {
         failureReason: 'cloggedNozzle',
         energyKwh: 0.06,
       ),
-      for (final a in _archives) row(a),
+      for (final a in _archiveRows) row(a),
       earlier(
         multi,
         plateId: 1,
@@ -4304,6 +4442,47 @@ class DemoBackend {
       ),
       orphan('Test cube', 2, 30, status: 'cancelled', durationSeconds: 420),
     ];
+    for (final a in _archiveRows) {
+      _setRunTotals(a, log);
+    }
+    return log;
+  }
+
+  /// The run counts and totals of an archive whose prints were moved or
+  /// deleted, read again from the print log.
+  void _syncRuns(Map<String, dynamic> archive) {
+    final runs = _printLog.where((e) => e['archive_id'] == archive['id']);
+    archive['run_count'] = runs.length;
+    archive['successful_run_count'] = runs
+        .where((e) => e['status'] == 'completed')
+        .length;
+    archive['failed_run_count'] = runs
+        .where((e) => e['status'] == 'failed')
+        .length;
+    _setRunTotals(archive, _printLog);
+  }
+
+  /// The four `total_*` figures the server sums over an archive's prints
+  /// (`_load_run_aggregates`, #3609); null where no print has the figure.
+  void _setRunTotals(
+    Map<String, dynamic> archive,
+    List<Map<String, dynamic>> log,
+  ) {
+    final runs = log.where((e) => e['archive_id'] == archive['id']);
+    double? sum(String key, int digits) {
+      final values = [
+        for (final r in runs)
+          if (r[key] case final num v) v,
+      ];
+      if (values.isEmpty) return null;
+      final total = values.reduce((a, b) => a + b);
+      return double.parse(total.toStringAsFixed(digits));
+    }
+
+    archive['total_cost'] = sum('cost', 2);
+    archive['total_energy_kwh'] = sum('energy_kwh', 3);
+    archive['total_energy_cost'] = sum('energy_cost', 2);
+    archive['total_wear_cost'] = sum('wear_cost', 2);
   }
 
   String? _printerName(int? printerId) {
@@ -4340,6 +4519,7 @@ class DemoBackend {
         // Clears every row, ignoring the filters above — as the route does.
         final deleted = _printLog.length;
         _printLog.clear();
+        _archives.forEach(_syncRuns);
         return demoOk({'deleted': deleted});
       }
       return _fallback(m);
@@ -4352,6 +4532,8 @@ class DemoBackend {
 
     if (m == 'DELETE') {
       _printLog.remove(entry);
+      final owner = rowById(_archives, entry['archive_id']);
+      if (owner != null) _syncRuns(owner);
       return demoOk({'status': 'deleted', 'id': entryId});
     }
     if (m == 'PATCH') {
@@ -4523,7 +4705,12 @@ class DemoBackend {
         case 'purge':
           if (s.length >= 3 && s[2] == 'preview') {
             final days = intQuery(q, 'older_than_days', 0);
-            final old = _archivesOlderThan(days);
+            // Favourites are never purged, only counted (#3700).
+            final past = _archivesOlderThan(days);
+            final old = [
+              for (final a in past)
+                if (a['is_favorite'] != true) a,
+            ];
             return demoOk({
               'count': old.length,
               'total_bytes': old.fold<int>(
@@ -4532,6 +4719,7 @@ class DemoBackend {
               ),
               'sample_filenames': [for (final a in old.take(3)) a['filename']],
               'older_than_days': days,
+              'favorites_kept': past.length - old.length,
             });
           }
           if (m == 'POST') return demoOk(const {'deleted': 0});
@@ -4716,14 +4904,7 @@ class DemoBackend {
           run['archive_id'] = survivor['id'];
         }
       }
-      final runs = _printLog.where((e) => e['archive_id'] == survivor['id']);
-      survivor['run_count'] = runs.length;
-      survivor['successful_run_count'] = runs
-          .where((e) => e['status'] == 'completed')
-          .length;
-      survivor['failed_run_count'] = runs
-          .where((e) => e['status'] == 'failed')
-          .length;
+      _syncRuns(survivor);
       _archives.removeWhere(others.contains);
       merged.add({
         'survivor_id': survivor['id'],
@@ -5833,16 +6014,51 @@ class DemoBackend {
       'wiki_url': null,
       'is_system': true,
     },
+    // The other three units, as a user's own tasks.
+    {
+      'id': 5,
+      'name': 'Empty Purge Chute',
+      'description': null,
+      'default_interval_hours': 1000.0,
+      'interval_type': 'grams',
+      'icon': 'Filter',
+      'wiki_url': null,
+      'is_system': false,
+    },
+    {
+      'id': 6,
+      'name': 'Clean Build Plate',
+      'description': null,
+      'default_interval_hours': 50.0,
+      'interval_type': 'prints',
+      'icon': 'Sparkles',
+      'wiki_url': null,
+      'is_system': false,
+    },
+    {
+      'id': 7,
+      'name': 'Replace Desiccant',
+      'description': null,
+      'default_interval_hours': 90.0,
+      'interval_type': 'days',
+      'icon': 'Wind',
+      'wiki_url': null,
+      'is_system': false,
+    },
   ];
 
-  /// itemId → {printer_id, type_id, hours_since, enabled, last_performed_at}.
+  /// itemId → {printer_id, type_id, since, enabled, last_performed_at}; [since]
+  /// is in the unit of the task: hours, days, prints or grams.
   late final Map<int, Map<String, dynamic>> _maintenanceItems = {
-    10: {'printer_id': 1, 'type_id': 1, 'hours_since': 236.0, 'enabled': true},
-    11: {'printer_id': 1, 'type_id': 2, 'hours_since': 112.0, 'enabled': true},
-    12: {'printer_id': 1, 'type_id': 3, 'hours_since': 310.0, 'enabled': true},
-    20: {'printer_id': 2, 'type_id': 1, 'hours_since': 41.0, 'enabled': true},
-    21: {'printer_id': 2, 'type_id': 2, 'hours_since': 63.0, 'enabled': true},
-    30: {'printer_id': 3, 'type_id': 2, 'hours_since': 12.0, 'enabled': true},
+    10: {'printer_id': 1, 'type_id': 1, 'since': 236.0, 'enabled': true},
+    11: {'printer_id': 1, 'type_id': 2, 'since': 112.0, 'enabled': true},
+    12: {'printer_id': 1, 'type_id': 3, 'since': 310.0, 'enabled': true},
+    20: {'printer_id': 2, 'type_id': 1, 'since': 41.0, 'enabled': true},
+    21: {'printer_id': 2, 'type_id': 2, 'since': 63.0, 'enabled': true},
+    30: {'printer_id': 3, 'type_id': 2, 'since': 12.0, 'enabled': true},
+    13: {'printer_id': 1, 'type_id': 5, 'since': 2200.0, 'enabled': true},
+    14: {'printer_id': 1, 'type_id': 6, 'since': 38.0, 'enabled': true},
+    22: {'printer_id': 2, 'type_id': 7, 'since': 45.0, 'enabled': true},
   };
 
   static const Map<int, double> _printerHours = {1: 412.5, 2: 96.3, 3: 44.1};
@@ -5856,8 +6072,15 @@ class DemoBackend {
     final interval =
         (item['custom_interval_hours'] as double?) ??
         type['default_interval_hours'] as double;
-    final since = item['hours_since'] as double;
+    final unit =
+        (item['custom_interval_type'] as String?) ??
+        type['interval_type'] as String;
+    final since = item['since'] as double;
     final until = interval - since;
+    // Each unit fills its own fields, as `_get_printer_maintenance_internal`
+    // does: on every other unit nothing is left in hours, while the hours run
+    // since the reset are still counted.
+    final counted = unit == 'prints' || unit == 'grams';
     return {
       'id': itemId,
       'printer_id': printer['id'],
@@ -5869,12 +6092,14 @@ class DemoBackend {
       'maintenance_type_wiki_url': type['wiki_url'],
       'enabled': item['enabled'],
       'interval_hours': interval,
-      'interval_type': 'hours',
+      'interval_type': unit,
       'current_hours': _printerHours[printer['id']],
-      'hours_since_maintenance': _r1(since),
-      'hours_until_due': _r1(until),
-      'days_since_maintenance': null,
-      'days_until_due': null,
+      'hours_since_maintenance': unit == 'hours' ? _r1(since) : 61.5,
+      'hours_until_due': unit == 'hours' ? _r1(until) : 0,
+      'days_since_maintenance': unit == 'days' ? since : null,
+      'days_until_due': unit == 'days' ? until : null,
+      'count_since_maintenance': counted ? since : null,
+      'count_until_due': counted ? until : null,
       'is_due': until <= 0,
       'is_warning': until > 0 && until <= interval * 0.1,
       'last_performed_at': item['last_performed_at'],
@@ -5893,8 +6118,13 @@ class DemoBackend {
       'printer_name': printer['name'],
       'printer_model': printer['model'],
       'total_print_hours': _printerHours[printerId],
-      'due_count': items.where((i) => i['is_due'] == true).length,
-      'warning_count': items.where((i) => i['is_warning'] == true).length,
+      // A muted task counts as neither, as on the server (`if enabled`).
+      'due_count': items
+          .where((i) => i['enabled'] == true && i['is_due'] == true)
+          .length,
+      'warning_count': items
+          .where((i) => i['enabled'] == true && i['is_warning'] == true)
+          .length,
       'maintenance_items': items,
     };
   }
@@ -5902,8 +6132,13 @@ class DemoBackend {
   DemoResult? _maintenanceRoute(
     String m,
     List<String> s,
+    Map<String, String> q,
     Map<String, dynamic> body,
   ) {
+    if (s.length >= 2 && s[1] == 'log') return _maintenanceLogRoute(m, s, q);
+    if (s.length >= 4 && s[1] == 'printers' && s[3] == 'log') {
+      return _maintenanceLogRoute(m, s, q);
+    }
     if (s.length >= 2 && s[1] == 'overview') {
       return demoOk([
         for (final p in _printers) _maintenanceOverviewFor(p['id'] as int),
@@ -5920,7 +6155,7 @@ class DemoBackend {
           _maintenanceItems[newId] = {
             'printer_id': pid,
             'type_id': typeId,
-            'hours_since': 0.0,
+            'since': 0.0,
             'enabled': true,
             'last_performed_at': isoUtc(DateTime.now()),
           };
@@ -5955,7 +6190,13 @@ class DemoBackend {
       final typeId = int.tryParse(s[2]);
       final type = rowById(_maintenanceTypes, typeId);
       if (type != null && m == 'PATCH') {
-        for (final k in ['name', 'description', 'icon', 'wiki_url']) {
+        for (final k in [
+          'name',
+          'description',
+          'icon',
+          'wiki_url',
+          'interval_type',
+        ]) {
           if (body.containsKey(k)) type[k] = body[k];
         }
         if (body['default_interval_hours'] is num) {
@@ -5975,9 +6216,10 @@ class DemoBackend {
       final item = itemId == null ? null : _maintenanceItems[itemId];
       if (item == null) return demoNotFound();
       if (s.length >= 4 && s[3] == 'perform') {
-        item['hours_since'] = 0.0;
+        item['since'] = 0.0;
         item['last_performed_at'] = isoUtc(DateTime.now());
-        return demoOk(_maintenanceStatus(itemId!));
+        _logReset(itemId!, body['notes'] as String?);
+        return demoOk(_maintenanceStatus(itemId));
       }
       if (s.length >= 4 && s[3] == 'history') {
         final last = item['last_performed_at'];
@@ -5998,12 +6240,152 @@ class DemoBackend {
           final v = body['custom_interval_hours'];
           item['custom_interval_hours'] = (v as num?)?.toDouble();
         }
+        if (body.containsKey('custom_interval_type')) {
+          item['custom_interval_type'] = body['custom_interval_type'];
+        }
         return demoOk(_maintenanceStatus(itemId!));
       }
       if (m == 'DELETE') {
         _maintenanceItems.remove(itemId);
         return demoOk(const {'ok': true});
       }
+    }
+    return _fallback(m);
+  }
+
+  /// The log of resets, newest first as the server lists it: a few from the
+  /// past, and one more for every reset made in the demo.
+  late final List<Map<String, dynamic>> _maintenanceLog = [
+    for (final (id, printer, type, days, hours, notes) in const [
+      (6, 3, 2, 5, 40.0, null),
+      (5, 2, 2, 10, 90.5, null),
+      (4, 1, 3, 20, 390.0, 'Replaced the PTFE tube'),
+      (3, 2, 1, 45, 50.0, 'Cleaned the rods'),
+      (2, 1, 2, 60, 300.0, null),
+      (1, 1, 1, 120, 176.5, 'Cleaned and greased the rods'),
+    ])
+      _logEntry(
+        id: id,
+        printerId: printer,
+        typeId: type,
+        performedAt: _daysAgo(days),
+        hours: hours,
+        notes: notes,
+      ),
+  ];
+  int _nextLogId = 7;
+
+  Map<String, dynamic> _logEntry({
+    required int id,
+    required int printerId,
+    required int typeId,
+    required DateTime performedAt,
+    required double hours,
+    String? notes,
+  }) => {
+    'id': id,
+    'printer_id': printerId,
+    'printer_name': rowById(_printers, printerId)?['name'],
+    'maintenance_type_id': typeId,
+    'maintenance_type_name': rowById(_maintenanceTypes, typeId)?['name'],
+    'hours_at_maintenance': hours,
+    'notes': notes,
+    'performed_by_id': 1,
+    'performed_by_username': DemoConfig.username,
+    'performed_at': isoUtc(performedAt),
+  };
+
+  /// A reset of item [itemId] enters the log, as the server writes it.
+  void _logReset(int itemId, String? notes) {
+    final item = _maintenanceItems[itemId];
+    if (item == null) return;
+    final printerId = item['printer_id'] as int;
+    _maintenanceLog.insert(
+      0,
+      _logEntry(
+        id: _nextLogId++,
+        printerId: printerId,
+        typeId: item['type_id'] as int,
+        performedAt: DateTime.now(),
+        hours: _printerHours[printerId] ?? 0,
+        notes: (notes ?? '').isEmpty ? null : notes,
+      ),
+    );
+  }
+
+  /// The routes of the log, in the server's order of checks: 404 for a printer
+  /// that is not there, 422 for a query out of range.
+  DemoResult _maintenanceLogRoute(
+    String m,
+    List<String> s,
+    Map<String, String> q,
+  ) {
+    // `printers/{id}/log[/export]` or `log[/export|/{entry}]`.
+    final perPrinter = s[1] == 'printers';
+    final printerId = perPrinter ? int.tryParse(s[2]) : null;
+    if (perPrinter && rowById(_printers, printerId) == null) {
+      return demoRefuse(404, 'Printer not found');
+    }
+    final tail = s.skip(perPrinter ? 4 : 2).toList();
+    final rows = [
+      for (final e in _maintenanceLog)
+        if (printerId == null || e['printer_id'] == printerId) e,
+    ];
+    if (tail.isEmpty && m == 'GET' && perPrinter) {
+      final limit = intQuery(q, 'limit', 50);
+      final offset = intQuery(q, 'offset', 0);
+      if (limit < 1 || limit > 500 || offset < 0) {
+        return demoRefuse(422, 'limit takes 1..500 and offset 0 or more');
+      }
+      return demoOk({
+        'items': rows.skip(offset).take(limit).toList(),
+        'total': rows.length,
+      });
+    }
+    if (tail.length == 1 && tail.first == 'export' && m == 'GET') {
+      final lines = [
+        'Performed at (UTC),Printer,Task,Performed by,Print hours,Comment',
+        for (final e in rows)
+          [
+            e['performed_at'],
+            e['printer_name'],
+            e['maintenance_type_name'],
+            e['performed_by_username'],
+            (e['hours_at_maintenance'] as num).toStringAsFixed(1),
+            e['notes'] ?? '',
+          ].map((v) => '"$v"').join(','),
+      ];
+      return _file(
+        Uint8List.fromList([
+          0xEF,
+          0xBB,
+          0xBF,
+          ...utf8.encode('${lines.join('\n')}\n'),
+        ]),
+        'text/csv; charset=utf-8',
+      );
+    }
+    if (tail.isEmpty && m == 'DELETE') {
+      final days = int.tryParse(q['older_than_days'] ?? '');
+      if (days == null || days < 1 || days > 36500) {
+        return demoRefuse(422, 'older_than_days takes 1..36500');
+      }
+      final cutoff = DateTime.now().subtract(Duration(days: days));
+      final gone = rows
+          .where(
+            (e) => DateTime.parse(e['performed_at'] as String).isBefore(cutoff),
+          )
+          .toList();
+      _maintenanceLog.removeWhere(gone.contains);
+      return demoOk({'deleted': gone.length});
+    }
+    if (!perPrinter && tail.length == 1 && m == 'DELETE') {
+      final entry = rowById(_maintenanceLog, int.tryParse(tail.first));
+      if (entry == null) {
+        return demoRefuse(404, 'Maintenance log entry not found');
+      }
+      _maintenanceLog.remove(entry);
+      return demoOk({'status': 'deleted', 'id': entry['id']});
     }
     return _fallback(m);
   }
@@ -6029,6 +6411,7 @@ class DemoBackend {
       String? archivedAt,
       int? lowStockPct,
       double baseline = 0,
+      String? tagUid,
     }) => {
       'id': id++,
       'material': material,
@@ -6049,7 +6432,7 @@ class DemoBackend {
       'note': null,
       'nozzle_temp_min': material == 'PETG' ? 230 : 190,
       'nozzle_temp_max': material == 'PETG' ? 260 : 230,
-      'tag_uid': null,
+      'tag_uid': tagUid,
       'archived_at': archivedAt,
       'last_used': isoUtc(_daysAgo(id % 6)),
       'created_at': isoUtc(_daysAgo(30 + id)),
@@ -6069,6 +6452,8 @@ class DemoBackend {
         '000000FF',
         used: 340,
         location: 'Shelf A',
+        // What the demo's NFC reader holds to the phone (`demo_nfc.dart`).
+        tagUid: demoNfcSpoolTag,
       ),
       spool(
         'PLA',
@@ -6950,7 +7335,22 @@ class DemoBackend {
               'tray_id': body['tray_id'],
               'printer_name': rowById(_printers, body['printer_id'])?['name'],
             });
-            return demoOk(_assignments.last);
+            // As `slot_assignment.py`: nothing is sent to a slot that reads
+            // empty, and an offline printer gets nothing until it is back
+            // (#3771).
+            final status = statusData(toInt(body['printer_id']));
+            final empty = _readsEmpty(
+              status,
+              toInt(body['ams_id']),
+              toInt(body['tray_id']),
+            );
+            final offline = !empty && status['connected'] != true;
+            return demoOk({
+              ..._assignments.last,
+              'configured': !empty && !offline,
+              'pending_config': empty || offline,
+              'printer_offline': offline,
+            });
           }
         }
         if (s.length == 5 && m == 'DELETE') {

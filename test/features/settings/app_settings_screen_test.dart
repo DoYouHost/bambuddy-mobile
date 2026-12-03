@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
+import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/appearance_prefs.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/theme/appearance_providers.dart';
@@ -27,7 +28,7 @@ void main() {
     // Tall enough for the whole list: a ListView builds only what is on
     // screen, and the appearance card pushed the last rows below a phone's
     // fold.
-    useLogicalWindow(tester, const Size(411, 2000));
+    useLogicalWindow(tester, const Size(411, 2600));
     SharedPreferences.setMockInitialValues(stored);
     final prefs = await SharedPreferences.getInstance();
     final router = GoRouter(
@@ -86,6 +87,26 @@ void main() {
     );
   });
 
+  testWidgets('the AMS view starts on the list and saves what it is set to', (
+    tester,
+  ) async {
+    final container = await pumpScreen(tester);
+
+    expect(container.read(amsViewProvider), AmsView.list);
+
+    await tester.ensureVisible(byLogId('app_settings.ams_view.short'));
+    await tester.tap(byLogId('app_settings.ams_view.short'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(amsViewProvider), AmsView.short);
+    expect(
+      container.read(settingsRepositoryProvider).loadAmsView(),
+      AmsView.short,
+    );
+    // The collapse setting beside it is a separate key and stays off.
+    expect(container.read(printerCardsCollapsedByDefaultProvider), isFalse);
+  });
+
   testWidgets(
     'the wall keep-awake switch starts on and saves what it is set to',
     (tester) async {
@@ -138,6 +159,9 @@ void main() {
         'app_settings.accent',
         'app_settings.theme_mode',
         'app_settings.collapse_printer_cards',
+        'app_settings.ams_view.list',
+        'app_settings.ams_view.tiles',
+        'app_settings.ams_view.short',
         'app_settings.wall_keep_awake',
         'app_settings.notifications',
         'app_settings.alarm',

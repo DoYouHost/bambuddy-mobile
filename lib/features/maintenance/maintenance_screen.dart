@@ -10,6 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
+import 'maintenance_format.dart';
 import 'maintenance_icons.dart';
 import 'maintenance_providers.dart';
 
@@ -67,6 +68,15 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
           context,
           title: l10n.navMaintenance,
           actions: [
+            if (ref.watch(maintenanceLogSupportedProvider).orFalse)
+              logTag(
+                'maintenance.log',
+                IconButton(
+                  icon: const Icon(Icons.history),
+                  tooltip: l10n.maintenanceLog,
+                  onPressed: () => context.push('/maintenance/log'),
+                ),
+              ),
             logTag(
               'maintenance.settings',
               IconButton(
@@ -137,7 +147,7 @@ class _PrinterSectionState extends State<_PrinterSection> {
     final t = DashTokens.of(context);
     final printer = widget.printer;
     final items = [...printer.maintenanceItems]
-      ..sort((a, b) => a.hoursUntilDue.compareTo(b.hoursUntilDue));
+      ..sort(MaintenanceStatus.byUrgency);
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -247,15 +257,21 @@ class _MaintenanceRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
-    final due = item.isDue;
-    // Binary accent: due/overdue gets the urgent orange, everything else (ok
-    // and not-yet-due warning) shares the neutral green tier.
-    final tileAccent = due ? t.accentOrange : t.accentGreen;
-    final inkAccent = due ? t.accentOrangeInk : t.accentGreenInk;
+    // A muted task has no urgency: grey throughout, as on the web
+    // (`getStatusColor`, `getProgressColor`). On the others the accent is
+    // binary: due/overdue gets the urgent orange, ok and not-yet-due warning
+    // share the neutral green.
+    final due = item.enabled && item.isDue;
+    final tileAccent = !item.enabled
+        ? t.textTertiary
+        : (due ? t.accentOrange : t.accentGreen);
+    final inkAccent = !item.enabled
+        ? t.textSecondary
+        : (due ? t.accentOrangeInk : t.accentGreenInk);
 
-    final dueText = item.isDue
-        ? l10n.maintenanceOverdueBy(item.hoursUntilDue.abs().round())
-        : l10n.maintenanceDueIn(item.hoursUntilDue.round());
+    final dueStyle = t.monoLabel.copyWith(
+      color: due ? t.accentOrangeInk : t.textTertiary,
+    );
 
     return Opacity(
       opacity: item.enabled ? 1 : 0.5,
@@ -297,27 +313,53 @@ class _MaintenanceRow extends ConsumerWidget {
                         color: tileAccent,
                       ),
                       const SizedBox(height: DashSpace.sm),
-                      Text(
-                        dueText,
-                        style: t.monoLabel.copyWith(
-                          color: due ? t.accentOrangeInk : t.textTertiary,
-                        ),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // The unit's glyph, scaled with the line it opens.
+                          // The words name the unit, so it is not read out.
+                          Icon(
+                            maintenanceIntervalIcon(item.interval),
+                            size: DashIcon.xs,
+                            applyTextScaling: true,
+                            color: dueStyle.color,
+                          ),
+                          const SizedBox(width: DashSpace.xs),
+                          Expanded(
+                            child: Text(
+                              maintenanceStatusText(l10n, item),
+                              style: dueStyle,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: DashSpace.xs),
-                IconButton(
-                  icon: const Icon(
-                    Icons.check_circle_outline,
-                    size: DashIcon.xl,
-                  ),
-                  // Matches the row's own urgency accent (orange when overdue)
-                  // instead of always green, so it doesn't clash with the rest.
-                  color: inkAccent,
-                  tooltip: l10n.maintenancePerform,
-                  onPressed: () => _confirmPerform(context, ref, l10n),
-                ).tagged('maintenance.perform'),
+                // A switched-off button takes no tap, so one on it would reach
+                // the row and open the history. This takes it instead.
+                GestureDetector(
+                  onTap: item.enabled ? null : () {},
+                  excludeFromSemantics: true,
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.check_circle_outline,
+                      size: DashIcon.xl,
+                    ),
+                    // Matches the row's own urgency accent (orange when overdue)
+                    // instead of always green, so it doesn't clash with the rest.
+                    color: inkAccent,
+                    // The row's own fade is the whole disabled look: Material's
+                    // fainter ink on top of it would all but hide the button.
+                    disabledColor: inkAccent,
+                    tooltip: l10n.maintenancePerform,
+                    // Off on a muted task, as the web's Reset button is.
+                    onPressed: item.enabled
+                        ? () => _confirmPerform(context, ref, l10n)
+                        : null,
+                  ).tagged('maintenance.perform'),
+                ),
               ],
             ),
           ),

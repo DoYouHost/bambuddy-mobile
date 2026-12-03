@@ -409,7 +409,10 @@ class _TimelapseScreenState extends ConsumerState<TimelapseScreen> {
         AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
-          iconTheme: const IconThemeData(color: Colors.white),
+          iconTheme: const IconThemeData(
+            color: Colors.white,
+            applyTextScaling: true,
+          ),
           title: Text(
             widget.title ?? l10n.timelapseTitle,
             style: const TextStyle(

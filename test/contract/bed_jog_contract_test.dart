@@ -85,17 +85,12 @@ void main() {
 
     test('A1 mini: up lifts the toolhead, i.e. opens the gap', () async {
       const serial = '00M09A000000002';
-      final res = await dio.post<Map<String, dynamic>>(
-        Endpoints.printers,
-        data: {
-          'name': 'Contract A1 mini',
-          'serial_number': serial,
-          'ip_address': contractBrokerIp,
-          'access_code': '12345678',
-          'model': 'A1 mini',
-        },
+      final id = await createBrokerPrinter(
+        dio,
+        name: 'Contract A1 mini',
+        serial: serial,
+        model: 'A1 mini',
       );
-      final id = res.data!['id'] as int;
       added.add(id);
       await _connected(dio, id);
 

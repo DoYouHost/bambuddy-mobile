@@ -19,6 +19,7 @@ Future<bool> wearConfirm(
   required String title,
   String? subtitle,
   Color confirmColor = wearDestructive,
+  Color onConfirmColor = Colors.white,
 }) async =>
     await showDialog<bool>(
       context: context,
@@ -27,6 +28,7 @@ Future<bool> wearConfirm(
         title: title,
         subtitle: subtitle,
         confirmColor: confirmColor,
+        onConfirmColor: onConfirmColor,
       ),
     ) ??
     false;
@@ -45,6 +47,7 @@ class WearConfirmDialog extends StatelessWidget {
     required this.title,
     this.subtitle,
     required this.confirmColor,
+    this.onConfirmColor = Colors.white,
   });
 
   final IconData icon;
@@ -55,6 +58,10 @@ class WearConfirmDialog extends StatelessWidget {
 
   /// Accent for the icon and the confirm button — red for destructive actions.
   final Color confirmColor;
+
+  /// The tick on [confirmColor]: white fits the red, a light accent needs its
+  /// own `onPrimary`.
+  final Color onConfirmColor;
 
   /// `confirmDismissWithIconContentPadding()`: 1.2% of the screen height on
   /// top, `verticalContentPadding()` (10%) below.
@@ -122,6 +129,7 @@ class WearConfirmDialog extends StatelessWidget {
           const SizedBox(height: _textToButtons),
           _Answer(
             confirmColor: confirmColor,
+            onConfirmColor: onConfirmColor,
             onCancel: () => Navigator.pop(context, false),
             onConfirm: () => Navigator.pop(context, true),
           ),
@@ -137,11 +145,13 @@ class WearConfirmDialog extends StatelessWidget {
 class _Answer extends StatelessWidget {
   const _Answer({
     required this.confirmColor,
+    required this.onConfirmColor,
     required this.onCancel,
     required this.onConfirm,
   });
 
   final Color confirmColor;
+  final Color onConfirmColor;
   final VoidCallback onCancel;
   final VoidCallback onConfirm;
 
@@ -160,6 +170,7 @@ class _Answer extends StatelessWidget {
         SizedBox(width: MediaQuery.sizeOf(context).width * _betweenFraction),
         _AnswerButton.confirm(
           color: confirmColor,
+          foreground: onConfirmColor,
           tooltip: l10n.wearConfirm,
           onTap: onConfirm,
         ),
@@ -175,6 +186,7 @@ class _Answer extends StatelessWidget {
 class _AnswerButton extends StatelessWidget {
   const _AnswerButton.dismiss({required this.tooltip, required this.onTap})
     : color = wearSurfaceHigh,
+      foreground = Colors.white,
       icon = Icons.close_rounded,
       size = const Size.square(60),
       shape = const RoundedRectangleBorder(
@@ -184,6 +196,7 @@ class _AnswerButton extends StatelessWidget {
 
   const _AnswerButton.confirm({
     required this.color,
+    required this.foreground,
     required this.tooltip,
     required this.onTap,
   }) : icon = Icons.check_rounded,
@@ -195,6 +208,7 @@ class _AnswerButton extends StatelessWidget {
   static const iconSize = 28.0;
 
   final Color color;
+  final Color foreground;
   final IconData icon;
   final Size size;
   final ShapeBorder shape;
@@ -218,7 +232,7 @@ class _AnswerButton extends StatelessWidget {
             child: Center(
               child: Transform.rotate(
                 angle: -turn,
-                child: Icon(icon, size: iconSize, color: Colors.white),
+                child: Icon(icon, size: iconSize, color: foreground),
               ),
             ),
           ),

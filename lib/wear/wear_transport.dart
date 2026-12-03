@@ -9,11 +9,15 @@ import 'package:watch_connectivity/watch_connectivity.dart';
 import '../core/models/printer.dart';
 import '../core/models/printer_status.dart';
 import '../core/models/queue_item.dart';
+import '../core/models/smart_plug.dart';
 import '../core/api/server_version_service.dart';
+import '../core/watch/wear_queue_op.dart';
 import '../core/watch/wear_rpc.dart';
 import '../data/printer_commands_repository.dart';
 import '../data/printers_repository.dart';
 import '../data/queue_repository.dart';
+import '../data/smart_plugs_repository.dart';
+import '../data/watch_queue_gateway.dart';
 
 /// The phone is definitely NOT executing the request (not reachable, send
 /// failed, or it replied "unconfigured") — safe to retry over REST.
@@ -51,6 +55,7 @@ class WearFleet {
   const WearFleet({
     required this.printers,
     this.queuePending,
+    this.plateGate,
     this.raw,
     this.stale = false,
   });
@@ -61,6 +66,11 @@ class WearFleet {
   /// Null = unknown (older phone app relaying, or the queue fetch failed) —
   /// the UI then keeps offering "start next" as before.
   final int? queuePending;
+
+  /// Whether the server holds a start until the plate is cleared. Sent only
+  /// where a printer waits for its plate; null otherwise, and from a phone
+  /// older than the field or one that could not read the setting.
+  final bool? plateGate;
 
   /// The wire map this was read from, kept so the cold-start cache can store it
   /// verbatim rather than re-encode the models.
@@ -91,11 +101,14 @@ class WearFleet {
 WearFleet wearFleetFromJson(Map<String, dynamic>? data, {bool stale = false}) {
   final pending = data?['queuePending'];
   final queuePending = pending is int ? pending : null;
+  final gate = data?['plateGate'];
+  final plateGate = gate is bool ? gate : null;
   final list = data?['printers'];
   if (list is! List) {
     return WearFleet(
       printers: const [],
       queuePending: queuePending,
+      plateGate: plateGate,
       raw: data,
       stale: stale,
     );
@@ -125,10 +138,34 @@ WearFleet wearFleetFromJson(Map<String, dynamic>? data, {bool stale = false}) {
   return WearFleet(
     printers: out,
     queuePending: queuePending,
+    plateGate: plateGate,
     raw: data,
     stale: stale,
   );
 }
+
+/// The relay's `getPlug` reply; null for "no plug", and for one this build
+/// cannot parse.
+SmartPlugReading? smartPlugReadingFromJson(Map<String, dynamic>? data) {
+  final plug = data?['plug'];
+  if (plug is! Map<String, dynamic>) return null;
+  final status = data?['status'];
+  try {
+    return (
+      plug: SmartPlug.fromJson(plug),
+      status: status is Map<String, dynamic>
+          ? SmartPlugStatus.fromJson(status)
+          : null,
+    );
+  } on Object {
+    return null;
+  }
+}
+
+/// How long the relay waits for a plug, read or switched. The server asks the
+/// plug itself and gives a silent one 5 s (Tasmota) to 10 s (Home Assistant,
+/// REST) before it answers, past the normal relay deadline.
+const wearPlugTimeout = Duration(seconds: 12);
 
 /// What the watch needs from "the other side", regardless of whether that's
 /// the phone (relay) or the server directly (REST). Screens and [WearActions]
@@ -154,7 +191,24 @@ abstract interface class WearTransport {
     required String action,
     String? jobId,
   });
+
+  /// The printer's card plug, null when it has none.
+  Future<SmartPlugReading?> getPlug(int printerId);
+
+  /// [printerId] is whose plug it is; [plugId] is the one that gets switched.
+  Future<void> setPlug(int printerId, int plugId, {required bool on});
+
+  /// One read or command on the print queue; the map is the one
+  /// `WatchQueueGateway` builds for [op], empty for a command with no answer.
+  Future<Map<String, dynamic>> queueCall(
+    WearQueueOp op, [
+    Map<String, dynamic> args = const {},
+  ]);
 }
+
+/// How long the relay waits for a queue request: the phone asks the server
+/// several times for one of them.
+const wearQueueTimeout = Duration(seconds: 15);
 
 /// Relay over the Wear Data Layer: every call is one `sendMessage` to the
 /// phone plus a correlated reply on the shared message stream. When the phone
@@ -232,6 +286,9 @@ class RelayTransport implements WearTransport {
     String? printError,
     String? hmsAction,
     String? jobId,
+    int? plugId,
+    Map<String, dynamic>? args,
+    Duration? replyTimeout,
   }) async {
     _ensureListening();
     // Cheap local check (connected nodes) before paying the send + timeout.
@@ -253,6 +310,8 @@ class RelayTransport implements WearTransport {
       printError: printError,
       hmsAction: hmsAction,
       jobId: jobId,
+      plugId: plugId,
+      args: args,
     );
     final pending = _PendingCall();
     _pending[req.id] = pending;
@@ -270,7 +329,7 @@ class RelayTransport implements WearTransport {
     }
     // Armed after the send, so a slow bridge write is not counted against the
     // phone's time to answer.
-    pending.arm(timeout);
+    pending.arm(replyTimeout ?? timeout);
     final WearRpcResponse res;
     try {
       res = await pending.reply;
@@ -339,6 +398,36 @@ class RelayTransport implements WearTransport {
     hmsAction: action,
     jobId: jobId,
   );
+
+  @override
+  Future<SmartPlugReading?> getPlug(int printerId) async =>
+      smartPlugReadingFromJson(
+        await _call(
+          WearRpcAction.getPlug,
+          printerId: printerId,
+          replyTimeout: wearPlugTimeout,
+        ),
+      );
+
+  @override
+  Future<void> setPlug(int printerId, int plugId, {required bool on}) => _call(
+    on ? WearRpcAction.plugOn : WearRpcAction.plugOff,
+    printerId: printerId,
+    plugId: plugId,
+    replyTimeout: wearPlugTimeout,
+  );
+
+  @override
+  Future<Map<String, dynamic>> queueCall(
+    WearQueueOp op, [
+    Map<String, dynamic> args = const {},
+  ]) async =>
+      await _call(
+        queueActionFor(op),
+        args: {...args, 'op': op.name},
+        replyTimeout: wearQueueTimeout,
+      ) ??
+      const {};
 }
 
 /// One relay request waiting for its reply, with a deadline the phone can push
@@ -395,7 +484,11 @@ class RestTransport implements WearTransport {
     required PrinterCommandsRepository commands,
     required QueueRepository queue,
     required ServerVersionService serverVersion,
-  }) : _printers = printers,
+    required SmartPlugsRepository plugs,
+    required WatchQueueGateway queueGateway,
+  }) : _plugs = plugs,
+       _queueGateway = queueGateway,
+       _printers = printers,
        _commands = commands,
        _queue = queue,
        _serverVersion = serverVersion;
@@ -404,6 +497,8 @@ class RestTransport implements WearTransport {
   final PrinterCommandsRepository _commands;
   final QueueRepository _queue;
   final ServerVersionService _serverVersion;
+  final SmartPlugsRepository _plugs;
+  final WatchQueueGateway _queueGateway;
 
   @override
   Future<WearFleet> getFleet() async {
@@ -412,7 +507,14 @@ class RestTransport implements WearTransport {
     // count cannot throw, so nothing is left failing with nobody listening.
     final pending = _pendingCount();
     final printers = await _printers.fetchAll();
-    return WearFleet(printers: printers, queuePending: await pending);
+    final plateGate = _queueGateway.plateGateFor([
+      for (final p in printers) p.status?.awaitingPlateClear,
+    ])..ignore();
+    return WearFleet(
+      printers: printers,
+      queuePending: await pending,
+      plateGate: await plateGate,
+    );
   }
 
   /// Null when unknown: a broken queue endpoint — or a record that does not
@@ -465,6 +567,20 @@ class RestTransport implements WearTransport {
     action: action,
     jobId: jobId,
   );
+
+  @override
+  Future<SmartPlugReading?> getPlug(int printerId) =>
+      _plugs.fetchForPrinter(printerId);
+
+  @override
+  Future<void> setPlug(int printerId, int plugId, {required bool on}) =>
+      _plugs.control(plugId, on ? SmartPlugAction.on : SmartPlugAction.off);
+
+  @override
+  Future<Map<String, dynamic>> queueCall(
+    WearQueueOp op, [
+    Map<String, dynamic> args = const {},
+  ]) => _queueGateway.run(op, args);
 }
 
 /// Which side actually served the last successful call.
@@ -637,4 +753,20 @@ class HybridWearTransport implements WearTransport {
           jobId: jobId,
         ),
       );
+
+  @override
+  Future<SmartPlugReading?> getPlug(int printerId) =>
+      _run(WearRpcAction.getPlug, (t) => t.getPlug(printerId));
+
+  @override
+  Future<void> setPlug(int printerId, int plugId, {required bool on}) => _run(
+    on ? WearRpcAction.plugOn : WearRpcAction.plugOff,
+    (t) => t.setPlug(printerId, plugId, on: on),
+  );
+
+  @override
+  Future<Map<String, dynamic>> queueCall(
+    WearQueueOp op, [
+    Map<String, dynamic> args = const {},
+  ]) => _run(queueActionFor(op), (t) => t.queueCall(op, args));
 }

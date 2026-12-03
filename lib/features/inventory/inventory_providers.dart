@@ -168,10 +168,8 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
   /// Executes a mutation, then reloads the list (server is source of truth —
   /// no optimistic updates because writes are rare and data is computed).
   /// Exceptions propagate to the caller (UI shows snackbar), but state refreshes anyway.
-  /// Returns the created/modified spool (or null).
-  Future<Spool?> _mutate(
-    Future<Spool?> Function(InventoryRepository) action,
-  ) async {
+  /// Returns what [action] returns.
+  Future<T> _mutate<T>(Future<T> Function(InventoryRepository) action) async {
     final repo = ref.read(inventoryRepositoryProvider);
     try {
       return await action(repo);
@@ -215,7 +213,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
   /// Assigns a spool to a slot, ensuring it occupies EXACTLY one slot:
   /// if it was elsewhere, [from] points to the old slot and we unpin it first (move).
   /// [from] == same slot → just assign.
-  Future<void> assignSpool(
+  Future<SlotConfigOutcome> assignSpool(
     SpoolAssignmentDraft draft, {
     SpoolAssignment? from,
   }) => _mutate((repo) async {
@@ -224,10 +222,11 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
         !(from.printerId == draft.printerId &&
             from.amsId == draft.amsId &&
             from.trayId == draft.trayId);
+    final SlotConfigOutcome outcome;
     if (moving && ref.read(assignmentMoveProvider).orFalse) {
       // One request, one commit: a refusal leaves the spool where it was, so
       // there is nothing to clear first and nothing to put back.
-      await repo.assignSpool(
+      outcome = await repo.assignSpool(
         SpoolAssignmentDraft(
           spoolId: draft.spoolId,
           printerId: draft.printerId,
@@ -243,7 +242,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
         await repo.unassignSpool(from.printerId, from.amsId, from.trayId);
       }
       try {
-        await repo.assignSpool(draft);
+        outcome = await repo.assignSpool(draft);
       } on Object {
         // A move that fails halfway puts the spool back where it was, rather
         // than leaving it in neither slot. If that fails too, the reload after
@@ -270,7 +269,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
     if (moving && from.printerId != draft.printerId) {
       _nudgeRepublish(from.printerId);
     }
-    return null;
+    return outcome;
   });
 
   Future<void> unassignSpool(int printerId, int amsId, int trayId) => _mutate(

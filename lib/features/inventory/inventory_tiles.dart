@@ -82,69 +82,35 @@ class _SpoolTile extends ConsumerWidget {
         !spool.isArchived;
     final fillColor = low ? t.danger : t.accentGreen;
 
-    // The weight line takes the leftover space and the slot label keeps its
-    // natural width, right-aligned by that.
-    //
-    // NOT a `Spacer` between the two: the weight text was unconstrained, so it
-    // took whatever it wanted first, and the Spacer — a flex child itself —
-    // then halved what was left with the label. The label got 50% of the
-    // remainder at best and nothing at all once the weight text filled the row:
-    // "AMS-A ·…", or no slot at all. Which half gives way is decided here
-    // instead, and it is the weight line: it ends in `/ 1000g`, which the
-    // progress bar above already shows, while the slot is what the reader
-    // came for. The material number and the drying date are `Flexible` for the
-    // same reason: unbounded, a long number and a date pushed the slot off the
-    // row.
-    final metaLine = Row(
+    // An icon stays with its text, and no part sets `maxLines`: one wider than
+    // the whole line breaks inside itself rather than being cut.
+    Widget part(String text, [IconData? icon]) => Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: Text(
-            '#${spool.id} · ${l10n.inventoryRemaining(spool.remainingWeight.toStringAsFixed(0))}'
-            '${spool.labelWeight > 0 ? ' / ${spool.labelWeight}g' : ''}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t.monoLabel,
-          ),
+        if (icon != null) ...[
+          Icon(icon, size: DashIcon.xs, color: t.textTertiary),
+          const SizedBox(width: DashSpace.xs),
+        ],
+        Flexible(child: Text(text, style: t.monoLabel)),
+      ],
+    );
+    // One line while the parts fit it. They never share the width instead: the
+    // weight was left reading "#1 · 6…" beside a number and a drying date.
+    final metaLine = Wrap(
+      spacing: DashSpace.sm,
+      runSpacing: DashSpace.xs,
+      children: [
+        part(
+          '#${spool.id} · ${l10n.inventoryRemaining(spool.remainingWeight.toStringAsFixed(0))}'
+          '${spool.labelWeight > 0 ? ' / ${spool.labelWeight}g' : ''}',
         ),
-        if (spool.materialNumber case final number?) ...[
-          const SizedBox(width: DashSpace.sm),
-          Icon(Icons.tag, size: DashIcon.xs, color: t.textTertiary),
-          const SizedBox(width: DashSpace.xs),
-          Flexible(
-            child: Text(
-              number,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t.monoLabel,
-            ),
-          ),
-        ],
-        // A mark on the row rather than a line of its own, so a spool that was
-        // dried costs the list no height. The run's figures are in the sheet.
-        if (spool.lastDriedAt case final dried?) ...[
-          const SizedBox(width: DashSpace.sm),
-          Icon(Icons.air, size: DashIcon.xs, color: t.textTertiary),
-          const SizedBox(width: DashSpace.xs),
-          Flexible(
-            child: Text(
-              DateTimeFormats.of(context).dayNamedMonth(dried),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: t.monoLabel,
-            ),
-          ),
-        ],
-        if (assignment != null) ...[
-          const SizedBox(width: DashSpace.sm),
-          Icon(Icons.print_outlined, size: DashIcon.xs, color: t.textTertiary),
-          const SizedBox(width: DashSpace.xs),
-          Text(
-            assignmentSlotLabel(l10n, assignment!),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t.monoLabel,
-          ),
-        ],
+        if (spool.materialNumber case final number?) part(number, Icons.tag),
+        // A mark rather than a line of its own: the run's figures are in the
+        // sheet.
+        if (spool.lastDriedAt case final dried?)
+          part(DateTimeFormats.of(context).dayNamedMonth(dried), Icons.air),
+        if (assignment case final held?)
+          part(assignmentSlotLabel(l10n, held), Icons.print_outlined),
       ],
     );
 
@@ -332,6 +298,16 @@ class _LowBadge extends StatelessWidget {
     );
   }
 }
+
+/// What to say once the server accepts an assignment, in the web's three
+/// answers (`AssignSpoolModal.tsx`).
+String spoolAssignedMessage(AppLocalizations l10n, SlotConfigOutcome outcome) =>
+    switch (outcome) {
+      SlotConfigOutcome.configured => l10n.inventorySpoolAssigned,
+      SlotConfigOutcome.waitsForSpool => l10n.inventorySpoolAssignedWaitsSpool,
+      SlotConfigOutcome.waitsForPrinter =>
+        l10n.inventorySpoolAssignedWaitsPrinter,
+    };
 
 /// Label of where a spool sits. Real AMS slot → "AMS-A · 2".
 /// External spool (id 254/255) is NOT an AMS unit — show extruder (left/right),

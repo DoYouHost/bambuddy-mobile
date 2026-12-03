@@ -2587,19 +2587,19 @@
       }
     }
   },
-  "maintenanceDueIn": "Due in {hours} h",
+  "maintenanceDueIn": "Due in {duration}",
   "@maintenanceDueIn": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },
-  "maintenanceOverdueBy": "Overdue by {hours} h",
+  "maintenanceOverdueBy": "Overdue by {duration}",
   "@maintenanceOverdueBy": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },
@@ -3492,7 +3492,6 @@
   "@mfErrFailed": {
     "description": "Manyfold tab: error text for server code manyfold_failed"
   },
-  "mwIntro": "Paste a MakerWorld model URL to import and print it directly from Bambuddy.",
   "mwUrlHint": "https://makerworld.com/en/models/… or any MakerWorld link",
   "mwResolve": "Resolve",
   "mwEnterUrl": "Enter a MakerWorld URL",
@@ -7077,7 +7076,7 @@
   },
   "announcementsNew": "New",
   "announcementsReadMore": "Read more",
-  "announcementsSource": "From the Bambuddy maintainers, fetched from GitHub.",
+  "announcementsSource": "Bambuddy entries come from its maintainers, fetched from GitHub.",
   "announcementLevelInfo": "Info",
   "announcementLevelImportant": "Important",
   "announcementLevelCritical": "Critical",
@@ -7971,5 +7970,309 @@
   "edgeSessionBanner": "Cloudflare session expired",
   "notifEdgeTokenTitle": "Cloudflare refused the service token",
   "notifEdgeTokenBody": "Alerts are off. Replace the service token to turn them back on.",
-  "edgeTokenBanner": "Cloudflare refused the service token"
+  "edgeTokenBanner": "Cloudflare refused the service token",
+  "amsUnloadAll": "Unload all",
+  "amsUnloadAllTitle": "Unload all slots?",
+  "amsUnloadAllMessage": "The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.",
+  "@amsUnloadAllMessage": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "amsUnloadAllStarted": "Unloading all loaded slots. When the printer asks, pull the filament out of the {unit} by hand.",
+  "@amsUnloadAllStarted": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "amsUnloadAllNoneLoaded": "No slot has its filament in a hotend",
+  "queueDuplicateAdded": "{count, plural, =1{Added 1 copy to the end of the queue} other{Added {count} copies to the end of the queue}}",
+  "@queueDuplicateAdded": {
+    "description": "Toast after duplicating queue jobs: the copies made",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueDuplicateSkipped": "{count, plural, =1{Added 1 copy} other{Added {count} copies}}; {skipped, plural, =1{1 job can't be duplicated} other{{skipped} jobs can't be duplicated}}",
+  "@queueDuplicateSkipped": {
+    "description": "Toast after duplicating queue jobs when the server left some out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "queueDuplicateNone": "None of these can be duplicated",
+  "queueDuplicate": "Duplicate",
+  "@queueDuplicate": {
+    "description": "Row menu entry and selection-bar tooltip that queues another copy of the job (queue duplicate)."
+  },
+  "maintenanceLog": "Maintenance log",
+  "@maintenanceLog": {
+    "description": "Tooltip of the Maintenance app-bar icon that opens the log of resets."
+  },
+  "maintenanceLogTitle": "Log · {printer}",
+  "@maintenanceLogTitle": {
+    "description": "Title of the maintenance log screen: the printer whose log is shown.",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogEmpty": "No maintenance has been logged for this printer yet",
+  "maintenanceLogLoadMore": "Load more · {shown} of {total}",
+  "@maintenanceLogLoadMore": {
+    "description": "Button under the maintenance log: how many entries are shown of how many the server holds.",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceLogHours": "{hours} h",
+  "@maintenanceLogHours": {
+    "description": "The printer's running hours when a task was reset, in a log row.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceLogExportPrinter": "Export CSV, this printer",
+  "maintenanceLogExportAll": "Export CSV, all printers",
+  "maintenanceLogCleanUpPrinter": "Clean up, this printer…",
+  "maintenanceLogCleanUpAll": "Clean up, all printers…",
+  "maintenanceLogSaved": "Log saved: {name}",
+  "@maintenanceLogSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogCleanUpTitle": "Delete old log entries?",
+  "maintenanceLogCleanUpMessage": "Permanently deletes the entries of {printer} older than the age you choose. The last day always stays, and the tasks' counters are not changed. Export the log first to keep a copy.",
+  "@maintenanceLogCleanUpMessage": {
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogCleanUpMessageAll": "Permanently deletes the entries of every printer you can see that are older than the age you choose. The last day always stays, and the tasks' counters are not changed. Export the log first to keep a copy.",
+  "maintenanceLogAge": "{days, plural, one{{days} day} other{{days} days}}",
+  "@maintenanceLogAge": {
+    "description": "A choice of how old log entries must be to be cleaned up.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceLogCleanedUp": "{count, plural, =0{No entries deleted} =1{Deleted 1 entry} other{Deleted {count} entries}}",
+  "@maintenanceLogCleanedUp": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceLogDeleteEntryTitle": "Delete this log entry?",
+  "maintenanceLogDeleteEntryMessage": "“{task}” from {date} is permanently removed from the log. The task's last reset stays as it is: deleting the entry does not undo it.",
+  "@maintenanceLogDeleteEntryMessage": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogEntryDeleted": "Log entry deleted",
+  "maintenanceLogDelete": "Delete",
+  "maintenanceLogYear": "1 year",
+  "@maintenanceLogYear": {
+    "description": "The oldest choice of the log cleanup, one year in days."
+  },
+  "spoolScanTitle": "Scan a spool",
+  "@spoolScanTitle": {
+    "description": "Title of the spool scanner when it offers both the camera and NFC."
+  },
+  "spoolScanModeCamera": "Camera",
+  "@spoolScanModeCamera": {
+    "description": "Segment of the spool scanner's switch: read a QR code with the camera."
+  },
+  "spoolScanModeNfc": "NFC",
+  "@spoolScanModeNfc": {
+    "description": "Segment of the spool scanner's switch: read the spool's NFC tag."
+  },
+  "spoolScanNfcHint": "Hold the spool to the back of the phone",
+  "spoolScanNfcHelp": "Its tag is read where the NFC antenna is, usually near the camera.",
+  "spoolScanNfcOff": "NFC is off",
+  "spoolScanNfcOffHelp": "Turn it on in the system settings to scan tags.",
+  "spoolScanNfcOpenSettings": "Open settings",
+  "spoolScanTagUnknown": "No spool has this tag",
+  "spoolScanTagUnknownHelp": "Tag {tag} is not linked to any spool in Filaments. Link it with SpoolBuddy, then try again.",
+  "@spoolScanTagUnknownHelp": {
+    "description": "{tag} is the tag's number, upper-case hex.",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "spoolScanOpening": "Opening {name}",
+  "@spoolScanOpening": {
+    "description": "Shown after a tag was read; {name} is the spool's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogPrinter": "Printer",
+  "@maintenanceLogPrinter": {
+    "description": "Label of the printer select of the maintenance log, shown when there are too many printers for chips."
+  },
+  "externalSpoolShort": "E",
+  "announcementsSourceMobile": "Mobile app",
+  "appUpdateTitle": "New app version available",
+  "appUpdateBody": "Available on Google Play.",
+  "appUpdateDownloading": "Downloading…",
+  "appUpdateButton": "Update",
+  "appUpdateReady": "Update downloaded",
+  "appUpdateRestart": "Restart",
+  "mwBrowse": "Browse MakerWorld",
+  "@mwBrowse": {
+    "description": "Button opening makerworld.com in a browser tab inside the app"
+  },
+  "mwOrPaste": "Or paste a model link",
+  "@mwOrPaste": {
+    "description": "Line above the model link field, under the Browse MakerWorld button"
+  },
+  "mwImportToBambuddy": "Import to Bambuddy",
+  "@mwImportToBambuddy": {
+    "description": "Button under the MakerWorld page in the browser tab; returns to the app with the model on screen"
+  },
+  "mwSelectedOnMakerworld": "Selected on MakerWorld",
+  "@mwSelectedOnMakerworld": {
+    "description": "Label above the print profile that the model link points at"
+  },
+  "mwNotAModel": "Open a model page first",
+  "@mwNotAModel": {
+    "description": "Shown when Import to Bambuddy was tapped on a MakerWorld page that is not a model"
+  },
+  "mappingAuto": "Auto",
+  "mappingNeedsShort": "Needs:",
+  "amsLoadAms3pEmpty": "Slot {slot} holds no filament. Put a spool in the slot, set its filament, then load again.",
+  "@amsLoadAms3pEmpty": {
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceIntervalPrints": "Number of prints",
+  "maintenanceIntervalGrams": "Filament (g)",
+  "maintenanceEveryPrints": "{count, plural, one{Every print} other{Every {count} prints}}",
+  "@maintenanceEveryPrints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceEveryWeight": "Every {weight}",
+  "@maintenanceEveryWeight": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceDurationPrints": "{count, plural, one{{count} print} other{{count} prints}}",
+  "@maintenanceDurationPrints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationDays": "{count, plural, one{{count} day} other{{count} days}}",
+  "@maintenanceDurationDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationWeeks": "{count, plural, one{{count} week} other{{count} weeks}}",
+  "@maintenanceDurationWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationMonths": "{count, plural, one{{count} month} other{{count} months}}",
+  "@maintenanceDurationMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDueToday": "Due today",
+  "maintenanceOverdueNow": "Overdue",
+  "maintenanceTimeLeft": "{duration} left",
+  "@maintenanceTimeLeft": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceDisabled": "Disabled",
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 favorite is kept} other{{count} favorites are kept}}",
+  "@archivePurgeFavoritesKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inventorySpoolAssignedWaitsPrinter": "Assigned. The slot will be configured when the printer is back online.",
+  "inventorySpoolAssignedWaitsSpool": "Assigned. The slot will be configured when you insert the spool.",
+  "queueSettingsRereadSpoolsTitle": "Read new spools before a job",
+  "queueSettingsRereadSpoolsDesc": "Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.",
+  "printerCardLayoutTitle": "Printer card layout",
+  "printerCardLayoutPreview": "Printers screen with one printer and an AMS",
+  "printerCardLayoutStandard": "Standard",
+  "printerCardLayoutStandardDesc": "Labelled controls. Filament under Details.",
+  "printerCardLayoutDense": "Dense",
+  "printerCardLayoutDenseDesc": "State in the printer icon, tools in one row, filament always shown.",
+  "ctrlFans": "Fans",
+  "amsViewTitle": "AMS filament view",
+  "amsViewHint": "How the filament slots are drawn on every printer card.",
+  "amsViewList": "Detailed list",
+  "amsViewListDesc": "One line per slot with the filament name.",
+  "amsViewTiles": "Tiles",
+  "amsViewTilesDesc": "Colour, material, name and amount.",
+  "amsViewShort": "Short tiles",
+  "amsViewShortDesc": "Colour, material and amount, no name.",
+  "amsQuickLook": "Detailed filament list"
 }

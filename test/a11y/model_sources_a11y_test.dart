@@ -42,7 +42,7 @@ void main() {
       'model sources, without a Manyfold tab',
       home: () => const ModelSourcesScreen(),
       overrides: [manyfoldStatusProvider.overrideWith((ref) async => null)],
-      shows: find.text(pl.mwIntro),
+      shows: find.text(pl.mwOrPaste),
     );
   });
 
@@ -128,6 +128,26 @@ void main() {
       },
       shows: find.text(pl.mwShowLess),
     );
+
+    for (final open in [false, true]) {
+      a11ySurface(
+        'makerworld, profile picked on MakerWorld, '
+        '${open ? 'every profile' : 'the others collapsed'}',
+        home: () => const ModelSourcesScreen(),
+        overrides: [
+          ...signedIn,
+          makerworldResolveProvider.overrideWith(
+            () => _Resolved(_model(3, picked: 12)),
+          ),
+        ],
+        arrange: open
+            ? (tester) async {
+                await tester.tap(byLogId('makerworld.toggle_plates'));
+              }
+            : null,
+        shows: find.text(pl.mwSelectedOnMakerworld),
+      );
+    }
 
     a11ySurface(
       'makerworld, resolving',
@@ -441,14 +461,20 @@ void main() {
 }
 
 /// Seven plates make the list collapse behind "Show all".
-MakerWorldResolvedModel _model(int plates) => MakerWorldResolvedModel(
-  modelId: 7,
-  design: const MakerWorldDesign(title: 'Mug Holder'),
-  instances: [
-    for (var i = 1; i <= plates; i++)
-      MakerWorldInstance(profileId: 10 + i, name: 'Plate $i · 0.2 mm Standard'),
-  ],
-);
+MakerWorldResolvedModel _model(int plates, {int? picked}) =>
+    MakerWorldResolvedModel(
+      modelId: 7,
+      profileId: picked,
+      design: const MakerWorldDesign(title: 'Mug Holder'),
+      instances: [
+        for (var i = 1; i <= plates; i++)
+          MakerWorldInstance(
+            instanceId: 10 + i,
+            profileId: 9000 + i,
+            name: 'Plate $i · 0.2 mm Standard',
+          ),
+      ],
+    );
 
 class _Resolved extends MakerWorldResolveNotifier {
   _Resolved(this.model);

@@ -11,6 +11,7 @@ enum QueueSettingKind { flag, number, choice }
 enum QueueSetting {
   requirePlateClear('require_plate_clear'),
   shortestFirst('queue_shortest_first'),
+  rereadSpools('queue_reread_unidentified_spools'),
   maxConcurrentUploads.number('queue_max_concurrent_uploads', min: 1, max: 16),
   preheatEnabled('preheat_enabled'),
   preheatMaxWaitSeconds.number('preheat_max_wait_seconds', min: 60, max: 3600),

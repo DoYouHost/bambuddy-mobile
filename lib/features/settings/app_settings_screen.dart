@@ -16,6 +16,8 @@ import '../wall/wall_providers.dart';
 import '../label_printer/label_printer_screen.dart';
 import 'certificates_card.dart';
 import 'edge_access_tile.dart';
+import 'ams_view_picker.dart';
+import 'printer_card_layout_picker.dart';
 import 'demo_printers_provider.dart';
 import 'watch_settings.dart';
 
@@ -108,6 +110,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
       SettingsSectionHeader(l10n.navDashboard),
       SettingsCard(
         rows: [
+          const PrinterCardLayoutPicker(),
           SettingsSwitchRow(
             tag: 'app_settings.collapse_printer_cards',
             title: l10n.collapsePrinterCardsTitle,
@@ -117,6 +120,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                 .read(printerCardsCollapsedByDefaultProvider.notifier)
                 .set,
           ),
+          const AmsViewPicker(),
         ],
       ),
       const SizedBox(height: DashSpace.xl),

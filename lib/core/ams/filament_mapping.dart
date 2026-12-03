@@ -552,3 +552,67 @@ List<int>? buildAmsMapping(List<FilamentComparison> comparisons) {
   }
   return mapping;
 }
+
+/// Manual picks from a stored mapping, as the web's edit form seeds them
+/// (`PrintModal/index.tsx`): `slot_id` → global tray id, `-1` left to the
+/// match.
+Map<int, int> manualPicksFrom(List<int>? mapping) => {
+  for (final (i, global) in (mapping ?? const <int>[]).indexed)
+    if (global != -1) i + 1: global,
+};
+
+/// [buildFilamentComparison] against what [status] has loaded, with the
+/// printer's own settings applied.
+List<FilamentComparison> compareForPrinter(
+  List<FilamentRequirement> requirements,
+  PrinterStatus? status,
+  List<LoadedFilament> loaded,
+  Map<int, int> manual,
+  Map<int, double>? remain,
+  bool? preferLowestSetting,
+) => buildFilamentComparison(
+  requirements,
+  loaded,
+  manual,
+  preferLowest: effectivePreferLowest(
+    preferLowestSetting,
+    status?.amsFilamentBackup,
+  ),
+  inventoryByTrayId: remain,
+  ftsActive: status?.filaSwitch?.installed ?? false,
+);
+
+/// `toggleArchiveMapping`, switched on: every filament the slicer resolved to a
+/// slot (`>= 0`) takes that slot as a manual pick. Answers the picks made, by
+/// `slot_id`, so that switching off takes back exactly those.
+Map<int, int> slicerPicks(
+  List<int> slicer,
+  List<FilamentComparison> comparison,
+) => {
+  for (final c in comparison)
+    if (c.requirement.slotId > 0 &&
+        c.requirement.slotId <= slicer.length &&
+        slicer[c.requirement.slotId - 1] >= 0)
+      c.requirement.slotId: slicer[c.requirement.slotId - 1],
+};
+
+/// `sameInletWarning`: the one Filament Track Switch inlet every filament of
+/// the print comes through, when it is one — then every change in the job is
+/// the slow kind, retracted all the way back to its AMS. Null with no switch
+/// (no inlets), with an external spool or an unmatched filament in the mix,
+/// or with fewer than two filaments.
+String? sameSwitchInlet(
+  List<FilamentComparison> comparison,
+  String? Function(int amsId) inletOf,
+) {
+  final inlets = <String>{};
+  for (final c in comparison) {
+    final pick = c.loaded;
+    if (pick == null || pick.isExternal) return null;
+    final inlet = inletOf(pick.amsId);
+    if (inlet == null) return null;
+    inlets.add(inlet);
+  }
+  if (comparison.length < 2 || inlets.length != 1) return null;
+  return inlets.single;
+}

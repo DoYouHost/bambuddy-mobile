@@ -10,6 +10,7 @@ import 'app_localizations_en.dart';
 import 'app_localizations_es.dart';
 import 'app_localizations_fr.dart';
 import 'app_localizations_pl.dart';
+import 'app_localizations_pt.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -103,6 +104,8 @@ abstract class AppLocalizations {
     Locale('es'),
     Locale('fr'),
     Locale('pl'),
+    Locale('pt'),
+    Locale('pt', 'BR'),
     Locale('zh'),
   ];
 
@@ -6278,14 +6281,14 @@ abstract class AppLocalizations {
   /// No description provided for @maintenanceDueIn.
   ///
   /// In en, this message translates to:
-  /// **'Due in {hours} h'**
-  String maintenanceDueIn(int hours);
+  /// **'Due in {duration}'**
+  String maintenanceDueIn(String duration);
 
   /// No description provided for @maintenanceOverdueBy.
   ///
   /// In en, this message translates to:
-  /// **'Overdue by {hours} h'**
-  String maintenanceOverdueBy(int hours);
+  /// **'Overdue by {duration}'**
+  String maintenanceOverdueBy(String duration);
 
   /// No description provided for @maintenancePerform.
   ///
@@ -8158,12 +8161,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manyfold answered with an error.'**
   String get mfErrFailed;
-
-  /// No description provided for @mwIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste a MakerWorld model URL to import and print it directly from Bambuddy.'**
-  String get mwIntro;
 
   /// No description provided for @mwUrlHint.
   ///
@@ -16442,7 +16439,7 @@ abstract class AppLocalizations {
   /// No description provided for @announcementsSource.
   ///
   /// In en, this message translates to:
-  /// **'From the Bambuddy maintainers, fetched from GitHub.'**
+  /// **'Bambuddy entries come from its maintainers, fetched from GitHub.'**
   String get announcementsSource;
 
   /// No description provided for @announcementLevelInfo.
@@ -17884,6 +17881,546 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cloudflare refused the service token'**
   String get edgeTokenBanner;
+
+  /// No description provided for @amsUnloadAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Unload all'**
+  String get amsUnloadAll;
+
+  /// No description provided for @amsUnloadAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unload all slots?'**
+  String get amsUnloadAllTitle;
+
+  /// No description provided for @amsUnloadAllMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.'**
+  String amsUnloadAllMessage(String unit);
+
+  /// No description provided for @amsUnloadAllStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Unloading all loaded slots. When the printer asks, pull the filament out of the {unit} by hand.'**
+  String amsUnloadAllStarted(String unit);
+
+  /// No description provided for @amsUnloadAllNoneLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'No slot has its filament in a hotend'**
+  String get amsUnloadAllNoneLoaded;
+
+  /// Toast after duplicating queue jobs: the copies made
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 copy to the end of the queue} other{Added {count} copies to the end of the queue}}'**
+  String queueDuplicateAdded(int count);
+
+  /// Toast after duplicating queue jobs when the server left some out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 copy} other{Added {count} copies}}; {skipped, plural, =1{1 job can\'t be duplicated} other{{skipped} jobs can\'t be duplicated}}'**
+  String queueDuplicateSkipped(int count, int skipped);
+
+  /// No description provided for @queueDuplicateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None of these can be duplicated'**
+  String get queueDuplicateNone;
+
+  /// Row menu entry and selection-bar tooltip that queues another copy of the job (queue duplicate).
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get queueDuplicate;
+
+  /// Tooltip of the Maintenance app-bar icon that opens the log of resets.
+  ///
+  /// In en, this message translates to:
+  /// **'Maintenance log'**
+  String get maintenanceLog;
+
+  /// Title of the maintenance log screen: the printer whose log is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Log · {printer}'**
+  String maintenanceLogTitle(String printer);
+
+  /// No description provided for @maintenanceLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No maintenance has been logged for this printer yet'**
+  String get maintenanceLogEmpty;
+
+  /// Button under the maintenance log: how many entries are shown of how many the server holds.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more · {shown} of {total}'**
+  String maintenanceLogLoadMore(int shown, int total);
+
+  /// The printer's running hours when a task was reset, in a log row.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String maintenanceLogHours(int hours);
+
+  /// No description provided for @maintenanceLogExportPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV, this printer'**
+  String get maintenanceLogExportPrinter;
+
+  /// No description provided for @maintenanceLogExportAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV, all printers'**
+  String get maintenanceLogExportAll;
+
+  /// No description provided for @maintenanceLogCleanUpPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up, this printer…'**
+  String get maintenanceLogCleanUpPrinter;
+
+  /// No description provided for @maintenanceLogCleanUpAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up, all printers…'**
+  String get maintenanceLogCleanUpAll;
+
+  /// No description provided for @maintenanceLogSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Log saved: {name}'**
+  String maintenanceLogSaved(String name);
+
+  /// No description provided for @maintenanceLogCleanUpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete old log entries?'**
+  String get maintenanceLogCleanUpTitle;
+
+  /// No description provided for @maintenanceLogCleanUpMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently deletes the entries of {printer} older than the age you choose. The last day always stays, and the tasks\' counters are not changed. Export the log first to keep a copy.'**
+  String maintenanceLogCleanUpMessage(String printer);
+
+  /// No description provided for @maintenanceLogCleanUpMessageAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently deletes the entries of every printer you can see that are older than the age you choose. The last day always stays, and the tasks\' counters are not changed. Export the log first to keep a copy.'**
+  String get maintenanceLogCleanUpMessageAll;
+
+  /// A choice of how old log entries must be to be cleaned up.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{{days} day} other{{days} days}}'**
+  String maintenanceLogAge(int days);
+
+  /// No description provided for @maintenanceLogCleanedUp.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No entries deleted} =1{Deleted 1 entry} other{Deleted {count} entries}}'**
+  String maintenanceLogCleanedUp(int count);
+
+  /// No description provided for @maintenanceLogDeleteEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this log entry?'**
+  String get maintenanceLogDeleteEntryTitle;
+
+  /// No description provided for @maintenanceLogDeleteEntryMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'“{task}” from {date} is permanently removed from the log. The task\'s last reset stays as it is: deleting the entry does not undo it.'**
+  String maintenanceLogDeleteEntryMessage(String task, String date);
+
+  /// No description provided for @maintenanceLogEntryDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Log entry deleted'**
+  String get maintenanceLogEntryDeleted;
+
+  /// No description provided for @maintenanceLogDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get maintenanceLogDelete;
+
+  /// The oldest choice of the log cleanup, one year in days.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get maintenanceLogYear;
+
+  /// Title of the spool scanner when it offers both the camera and NFC.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a spool'**
+  String get spoolScanTitle;
+
+  /// Segment of the spool scanner's switch: read a QR code with the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get spoolScanModeCamera;
+
+  /// Segment of the spool scanner's switch: read the spool's NFC tag.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC'**
+  String get spoolScanModeNfc;
+
+  /// No description provided for @spoolScanNfcHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the spool to the back of the phone'**
+  String get spoolScanNfcHint;
+
+  /// No description provided for @spoolScanNfcHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Its tag is read where the NFC antenna is, usually near the camera.'**
+  String get spoolScanNfcHelp;
+
+  /// No description provided for @spoolScanNfcOff.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC is off'**
+  String get spoolScanNfcOff;
+
+  /// No description provided for @spoolScanNfcOffHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on in the system settings to scan tags.'**
+  String get spoolScanNfcOffHelp;
+
+  /// No description provided for @spoolScanNfcOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get spoolScanNfcOpenSettings;
+
+  /// No description provided for @spoolScanTagUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No spool has this tag'**
+  String get spoolScanTagUnknown;
+
+  /// {tag} is the tag's number, upper-case hex.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag {tag} is not linked to any spool in Filaments. Link it with SpoolBuddy, then try again.'**
+  String spoolScanTagUnknownHelp(String tag);
+
+  /// Shown after a tag was read; {name} is the spool's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {name}'**
+  String spoolScanOpening(String name);
+
+  /// Label of the printer select of the maintenance log, shown when there are too many printers for chips.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer'**
+  String get maintenanceLogPrinter;
+
+  /// No description provided for @externalSpoolShort.
+  ///
+  /// In en, this message translates to:
+  /// **'E'**
+  String get externalSpoolShort;
+
+  /// No description provided for @announcementsSourceMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile app'**
+  String get announcementsSourceMobile;
+
+  /// No description provided for @appUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New app version available'**
+  String get appUpdateTitle;
+
+  /// No description provided for @appUpdateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Available on Google Play.'**
+  String get appUpdateBody;
+
+  /// No description provided for @appUpdateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get appUpdateDownloading;
+
+  /// No description provided for @appUpdateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get appUpdateButton;
+
+  /// No description provided for @appUpdateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Update downloaded'**
+  String get appUpdateReady;
+
+  /// No description provided for @appUpdateRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get appUpdateRestart;
+
+  /// Button opening makerworld.com in a browser tab inside the app
+  ///
+  /// In en, this message translates to:
+  /// **'Browse MakerWorld'**
+  String get mwBrowse;
+
+  /// Line above the model link field, under the Browse MakerWorld button
+  ///
+  /// In en, this message translates to:
+  /// **'Or paste a model link'**
+  String get mwOrPaste;
+
+  /// Button under the MakerWorld page in the browser tab; returns to the app with the model on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Import to Bambuddy'**
+  String get mwImportToBambuddy;
+
+  /// Label above the print profile that the model link points at
+  ///
+  /// In en, this message translates to:
+  /// **'Selected on MakerWorld'**
+  String get mwSelectedOnMakerworld;
+
+  /// Shown when Import to Bambuddy was tapped on a MakerWorld page that is not a model
+  ///
+  /// In en, this message translates to:
+  /// **'Open a model page first'**
+  String get mwNotAModel;
+
+  /// No description provided for @mappingAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get mappingAuto;
+
+  /// No description provided for @mappingNeedsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs:'**
+  String get mappingNeedsShort;
+
+  /// No description provided for @amsLoadAms3pEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot {slot} holds no filament. Put a spool in the slot, set its filament, then load again.'**
+  String amsLoadAms3pEmpty(int slot);
+
+  /// No description provided for @maintenanceIntervalPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of prints'**
+  String get maintenanceIntervalPrints;
+
+  /// No description provided for @maintenanceIntervalGrams.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament (g)'**
+  String get maintenanceIntervalGrams;
+
+  /// No description provided for @maintenanceEveryPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Every print} other{Every {count} prints}}'**
+  String maintenanceEveryPrints(int count);
+
+  /// No description provided for @maintenanceEveryWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {weight}'**
+  String maintenanceEveryWeight(String weight);
+
+  /// No description provided for @maintenanceDurationPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} print} other{{count} prints}}'**
+  String maintenanceDurationPrints(int count);
+
+  /// No description provided for @maintenanceDurationDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} day} other{{count} days}}'**
+  String maintenanceDurationDays(int count);
+
+  /// No description provided for @maintenanceDurationWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} week} other{{count} weeks}}'**
+  String maintenanceDurationWeeks(int count);
+
+  /// No description provided for @maintenanceDurationMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} month} other{{count} months}}'**
+  String maintenanceDurationMonths(int count);
+
+  /// No description provided for @maintenanceDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get maintenanceDueToday;
+
+  /// No description provided for @maintenanceOverdueNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get maintenanceOverdueNow;
+
+  /// No description provided for @maintenanceTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} left'**
+  String maintenanceTimeLeft(String duration);
+
+  /// No description provided for @maintenanceDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get maintenanceDisabled;
+
+  /// No description provided for @archivePurgeFavoritesKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 favorite is kept} other{{count} favorites are kept}}'**
+  String archivePurgeFavoritesKept(int count);
+
+  /// No description provided for @inventorySpoolAssignedWaitsPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned. The slot will be configured when the printer is back online.'**
+  String get inventorySpoolAssignedWaitsPrinter;
+
+  /// No description provided for @inventorySpoolAssignedWaitsSpool.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned. The slot will be configured when you insert the spool.'**
+  String get inventorySpoolAssignedWaitsSpool;
+
+  /// No description provided for @queueSettingsRereadSpoolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read new spools before a job'**
+  String get queueSettingsRereadSpoolsTitle;
+
+  /// No description provided for @queueSettingsRereadSpoolsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.'**
+  String get queueSettingsRereadSpoolsDesc;
+
+  /// No description provided for @printerCardLayoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer card layout'**
+  String get printerCardLayoutTitle;
+
+  /// No description provided for @printerCardLayoutPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Printers screen with one printer and an AMS'**
+  String get printerCardLayoutPreview;
+
+  /// No description provided for @printerCardLayoutStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get printerCardLayoutStandard;
+
+  /// No description provided for @printerCardLayoutStandardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Labelled controls. Filament under Details.'**
+  String get printerCardLayoutStandardDesc;
+
+  /// No description provided for @printerCardLayoutDense.
+  ///
+  /// In en, this message translates to:
+  /// **'Dense'**
+  String get printerCardLayoutDense;
+
+  /// No description provided for @printerCardLayoutDenseDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'State in the printer icon, tools in one row, filament always shown.'**
+  String get printerCardLayoutDenseDesc;
+
+  /// No description provided for @ctrlFans.
+  ///
+  /// In en, this message translates to:
+  /// **'Fans'**
+  String get ctrlFans;
+
+  /// No description provided for @amsViewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AMS filament view'**
+  String get amsViewTitle;
+
+  /// No description provided for @amsViewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How the filament slots are drawn on every printer card.'**
+  String get amsViewHint;
+
+  /// No description provided for @amsViewList.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed list'**
+  String get amsViewList;
+
+  /// No description provided for @amsViewListDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One line per slot with the filament name.'**
+  String get amsViewListDesc;
+
+  /// No description provided for @amsViewTiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiles'**
+  String get amsViewTiles;
+
+  /// No description provided for @amsViewTilesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour, material, name and amount.'**
+  String get amsViewTilesDesc;
+
+  /// No description provided for @amsViewShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short tiles'**
+  String get amsViewShort;
+
+  /// No description provided for @amsViewShortDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour, material and amount, no name.'**
+  String get amsViewShortDesc;
+
+  /// No description provided for @amsQuickLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed filament list'**
+  String get amsQuickLook;
 }
 
 class _AppLocalizationsDelegate
@@ -17902,6 +18439,7 @@ class _AppLocalizationsDelegate
     'es',
     'fr',
     'pl',
+    'pt',
     'zh',
   ].contains(locale.languageCode);
 
@@ -17910,6 +18448,18 @@ class _AppLocalizationsDelegate
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when language+country codes are specified.
+  switch (locale.languageCode) {
+    case 'pt':
+      {
+        switch (locale.countryCode) {
+          case 'BR':
+            return AppLocalizationsPtBr();
+        }
+        break;
+      }
+  }
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
     case 'de':
@@ -17922,6 +18472,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsFr();
     case 'pl':
       return AppLocalizationsPl();
+    case 'pt':
+      return AppLocalizationsPt();
     case 'zh':
       return AppLocalizationsZh();
   }

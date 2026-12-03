@@ -1,5 +1,8 @@
+import 'package:bambuddy_mobile/core/models/maintenance.dart';
+import 'package:bambuddy_mobile/core/models/printer_capabilities.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_util/app_util.dart';
@@ -73,6 +76,11 @@ import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/queue/queue_filaments.dart';
 import 'package:bambuddy_mobile/core/ams/filament_mapping.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
+import 'package:bambuddy_mobile/data/watch_queue_gateway.dart';
+import 'package:bambuddy_mobile/wear/screens/wear_queue_mapping_screen.dart';
+import 'package:bambuddy_mobile/wear/wear_queue.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Contract test: every repository the app uses must parse DemoBackend's
@@ -85,7 +93,56 @@ void main() {
       latency: Duration.zero,
     );
 
+  test('the watch\'s queue screens have a list, a history and a mapping '
+      'with filaments to match', () async {
+    final gateway = WatchQueueGateway(
+      dio,
+      authMode: () => AuthMode.none,
+      // As the watch builds it.
+      serverVersion: ServerVersionService(dio),
+      demo: true,
+    );
+
+    final queue = WearQueue.fromJson(
+      await gateway.run(WearQueueOp.list, const {}),
+    );
+    final history = await gateway.run(WearQueueOp.history, {'limit': 20});
+    final job = queue.waiting.firstWhere(
+      (i) => i.archiveId != null || i.libraryFileId != null,
+    );
+    final mapping = wearMappingFromJson(
+      await gateway.run(WearQueueOp.mapping, {
+        'itemId': job.id,
+        'printerId': job.printerId ?? 1,
+      }),
+    );
+
+    expect(queue.waiting.length, greaterThan(1), reason: 'room to reorder');
+    expect(queue.startable, isNotEmpty);
+    expect(queue.mayDuplicate, isTrue);
+    expect(history['items'], isNotEmpty);
+    expect(mapping.requirements, isNotEmpty);
+    expect(buildLoadedFilaments(mapping.status), isNotEmpty);
+  });
+
   group('printers', () {
+    test(
+      'the printers that heat their chamber say so, and the rest say no',
+      () async {
+        final all = await PrintersRepository(dio).fetchAll();
+
+        expect(
+          {for (final p in all) p.printer.id: p.status!.supportsChamberHeater},
+          {
+            // The X1C, P1S, P2S, X1C and P3C have no heater; the offline A1 mini
+            // reports nothing. The H2D (6) and the H3C (7) heat.
+            1: false, 2: false, 3: null, 4: false, //
+            5: false, 6: true, 7: true, 8: false,
+          },
+        );
+      },
+    );
+
     test('the H3C shows the rack printer features', () async {
       final h3c = (await PrintersRepository(
         dio,
@@ -93,7 +150,7 @@ void main() {
       final unit = h3c.ams!.single;
       expect(unit.isAms3h, isTrue);
       expect(unit.hasDryer, isTrue);
-      expect(unit.trays, hasLength(rackSlotCount));
+      expect(unit.trays, hasLength(maxRackSlotCount));
       expect(h3c.trayLayout.rack, isTrue);
       expect(h3c.activeTray?.trayColor, 'F7D959FF');
       expect(h3c.vtTray, hasLength(9));
@@ -107,6 +164,27 @@ void main() {
       );
     });
 
+    test('the P3C shows its AMS 3P: seven slots, one in its hotend', () async {
+      final p3c = (await PrintersRepository(dio).fetchStatus(8))!;
+      final unit = p3c.ams!.single;
+      expect(unit.isAms3p, isTrue);
+      expect(unit.trays, hasLength(7));
+      expect(unit.takesSlotCommands, isTrue);
+      expect(unit.hasRackSlotInHotend, isTrue);
+      expect(p3c.activeTray?.trayColor, 'BB3D43FF');
+      expect(p3c.vtTray, hasLength(7));
+      expect(p3c.trayLayout.rackSlots, 7);
+      expect(
+        rackCardPositions(
+          p3c.nozzleRack,
+          rackPrinter: true,
+          rackSize: p3c.trayLayout.rackSlots,
+        )!.where((p) => p.mounted).single.position,
+        5,
+      );
+      expect(supportsAirduct(p3c.model), isTrue);
+    });
+
     test('the H3C rack nozzles report their own figures, one without a print '
         'time', () async {
       final h3c = (await PrintersRepository(
@@ -114,7 +192,7 @@ void main() {
       ).fetchAll()).firstWhere((p) => p.printer.id == 7).status!;
       final rack = h3c.nozzleRack!;
 
-      expect(rack, hasLength(rackSlotCount));
+      expect(rack, hasLength(maxRackSlotCount));
       expect(rack.every((n) => n.wear != null && n.stat != null), isTrue);
       expect(rack.every((n) => (n.serialNumber ?? '').isNotEmpty), isTrue);
       expect(rack.singleWhere((n) => n.stat == 1).id, 0);
@@ -143,7 +221,7 @@ void main() {
         expect(printers.every((p) => p.servesDispatchPriority), isTrue);
         expect(
           {for (final p in printers) p.id: p.dispatchPriority},
-          {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null},
+          {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null, 8: null},
         );
         expect(
           QueueSettings.fromSettings(
@@ -193,8 +271,9 @@ void main() {
       // Five, not four: the second X1C exists so a pipeline can target the X1C
       // *class* and have more than one candidate — see `_statusSecondX1c`.
       // And a sixth, the H2D, for the one thing none of them has: two nozzles.
-      // The seventh, the H3C, is the only rack printer (AMS 3H, nine inputs).
-      expect(all, hasLength(7));
+      // The seventh and eighth are the rack printers: the H3C (AMS 3H, nine
+      // inputs) and the P3C (AMS 3P, seven).
+      expect(all, hasLength(8));
       final dual = all.firstWhere((p) => p.printer.id == 6);
       expect(dual.printer.nozzleCount, 2);
       expect(dual.status!.temperatures, contains('nozzle_2'));
@@ -230,6 +309,115 @@ void main() {
       expect(list.where((a) => a.timeAccuracy != null), isNotEmpty);
       expect(list.where((a) => a.wearCost != null), isNotEmpty);
       expect(list.every((a) => a.createdByUsername != null), isTrue);
+    });
+
+    test('a print run more than once totals what its runs cost', () async {
+      final repo = ArchiveRepository(dio);
+      final drawer = (await repo.list()).firstWhere(
+        (a) => a.printName == 'Bag dispenser',
+      );
+      final runs = await repo.runs(drawer.id);
+
+      expect(runs.length, drawer.runCount);
+      expect(drawer.showsRunTotals, isTrue);
+      expect(
+        drawer.totalFilamentCost,
+        closeTo(runs.fold<double>(0, (sum, r) => sum + (r.cost ?? 0)), 0.005),
+      );
+      expect(drawer.totalFilamentCost, isNot(drawer.cost));
+    });
+
+    test(
+      'deleting prints of an archive brings its counts and totals along',
+      () async {
+        // Own backend: the deletion must not leak into the shared one.
+        final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+          ..httpClientAdapter = DemoHttpClientAdapter(
+            DemoBackend.fresh().handle,
+            latency: Duration.zero,
+          );
+        final repo = ArchiveRepository(own);
+        final log = PrintLogRepository(own);
+        Future<Archive> drawer() async => (await repo.list()).firstWhere(
+          (a) => a.printName == 'Bag dispenser',
+        );
+        final before = await drawer();
+        final runs = await repo.runs(before.id);
+
+        await log.deleteEntry(runs.first.id);
+        final two = await drawer();
+        expect(two.runCount, before.runCount - 1);
+        expect(two.showsRunTotals, isTrue);
+        expect(two.totalFilamentCost, lessThan(before.totalFilamentCost!));
+
+        for (final run in runs.skip(1)) {
+          await log.deleteEntry(run.id);
+        }
+        final none = await drawer();
+        expect(none.runCount, 0);
+        expect(none.showsRunTotals, isFalse);
+        expect(none.totalFilamentCost, isNull);
+        expect(none.totalCost, isNotNull, reason: 'its own figures come back');
+      },
+    );
+
+    test(
+      'Unload All is answered for the rack printers and refused for the rest',
+      () async {
+        final repo = PrinterCommandsRepository(dio);
+        final h3c = (await PrintersRepository(dio).fetchStatus(7))!;
+
+        expect(h3c.ams!.single.hasRackSlotInHotend, isTrue);
+        await repo.amsUnloadAll(7);
+        await repo.amsUnloadAll(8);
+        await expectLater(
+          repo.amsUnloadAll(1),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 400),
+          ),
+        );
+      },
+    );
+
+    test('duplicating queue jobs copies the queued and the printing, and '
+        'counts the rest', () async {
+      // Own backend: the copies must not leak into the shared one.
+      final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(
+          DemoBackend.fresh().handle,
+          latency: Duration.zero,
+        );
+      final queue = QueueRepository(own);
+      final pending = await queue.fetch(status: 'pending');
+      final printing = await queue.fetch(status: 'printing');
+      final done = await queue.fetchHistory();
+      expect(pending, isNotEmpty);
+      expect(printing, isNotEmpty);
+      expect(done, isNotEmpty);
+
+      final result = await queue.duplicate([
+        pending.first.id,
+        printing.first.id,
+        done.first.id,
+        999999,
+      ]);
+
+      expect(result.created, hasLength(2));
+      expect(result.skipped, 2);
+      final after = await queue.fetch(status: 'pending');
+      expect(after.length, pending.length + 2);
+      expect(
+        after.map((i) => i.id),
+        containsAll(result.created),
+        reason: 'the copies are queued, not running',
+      );
+      expect(
+        after
+            .where((i) => result.created.contains(i.id))
+            .every((i) => i.position > pending.first.position),
+        isTrue,
+        reason: 'at the end of the queue',
+      );
     });
 
     test('queue has pending items', () async {
@@ -788,6 +976,7 @@ void main() {
       expect(found, isNotEmpty);
       final preview = await repo.purgePreview(olderThanDays: 5);
       expect(preview.count, greaterThan(0));
+      expect(preview.favoritesKept, 1);
     });
 
     test('plates: one demo print is multi-plate, the rest are not', () async {
@@ -944,7 +1133,17 @@ void main() {
       expect(result.merged, [group.survivor.id]);
       expect(result.skipped.single.reason, 'not_a_group');
       expect((await repo.list()).length, before - 1);
-      expect(await repo.runs(group.survivor.id), hasLength(2));
+      final runs = await repo.runs(group.survivor.id);
+      expect(runs, hasLength(2));
+      // The merged archive's totals are those of both prints, not the one the
+      // survivor had before.
+      final merged = (await repo.list()).firstWhere(
+        (a) => a.id == group.survivor.id,
+      );
+      expect(
+        merged.totalFilamentCost,
+        closeTo(runs.fold<double>(0, (sum, r) => sum + (r.cost ?? 0)), 0.005),
+      );
       expect(await repo.mergeCount(), 0);
     });
 
@@ -1337,13 +1536,143 @@ void main() {
     });
   });
 
+  group('maintenance log', () {
+    // Own backend: the resets and deletions must not leak into the shared one.
+    MaintenanceRepository fresh() => MaintenanceRepository(
+      Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(
+          DemoBackend.fresh().handle,
+          latency: Duration.zero,
+        ),
+    );
+
+    test(
+      'a printer\'s log is its resets, newest first, with who and when',
+      () async {
+        final repo = fresh();
+
+        final page = await repo.fetchLog(1);
+
+        expect(page.total, 3);
+        expect(page.items.map((e) => e.id), [4, 2, 1]);
+        expect(page.items.first.performedByUsername, DemoConfig.username);
+        expect(page.items.any((e) => e.notes != null), isTrue);
+      },
+    );
+
+    test(
+      'a reset enters the log with its comment and the printer\'s hours',
+      () async {
+        final repo = fresh();
+        final overview = await repo.fetchOverview();
+        final item = overview
+            .firstWhere((o) => o.printerId == 1)
+            .maintenanceItems
+            .first;
+        final before = (await repo.fetchLog(1)).total;
+
+        await repo.perform(item.id, notes: 'Done in the demo');
+
+        final page = await repo.fetchLog(1);
+        expect(page.total, before + 1);
+        expect(page.items.first.notes, 'Done in the demo');
+        expect(page.items.first.maintenanceTypeName, item.maintenanceTypeName);
+        expect(page.items.first.hoursAtMaintenance, greaterThan(0));
+      },
+    );
+
+    test('paging and an unknown printer', () async {
+      final repo = fresh();
+
+      expect((await repo.fetchLog(1, limit: 2)).items, hasLength(2));
+      expect((await repo.fetchLog(1, offset: 2)).items, hasLength(1));
+      final beyond = await repo.fetchLog(1, offset: 100);
+      expect(beyond.items, isEmpty);
+      expect(beyond.total, 3);
+      await expectLater(
+        repo.fetchLog(999),
+        throwsA(
+          isA<AppApiException>().having((e) => e.statusCode, 'status', 404),
+        ),
+      );
+    });
+
+    test('an entry goes, and the task\'s state stays', () async {
+      final repo = fresh();
+      final first = (await repo.fetchLog(1)).items.first;
+
+      await repo.deleteLogEntry(first.id);
+
+      expect(
+        (await repo.fetchLog(1)).items.map((e) => e.id),
+        isNot(contains(first.id)),
+      );
+      await expectLater(
+        repo.deleteLogEntry(first.id),
+        throwsA(
+          isA<AppApiException>().having((e) => e.statusCode, 'status', 404),
+        ),
+      );
+    });
+
+    test('a cleanup takes the older entries, of a printer or of all', () async {
+      final repo = fresh();
+
+      // Printer 1 has entries 20, 60 and 120 days old; 30 days keeps one.
+      expect(await repo.cleanUpLog(olderThanDays: 30, printerId: 1), 2);
+      expect((await repo.fetchLog(1)).total, 1);
+      // Printer 2 had 45 and 10 days: a fleet cleanup at 30 takes one more.
+      expect(await repo.cleanUpLog(olderThanDays: 30), 1);
+      expect((await repo.fetchLog(2)).total, 1);
+      expect(await repo.cleanUpLog(olderThanDays: 36500), 0);
+    });
+
+    test('the export is CSV with a byte order mark and a header', () async {
+      final file = await fresh().exportLog(printerId: 1);
+
+      expect(file.bytes.take(3), [0xEF, 0xBB, 0xBF]);
+      expect(
+        utf8.decode(file.bytes.skip(3).toList()),
+        startsWith('Performed at (UTC),Printer,Task,'),
+      );
+    });
+  });
+
   group('maintenance', () {
+    // `_get_printer_maintenance_internal` counts a task only `if enabled`.
+    test('a muted task counts neither as due nor as a warning', () async {
+      // Own backend: the mute must not leak into the shared one.
+      final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(DemoBackend.fresh().handle);
+      final repo = MaintenanceRepository(own);
+      Future<PrinterMaintenanceOverview> x1c() async =>
+          (await repo.fetchOverview()).firstWhere((o) => o.printerId == 1);
+      final before = await x1c();
+      final due = before.maintenanceItems.firstWhere((i) => i.isDue);
+
+      await repo.updateItem(due.id, enabled: false);
+
+      final after = await x1c();
+      expect(after.dueCount, before.dueCount - 1);
+      expect(after.warningCount, before.warningCount);
+      expect(
+        after.maintenanceItems.firstWhere((i) => i.id == due.id).enabled,
+        isFalse,
+      );
+
+      final warned = after.maintenanceItems.firstWhere(
+        (i) => i.isWarning && !i.isDue,
+      );
+      await repo.updateItem(warned.id, enabled: false);
+      expect((await x1c()).warningCount, after.warningCount - 1);
+    });
+
     test('overview, types, perform resets counters', () async {
       final repo = MaintenanceRepository(dio);
       final overview = await repo.fetchOverview();
       expect(
         overview,
-        hasLength(7),
+        hasLength(8),
         reason: 'one row per printer in the fleet',
       );
       final x1c = overview.firstWhere((o) => o.printerId == 1);
@@ -1370,6 +1699,43 @@ void main() {
     });
 
     final source = NativeInventorySource(dio);
+
+    test('assigning a spool answers all three ways the server does', () async {
+      final loaded = (await PrintersRepository(
+        dio,
+      ).fetchStatus(5))!.ams!.first.trays!.first;
+      expect(loaded.trayType, isNotNull, reason: 'the configured case');
+      final held = {
+        for (final a in await source.fetchAssignments())
+          (a.printerId, a.amsId, a.trayId),
+      };
+
+      // A4 on the X1 Carbon is the demo's empty slot; the A1 mini is offline.
+      for (final (printerId, trayId, outcome) in [
+        (5, 0, SlotConfigOutcome.configured),
+        (1, 3, SlotConfigOutcome.waitsForSpool),
+        (3, 3, SlotConfigOutcome.waitsForPrinter),
+      ]) {
+        // The demo is one instance across this file, so only a free slot is
+        // taken, and given back.
+        expect(held, isNot(contains((printerId, 0, trayId))));
+        final draft = SpoolAssignmentDraft(
+          spoolId: 7,
+          printerId: printerId,
+          amsId: 0,
+          trayId: trayId,
+        );
+        expect(await source.assignSpool(draft), outcome, reason: '$printerId');
+        await source.unassignSpool(printerId, 0, trayId);
+      }
+    });
+
+    test('the spool re-read before a job is on offer', () async {
+      final settings = QueueSettings.fromSettings(
+        await ServerSettingsRepository(dio).fetch(),
+      );
+      expect(settings.flag(QueueSetting.rereadSpools), isTrue);
+    });
 
     test('the printing job follows its backup spool', () async {
       final item = (await QueueRepository(
@@ -1898,10 +2264,10 @@ void main() {
       // REST poll, and the service isolate — which polls no statuses of its
       // own — never: the notification said "2 printing" while the dashboard
       // said three.
-      expect(DemoBackend.instance.printerIds, hasLength(7));
+      expect(DemoBackend.instance.printerIds, hasLength(8));
       expect(
         DemoBackend.instance.printerIds,
-        containsAll([1, 2, 3, 4, 5, 6, 7]),
+        containsAll([1, 2, 3, 4, 5, 6, 7, 8]),
       );
     });
 
@@ -2782,7 +3148,7 @@ void main() {
 
       expect(byName['Workshop']!.printerCount, 5);
       expect(byName['Workshop']!.icon, 'wrench');
-      expect(byName['Office']!.printerCount, 2);
+      expect(byName['Office']!.printerCount, 3);
       expect(byName['Storage']!.printerCount, 0);
       expect(rows.map((l) => l.name), orderedEquals([...byName.keys]..sort()));
     });
@@ -2804,12 +3170,12 @@ void main() {
             icon: 'home',
           ),
         );
-        expect(renamed.printerCount, 2);
+        expect(renamed.printerCount, 3);
         expect(
           (await PrintersRepository(
             dio,
           ).fetchAll()).where((p) => p.printer.location == 'Front office'),
-          hasLength(2),
+          hasLength(3),
         );
 
         await repo.update(

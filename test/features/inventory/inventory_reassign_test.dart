@@ -12,7 +12,10 @@ import '../../helpers.dart';
 /// slot is cleared first, since neither backend takes a spool off the slot it
 /// leaves on its own; with it the move is the one request.
 class _FakeSource implements SpoolInventorySource {
-  _FakeSource({this.refusesTray});
+  _FakeSource({this.refusesTray, this.outcome = SlotConfigOutcome.configured});
+
+  /// What the server says about the slot of an accepted assignment.
+  final SlotConfigOutcome outcome;
 
   /// A tray whose assignment the server refuses.
   final int? refusesTray;
@@ -29,11 +32,12 @@ class _FakeSource implements SpoolInventorySource {
       const [];
 
   @override
-  Future<void> assignSpool(SpoolAssignmentDraft draft) async {
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft) async {
     calls.add('assign ${draft.trayId}${draft.move ? ' move' : ''}');
     if (draft.trayId == refusesTray) {
       throw const ApiException(AppErrorCode.badResponse);
     }
+    return outcome;
   }
 
   @override
@@ -77,6 +81,27 @@ void main() {
     amsId: 0,
     trayId: 2,
   );
+
+  test('every way of assigning hands back what the server said', () async {
+    for (final (atomicMove, moved) in [
+      (false, from),
+      (true, from),
+      (false, null),
+    ]) {
+      final (container, _) = await harness(
+        _FakeSource(outcome: SlotConfigOutcome.waitsForPrinter),
+        atomicMove: atomicMove,
+      );
+
+      expect(
+        await container
+            .read(inventoryProvider.notifier)
+            .assignSpool(to, from: moved),
+        SlotConfigOutcome.waitsForPrinter,
+        reason: 'move: ${moved != null}, in one request: $atomicMove',
+      );
+    }
+  });
 
   test('a move clears the old slot, then fills the new one', () async {
     final (container, source) = await harness(_FakeSource());

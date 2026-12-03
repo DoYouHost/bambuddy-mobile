@@ -18,6 +18,9 @@ import '../helpers.dart';
 /// whole layer exists for.
 class _TimeoutTransport implements WearTransport {
   @override
+  Future<Never?> getPlug(int printerId) async => null;
+
+  @override
   Future<WearFleet> getFleet() async => const WearFleet(
     printers: [
       PrinterWithStatus(
@@ -47,6 +50,9 @@ class _TimeoutTransport implements WearTransport {
 /// A printer mid-print, so the stop button is on offer, with a phone that never
 /// answers.
 class _PrintingTransport implements WearTransport {
+  @override
+  Future<Never?> getPlug(int printerId) async => null;
+
   @override
   Future<WearFleet> getFleet() async => const WearFleet(
     printers: [

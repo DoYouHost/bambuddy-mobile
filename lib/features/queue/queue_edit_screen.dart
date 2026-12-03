@@ -15,6 +15,7 @@ import '../../core/models/cost_center.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/plate_list.dart';
+import '../../core/models/printer_capabilities.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/settings/print_options.dart';
 import '../../core/theme/dash_theme.dart';
@@ -84,10 +85,6 @@ enum QueueEditMode { edit, create }
 /// When the job should print. Only [QueueScheduleType.queue] can be staged with
 /// `manual_start`; the other two dispatch on their own terms.
 enum QueueScheduleType { asap, queue, scheduled }
-
-/// Models with two nozzles — gate for the nozzle-offset-calibration option
-/// (matches the web `showDualNozzleOptions` model list).
-const queueDualNozzleModels = {'H2D', 'H2DPRO', 'H2C', 'X2D'};
 
 class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   // Target
@@ -231,10 +228,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     super.dispose();
   }
 
-  bool get _showNozzleOffset {
-    final m = widget.item.slicedForModel?.toUpperCase();
-    return m != null && queueDualNozzleModels.contains(m);
-  }
+  bool get _showNozzleOffset => hasDualNozzle(widget.item.slicedForModel);
 
   /// Printer models the server has auto-print snippets for. Empty while
   /// `/settings` has not answered (or could not be read) — the injection

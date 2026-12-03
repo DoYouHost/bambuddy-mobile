@@ -77,6 +77,7 @@ typedef RackCardPosition = ({int position, NozzleRackSlot? slot, bool mounted});
 List<RackCardPosition>? rackCardPositions(
   List<NozzleRackSlot>? slots, {
   required bool rackPrinter,
+  int rackSize = maxRackSlotCount,
 }) {
   final all = slots ?? const <NozzleRackSlot>[];
   if (!all.any((s) => (s.id ?? -1) >= 2)) return null;
@@ -95,7 +96,7 @@ List<RackCardPosition>? rackCardPositions(
     return (position: index + 1, slot: carriage, mounted: carriage != null);
   }
 
-  final size = rackPrinter ? rackSlotCount : rackPositions.length;
+  final size = rackPrinter ? rackSize : rackPositions.length;
   return [for (var i = 0; i < size; i++) at(i)];
 }
 

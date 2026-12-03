@@ -5,14 +5,21 @@ part of 'printer_card.dart';
 /// Optimistic state + rollback held by [controlsProvider]; here: render, send
 /// action, show result snackbar. Hides when disconnected or not printing.
 class _ControlsActions extends ConsumerWidget {
-  const _ControlsActions({required this.printerId, required this.status});
+  const _ControlsActions({
+    required this.printerId,
+    required this.status,
+    this.iconOnly = false,
+  });
 
   final int printerId;
   final PrinterStatus status;
 
+  /// The dense card's print strip: Pause and Stop as square icon buttons in a
+  /// row, named by their tooltips, with no room taken above them.
+  final bool iconOnly;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final connected = status.connected ?? false;
     if (!connected) return const SizedBox.shrink();
@@ -21,22 +28,9 @@ class _ControlsActions extends ConsumerWidget {
       controlRefusedProvider(ControlPermission.control),
     );
     if (forbidden) {
-      // API key lacks `can_control_printer`—show clear reason instead of dead buttons.
-      return Padding(
-        padding: const EdgeInsets.only(top: DashSpace.md),
-        child: Row(
-          children: [
-            Icon(Icons.lock_outline, size: DashIcon.sm, color: t.textSecondary),
-            const SizedBox(width: DashSpace.sm),
-            Flexible(
-              child: Text(
-                l10n.ctrlForbidden,
-                style: t.labelSoft.copyWith(color: t.textSecondary),
-              ),
-            ),
-          ],
-        ),
-      );
+      // API key lacks `can_control_printer`—show clear reason instead of dead
+      // buttons. The dense card's strip says it once, under its own row.
+      return iconOnly ? const SizedBox.shrink() : const _ForbiddenNote();
     }
 
     final pending = ref.watch(
@@ -61,6 +55,7 @@ class _ControlsActions extends ConsumerWidget {
           icon: Icons.pause,
           label: l10n.ctrlPause,
           busy: pending.isBusy(ControlAction.pause),
+          iconOnly: iconOnly,
           onPressed: () => _run(context, ref, ControlAction.pause),
         ),
       if (paused)
@@ -69,6 +64,7 @@ class _ControlsActions extends ConsumerWidget {
           icon: Icons.play_arrow,
           label: l10n.ctrlResume,
           busy: pending.isBusy(ControlAction.resume),
+          iconOnly: iconOnly,
           onPressed: () => _run(context, ref, ControlAction.resume),
         ),
       if (printing)
@@ -78,10 +74,23 @@ class _ControlsActions extends ConsumerWidget {
           label: l10n.ctrlStop,
           danger: true,
           busy: pending.isBusy(ControlAction.stop),
+          iconOnly: iconOnly,
           onPressed: () => _confirmStop(context, ref),
         ),
     ];
     if (buttons.isEmpty) return const SizedBox.shrink();
+
+    if (iconOnly) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (i, b) in buttons.indexed) ...[
+            if (i > 0) const SizedBox(width: DashSpace.sm),
+            b,
+          ],
+        ],
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.md),
@@ -102,6 +111,33 @@ class _ControlsActions extends ConsumerWidget {
         printerId,
         confirmId: 'controls.stop_confirm',
       );
+}
+
+/// "This session may not control the printer": a lock and the reason, where the
+/// buttons would be.
+class _ForbiddenNote extends StatelessWidget {
+  const _ForbiddenNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: DashSpace.md),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, size: DashIcon.sm, color: t.textSecondary),
+          const SizedBox(width: DashSpace.sm),
+          Flexible(
+            child: Text(
+              l10n.ctrlForbidden,
+              style: t.labelSoft.copyWith(color: t.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Chamber-light row (design): bulb + label on the left, pill toggle on the
@@ -186,14 +222,23 @@ class _LightSwitchRow extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref, {
     required bool on,
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    final result = await ref
-        .read(controlsProvider.notifier)
-        .setLight(printerId, on: on);
-    if (!context.mounted) return;
-    snackOutcome(ScaffoldMessenger.of(context), result, l10n);
-  }
+  }) => _setChamberLight(context, ref, printerId, on: on);
+}
+
+/// Switches the chamber light and says how it went; the standard card's row and
+/// the dense card's tool button both end here.
+Future<void> _setChamberLight(
+  BuildContext context,
+  WidgetRef ref,
+  int printerId, {
+  required bool on,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final result = await ref
+      .read(controlsProvider.notifier)
+      .setLight(printerId, on: on);
+  if (!context.mounted) return;
+  snackOutcome(ScaffoldMessenger.of(context), result, l10n);
 }
 
 /// Smart plug control (M7)—compact ghost icon button in the card header. Plug
@@ -202,10 +247,18 @@ class _LightSwitchRow extends ConsumerWidget {
 /// the server refuses to switch; every change needs confirmation. Optimistic
 /// state + rollback via [smartPlugsProvider]. Auto-hides if none assigned.
 class _SmartPlugButton extends ConsumerWidget {
-  const _SmartPlugButton({required this.printerId, required this.printing});
+  const _SmartPlugButton({
+    required this.printerId,
+    required this.printing,
+    this.pill = false,
+  });
 
   final int printerId;
   final bool printing;
+
+  /// The dense card's footer: the plug and its power draw as a button of its
+  /// own, rather than an icon among the header's.
+  final bool pill;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -232,19 +285,38 @@ class _SmartPlugButton extends ConsumerWidget {
     final stateLabel = on && power != null
         ? l10n.powerWatts(power.round())
         : (on ? l10n.smartPlugOn : l10n.smartPlugOff);
-    final tip = plug.isMonitorOnly
+    // A plug that does not answer has no reading to put beside a reason, and
+    // that is what the error colour says, whatever kind of plug it is.
+    final tip = !reachable
+        ? l10n.smartPlugUnreachable
+        : plug.isMonitorOnly
         // The reading is all such a plug can offer, so it stays next to the
         // reason the button is dead.
         ? '$stateLabel · ${l10n.smartPlugMonitorOnly}'
         : printing
-        ? l10n.smartPlugCantPowerOff
-        : !reachable
-        ? l10n.smartPlugUnreachable
+        ? '$stateLabel · ${l10n.smartPlugCantPowerOff}'
+        : forbidden
+        ? '$stateLabel · ${l10n.ctrlForbidden}'
         : stateLabel;
 
     final fg = !reachable
         ? scheme.error
         : (on ? t.accentGreenInk : t.textSecondary);
+
+    if (pill) {
+      return _PlugPill(
+        tooltip: tip,
+        icon: on ? Icons.power : Icons.power_off,
+        label: on && power != null ? l10n.powerWatts(power.round()) : null,
+        color: fg,
+        borderColor: !reachable
+            ? scheme.error.withValues(alpha: DashAlpha.scrim)
+            : on
+            ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
+            : t.subCardBorder,
+        onPressed: canControl ? () => _onToggle(context, ref, plug, !on) : null,
+      );
+    }
 
     return _HeaderIconButton(
       id: 'printer.smart_plug',
@@ -263,7 +335,15 @@ class _SmartPlugButton extends ConsumerWidget {
     WidgetRef ref,
     SmartPlug plug,
     bool want,
-  ) => confirmAndSwitchPlug(context, ref, plug, want, confirmId: 'smart_plug');
+  ) => confirmAndSwitchPlug(
+    context,
+    ref,
+    plug,
+    want,
+    confirmId: 'smart_plug',
+    // The element's widget, not this one: it carries the newest `printing`.
+    printingNow: () => (context.widget as _SmartPlugButton).printing,
+  );
 }
 
 /// Compact square icon button used in the card header (camera, files, plug).
@@ -356,7 +436,11 @@ class _LifecycleButton extends StatelessWidget {
     required this.busy,
     required this.onPressed,
     this.danger = false,
+    this.iconOnly = false,
   });
+
+  /// A square icon button, the label as its tooltip and its spoken name.
+  final bool iconOnly;
 
   /// Name for the diagnostic log; the visible label is localized and is not
   /// recorded.
@@ -385,6 +469,27 @@ class _LifecycleButton extends StatelessWidget {
     final border = danger
         ? scheme.error.withValues(alpha: DashAlpha.scrim)
         : t.subCardBorder;
+    if (iconOnly) {
+      return logTag(
+        id,
+        IconButton(
+          tooltip: label,
+          onPressed: busy ? null : onPressed,
+          icon: busy ? _btnSpinner : Icon(icon, size: DashIcon.md),
+          style: IconButton.styleFrom(
+            backgroundColor: t.subCard,
+            foregroundColor: fg,
+            fixedSize: const Size.square(kMinInteractiveDimension),
+            minimumSize: const Size.square(kMinInteractiveDimension),
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DashRadius.lg),
+              side: BorderSide(color: border),
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: t.subCard,
       borderRadius: BorderRadius.circular(DashRadius.lg),
@@ -502,16 +607,7 @@ class _SpeedControl extends StatelessWidget {
       enabled: !busy,
       tooltip: l10n.ctrlSpeed,
       onSelected: onSelected,
-      itemBuilder: (_) => [
-        for (var m = 1; m <= 4; m++)
-          CheckedPopupMenuItem<int>(
-            value: m,
-            checked: level == m,
-            // Named by level: which speed was chosen is the record, and the
-            // level is the printer's own scale, not the user's data.
-            child: logTag('controls.speed.$m', Text(speedName(l10n, m)!)),
-          ),
-      ],
+      itemBuilder: (_) => _speedMenuItems(l10n, level),
       child: Container(
         constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
         alignment: Alignment.center,
@@ -539,3 +635,16 @@ class _SpeedControl extends StatelessWidget {
     ).tagged('controls.speed');
   }
 }
+
+/// The four speeds as menu items, the current one checked. Named by level: which
+/// speed was chosen is the record, and the level is the printer's own scale, not
+/// the user's data.
+List<PopupMenuEntry<int>> _speedMenuItems(AppLocalizations l10n, int? level) =>
+    [
+      for (var m = 1; m <= 4; m++)
+        CheckedPopupMenuItem<int>(
+          value: m,
+          checked: level == m,
+          child: logTag('controls.speed.$m', Text(speedName(l10n, m)!)),
+        ),
+    ];

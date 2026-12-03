@@ -163,9 +163,11 @@ class _HmsErrorsPanelState extends ConsumerState<_HmsErrorsPanel> {
         .pendingFor(widget.printerId)
         .inFlight
         .contains(ControlAction.hms);
+    // The header's padding sits inside the InkWell, so the collapsed panel is
+    // exactly its 48 dp target with no dead band around it.
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(DashSpace.md),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: scheme.error.withValues(alpha: DashAlpha.faint),
         borderRadius: BorderRadius.circular(DashRadius.lg),
@@ -173,73 +175,97 @@ class _HmsErrorsPanelState extends ConsumerState<_HmsErrorsPanel> {
           color: scheme.error.withValues(alpha: DashAlpha.scrim),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Container(
-              constraints: const BoxConstraints(
-                minHeight: kMinInteractiveDimension,
-              ),
-              alignment: Alignment.center,
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.warning_amber_rounded,
-                    size: DashIcon.md,
-                    color: scheme.error,
-                  ),
-                  const SizedBox(width: DashSpace.sm),
-                  Expanded(
-                    child: Text(
-                      l10n.hmsErrorsCount(widget.errors.length),
-                      style: DashTokens.of(
-                        context,
-                      ).bodyBold.copyWith(color: scheme.error),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            InkWell(
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: Container(
+                constraints: const BoxConstraints(
+                  minHeight: kMinInteractiveDimension,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: DashSpace.md,
+                  vertical: DashSpace.xs,
+                ),
+                alignment: Alignment.center,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: DashIcon.md,
+                      color: scheme.error,
                     ),
-                  ),
-                  Icon(
-                    _expanded ? Icons.expand_less : Icons.expand_more,
-                    size: DashIcon.md,
-                    color: scheme.error,
-                  ),
-                ],
-              ),
-            ),
-          ).tagged('printer.hms_expand'),
-          if (_expanded) ...[
-            for (final e in widget.errors)
-              // Keyed by the fault, not by position: a frame arriving while a
-              // command is in the air (the server holds the request 2.5s
-              // waiting for the printer) can drop an error from the middle of
-              // the list, and an unkeyed card would keep its neighbour's
-              // in-flight spinner.
-              HmsErrorCard(
-                key: ValueKey(e.fullCode ?? e.displayCode),
-                printerId: widget.printerId,
-                printerName: widget.printerName,
-                error: e,
-                busy: busy,
-              ),
-            const SizedBox(height: DashSpace.xs),
-            Align(
-              alignment: Alignment.centerRight,
-              child: logTag(
-                'printer.hms_dismiss_all',
-                TextButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () =>
-                            dismissAllHmsErrors(context, ref, widget.printerId),
-                  icon: const Icon(Icons.done_all, size: DashIcon.md),
-                  label: Text(l10n.hmsDismissAll),
-                  style: TextButton.styleFrom(foregroundColor: scheme.error),
+                    const SizedBox(width: DashSpace.sm),
+                    Expanded(
+                      child: Text(
+                        l10n.hmsErrorsCount(widget.errors.length),
+                        style: DashTokens.of(
+                          context,
+                        ).bodyBold.copyWith(color: scheme.error),
+                      ),
+                    ),
+                    Icon(
+                      _expanded ? Icons.expand_less : Icons.expand_more,
+                      size: DashIcon.md,
+                      color: scheme.error,
+                    ),
+                  ],
                 ),
               ),
-            ),
+            ).tagged('printer.hms_expand'),
+            if (_expanded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DashSpace.md,
+                  0,
+                  DashSpace.md,
+                  DashSpace.md,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final e in widget.errors)
+                      // Keyed by the fault, not by position: a frame arriving
+                      // while a command is in the air (the server holds the
+                      // request 2.5s waiting for the printer) can drop an
+                      // error from the middle of the list, and an unkeyed card
+                      // would keep its neighbour's in-flight spinner.
+                      HmsErrorCard(
+                        key: ValueKey(e.fullCode ?? e.displayCode),
+                        printerId: widget.printerId,
+                        printerName: widget.printerName,
+                        error: e,
+                        busy: busy,
+                      ),
+                    const SizedBox(height: DashSpace.xs),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: logTag(
+                        'printer.hms_dismiss_all',
+                        TextButton.icon(
+                          onPressed: busy
+                              ? null
+                              : () => dismissAllHmsErrors(
+                                  context,
+                                  ref,
+                                  widget.printerId,
+                                ),
+                          icon: const Icon(Icons.done_all, size: DashIcon.md),
+                          label: Text(l10n.hmsDismissAll),
+                          style: TextButton.styleFrom(
+                            foregroundColor: scheme.error,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -594,15 +620,50 @@ class _DetailsToggle extends StatelessWidget {
 
 /// Expanded details section: AMS unit(s) and external spool as list rows inside
 /// a grouping card, followed by the connectivity (Wi-Fi/door) row.
-class _DetailsPanel extends ConsumerWidget {
-  const _DetailsPanel({required this.status, this.serial, this.nozzleCount});
+class _DetailsPanel extends ConsumerStatefulWidget {
+  const _DetailsPanel({
+    required this.status,
+    this.serial,
+    this.nozzleCount,
+    this.printerName,
+    this.dense = false,
+    this.quickLook = false,
+  });
+
+  /// The printer's name, for the quick look's title.
+  final String? printerName;
+
+  /// The filament quick look's content: the AMS units and the external spools
+  /// as the detailed list, whatever the app's view is, and nothing else (no
+  /// frame, no heading, no nozzle rack, no connectivity row). Opened from the
+  /// tiles' button, so it never has the button itself.
+  final bool quickLook;
+
+  /// The dense card's filament block: always open, in the app's AMS view like
+  /// any card (a list stays a list, however tall that makes the card), no
+  /// heading, a tighter frame, and no connectivity row (the card's footer has
+  /// it).
+  final bool dense;
 
   final PrinterStatus status;
   final String? serial;
   final int? nozzleCount;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DetailsPanel> createState() => _DetailsPanelState();
+}
+
+class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
+  /// The last names the server gave. A new set of filament ids (a spool loaded or
+  /// pulled) is a new provider with no value yet, and without this every row would
+  /// fall back to its older name until the answer arrived.
+  Map<String, String> _names = const {};
+
+  @override
+  Widget build(BuildContext context) {
+    final status = widget.status;
+    final serial = widget.serial;
+    final nozzleCount = widget.nozzleCount;
     final t = DashTokens.of(context);
     final ams = status.ams ?? const [];
     final rack = status.trayLayout.rack;
@@ -621,9 +682,83 @@ class _DetailsPanel extends ConsumerWidget {
     int trayIdOf(int i) =>
         externalSlotIndex(spools[i].id ?? externalTrayIdBase);
 
-    final rackCard = rackCardPositions(status.nozzleRack, rackPrinter: rack);
+    // A printer with no AMS has no tiles to draw. A rack printer has them like
+    // any other: its inputs wear the number of their hotend in the pill, as the
+    // rows' badge does.
+    final anyTrays = ams.any((u) => (u.trays ?? const []).isNotEmpty);
+    final switchable = ams.isNotEmpty && (anyTrays || spools.isNotEmpty);
+    final view = ref.watch(amsViewProvider);
+    final compact = !widget.quickLook && switchable && view != AmsView.list;
+    final short = view == AmsView.short;
+    TrayFill externalFill(int i) => assigned.fillOf(
+      spools[i],
+      amsId: externalHolderUnit,
+      trayId: trayIdOf(i),
+      serial: serial,
+    );
+    Spool? externalSpool(int i) => assigned.spoolOf(
+      spools[i],
+      amsId: externalHolderUnit,
+      trayId: trayIdOf(i),
+      serial: serial,
+    );
+    _SlotRef externalRef(int i) => _externalSlotRef(
+      l10n: AppLocalizations.of(context),
+      status: status,
+      dual: dual,
+      spool: spools[i],
+      assigned: assigned,
+    );
+    // A unit with no trays draws a dash and no tiles, so the spools cannot ride
+    // on it; they get a block of their own instead.
+    final lastUnitHasTrays =
+        ams.isNotEmpty && (ams.last.trays ?? const []).isNotEmpty;
+    final external = compact
+        ? [
+            for (var i = 0; i < spools.length; i++)
+              _TileSpec(
+                tray: spools[i],
+                active: identical(spools[i], active),
+                fill: externalFill(i),
+                spool: externalSpool(i),
+                preset: presets[(externalHolderUnit, trayIdOf(i))],
+                badge: rack
+                    ? '${externalHotend(spools[i].id ?? 255) + 1}'
+                    : switch (dual
+                          ? status.extruderForExternal(spools[i].id)
+                          : null) {
+                        1 => AppLocalizations.of(context).extruderLeftShort,
+                        0 => AppLocalizations.of(context).extruderRightShort,
+                        _ => AppLocalizations.of(context).externalSpoolShort,
+                      },
+                slot: externalRef(i),
+              ),
+          ]
+        : const <_TileSpec>[];
+
+    // A compact tile never uses the server's name, so only the rows ask.
+    final idsKey = compact
+        ? ''
+        : filamentIdsKey([
+            for (final unit in ams)
+              for (final tray in unit.trays ?? const <AmsTray>[])
+                tray.trayInfoIdx,
+            for (final spool in spools) spool.trayInfoIdx,
+          ]);
+    final fresh = idsKey.isEmpty
+        ? null
+        : ref.watch(filamentNamesProvider(idsKey)).value;
+    if (fresh != null) _names = fresh;
+    final filamentNames = idsKey.isEmpty ? const <String, String>{} : _names;
+
+    final rackCard = rackCardPositions(
+      status.nozzleRack,
+      rackPrinter: rack,
+      rackSize: status.trayLayout.rackSlots,
+    );
     final blocks = <Widget>[
-      if (rackCard != null) _NozzleRackSection(positions: rackCard),
+      if (rackCard != null && !widget.quickLook)
+        _NozzleRackSection(positions: rackCard),
       for (var i = 0; i < ams.length; i++)
         _AmsSection(
           unit: ams[i],
@@ -641,6 +776,25 @@ class _DetailsPanel extends ConsumerWidget {
           serial: serial,
           printerId: printerId,
           supportsDrying: status.supportsDrying ?? false,
+          printing: status.isPrinting && !status.isPaused,
+          connected: status.connected != false,
+          compact: compact,
+          short: short,
+          rack: rack,
+          // One button per printer, in the first unit's header.
+          onQuickLook: compact && i == 0
+              ? () => showFilamentQuickLook(
+                  context,
+                  status: status,
+                  printerName: widget.printerName,
+                  serial: serial,
+                  nozzleCount: nozzleCount,
+                )
+              : null,
+          filamentNames: filamentNames,
+          external: i == ams.length - 1 && lastUnitHasTrays
+              ? external
+              : const [],
           slotRef: (trayIndex) => _amsSlotRef(
             status: status,
             dual: dual,
@@ -651,9 +805,16 @@ class _DetailsPanel extends ConsumerWidget {
             amsHtLoad: ref.watch(amsHtLoadProvider).orFalse,
           ),
         ),
+      if (compact && external.isNotEmpty && !lastUnitHasTrays)
+        _CompactTiles(
+          ams: const [],
+          external: external,
+          short: short,
+          rack: rack,
+        ),
       if (rack && spools.isEmpty && reported.isNotEmpty)
         _ExternalInputsEmpty(count: reported.length),
-      if (spools.isNotEmpty)
+      if (spools.isNotEmpty && !compact)
         _SpoolSection(
           trays: spools,
           active: active,
@@ -661,38 +822,66 @@ class _DetailsPanel extends ConsumerWidget {
           extruderOf: dual && !rack
               ? (i) => status.extruderForExternal(spools[i].id)
               : (_) => null,
-          fillOf: (i) => assigned.fillOf(
-            spools[i],
-            amsId: externalHolderUnit,
-            trayId: trayIdOf(i),
-            serial: serial,
-          ),
+          filamentNameOf: (i) => filamentNames[spools[i].trayInfoIdx],
+          fillOf: externalFill,
           presetOf: (i) => presets[(externalHolderUnit, trayIdOf(i))],
-          spoolOf: (i) => assigned.spoolOf(
-            spools[i],
-            amsId: externalHolderUnit,
-            trayId: trayIdOf(i),
-            serial: serial,
-          ),
-          slotRef: (i) => _externalSlotRef(
-            l10n: AppLocalizations.of(context),
-            status: status,
-            dual: dual,
-            spool: spools[i],
-            assigned: assigned,
-          ),
+          spoolOf: externalSpool,
+          slotRef: externalRef,
         ),
     ];
 
+    // The "Filament" heading goes over the first unit, not over the block: on a
+    // rack printer the nozzle rack comes first and has a heading of its own. Not
+    // on the dense card, whose unit header ("AMS-A", humidity, temperature) says
+    // what the block is, and only where there is something to draw: spools alone
+    // have no heading, nor does an AMS with no tray and no spool (as before the
+    // heading lost its switch).
+    final firstUnit = blocks.indexWhere((b) => b is _AmsSection);
+    if (switchable && !widget.dense && !widget.quickLook && firstUnit >= 0) {
+      blocks[firstUnit] = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(AppLocalizations.of(context).amsSlotFilament),
+          const SizedBox(height: DashSpace.xs),
+          blocks[firstUnit],
+        ],
+      );
+    }
+
+    // The quick look is the units and the spools and nothing around them: the
+    // popup is its frame and its title.
+    if (widget.quickLook) {
+      if (blocks.isEmpty) {
+        return Text(
+          AppLocalizations.of(context).sliceLoadedNothing,
+          style: t.bodyPlain.copyWith(color: t.textSecondary),
+        );
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < blocks.length; i++) ...[
+            if (i > 0) const SizedBox(height: DashSpace.lg),
+            blocks[i],
+          ],
+        ],
+      );
+    }
+
+    // The dense card gives an empty block no room, not even its gap.
+    if (widget.dense && blocks.isEmpty) return const SizedBox.shrink();
+
     return Padding(
-      padding: const EdgeInsets.only(top: DashSpace.xs),
+      padding: EdgeInsets.only(top: widget.dense ? DashSpace.md : DashSpace.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (blocks.isNotEmpty)
             Container(
-              margin: const EdgeInsets.only(top: DashSpace.md),
-              padding: const EdgeInsets.all(DashSpace.lg),
+              margin: EdgeInsets.only(top: widget.dense ? 0 : DashSpace.md),
+              padding: EdgeInsets.all(
+                widget.dense ? DashSpace.md : DashSpace.lg,
+              ),
               decoration: BoxDecoration(
                 color: t.groupCard,
                 borderRadius: BorderRadius.circular(DashRadius.xl),
@@ -709,7 +898,7 @@ class _DetailsPanel extends ConsumerWidget {
               ),
             ),
           // Connectivity row (has its own top hairline + spacing).
-          _InfoRow(status: status),
+          if (!widget.dense) _InfoRow(status: status),
         ],
       ),
     );
@@ -739,7 +928,10 @@ _SlotRef _amsSlotRef({
     trayId: slot,
     label: amsSlotName(amsId, slot),
     printing: status.isPrinting && !status.isPaused,
-    loadTrayId: amsLoadTrayId(amsId: amsId, trayId: slot, amsHt: amsHtLoad),
+    connected: status.connected != false,
+    loadTrayId: unit.takesSlotCommands
+        ? amsLoadTrayId(amsId: amsId, trayId: slot, amsHt: amsHtLoad)
+        : null,
     canRereadRfid: true,
     tagUid: tray.tagUid,
     trayUuid: tray.trayUuid,
@@ -792,6 +984,7 @@ _SlotRef _externalSlotRef({
             _ => l10n.externalSpool,
           },
     printing: status.isPrinting && !status.isPaused,
+    connected: status.connected != false,
     // The web offers no load or unload on a rack printer's inputs; assigning
     // and configuring stay.
     loadTrayId: rack
@@ -899,12 +1092,42 @@ class _AmsSection extends ConsumerWidget {
     required this.serial,
     required this.printerId,
     required this.supportsDrying,
+    required this.printing,
+    required this.connected,
     required this.slotRef,
+    this.compact = false,
+    this.short = false,
+    this.rack = false,
+    this.onQuickLook,
+    this.external = const [],
+    this.filamentNames = const {},
   });
+
+  /// [AmsView.short]: tiles without the colour name, see [_CompactTiles].
+  final bool short;
+
+  /// A rack printer: its inputs are named by hotend, see [_CompactTiles].
+  final bool rack;
+
+  /// Opens the printer's filament quick look: set on the first unit's header,
+  /// at the end of its readings, while the slots are tiles, null elsewhere. On a
+  /// unit with a drying control the name, the readings, that control and this
+  /// 48 dp button are wider than a phone's row, which drops the readings to a
+  /// line of their own: 27 dp more on that card.
+  final VoidCallback? onQuickLook;
 
   final AmsUnit unit;
   final int unitIndex;
   final AmsTray? active;
+
+  /// Draw the slots as compact tiles. [external] are the printer's external
+  /// spools, given to its last unit only, so they can share its tile rows.
+  final bool compact;
+  final List<_TileSpec> external;
+
+  /// [filamentNamesProvider]'s answer by filament id; empty in compact mode,
+  /// whose tiles keep the older chain.
+  final Map<String, String> filamentNames;
 
   /// The side to badge the unit with — a real `ams_extruder_map` entry only.
   final int? extruder;
@@ -916,6 +1139,14 @@ class _AmsSection extends ConsumerWidget {
   final String? serial;
   final int printerId;
   final bool supportsDrying;
+
+  /// A print is running: the filament path is the printer's, as for the slot
+  /// sheet's own Load and Unload.
+  final bool printing;
+
+  /// The card shows the last known filament for a few seconds after the printer
+  /// drops off (the offline debounce); a command sent then is a 400.
+  final bool connected;
 
   /// What the slot sheet needs for slot [trayIndex] of this unit, built by
   /// [_amsSlotRef] so the card and the single-printer controller open the same
@@ -974,6 +1205,28 @@ class _AmsSection extends ConsumerWidget {
     final order = [for (var i = 0; i < trays.length; i++) i]
       ..sort((a, b) => unit.slotAt(a).compareTo(unit.slotAt(b)));
 
+    _TileSpec spec(int i) => _TileSpec(
+      tray: trays[i],
+      active: identical(trays[i], active),
+      fill: assigned.fillOf(
+        trays[i],
+        amsId: unit.id ?? unitIndex,
+        trayId: unit.slotAt(i),
+        serial: serial,
+      ),
+      spool: assigned.spoolOf(
+        trays[i],
+        amsId: unit.id ?? unitIndex,
+        trayId: unit.slotAt(i),
+        serial: serial,
+      ),
+      preset: presets[(unit.id ?? unitIndex, unit.slotAt(i))],
+      badge: '${unit.slotAt(i) + 1}',
+      dryerInk: unit.dryerSlots.contains(unit.slotAt(i)) ? dryerInk : null,
+      slot: slotRef(i),
+      filamentName: filamentNames[trays[i].trayInfoIdx],
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1002,7 +1255,9 @@ class _AmsSection extends ConsumerWidget {
                   ],
                 ],
               ),
-              if (metaParts.isNotEmpty || (supportsDrying && unit.canDry))
+              if (metaParts.isNotEmpty ||
+                  (supportsDrying && unit.canDry) ||
+                  onQuickLook != null)
                 Wrap(
                   spacing: DashSpace.md,
                   runSpacing: DashSpace.xs,
@@ -1021,6 +1276,8 @@ class _AmsSection extends ConsumerWidget {
                         ),
                         unit: unit,
                       ),
+                    if (onQuickLook != null)
+                      _QuickLookButton(onPressed: onQuickLook!),
                   ],
                 ),
             ],
@@ -1035,7 +1292,7 @@ class _AmsSection extends ConsumerWidget {
             amsId: unit.id ?? unitIndex,
             drying: unit.isDrying,
           ),
-        const SizedBox(height: DashSpace.md),
+        const SizedBox(height: DashSpace.sm),
         if (trays.isEmpty)
           Text(
             '—',
@@ -1045,33 +1302,99 @@ class _AmsSection extends ConsumerWidget {
             ),
           )
         else
-          // The web addresses a slot by its tray id (`trayForSlot`), not its
-          // place in the report — its fill, label and every action alike.
-          for (final i in order)
-            _FilamentRow(
-              tray: trays[i],
-              active: identical(trays[i], active),
-              fill: assigned.fillOf(
-                trays[i],
-                amsId: unit.id ?? unitIndex,
-                trayId: unit.slotAt(i),
-                serial: serial,
-              ),
-              spool: assigned.spoolOf(
-                trays[i],
-                amsId: unit.id ?? unitIndex,
-                trayId: unit.slotAt(i),
-                serial: serial,
-              ),
-              preset: presets[(unit.id ?? unitIndex, unit.slotAt(i))],
-              last: i == order.last,
-              badge: '${unit.slotAt(i) + 1}',
-              dryerInk: unit.dryerSlots.contains(unit.slotAt(i))
-                  ? dryerInk
-                  : null,
-              slot: slotRef(i),
-            ),
+        // The web addresses a slot by its tray id (`trayForSlot`), not its
+        // place in the report — its fill, label and every action alike.
+        if (compact)
+          _CompactTiles(
+            ams: [for (final i in order) spec(i)],
+            external: external,
+            short: short,
+            rack: rack,
+          )
+        else
+          for (final i in order) spec(i).row(last: i == order.last),
+        // Under the rows, where a thumb is after reading what is loaded; the
+        // web puts it in the header, which a phone's header has no room for at
+        // large text.
+        if (unit.hasRackSlotInHotend &&
+            (ref.watch(ams3hUnloadAllProvider).orFalse) &&
+            !ref.watch(controlRefusedProvider(ControlPermission.control)))
+          _AmsUnloadAllButton(
+            printerId: printerId,
+            unitName: amsUnitName(unit.id ?? unitIndex, amsType: unit.amsType),
+            locked: printing || !connected,
+          ),
       ],
+    );
+  }
+}
+
+/// Unloads every rack AMS slot (AMS 3H, AMS 3P) whose filament is in its
+/// hotend, as the printer's own Unload All. Asks first: it moves every loaded slot, and the
+/// printer then waits for the filament to be pulled out by hand.
+class _AmsUnloadAllButton extends ConsumerWidget {
+  const _AmsUnloadAllButton({
+    required this.printerId,
+    required this.unitName,
+    required this.locked,
+  });
+
+  final int printerId;
+
+  /// The rack AMS's product name, which the messages use.
+  final String unitName;
+
+  /// A print is running or the printer is out of reach.
+  final bool locked;
+
+  Future<void> _unloadAll(
+    BuildContext context,
+    WidgetRef ref,
+    AppLocalizations l10n,
+  ) async {
+    final controls = ref.read(controlsProvider.notifier);
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.amsUnloadAllTitle,
+      message: l10n.amsUnloadAllMessage(unitName),
+      confirmLabel: l10n.amsUnloadAll,
+      id: 'printer.ams3h_unload_all_confirm',
+    );
+    if (!confirmed || !context.mounted) return;
+    await _runSlotAction(
+      context,
+      l10n,
+      () => controls.amsUnloadAll(printerId),
+      l10n.amsUnloadAllStarted(unitName),
+      // The printer's next step is a hand pull, so the toast stays long enough
+      // to be read at the machine.
+      startedFor: const Duration(seconds: 8),
+      // The slots were unloaded between the frame and the tap.
+      wordFailure: (e) =>
+          e.statusCode == 409 ? l10n.amsUnloadAllNoneLoaded : null,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final busy = ref.watch(
+      controlsProvider.select(
+        (s) => s.pendingFor(printerId).isBusy(ControlAction.ams),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: DashSpace.sm),
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton.tonalIcon(
+          onPressed: busy || locked
+              ? null
+              : () => _unloadAll(context, ref, l10n),
+          icon: const Icon(Icons.logout, size: DashIcon.md),
+          label: Text(l10n.amsUnloadAll),
+        ).tagged('printer.ams3h_unload_all'),
+      ),
     );
   }
 }
@@ -1087,10 +1410,14 @@ class _SpoolSection extends StatelessWidget {
     required this.spoolOf,
     required this.presetOf,
     required this.slotRef,
+    required this.filamentNameOf,
     this.rack = false,
   });
 
   final List<AmsTray> trays;
+
+  /// [_FilamentRow.filamentName] of spool [index].
+  final String? Function(int index) filamentNameOf;
   final AmsTray? active;
 
   /// The inputs of a rack printer, named by the hotend each feeds.
@@ -1128,6 +1455,7 @@ class _SpoolSection extends StatelessWidget {
                     _ => null,
                   },
             slot: slotRef(i),
+            filamentName: filamentNameOf(i),
           ),
       ],
     );
@@ -1309,17 +1637,26 @@ class _ExternalInputsEmpty extends StatelessWidget {
 
 /// What a slot row says (#64). The name is the preset bambuddy saved for the
 /// slot while it still describes the tray, as the web's slot card leads with
-/// it; else the spool assigned to it, else the printer's preset name
-/// (`tray_sub_brands`), else the material. Under it the colour — written on
+/// it; else the spool assigned to it, else the server's name for the tray's
+/// filament id (`POST /cloud/filament-info`, the web's `cloudInfo`), else the
+/// printer's preset name (`tray_sub_brands`), else the material. Under it the colour — written on
 /// the spool, else the catalogue's for the hex; three white PLAs differ only
 /// there. A spool the preset pushed out of the name gets a third line.
+///
+/// [subBrandFirst] is the compact tile's chain: the printer's own sub-brand
+/// before the preset's and the spool's, read from the material on ([fromMaterial]),
+/// because the tile has no room for a brand. The server writes a slot it
+/// configures as "brand material subtype" (`inventory.py`), so "Bambu PLA
+/// Matte" reads "PLA Matte" and any other brand goes the same way.
 ({String name, String colour, String? spool}) slotNaming(
   AppLocalizations l10n,
   ColorCatalog catalog,
   AmsTray tray,
   Spool? spool,
-  SlotPreset? preset,
-) {
+  SlotPreset? preset, {
+  String? filamentName,
+  bool subBrandFirst = false,
+}) {
   String? nonEmpty(String? s) =>
       (s == null || s.trim().isEmpty) ? null : s.trim();
   final sub = nonEmpty(tray.traySubBrands);
@@ -1333,16 +1670,56 @@ class _ExternalInputsEmpty extends StatelessWidget {
           )
       ? nonEmpty(presetDisplayName(preset.presetName))
       : null;
-  final name = presetName ?? spoolName ?? sub ?? nonEmpty(tray.trayType) ?? '';
+  final winner = subBrandFirst
+      ? sub ??
+            presetName ??
+            spoolName ??
+            nonEmpty(filamentName) ??
+            nonEmpty(tray.trayType) ??
+            ''
+      : presetName ??
+            spoolName ??
+            nonEmpty(filamentName) ??
+            sub ??
+            nonEmpty(tray.trayType) ??
+            '';
+  final name = subBrandFirst ? fromMaterial(winner, tray.trayType) : winner;
   return (
     name: name,
     colour:
         nonEmpty(spool?.colorName) ??
         colorDisplayName(l10n, catalog, tray.trayColor, material: sub),
-    spool: spoolName != null && spoolName.toLowerCase() != name.toLowerCase()
+    // Compared with the winner as it was named, so cutting the brand off a
+    // spool's own name does not make the spool look pushed out.
+    spool:
+        spoolName != null &&
+            spoolName.toLowerCase() != winner.toLowerCase() &&
+            spoolName.toLowerCase() != name.toLowerCase()
         ? spoolName
         : null,
   );
+}
+
+/// [name] from the first word that is the slot's [type], dropping the brand in
+/// front of it ("Bambu PLA Matte" and "eSun PLA Matte" both read "PLA Matte").
+/// A hyphen in the type may be a space in the name ("PETG-CF", "eSun PETG CF").
+/// A name that does not hold the type, or reads "Support for PLA", is kept whole.
+String fromMaterial(String name, String? type) {
+  final material = type?.trim() ?? '';
+  if (material.isEmpty) return name;
+  final pattern = material.split('-').map(RegExp.escape).join(r'[-\s]+');
+  // The word must end where the type does: "Plastics" is not "PLA".
+  final at = RegExp(
+    '(?:^|\\s)($pattern)(?![A-Za-z])',
+    caseSensitive: false,
+  ).firstMatch(name);
+  if (at == null) return name;
+  final from = at.end - at.group(1)!.length;
+  final brand = name.substring(0, from).trim();
+  if (RegExp(r'(?:^|\s)for$', caseSensitive: false).hasMatch(brand)) {
+    return name;
+  }
+  return name.substring(from).trim();
 }
 
 /// One filament slot: the colour swatch with the slot's number inside its fill
@@ -1360,10 +1737,14 @@ class _FilamentRow extends ConsumerWidget {
     this.badge,
     this.dryerInk,
     this.slot,
+    this.filamentName,
   });
 
   final AmsTray tray;
   final bool active;
+
+  /// The server's name for the tray's filament id ([filamentNamesProvider]).
+  final String? filamentName;
 
   /// [AssignedSpools.fillOf]: the percent, and the grams of the spool it was
   /// read from — none when the AMS's own number won, so the two never
@@ -1396,7 +1777,14 @@ class _FilamentRow extends ConsumerWidget {
     final pending = empty && unconfigured ? spool : null;
     final naming = empty
         ? null
-        : slotNaming(l10n, ref.watchColorNames(), tray, spool, preset);
+        : slotNaming(
+            l10n,
+            ref.watchColorNames(),
+            tray,
+            spool,
+            preset,
+            filamentName: filamentName,
+          );
     final percent = empty ? null : fill.percent;
     final grams = empty ? null : fill.grams;
     final ink = active ? t.accentGreenInk : t.textPrimary;
@@ -2343,6 +2731,7 @@ class _SlotRef {
     required this.trayId,
     required this.label,
     required this.printing,
+    required this.connected,
     this.loadTrayId,
     this.canRereadRfid = false,
     this.tagUid,
@@ -2373,6 +2762,10 @@ class _SlotRef {
   /// so the slot the user tapped and the state that disables it come from one
   /// frame.
   final bool printing;
+
+  /// The printer answers: false for the few seconds the card keeps the last
+  /// known filament after it drops off, when a command is a 400.
+  final bool connected;
 
   /// Global tray number for the load command, or null where this server cannot
   /// address the slot by it (an AMS-HT before 1.3.0, a rack input) — see
@@ -2502,7 +2895,7 @@ class _SlotActions extends ConsumerWidget {
         (s) => s.pendingFor(slot.printerId).isBusy(ControlAction.ams),
       ),
     );
-    final enabled = !busy && !slot.printing;
+    final enabled = !busy && !slot.printing && slot.connected;
     final controls = ref.read(controlsProvider.notifier);
 
     // Two equal halves and a full-width third, rather than a Wrap: the buttons
@@ -2702,11 +3095,14 @@ Future<void> _startSlotLoad(
       () => controls.amsLoad(slot.printerId, loadTrayId),
       l10n.amsLoadStarted,
       beforeSend: beforeSend,
-      // The server refuses an AMS 3H slot the unit has not pulled filament
-      // into yet (`printers.py` `ams_load`).
-      wordFailure: (e) => e.statusCode == 409 && slot.amsId == ams3hUnit
-          ? l10n.amsLoadAms3hEmpty(slot.trayId + 1)
-          : null,
+      // The server refuses a rack AMS slot with no filament to feed: an AMS 3H
+      // slot it has not pulled any into, an AMS 3P slot with no filament set
+      // (`printers.py` `ams_load`).
+      wordFailure: (e) => switch ((e.statusCode, slot.amsId)) {
+        (409, ams3hUnit) => l10n.amsLoadAms3hEmpty(slot.trayId + 1),
+        (409, ams3pUnit) => l10n.amsLoadAms3pEmpty(slot.trayId + 1),
+        _ => null,
+      },
     );
     return;
   }
@@ -3213,7 +3609,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
 
     Navigator.of(context).pop();
     try {
-      await ref
+      final outcome = await ref
           .read(inventoryProvider.notifier)
           .assignSpool(
             SpoolAssignmentDraft(
@@ -3224,7 +3620,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
             ),
             from: from,
           );
-      messenger.snack(l10n.inventorySpoolAssigned);
+      messenger.snack(spoolAssignedMessage(l10n, outcome));
     } on AppApiException catch (e) {
       showApiFailure(messenger, e, l10n, action: 'sheet.assign_spool');
     }
