@@ -4,11 +4,12 @@ import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/orders/orders_providers.dart';
 import 'package:bambuddy_mobile/features/queue/color_substitution_chip.dart';
-import 'package:bambuddy_mobile/features/queue/queue_filament_chips.dart';
+import 'package:bambuddy_mobile/features/queue/queue_filament_row.dart';
 import 'package:bambuddy_mobile/features/queue/queue_item_view.dart';
 import 'package:bambuddy_mobile/features/queue/queue_mapping_sheet.dart';
 import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
@@ -47,12 +48,16 @@ void main() {
         find.text('Multi-material drawer fronts - Plate 4'),
         findsOneWidget,
       );
+      // The grey line is one rich text: the status in its colour, then the facts.
       expect(
-        find.text(pl.queueStatusPrinting),
+        find.textContaining(pl.queueStatusPrinting, findRichText: true),
         findsOneWidget,
         reason: 'status printing → pl',
       );
-      expect(find.textContaining('X2D-3DP'), findsOneWidget);
+      expect(
+        find.textContaining('X2D-3DP', findRichText: true),
+        findsOneWidget,
+      );
     },
   );
 
@@ -175,12 +180,12 @@ void main() {
         '${scale}x text', (tester) async {
       await pumpPhone(tester, substituted(), scale: scale);
 
-      // One slot: the pill has no text, so the only text in the chip row is
-      // the filament's label.
+      // One slot: the pill has no text, so the only text in the row is the
+      // capsule's.
       final filament = tester.getCenter(
         find.descendant(
-          of: find.byType(QueueFilamentChips),
-          matching: find.byType(Text),
+          of: find.byType(QueueFilamentRow),
+          matching: find.textContaining('PLA', findRichText: true),
         ),
       );
       final pill = tester.getCenter(
@@ -201,12 +206,13 @@ void main() {
 
       // An overflow is an exception in a widget test; it must not be there.
       expect(tester.takeException(), isNull);
-      // The name shares no column with the chips, so the text size does not
-      // narrow it. Beside the handle, the picture and a 48 dp menu it has 130
-      // dp; from 150% text it has the row to itself, next to the menu, 246 dp.
+      // The name shares no column with the capsule, so the text size does not
+      // narrow it. Beside the handle, the picture and the menu it has 170 dp on
+      // a 360 dp phone; from 150% text it has the card's width under the bar,
+      // 266 dp.
       expect(
         tester.getSize(find.text(item.displayName)).width,
-        greaterThanOrEqualTo(scale >= 1.5 ? 240 : 120),
+        greaterThanOrEqualTo(scale >= 1.5 ? 260 : 160),
       );
       // Handle and menu keep their 24 dp: the theme scales icons with the
       // text, and a 48 dp menu glyph is what narrowed the name to 102 dp.
@@ -234,7 +240,7 @@ void main() {
           )
           .first,
     );
-    expect(box.size, const Size(48, 56));
+    expect(box.size, const Size(48, 48));
     Set<RenderPointerListener> listenersAt(Offset at) => tester
         .hitTestOnBinding(at)
         .path
@@ -250,7 +256,7 @@ void main() {
 
   for (final scale in [1.0, 1.5, 2.0]) {
     testWidgets(
-      'the name sits ${scale >= 1.5 ? 'above' : 'beside'} the picture '
+      'the name sits ${scale >= 1.5 ? 'under the bar' : 'beside the picture'} '
       'at ${scale}x text',
       (tester) async {
         final item = substituted(slots: 0, status: 'pending');
@@ -259,16 +265,228 @@ void main() {
         final name = tester.getRect(find.text(item.displayName));
         final picture = tester.getRect(find.byType(QueueThumbnail));
         if (scale >= 1.5) {
-          // From 150% text the name takes a row of its own.
-          expect(name.bottom, lessThanOrEqualTo(picture.top));
+          // From 150% text the handle, the picture and the menu are a bar of
+          // their own and the name starts under it, on the picture's left edge.
+          expect(name.top, greaterThanOrEqualTo(picture.bottom));
+          expect(name.left, picture.left);
         } else {
           // Below it the name is on the picture's row, to its right.
           expect(name.left, greaterThanOrEqualTo(picture.right));
-          expect(name.center.dy, inInclusiveRange(picture.top, picture.bottom));
+          expect(name.top, lessThan(picture.bottom));
+          expect(name.bottom, greaterThan(picture.top));
         }
       },
     );
   }
+
+  group('where the handle, the picture and the menu stand', () {
+    QueueItem pending(int id, {String? name, String? batch, String? printer}) =>
+        QueueItem.fromJson({
+          'id': id,
+          'position': id,
+          'status': 'pending',
+          'archive_name': name ?? 'Hook $id',
+          'batch_name': ?batch,
+          'printer_name': ?printer,
+        });
+
+    Future<void> pumpList(
+      WidgetTester tester,
+      List<QueueItem> items, {
+      double scale = 1,
+    }) async {
+      useLogicalWindow(tester, const Size(360, 1600));
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: neverRetry,
+          overrides: [
+            queueProvider.overrideWith(() => FakeQueue(items)),
+            noServerProfileOverride,
+          ],
+          child: plApp(const QueueScreen(), builder: textScaled(scale)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // A card of one line, a card of a two-line name with a batch and a printer,
+    // and one in between: the three heights the position must not depend on.
+    final cards = [
+      pending(1),
+      pending(
+        2,
+        name: 'Gridfinity baseplate 6x6 with magnets and label slot',
+        batch: 'Gridfinity bins ×8',
+        printer: 'X1 Carbon',
+      ),
+      pending(3, batch: 'Keychains ×6', printer: 'A1 mini'),
+    ];
+
+    testWidgets('are centred on the height of the card, whatever it holds', (
+      tester,
+    ) async {
+      await pumpList(tester, cards);
+
+      for (final item in cards) {
+        final card = tester.getRect(
+          find.ancestor(
+            of: find.text(item.displayName),
+            matching: byLogId('queue.card'),
+          ),
+        );
+        double centreOf(Finder f) =>
+            tester.getCenter(f.at(cards.indexOf(item))).dy;
+        for (final part in [
+          find.byIcon(Icons.drag_indicator),
+          find.byType(QueueThumbnail),
+          find.byIcon(Icons.more_vert),
+        ]) {
+          expect(
+            centreOf(part),
+            closeTo(card.center.dy, 0.5),
+            reason: '${item.displayName}: $part',
+          );
+        }
+      }
+      // The three cards really differ in height, or the check proves nothing.
+      final heights = {
+        for (final item in cards)
+          tester
+              .getSize(
+                find.ancestor(
+                  of: find.text(item.displayName),
+                  matching: byLogId('queue.card'),
+                ),
+              )
+              .height,
+      };
+      expect(heights.length, 3);
+    });
+
+    testWidgets('keep one column on a printing card, which has no handle', (
+      tester,
+    ) async {
+      final printing = QueueItem.fromJson({
+        'id': 9,
+        'position': 0,
+        'status': 'printing',
+        'archive_name': 'Bag dispenser',
+      });
+      await pumpList(tester, [printing, pending(1)]);
+
+      final pictures = find.byType(QueueThumbnail);
+      expect(pictures, findsNWidgets(2));
+      // Only the waiting card has a handle; the printing one keeps its slot.
+      expect(find.byIcon(Icons.drag_indicator), findsOneWidget);
+      expect(
+        tester.getTopLeft(pictures.at(0)).dx,
+        tester.getTopLeft(pictures.at(1)).dx,
+      );
+    });
+
+    testWidgets('are a bar on top from 150% text, the same 48 dp on every '
+        'card', (tester) async {
+      await pumpList(tester, cards, scale: 2);
+
+      for (final item in cards) {
+        final card = tester.getRect(
+          find.ancestor(
+            of: find.text(item.displayName),
+            matching: byLogId('queue.card'),
+          ),
+        );
+        final i = cards.indexOf(item);
+        // The picture sits at the same distance from the card's top on all of
+        // them: a bar, not a position that follows the card's height.
+        expect(tester.getSize(find.byType(QueueThumbnail).at(i)).height, 48);
+        expect(
+          tester.getCenter(find.byIcon(Icons.drag_indicator).at(i)).dy,
+          closeTo(tester.getCenter(find.byType(QueueThumbnail).at(i)).dy, 0.5),
+        );
+        expect(
+          tester.getTopLeft(find.byType(QueueThumbnail).at(i)).dy - card.top,
+          closeTo(DashSpace.xs + DashStroke.hairline + DashSpace.md, 0.5),
+        );
+        expect(
+          tester.getCenter(find.byIcon(Icons.more_vert).at(i)).dy,
+          closeTo(tester.getCenter(find.byType(QueueThumbnail).at(i)).dy, 0.5),
+        );
+      }
+    });
+  });
+
+  group('the status', () {
+    testWidgets('of a waiting job is not written but is spoken', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final item = QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'pending',
+        'archive_name': 'Hook',
+        'printer_name': 'A1 mini',
+      });
+      await tester.pumpWidget(_screen([item]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(pl.queueStatusPending, findRichText: true),
+        findsNothing,
+      );
+      // What is drawn is the facts alone, with no stray separator in front.
+      expect(find.text('A1 mini', findRichText: true), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          RegExp('Hook, ${pl.queueStatusPending}, A1 mini'),
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('of a waiting job with nothing else to say is still spoken', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final item = QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'pending',
+        'archive_name': 'Hook',
+      });
+      await tester.pumpWidget(_screen([item]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel(RegExp('Hook, ${pl.queueStatusPending}\$')),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('of a job that is scheduled leads the grey line', (
+      tester,
+    ) async {
+      final item = QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'scheduled',
+        'archive_name': 'Hook',
+        'printer_name': 'A1 mini',
+      });
+      await tester.pumpWidget(_screen([item]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(
+          '${pl.queueStatusScheduled} · A1 mini',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+    });
+  });
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('a long name is cut after two lines at ${scale}x text', (
@@ -375,7 +593,10 @@ void main() {
       await tester.pumpWidget(screen(held: true));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.queueBadgeAwaitingReview), findsOneWidget);
+      expect(
+        find.textContaining(pl.queueBadgeAwaitingReview, findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text(pl.queueStartNext), findsNothing);
       await tester.tap(byLogId('queue.actions'));
       await tester.pumpAndSettle();
@@ -389,7 +610,10 @@ void main() {
       await tester.pumpWidget(screen(held: false));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.queueBadgeStaged), findsOneWidget);
+      expect(
+        find.textContaining(pl.queueBadgeStaged, findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text(pl.queueStartNext), findsOneWidget);
       await tester.tap(byLogId('queue.actions'));
       await tester.pumpAndSettle();

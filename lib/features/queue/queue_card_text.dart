@@ -1,0 +1,137 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/format/duration_format.dart';
+import '../../core/models/queue_item.dart';
+import '../../core/theme/dash_theme.dart';
+import '../../l10n/app_localizations.dart';
+import 'color_substitution_chip.dart';
+import 'queue_filament_row.dart';
+import 'queue_item_view.dart';
+import 'queue_providers.dart';
+
+/// The text block of a queue card, left-aligned in one column: the name, one grey
+/// line of facts, the batch, and the filaments.
+class QueueCardText extends ConsumerWidget {
+  const QueueCardText({super.key, required this.item});
+
+  final QueueItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final t = DashTokens.of(context);
+    final facts = queueFacts(
+      l10n,
+      t,
+      item,
+      awaitingReview: ref.watch(awaitingReviewProvider),
+    );
+    final batch = item.batchName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // One stop for a screen reader: the name and the status, which a waiting
+        // job does not write but still has.
+        Semantics(
+          label: '${item.displayName}, ${facts.spoken}',
+          excludeSemantics: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.displayName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: t.titleMd,
+              ),
+              if (facts.span != null)
+                Text.rich(
+                  facts.span!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.monoLabel,
+                ),
+            ],
+          ),
+        ),
+        // Which order or grouping the run belongs to — the only link from a
+        // queue row to its order's progress.
+        if (batch != null)
+          Padding(
+            padding: const EdgeInsets.only(top: DashSpace.xs),
+            child: Text(
+              l10n.queueInBatch(batch),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: t.monoLabel,
+            ),
+          ),
+        QueueFilamentRow(
+          item: item,
+          // Left out when there is nothing to show: a zero-size child that
+          // lands on a new run still costs a `runSpacing`.
+          leading: [
+            if (item.colorSubstitutions.isNotEmpty)
+              ColorSubstitutionChip(item: item),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The grey line: [span] is what is drawn (null when there is nothing to draw),
+/// [spoken] what a screen reader says.
+typedef QueueFacts = ({InlineSpan? span, String spoken});
+
+/// The facts of one queue item, in order: its status when that is news, the
+/// Staged badge, where it runs, how long it takes, and the slicer marker.
+///
+/// A waiting job (`pending`) writes no status, because "waiting" is what every
+/// row in the queue is; only Printing, Paused, Scheduled and a status this app
+/// does not know are written, in their colour. The spoken line always has it.
+QueueFacts queueFacts(
+  AppLocalizations l10n,
+  DashTokens t,
+  QueueItem item, {
+  required bool awaitingReview,
+}) {
+  final (statusLabel, accent) = queueStatusLabel(l10n, t, item);
+  final routine = item.statusKind == QueueItemStatusKind.pending;
+  final rest = <String>[
+    if (item.manualStart)
+      queueStagedLabel(l10n, awaitingReview: awaitingReview),
+    if (item.printerName != null) item.printerName!,
+    // A cross-model item (server #671) has no printer yet and never will
+    // until dispatch picks one, so without this the row would say nothing
+    // about where it can run. Naming the candidates beats a bare "Any model":
+    // the whole point is that the user chose this specific set.
+    if (item.isCrossModel) queueTargetLabel(l10n, item),
+    if (item.printTimeSeconds != null)
+      formatMinutes(l10n, item.printTimeSeconds! ~/ 60),
+    // Says the print will land in the exact trays the slicer picked, rather
+    // than trays the scheduler works out from the file's type and colour.
+    // Server ≥ 1.2.5.2; false everywhere else, so the marker just never
+    // appears.
+    if (item.archiveHasSlicerAmsMapping) l10n.queueAmsFromSlicer,
+  ];
+  const separator = ' · ';
+  return (
+    span: routine && rest.isEmpty
+        ? null
+        : TextSpan(
+            children: [
+              if (!routine)
+                TextSpan(
+                  text: statusLabel,
+                  style: TextStyle(color: accent),
+                ),
+              if (!routine && rest.isNotEmpty) const TextSpan(text: separator),
+              TextSpan(text: rest.join(separator)),
+            ],
+          ),
+    spoken: [statusLabel, ...rest].join(', '),
+  );
+}

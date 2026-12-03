@@ -96,24 +96,20 @@ void main() {
     );
   }
 
-  testWidgets('a selection puts the pictures where the handle was', (
+  testWidgets('a selection leaves the pictures where they were', (
     tester,
   ) async {
     await open(tester, screen(FakeQueue([item(1), item(2)])));
-    final handle = tester.getTopLeft(
-      find
-          .ancestor(
-            of: find.byIcon(Icons.drag_indicator).last,
-            matching: find.byType(SizedBox),
-          )
-          .first,
-    );
+    Offset centre(Finder f) => tester.getCenter(f);
+    final first = centre(find.byType(QueueThumbnail).first);
+    final second = centre(find.byType(QueueThumbnail).last);
 
     await pick(tester, 1);
 
-    // The first card is a tick now, the second still a picture; both start at
-    // the card's edge, with no empty slot where the handle was.
-    expect(tester.getTopLeft(find.byType(QueueThumbnail).last).dx, handle.dx);
+    // The first card is a tick now, the second still a picture; the slot the
+    // handle stood in stays, empty, so neither moves under the finger.
+    expect(centre(find.byIcon(Icons.check)), first);
+    expect(centre(find.byType(QueueThumbnail)), second);
     expect(find.byIcon(Icons.drag_indicator), findsNothing);
   });
 
@@ -165,7 +161,7 @@ void main() {
     expect(card(), before);
   });
 
-  testWidgets('the tick of a picked card stays inside its 56 dp box at 300% '
+  testWidgets('the tick of a picked card stays inside its 48 dp box at 300% '
       'text', (tester) async {
     await open(
       tester,

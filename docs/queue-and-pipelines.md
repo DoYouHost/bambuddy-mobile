@@ -83,16 +83,51 @@ whenever the lengths differ was rejected: a shortened list does not say where it
 shortened, so it would also blank rows that are right today. The real fix is server-side
 (the same filter on both joins); it has not been reported upstream.
 
-## The filament chips on a queue row
+## The queue card
+
+`lib/features/queue/queue_card.dart` draws a row; `queue_card_text.dart` its text,
+`queue_filament_row.dart` the filaments, `queue_card_actions.dart` the three-dot menu.
+
+- **One rule for position.** The drag handle, the picture and the menu are centred on
+  the height of the card, whatever it holds. The text block (name, grey line, batch,
+  filaments) is the only thing that decides that height. Earlier the handle sat at the
+  top, the picture followed the header and the printing card had no handle, so pictures
+  stood in two columns. `queue_screen_test.dart` ("where the handle, the picture and the
+  menu stand") measures three cards of different height.
+- **The slots stay.** The handle and the menu each have a 48 dp slot flush with the
+  card's edge, the 24 dp glyph in its middle. The printing card keeps an empty handle
+  slot, and a selection empties both slots instead of removing them, so no picture
+  moves under the finger. On a 411 dp phone the text column is 221 dp wide.
+- **From 150% text** the handle, the picture and the menu are a bar of their own, a
+  fixed 48 dp on every card, and the text takes the card's width under it, starting on
+  the picture's left edge. Measured in a mock-up with the real fonts, four cards took
+  about 960 dp against about 1030 dp for one row with a three-line name; the bar costs
+  height but keeps names whole.
+- **A waiting job writes no status.** Every row in the queue is waiting, so the grey line
+  starts with a status only when that is news: Printing, Paused, Scheduled, or a status
+  this app does not know, in its colour. The Staged badge, the printer or target, the
+  time and the slicer marker follow. A screen reader always hears the name and the
+  status in one stop (`Hook, Waiting, A1 mini`).
+- **The filaments are one capsule**, not one chip each: the colour discs side by side
+  (at most six, each covering 30 % of the one before), then the materials counted
+  (`PLA ×2 · PETG`) and the empty trays in the warning colour (`Empty ×2`). A row of six
+  trays took three rows of chips. The tray, the spool and the colour name of each
+  filament are in the spoken label (`A1 · PETG · Blue`), as the web's chips write them,
+  but are no longer drawn. An empty tray is a ring in the warning colour, not the
+  dashed one of the mock-up.
+
+### Which filaments a row shows
 
 `resolveQueueFilaments` (`lib/features/queue/queue_filaments.dart`) ports the web's
 function of the same name in `QueuePage.tsx`. The plate metadata decides which slots
 the job uses (`used_in_plate` and `used_grams > 0`), each slot's queue override
-replaces only that slot (#3132), and where `ams_mapping` names a tray the chip shows
-the tray's live filament and label (`A1 · PETG · Blue`). Before the plates arrive,
+replaces only that slot (#3132), and where `ams_mapping` names a tray the row takes
+the tray's live filament and label (`A1 · PETG · Blue`, which the capsule's spoken
+label keeps). Before the plates arrive,
 or for a file without them, the overrides and then the item's own colour stand in.
 
-A mapped tray gets the warning chip (`A2 · Empty · White`) only when the printer
+A mapped tray is flagged (a warning ring in the capsule, `Empty` counted, and
+`A2 · Empty · White` spoken) only when the printer
 **positively** reports it empty (`AmsTray.emptyKind` is `empty`): the scheduler
 dispatches a stored mapping as-is, so a spool unloaded after queueing sends the job to
 an empty slot. Offline, a unit gone, an external input (it sends no presence signal)

@@ -146,9 +146,9 @@ more than the lines it saves.
   gets a solid 1.5 px border where `DashPill` has a 0.4-alpha one, upper-case, and an
   ellipsis that carries the header's layout. Four parameters for two users, and
   `DashPill` lives in `dash_ui`, so it would also be a package release. Likewise
-  `ProjectStatusChip` and the queue's `_Chip`: a flag for two users, and
-  `DashPill(dense: true)` has other padding, alpha and font, so moving a status
-  pill over changes pixels.
+  `ProjectStatusChip` (the queue row had a second one, `_Chip`, until its status became a
+  word in the grey line): `DashPill(dense: true)` has other padding, alpha and font, so
+  moving a status pill over changes pixels.
 - **The online and offline printer-card headers** are two layouts of the same
   extracted widgets, not two copies of logic.
 - **The three printer pickers** are three different UIs.
