@@ -55,6 +55,8 @@ class _DenseCard extends ConsumerWidget {
             printer: item.printer,
             child: _DenseGlyph(tokens: t, status: status),
           ),
+          leadingWidth: _PlateChangerGlyph.leadingWidth(item.printer),
+          leadingGap: _PlateChangerGlyph.leadingGap(item.printer),
           name: name,
           editable: item.printer,
           status: const SizedBox.shrink(),

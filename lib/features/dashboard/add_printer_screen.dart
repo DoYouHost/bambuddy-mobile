@@ -398,7 +398,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
               requirePlateClear: _plateClear.required,
               plateCapacity: parsePlateCapacity(_plateCapacity.text),
               plateChangerShowCount: _showPlateCount,
-              served: printer.servedKeys,
+              served: _keysToSend(printer),
             ),
           );
       await ref.read(dashboardProvider.notifier).refresh();
@@ -681,6 +681,17 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     if (widget.printer!.servesPlateChanger) ..._plateChangerFields(t, l10n),
   ];
 
+  /// The keys this save sends: every one the server served, except a plate
+  /// changer field left as it was. The server reads a capacity in the body as a
+  /// reset when the count is missing, so only a changed one goes out, as on the
+  /// web (`EditPrinterModal`).
+  Set<String> _keysToSend(Printer printer) => printer.servedKeys.difference({
+    if (parsePlateCapacity(_plateCapacity.text) == printer.plateCapacity)
+      PrinterKey.plateCapacity,
+    if (_showPlateCount == printer.plateChangerShowCount)
+      PrinterKey.plateChangerShowCount,
+  });
+
   /// The first row names what the server setting is, as the web does, so
   /// "follow" is a choice with a visible consequence rather than a blank.
   Widget _plateClearSelect(DashTokens t, AppLocalizations l10n) {
@@ -753,7 +764,12 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           child: TextButton.icon(
             onPressed: _busy
                 ? null
-                : () => refillPlateChanger(context, ref, printer),
+                : () => refillPlateChanger(
+                    context,
+                    ref,
+                    printer,
+                    action: 'add_printer.plate_refill',
+                  ),
             icon: const Icon(Icons.inventory_2_outlined),
             label: Text(l10n.plateRefillAction),
           ).tagged('add_printer.plate_refill'),

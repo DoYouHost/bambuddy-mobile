@@ -43,11 +43,12 @@ Printer _printer({
   },
 });
 
-/// The body the form sends for [_printer] with these plate values.
+/// The body the form sends for [_printer]: the plate fields are there only
+/// when given, since a save sends a plate changer field only when it changed.
 Map<String, Object?> _body({
   required Object? policy,
-  required Object? capacity,
-  required Object? showCount,
+  Object? capacity = _absent,
+  Object? showCount = _absent,
 }) => {
   'name': 'X1 Carbon',
   'ip_address': '192.168.4.21',
@@ -57,9 +58,11 @@ Map<String, Object?> _body({
   'location': 'Workshop',
   'wear_cost_per_hour': 0.25,
   'require_plate_clear': policy,
-  'plate_capacity': capacity,
-  'plate_changer_show_count': showCount,
+  if (!identical(capacity, _absent)) 'plate_capacity': capacity,
+  if (!identical(showCount, _absent)) 'plate_changer_show_count': showCount,
 };
+
+const _absent = Object();
 
 void main() {
   late DioAdapter server;
@@ -178,7 +181,7 @@ void main() {
         await pump(tester, _printer());
 
         await choosePolicy(tester, id);
-        expectSave(_body(policy: wire, capacity: null, showCount: true));
+        expectSave(_body(policy: wire));
         await save(tester);
 
         expect(log.statuses, [200, 200]);
@@ -191,7 +194,7 @@ void main() {
       await pump(tester, _printer(policy: false));
 
       await choosePolicy(tester, 'follow');
-      expectSave(_body(policy: null, capacity: null, showCount: true));
+      expectSave(_body(policy: null));
       await save(tester);
 
       expect(log.statuses, [200, 200]);
@@ -204,7 +207,7 @@ void main() {
       await pump(tester, _printer(policy: true));
       expect(find.text(pl.editPrinterPlateClearOn), findsOneWidget);
 
-      expectSave(_body(policy: true, capacity: null, showCount: true));
+      expectSave(_body(policy: true));
       await save(tester);
 
       expect(log.statuses, [200, 200]);
@@ -257,18 +260,48 @@ void main() {
       );
 
       await tester.enterText(capacityField(), '');
-      expectSave(_body(policy: null, capacity: null, showCount: true));
+      expectSave(_body(policy: null, capacity: null));
       await save(tester);
 
       expect(log.statuses, [200, 200]);
       expect(patched()!['plate_capacity'], isNull);
     });
 
+    testWidgets('a save that leaves the changer alone sends none of its fields', (
+      tester,
+    ) async {
+      // The server reads a capacity in the body as a reset when the count is
+      // missing, so an unrelated save must not carry it (what the web does too).
+      await pump(tester, _printer(capacity: 10, remaining: 4));
+
+      expectSave(_body(policy: null));
+      await save(tester);
+
+      expect(log.statuses, [200, 200]);
+      expect(patched()!.keys, isNot(contains('plate_capacity')));
+      expect(patched()!.keys, isNot(contains('plate_changer_show_count')));
+    });
+
+    testWidgets('only the display flag changed sends only the flag', (
+      tester,
+    ) async {
+      await pump(tester, _printer(capacity: 10, remaining: 4));
+
+      await tester.ensureVisible(byLogId('add_printer.plate_show_count'));
+      await tester.tap(byLogId('add_printer.plate_show_count'));
+      await tester.pump();
+      expectSave(_body(policy: null, showCount: false));
+      await save(tester);
+
+      expect(log.statuses, [200, 200]);
+      expect(patched()!.keys, isNot(contains('plate_capacity')));
+    });
+
     testWidgets('0 means no changer, as the web reads it', (tester) async {
       await pump(tester, _printer(capacity: 10, remaining: 4));
 
       await tester.enterText(capacityField(), '0');
-      expectSave(_body(policy: null, capacity: null, showCount: true));
+      expectSave(_body(policy: null, capacity: null));
       await save(tester);
 
       expect(log.statuses, [200, 200]);

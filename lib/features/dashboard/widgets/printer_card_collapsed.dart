@@ -48,6 +48,10 @@ class _CollapsedCard extends ConsumerWidget {
       tokens: t,
       child: _HeaderLine(
         leading: _leadIcon(context, ref, t, l10n),
+        // The slot is the changer's even while a fault or a waiting plate holds
+        // the glyph, so the name does not move when one comes and goes.
+        leadingWidth: _PlateChangerGlyph.leadingWidth(printer),
+        leadingGap: _PlateChangerGlyph.leadingGap(printer),
         name: name,
         afterName: showPercent ? '${status.progressPercent}%' : null,
         belowName: printing

@@ -394,9 +394,13 @@ suite's proof that it carries none.
 - **`refill-plates` only resets to the capacity.** The count can be any value
   through `PATCH` (`plates_remaining`, at most the capacity) but the web has no
   field for it and neither has the app: a partial top-up is not offered.
-- **A save repeats the unchanged capacity** and must: the server does not read it
-  as a refill (the contract test sets the count to 3, saves, and reads 3 back). A
-  new capacity starts full, a lowered one clamps the count, none clears it.
+- **A save sends the capacity only when it changed**, as the web does. A capacity
+  in the body is read as a reset whenever the count is missing (`printers.py`,
+  "Just turned on: the changer starts full"), so repeating it can refill an empty
+  changer, and it would overwrite one a second client changed meanwhile. With the
+  count known the server leaves it alone (the contract test sets 3, repeats the
+  capacity and reads 3 back), which is why that is no excuse to send it. A new
+  capacity starts full, a lowered one clamps the count, none clears it.
 - **Capacity 0 is a 422**, so the editor turns 0 and empty into null, as the web
   does. `plate_changer_show_count` null is "unchanged" (the column is NOT NULL).
 - **A printer whose policy is off spends a plate at every print end**, since

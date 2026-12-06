@@ -18,7 +18,9 @@ void main() {
         location: null,
         plateCapacity: capacity,
         plateChangerShowCount: show,
-        served: send ? {PrinterKey.plateCapacity} : const {},
+        served: send
+            ? {PrinterKey.plateCapacity, PrinterKey.plateChangerShowCount}
+            : const {},
       );
 
   group('Printer plate changer', () {
@@ -86,6 +88,24 @@ void main() {
       expect(update(capacity: 5000).toJson()['plate_capacity'], 999);
       expect(update(capacity: 0).toJson()['plate_capacity'], 1);
     });
+
+    test(
+      'a key left out of served is not sent, so an unchanged field stays home',
+      () {
+        final json = PrinterUpdate(
+          name: 'A1',
+          ipAddress: '10.0.0.2',
+          autoArchive: true,
+          isActive: true,
+          location: null,
+          plateCapacity: 10,
+          served: {PrinterKey.plateChangerShowCount},
+        ).toJson();
+
+        expect(json.containsKey('plate_capacity'), isFalse);
+        expect(json['plate_changer_show_count'], isTrue);
+      },
+    );
 
     test('is left out for a server that never served it', () {
       final json = update(capacity: 10, send: false).toJson();

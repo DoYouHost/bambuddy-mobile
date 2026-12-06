@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:flutter/semantics.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -126,7 +127,14 @@ void main() {
     ) async {
       await _pump(tester, _item(left: 7));
 
-      expect(find.byTooltip(pl.plateChangerLabel(7, 10)), findsOneWidget);
+      // The tooltip is for the pointer; the screen reader gets the same words
+      // from the button's own label (the next group).
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == pl.plateChangerLabel(7, 10),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a count missing with a capacity set reads as empty', (
@@ -217,6 +225,44 @@ void main() {
     });
   });
 
+  group('for a screen reader', () {
+    SemanticsData glyphNode(WidgetTester tester) => tester
+        .getSemantics(
+          find.bySemanticsLabel(RegExp(pl.plateChangerLabel(7, 10))),
+        )
+        .getSemanticsData();
+
+    testWidgets(
+      'the glyph is a button that can be activated, and says what it holds',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pump(tester, _item(left: 7));
+
+        final node = glyphNode(tester);
+
+        expect(node.flagsCollection.isButton, isTrue);
+        expect(
+          node.hasAction(SemanticsAction.tap),
+          isTrue,
+          reason: 'a button with no tap action does nothing under TalkBack',
+        );
+        handle.dispose();
+      },
+    );
+
+    testWidgets('the dense glyph still speaks the printer state it stands for', (
+      tester,
+    ) async {
+      // The dense card has no state pill: the glyph's own label is the only
+      // place a screen reader hears whether the printer prints, pauses or fails.
+      final handle = tester.ensureSemantics();
+      await _pump(tester, _item(left: 7), layout: PrinterCardLayout.dense);
+
+      expect(find.bySemanticsLabel('IDLE'), findsOneWidget);
+      handle.dispose();
+    });
+  });
+
   group('the other looks', () {
     testWidgets('the collapsed card carries the badge too', (tester) async {
       await _pump(tester, _item(left: 7), collapsed: true);
@@ -233,6 +279,39 @@ void main() {
       expect(find.text('0'), findsOneWidget);
       expect(_banner(), findsOneWidget);
     });
+  });
+
+  group('a card with a changer keeps its glyph where the others have it', () {
+    for (final scale in [1.0, 1.5, 2.0]) {
+      for (final layout in [
+        PrinterCardLayout.standard,
+        PrinterCardLayout.dense,
+      ]) {
+        testWidgets('at $scale in $layout', (tester) async {
+          Future<(double glyph, double name)> where(
+            PrinterWithStatus item,
+          ) async {
+            await _pump(tester, item, layout: layout, textScale: scale);
+            return (
+              tester.getTopLeft(find.byIcon(Icons.print_outlined)).dx,
+              tester.getTopLeft(find.text('A1 mini')).dx,
+            );
+          }
+
+          final plain = await where(_item(capacity: null));
+          final changer = await where(_item(left: 7));
+
+          expect(changer.$1, plain.$1, reason: 'the glyph column');
+          // The wider slot is the button's 48 dp target; what it takes from
+          // the name is the 3 dp left over after the gap gives way.
+          expect(changer.$2 - plain.$2, lessThanOrEqualTo(3));
+          // And the tap target is the 48 dp the guideline asks for.
+          final target = tester.getSize(_glyph());
+          expect(target.width, greaterThanOrEqualTo(48));
+          expect(target.height, greaterThanOrEqualTo(48));
+        });
+      }
+    }
   });
 
   group('a plate changer never makes a card taller until it must', () {

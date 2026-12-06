@@ -231,7 +231,10 @@ Future<bool> _awaitingPlateClear(
   final bool gateEnabled =
       printerOverride ??
       await settledGate<bool>(providers, requirePlateClearProvider);
-  return plateClearPending(status, gateEnabled: () => gateEnabled);
+  // Both reads above were awaited: the plate may have been cleared on the
+  // dashboard or the web meanwhile, and a prompt for it would end in a 400.
+  final latest = providers.read(printerStatusesProvider)[printerId] ?? status;
+  return plateClearPending(latest, gateEnabled: () => gateEnabled);
 }
 
 Future<bool?> _plateClearOverride(
@@ -239,7 +242,9 @@ Future<bool?> _plateClearOverride(
   int printerId,
 ) async {
   try {
-    final printers = await providers.read(printerListProvider.future);
+    // Refreshed rather than read: the list is `autoDispose` and a screen that
+    // keeps it alive would hand back an override edited since.
+    final printers = await providers.refresh(printerListProvider.future);
     return printers
         .firstWhereOrNull((p) => p.id == printerId)
         ?.requirePlateClear;

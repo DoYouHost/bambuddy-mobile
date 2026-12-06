@@ -248,6 +248,10 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                 printer: widget.item.printer,
                 child: _IconSquare(tokens: t, offline: true),
               ),
+              leadingWidth: _PlateChangerGlyph.leadingWidth(
+                widget.item.printer,
+              ),
+              leadingGap: _PlateChangerGlyph.leadingGap(widget.item.printer),
               name: name,
               editable: widget.item.printer,
               // Smart plug stays controllable even when OFFLINE — the only way to
@@ -332,6 +336,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
               printer: widget.item.printer,
               child: _IconSquare(tokens: t, offline: !connected),
             ),
+            leadingWidth: _PlateChangerGlyph.leadingWidth(widget.item.printer),
+            leadingGap: _PlateChangerGlyph.leadingGap(widget.item.printer),
             name: name,
             editable: widget.item.printer,
             status: _StateChip(
@@ -562,10 +568,21 @@ class _HeaderLine extends StatelessWidget {
     this.afterName,
     this.belowName,
     this.editable,
+    this.leadingWidth,
+    this.leadingGap = _leadingGap,
   });
 
   final Widget leading;
   final String name;
+
+  /// The width the leading slot takes when it is wider than the glyph square: a
+  /// glyph that is a button has a 48 dp slot, and the name's room is worked out
+  /// from the slot, not from the glyph. Null is the glyph square, centred.
+  final double? leadingWidth;
+
+  /// The gap between the leading slot and the name; a wider slot spends part of
+  /// the default one, so that a card with a changer moves its name by 3 dp, not 12.
+  final double leadingGap;
 
   /// The printer a long press on the name opens for editing, when the session
   /// may change printers. Null for a header that offers no edit.
@@ -609,8 +626,8 @@ class _HeaderLine extends StatelessWidget {
       builder: (context, constraints) {
         final trailingMaxWidth =
             (constraints.maxWidth -
-                    glyphSquare -
-                    _leadingGap -
+                    (leadingWidth ?? glyphSquare) -
+                    leadingGap -
                     _trailingGap -
                     _minNameWidth)
                 .clamp(0.0, double.infinity);
@@ -619,9 +636,15 @@ class _HeaderLine extends StatelessWidget {
           children: [
             SizedBox(
               height: _lineHeight,
-              child: Center(child: leading),
+              width: leadingWidth,
+              child: leadingWidth == null
+                  ? Center(child: leading)
+                  : Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: leading,
+                    ),
             ),
-            const SizedBox(width: _leadingGap),
+            SizedBox(width: leadingGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

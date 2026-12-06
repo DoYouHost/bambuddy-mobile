@@ -124,6 +124,33 @@ void main() {
         );
       });
 
+      test(
+        'a save that leaves the capacity out keeps both it and the count',
+        () async {
+          if (!printer.servesPlateChanger) {
+            return markTestSkipped('the server predates #3575');
+          }
+          await save(capacity: 10);
+          await setRemaining(4);
+
+          // What the edit form sends when the changer was not touched.
+          final current = await row();
+          final saved = await printers.updatePrinter(
+            current.id,
+            saveOf(
+              current,
+              served: current.servedKeys.difference({
+                PrinterKey.plateCapacity,
+                PrinterKey.plateChangerShowCount,
+              }),
+            ),
+          );
+
+          expect(saved.plateCapacity, 10);
+          expect(saved.platesRemaining, 4);
+        },
+      );
+
       test('a lowered capacity clamps the count, none clears it', () async {
         if (!printer.servesPlateChanger) {
           return markTestSkipped('the server predates #3575');

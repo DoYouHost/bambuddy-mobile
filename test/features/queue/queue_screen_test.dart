@@ -768,6 +768,7 @@ void main() {
     Widget screen({
       AsyncValue<bool> gate = const AsyncValue.data(true),
       bool? policy,
+      Future<List<Printer>> Function()? printers,
     }) {
       queue = FakeQueue([pending]);
       commands = _HeldCommands();
@@ -782,9 +783,11 @@ void main() {
           requirePlateClearProvider.overrideWithValue(gate),
           printerStatusesProvider.overrideWith(_DirtyPlateStatuses.new),
           printerListProvider.overrideWith(
-            (ref) async => [
-              Printer(id: 1, name: 'X1C', requirePlateClear: policy),
-            ],
+            (ref) =>
+                printers?.call() ??
+                Future.value([
+                  Printer(id: 1, name: 'X1C', requirePlateClear: policy),
+                ]),
           ),
           // The mapping sheet with nothing to map: one confirm button.
           printRequirementsProvider.overrideWith((ref, key) async => const []),
@@ -844,6 +847,71 @@ void main() {
         },
       );
     }
+
+    /// Menu, Start, then the mapping sheet's confirm: the flow is now reading
+    /// the printer's policy.
+    Future<void> startThroughMapping(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, pl.queueStart));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, pl.queueStart));
+      await tester.pump();
+    }
+
+    testWidgets('a plate cleared while the policy is read is not asked about', (
+      tester,
+    ) async {
+      // The reads after the first look are awaited, and the plate can be
+      // cleared on the dashboard or the web meanwhile: the prompt would end in
+      // the server's 400 and the start would be abandoned.
+      final held = Completer<List<Printer>>();
+      await tester.pumpWidget(
+        screen(gate: const AsyncValue.data(true), printers: () => held.future),
+      );
+      await tester.pumpAndSettle();
+
+      await startThroughMapping(tester);
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(printerStatusesProvider.notifier).plateGateAcknowledged(1);
+      held.complete([const Printer(id: 1, name: 'X1C')]);
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.plateClearConfirm), findsNothing);
+      expect(commands.acks, 0);
+      expect(queue.started, [(item: 78, printer: 1)]);
+    });
+
+    testWidgets(
+      'a policy edited since the list was last read is the one used',
+      (tester) async {
+        // A screen keeping the autoDispose list alive hands back what it read
+        // before the printer was edited, so the flow asks the server again.
+        bool? policy;
+        await tester.pumpWidget(
+          screen(
+            gate: const AsyncValue.data(false),
+            printers: () => Future.value([
+              Printer(id: 1, name: 'X1C', requirePlateClear: policy),
+            ]),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(QueueScreen)),
+        );
+        final keepAlive = container.listen(printerListProvider, (_, _) {});
+        addTearDown(keepAlive.close);
+        await container.read(printerListProvider.future);
+
+        policy = true; // edited in Edit printer after the list was read
+        await startThroughMapping(tester);
+        await tester.pumpAndSettle();
+
+        expect(find.text(pl.plateClearConfirm), findsOneWidget);
+      },
+    );
 
     testWidgets('a failure nobody predicted still reaches the user', (
       tester,

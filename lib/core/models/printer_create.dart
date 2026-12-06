@@ -79,8 +79,9 @@ class PrinterUpdate {
 
   /// Plates the changer holds (#3575), 1 to 999; null turns counting off. The
   /// count itself is never sent: the server fills a freshly set capacity and
-  /// clamps the count to a lowered one, and repeating an unchanged capacity on
-  /// every save is how the web does it too.
+  /// clamps the count to a lowered one. Send it only when it changed, as the web
+  /// does: the server reads a capacity in the body as a reset whenever the count
+  /// is missing, so repeating it on every save can refill an empty changer.
   final int? plateCapacity;
   final bool plateChangerShowCount;
 
@@ -112,10 +113,10 @@ class PrinterUpdate {
       ),
     if (served.contains(PrinterKey.requirePlateClear))
       PrinterKey.requirePlateClear: requirePlateClear,
-    if (served.contains(PrinterKey.plateCapacity)) ...{
+    if (served.contains(PrinterKey.plateCapacity))
       PrinterKey.plateCapacity: plateCapacity?.clamp(1, maxPlateCapacity),
+    if (served.contains(PrinterKey.plateChangerShowCount))
       PrinterKey.plateChangerShowCount: plateChangerShowCount,
-    },
   };
 
   /// `PrinterUpdate.plate_capacity`'s `le=999`.

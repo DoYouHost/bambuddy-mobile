@@ -21,11 +21,15 @@ bool plateChangerShown(Printer printer) =>
 ///
 /// Everything the answer needs is read before the first await: the card that
 /// opened this can be gone by then and `ref` throws once it is.
+///
+/// [action] is the diagnostic id of the control that asked, so a failure lands in
+/// a report under the button that was pressed.
 Future<void> refillPlateChanger(
   BuildContext context,
   WidgetRef ref,
-  Printer printer,
-) async {
+  Printer printer, {
+  required String action,
+}) async {
   final capacity = printer.plateCapacity;
   if (capacity == null) return;
   final l10n = AppLocalizations.of(context);
@@ -46,6 +50,6 @@ Future<void> refillPlateChanger(
     changed.bump();
     messenger.snack(l10n.plateRefilledSnack);
   } on AppApiException catch (e) {
-    showApiFailure(messenger, e, l10n, action: 'printer.plate_refill');
+    showApiFailure(messenger, e, l10n, action: action);
   }
 }
