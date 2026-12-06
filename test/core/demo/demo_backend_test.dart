@@ -2647,6 +2647,62 @@ void main() {
     });
   });
 
+  group('clears its own plate (#3576)', () {
+    test('the library, the queue and the archives carry the flag', () async {
+      final files = await LibraryRepository(dio).listFiles(folderId: 1);
+      final jobs = await QueueRepository(dio).fetch();
+
+      expect(files.where((f) => f.clearsPlate), isNotEmpty);
+      expect(files.where((f) => !f.clearsPlate), isNotEmpty);
+      expect(jobs.where((j) => j.clearsPlate), isNotEmpty);
+      expect(
+        (await ArchiveRepository(dio).list()).where((a) => a.clearsPlate),
+        isNotEmpty,
+      );
+    });
+
+    test('a file flag is written and read back', () async {
+      final library = LibraryRepository(dio);
+      final file = (await library.listFiles()).firstWhere(
+        (f) => !f.clearsPlate,
+      );
+
+      await library.setFileClearsPlate(file.id, clearsPlate: true);
+
+      expect(
+        (await library.listFiles())
+            .firstWhere((f) => f.id == file.id)
+            .clearsPlate,
+        isTrue,
+      );
+    });
+
+    test(
+      'an update and a bulk update change the job and its alternatives',
+      () async {
+        final queue = QueueRepository(dio);
+        final job = (await queue.fetch(
+          status: 'pending',
+        )).firstWhere((j) => !j.clearsPlate);
+
+        await queue.updateItem(job.id, clearsPlate: true);
+        expect(
+          (await queue.fetch()).firstWhere((j) => j.id == job.id).clearsPlate,
+          isTrue,
+        );
+
+        final result = await queue.bulkUpdate([
+          job.id,
+        ], const QueueBulkChanges(clearsPlate: false));
+        expect(result.updated, 1);
+        expect(
+          (await queue.fetch()).firstWhere((j) => j.id == job.id).clearsPlate,
+          isFalse,
+        );
+      },
+    );
+  });
+
   group('printer commands (mutate simulation — keep last)', () {
     final commands = PrinterCommandsRepository(dio);
     final printers = PrintersRepository(dio);

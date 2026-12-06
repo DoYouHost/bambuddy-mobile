@@ -799,6 +799,21 @@ the row decides. Being early costs one 404 shown after a tap, on a 1.3.3b1
 daily older than the commit; being late hides the action, as every app version before this
 one did. The request is cut into pieces of 500 ids, the route's own limit.
 
+### clearsPlate — 1.3.3 (server #3576, commit b55335e)
+
+`clears_plate` on a queue job, a library file and an archive: the job skips the
+plate-clear confirmation after it (a plate-swap rig swapped the plate itself). On the
+create, the update and the bulk update of the queue, on the library upload and file update,
+and read back on every one of those rows. **A silent drop below it**: `PrintQueueItemCreate`,
+`PrintQueueItemUpdate` and `FileUpdate` take an unknown field and say nothing, so a switch
+that looked saved would change nothing, and the control is hidden, not merely left unsent.
+Both repositories observe the key on their own listing (`QueueRepository.clearsPlateCapability`,
+`LibraryRepository.clearsPlateCapability`), which outranks the row, since the key's presence
+answers outright what a version can only suggest. Landed on the 1.3.3b1 dailies on
+2026-11-26; `latest` (1.3.2) has no key. Switching it **on** takes `printers:clear_plate`
+and is refused with a 403 whose sentence names it; switching it off, and an edit that sends
+the value a job already has, take nothing (`server-contract-traps.md`).
+
 ### maintenanceLog — 1.3.2 (server #3557, commit fab0025)
 
 A log of every maintenance reset, with who made it, when, the printer's running hours and

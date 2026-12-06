@@ -3011,6 +3011,8 @@ class DemoBackend {
       libraryFileId: 5,
       // AMS-A slot 4 of the X1 Carbon, which is empty.
       amsMapping: const [3],
+      // On a plate-swap rig: the queue row's "clears its plate" badge.
+      clearsPlate: true,
     ),
     _queueItem(
       id: 102,
@@ -3205,6 +3207,8 @@ class DemoBackend {
     int? costCenterId = 1,
     String? errorMessage,
     String? waitingReason,
+    // The job clears its own plate (#3576).
+    bool clearsPlate = false,
   }) => {
     'id': id,
     'error_message': errorMessage,
@@ -3226,6 +3230,7 @@ class DemoBackend {
     'require_previous_success': false,
     'gcode_injection': gcodeInjection,
     'confirm_outcome': confirmOutcome,
+    'clears_plate': clearsPlate,
     'filament_short': false,
     'color_substitutions': colorSubstitutions.isEmpty
         ? null
@@ -3274,6 +3279,14 @@ class DemoBackend {
     String name,
     Map<String, dynamic>? batch,
   ) {
+    // What the server stores (`print_queue.py`): the value sent, else the
+    // alternatives' (all of them), else the library file's, else the archive's.
+    final single = rowById(_libraryFiles, body['library_file_id']);
+    final clears = body['clears_plate'] is bool
+        ? body['clears_plate'] as bool
+        : variantFiles.isNotEmpty
+        ? variantFiles.every((f) => f['clears_plate'] == true)
+        : (single?['clears_plate'] ?? archive?['clears_plate']) == true;
     _queue.add(
       _queueItem(
         id: _nextQueueId++,
@@ -3294,6 +3307,7 @@ class DemoBackend {
         createdDaysAgo: 0,
         gcodeInjection: body['gcode_injection'] == true,
         confirmOutcome: body['confirm_outcome'] == true,
+        clearsPlate: clears,
         slicedForModel: '${lead?['sliced_for_model'] ?? 'X1C'}',
         variants: [
           for (final (position, f) in variantFiles.indexed)
@@ -3302,6 +3316,10 @@ class DemoBackend {
               'filename': f['filename'],
               'target_model': f['sliced_for_model'],
               'position': position,
+              // A sent value is every alternative's, else each file's own.
+              'clears_plate': body['clears_plate'] is bool
+                  ? body['clears_plate']
+                  : f['clears_plate'] == true,
             },
         ],
         batchId: batch?['id'] as int?,
@@ -3492,6 +3510,9 @@ class DemoBackend {
       if (body.containsKey('confirm_outcome')) {
         item['confirm_outcome'] = body['confirm_outcome'];
       }
+      if (body['clears_plate'] is bool) {
+        _setClearsPlate(item, body['clears_plate'] as bool);
+      }
       return demoOk(item);
     }
     if (s.length >= 3 && s[2] == 'cancel') {
@@ -3576,6 +3597,16 @@ class DemoBackend {
           ),
         };
 
+  /// An edit of `clears_plate` on a job: the item column and every alternative
+  /// of a cross-model job, as `_apply_clears_plate_update` does.
+  void _setClearsPlate(Map<String, dynamic> item, bool value) {
+    item['clears_plate'] = value;
+    for (final v
+        in (item['variants'] as List?)?.whereType<Map>() ?? const <Map>[]) {
+      v['clears_plate'] = value;
+    }
+  }
+
   /// `PATCH /queue/bulk` (`bulk_update_queue_items`): the same keys on every
   /// pending item named, the others only counted. A calibration sent as a
   /// boolean is stored as the string it maps to, as the server's validator does.
@@ -3606,6 +3637,9 @@ class DemoBackend {
       }
       for (final e in changes.entries) {
         item[e.key] = stored(e.key, e.value);
+      }
+      if (changes['clears_plate'] is bool) {
+        _setClearsPlate(item, changes['clears_plate'] as bool);
       }
       if (changes.containsKey('printer_id')) {
         item['printer_name'] = printer?['name'];
@@ -4102,6 +4136,8 @@ class DemoBackend {
       // The outcome prompt (#1898): whether the run asked for one, and the
       // verdict it got with where it came from.
       bool confirmRequested = false,
+      // The print cleared its own plate (#3576); a reprint inherits it.
+      bool clearsPlate = false,
       String? verdict,
       String? verdictSource,
       // What the archive detail shows beyond the numbers: the project chip,
@@ -4187,6 +4223,7 @@ class DemoBackend {
         'successful_run_count': goodRuns ?? (status == 'completed' ? 1 : 0),
         'failed_run_count': failedRuns ?? (status == 'failed' ? 1 : 0),
         'confirm_requested': confirmRequested,
+        'clears_plate': clearsPlate,
         'user_verdict': verdict,
         'user_verdict_source': verdictSource,
         'user_verdict_at': verdict == null
@@ -4214,6 +4251,7 @@ class DemoBackend {
         goodRuns: 2,
         failedRuns: 1,
         media: 'bag-dispenser',
+        clearsPlate: true,
         photos: const ['bag-dispenser'],
         // Listed per plate, as the server's parser stores a multi-plate
         // export: slot 1 twice, which the app sums.
@@ -8238,6 +8276,7 @@ class DemoBackend {
       timeSec: 1620,
       grams: 6.1,
       media: 'rack-plate-13',
+      clearsPlate: true,
     ),
     _libFile(
       3,
@@ -8339,6 +8378,8 @@ class DemoBackend {
     // upload has no answer to give.
     String? model = 'X1C',
     String? media,
+    // Marked as clearing its own plate (#3576): a plate-swap rig's file.
+    bool clearsPlate = false,
   }) => {
     'id': id,
     'folder_id': folderId,
@@ -8356,6 +8397,7 @@ class DemoBackend {
     'sliced_for_model': model,
     'variant_group_id': null,
     'variant_count': 0,
+    'clears_plate': clearsPlate,
     // #3077 — the listing and the detail are one map here, so both halves
     // of the contract ride on it.
     'external_url': null,
@@ -8546,6 +8588,9 @@ class DemoBackend {
           if (m == 'PUT') {
             if (body.containsKey('filename')) {
               file['filename'] = body['filename'];
+            }
+            if (body['clears_plate'] is bool) {
+              file['clears_plate'] = body['clears_plate'];
             }
             // An empty string clears either, as on the server.
             final url = body['external_url'];

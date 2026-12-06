@@ -304,6 +304,68 @@ void main() {
       expect(await repo.variantsCapability.supported, isFalse);
     });
 
+    test(
+      'clears_plate in the listing turns the file flag on, its absence off',
+      () async {
+        adapter.onGet(
+          '/api/v1/library/files',
+          (s) => s.reply(200, [
+            {...row126(), 'clears_plate': true},
+          ]),
+          queryParameters: {'include_root': true},
+        );
+
+        final files = await repo.listFiles();
+
+        expect(repo.clearsPlateCapability.observedAnswer, isTrue);
+        expect(files.single.clearsPlate, isTrue);
+      },
+    );
+
+    test('a listing without it is an older server', () async {
+      adapter.onGet(
+        '/api/v1/library/files',
+        (s) => s.reply(200, [row125()]),
+        queryParameters: {'include_root': true},
+      );
+
+      final files = await repo.listFiles();
+
+      expect(repo.clearsPlateCapability.observedAnswer, isFalse);
+      expect(files.single.clearsPlate, isFalse);
+    });
+
+    test(
+      'the file flag is written, and a refusal keeps its sentence',
+      () async {
+        adapter
+          ..onPut(
+            '/api/v1/library/files/7',
+            (s) => s.reply(200, {}),
+            data: {'clears_plate': true},
+          )
+          ..onPut(
+            '/api/v1/library/files/8',
+            (s) => s.reply(403, {
+              'detail': 'Setting clears_plate requires printers:clear_plate',
+            }),
+            data: {'clears_plate': true},
+          );
+
+        await repo.setFileClearsPlate(7, clearsPlate: true);
+        await expectLater(
+          repo.setFileClearsPlate(8, clearsPlate: true),
+          throwsA(
+            isA<AuthException>().having(
+              (e) => e.detail,
+              'detail',
+              contains('printers:clear_plate'),
+            ),
+          ),
+        );
+      },
+    );
+
     test('a tag-filtered listing answers it too', () async {
       // The same handler and response model as the folder listing; a session
       // that opened the library on a tag filter learned nothing before.

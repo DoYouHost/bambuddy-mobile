@@ -54,6 +54,7 @@ class QueueCreateOptions {
     this.nozzleOffsetCali,
     this.gcodeInjection,
     this.confirmOutcome,
+    this.clearsPlate,
     this.preheatOverride,
     this.preheatChamberTargetOverride,
     this.nozzleRackChoice,
@@ -91,6 +92,11 @@ class QueueCreateOptions {
   /// Ask for the outcome when the job completes (#1898). Null leaves it to the
   /// server's default, `False` on the create route.
   final bool? confirmOutcome;
+
+  /// The job clears its own plate (#3576). Null takes it from the file, the
+  /// alternatives or the archive, as the server does; sent only where the server
+  /// serves it, since an older one drops it unseen.
+  final bool? clearsPlate;
 
   final String? preheatOverride;
   final int? preheatChamberTargetOverride;
@@ -135,6 +141,7 @@ class QueueCreateOptions {
     nozzleOffsetCali: nozzleOffsetCali,
     gcodeInjection: gcodeInjection,
     confirmOutcome: confirmOutcome,
+    clearsPlate: clearsPlate,
     preheatOverride: preheatOverride,
     preheatChamberTargetOverride: preheatChamberTargetOverride,
     nozzleRackChoice: nozzleRackChoice,
@@ -166,6 +173,7 @@ class QueueCreateOptions {
     'nozzle_offset_cali': ?nozzleOffsetCali?.toCreateWire(triState: triState),
     'gcode_injection': ?gcodeInjection,
     'confirm_outcome': ?confirmOutcome,
+    'clears_plate': ?clearsPlate,
     'preheat_override': ?preheatOverride,
     'preheat_chamber_target_override': ?preheatChamberTargetOverride,
     'nozzle_rack_choice': ?rackChoiceWire(nozzleRackChoice),
@@ -199,6 +207,7 @@ class QueueBulkChanges {
     this.timelapse,
     this.useAms,
     this.confirmOutcome,
+    this.clearsPlate,
     this.nozzleOffsetCali,
   });
 
@@ -214,6 +223,10 @@ class QueueBulkChanges {
   final bool? timelapse;
   final bool? useAms;
   final bool? confirmOutcome;
+
+  /// Switching it on takes `printers:clear_plate` (#3576); the server refuses
+  /// the whole call with 403 otherwise.
+  final bool? clearsPlate;
   final CalibrationOption? nozzleOffsetCali;
 
   /// Nothing to send: the server answers such a body with 400 ("No fields to
@@ -236,6 +249,7 @@ class QueueBulkChanges {
     'timelapse': ?timelapse,
     'use_ams': ?useAms,
     'confirm_outcome': ?confirmOutcome,
+    'clears_plate': ?clearsPlate,
     'nozzle_offset_cali': ?nozzleOffsetCali?.toWire(triState: triState),
   };
 }
@@ -298,6 +312,15 @@ class QueueRepository {
     _serverVersion,
   );
 
+  /// Whether a queued job can clear its own plate (#3576). Observed like
+  /// [outcomeCapability]: `clears_plate` is a defaulted field of every queue row
+  /// from the feature on, absent before it, and an older server drops it from a
+  /// create, an update or a bulk update without a word, so unknown → hidden.
+  late final clearsPlateCapability = ObservedCapability(
+    ServerFeature.clearsPlate,
+    _serverVersion,
+  );
+
   /// Whether the server has `POST /queue/duplicate`. Never observed: the app
   /// sends nothing until this says yes.
   late final duplicateCapability = ObservedCapability(
@@ -347,6 +370,7 @@ class QueueRepository {
     });
     _observeCalibrationWire(body);
     outcomeCapability.observeKey(body.firstOrNull, 'confirm_outcome');
+    clearsPlateCapability.observeKey(body.firstOrNull, 'clears_plate');
     return parseJsonList(body, QueueItem.fromJson);
   }
 
@@ -537,6 +561,7 @@ class QueueRepository {
     CalibrationOption? nozzleOffsetCali,
     bool? gcodeInjection,
     bool? confirmOutcome,
+    bool? clearsPlate,
     String? preheatOverride,
     Object? preheatChamberTargetOverride = kQueueUpdateUnset,
     Object? nozzleRackChoice = kQueueUpdateUnset,
@@ -568,6 +593,7 @@ class QueueRepository {
       'nozzle_offset_cali': ?nozzleOffsetCali?.toWire(triState: triState),
       'gcode_injection': ?gcodeInjection,
       'confirm_outcome': ?confirmOutcome,
+      'clears_plate': ?clearsPlate,
       'preheat_override': ?preheatOverride,
       if (preheatChamberTargetOverride != kQueueUpdateUnset)
         'preheat_chamber_target_override': preheatChamberTargetOverride,

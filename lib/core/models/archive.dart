@@ -58,6 +58,7 @@ class Archive {
     this.userVerdictSource,
     this.userVerdictAt,
     this.confirmRequested = false,
+    this.clearsPlate = false,
     this.failureReason,
     this.slicerAmsMapping,
     this.actualTimeSeconds,
@@ -240,6 +241,11 @@ class Archive {
   /// `ArchiveRepository.outcomeCapability` observes.
   @JsonKey(defaultValue: false)
   final bool confirmRequested;
+
+  /// The print cleared its own plate (#3576); a reprint inherits it. Absent
+  /// (false) on an older server.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
 
   /// Why the print failed, or why a completed one was rejected — an i18n key
   /// from the failure-reason list, or free text an older web build wrote (see

@@ -77,6 +77,7 @@ class QueueItem {
     this.preheatChamberTargetOverride,
     this.gcodeInjection = false,
     this.confirmOutcome = false,
+    this.clearsPlate = false,
     this.nozzleMapping,
     this.nozzleRackChoice,
     this.slicedForModel,
@@ -294,6 +295,19 @@ class QueueItem {
   /// `QueueRepository.outcomeCapability` observes.
   @JsonKey(defaultValue: false)
   final bool confirmOutcome;
+
+  /// The job clears its own plate when it finishes (#3576), so the plate-clear
+  /// confirmation is skipped after it. For a pending job with alternatives the
+  /// server reports "every alternative clears"; see [PrintVariant.clearsPlate]
+  /// for the single ones. Absent (false) on an older server; its presence is what
+  /// `QueueRepository.clearsPlateCapability` observes.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
+
+  /// Some alternatives of a cross-model job clear their plate and some do not.
+  bool get clearsPlatePartially =>
+      variants.any((v) => v.clearsPlate) &&
+      !variants.every((v) => v.clearsPlate);
 
   /// Dual-nozzle-rack physical pick (H2C/O1C2); opaque, forwarded verbatim.
   final List<int>? nozzleMapping;

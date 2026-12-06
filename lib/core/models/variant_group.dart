@@ -19,6 +19,7 @@ class PrintVariant {
     required this.filename,
     required this.targetModel,
     required this.position,
+    this.clearsPlate = false,
   });
 
   factory PrintVariant.fromJson(Map<String, dynamic> json) =>
@@ -35,6 +36,11 @@ class PrintVariant {
   /// Priority order within the set. Decides which candidate wins when more than
   /// one printer is idle at the same moment.
   final int position;
+
+  /// This candidate's slice clears its own plate (#3576). Per alternative, since
+  /// a plate-swap rig may be fitted to one printer model and not another.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
 }
 
 /// A library variant group: the same job sliced for different printers

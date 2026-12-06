@@ -11,6 +11,7 @@ PrintVariant _$PrintVariantFromJson(Map<String, dynamic> json) => PrintVariant(
   filename: json['filename'] as String,
   targetModel: json['target_model'] as String,
   position: (json['position'] as num).toInt(),
+  clearsPlate: json['clears_plate'] as bool? ?? false,
 );
 
 VariantGroup _$VariantGroupFromJson(Map<String, dynamic> json) => VariantGroup(

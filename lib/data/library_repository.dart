@@ -61,6 +61,15 @@ class LibraryRepository {
     _serverVersion,
   );
 
+  /// Whether a library file can be marked as clearing its own plate (#3576).
+  /// Observed on the listing: `clears_plate` is a defaulted field of every file
+  /// row from that commit on, and an older server drops it from an upload or an
+  /// update without a word.
+  late final clearsPlateCapability = ObservedCapability(
+    ServerFeature.clearsPlate,
+    _serverVersion,
+  );
+
   /// Records whether a listing carried the 1.2.6 variant fields and the #3077
   /// extras. A listing with no rows at all is left unobserved — an empty
   /// library reveals nothing either way.
@@ -68,6 +77,7 @@ class LibraryRepository {
     final first = rows.whereType<Map<String, dynamic>>().firstOrNull;
     variantsCapability.observeKey(first, 'variant_count');
     fileExtrasCapability.observeKey(first, 'photo_count');
+    clearsPlateCapability.observeKey(first, 'clears_plate');
   }
 
   /// GET /library/files — files in folder [folderId] (null = root).
@@ -362,6 +372,17 @@ class LibraryRepository {
     ),
   );
 
+  /// PUT /library/files/{id} — mark the file as clearing its own plate, or not
+  /// (#3576). Switching it on takes `printers:clear_plate` and is refused with a
+  /// 403 whose sentence is the only thing that says so, hence the detail kept.
+  Future<void> setFileClearsPlate(int fileId, {required bool clearsPlate}) =>
+      guardKeepingDetail(
+        () => _dio.put<dynamic>(
+          Endpoints.libraryFile(fileId),
+          data: <String, dynamic>{'clears_plate': clearsPlate},
+        ),
+      );
+
   /// PUT /library/files/{id} — [notes] `""` clears them.
   Future<void> setFileNotes(int fileId, String notes) => guard(
     () => _dio.put<dynamic>(
@@ -503,13 +524,18 @@ class LibraryRepository {
     required String filePath,
     required String filename,
     int? folderId,
+    bool clearsPlate = false,
     void Function(double? progress)? onProgress,
   }) async {
     final query = <String, dynamic>{
       'folder_id': ?folderId,
       'generate_stl_thumbnails': true,
+      // Only when set: the query is read by the server's `Query(default=False)`
+      // and an older one ignores it, so the caller offers the switch only where
+      // the library says it is served.
+      if (clearsPlate) 'clears_plate': true,
     };
-    await guard(() async {
+    await guardKeepingDetail(() async {
       await postFile<dynamic>(
         _dio,
         Endpoints.libraryFiles,

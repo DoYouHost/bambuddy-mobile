@@ -152,6 +152,7 @@ class _Repo extends LibraryRepository {
     required String filePath,
     required String filename,
     int? folderId,
+    bool clearsPlate = false,
     void Function(double? progress)? onProgress,
   }) async {
     uploads.add((path: filePath, name: filename, folderId: folderId));

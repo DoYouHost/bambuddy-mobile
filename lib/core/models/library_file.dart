@@ -30,6 +30,7 @@ class LibraryFile {
     this.slicedForModel,
     this.tags = const [],
     this.variantGroupId,
+    this.clearsPlate = false,
     this.variantCount = 0,
     this.externalUrl,
     this.hasNotes = false,
@@ -83,6 +84,11 @@ class LibraryFile {
 
   /// Printer model this file was sliced for (e.g. "P1S", "X1C").
   final String? slicedForModel;
+
+  /// The file clears its own plate (#3576), which a job made from it inherits.
+  /// Absent (false) on an older server.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
 
   /// Tags on this file — label-only chips, orthogonal to the folder it lives
   /// in. Empty on servers predating the tag catalog, which is also how the UI

@@ -141,6 +141,12 @@ enum ServerFeature {
   /// of the queue. An older server answers 404 or 405.
   queueDuplicate,
 
+  /// `clears_plate` on a queue job, a library file and an archive: the job skips
+  /// the plate-clear confirmation after it. `PrintQueueItemCreate`, the update and
+  /// the bulk update take an unknown field and drop it without a word, so the
+  /// switch must be hidden on an older server, not just left unsent.
+  clearsPlate,
+
   /// `GET /maintenance/printers/{id}/log` and its export, cleanup and delete
   /// routes: a log of every reset, with who, when and a comment. An older server
   /// answers 404 or 405.
@@ -268,6 +274,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.wled: (1, 3, 1, 0),
     ServerFeature.ams3hUnloadAll: (1, 3, 3, 0),
     ServerFeature.queueDuplicate: (1, 3, 3, 0),
+    ServerFeature.clearsPlate: (1, 3, 3, 0),
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
   };

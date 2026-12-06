@@ -51,6 +51,7 @@ abstract class _$ArchiveCWProxy {
     String? userVerdictSource,
     DateTime? userVerdictAt,
     bool confirmRequested,
+    bool clearsPlate,
     String? failureReason,
     ({List<int> mapping, int printerId})? slicerAmsMapping,
     int? actualTimeSeconds,
@@ -125,6 +126,7 @@ class _$ArchiveCWProxyImpl implements _$ArchiveCWProxy {
     Object? userVerdictSource = const $CopyWithPlaceholder(),
     Object? userVerdictAt = const $CopyWithPlaceholder(),
     Object? confirmRequested = const $CopyWithPlaceholder(),
+    Object? clearsPlate = const $CopyWithPlaceholder(),
     Object? failureReason = const $CopyWithPlaceholder(),
     Object? slicerAmsMapping = const $CopyWithPlaceholder(),
     Object? actualTimeSeconds = const $CopyWithPlaceholder(),
@@ -302,6 +304,11 @@ class _$ArchiveCWProxyImpl implements _$ArchiveCWProxy {
           ? _value.confirmRequested
           // ignore: cast_nullable_to_non_nullable
           : confirmRequested as bool,
+      clearsPlate:
+          clearsPlate == const $CopyWithPlaceholder() || clearsPlate == null
+          ? _value.clearsPlate
+          // ignore: cast_nullable_to_non_nullable
+          : clearsPlate as bool,
       failureReason: failureReason == const $CopyWithPlaceholder()
           ? _value.failureReason
           // ignore: cast_nullable_to_non_nullable
@@ -433,6 +440,7 @@ Archive _$ArchiveFromJson(Map<String, dynamic> json) => Archive(
   userVerdictSource: json['user_verdict_source'] as String?,
   userVerdictAt: dateTimeFromJson(json['user_verdict_at']),
   confirmRequested: json['confirm_requested'] as bool? ?? false,
+  clearsPlate: json['clears_plate'] as bool? ?? false,
   failureReason: json['failure_reason'] as String?,
   slicerAmsMapping: _slicerAmsMapping(json['extra_data']),
   actualTimeSeconds: (json['actual_time_seconds'] as num?)?.toInt(),

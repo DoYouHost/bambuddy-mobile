@@ -1028,6 +1028,12 @@ final queueOutcomeProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).outcomeCapability,
 );
 
+/// Whether a queued job can clear its own plate (#3576), the print form's
+/// "Clears its plate" switch. See `QueueRepository.clearsPlateCapability`.
+final queueClearsPlateProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).clearsPlateCapability,
+);
+
 /// What the server's own print dialog starts the switch at
 /// (`default_confirm_outcome`, Settings → Workflow on the web). A new job here
 /// starts from the same answer rather than from one this phone remembers.
@@ -1049,6 +1055,12 @@ final chamberMaxTargetProvider = Provider<int>(
 /// file listing actually contained over the version number.
 final crossModelVariantsProvider = capabilityGate(
   (ref) => ref.watch(libraryRepositoryProvider).variantsCapability,
+);
+
+/// Whether a library file can clear its own plate (#3576): the upload switch and
+/// the file's own flag. See `LibraryRepository.clearsPlateCapability`.
+final libraryClearsPlateProvider = capabilityGate(
+  (ref) => ref.watch(libraryRepositoryProvider).clearsPlateCapability,
 );
 
 /// Whether the slice sheet may offer `auto_orient` / `auto_arrange`.

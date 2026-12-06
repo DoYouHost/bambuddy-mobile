@@ -24,6 +24,7 @@ LibraryFile _$LibraryFileFromJson(Map<String, dynamic> json) => LibraryFile(
   slicedForModel: json['sliced_for_model'] as String?,
   tags: json['tags'] == null ? const [] : _tagsFromJson(json['tags']),
   variantGroupId: (json['variant_group_id'] as num?)?.toInt(),
+  clearsPlate: json['clears_plate'] as bool? ?? false,
   variantCount: (json['variant_count'] as num?)?.toInt() ?? 0,
   externalUrl: json['external_url'] as String?,
   hasNotes: json['has_notes'] as bool? ?? false,
