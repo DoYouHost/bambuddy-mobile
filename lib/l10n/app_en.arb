@@ -8334,5 +8334,99 @@
     }
   },
   "queueOptClearsPlate": "Clears its plate",
-  "queueClearsPlateSome": "Clears its plate on some printers"
+  "queueClearsPlateSome": "Clears its plate on some printers",
+  "queueTodoTab": "To do",
+  "queueTodoTabLabel": "To do: {count}",
+  "@queueTodoTabLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueTodoEmpty": "Nothing to do. The queue is not waiting on anyone.",
+  "queueTodoPlateClear": "Confirm the plate is clear",
+  "queueTodoPlateChangerEmpty": "Plate changer empty",
+  "queueTodoLoadFilament": "Load filament",
+  "queueTodoLoadFilamentOn": "Load filament on {printers}",
+  "@queueTodoLoadFilamentOn": {
+    "placeholders": {
+      "printers": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTodoReplaceSpool": "Replace spool",
+  "queueTodoReplaceSpoolOn": "Replace spool on {printers}",
+  "@queueTodoReplaceSpoolOn": {
+    "placeholders": {
+      "printers": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTodoOr": "or",
+  "queueTodoStartStaged": "Start the staged job",
+  "queueTodoSensor": "Blocked by a sensor",
+  "queueTodoPowerOnFailed": "Printer did not power on",
+  "queueTodoUnknown": "Needs attention",
+  "queueTodoJobs": "{count, plural, =1{1 job} other{{count} jobs}}",
+  "@queueTodoJobs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueTodoNoStock": "none left in inventory",
+  "queueTodoShortPlain": "Not enough {filament}",
+  "@queueTodoShortPlain": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTodoShortIn": "Not enough {filament} in {slots}",
+  "@queueTodoShortIn": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      },
+      "slots": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTodoShortHas": "Not enough {filament}: {slots} has {remaining} g",
+  "@queueTodoShortHas": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      },
+      "slots": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "queueTodoShortNeeds": "Not enough {filament}: {slots} has {remaining} g, the job needs {required} g",
+  "@queueTodoShortNeeds": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      },
+      "slots": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "int"
+      },
+      "required": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -11263,14 +11263,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get editPrinterPlateClearHelp =>
-      'Substitui a definição do servidor para esta impressora. Desativado serve para uma impressora com trocador de placas automático.';
+      'Substitui a definição do servidor para esta impressora. Desativado serve para uma impressora com carregador de placas automático.';
 
   @override
-  String get editPrinterPlateCapacity => 'Capacidade do trocador de placas';
+  String get editPrinterPlateCapacity => 'Capacidade do carregador de placas';
 
   @override
   String get editPrinterPlateCapacityHelp =>
-      'Quantas placas cabem no trocador. Deixe vazio se não houver.';
+      'Quantas placas cabem no carregador. Deixe vazio se não houver.';
 
   @override
   String get editPrinterPlateCapacityInvalid =>
@@ -11281,13 +11281,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get editPrinterPlateShowCountHelp =>
-      'Um trocador vazio é sempre mostrado.';
+      'Um carregador vazio é sempre mostrado.';
 
   @override
   String get plateRefillAction => 'Reabastecer';
 
   @override
-  String get plateRefillTitle => 'Reabastecer o trocador de placas?';
+  String get plateRefillTitle => 'Reabastecer o carregador de placas?';
 
   @override
   String plateRefillBody(String printer, int capacity) {
@@ -11295,7 +11295,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get plateRefilledSnack => 'Trocador de placas reabastecido';
+  String get plateRefilledSnack => 'Carregador de placas reabastecido';
 
   @override
   String plateChangerLast(int remaining, int capacity) {
@@ -11304,12 +11304,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String plateChangerEmpty(int remaining, int capacity) {
-    return 'Trocador vazio · $remaining/$capacity';
+    return 'Carregador vazio · $remaining/$capacity';
   }
 
   @override
   String plateChangerLabel(int remaining, int capacity) {
-    return 'Trocador de placas: restam $remaining de $capacity. Toque para reabastecer.';
+    return 'Carregador de placas: restam $remaining de $capacity. Toque para reabastecer.';
   }
 
   @override
@@ -11318,6 +11318,93 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get queueClearsPlateSome =>
       'Liberta a própria placa em algumas impressoras';
+
+  @override
+  String get queueTodoTab => 'Por fazer';
+
+  @override
+  String queueTodoTabLabel(int count) {
+    return 'Por fazer: $count';
+  }
+
+  @override
+  String get queueTodoEmpty => 'Nada a fazer. A fila não espera por ninguém.';
+
+  @override
+  String get queueTodoPlateClear => 'Confirme que a placa está livre';
+
+  @override
+  String get queueTodoPlateChangerEmpty => 'Carregador de placas vazio';
+
+  @override
+  String get queueTodoLoadFilament => 'Carregar filamento';
+
+  @override
+  String queueTodoLoadFilamentOn(String printers) {
+    return 'Carregar filamento em $printers';
+  }
+
+  @override
+  String get queueTodoReplaceSpool => 'Substituir bobina';
+
+  @override
+  String queueTodoReplaceSpoolOn(String printers) {
+    return 'Substituir bobina em $printers';
+  }
+
+  @override
+  String get queueTodoOr => 'ou';
+
+  @override
+  String get queueTodoStartStaged => 'Iniciar o trabalho preparado';
+
+  @override
+  String get queueTodoSensor => 'Bloqueado por um sensor';
+
+  @override
+  String get queueTodoPowerOnFailed => 'A impressora não ligou';
+
+  @override
+  String get queueTodoUnknown => 'Precisa de atenção';
+
+  @override
+  String queueTodoJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trabalhos',
+      one: '1 trabalho',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueTodoNoStock => 'sem stock no inventário';
+
+  @override
+  String queueTodoShortPlain(String filament) {
+    return 'Não há $filament suficiente';
+  }
+
+  @override
+  String queueTodoShortIn(String filament, String slots) {
+    return 'Não há $filament suficiente em $slots';
+  }
+
+  @override
+  String queueTodoShortHas(String filament, String slots, int remaining) {
+    return 'Não há $filament suficiente: $slots tem $remaining g';
+  }
+
+  @override
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  ) {
+    return 'Não há $filament suficiente: $slots tem $remaining g, o trabalho precisa de $required g';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22645,4 +22732,91 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get queueClearsPlateSome =>
       'Limpa a própria placa em algumas impressoras';
+
+  @override
+  String get queueTodoTab => 'A fazer';
+
+  @override
+  String queueTodoTabLabel(int count) {
+    return 'A fazer: $count';
+  }
+
+  @override
+  String get queueTodoEmpty => 'Nada a fazer. A fila não espera ninguém.';
+
+  @override
+  String get queueTodoPlateClear => 'Confirme que a placa está limpa';
+
+  @override
+  String get queueTodoPlateChangerEmpty => 'Trocador de placas vazio';
+
+  @override
+  String get queueTodoLoadFilament => 'Carregar filamento';
+
+  @override
+  String queueTodoLoadFilamentOn(String printers) {
+    return 'Carregar filamento em $printers';
+  }
+
+  @override
+  String get queueTodoReplaceSpool => 'Substituir carretel';
+
+  @override
+  String queueTodoReplaceSpoolOn(String printers) {
+    return 'Substituir carretel em $printers';
+  }
+
+  @override
+  String get queueTodoOr => 'ou';
+
+  @override
+  String get queueTodoStartStaged => 'Iniciar o trabalho preparado';
+
+  @override
+  String get queueTodoSensor => 'Bloqueado por um sensor';
+
+  @override
+  String get queueTodoPowerOnFailed => 'A impressora não ligou';
+
+  @override
+  String get queueTodoUnknown => 'Precisa de atenção';
+
+  @override
+  String queueTodoJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trabalhos',
+      one: '1 trabalho',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueTodoNoStock => 'sem estoque no inventário';
+
+  @override
+  String queueTodoShortPlain(String filament) {
+    return 'Não há $filament suficiente';
+  }
+
+  @override
+  String queueTodoShortIn(String filament, String slots) {
+    return 'Não há $filament suficiente em $slots';
+  }
+
+  @override
+  String queueTodoShortHas(String filament, String slots, int remaining) {
+    return 'Não há $filament suficiente: $slots tem $remaining g';
+  }
+
+  @override
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  ) {
+    return 'Não há $filament suficiente: $slots tem $remaining g, o trabalho precisa de $required g';
+  }
 }

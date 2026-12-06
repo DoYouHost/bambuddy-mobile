@@ -286,6 +286,39 @@ the plate-clear confirmation after it. Gate and facts: `server-gates.md`
   none, so the switch's first look, and the permission lock that follows from it, have to
   be that value (an unreadable source shows it off; the server still decides).
 
+## To do (server 1.3.3, #3615)
+
+`GET /queue/todo`: what the waiting jobs need a person for, by printer or by model.
+Gate and the 422 trap: `server-gates.md` (`queueTodo`). The screen, and why:
+
+- **A third tab of the Queue screen**, as the web has it (its tab, and a nav launcher the
+  app does not copy: the tab bar is where the app keeps a screen's views). It is there on
+  a server that has the route, with the count of **entries** (not jobs) beside the label
+  in one `Row`; `QueueTodoView` is its body.
+- **The bar scrolls only when the labels need it.** Three equal tabs give a label a third
+  of the width less 32 dp of padding; "History", or "Do zrobienia" with a count, does not
+  fit that at a large text size. `_tabsFit` measures the three labels (with the count's
+  pill) against that room and makes the bar scrollable only when one would be cut; with
+  two tabs nothing changes. Never `TabAlignment.fill` on a bar that scrolls.
+- **The tab appears and goes while the screen is open** (the route answers a no, the
+  server is changed), so the `TabController` is made again with the index kept; hence
+  `TickerMixin` and not the single-ticker one, and the old controller is disposed after
+  the frame. A crash there is what `queue_todo_screen_test.dart` pins.
+- **The list follows the queue.** `queueTodoProvider` is read only while the screen
+  shows it and is reloaded by `QueueNotifier.refresh()` (so by the 10 s poll, a pull, and
+  every action that refreshes the queue), and by a plate changer moving. A failed reload
+  keeps the list. It has no timer of its own.
+- **Four kinds have a button that does it here**, with the web's permissions: confirm the
+  plate and refill a changer (the same functions as the printer card, shut without
+  `printers:clear_plate`), start a staged job (the queue's own `startQueueItem`, which
+  needs the job in the queue the app holds, and the server's `can_start`). Sensor, power
+  and filament entries say what to do and where. There is **no "open printer" link**: no
+  screen scrolls to a printer card, so a link would land on the top of the dashboard.
+- **A model group** ("Any X1C") names the printers where loading lets its jobs start; a
+  group the server named nothing for is "Any printer". A short spool is "replace", and
+  its tray is named as the mapping dialog names it ("A2"), with the grams the server
+  sent.
+
 ## Duplicate (server 1.3.3)
 
 A row's ⋮ menu and the selection bar (`mayDuplicateQueueProvider`: the gate row

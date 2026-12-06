@@ -1,7 +1,13 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/api_exceptions.dart';
 import '../../core/models/printer_status.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../dashboard/ws_providers.dart';
+import 'api_failure_snack.dart';
 import 'dash_async.dart';
 
 /// Whether this server releases the plate-clear gate on a printer it cannot
@@ -78,6 +84,41 @@ bool plateClearOffered(
       printerOverride: printerOverride,
     ) ==
     ControlOffer.offered;
+
+/// Posts the plate-clear acknowledgement for [printerId] and says how it went:
+/// the card's button and the to-do list's are the same call with the same
+/// refusal handling. [action] names the control for a report.
+///
+/// Everything the answer needs is read before the first await: the control that
+/// asked can be gone by then (the printer reconnects and the card swaps layout,
+/// the list loses its entry) and `ref` throws once it is.
+Future<void> acknowledgePlateCleared(
+  BuildContext context,
+  WidgetRef ref,
+  int printerId, {
+  required String action,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final commands = ref.read(printerCommandsRepositoryProvider);
+  final statuses = ref.read(printerStatusesProvider.notifier);
+  final gate = ref.read(offlinePlateClearProvider.notifier);
+  try {
+    await commands.clearPlate(printerId);
+    statuses.plateGateAcknowledged(printerId);
+    messenger.snack(l10n.plateClearedSnack);
+  } on AppApiException catch (e) {
+    showApiFailure(
+      messenger,
+      e,
+      l10n,
+      action: action,
+      message: recordPlateClearRefusal(gate, e.detail)
+          ? l10n.plateClearNeedsOnline
+          : null,
+    );
+  }
+}
 
 /// The server's words rather than an exception: the phone has the status code
 /// and the detail, the watch's relay forwards the detail alone. Follows

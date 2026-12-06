@@ -139,6 +139,18 @@ Future<void> main() async {
     shows: find.text(pl.queueStartNext),
   );
 
+  // The demo's to-do list: a plate to confirm, a changer, a sensor, filament
+  // short and out of stock, a staged job with no printer.
+  a11ySurface(
+    'queue, to do',
+    home: () => const QueueScreen(),
+    arrange: (tester) async {
+      await tester.tap(byLogId('queue.tab_todo'));
+      await tester.pumpAndSettle();
+    },
+    shows: find.text(pl.queueTodoPlateClear),
+  );
+
   a11ySurface(
     'queue, empty',
     demo: false,

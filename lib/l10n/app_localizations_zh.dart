@@ -10725,4 +10725,90 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get queueClearsPlateSome => '部分打印机自行清空打印板';
+
+  @override
+  String get queueTodoTab => '待办';
+
+  @override
+  String queueTodoTabLabel(int count) {
+    return '待办：$count';
+  }
+
+  @override
+  String get queueTodoEmpty => '无事可做。队列不在等待任何人。';
+
+  @override
+  String get queueTodoPlateClear => '确认打印板已清空';
+
+  @override
+  String get queueTodoPlateChangerEmpty => '换板器已空';
+
+  @override
+  String get queueTodoLoadFilament => '装入耗材';
+
+  @override
+  String queueTodoLoadFilamentOn(String printers) {
+    return '在 $printers 上装入耗材';
+  }
+
+  @override
+  String get queueTodoReplaceSpool => '更换料盘';
+
+  @override
+  String queueTodoReplaceSpoolOn(String printers) {
+    return '在 $printers 上更换料盘';
+  }
+
+  @override
+  String get queueTodoOr => '或';
+
+  @override
+  String get queueTodoStartStaged => '启动已暂存的任务';
+
+  @override
+  String get queueTodoSensor => '被传感器阻止';
+
+  @override
+  String get queueTodoPowerOnFailed => '打印机未开机';
+
+  @override
+  String get queueTodoUnknown => '需要处理';
+
+  @override
+  String queueTodoJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个任务',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueTodoNoStock => '库存已用完';
+
+  @override
+  String queueTodoShortPlain(String filament) {
+    return '$filament 不足';
+  }
+
+  @override
+  String queueTodoShortIn(String filament, String slots) {
+    return '$slots 中的 $filament 不足';
+  }
+
+  @override
+  String queueTodoShortHas(String filament, String slots, int remaining) {
+    return '$filament 不足：$slots 仅剩 $remaining g';
+  }
+
+  @override
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  ) {
+    return '$filament 不足：$slots 仅剩 $remaining g，任务需要 $required g';
+  }
 }

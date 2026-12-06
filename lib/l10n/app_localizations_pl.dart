@@ -11433,4 +11433,93 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get queueClearsPlateSome => 'Sam czyści płytę na części drukarek';
+
+  @override
+  String get queueTodoTab => 'Do zrobienia';
+
+  @override
+  String queueTodoTabLabel(int count) {
+    return 'Do zrobienia: $count';
+  }
+
+  @override
+  String get queueTodoEmpty => 'Nic do zrobienia. Kolejka na nikogo nie czeka.';
+
+  @override
+  String get queueTodoPlateClear => 'Potwierdź, że płyta jest pusta';
+
+  @override
+  String get queueTodoPlateChangerEmpty => 'Zmieniacz płyt pusty';
+
+  @override
+  String get queueTodoLoadFilament => 'Załaduj filament';
+
+  @override
+  String queueTodoLoadFilamentOn(String printers) {
+    return 'Załaduj filament do: $printers';
+  }
+
+  @override
+  String get queueTodoReplaceSpool => 'Wymień szpulę';
+
+  @override
+  String queueTodoReplaceSpoolOn(String printers) {
+    return 'Wymień szpulę w: $printers';
+  }
+
+  @override
+  String get queueTodoOr => 'lub';
+
+  @override
+  String get queueTodoStartStaged => 'Uruchom zadanie z ręcznym startem';
+
+  @override
+  String get queueTodoSensor => 'Zablokowane przez czujnik';
+
+  @override
+  String get queueTodoPowerOnFailed => 'Drukarka się nie włączyła';
+
+  @override
+  String get queueTodoUnknown => 'Wymaga uwagi';
+
+  @override
+  String queueTodoJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zadania',
+      many: '$count zadań',
+      few: '$count zadania',
+      one: '1 zadanie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueTodoNoStock => 'brak w magazynie';
+
+  @override
+  String queueTodoShortPlain(String filament) {
+    return 'Za mało $filament';
+  }
+
+  @override
+  String queueTodoShortIn(String filament, String slots) {
+    return 'Za mało $filament w $slots';
+  }
+
+  @override
+  String queueTodoShortHas(String filament, String slots, int remaining) {
+    return 'Za mało $filament: $slots ma $remaining g';
+  }
+
+  @override
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  ) {
+    return 'Za mało $filament: $slots ma $remaining g, zadanie potrzebuje $required g';
+  }
 }

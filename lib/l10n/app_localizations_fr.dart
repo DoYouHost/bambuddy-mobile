@@ -11417,7 +11417,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String plateRefillBody(String printer, int capacity) {
-    return 'Remet le compteur de $printer à $capacity. Les travaux en file d\'attente de cette imprimante reprennent.';
+    return 'Le compteur de $printer repasse à $capacity. Les travaux en file d\'attente de cette imprimante reprennent.';
   }
 
   @override
@@ -11444,4 +11444,91 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get queueClearsPlateSome =>
       'Dégage son plateau sur certaines imprimantes';
+
+  @override
+  String get queueTodoTab => 'À faire';
+
+  @override
+  String queueTodoTabLabel(int count) {
+    return 'À faire : $count';
+  }
+
+  @override
+  String get queueTodoEmpty => 'Rien à faire. La file n\'attend personne.';
+
+  @override
+  String get queueTodoPlateClear => 'Confirmer que le plateau est dégagé';
+
+  @override
+  String get queueTodoPlateChangerEmpty => 'Changeur de plateaux vide';
+
+  @override
+  String get queueTodoLoadFilament => 'Charger du filament';
+
+  @override
+  String queueTodoLoadFilamentOn(String printers) {
+    return 'Charger du filament sur $printers';
+  }
+
+  @override
+  String get queueTodoReplaceSpool => 'Remplacer la bobine';
+
+  @override
+  String queueTodoReplaceSpoolOn(String printers) {
+    return 'Remplacer la bobine sur $printers';
+  }
+
+  @override
+  String get queueTodoOr => 'ou';
+
+  @override
+  String get queueTodoStartStaged => 'Lancer la tâche préparée';
+
+  @override
+  String get queueTodoSensor => 'Bloqué par un capteur';
+
+  @override
+  String get queueTodoPowerOnFailed => 'L\'imprimante ne s\'est pas allumée';
+
+  @override
+  String get queueTodoUnknown => 'Demande une action';
+
+  @override
+  String queueTodoJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tâches',
+      one: '1 tâche',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueTodoNoStock => 'plus de stock dans l\'inventaire';
+
+  @override
+  String queueTodoShortPlain(String filament) {
+    return 'Pas assez de $filament';
+  }
+
+  @override
+  String queueTodoShortIn(String filament, String slots) {
+    return 'Pas assez de $filament dans $slots';
+  }
+
+  @override
+  String queueTodoShortHas(String filament, String slots, int remaining) {
+    return 'Pas assez de $filament : $slots en a $remaining g';
+  }
+
+  @override
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  ) {
+    return 'Pas assez de $filament : $slots en a $remaining g, la tâche en demande $required g';
+  }
 }

@@ -25,30 +25,13 @@ class _PlateClearBannerState extends ConsumerState<_PlateClearBanner> {
   bool _busy = false;
 
   Future<void> _clear() async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    // Read out with the messenger, and for the same reason: the answer can land
-    // after this banner is gone (the printer reconnects and the card swaps
-    // layout, or the dashboard is left), and `ref` throws once that happens.
-    final gate = ref.read(offlinePlateClearProvider.notifier);
     setState(() => _busy = true);
     try {
-      await ref
-          .read(printerCommandsRepositoryProvider)
-          .clearPlate(widget.printerId);
-      ref
-          .read(printerStatusesProvider.notifier)
-          .plateGateAcknowledged(widget.printerId);
-      messenger.snack(l10n.plateClearedSnack);
-    } on AppApiException catch (e) {
-      showApiFailure(
-        messenger,
-        e,
-        l10n,
+      await acknowledgePlateCleared(
+        context,
+        ref,
+        widget.printerId,
         action: 'printer.plate_clear',
-        message: recordPlateClearRefusal(gate, e.detail)
-            ? l10n.plateClearNeedsOnline
-            : null,
       );
     } finally {
       if (mounted) setState(() => _busy = false);

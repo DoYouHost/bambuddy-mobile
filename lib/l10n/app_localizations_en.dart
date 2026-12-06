@@ -11217,4 +11217,92 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueClearsPlateSome => 'Clears its plate on some printers';
+
+  @override
+  String get queueTodoTab => 'To do';
+
+  @override
+  String queueTodoTabLabel(int count) {
+    return 'To do: $count';
+  }
+
+  @override
+  String get queueTodoEmpty =>
+      'Nothing to do. The queue is not waiting on anyone.';
+
+  @override
+  String get queueTodoPlateClear => 'Confirm the plate is clear';
+
+  @override
+  String get queueTodoPlateChangerEmpty => 'Plate changer empty';
+
+  @override
+  String get queueTodoLoadFilament => 'Load filament';
+
+  @override
+  String queueTodoLoadFilamentOn(String printers) {
+    return 'Load filament on $printers';
+  }
+
+  @override
+  String get queueTodoReplaceSpool => 'Replace spool';
+
+  @override
+  String queueTodoReplaceSpoolOn(String printers) {
+    return 'Replace spool on $printers';
+  }
+
+  @override
+  String get queueTodoOr => 'or';
+
+  @override
+  String get queueTodoStartStaged => 'Start the staged job';
+
+  @override
+  String get queueTodoSensor => 'Blocked by a sensor';
+
+  @override
+  String get queueTodoPowerOnFailed => 'Printer did not power on';
+
+  @override
+  String get queueTodoUnknown => 'Needs attention';
+
+  @override
+  String queueTodoJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count jobs',
+      one: '1 job',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueTodoNoStock => 'none left in inventory';
+
+  @override
+  String queueTodoShortPlain(String filament) {
+    return 'Not enough $filament';
+  }
+
+  @override
+  String queueTodoShortIn(String filament, String slots) {
+    return 'Not enough $filament in $slots';
+  }
+
+  @override
+  String queueTodoShortHas(String filament, String slots, int remaining) {
+    return 'Not enough $filament: $slots has $remaining g';
+  }
+
+  @override
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  ) {
+    return 'Not enough $filament: $slots has $remaining g, the job needs $required g';
+  }
 }

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_util/app_util.dart';
 import '../../core/models/queue_item.dart';
+import '../../providers.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/dash_async.dart';
@@ -18,6 +20,7 @@ import 'queue_providers.dart';
 import 'queue_removal.dart';
 import 'queue_resume_banner.dart';
 import 'queue_selection.dart';
+import 'queue_todo_view.dart';
 import '../tour/tour_beacon.dart';
 
 /// Print queue screen (M5): drag-to-reorder, swipe-to-delete with confirmation,
@@ -35,7 +38,7 @@ class QueueScreen extends ConsumerStatefulWidget {
 }
 
 class _QueueScreenState extends ConsumerState<QueueScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// Auto-refresh frequency in foreground. Less frequent than Dashboard's roster
   /// (5s) — queue changes slower and fetch is heavier.
   static const _refreshInterval = Duration(seconds: 10);
@@ -43,11 +46,58 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   Timer? _timer;
   late final AppLifecycleListener _lifecycle;
 
-  /// The queue and its history, the web's first and History tabs.
-  late final TabController _tabs = TabController(length: 2, vsync: this)
-    ..addListener(_tabSettled);
+  /// The queue and its history, the web's first and History tabs, and the To do
+  /// tab (#3615) on a server that has it: three or two, so the controller is made
+  /// again when the server's answer changes ([_syncTabs]).
+  late TabController _tabs = _makeTabs(2, 0);
+  bool _todoTab = false;
   int _shownTab = 0;
   bool get _onHistory => _tabs.index == 1;
+  bool get _onQueue => _tabs.index == 0;
+
+  TabController _makeTabs(int length, int index) => TabController(
+    length: length,
+    vsync: this,
+    initialIndex: index.clamp(0, length - 1),
+  )..addListener(_tabSettled);
+
+  /// Gives the bar the tabs the server has. The old controller goes after the
+  /// frame: the bar that listened to it is rebuilt with the new one in this one.
+  void _syncTabs({required bool todo}) {
+    if (todo == _todoTab) return;
+    final old = _tabs;
+    _todoTab = todo;
+    _tabs = _makeTabs(todo ? 3 : 2, old.index);
+    _shownTab = _tabs.index;
+    old.removeListener(_tabSettled);
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
+  /// Whether the labels fit the bar as Material lays three tabs out, a third of
+  /// the width each less the label padding. When they do not (a large text size,
+  /// a long translation) the bar scrolls: tabs of their own width, which is
+  /// never narrower than what they say. Two tabs never need it.
+  bool _tabsFit(BuildContext context, AppLocalizations l10n, int todoCount) {
+    final theme = Theme.of(context);
+    final style =
+        theme.tabBarTheme.labelStyle ??
+        theme.textTheme.titleSmall ??
+        const TextStyle();
+    final room =
+        MediaQuery.sizeOf(context).width / 3 - kTabLabelPadding.horizontal;
+    double width(String s) => textWidth(context, s, style);
+    final todo =
+        width(l10n.queueTodoTab) +
+        (todoCount > 0
+            ? DashSpace.sm + width('$todoCount') + 2 * DashSpace.sm
+            : 0);
+    const slack = 10.0;
+    return [
+      width(l10n.navQueue),
+      width(l10n.queueHistory),
+      todo,
+    ].every((w) => w + slack <= room);
+  }
 
   /// A tab just brought into view shows what is there now rather than waiting
   /// for the next tick: only the tab on screen is polled, so the other one has
@@ -131,6 +181,12 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     final async = ref.watch(queueProvider);
+    // The server's own answer, settled by the route itself the first time it is
+    // asked; a server that has none keeps the two tabs it always had.
+    _syncTabs(todo: ref.watch(queueTodoSupportedProvider).orFalse);
+    final todoCount = _todoTab
+        ? ref.watch(queueTodoProvider).value?.count ?? 0
+        : 0;
 
     // Pending prints (excluding currently printing) — "start next" button
     // visibility depends on their presence.
@@ -142,7 +198,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final firstQueued = queued.isEmpty ? null : queued.first;
     final selection = ref.watch(queueSelectionProvider);
     // The selection belongs to the queue tab: the history has nothing to pick.
-    final selecting = selection.isNotEmpty && !_onHistory;
+    final selecting = selection.isNotEmpty && _onQueue;
 
     return DashBackground(
       child: Scaffold(
@@ -164,13 +220,38 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
               : null,
           bottom: TabBar(
             controller: _tabs,
+            isScrollable: _todoTab && !_tabsFit(context, l10n, todoCount),
+            tabAlignment: _todoTab && !_tabsFit(context, l10n, todoCount)
+                ? TabAlignment.start
+                : TabAlignment.fill,
             tabs: [
               Tab(
                 text: l10n.navQueue,
-              ).tagged('queue.tab_queue', selected: !_onHistory),
+              ).tagged('queue.tab_queue', selected: _onQueue),
               Tab(
                 text: l10n.queueHistory,
               ).tagged('queue.tab_history', selected: _onHistory),
+              if (_todoTab)
+                Tab(
+                  child: Semantics(
+                    label: l10n.queueTodoTabLabel(todoCount),
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l10n.queueTodoTab),
+                        if (todoCount > 0) ...[
+                          const SizedBox(width: DashSpace.sm),
+                          DashPill(
+                            label: '$todoCount',
+                            accent: t.warning,
+                            accentInk: t.warningInk,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ).tagged('queue.tab_todo', selected: _tabs.index == 2),
             ],
           ),
           actions: [
@@ -212,7 +293,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                 icon: const Icon(Icons.inventory_2_outlined),
                 onPressed: () => context.push('/orders'),
               ).tagged('queue.orders'),
-            if (queued.isNotEmpty && !_onHistory && !selecting)
+            if (queued.isNotEmpty && _onQueue && !selecting)
               Padding(
                 padding: const EdgeInsets.only(right: DashSpace.lg),
                 child: Center(
@@ -227,7 +308,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
         ),
         floatingActionButton:
             firstQueued == null ||
-                _onHistory ||
+                !_onQueue ||
                 selecting ||
                 !ref.watch(
                   mayStartQueueItemProvider((
@@ -274,6 +355,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                 ),
               ),
               const QueueHistoryView(),
+              if (_todoTab) const QueueTodoView(),
             ],
           ),
         ),

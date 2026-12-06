@@ -18541,6 +18541,131 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clears its plate on some printers'**
   String get queueClearsPlateSome;
+
+  /// No description provided for @queueTodoTab.
+  ///
+  /// In en, this message translates to:
+  /// **'To do'**
+  String get queueTodoTab;
+
+  /// No description provided for @queueTodoTabLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To do: {count}'**
+  String queueTodoTabLabel(int count);
+
+  /// No description provided for @queueTodoEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to do. The queue is not waiting on anyone.'**
+  String get queueTodoEmpty;
+
+  /// No description provided for @queueTodoPlateClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the plate is clear'**
+  String get queueTodoPlateClear;
+
+  /// No description provided for @queueTodoPlateChangerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate changer empty'**
+  String get queueTodoPlateChangerEmpty;
+
+  /// No description provided for @queueTodoLoadFilament.
+  ///
+  /// In en, this message translates to:
+  /// **'Load filament'**
+  String get queueTodoLoadFilament;
+
+  /// No description provided for @queueTodoLoadFilamentOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Load filament on {printers}'**
+  String queueTodoLoadFilamentOn(String printers);
+
+  /// No description provided for @queueTodoReplaceSpool.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace spool'**
+  String get queueTodoReplaceSpool;
+
+  /// No description provided for @queueTodoReplaceSpoolOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace spool on {printers}'**
+  String queueTodoReplaceSpoolOn(String printers);
+
+  /// No description provided for @queueTodoOr.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get queueTodoOr;
+
+  /// No description provided for @queueTodoStartStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the staged job'**
+  String get queueTodoStartStaged;
+
+  /// No description provided for @queueTodoSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked by a sensor'**
+  String get queueTodoSensor;
+
+  /// No description provided for @queueTodoPowerOnFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer did not power on'**
+  String get queueTodoPowerOnFailed;
+
+  /// No description provided for @queueTodoUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get queueTodoUnknown;
+
+  /// No description provided for @queueTodoJobs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 job} other{{count} jobs}}'**
+  String queueTodoJobs(int count);
+
+  /// No description provided for @queueTodoNoStock.
+  ///
+  /// In en, this message translates to:
+  /// **'none left in inventory'**
+  String get queueTodoNoStock;
+
+  /// No description provided for @queueTodoShortPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough {filament}'**
+  String queueTodoShortPlain(String filament);
+
+  /// No description provided for @queueTodoShortIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough {filament} in {slots}'**
+  String queueTodoShortIn(String filament, String slots);
+
+  /// No description provided for @queueTodoShortHas.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough {filament}: {slots} has {remaining} g'**
+  String queueTodoShortHas(String filament, String slots, int remaining);
+
+  /// No description provided for @queueTodoShortNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough {filament}: {slots} has {remaining} g, the job needs {required} g'**
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  );
 }
 
 class _AppLocalizationsDelegate
