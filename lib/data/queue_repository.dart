@@ -448,6 +448,8 @@ class QueueRepository {
         final body = res.data ?? const <String, dynamic>{};
         final rows = body['items'] is List ? body['items'] as List : const [];
         _observeCalibrationWire(rows);
+        // The history can be all there is to see: an empty active queue says nothing.
+        clearsPlateCapability.observeKey(rows.firstOrNull, 'clears_plate');
         return (
           items: parseJsonList(rows, QueueItem.fromJson),
           total: toInt(body['total']),

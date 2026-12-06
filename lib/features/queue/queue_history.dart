@@ -491,6 +491,10 @@ Color? _swatchOf(String? raw) {
   return colorFromHex(hex.substring(0, 6));
 }
 
+/// A re-queue is waiting for its source to be read. One at a time, whichever row it
+/// was: a tap on another row meanwhile would stack a second form.
+var _requeueLookup = false;
+
 /// `CompactHistoryRow`: status, thumbnail, name, when, re-queue and remove;
 /// below, the printer, the filament, how long it took and who queued it; and
 /// for a failed or skipped item, why.
@@ -614,7 +618,7 @@ class _HistoryRow extends ConsumerWidget {
                           : l10n.queueHistoryNoRequeue,
                       icon: Icon(Icons.refresh, color: t.accentGreenInk),
                       onPressed: canRequeue && hasSource
-                          ? () => _requeue(context)
+                          ? () => _requeue(context, ref)
                           : null,
                     ).tagged('queue_history.requeue'),
                     IconButton(
@@ -711,18 +715,55 @@ class _HistoryRow extends ConsumerWidget {
   }
 
   /// The web opens its print dialog on the same file, starting afresh.
-  Future<void> _requeue(BuildContext context) => openQueueCreate(
-    context,
-    draft: QueueItem.draft(
-      archiveId: item.archiveId,
-      libraryFileId: item.archiveId == null ? item.libraryFileId : null,
-      name: item.displayName,
-      thumbnail: item.archiveThumbnail ?? item.libraryFileThumbnail,
-      // What the job ran with, standing in for the file's own flag, which the
-      // form does not read; sent only once the user touches the switch.
-      clearsPlate: item.clearsPlate,
-    ),
-  );
+  Future<void> _requeue(BuildContext context, WidgetRef ref) async {
+    // The source is read before the form opens, and until it does nothing on
+    // screen has changed: another tap would stack a second form. Once the form is
+    // up its route takes the taps, so the mark is only for the wait.
+    if (_requeueLookup) return;
+    _requeueLookup = true;
+    final bool clears;
+    try {
+      clears = await _sourceClearsPlate(ref);
+    } finally {
+      _requeueLookup = false;
+    }
+    if (!context.mounted) return;
+    await openQueueCreate(
+      context,
+      draft: QueueItem.draft(
+        archiveId: item.archiveId,
+        libraryFileId: item.archiveId == null ? item.libraryFileId : null,
+        name: item.displayName,
+        thumbnail: item.archiveThumbnail ?? item.libraryFileThumbnail,
+        clearsPlate: clears,
+      ),
+    );
+  }
+
+  /// The flag the file or archive has **now**, not what this old job ran with:
+  /// the server applies the source's own when the form sends none, so the switch's
+  /// first look, and the permission lock that follows from it, must be that
+  /// value (the web reads the details afresh too). False where the server does
+  /// not serve the flag, and where the source cannot be read: the form then shows
+  /// it off, and the server still decides.
+  Future<bool> _sourceClearsPlate(WidgetRef ref) async {
+    if (!ref.read(queueClearsPlateProvider).orFalse) return false;
+    final archiveId = item.archiveId;
+    final fileId = item.libraryFileId;
+    try {
+      if (archiveId != null) {
+        return (await ref.read(archiveRepositoryProvider).byId(archiveId))
+            .clearsPlate;
+      }
+      if (fileId != null) {
+        return (await ref.read(libraryRepositoryProvider).fileDetail(fileId))
+            .clearsPlate;
+      }
+    } on AppApiException {
+      return false;
+    }
+    return false;
+  }
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);

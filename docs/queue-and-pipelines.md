@@ -281,9 +281,10 @@ the plate-clear confirmation after it. Gate and facts: `server-gates.md`
 - **The file's flag** is a switch in the file details screen and a question between the
   pick and the upload (a small dialog, shown only where the server serves the flag), as
   the web has it in its details window and its upload window.
-- **A requeue from the history** carries the old job's flag as the form's starting value,
-  where the web reads the file's own; untouched, nothing is sent and the server decides,
-  so only the switch's first look can differ.
+- **A requeue from the history reads the file's or archive's flag as it is now**, not
+  what the old job ran with: the server applies the source's own when the form sends
+  none, so the switch's first look, and the permission lock that follows from it, have to
+  be that value (an unreadable source shows it off; the server still decides).
 
 ## Duplicate (server 1.3.3)
 

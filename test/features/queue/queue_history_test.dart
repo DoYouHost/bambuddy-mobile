@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/core/models/queue_access.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/data/archive_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
 import 'package:bambuddy_mobile/features/queue/queue_edit_screen.dart';
 import 'package:bambuddy_mobile/features/queue/queue_history.dart';
@@ -12,6 +14,7 @@ import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -33,6 +36,7 @@ QueueItem _item(
   String? error,
   int? createdById,
   List<ColorSubstitution> substitutions = const [],
+  bool clearsPlate = false,
 }) => QueueItem(
   id: id,
   position: 1,
@@ -47,6 +51,7 @@ QueueItem _item(
   errorMessage: error,
   createdById: createdById,
   colorSubstitutions: substitutions,
+  clearsPlate: clearsPlate,
 );
 
 /// A history on an older server, which sends all of it unsorted; [paged] is
@@ -148,6 +153,7 @@ Future<void> _openHistory(
   CurrentUser? user,
   SharedPreferences? prefs,
   double textScale = 1,
+  List<Override> extra = const [],
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -158,6 +164,7 @@ Future<void> _openHistory(
         sharedPreferencesProvider.overrideWithValue(prefs ?? await _prefs()),
         currentUserOverride(user),
         noServerProfileOverride,
+        ...extra,
       ],
       child: plApp(const QueueScreen(), builder: textScaled(textScale)),
     ),
@@ -578,6 +585,100 @@ void main() {
     expect(form.item.id, 0, reason: 'a new job, not the old one edited');
   });
 
+  group('re-queue and the plate flag (#3576)', () {
+    final served = queueClearsPlateProvider.overrideWithValue(
+      const AsyncData(true),
+    );
+
+    /// The form's starting flag, for a history job that ran with [ran] while the
+    /// archive says [now].
+    Future<bool> startedWith(
+      WidgetTester tester, {
+      required bool ran,
+      required bool now,
+      List<Override> extra = const [],
+    }) async {
+      final archive = {
+        'id': 101,
+        'filename': 'cube.3mf',
+        'print_name': 'cube',
+        'status': 'completed',
+        'clears_plate': now,
+      };
+      final dio = testDio();
+      mockServer(
+        dio,
+      ).onGet('/api/v1/archives/101', (s) => s.reply(200, archive));
+      await _openHistory(
+        tester,
+        _History([_item(1, clearsPlate: ran)]),
+        extra: [
+          archiveRepositoryProvider.overrideWithValue(ArchiveRepository(dio)),
+          ...extra,
+        ],
+      );
+
+      await tester.tap(byLogId('queue_history.requeue'));
+      await tester.pumpAndSettle();
+
+      return tester
+          .widget<QueueEditScreen>(find.byType(QueueEditScreen))
+          .item
+          .clearsPlate;
+    }
+
+    testWidgets('starts from the archive\'s flag as it is now, not the old '
+        'job\'s', (tester) async {
+      expect(
+        await startedWith(tester, ran: true, now: false, extra: [served]),
+        isFalse,
+      );
+    });
+
+    testWidgets('and the other way round', (tester) async {
+      expect(
+        await startedWith(tester, ran: false, now: true, extra: [served]),
+        isTrue,
+      );
+    });
+
+    testWidgets('a tap on another row while a source is being read opens no '
+        'second form', (tester) async {
+      final held = Completer<Archive>();
+      await _openHistory(
+        tester,
+        _History([_item(1), _item(2)]),
+        extra: [
+          served,
+          archiveRepositoryProvider.overrideWithValue(_HeldArchives(held)),
+        ],
+      );
+
+      await tester.tap(byLogId('queue_history.requeue').first);
+      await tester.pump();
+      await tester.tap(byLogId('queue_history.requeue').last);
+      await tester.pump();
+      held.complete(
+        Archive.fromJson({
+          'id': 101,
+          'filename': 'c.3mf',
+          'status': 'completed',
+        }),
+      );
+      await tester.pumpAndSettle();
+
+      // Offstage too: a form stacked under another is not on screen.
+      expect(find.byType(QueueEditScreen, skipOffstage: false), findsOneWidget);
+    });
+
+    testWidgets('asks nothing of a server that does not serve the flag', (
+      tester,
+    ) async {
+      // No archive route is mocked: a request would fail the test.
+      expect(await startedWith(tester, ran: true, now: true), isFalse);
+    });
+  });
+
   testWidgets('fifty rows at first, and fifty more on request', (tester) async {
     await _openHistory(
       tester,
@@ -922,4 +1023,15 @@ void main() {
 
     expect(_NoQueue.refreshes, before + 1);
   });
+}
+
+/// An archive read that waits for the test, to hold a re-queue between its tap
+/// and its form.
+class _HeldArchives extends ArchiveRepository {
+  _HeldArchives(this._held) : super(Dio());
+
+  final Completer<Archive> _held;
+
+  @override
+  Future<Archive> byId(int archiveId, {int? runId}) => _held.future;
 }

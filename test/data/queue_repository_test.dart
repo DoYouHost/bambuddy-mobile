@@ -1152,6 +1152,45 @@ void main() {
       });
 
       test(
+        'the history alone answers whether the flag is kept (#3576)',
+        () async {
+          // The active queue can be empty, and then it answers nothing.
+          for (final (rows, kept) in [
+            (
+              [
+                {
+                  'id': 1,
+                  'position': 1,
+                  'status': 'completed',
+                  'clears_plate': false,
+                },
+              ],
+              true,
+            ),
+            (
+              [
+                {'id': 1, 'position': 1, 'status': 'completed'},
+              ],
+              false,
+            ),
+          ]) {
+            dio = testDio();
+            adapter = mockServer(dio);
+            repo = QueueRepository(dio);
+            adapter.onGet(
+              history,
+              (server) => server.reply(200, {'items': rows, 'total': 1}),
+              queryParameters: page,
+            );
+
+            await read();
+
+            expect(repo.clearsPlateCapability.observedAnswer, kept);
+          }
+        },
+      );
+
+      test(
         'an older server: the whole history, asked once per server',
         () async {
           olderServer();
