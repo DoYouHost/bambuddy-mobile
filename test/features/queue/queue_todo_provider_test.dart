@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/core/models/queue_todo.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
@@ -17,9 +19,18 @@ class _Repo extends QueueRepository {
   final answers = <Object>[];
   int asked = 0;
 
+  /// When set, an answer waits here for the test, in the order asked.
+  final held = <Completer<QueueTodo>>[];
+  bool hold = false;
+
   @override
   Future<QueueTodo> fetchTodo() async {
     asked++;
+    if (hold) {
+      final c = Completer<QueueTodo>();
+      held.add(c);
+      return c.future;
+    }
     final next = answers.removeAt(0);
     if (next is Exception) throw next;
     return next as QueueTodo;
@@ -134,5 +145,85 @@ void main() {
     await container.read(queueTodoProvider.future);
 
     expect(container.read(queueTodoProvider).value?.count, 0);
+  });
+
+  group('answers that overlap', () {
+    Future<void> settle() => Future<void>.delayed(Duration.zero);
+
+    test('the build the screen opened with does not land over a newer '
+        'refresh', () async {
+      repo.hold = true;
+      container.listen(queueTodoProvider, (_, _) {});
+      await settle();
+      final refreshing = container.read(queueTodoProvider.notifier).refresh();
+      await settle();
+
+      repo.held[1].complete(_todo(7));
+      await refreshing;
+      repo.held[0].complete(_todo(1));
+      await settle();
+      await settle();
+
+      expect(container.read(queueTodoProvider).value?.count, 7);
+    });
+
+    test(
+      'of two refreshes the newer one stands, whichever lands last',
+      () async {
+        repo.answers.add(_todo(1));
+        container.listen(queueTodoProvider, (_, _) {});
+        await container.read(queueTodoProvider.future);
+        repo.hold = true;
+        final older = container.read(queueTodoProvider.notifier).refresh();
+        await settle();
+        final newer = container.read(queueTodoProvider.notifier).refresh();
+        await settle();
+
+        repo.held[1].complete(_todo(9));
+        await newer;
+        repo.held[0].complete(_todo(2));
+        await older;
+
+        expect(container.read(queueTodoProvider).value?.count, 9);
+      },
+    );
+
+    test(
+      'a build that fails late does not replace what a refresh got',
+      () async {
+        repo.hold = true;
+        container.listen(queueTodoProvider, (_, _) {});
+        await settle();
+        final refreshing = container.read(queueTodoProvider.notifier).refresh();
+        await settle();
+
+        repo.held[1].complete(_todo(7));
+        await refreshing;
+        repo.held[0].completeError(Exception('network'));
+        await settle();
+        await settle();
+
+        expect(container.read(queueTodoProvider).value?.count, 7);
+        expect(container.read(queueTodoProvider).hasError, isFalse);
+      },
+    );
+
+    test('a retry after a first load that failed shows it is trying', () async {
+      repo.answers.add(Exception('network'));
+      container.listen(queueTodoProvider, (_, _) {});
+      await container
+          .read(queueTodoProvider.future)
+          .then((_) {}, onError: (_) {});
+      expect(container.read(queueTodoProvider).hasError, isTrue);
+      repo.hold = true;
+
+      final retrying = container.read(queueTodoProvider.notifier).refresh();
+      expect(container.read(queueTodoProvider).isLoading, isTrue);
+      await settle();
+      repo.held.single.complete(_todo(3));
+      await retrying;
+
+      expect(container.read(queueTodoProvider).value?.count, 3);
+    });
   });
 }

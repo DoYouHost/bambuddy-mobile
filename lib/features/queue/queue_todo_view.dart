@@ -19,7 +19,7 @@ import 'queue_providers.dart';
 import 'queue_todo_text.dart';
 
 /// The queue's To do tab (server #3615): what each waiting job needs a person for,
-/// by printer or by model — the web's `QueueTodoList`. Four of the six kinds
+/// by printer or by model — the web's `QueueTodoList`. Three of the six kinds
 /// carry a button that does it here (confirm a plate, refill a changer, start a
 /// staged job); the rest say what to do and where.
 ///
@@ -111,14 +111,45 @@ IconData _iconOf(QueueTodoKind kind) => switch (kind) {
   QueueTodoKind.unknown => Icons.info_outline,
 };
 
-class _EntryRow extends ConsumerWidget {
+class _EntryRow extends ConsumerStatefulWidget {
   const _EntryRow({required this.group, required this.entry});
 
   final TodoGroup group;
   final TodoEntry entry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_EntryRow> createState() => _EntryRowState();
+}
+
+class _EntryRowState extends ConsumerState<_EntryRow> {
+  TodoGroup get group => widget.group;
+  TodoEntry get entry => widget.entry;
+
+  /// The plate confirmation is on its way: a second tap would be answered with
+  /// the server's "not awaiting a plate", which is no news to the user.
+  bool _busy = false;
+
+  Future<void> _confirmPlate(int printerId) async {
+    // Read before the await: the entry is gone once the server says so.
+    final todo = ref.read(queueTodoProvider.notifier);
+    setState(() => _busy = true);
+    try {
+      await acknowledgePlateCleared(
+        context,
+        ref,
+        printerId,
+        action: 'queue.todo.plate_clear',
+      );
+      // The entry goes when the list says so, not when the button was pressed,
+      // so the button stays shut until it has been asked.
+      await todo.refresh();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     final detail = entry.kind == QueueTodoKind.sensorInterlock
@@ -156,7 +187,7 @@ class _EntryRow extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ..._actions(context, ref, l10n),
+              ..._actions(context, l10n),
             ],
           ),
         ),
@@ -164,11 +195,7 @@ class _EntryRow extends ConsumerWidget {
     );
   }
 
-  List<Widget> _actions(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n,
-  ) {
+  List<Widget> _actions(BuildContext context, AppLocalizations l10n) {
     final printerId = group.printerId;
     // Both take `printers:clear_plate`, as the card's buttons do; the server
     // refuses without it and the web shuts them the same way.
@@ -187,14 +214,7 @@ class _EntryRow extends ConsumerWidget {
           button(
             id: 'queue.todo.plate_clear',
             label: l10n.plateClearConfirm,
-            onPressed: may
-                ? () => acknowledgePlateCleared(
-                    context,
-                    ref,
-                    printerId,
-                    action: 'queue.todo.plate_clear',
-                  )
-                : null,
+            onPressed: may && !_busy ? () => _confirmPlate(printerId) : null,
           ),
         ];
       case QueueTodoKind.plateChangerEmpty
@@ -218,9 +238,7 @@ class _EntryRow extends ConsumerWidget {
           ),
         ];
       case QueueTodoKind.startStaged:
-        return [
-          for (final job in entry.jobs) _startRow(context, ref, l10n, job),
-        ];
+        return [for (final job in entry.jobs) _startRow(context, l10n, job)];
       default:
         return const [];
     }
@@ -229,12 +247,7 @@ class _EntryRow extends ConsumerWidget {
   /// One staged job's Start. The job has to be in the queue the app holds, since
   /// the start flow works from the whole item (its printer, its mapping); one the
   /// list has not caught up with yet waits for the next refresh.
-  Widget _startRow(
-    BuildContext context,
-    WidgetRef ref,
-    AppLocalizations l10n,
-    TodoJob job,
-  ) {
+  Widget _startRow(BuildContext context, AppLocalizations l10n, TodoJob job) {
     final t = DashTokens.of(context);
     final item = (ref.watch(queueProvider).value ?? const <QueueItem>[])
         .where((i) => i.id == job.id)

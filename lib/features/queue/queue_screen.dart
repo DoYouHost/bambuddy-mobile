@@ -61,16 +61,27 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     initialIndex: index.clamp(0, length - 1),
   )..addListener(_tabSettled);
 
-  /// Gives the bar the tabs the server has. The old controller goes after the
-  /// frame: the bar that listened to it is rebuilt with the new one in this one.
+  /// Controllers the bar has let go of and that wait for the frame to end: the
+  /// bar that listened to one is rebuilt with the new one in this very frame.
+  /// [dispose] takes what is left, so none outlives the screen.
+  final _retired = <TabController>{};
+
+  /// Gives the bar the tabs the server has.
   void _syncTabs({required bool todo}) {
     if (todo == _todoTab) return;
     final old = _tabs;
+    final shown = _shownTab;
     _todoTab = todo;
     _tabs = _makeTabs(todo ? 3 : 2, old.index);
     _shownTab = _tabs.index;
     old.removeListener(_tabSettled);
-    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    _retired.add(old);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_retired.remove(old)) old.dispose();
+      // The index was clamped (the To do tab went while it was shown): the tab it
+      // landed on is news, as when a tab is tapped.
+      if (mounted && _tabs.index != shown) unawaited(_refreshShown());
+    });
   }
 
   /// Whether the labels fit the bar as Material lays three tabs out, a third of
@@ -86,10 +97,18 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final room =
         MediaQuery.sizeOf(context).width / 3 - kTabLabelPadding.horizontal;
     double width(String s) => textWidth(context, s, style);
+    // The count is a dense pill: its own text, the padding and the 1 dp outline.
     final todo =
         width(l10n.queueTodoTab) +
         (todoCount > 0
-            ? DashSpace.sm + width('$todoCount') + 2 * DashSpace.sm
+            ? DashSpace.sm +
+                  textWidth(
+                    context,
+                    '$todoCount',
+                    DashTokens.of(context).micro,
+                  ) +
+                  2 * DashSpace.sm +
+                  2 * DashStroke.hairline
             : 0);
     const slack = 10.0;
     return [
@@ -173,6 +192,10 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     _stopTimer();
     _lifecycle.dispose();
     _tabs.dispose();
+    for (final retired in _retired) {
+      retired.dispose();
+    }
+    _retired.clear();
     super.dispose();
   }
 
@@ -246,6 +269,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                             label: '$todoCount',
                             accent: t.warning,
                             accentInk: t.warningInk,
+                            dense: true,
                           ),
                         ],
                       ],

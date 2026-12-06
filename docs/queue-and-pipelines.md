@@ -308,7 +308,7 @@ Gate and the 422 trap: `server-gates.md` (`queueTodo`). The screen, and why:
   shows it and is reloaded by `QueueNotifier.refresh()` (so by the 10 s poll, a pull, and
   every action that refreshes the queue), and by a plate changer moving. A failed reload
   keeps the list. It has no timer of its own.
-- **Four kinds have a button that does it here**, with the web's permissions: confirm the
+- **Three kinds have a button that does it here**, with the web's permissions: confirm the
   plate and refill a changer (the same functions as the printer card, shut without
   `printers:clear_plate`), start a staged job (the queue's own `startQueueItem`, which
   needs the job in the queue the app holds, and the server's `can_start`). Sensor, power

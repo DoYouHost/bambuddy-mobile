@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/core/models/queue_todo.dart';
@@ -23,9 +25,19 @@ class _FixedTodo extends QueueTodoNotifier {
   _FixedTodo(this._todo);
 
   QueueTodo _todo;
+  int refreshes = 0;
+
+  /// When set, a refresh waits here for the test.
+  Completer<void>? hold;
 
   @override
   Future<QueueTodo> build() async => _todo;
+
+  @override
+  Future<void> refresh() async {
+    refreshes++;
+    await hold?.future;
+  }
 
   void put(QueueTodo todo) {
     _todo = todo;
@@ -35,6 +47,11 @@ class _FixedTodo extends QueueTodoNotifier {
 
 /// The history, empty: the Queue screen builds it when its tab is opened.
 class _EmptyHistory extends QueueHistoryNotifier {
+  static int refreshes = 0;
+
+  @override
+  Future<void> refresh() async => refreshes++;
+
   @override
   Future<QueueHistoryState> build() async =>
       (items: const <QueueItem>[], total: 0, serverOrdered: true, limit: 50);
@@ -259,9 +276,10 @@ void main() {
     });
 
     testWidgets('going away while it is shown falls back to the last tab '
-        'there is', (tester) async {
+        'there is, and reads it afresh', (tester) async {
       await open(tester, screen());
       await openTab(tester);
+      _EmptyHistory.refreshes = 0;
       final container = ProviderScope.containerOf(
         tester.element(find.byType(QueueScreen)),
       );
@@ -271,6 +289,22 @@ void main() {
 
       expect(byLogId('queue.tab_todo'), findsNothing);
       expect(tester.widget<TabBar>(find.byType(TabBar)).controller!.index, 1);
+      expect(_EmptyHistory.refreshes, 1, reason: 'the history is news now');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('leaving the screen right after the tabs changed disposes '
+        'every controller', (tester) async {
+      await open(tester, screen());
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      );
+
+      container.read(_served.notifier).state = const AsyncData(false);
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+
       expect(tester.takeException(), isNull);
     });
   });
@@ -325,6 +359,15 @@ void main() {
           expect(text.left, greaterThanOrEqualTo(tab.left), reason: id);
           expect(text.right, lessThanOrEqualTo(tab.right), reason: id);
         }
+        // The count, too: it is the widest thing on the bar.
+        final tab = tester.getRect(byLogId('queue.tab_todo'));
+        final count = tester.getRect(
+          find.descendant(
+            of: byLogId('queue.tab_todo'),
+            matching: find.text('6'),
+          ),
+        );
+        expect(count.right, lessThanOrEqualTo(tab.right));
         expect(tester.takeException(), isNull);
       });
     }
@@ -559,6 +602,92 @@ void main() {
       );
       expect(button(tester, 'queue.todo.start').onPressed, isNotNull);
     });
+  });
+
+  // A primary `ListView` takes the pull whatever its length, so the view sets no
+  // physics of its own: the test is what says so (a review claimed otherwise).
+  testWidgets('a short list still takes the pull that reloads it', (
+    tester,
+  ) async {
+    final todo = _FixedTodo(
+      _todo([
+        _printer('A1 mini', [
+          {
+            'kind': 'plate_clear',
+            'jobs': [_job(1, 'A')],
+          },
+        ]),
+      ]),
+    );
+    await open(
+      tester,
+      screen(extra: [queueTodoProvider.overrideWith(() => todo)]),
+    );
+    await openTab(tester);
+
+    // Far enough for the indicator: it arms at a quarter of the viewport, and the
+    // test window is a tall one.
+    await tester.drag(
+      find.descendant(
+        of: find.byType(QueueTodoView),
+        matching: find.byType(ListView),
+      ),
+      const Offset(0, 1400),
+    );
+    await tester.pumpAndSettle();
+
+    expect(todo.refreshes, greaterThan(0));
+  });
+
+  testWidgets('the plate button waits for its answer, then reloads the list', (
+    tester,
+  ) async {
+    final todo = _FixedTodo(_demo);
+    final commands = RecordingCommands()..gate = Completer<void>();
+    await open(
+      tester,
+      screen(
+        extra: [
+          queueTodoProvider.overrideWith(() => todo),
+          printerCommandsRepositoryProvider.overrideWithValue(commands),
+        ],
+      ),
+    );
+    await openTab(tester);
+
+    await tester.tap(byLogId('queue.todo.plate_clear'));
+    await tester.pump();
+    final button = tester.widget<FilledButton>(
+      find.descendant(
+        of: byLogId('queue.todo.plate_clear'),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    expect(button.onPressed, isNull, reason: 'a second tap waits');
+    expect(todo.refreshes, 0);
+
+    todo.hold = Completer<void>();
+    commands.gate!.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(commands.calls, ['clearPlate:3']);
+    expect(todo.refreshes, 1, reason: 'the entry goes when the list says so');
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.descendant(
+              of: byLogId('queue.todo.plate_clear'),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+      reason: 'still shut while the list is being asked',
+    );
+
+    todo.hold!.complete();
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the list follows the queue: a new answer replaces it', (

@@ -509,15 +509,35 @@ final queueTodoProvider =
     );
 
 class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
+  /// Bumped by every load, so an answer overtaken by a newer one is dropped: the
+  /// build the screen opened with can still be out when a refresh comes and
+  /// goes, and the older answer must not land on top of the newer.
+  int _generation = 0;
+
   @override
-  Future<QueueTodo> build() {
+  Future<QueueTodo> build() async {
     // Watched here, read in [_load]: a profile that changes rebuilds the list,
     // a refresh only repeats the request. A plate changer's count moving is
     // news to it too.
     ref
       ..watch(serverProfileProvider)
       ..watch(platesChangedProvider);
-    return _load();
+    final generation = ++_generation;
+    try {
+      final loaded = await _load();
+      // A refresh that started after this build has answered already: its list is
+      // the newer one. When it has not, this answer stands until it does.
+      if (generation != _generation && state.hasValue) {
+        return state.requireValue;
+      }
+      return loaded;
+    } on Object {
+      // The same for a failure: it must not replace a list a newer refresh got.
+      if (generation != _generation && state.hasValue) {
+        return state.requireValue;
+      }
+      rethrow;
+    }
   }
 
   Future<QueueTodo> _load() async {
@@ -532,8 +552,12 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
   Future<void> refresh() async {
     if (!ref.mounted) return;
     final before = state.value;
+    final generation = ++_generation;
+    // With nothing to keep on screen (the first load failed) a retry shows its
+    // spinner, or the button would look dead for as long as the request takes.
+    if (before == null) state = const AsyncLoading<QueueTodo>();
     final next = await AsyncValue.guard(_load);
-    if (!ref.mounted) return;
+    if (!ref.mounted || generation != _generation) return;
     state = next.hasError && before != null ? AsyncData(before) : next;
   }
 }
