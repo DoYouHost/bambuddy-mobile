@@ -255,6 +255,36 @@ resumed". A server older than the route never writes the reason, so the banner a
 the route arrive together. The demo's item 108 (any P1S) waits behind the same failed
 print; the contract test replays the banner's recorded write on the seeded X1C.
 
+## Clears its plate (server 1.3.3, #3576)
+
+A job, a library file or an archive that clears its own plate (a plate-swap rig) skips
+the plate-clear confirmation after it. Gate and facts: `server-gates.md`
+(`clearsPlate`), `server-contract-traps.md`. What the screens do, and why:
+
+- **The queue row wears an icon, not a word.** The grey facts line is `monoLabel`,
+  two lines at most with an ellipsis, and the text column is 170 dp at 100%: a fact
+  added at the end is the first one cut, and a longer line is a longer card. The icon
+  (`layers_clear_outlined`, the plate-clear banner's) goes at the *start* of the line,
+  green; a pending job whose alternatives differ wears it dimmed, and the spoken line
+  says "on some printers". It costs 16 dp of the line's width.
+- **The print form has one row, the last of When to print**, a checkbox row like the
+  other flags, because that card is always open and Print Options is closed. It starts
+  from what the file, archive or job says and is **sent only once touched**: untouched,
+  the server takes each file's own flag, which a value copied from one file must never
+  override. An edit sends it only when it changed. A job with printer alternatives has
+  no row (the web hides it too): one switch cannot speak for files that differ, and a
+  cross-model job is queued from the file manager with no form at all.
+- **Locked without `printers:clear_plate`**, unless the value is already on: the server
+  refuses switching it **on** with a 403, and a job that already has it may be switched
+  off and back on (the web's `clearsPlateLocked`). In the bulk edit the whole row is shut,
+  since the server refuses the whole call.
+- **The file's flag** is a switch in the file details screen and a question between the
+  pick and the upload (a small dialog, shown only where the server serves the flag), as
+  the web has it in its details window and its upload window.
+- **A requeue from the history** carries the old job's flag as the form's starting value,
+  where the web reads the file's own; untouched, nothing is sent and the server decides,
+  so only the switch's first look can differ.
+
 ## Duplicate (server 1.3.3)
 
 A row's ⋮ menu and the selection bar (`mayDuplicateQueueProvider`: the gate row

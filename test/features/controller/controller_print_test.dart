@@ -1402,6 +1402,80 @@ void main() {
     });
   });
 
+  group('clears its plate (#3576)', () {
+    final served = queueClearsPlateProvider.overrideWithValue(
+      const AsyncData(true),
+    );
+
+    QueueItem draftOf({required bool clears}) => QueueItem.draft(
+      libraryFileId: 5,
+      name: 'rack.gcode.3mf',
+      clearsPlate: clears,
+    );
+
+    Finder row() => byLogId('controller.print.more.clears_plate');
+
+    testWidgets('needs a server that serves it', (tester) async {
+      await pump(tester);
+      await openMore(tester);
+      await reveal(tester, 'power_off');
+
+      expect(row(), findsNothing);
+    });
+
+    testWidgets('a file that clears starts it on, and an untouched row sends '
+        'nothing so the server keeps the file\'s own', (tester) async {
+      await pump(tester, draft: draftOf(clears: true), extra: [served]);
+
+      await openMore(tester);
+      await reveal(tester, 'clears_plate');
+      expect(
+        find.descendant(of: row(), matching: find.text(pl.commonOn)),
+        findsOneWidget,
+      );
+      await closeMore(tester);
+      await send(tester);
+
+      expect(capturedBody?.containsKey('clears_plate'), isFalse);
+    });
+
+    testWidgets('a touched row is sent, in either direction', (tester) async {
+      await pump(tester, draft: draftOf(clears: true), extra: [served]);
+      await openMore(tester);
+      await tapMore(tester, 'clears_plate');
+      await closeMore(tester);
+      await send(tester);
+
+      expect(capturedBody?['clears_plate'], isFalse);
+    });
+
+    testWidgets('without the permission a file that does not clear stays off', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        draft: draftOf(clears: false),
+        extra: [
+          served,
+          currentUserOverride(
+            const CurrentUser(
+              id: 7,
+              username: 'op',
+              isAdmin: false,
+              permissions: {Permissions.queueCreate},
+            ),
+          ),
+        ],
+      );
+      await openMore(tester);
+      await tapMore(tester, 'clears_plate');
+      await closeMore(tester);
+      await send(tester);
+
+      expect(capturedBody?.containsKey('clears_plate'), isFalse);
+    });
+  });
+
   group('print options', () {
     String valueOf(WidgetTester tester, String id) => tester
         .widgetList<Text>(

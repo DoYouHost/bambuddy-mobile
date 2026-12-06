@@ -18529,6 +18529,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plate changer: {remaining} of {capacity} left. Tap to refill.'**
   String plateChangerLabel(int remaining, int capacity);
+
+  /// No description provided for @queueOptClearsPlate.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears its plate'**
+  String get queueOptClearsPlate;
+
+  /// No description provided for @queueClearsPlateSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears its plate on some printers'**
+  String get queueClearsPlateSome;
 }
 
 class _AppLocalizationsDelegate

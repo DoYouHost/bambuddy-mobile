@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/api/endpoints.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/library_file_detail.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -73,6 +74,8 @@ class _FileDetailsScreenState extends ConsumerState<FileDetailsScreen> {
                 onTap: () => openWebLink(context, d.sourceUrl!),
               ).tagged('file_details.source'),
             _notesTile(l10n, d),
+            if (ref.watch(libraryClearsPlateProvider).orFalse)
+              _clearsPlateTile(l10n, d),
           ],
         ),
       ),
@@ -185,6 +188,28 @@ class _FileDetailsScreenState extends ConsumerState<FileDetailsScreen> {
         ),
       ),
     ).tagged('file_details.notes');
+  }
+
+  /// The file clears its own plate (#3576): a job made from it starts with this
+  /// on. Switching it on takes `printers:clear_plate`, so without it a file that
+  /// does not have it yet cannot be switched on.
+  Widget _clearsPlateTile(AppLocalizations l10n, LibraryFileDetail d) {
+    final locked =
+        !ref.watch(permissionProvider(Permissions.printersClearPlate)) &&
+        !d.clearsPlate;
+    return SwitchListTile(
+      secondary: const Icon(Icons.layers_clear_outlined),
+      title: Text(l10n.queueOptClearsPlate),
+      value: d.clearsPlate,
+      onChanged: locked
+          ? null
+          : (v) => _write(
+              () => ref
+                  .read(libraryRepositoryProvider)
+                  .setFileClearsPlate(widget.fileId, clearsPlate: v),
+              action: 'file_details.clears_plate',
+            ),
+    ).tagged('file_details.clears_plate');
   }
 
   Future<void> _editLink(LibraryFileDetail d) async {
@@ -315,7 +340,7 @@ class _FileDetailsScreenState extends ConsumerState<FileDetailsScreen> {
   /// the write was out still leaves the badges right.
   Future<void> _write(
     Future<void> Function() body, {
-    required String done,
+    String? done,
     required String action,
   }) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -333,7 +358,7 @@ class _FileDetailsScreenState extends ConsumerState<FileDetailsScreen> {
       );
       return;
     }
-    messenger.snack(done);
+    if (done != null) messenger.snack(done);
     await _reread(providers, widget.fileId);
   }
 }

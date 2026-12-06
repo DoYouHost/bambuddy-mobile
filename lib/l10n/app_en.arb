@@ -8332,5 +8332,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "queueOptClearsPlate": "Clears its plate",
+  "queueClearsPlateSome": "Clears its plate on some printers"
 }

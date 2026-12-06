@@ -12,6 +12,7 @@ import '../../core/format/filament_colour.dart';
 import '../../core/models/available_filament.dart';
 import '../../core/models/calibration_option.dart';
 import '../../core/models/cost_center.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/plate_list.dart';
@@ -126,6 +127,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// Null until the user touches the switch: a new job then follows the
   /// server's default, which may arrive after the form has opened.
   bool? _confirmOutcomeChoice;
+
+  /// Null until the user touches the row (#3576): the job then keeps what its
+  /// file or archive says, which the server applies itself when none is sent.
+  bool? _clearsPlateChoice;
 
   // Preheat & heat soak
   late String _preheatOverride; // inherit | on | off
@@ -1462,9 +1467,48 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             ),
             announce: true,
           ),
+          if (_offersClearsPlate(watch: true)) _clearsPlateRow(l10n),
         ],
       ),
     );
+  }
+
+  /// The job clears its own plate (#3576). Hidden where the server would drop
+  /// the flag, and for a job with printer alternatives, which one switch cannot
+  /// speak for: its files carry their own (the web hides it there too).
+  bool _offersClearsPlate({required bool watch}) {
+    final served = watch
+        ? ref.watch(queueClearsPlateProvider)
+        : ref.read(queueClearsPlateProvider);
+    return served.orFalse && !widget.item.isCrossModel;
+  }
+
+  /// The row's value: the user's choice, else what the item, the file or the
+  /// archive says.
+  bool get _clearsPlate => _clearsPlateChoice ?? widget.item.clearsPlate;
+
+  Widget _clearsPlateRow(AppLocalizations l10n) {
+    // Switching it on takes `printers:clear_plate`; a job that already has it
+    // can be switched off and back on (the web's `clearsPlateLocked`).
+    final locked =
+        !ref.watch(permissionProvider(Permissions.printersClearPlate)) &&
+        !widget.item.clearsPlate &&
+        !_clearsPlate;
+    return _CheckRow(
+      id: 'queue_edit.clears_plate',
+      icon: Icons.layers_clear_outlined,
+      label: l10n.queueOptClearsPlate,
+      value: _clearsPlate,
+      onChanged: locked ? null : (v) => setState(() => _clearsPlateChoice = v),
+    );
+  }
+
+  /// The flag for a PATCH, sent only when it changed, so a save about something
+  /// else cannot rewrite what another client set meanwhile.
+  bool? get _clearsPlateUpdate {
+    final choice = _clearsPlateChoice;
+    if (!_offersClearsPlate(watch: false)) return null;
+    return choice == widget.item.clearsPlate ? null : choice;
   }
 
   Widget _scheduleTimeRow(AppLocalizations l10n, DashTokens t) {
@@ -1765,6 +1809,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         : null,
     gcodeInjection: _gcodeInjectionPayload,
     confirmOutcome: _confirmOutcomeUpdate,
+    clearsPlate: _clearsPlateUpdate,
     preheatOverride: _preheatOverride,
     preheatChamberTargetOverride: _chamberTargetValue,
     nozzleRackChoice: _rackChoiceUpdate,
@@ -1815,6 +1860,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         timelapse: _timelapse,
         nozzleOffsetCali: _showNozzleOffset ? _nozzleOffsetCali : null,
         gcodeInjection: _gcodeInjectionPayload,
+        // Only a choice made: untouched, the server takes the file's own flag.
+        clearsPlate: _offersClearsPlate(watch: false)
+            ? _clearsPlateChoice
+            : null,
         preheatOverride: _preheatOverride,
         preheatChamberTargetOverride: _chamberTargetValue,
         nozzleRackChoice: _modelMode ? null : _nozzleRackChoice,

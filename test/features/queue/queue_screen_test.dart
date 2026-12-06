@@ -640,6 +640,84 @@ void main() {
     expect(byLogId('queue.action.mapping'), findsNothing);
   });
 
+  group('the plate-clear icon on a row (#3576)', () {
+    QueueItem job({
+      bool clears = false,
+      List<bool> alternatives = const [],
+      String status = 'pending',
+    }) => QueueItem.fromJson({
+      ...readFixture('queue_item.json') as Map<String, dynamic>,
+      'status': status,
+      'clears_plate': clears,
+      if (alternatives.isNotEmpty)
+        'variants': [
+          for (final (i, f) in alternatives.indexed)
+            {
+              'library_file_id': i + 1,
+              'filename': 'f$i.3mf',
+              'target_model': i == 0 ? 'P1S' : 'X1C',
+              'position': i,
+              'clears_plate': f,
+            },
+        ],
+    });
+
+    final icon = find.byIcon(Icons.layers_clear_outlined);
+
+    /// The queue with [item] on it, from a bare tree: a scope that is still
+    /// there keeps the queue it was built with.
+    Future<void> show(WidgetTester tester, QueueItem item) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_screen([item]));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a job that clears its plate wears it, one that does not '
+        'does not', (tester) async {
+      await show(tester, job(clears: true));
+      expect(icon, findsOneWidget);
+
+      await show(tester, job());
+      expect(icon, findsNothing);
+    });
+
+    testWidgets('alternatives that differ wear it dimmed, all or none do not '
+        'differ', (tester) async {
+      await show(tester, job(alternatives: [true, false]));
+      final some = tester.widget<Icon>(icon).color;
+
+      await show(tester, job(clears: true, alternatives: [true, true]));
+      final all = tester.widget<Icon>(icon).color;
+
+      expect(icon, findsOneWidget);
+      expect(some, isNot(all), reason: 'some is not the colour of all');
+
+      await show(tester, job(alternatives: [false, false]));
+      expect(icon, findsNothing);
+    });
+
+    testWidgets('the screen reader hears it, and hears "some printers" for '
+        'alternatives that differ', (tester) async {
+      final handle = tester.ensureSemantics();
+      await show(tester, job(clears: true));
+      expect(
+        find.bySemanticsLabel(RegExp(pl.queueOptClearsPlate)),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(pl.queueClearsPlateSome)),
+        findsNothing,
+      );
+
+      await show(tester, job(alternatives: [true, false]));
+      expect(
+        find.bySemanticsLabel(RegExp(pl.queueClearsPlateSome)),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+  });
+
   testWidgets('a job with no owner is claimed by a bare start (#1670)', (
     tester,
   ) async {

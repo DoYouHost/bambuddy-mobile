@@ -3117,5 +3117,7 @@
   "plateRefilledSnack": "换板器已补充",
   "plateChangerLast": "最后一块板 · {remaining}/{capacity}",
   "plateChangerEmpty": "换板器已空 · {remaining}/{capacity}",
-  "plateChangerLabel": "换板器：剩余 {remaining}/{capacity}。点按以补充。"
+  "plateChangerLabel": "换板器：剩余 {remaining}/{capacity}。点按以补充。",
+  "queueOptClearsPlate": "自行清空打印板",
+  "queueClearsPlateSome": "部分打印机自行清空打印板"
 }

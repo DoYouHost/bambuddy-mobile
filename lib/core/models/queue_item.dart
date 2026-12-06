@@ -119,6 +119,7 @@ class QueueItem {
     int? createdById,
     bool manualStart = false,
     bool confirmOutcome = false,
+    bool clearsPlate = false,
   }) {
     final isArchive = archiveId != null;
     return QueueItem(
@@ -142,6 +143,7 @@ class QueueItem {
       createdById: createdById,
       manualStart: manualStart,
       confirmOutcome: confirmOutcome,
+      clearsPlate: clearsPlate,
     );
   }
 

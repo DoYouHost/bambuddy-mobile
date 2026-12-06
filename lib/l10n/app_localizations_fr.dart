@@ -11437,4 +11437,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String plateChangerLabel(int remaining, int capacity) {
     return 'Changeur de plateaux : $remaining sur $capacity restants. Touchez pour remplir.';
   }
+
+  @override
+  String get queueOptClearsPlate => 'Dégage son plateau';
+
+  @override
+  String get queueClearsPlateSome =>
+      'Dégage son plateau sur certaines imprimantes';
 }

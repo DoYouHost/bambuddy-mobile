@@ -11351,4 +11351,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String plateChangerLabel(int remaining, int capacity) {
     return 'Cambiador de placas: quedan $remaining de $capacity. Toca para rellenar.';
   }
+
+  @override
+  String get queueOptClearsPlate => 'Despeja su placa';
+
+  @override
+  String get queueClearsPlateSome => 'Despeja su placa en algunas impresoras';
 }

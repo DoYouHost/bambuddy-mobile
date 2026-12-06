@@ -175,6 +175,12 @@ abstract final class Permissions {
   /// courtesy to the user, not the server's rule.
   static const printersControl = 'printers:control';
 
+  /// Switching `clears_plate` on for a job, a file or an upload (#3576), the one
+  /// permission that also confirms a cleared plate. Switching it off, and an
+  /// edit that sends the value a row already has, ask for nothing. An API key's
+  /// `can_control_printer` scope covers it.
+  static const printersClearPlate = 'printers:clear_plate';
+
   /// Writing the server's shared configuration (`PUT /settings/`). Reading it
   /// needs `settings:read`, which every session already has — it rides on an
   /// API key's `can_read_status` scope — so only the write is ever gated.

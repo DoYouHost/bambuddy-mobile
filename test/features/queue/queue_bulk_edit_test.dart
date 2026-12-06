@@ -23,6 +23,7 @@ void main() {
     bool triState = true,
     Set<String> snippets = const {},
     bool outcome = true,
+    bool clearsPlate = true,
     List<Printer> printers = const [
       Printer(id: 1, name: 'X1C', model: 'X1C', nozzleCount: 1),
       Printer(id: 2, name: 'P1S', model: 'P1S', nozzleCount: 1),
@@ -37,6 +38,7 @@ void main() {
       triStateCalibrationProvider.overrideWithValue(AsyncData(triState)),
       gcodeSnippetModelsProvider.overrideWithValue(AsyncData(snippets)),
       queueOutcomeProvider.overrideWithValue(AsyncData(outcome)),
+      queueClearsPlateProvider.overrideWithValue(AsyncData(clearsPlate)),
       currentUserOverride(user),
     ],
     child: plApp(const QueueBulkEditScreen(itemIds: [4, 9])),
@@ -256,6 +258,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(queue.calls.single.$2, {'auto_off_after': true});
+    });
+  });
+
+  group('clears its plate (#3576)', () {
+    CurrentUser user(Set<String> permissions) => CurrentUser(
+      id: 7,
+      username: 'u',
+      isAdmin: false,
+      permissions: permissions,
+    );
+
+    testWidgets('is offered only where the server keeps the flag', (
+      tester,
+    ) async {
+      await open(tester, screen(clearsPlate: false));
+      expect(byLogId('queue_bulk.clears_plate'), findsNothing);
+
+      await open(tester, screen());
+      expect(byLogId('queue_bulk.clears_plate'), findsWidgets);
+    });
+
+    testWidgets('is the one key sent when it is the one touched', (
+      tester,
+    ) async {
+      final queue = _BulkQueue();
+      await open(tester, screen(queue: queue));
+
+      await tester.tap(choice('queue_bulk.clears_plate', pl.commonOn));
+      await tester.pump();
+      await tester.tap(apply());
+      await tester.pumpAndSettle();
+
+      expect(queue.calls.single.$2, {'clears_plate': true});
+    });
+
+    testWidgets('is shut without printers:clear_plate: the server would refuse '
+        'the whole call', (tester) async {
+      await open(tester, screen(user: user({Permissions.queueUpdateOwn})));
+
+      await tester.tap(
+        choice('queue_bulk.clears_plate', pl.commonOn),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+
+      expect(applyEnabled(tester), isFalse);
     });
   });
 

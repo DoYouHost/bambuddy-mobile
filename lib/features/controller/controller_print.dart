@@ -748,6 +748,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     copies: _copies,
     costKey: _costKey,
     confirmOutcomeSticky: _confirmOutcomeSticky,
+    sourceClearsPlate: _source.clearsPlate,
     onOptions: (next) => setState(() => _options = next),
     onExtras: (next) => setState(() => _extras = next),
   );
@@ -955,6 +956,10 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
                     ? _options.nozzleOffsetCali
                     : null,
                 gcodeInjection: _injectionPayload,
+                // Only a choice made: untouched, the server takes the file's own.
+                clearsPlate: ref.read(queueClearsPlateProvider).orFalse
+                    ? _extras.clearsPlate
+                    : null,
                 preheatOverride: _extras.preheatOverride,
                 preheatChamberTargetOverride: _chamberPayload,
                 costCenterId: _costCenterPayload,

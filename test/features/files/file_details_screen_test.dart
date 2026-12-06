@@ -1,10 +1,13 @@
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/library_file_detail.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/features/files/file_details_screen.dart';
 import 'package:bambuddy_mobile/features/files/file_manager_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
@@ -22,8 +25,9 @@ class _QuietListing extends FileManagerNotifier {
 void main() {
   Future<DioAdapter> pumpDetails(
     WidgetTester tester,
-    LibraryFileDetail detail,
-  ) async {
+    LibraryFileDetail detail, {
+    List<Override> extra = const [],
+  }) async {
     final dio = testDio();
     final adapter = mockServer(dio);
     await pumpPhone(
@@ -35,6 +39,7 @@ void main() {
         libraryRepositoryProvider.overrideWithValue(LibraryRepository(dio)),
         libraryFileDetailProvider(5).overrideWith((ref) async => detail),
         fileManagerProvider.overrideWith(_QuietListing.new),
+        ...extra,
       ],
     );
     await tester.pumpAndSettle();
@@ -90,6 +95,93 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(pl.fmLinkSaved), findsOneWidget);
+  });
+
+  group('clears its plate (#3576)', () {
+    final served = libraryClearsPlateProvider.overrideWithValue(
+      const AsyncData(true),
+    );
+    final operator = currentUserOverride(
+      const CurrentUser(id: 7, username: 'op', isAdmin: false),
+    );
+
+    Finder tile() => byLogId('file_details.clears_plate');
+
+    SwitchListTile switchOf(WidgetTester tester) => tester.widget(
+      find.descendant(of: tile(), matching: find.byType(SwitchListTile)),
+    );
+
+    testWidgets('is offered only where the server keeps the flag', (
+      tester,
+    ) async {
+      await pumpDetails(tester, const LibraryFileDetail());
+
+      expect(tile(), findsNothing);
+    });
+
+    testWidgets('shows the file\'s flag and writes the change, and only it', (
+      tester,
+    ) async {
+      final adapter = await pumpDetails(
+        tester,
+        const LibraryFileDetail(),
+        extra: [served],
+      );
+      expect(switchOf(tester).value, isFalse);
+      adapter.onPut(
+        '/api/v1/library/files/5',
+        (s) => s.reply(200, {}),
+        data: {'clears_plate': true},
+      );
+
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+
+      // A body the mock did not expect would have come back as a refusal.
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a refusal is said, not swallowed', (tester) async {
+      final adapter = await pumpDetails(
+        tester,
+        const LibraryFileDetail(),
+        extra: [served],
+      );
+      adapter.onPut(
+        '/api/v1/library/files/5',
+        (s) => s.reply(403, {
+          'detail': 'Setting clears_plate requires printers:clear_plate',
+        }),
+        data: {'clears_plate': true},
+      );
+
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
+
+    testWidgets('without printers:clear_plate a file that does not clear '
+        'cannot be switched on', (tester) async {
+      await pumpDetails(
+        tester,
+        const LibraryFileDetail(),
+        extra: [served, operator],
+      );
+
+      expect(switchOf(tester).onChanged, isNull);
+    });
+
+    testWidgets('and one that does can be switched off', (tester) async {
+      await pumpDetails(
+        tester,
+        const LibraryFileDetail(clearsPlate: true),
+        extra: [served, operator],
+      );
+
+      expect(switchOf(tester).value, isTrue);
+      expect(switchOf(tester).onChanged, isNotNull);
+    });
   });
 
   group('fileWriteMessage', () {

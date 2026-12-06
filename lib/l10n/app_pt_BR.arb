@@ -3068,5 +3068,7 @@
   "plateRefilledSnack": "Trocador de placas reabastecido",
   "plateChangerLast": "Última placa · {remaining}/{capacity}",
   "plateChangerEmpty": "Trocador vazio · {remaining}/{capacity}",
-  "plateChangerLabel": "Trocador de placas: restam {remaining} de {capacity}. Toque para reabastecer."
+  "plateChangerLabel": "Trocador de placas: restam {remaining} de {capacity}. Toque para reabastecer.",
+  "queueOptClearsPlate": "Limpa a própria placa",
+  "queueClearsPlateSome": "Limpa a própria placa em algumas impressoras"
 }

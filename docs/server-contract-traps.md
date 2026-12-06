@@ -411,6 +411,22 @@ suite's proof that it carries none.
   printer row, which no socket frame carries, so the frame bumps
   `platesChangedProvider` and the dashboard re-reads its roster.
 
+## `clears_plate` (server #3576, 1.3.3)
+
+- **What a job takes when none is sent**: the library file's flag, else every alternative's
+  (`all`), else the archive's, else false. The print dialog therefore sends it only once
+  decided. A value sent on a cross-model create is every alternative's.
+- **A pending job with alternatives reports "all alternatives clear"** in its own column;
+  only the `variants[].clears_plate` tell some from all. A running or finished job keeps
+  the winner's value. An edit sends it to the column and to every alternative unless they
+  already match.
+- **Switching on is the only thing that needs `printers:clear_plate`**: a 403 whose
+  sentence names it, on the queue create, update and bulk update, the library upload and
+  the file update. Off, and a value the row already has, ask for nothing. In the bulk
+  update the whole call is refused, so the row is shut without it.
+- **The key's presence is the gate** (`clears_plate` on the queue and library listings);
+  an older server drops the field from every write.
+
 ## Deliberate deviations from the web
 
 The web is the default ([AGENTS.md](../AGENTS.md)); these are the places the app follows

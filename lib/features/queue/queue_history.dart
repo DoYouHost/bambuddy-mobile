@@ -718,6 +718,9 @@ class _HistoryRow extends ConsumerWidget {
       libraryFileId: item.archiveId == null ? item.libraryFileId : null,
       name: item.displayName,
       thumbnail: item.archiveThumbnail ?? item.libraryFileThumbnail,
+      // What the job ran with, standing in for the file's own flag, which the
+      // form does not read; sent only once the user touches the switch.
+      clearsPlate: item.clearsPlate,
     ),
   );
 

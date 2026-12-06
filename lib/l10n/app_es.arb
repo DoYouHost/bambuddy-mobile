@@ -5135,5 +5135,7 @@
   "plateRefilledSnack": "Cambiador de placas rellenado",
   "plateChangerLast": "Última placa · {remaining}/{capacity}",
   "plateChangerEmpty": "Cambiador vacío · {remaining}/{capacity}",
-  "plateChangerLabel": "Cambiador de placas: quedan {remaining} de {capacity}. Toca para rellenar."
+  "plateChangerLabel": "Cambiador de placas: quedan {remaining} de {capacity}. Toca para rellenar.",
+  "queueOptClearsPlate": "Despeja su placa",
+  "queueClearsPlateSome": "Despeja su placa en algunas impresoras"
 }

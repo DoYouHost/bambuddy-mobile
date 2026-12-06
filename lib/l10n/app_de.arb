@@ -5135,5 +5135,7 @@
   "plateRefilledSnack": "Plattenwechsler aufgefüllt",
   "plateChangerLast": "Letzte Platte · {remaining}/{capacity}",
   "plateChangerEmpty": "Wechsler leer · {remaining}/{capacity}",
-  "plateChangerLabel": "Plattenwechsler: noch {remaining} von {capacity}. Tippen zum Auffüllen."
+  "plateChangerLabel": "Plattenwechsler: noch {remaining} von {capacity}. Tippen zum Auffüllen.",
+  "queueOptClearsPlate": "Räumt die Platte selbst",
+  "queueClearsPlateSome": "Räumt die Platte selbst auf einigen Druckern"
 }

@@ -11311,6 +11311,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String plateChangerLabel(int remaining, int capacity) {
     return 'Trocador de placas: restam $remaining de $capacity. Toque para reabastecer.';
   }
+
+  @override
+  String get queueOptClearsPlate => 'Liberta a própria placa';
+
+  @override
+  String get queueClearsPlateSome =>
+      'Liberta a própria placa em algumas impressoras';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22631,4 +22638,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String plateChangerLabel(int remaining, int capacity) {
     return 'Trocador de placas: restam $remaining de $capacity. Toque para reabastecer.';
   }
+
+  @override
+  String get queueOptClearsPlate => 'Limpa a própria placa';
+
+  @override
+  String get queueClearsPlateSome =>
+      'Limpa a própria placa em algumas impressoras';
 }

@@ -5135,5 +5135,7 @@
   "plateRefilledSnack": "Changeur de plateaux rempli",
   "plateChangerLast": "Dernier plateau · {remaining}/{capacity}",
   "plateChangerEmpty": "Changeur vide · {remaining}/{capacity}",
-  "plateChangerLabel": "Changeur de plateaux : {remaining} sur {capacity} restants. Touchez pour remplir."
+  "plateChangerLabel": "Changeur de plateaux : {remaining} sur {capacity} restants. Touchez pour remplir.",
+  "queueOptClearsPlate": "Dégage son plateau",
+  "queueClearsPlateSome": "Dégage son plateau sur certaines imprimantes"
 }

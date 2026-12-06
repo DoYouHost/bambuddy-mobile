@@ -10719,4 +10719,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String plateChangerLabel(int remaining, int capacity) {
     return '换板器：剩余 $remaining/$capacity。点按以补充。';
   }
+
+  @override
+  String get queueOptClearsPlate => '自行清空打印板';
+
+  @override
+  String get queueClearsPlateSome => '部分打印机自行清空打印板';
 }

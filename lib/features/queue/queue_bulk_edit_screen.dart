@@ -68,6 +68,7 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
   bool? _timelapse;
   bool? _useAms;
   bool? _confirmOutcome;
+  bool? _clearsPlate;
   CalibrationOption? _nozzleOffsetCali;
 
   bool _saving = false;
@@ -85,6 +86,7 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
     timelapse: _timelapse,
     useAms: _useAms,
     confirmOutcome: _confirmOutcome,
+    clearsPlate: _clearsPlate,
     nozzleOffsetCali: _nozzleOffsetCali,
   );
 
@@ -225,6 +227,19 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
               title: l10n.queueEditGcodeInjection,
               value: _gcodeInjection,
               onChanged: (v) => setState(() => _gcodeInjection = v),
+            ),
+          // Last, as in the form. Switching it on takes `printers:clear_plate`,
+          // and the server refuses the whole call without it. An older server
+          // drops the field, so the row is offered where it is known to be read.
+          if (ref.watch(queueClearsPlateProvider).orFalse)
+            _SwitchChoice(
+              id: 'queue_bulk.clears_plate',
+              title: l10n.queueOptClearsPlate,
+              value: _clearsPlate,
+              enabled: ref.watch(
+                permissionProvider(Permissions.printersClearPlate),
+              ),
+              onChanged: (v) => setState(() => _clearsPlate = v),
             ),
         ],
       ),

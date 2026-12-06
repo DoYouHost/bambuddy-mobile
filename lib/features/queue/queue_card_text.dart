@@ -100,6 +100,10 @@ QueueFacts queueFacts(
 }) {
   final (statusLabel, accent) = queueStatusLabel(l10n, t, item);
   final routine = item.statusKind == QueueItemStatusKind.pending;
+  // The plate-clear icon at the start of the line (#3576): a pending job whose
+  // alternatives differ wears it dimmed, since only some printers clear.
+  final some = routine && item.clearsPlatePartially;
+  final clears = item.clearsPlate || some;
   final rest = <String>[
     if (item.manualStart)
       queueStagedLabel(l10n, awaitingReview: awaitingReview),
@@ -119,10 +123,22 @@ QueueFacts queueFacts(
   ];
   const separator = ' · ';
   return (
-    span: routine && rest.isEmpty
+    span: routine && rest.isEmpty && !clears
         ? null
         : TextSpan(
             children: [
+              if (clears)
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: DashSpace.xs),
+                    child: Icon(
+                      Icons.layers_clear_outlined,
+                      size: DashFontSize.label,
+                      color: some ? t.textTertiary : t.accentGreenInk,
+                    ),
+                  ),
+                ),
               if (!routine)
                 TextSpan(
                   text: statusLabel,
@@ -132,6 +148,13 @@ QueueFacts queueFacts(
               TextSpan(text: rest.join(separator)),
             ],
           ),
-    spoken: [statusLabel, ...rest].join(', '),
+    spoken: [
+      statusLabel,
+      ...rest,
+      if (some)
+        l10n.queueClearsPlateSome
+      else if (clears)
+        l10n.queueOptClearsPlate,
+    ].join(', '),
   );
 }

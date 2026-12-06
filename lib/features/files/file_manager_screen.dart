@@ -25,6 +25,7 @@ import '../gcode/gcode_viewer_route.dart';
 import '../common/device_files.dart';
 import '../common/search_debouncer.dart';
 import '../queue/queue_edit_screen.dart';
+import 'upload_clears_plate.dart';
 import '../queue/queue_removal.dart';
 import '../slicer/slice_providers.dart';
 import '../../data/pipelines_repository.dart' show PipelineSource;
@@ -1129,6 +1130,8 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
       return;
     }
 
+    final clears = await askUploadClearsPlate(context, ref, file.name);
+    if (clears == null || !mounted) return;
     _snack(l10n.fmUploading);
     try {
       await ref
@@ -1137,6 +1140,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
             filePath: file.path,
             filename: file.name,
             folderId: s.currentFolderId,
+            clearsPlate: clears,
           );
       if (!mounted) return;
       await ref.read(fileManagerProvider.notifier).refresh();

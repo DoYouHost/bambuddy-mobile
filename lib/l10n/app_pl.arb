@@ -4446,5 +4446,7 @@
   "plateRefilledSnack": "Zmieniacz płyt uzupełniony",
   "plateChangerLast": "Ostatnia płyta · {remaining}/{capacity}",
   "plateChangerEmpty": "Zmieniacz pusty · {remaining}/{capacity}",
-  "plateChangerLabel": "Zmieniacz płyt: zostało {remaining} z {capacity}. Dotknij, aby uzupełnić."
+  "plateChangerLabel": "Zmieniacz płyt: zostało {remaining} z {capacity}. Dotknij, aby uzupełnić.",
+  "queueOptClearsPlate": "Sam czyści płytę",
+  "queueClearsPlateSome": "Sam czyści płytę na części drukarek"
 }

@@ -11427,4 +11427,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String plateChangerLabel(int remaining, int capacity) {
     return 'Zmieniacz płyt: zostało $remaining z $capacity. Dotknij, aby uzupełnić.';
   }
+
+  @override
+  String get queueOptClearsPlate => 'Sam czyści płytę';
+
+  @override
+  String get queueClearsPlateSome => 'Sam czyści płytę na części drukarek';
 }
