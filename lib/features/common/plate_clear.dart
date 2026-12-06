@@ -37,15 +37,21 @@ bool plateClearPending(
 /// clean must not subscribe every printer on the dashboard to the settings
 /// fetch, which is the same reason [plateClearPending] takes a callback.
 ///
+/// [printerOverride] is the printer's own `require_plate_clear` (#2860): when
+/// set it decides alone, and the app-wide setting is not even fetched. The
+/// server raises `awaiting_plate_clear` at every print end and lets the policy
+/// decide whether anything waits on it, so the button follows the same policy.
+///
 /// [required] is the setting's value where the caller was handed it with the
 /// status, as the watch is by its fleet; null reads it from the server.
 ControlOffer plateClearOffer(
   WidgetRef ref,
   PrinterStatus? status, {
   bool? required,
+  bool? printerOverride,
 }) {
   if (status?.awaitingPlateClear != true) return ControlOffer.hidden;
-  final offer = switch (required) {
+  final offer = switch (printerOverride ?? required) {
     true => ControlOffer.offered,
     false => ControlOffer.hidden,
     null => ref.watch(requirePlateClearProvider).offer,
@@ -63,7 +69,15 @@ bool plateClearOffered(
   WidgetRef ref,
   PrinterStatus? status, {
   bool? required,
-}) => plateClearOffer(ref, status, required: required) == ControlOffer.offered;
+  bool? printerOverride,
+}) =>
+    plateClearOffer(
+      ref,
+      status,
+      required: required,
+      printerOverride: printerOverride,
+    ) ==
+    ControlOffer.offered;
 
 /// The server's words rather than an exception: the phone has the status code
 /// and the detail, the watch's relay forwards the detail alone. Follows

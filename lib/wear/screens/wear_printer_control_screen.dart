@@ -323,6 +323,7 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
       ref,
       status,
       required: _stale ? fleet?.plateGate ?? false : fleet?.plateGate,
+      printerOverride: item.printer.requirePlateClear,
     )) {
       buttons.add(
         _btn(

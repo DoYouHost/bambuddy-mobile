@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
+import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
@@ -669,6 +670,7 @@ void main() {
             ),
           ),
           requirePlateClearProvider.overrideWithValue(const AsyncData(false)),
+          printerStatusesProvider.overrideWith(_CleanPlateStatuses.new),
         ],
         child: plApp(const QueueScreen()),
       ),
@@ -763,7 +765,10 @@ void main() {
     late FakeQueue queue;
     late _HeldCommands commands;
 
-    Widget screen({AsyncValue<bool> gate = const AsyncValue.data(true)}) {
+    Widget screen({
+      AsyncValue<bool> gate = const AsyncValue.data(true),
+      bool? policy,
+    }) {
       queue = FakeQueue([pending]);
       commands = _HeldCommands();
       return ProviderScope(
@@ -776,6 +781,11 @@ void main() {
           // the branch that sends a request before the start does.
           requirePlateClearProvider.overrideWithValue(gate),
           printerStatusesProvider.overrideWith(_DirtyPlateStatuses.new),
+          printerListProvider.overrideWith(
+            (ref) async => [
+              Printer(id: 1, name: 'X1C', requirePlateClear: policy),
+            ],
+          ),
           // The mapping sheet with nothing to map: one confirm button.
           printRequirementsProvider.overrideWith((ref, key) async => const []),
           mappingStatusProvider.overrideWith((ref, printerId) async => null),
@@ -801,6 +811,38 @@ void main() {
       await tester.tap(find.text(pl.plateClearConfirm));
       await tester.pumpAndSettle();
       expect(commands.acks, 1, reason: 'the acknowledgement is on the wire');
+    }
+
+    // The printer's own policy (#2860) decides before the app setting does, as
+    // the server applies it: the prompt must follow it in both directions.
+    for (final (setting, policy, asks) in [
+      (false, true, true),
+      (true, false, false),
+    ]) {
+      testWidgets(
+        'setting $setting with the printer saying $policy asks: $asks',
+        (tester) async {
+          await tester.pumpWidget(
+            screen(gate: AsyncValue.data(setting), policy: policy),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byIcon(Icons.more_vert));
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(ListTile, pl.queueStart));
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(FilledButton, pl.queueStart));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(pl.plateClearConfirm),
+            asks ? findsOneWidget : findsNothing,
+          );
+          if (!asks) {
+            expect(queue.started, [(item: 78, printer: 1)]);
+          }
+        },
+      );
     }
 
     testWidgets('a failure nobody predicted still reaches the user', (
@@ -876,6 +918,13 @@ void main() {
 }
 
 /// A plate the scheduler is waiting on, on a printer that is not reachable.
+class _CleanPlateStatuses extends PrinterStatusesNotifier {
+  @override
+  Map<int, PrinterStatus> build() => const {
+    1: PrinterStatus(id: 1, connected: true),
+  };
+}
+
 class _DirtyPlateStatuses extends PrinterStatusesNotifier {
   @override
   Map<int, PrinterStatus> build() => const {

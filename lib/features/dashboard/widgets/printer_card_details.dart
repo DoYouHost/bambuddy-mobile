@@ -5,10 +5,17 @@ part of 'printer_card.dart';
 /// [plateClearOffered]; the button posts the `clear-plate` acknowledgement,
 /// freeing the scheduler.
 class _PlateClearBanner extends ConsumerStatefulWidget {
-  const _PlateClearBanner({required this.printerId, required this.status});
+  const _PlateClearBanner({
+    required this.printerId,
+    required this.status,
+    required this.plateOverride,
+  });
 
   final int printerId;
   final PrinterStatus status;
+
+  /// The printer's own `require_plate_clear`; null follows the app setting.
+  final bool? plateOverride;
 
   @override
   ConsumerState<_PlateClearBanner> createState() => _PlateClearBannerState();
@@ -50,7 +57,11 @@ class _PlateClearBannerState extends ConsumerState<_PlateClearBanner> {
 
   @override
   Widget build(BuildContext context) {
-    final offer = plateClearOffer(ref, widget.status);
+    final offer = plateClearOffer(
+      ref,
+      widget.status,
+      printerOverride: widget.plateOverride,
+    );
     if (offer == ControlOffer.hidden) return const SizedBox.shrink();
 
     final t = DashTokens.of(context);

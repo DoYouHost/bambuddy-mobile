@@ -216,6 +216,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
       return _CollapsedCard(
         name: name,
         status: status,
+        plateClearOverride: widget.item.printer.requirePlateClear,
         offline: _offline,
         onExpand: onCollapsedChanged == null
             ? null
@@ -259,7 +260,11 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             // let the queue wake this printer for its next job, and it is
             // bambuddy's own flag rather than anything on the machine.
             if (status != null)
-              _PlateClearBanner(printerId: printerId, status: status),
+              _PlateClearBanner(
+                printerId: printerId,
+                status: status,
+                plateOverride: widget.item.printer.requirePlateClear,
+              ),
             if (status?.pandaBreath case final panda?)
               _PandaBreathRow(printerId: printerId, panda: panda),
           ],
@@ -354,7 +359,11 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             ],
           ),
           if (status != null)
-            _PlateClearBanner(printerId: printerId, status: status),
+            _PlateClearBanner(
+              printerId: printerId,
+              status: status,
+              plateOverride: widget.item.printer.requirePlateClear,
+            ),
           if (hmsErrors.isNotEmpty) ...[
             const SizedBox(height: DashSpace.md),
             _HmsErrorsPanel(

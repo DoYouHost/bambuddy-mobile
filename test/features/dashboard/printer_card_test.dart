@@ -7015,6 +7015,46 @@ void main() {
         expect(find.text(pl.plateClearBadge), findsNothing);
       },
     );
+
+    // The server raises the flag at every print end and lets the printer's own
+    // policy (#2860) decide whether anything waits on it, so the button has to
+    // follow the printer first and the app setting only where it has none.
+    PrinterWithStatus withOverride(bool? override) => PrinterWithStatus(
+      printer: Printer(id: 4, name: 'X2D-3DP', requirePlateClear: override),
+      status: awaitingOffline.status,
+    );
+
+    for (final (setting, override, offered) in [
+      (false, true, true),
+      (true, false, false),
+      (true, null, true),
+      (false, null, false),
+    ]) {
+      testWidgets(
+        'setting $setting with the printer saying $override offers it: $offered',
+        (tester) async {
+          await tester.pumpWidget(
+            _cardWithProviders(
+              withOverride(override),
+              extra: [
+                requirePlateClearProvider.overrideWithValue(
+                  AsyncValue.data(setting),
+                ),
+                printerCommandsRepositoryProvider.overrideWithValue(
+                  RecordingCommands(),
+                ),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(pl.plateClearBadge),
+            offered ? findsOneWidget : findsNothing,
+          );
+        },
+      );
+    }
   });
 
   group('scheduled drying', () {

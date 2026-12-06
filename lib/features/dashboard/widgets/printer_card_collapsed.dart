@@ -15,12 +15,16 @@ class _CollapsedCard extends ConsumerWidget {
   const _CollapsedCard({
     required this.name,
     required this.status,
+    required this.plateClearOverride,
     required this.offline,
     required this.onExpand,
   });
 
   final String name;
   final PrinterStatus? status;
+
+  /// The printer's own `require_plate_clear`; null follows the app setting.
+  final bool? plateClearOverride;
 
   /// The debounced reading the full card collapses on (`PrinterCard._offline`),
   /// so both looks agree on when a printer counts as gone.
@@ -87,7 +91,8 @@ class _CollapsedCard extends ConsumerWidget {
         ),
       );
     }
-    if (plateClearOffer(ref, status) != ControlOffer.hidden) {
+    if (plateClearOffer(ref, status, printerOverride: plateClearOverride) !=
+        ControlOffer.hidden) {
       return Tooltip(
         message: l10n.plateClearBadge,
         child: _IconSquare(

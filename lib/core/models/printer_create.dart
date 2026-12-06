@@ -52,6 +52,7 @@ class PrinterUpdate {
     this.model,
     this.wearCostPerHour,
     this.dispatchPriority,
+    this.requirePlateClear,
     this.served = const {},
   });
 
@@ -70,6 +71,9 @@ class PrinterUpdate {
 
   /// Null clears it; the server accepts 0 to 100000 and answers 422 outside.
   final int? dispatchPriority;
+
+  /// The printer's own plate-clear policy (#2860): null follows the app setting.
+  final bool? requirePlateClear;
 
   /// The row's `Printer.servedKeys`. A field from [PrinterKey] is sent only
   /// when its key is in here: an older server takes it and drops it unseen.
@@ -97,6 +101,8 @@ class PrinterUpdate {
         0,
         maxDispatchPriority,
       ),
+    if (served.contains(PrinterKey.requirePlateClear))
+      PrinterKey.requirePlateClear: requirePlateClear,
   };
 
   /// `PrinterUpdate.dispatch_priority`'s `le=100000`.

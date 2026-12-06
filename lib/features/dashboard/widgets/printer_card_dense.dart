@@ -61,7 +61,11 @@ class _DenseCard extends ConsumerWidget {
         // it sat a glyph's width in, a line nothing else lined up with.
         _DenseMetaLine(printerId: printerId),
         if (status != null)
-          _PlateClearBanner(printerId: printerId, status: status),
+          _PlateClearBanner(
+            printerId: printerId,
+            status: status,
+            plateOverride: item.printer.requirePlateClear,
+          ),
         if (hmsErrors.isNotEmpty) ...[
           gap,
           _HmsErrorsPanel(

@@ -1,10 +1,12 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
 import '../../core/app_context.dart';
 import '../../core/models/printer.dart';
+import '../../core/models/printer_status.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -212,19 +214,37 @@ Future<bool> _awaitingPlateClear(
   ProviderContainer providers,
   int printerId,
 ) async {
-  final gateEnabled = await settledGate(providers, requirePlateClearProvider);
-  if (!gateEnabled) return false;
   final cached = providers.read(printerStatusesProvider)[printerId];
-  if (cached != null) {
-    return plateClearPending(cached, gateEnabled: () => gateEnabled);
-  }
+  final PrinterStatus? status;
   try {
-    final st = await providers
-        .read(printersRepositoryProvider)
-        .fetchStatus(printerId);
-    return plateClearPending(st, gateEnabled: () => gateEnabled);
+    status =
+        cached ??
+        await providers.read(printersRepositoryProvider).fetchStatus(printerId);
   } on AppApiException {
     return false;
+  }
+  // Nothing waits on a clean plate: no reason to ask for the policy.
+  if (status?.awaitingPlateClear != true) return false;
+  // The printer's own policy (#2860) outranks the app setting, as the server
+  // applies it (`plate_clear.applies`); an unreadable list means "follow it".
+  final printerOverride = await _plateClearOverride(providers, printerId);
+  final bool gateEnabled =
+      printerOverride ??
+      await settledGate<bool>(providers, requirePlateClearProvider);
+  return plateClearPending(status, gateEnabled: () => gateEnabled);
+}
+
+Future<bool?> _plateClearOverride(
+  ProviderContainer providers,
+  int printerId,
+) async {
+  try {
+    final printers = await providers.read(printerListProvider.future);
+    return printers
+        .firstWhereOrNull((p) => p.id == printerId)
+        ?.requirePlateClear;
+  } on AppApiException {
+    return null;
   }
 }
 

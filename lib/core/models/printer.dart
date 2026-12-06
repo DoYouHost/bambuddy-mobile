@@ -21,6 +21,7 @@ class Printer {
     this.autoArchive,
     this.wearCostPerHour,
     this.dispatchPriority,
+    this.requirePlateClear,
     this.servedKeys = const {},
     this.wledConfig,
   });
@@ -51,6 +52,10 @@ class Printer {
   /// `priority` (#2915): lowest first, null last.
   final int? dispatchPriority;
 
+  /// This printer's own answer to the app-wide **Require plate clear** setting
+  /// (#2860): true or false decides for it, null follows the setting.
+  final bool? requirePlateClear;
+
   /// Every key the server sent for this printer, null values included. A field
   /// that landed in a later release is a silent drop on an older server — a
   /// `PATCH` takes it and keeps nothing — so its key being here is the only
@@ -64,6 +69,10 @@ class Printer {
   /// `dispatch_priority` (#2915) is sent, null or not, from 1.3.2.
   bool get servesDispatchPriority =>
       servedKeys.contains(PrinterKey.dispatchPriority);
+
+  /// `require_plate_clear` (#2860) is sent, null or not, from 1.3.2.
+  bool get servesRequirePlateClear =>
+      servedKeys.contains(PrinterKey.requirePlateClear);
 
   /// Null both for a printer with no WLED mapping and for a server older than
   /// it; `PrintersRepository.wledCapability` tells the two apart.
@@ -82,6 +91,7 @@ Object? _keysOf(Map<dynamic, dynamic> json, String _) =>
 abstract final class PrinterKey {
   static const wearCostPerHour = 'wear_cost_per_hour';
   static const dispatchPriority = 'dispatch_priority';
+  static const requirePlateClear = 'require_plate_clear';
 }
 
 /// The distinct models of [printers], sorted, spelled exactly as the server
