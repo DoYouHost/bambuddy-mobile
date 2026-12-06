@@ -814,6 +814,18 @@ answers outright what a version can only suggest. Landed on the 1.3.3b1 dailies 
 and is refused with a 403 whose sentence names it; switching it off, and an edit that sends
 the value a job already has, take nothing (`server-contract-traps.md`).
 
+### queueTodo — 1.3.3 (server #3615, commit 7439170)
+
+`GET /queue/todo`: what the waiting queue needs a person for, grouped by printer or by
+model. A route, so an older server answers an error and not a silent drop, but not a plain
+404: `todo` falls into the `/queue/{item_id}` path capture and answers **422** ("not an
+int"), which is why the app reads 404, 405 and 422 as "no route" (`treatPathCaptureAsAbsent`)
+and 403 as this session's refusal. `QueueRepository.todoCapability` observes it on the
+route itself and outranks the row; the row only decides before the first answer. The
+provider does not ask a server it has seen answer no. Landed on the 1.3.3b1 dailies on
+2026-11-30; `latest` (1.3.2) answers no (`queue_todo_contract_test.dart` keeps both halves
+true).
+
 ### maintenanceLog — 1.3.2 (server #3557, commit fab0025)
 
 A log of every maintenance reset, with who made it, when, the printer's running hours and

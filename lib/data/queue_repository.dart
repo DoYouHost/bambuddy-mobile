@@ -12,6 +12,7 @@ import '../core/api/server_version_service.dart';
 import '../core/models/calibration_option.dart';
 import '../core/models/json_utils.dart';
 import '../core/models/queue_item.dart';
+import '../core/models/queue_todo.dart';
 
 /// Sentinel distinguishing "argument not passed" from an explicit `null` in
 /// [QueueRepository.updateItem], where `null` is a meaningful value that clears
@@ -321,6 +322,14 @@ class QueueRepository {
     _serverVersion,
   );
 
+  /// Whether the server has `GET /queue/todo` (#3615). Observed on the route
+  /// itself: a 200 says yes, and an older server's 422 (`todo` read as a job id)
+  /// or 404 says no. A 403 is this session's refusal, not the server's age.
+  late final todoCapability = ObservedCapability(
+    ServerFeature.queueTodo,
+    _serverVersion,
+  );
+
   /// Whether the server has `POST /queue/duplicate`. Never observed: the app
   /// sends nothing until this says yes.
   late final duplicateCapability = ObservedCapability(
@@ -353,6 +362,20 @@ class QueueRepository {
       }
     }
   }
+
+  /// GET /queue/todo — what the waiting queue needs a person for. An older
+  /// server, or a key that may not read the queue, answers with nothing to do
+  /// rather than throwing: every caller is a badge that has nothing to say
+  /// about either.
+  Future<QueueTodo> fetchTodo() => todoCapability.watching(
+    () async {
+      final res = await _dio.get<Map<String, dynamic>>(Endpoints.queueTodo);
+      return QueueTodo.fromJson(res.data ?? const {});
+    },
+    absent: () => QueueTodo.empty,
+    absentOn: treatPathCaptureAsAbsent,
+    observing: treatPathCaptureAsAbsent,
+  );
 
   /// GET /queue/ — defensive list parsing (skip unparseable entries,
   /// like [PrintersRepository.fetchPrinters]).

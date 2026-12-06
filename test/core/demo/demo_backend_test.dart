@@ -72,6 +72,7 @@ import 'package:bambuddy_mobile/core/models/calibration_option.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/inventory_bulk.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/core/models/queue_todo.dart';
 import 'package:bambuddy_mobile/core/models/wallet.dart';
 import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -2644,6 +2645,80 @@ void main() {
         clientSecret: 'secret',
       );
       expect((await repo.status())?.configured, isTrue);
+    });
+  });
+
+  group('the to-do list (#3615)', () {
+    Future<QueueTodo> read() => QueueRepository(dio).fetchTodo();
+
+    Iterable<TodoEntry> entries(QueueTodo t) =>
+        t.groups.expand((g) => g.entries);
+
+    test('shows the kinds a person has to deal with', () async {
+      final todo = await read();
+      final kinds = entries(todo).map((e) => e.kind).toSet();
+
+      expect(
+        kinds,
+        containsAll([
+          QueueTodoKind.plateClear,
+          QueueTodoKind.sensorInterlock,
+          QueueTodoKind.loadFilament,
+          QueueTodoKind.startStaged,
+        ]),
+      );
+      expect(todo.count, entries(todo).length);
+      expect(todo.groups.any((g) => g.printerId == null), isTrue);
+    });
+
+    test('has a spool that is short and one that is out of stock', () async {
+      final filaments = entries(await read()).expand((e) => e.filaments);
+
+      expect(
+        filaments.where((f) => f.short && f.shortTrays.isNotEmpty),
+        isNotEmpty,
+      );
+      expect(filaments.where((f) => f.noStock), isNotEmpty);
+    });
+
+    test('a plate confirmed takes its entry away', () async {
+      final commands = PrinterCommandsRepository(dio);
+      expect(
+        entries(await read()).where((e) => e.kind == QueueTodoKind.plateClear),
+        isNotEmpty,
+      );
+
+      await commands.clearPlate(3);
+
+      expect(
+        entries(await read()).where((e) => e.kind == QueueTodoKind.plateClear),
+        isEmpty,
+      );
+    });
+
+    test('an empty plate changer with a job waiting is an entry, and a refill '
+        'takes it away', () async {
+      final repo = PrintersRepository(dio);
+      final commands = PrinterCommandsRepository(dio);
+      // Printer 3 has a job waiting; empty its changer by lowering the count.
+      final mini = (await repo.fetchPrinters()).firstWhere((p) => p.id == 3);
+      await dio.patch<dynamic>(
+        '/api/v1/printers/3',
+        data: {'plates_remaining': 0},
+      );
+      final empty = entries(
+        await read(),
+      ).where((e) => e.kind == QueueTodoKind.plateChangerEmpty).single;
+      expect(empty.plateCapacity, mini.plateCapacity);
+
+      await commands.refillPlates(3);
+
+      expect(
+        entries(
+          await read(),
+        ).where((e) => e.kind == QueueTodoKind.plateChangerEmpty),
+        isEmpty,
+      );
     });
   });
 

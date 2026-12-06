@@ -147,6 +147,10 @@ enum ServerFeature {
   /// switch must be hidden on an older server, not just left unsent.
   clearsPlate,
 
+  /// `GET /queue/todo`: what the queue waits on, by printer. An older server
+  /// answers 422: `todo` is read as a job id.
+  queueTodo,
+
   /// `GET /maintenance/printers/{id}/log` and its export, cleanup and delete
   /// routes: a log of every reset, with who, when and a comment. An older server
   /// answers 404 or 405.
@@ -275,6 +279,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.ams3hUnloadAll: (1, 3, 3, 0),
     ServerFeature.queueDuplicate: (1, 3, 3, 0),
     ServerFeature.clearsPlate: (1, 3, 3, 0),
+    ServerFeature.queueTodo: (1, 3, 3, 0),
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
   };

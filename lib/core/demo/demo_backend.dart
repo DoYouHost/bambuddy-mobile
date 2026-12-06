@@ -511,7 +511,10 @@ class DemoBackend {
             at(2, 'home-axes')) {
           return demoOk(const {'success': true});
         }
-        if (at(2, 'clear-plate')) return demoOk(const {'ok': true});
+        if (at(2, 'clear-plate')) {
+          _plateAwaiting.remove(pid);
+          return demoOk(const {'ok': true});
+        }
         if (at(2, 'refill-plates') && m == 'POST') {
           final p = rowById(_printers, pid);
           if (p == null) return demoNotFound();
@@ -1598,6 +1601,8 @@ class DemoBackend {
       'is_active': true,
       'dispatch_priority': null,
       ..._demoPlateFields,
+      // Decides for itself (#2860): the plate is cleared by hand here.
+      'require_plate_clear': true,
       'plate_capacity': 10,
       'plates_remaining': 7,
       'nozzle_count': 1,
@@ -1690,6 +1695,150 @@ class DemoBackend {
     },
   ];
 
+  /// Printers whose last print is done and whose plate nobody has confirmed.
+  final Set<int> _plateAwaiting = {3};
+
+  /// `GET /queue/todo` (`build_todo`): what the pending jobs wait on, built from
+  /// the live queue and printers so that a start, a refill or a plate
+  /// confirmation takes its entry away. A printer entry needs a pending job that
+  /// could go to that printer; the count is entries, not jobs.
+  Map<String, dynamic> _queueTodo() {
+    final pending = [
+      for (final item in _queue)
+        if (item['status'] == 'pending') item,
+    ];
+    Map<String, dynamic> job(Map<String, dynamic> item) => {
+      'id': item['id'],
+      'name': item['archive_name'] ?? item['library_file_name'] ?? '',
+      'can_start': item['manual_start'] == true,
+    };
+    Map<String, dynamic> entry(
+      String kind,
+      List<Map<String, dynamic>> jobs, {
+      List<Map<String, dynamic>> filaments = const [],
+      List<Map<String, dynamic>> printers = const [],
+      String? detail,
+      int? plateCapacity,
+    }) => {
+      'kind': kind,
+      'jobs': jobs,
+      'filaments': filaments,
+      'printers': printers,
+      'detail': detail,
+      'plate_capacity': plateCapacity,
+    };
+    Map<String, dynamic> group(
+      Map<String, dynamic>? printer,
+      String? model,
+      List<Map<String, dynamic>> entries,
+    ) => {
+      'printer_id': printer?['id'],
+      'printer_name': printer?['name'] ?? model ?? '',
+      'target_model': printer == null ? model : null,
+      'printer_model': printer?['model'] ?? model,
+      'entries': entries,
+    };
+    final groups = <Map<String, dynamic>>[];
+    for (final printer in _printers) {
+      final id = printer['id'];
+      final waiting = [
+        for (final item in pending)
+          if (item['printer_id'] == id) job(item),
+      ];
+      if (waiting.isEmpty) continue;
+      final entries = [
+        if (_plateAwaiting.contains(id)) entry('plate_clear', waiting),
+        if (printer['plate_capacity'] != null &&
+            (printer['plates_remaining'] ?? 0) == 0)
+          entry(
+            'plate_changer_empty',
+            waiting,
+            plateCapacity: printer['plate_capacity'] as int?,
+          ),
+        if (id == 1)
+          entry('sensor_interlock', waiting, detail: 'Enclosure door is open'),
+        if (id == 1)
+          entry(
+            'load_filament',
+            waiting,
+            filaments: const [
+              {
+                'type': 'PETG',
+                'color': '#FFFFFF',
+                'color_name': 'White',
+                'no_stock': false,
+                'nozzle': null,
+                'short': false,
+                'short_trays': <Object>[],
+                'required_grams': null,
+              },
+            ],
+          ),
+      ];
+      if (entries.isNotEmpty) groups.add(group(printer, null, entries));
+    }
+    // The X1C jobs: a spool that holds too little, on the one printer where
+    // loading it lets them start.
+    final x1c = [
+      for (final item in pending)
+        if (item['printer_id'] == null && item['target_model'] == 'X1C')
+          job(item),
+    ];
+    if (x1c.isNotEmpty) {
+      groups.add(
+        group(null, 'X1C', [
+          entry(
+            'load_filament',
+            x1c,
+            filaments: const [
+              {
+                'type': 'PLA',
+                'color': '#FF6A13',
+                'color_name': 'Orange',
+                'no_stock': false,
+                'nozzle': null,
+                'short': true,
+                'short_trays': [
+                  {'ams_id': 0, 'tray_id': 1, 'remaining_grams': 12.0},
+                ],
+                'required_grams': 30.0,
+              },
+              {
+                'type': 'PETG',
+                'color': '#1E88E5',
+                'color_name': 'Blue',
+                'no_stock': true,
+                'nozzle': null,
+                'short': false,
+                'short_trays': <Object>[],
+                'required_grams': null,
+              },
+            ],
+            printers: [
+              {'id': 5, 'name': rowById(_printers, 5)?['name'] ?? ''},
+            ],
+          ),
+        ]),
+      );
+    }
+    // A staged job with no printer and no model: the server files it under a
+    // group with no name.
+    final staged = [
+      for (final item in pending)
+        if (item['printer_id'] == null &&
+            item['target_model'] == null &&
+            item['manual_start'] == true)
+          job(item),
+    ];
+    if (staged.isNotEmpty) {
+      groups.add(group(null, null, [entry('start_staged', staged)]));
+    }
+    return {
+      'count': groups.fold<int>(0, (n, g) => n + (g['entries'] as List).length),
+      'groups': groups,
+    };
+  }
+
   /// `PATCH /printers/{id}` as the server applies it: the access code is
   /// write-only, an explicit null display flag means "unchanged", and the plate
   /// count follows the capacity (a fresh capacity starts full, a lowered one
@@ -1760,6 +1909,9 @@ class DemoBackend {
     },
     // Written for every printer, null where none is bound, as the server does.
     'panda_breath': printerId == 2 ? _pandaBreathJson() : null,
+    // A finished print that still waits for its plate to be cleared (#2860's
+    // per-printer policy is on for printer 3, so the gate is up there).
+    if (_plateAwaiting.contains(printerId)) 'awaiting_plate_clear': true,
   });
 
   Map<String, dynamic> _pandaBreathJson() {
@@ -3433,6 +3585,9 @@ class DemoBackend {
     }
     if (s.length == 2 && s[1] == 'history' && m == 'GET') {
       return demoOk(_queueHistory(q));
+    }
+    if (s.length == 2 && s[1] == 'todo' && m == 'GET') {
+      return demoOk(_queueTodo());
     }
     if (s.length == 3 && s[1] == 'history' && s[2] == 'clear' && m == 'POST') {
       final cleared = _queue.where(_inHistory).length;

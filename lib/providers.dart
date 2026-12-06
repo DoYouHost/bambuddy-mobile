@@ -1057,6 +1057,12 @@ final crossModelVariantsProvider = capabilityGate(
   (ref) => ref.watch(libraryRepositoryProvider).variantsCapability,
 );
 
+/// Whether the server has `GET /queue/todo` (#3615). See
+/// `QueueRepository.todoCapability`.
+final queueTodoSupportedProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).todoCapability,
+);
+
 /// Whether a library file can clear its own plate (#3576): the upload switch and
 /// the file's own flag. See `LibraryRepository.clearsPlateCapability`.
 final libraryClearsPlateProvider = capabilityGate(

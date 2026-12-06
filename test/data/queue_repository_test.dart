@@ -757,6 +757,71 @@ void main() {
     );
   });
 
+  group('the to-do list (#3615)', () {
+    const todo = '/api/v1/queue/todo';
+
+    test('a 200 is read, and says the server has the route', () async {
+      adapter.onGet(
+        todo,
+        (server) => server.reply(200, {
+          'count': 1,
+          'groups': [
+            {
+              'printer_id': 3,
+              'printer_name': 'A1 mini',
+              'entries': [
+                {'kind': 'plate_clear', 'jobs': <Object>[]},
+              ],
+            },
+          ],
+        }),
+      );
+
+      final got = await repo.fetchTodo();
+
+      expect(got.count, 1);
+      expect(repo.todoCapability.observedAnswer, isTrue);
+    });
+
+    for (final status in [422, 404]) {
+      test(
+        'an older server\'s $status is nothing to do, and no route',
+        () async {
+          // `todo` is read as a job id there, which is no int.
+          adapter.onGet(
+            todo,
+            (server) => server.reply(status, {'detail': 'x'}),
+          );
+
+          final got = await repo.fetchTodo();
+
+          expect(got.count, 0);
+          expect(repo.todoCapability.observedAnswer, isFalse);
+        },
+      );
+    }
+
+    test('a refusal is this session\'s, not the server\'s age', () async {
+      adapter.onGet(todo, (server) => server.reply(403, {'detail': 'no'}));
+
+      final got = await repo.fetchTodo();
+
+      expect(got.count, 0);
+      expect(
+        repo.todoCapability.observedAnswer,
+        isFalse,
+        reason: 'refused reads as unavailable to this session',
+      );
+    });
+
+    test('a 500 is an error, not an old server', () async {
+      adapter.onGet(todo, (server) => server.reply(500, {'detail': 'boom'}));
+
+      await expectLater(repo.fetchTodo(), throwsA(isA<ApiException>()));
+      expect(repo.todoCapability.observedAnswer, isNull);
+    });
+  });
+
   group('calibrations on save', () {
     /// Repository asking the stubbed server for its version.
     QueueRepository repoFor(String version) {

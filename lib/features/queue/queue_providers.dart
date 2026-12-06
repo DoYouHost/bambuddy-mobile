@@ -11,6 +11,7 @@ import '../../core/models/current_user.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/queue_access.dart';
 import '../../core/models/queue_item.dart';
+import '../../core/models/queue_todo.dart';
 import '../../data/queue_repository.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
@@ -55,13 +56,17 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     final skipped = ref.exists(queueSkippedProvider)
         ? ref.read(queueSkippedProvider.notifier).refresh()
         : Future<void>.value();
+    // The to-do list follows the queue the same way: it is what the queue waits on.
+    final todo = ref.exists(queueTodoProvider)
+        ? ref.read(queueTodoProvider.notifier).refresh()
+        : Future<void>.value();
     final next = await AsyncValue.guard(
       () async =>
           activeQueue(await ref.read(queueRepositoryProvider).fetchActive()),
     );
     if (!ref.mounted) return;
     state = next;
-    await skipped;
+    await Future.wait([skipped, todo]);
   }
 
   /// Optimistic reorder (drag&drop). Indices in `onReorderItem` convention from
@@ -492,3 +497,43 @@ final availablePrintersProvider =
             ),
       ];
     });
+
+/// What the waiting queue needs a person for (#3615), read only while a screen
+/// shows it and only where the server has the route. A failed reload keeps the
+/// list as it was: an error has no place over what is otherwise fine. The
+/// queue's own refresh reloads it ([QueueNotifier.refresh]), so it is as fresh
+/// as the queue and has no timer of its own.
+final queueTodoProvider =
+    AsyncNotifierProvider.autoDispose<QueueTodoNotifier, QueueTodo>(
+      QueueTodoNotifier.new,
+    );
+
+class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
+  @override
+  Future<QueueTodo> build() {
+    // Watched here, read in [_load]: a profile that changes rebuilds the list,
+    // a refresh only repeats the request. A plate changer's count moving is
+    // news to it too.
+    ref
+      ..watch(serverProfileProvider)
+      ..watch(platesChangedProvider);
+    return _load();
+  }
+
+  Future<QueueTodo> _load() async {
+    if (ref.read(serverProfileProvider) == null) return QueueTodo.empty;
+    final repo = ref.read(queueRepositoryProvider);
+    // A server known to lack the route is not asked.
+    if (repo.todoCapability.observedAnswer == false) return QueueTodo.empty;
+    return repo.fetchTodo();
+  }
+
+  /// Keeps the list on screen while the new answer is out.
+  Future<void> refresh() async {
+    if (!ref.mounted) return;
+    final before = state.value;
+    final next = await AsyncValue.guard(_load);
+    if (!ref.mounted) return;
+    state = next.hasError && before != null ? AsyncData(before) : next;
+  }
+}

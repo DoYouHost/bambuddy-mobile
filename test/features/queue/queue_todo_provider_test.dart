@@ -1,0 +1,138 @@
+import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/core/models/queue_todo.dart';
+import 'package:bambuddy_mobile/data/queue_repository.dart';
+import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
+import 'package:bambuddy_mobile/providers.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers.dart';
+
+/// A repository whose to-do answers are the test's: the list, a failure, or
+/// the route being absent.
+class _Repo extends QueueRepository {
+  _Repo() : super(Dio());
+
+  final answers = <Object>[];
+  int asked = 0;
+
+  @override
+  Future<QueueTodo> fetchTodo() async {
+    asked++;
+    final next = answers.removeAt(0);
+    if (next is Exception) throw next;
+    return next as QueueTodo;
+  }
+
+  @override
+  Future<List<QueueItem>> fetchActive() async => const [];
+}
+
+QueueTodo _todo(int n) => QueueTodo.fromJson({
+  'count': n,
+  'groups': [
+    {
+      'printer_id': 1,
+      'printer_name': 'X1',
+      'entries': [
+        for (var i = 0; i < n; i++) {'kind': 'plate_clear', 'jobs': <Object>[]},
+      ],
+    },
+  ],
+});
+
+void main() {
+  late _Repo repo;
+  late ProviderContainer container;
+
+  setUp(() {
+    repo = _Repo();
+    container = ProviderContainer(
+      retry: neverRetry,
+      overrides: [
+        fakeServerProfileOverride(),
+        queueRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+  });
+
+  test('reads the list once for a screen that watches it', () async {
+    repo.answers.add(_todo(2));
+
+    final got = await container.read(queueTodoProvider.future);
+
+    expect(got.count, 2);
+    expect(repo.asked, 1);
+  });
+
+  test(
+    'a refresh replaces the list, keeping the old one until it lands',
+    () async {
+      repo.answers.add(_todo(2));
+      container.listen(queueTodoProvider, (_, _) {});
+      await container.read(queueTodoProvider.future);
+      repo.answers.add(_todo(1));
+
+      final refreshing = container.read(queueTodoProvider.notifier).refresh();
+      expect(container.read(queueTodoProvider).value?.count, 2);
+      await refreshing;
+
+      expect(container.read(queueTodoProvider).value?.count, 1);
+    },
+  );
+
+  test('a failed refresh leaves the list as it was', () async {
+    repo.answers.add(_todo(2));
+    container.listen(queueTodoProvider, (_, _) {});
+    await container.read(queueTodoProvider.future);
+    repo.answers.add(Exception('network'));
+
+    await container.read(queueTodoProvider.notifier).refresh();
+
+    expect(container.read(queueTodoProvider).value?.count, 2);
+    expect(container.read(queueTodoProvider).hasError, isFalse);
+  });
+
+  test('a server known to lack the route is not asked again', () async {
+    repo.todoCapability.observe(present: false);
+    container.listen(queueTodoProvider, (_, _) {});
+
+    final got = await container.read(queueTodoProvider.future);
+    await container.read(queueTodoProvider.notifier).refresh();
+
+    expect(got.count, 0);
+    expect(repo.asked, 0);
+  });
+
+  test('the queue\'s own refresh reloads it while a screen shows it', () async {
+    repo.answers.addAll([_todo(1), _todo(3)]);
+    container.listen(queueTodoProvider, (_, _) {});
+    container.listen(queueProvider, (_, _) {});
+    await container.read(queueTodoProvider.future);
+
+    await container.read(queueProvider.notifier).refresh();
+
+    expect(container.read(queueTodoProvider).value?.count, 3);
+  });
+
+  test('and does not build it when nobody shows it', () async {
+    container.listen(queueProvider, (_, _) {});
+
+    await container.read(queueProvider.notifier).refresh();
+
+    expect(repo.asked, 0);
+  });
+
+  test('a plate changer moving is news to it', () async {
+    repo.answers.addAll([_todo(1), _todo(0)]);
+    container.listen(queueTodoProvider, (_, _) {});
+    await container.read(queueTodoProvider.future);
+
+    container.read(platesChangedProvider.notifier).bump();
+    await container.read(queueTodoProvider.future);
+
+    expect(container.read(queueTodoProvider).value?.count, 0);
+  });
+}

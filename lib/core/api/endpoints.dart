@@ -486,6 +486,13 @@ abstract final class Endpoints {
   /// with `can_queue`). Since server 1.3.3.
   static const queueDuplicate = '$apiPrefix/queue/duplicate';
 
+  /// `GET` — what the waiting queue needs a person for, grouped by printer
+  /// (`QueueTodoResponse`, #3615): a plate to clear, a plate changer to refill,
+  /// filament to load, a staged job to start, a sensor or a power-on in the way.
+  /// Needs `queue:read` (a key's `can_read_status`). An older server reads
+  /// `todo` as a job id and answers 422.
+  static const queueTodo = '$apiPrefix/queue/todo';
+
   /// `POST` — acknowledge the failed prints behind a printer's
   /// `require_previous_success` gate and put the jobs it skipped back to
   /// `pending` (`print_queue.py::resume_queue_after_failure`, #1818). A printer
