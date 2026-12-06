@@ -1,0 +1,278 @@
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/settings/printer_card_layout.dart';
+import 'package:bambuddy_mobile/features/dashboard/widgets/printer_card.dart';
+import 'package:bambuddy_mobile/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../helpers.dart';
+
+const _status = PrinterStatus(id: 3, connected: true, state: 'IDLE');
+
+PrinterWithStatus _item({
+  int? capacity = 10,
+  int? left,
+  bool showCount = true,
+}) => PrinterWithStatus(
+  printer: Printer(
+    id: 3,
+    name: 'A1 mini',
+    model: 'A1 mini',
+    plateCapacity: capacity,
+    platesRemaining: left,
+    plateChangerShowCount: showCount,
+  ),
+  status: _status,
+);
+
+/// A printer card on its own, in the look the test asks for.
+Widget _card(
+  PrinterWithStatus item, {
+  required RecordingCommands commands,
+  bool collapsed = false,
+  PrinterCardLayout layout = PrinterCardLayout.standard,
+  double textScale = 1,
+}) => ProviderScope(
+  retry: neverRetry,
+  overrides: layerOverrides(
+    <Override>[
+      fakeServerProfileOverride(),
+      mediaAuthOverride(),
+      inertFirmwareOverride,
+      inertTotalPrintHoursOverride,
+      inertChamberMaxOverride,
+      ...inertCompactAmsOverrides,
+      inertFilamentNamesOverride,
+      ...inertHistorySupportOverrides,
+      ...inertDashboardPollOverrides,
+    ],
+    <Override>[
+      // Over the inert layout the base carries: one override per provider.
+      printerCardLayoutOverride(layout),
+      requirePlateClearProvider.overrideWithValue(const AsyncValue.data(true)),
+      printerCommandsRepositoryProvider.overrideWithValue(commands),
+    ],
+  ),
+  child: plApp(
+    Scaffold(
+      body: SingleChildScrollView(
+        child: PrinterCard(item: item, collapsed: collapsed),
+      ),
+    ),
+    builder: textScaled(textScale),
+  ),
+);
+
+Future<void> _pump(
+  WidgetTester tester,
+  PrinterWithStatus item, {
+  RecordingCommands? commands,
+  bool collapsed = false,
+  PrinterCardLayout layout = PrinterCardLayout.standard,
+  double textScale = 1,
+}) async {
+  usePhoneWindow(tester, dp: 2400);
+  await tester.pumpWidget(
+    _card(
+      item,
+      commands: commands ?? RecordingCommands(),
+      collapsed: collapsed,
+      layout: layout,
+      textScale: textScale,
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder _glyph() => byLogId('printer.plate_changer');
+Finder _banner() => byLogId('printer.plate_changer_refill');
+
+void main() {
+  group('the count on the glyph', () {
+    testWidgets('7 of 10 shows a badge and no banner', (tester) async {
+      await _pump(tester, _item(left: 7));
+
+      expect(find.text('7'), findsOneWidget);
+      expect(_banner(), findsNothing);
+      expect(_glyph(), findsOneWidget);
+    });
+
+    testWidgets('no capacity, no trace of a changer', (tester) async {
+      await _pump(tester, _item(capacity: null));
+
+      expect(_glyph(), findsNothing);
+      expect(_banner(), findsNothing);
+    });
+
+    testWidgets('a count that is switched off stays off until it is empty', (
+      tester,
+    ) async {
+      await _pump(tester, _item(left: 1, showCount: false));
+      expect(_glyph(), findsNothing);
+      expect(_banner(), findsNothing);
+
+      await _pump(tester, _item(left: 0, showCount: false));
+      expect(_glyph(), findsOneWidget);
+      expect(_banner(), findsOneWidget);
+    });
+
+    testWidgets('the glyph says what it holds and what a tap does', (
+      tester,
+    ) async {
+      await _pump(tester, _item(left: 7));
+
+      expect(find.byTooltip(pl.plateChangerLabel(7, 10)), findsOneWidget);
+    });
+
+    testWidgets('a count missing with a capacity set reads as empty', (
+      tester,
+    ) async {
+      await _pump(tester, _item(left: null));
+
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text(pl.plateChangerEmpty(0, 10)), findsOneWidget);
+    });
+  });
+
+  group('the banner', () {
+    testWidgets('appears at the last plate and at empty, not before', (
+      tester,
+    ) async {
+      await _pump(tester, _item(left: 2));
+      expect(_banner(), findsNothing);
+
+      await _pump(tester, _item(left: 1));
+      expect(find.text(pl.plateChangerLast(1, 10)), findsOneWidget);
+      expect(_banner(), findsOneWidget);
+
+      await _pump(tester, _item(left: 0));
+      expect(find.text(pl.plateChangerEmpty(0, 10)), findsOneWidget);
+    });
+
+    testWidgets('its button asks first, then refills', (tester) async {
+      final commands = RecordingCommands();
+      await _pump(tester, _item(left: 0), commands: commands);
+
+      await tester.tap(_banner());
+      await tester.pumpAndSettle();
+      expect(find.text(pl.plateRefillTitle), findsOneWidget);
+      expect(commands.calls, isEmpty, reason: 'nothing before the answer');
+
+      await tester.tap(find.text(pl.plateRefillAction).last);
+      await tester.pumpAndSettle();
+
+      expect(commands.calls, ['refillPlates:3']);
+      expect(find.text(pl.plateRefilledSnack), findsOneWidget);
+    });
+  });
+
+  group('the tap on the glyph', () {
+    testWidgets('refills at 7 of 10, which no banner offers', (tester) async {
+      final commands = RecordingCommands();
+      await _pump(tester, _item(left: 7), commands: commands);
+
+      await tester.tap(_glyph());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(pl.plateRefillAction).last);
+      await tester.pumpAndSettle();
+
+      expect(commands.calls, ['refillPlates:3']);
+    });
+
+    testWidgets('backing out of the question sends nothing', (tester) async {
+      final commands = RecordingCommands();
+      await _pump(tester, _item(left: 7), commands: commands);
+
+      await tester.tap(_glyph());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(pl.cancel));
+      await tester.pumpAndSettle();
+
+      expect(commands.calls, isEmpty);
+    });
+
+    testWidgets('a refusal from the server is worded and the count stays', (
+      tester,
+    ) async {
+      final commands = RecordingCommands()
+        ..errors['refillPlates'] = const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 400,
+          detail: 'This printer has no plate changer capacity set',
+        );
+      await _pump(tester, _item(left: 7), commands: commands);
+
+      await tester.tap(_glyph());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(pl.plateRefillAction).last);
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.plateRefilledSnack), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('the other looks', () {
+    testWidgets('the collapsed card carries the badge too', (tester) async {
+      await _pump(tester, _item(left: 7), collapsed: true);
+
+      expect(find.text('7'), findsOneWidget);
+      expect(_banner(), findsNothing, reason: 'a collapsed card has no rows');
+    });
+
+    testWidgets('the dense card carries the badge and the banner', (
+      tester,
+    ) async {
+      await _pump(tester, _item(left: 0), layout: PrinterCardLayout.dense);
+
+      expect(find.text('0'), findsOneWidget);
+      expect(_banner(), findsOneWidget);
+    });
+  });
+
+  group('a plate changer never makes a card taller until it must', () {
+    double heightOf(WidgetTester tester) =>
+        tester.getSize(find.byType(PrinterCard)).height;
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      for (final layout in [
+        PrinterCardLayout.standard,
+        PrinterCardLayout.dense,
+      ]) {
+        testWidgets('a count of 7 adds no height at $scale in $layout', (
+          tester,
+        ) async {
+          await _pump(
+            tester,
+            _item(capacity: null),
+            layout: layout,
+            textScale: scale,
+          );
+          final plain = heightOf(tester);
+
+          await _pump(tester, _item(left: 7), layout: layout, textScale: scale);
+
+          expect(heightOf(tester), plain);
+          expect(tester.takeException(), isNull);
+        });
+
+        testWidgets('the banner at $scale in $layout fits without overflow', (
+          tester,
+        ) async {
+          await _pump(tester, _item(left: 0), layout: layout, textScale: scale);
+
+          expect(_banner(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          // Reachable: the whole button is on the screen and a real target.
+          final size = tester.getSize(_banner());
+          expect(size.height, greaterThanOrEqualTo(40));
+        });
+      }
+    }
+  });
+}

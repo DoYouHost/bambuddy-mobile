@@ -431,6 +431,29 @@ an eye and one word, in the class's colour. Read only.
   checked against the shapes `get_per_printer` builds in both services, not
   against a live one.
 
+### The plate changer (#3575) and where its count lives
+
+A printer with a capacity set shows its count as a badge on the glyph square and
+refills from a tap on that glyph; the last plate and an empty changer also raise
+one banner row. Nothing else is added, and that is the point: the first mock-ups
+gave the count a line of its own, or a chip in the header, and every card grew
+(or lost its printer name at 200 % text). The glyph is the one place on the card
+with room at every text size.
+
+- **The banner is the only height it may cost**, at the last plate and at zero,
+  when the queue is about to stop or has. `plate_changer_card_test.dart` measures
+  the card with and without a changer at 100, 150 and 200 % in both looks.
+- **The button drops under the copy** when both do not fit on one line, measured
+  with the button's own theme style (`conventions.md`, "Layout and widgets").
+- **The collapsed card keeps the count on its glyph**, except where a fault or a
+  waiting plate has taken the glyph for something that needs doing now.
+- **The count follows `plate_changer_show_count`**, but an empty changer shows
+  regardless, as the web does: the queue is held on it.
+- **Refill only resets to full** (`server-contract-traps.md`), through the glyph,
+  the banner and the edit screen: one confirmation, `refillPlateChanger`.
+- The refill is gated by the printer-control permission as the nearest thing the
+  app knows to `printers:clear_plate`; a refused key still sees the count.
+
 ## Edit printer and printer locations
 
 **Edit printer** is the web's form, `AddPrinterScreen(printer:)`, opened by a **long

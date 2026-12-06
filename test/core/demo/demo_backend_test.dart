@@ -18,6 +18,8 @@ import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/demo/demo_ws.dart';
 import 'package:bambuddy_mobile/core/ams/slot_configuration.dart';
 import 'package:bambuddy_mobile/core/slicer/loaded_spool_match.dart';
+import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/models/printer_create.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/data/ams_history_repository.dart';
@@ -142,6 +144,94 @@ void main() {
         );
       },
     );
+
+    group('plate changer and plate-clear policy', () {
+      Future<Map<String, Printer>> rows() async => {
+        for (final p in await PrintersRepository(dio).fetchPrinters())
+          p.name: p,
+      };
+
+      test(
+        'every printer serves the keys, so the editor offers the fields',
+        () async {
+          for (final p in (await rows()).values) {
+            expect(p.servesPlateChanger, isTrue, reason: p.name);
+            expect(p.servesRequirePlateClear, isTrue, reason: p.name);
+          }
+        },
+      );
+
+      test(
+        'three changers show seven of ten, the last plate and empty',
+        () async {
+          final all = await rows();
+
+          expect(all['A1 mini']!.platesLeft, 7);
+          expect(all['P1S']!.platesLeft, 1);
+          expect(all['P2S']!.platesLeft, 0);
+          expect(all['P2S']!.requirePlateClear, isFalse);
+          expect(all['X1 Carbon']!.plateCapacity, isNull);
+        },
+      );
+
+      test('a PATCH keeps the count as the server does', () async {
+        final repo = PrintersRepository(dio);
+        PrinterUpdate update(Printer p, {int? capacity}) => PrinterUpdate(
+          name: p.name,
+          ipAddress: p.ipAddress!,
+          autoArchive: true,
+          isActive: true,
+          location: p.location,
+          plateCapacity: capacity,
+          served: {PrinterKey.plateCapacity},
+        );
+        final mini = (await rows())['A1 mini']!;
+
+        // The same capacity again is not a refill.
+        expect(
+          (await repo.updatePrinter(
+            mini.id,
+            update(mini, capacity: 10),
+          )).platesRemaining,
+          7,
+        );
+        // Lowered, the count clamps; none clears it; a new one starts full.
+        expect(
+          (await repo.updatePrinter(
+            mini.id,
+            update(mini, capacity: 5),
+          )).platesRemaining,
+          5,
+        );
+        expect(
+          (await repo.updatePrinter(mini.id, update(mini))).platesRemaining,
+          isNull,
+        );
+        expect(
+          (await repo.updatePrinter(
+            mini.id,
+            update(mini, capacity: 10),
+          )).platesRemaining,
+          10,
+        );
+      });
+
+      test(
+        'refill resets to the capacity and refuses where there is none',
+        () async {
+          final commands = PrinterCommandsRepository(dio);
+          final all = await rows();
+
+          await commands.refillPlates(all['P2S']!.id);
+          expect((await rows())['P2S']!.platesLeft, 6);
+
+          await expectLater(
+            commands.refillPlates(all['X1 Carbon']!.id),
+            throwsA(isA<ApiException>()),
+          );
+        },
+      );
+    });
 
     test('the H3C shows the rack printer features', () async {
       final h3c = (await PrintersRepository(

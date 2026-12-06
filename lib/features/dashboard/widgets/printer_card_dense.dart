@@ -51,7 +51,10 @@ class _DenseCard extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _HeaderLine(
-          leading: _DenseGlyph(tokens: t, status: status),
+          leading: _PlateChangerGlyph(
+            printer: item.printer,
+            child: _DenseGlyph(tokens: t, status: status),
+          ),
           name: name,
           editable: item.printer,
           status: const SizedBox.shrink(),
@@ -66,6 +69,7 @@ class _DenseCard extends ConsumerWidget {
             status: status,
             plateOverride: item.printer.requirePlateClear,
           ),
+        _PlateChangerBanner(printer: item.printer),
         if (hmsErrors.isNotEmpty) ...[
           gap,
           _HmsErrorsPanel(

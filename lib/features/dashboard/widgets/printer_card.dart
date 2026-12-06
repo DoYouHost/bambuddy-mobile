@@ -50,6 +50,7 @@ import '../../common/filament_dot.dart';
 import '../../common/section_label.dart';
 import '../../common/dash_async.dart';
 import '../../../core/app_context.dart';
+import '../../common/plate_changer.dart';
 import '../../common/plate_clear.dart';
 import '../../common/speed_name.dart';
 import '../../common/web_link.dart';
@@ -91,6 +92,7 @@ import '../../../core/diagnostics/filament_material.dart';
 import '../../tour/tour_beacon.dart';
 
 part 'printer_card_details.dart';
+part 'printer_card_plates.dart';
 part 'printer_card_scheduled_drying.dart';
 part 'printer_card_panels.dart';
 part 'printer_card_controls.dart';
@@ -216,7 +218,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
       return _CollapsedCard(
         name: name,
         status: status,
-        plateClearOverride: widget.item.printer.requirePlateClear,
+        printer: widget.item.printer,
         offline: _offline,
         onExpand: onCollapsedChanged == null
             ? null
@@ -242,7 +244,10 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _HeaderLine(
-              leading: _IconSquare(tokens: t, offline: true),
+              leading: _PlateChangerGlyph(
+                printer: widget.item.printer,
+                child: _IconSquare(tokens: t, offline: true),
+              ),
               name: name,
               editable: widget.item.printer,
               // Smart plug stays controllable even when OFFLINE — the only way to
@@ -265,6 +270,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                 status: status,
                 plateOverride: widget.item.printer.requirePlateClear,
               ),
+            _PlateChangerBanner(printer: widget.item.printer),
             if (status?.pandaBreath case final panda?)
               _PandaBreathRow(printerId: printerId, panda: panda),
           ],
@@ -322,7 +328,10 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
           // Header: icon + name and status pill (first line), firmware/hours
           // and action icons under it.
           _HeaderLine(
-            leading: _IconSquare(tokens: t, offline: !connected),
+            leading: _PlateChangerGlyph(
+              printer: widget.item.printer,
+              child: _IconSquare(tokens: t, offline: !connected),
+            ),
             name: name,
             editable: widget.item.printer,
             status: _StateChip(
@@ -364,6 +373,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
               status: status,
               plateOverride: widget.item.printer.requirePlateClear,
             ),
+          _PlateChangerBanner(printer: widget.item.printer),
           if (hmsErrors.isNotEmpty) ...[
             const SizedBox(height: DashSpace.md),
             _HmsErrorsPanel(
