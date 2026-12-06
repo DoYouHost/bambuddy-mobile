@@ -18,7 +18,6 @@ import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
 import '../common/plate_changer.dart';
-import 'controls_providers.dart';
 import 'providers.dart';
 import '../../core/models/printer_location.dart';
 import '../../core/printers/model_registry.dart';
@@ -748,8 +747,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           onChanged: _busy ? null : (v) => setState(() => _showPlateCount = v),
         ),
       // Only a saved capacity can be refilled: the route answers 400 for none.
-      if (printer.plateCapacity != null &&
-          !ref.watch(controlRefusedProvider(ControlPermission.control)))
+      if (printer.plateCapacity != null)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(

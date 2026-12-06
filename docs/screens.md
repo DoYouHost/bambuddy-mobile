@@ -451,8 +451,10 @@ with room at every text size.
   regardless, as the web does: the queue is held on it.
 - **Refill only resets to full** (`server-contract-traps.md`), through the glyph,
   the banner and the edit screen: one confirmation, `refillPlateChanger`.
-- The refill is gated by the printer-control permission as the nearest thing the
-  app knows to `printers:clear_plate`; a refused key still sees the count.
+- **Refill is not gated up front.** The route wants `printers:clear_plate`, which
+  the app does not model (the plate-clear button is not gated either), so a refusal
+  comes back worded by `showApiFailure`. Gating on `printers:control` instead would
+  lock out a user who has the one and not the other.
 
 ## Edit printer and printer locations
 

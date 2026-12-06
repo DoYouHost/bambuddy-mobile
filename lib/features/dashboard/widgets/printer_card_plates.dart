@@ -31,16 +31,9 @@ class _PlateChangerGlyph extends ConsumerWidget {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final tone = _plateChangerTone(t, left);
-    // Refilling needs the same permission as clearing the plate, which this
-    // app asks of the control permission; a refused key still sees the count.
-    final refused = ref.watch(
-      controlRefusedProvider(ControlPermission.control),
-    );
     return IconButton(
       tooltip: l10n.plateChangerLabel(left, capacity),
-      onPressed: refused
-          ? null
-          : () => refillPlateChanger(context, ref, printer),
+      onPressed: () => refillPlateChanger(context, ref, printer),
       style: IconButton.styleFrom(
         tapTargetSize: MaterialTapTargetSize.padded,
         fixedSize: const Size.square(_HeaderLine.glyphSquare),
@@ -114,16 +107,11 @@ class _PlateChangerBanner extends ConsumerWidget {
     final copy = left == 0
         ? l10n.plateChangerEmpty(left, capacity)
         : l10n.plateChangerLast(left, capacity);
-    final refused = ref.watch(
-      controlRefusedProvider(ControlPermission.control),
-    );
     final label = l10n.plateRefillAction;
     final copyStyle = t.bodyPlain.copyWith(color: t.textPrimary);
 
     final button = FilledButton(
-      onPressed: refused
-          ? null
-          : () => refillPlateChanger(context, ref, printer),
+      onPressed: () => refillPlateChanger(context, ref, printer),
       style: FilledButton.styleFrom(
         backgroundColor: tone.fill,
         foregroundColor: tone.ink,
