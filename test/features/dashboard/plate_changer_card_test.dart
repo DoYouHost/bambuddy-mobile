@@ -1,6 +1,7 @@
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:flutter/semantics.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/settings/printer_card_layout.dart';
@@ -222,6 +223,81 @@ void main() {
 
       expect(find.text(pl.plateRefilledSnack), findsNothing);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('without printers:clear_plate', () {
+    final operator = currentUserOverride(
+      const CurrentUser(id: 7, username: 'op', isAdmin: false),
+    );
+
+    Future<RecordingCommands> pumpAs(
+      WidgetTester tester,
+      PrinterWithStatus item,
+    ) async {
+      final commands = RecordingCommands();
+      usePhoneWindow(tester, dp: 2400);
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: neverRetry,
+          overrides: layerOverrides(
+            <Override>[
+              fakeServerProfileOverride(),
+              mediaAuthOverride(),
+              inertFirmwareOverride,
+              inertTotalPrintHoursOverride,
+              inertChamberMaxOverride,
+              ...inertCompactAmsOverrides,
+              inertFilamentNamesOverride,
+              ...inertHistorySupportOverrides,
+              ...inertDashboardPollOverrides,
+            ],
+            <Override>[
+              requirePlateClearProvider.overrideWithValue(
+                const AsyncValue.data(true),
+              ),
+              printerCommandsRepositoryProvider.overrideWithValue(commands),
+              operator,
+            ],
+          ),
+          child: plApp(
+            Scaffold(
+              body: SingleChildScrollView(child: PrinterCard(item: item)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return commands;
+    }
+
+    testWidgets('the count is still shown, but the glyph does nothing', (
+      tester,
+    ) async {
+      final commands = await pumpAs(tester, _item(left: 7));
+
+      expect(find.text('7'), findsOneWidget);
+      await tester.tap(_glyph());
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.plateRefillTitle), findsNothing);
+      expect(commands.calls, isEmpty);
+    });
+
+    testWidgets('and the banner\'s button is shut', (tester) async {
+      await pumpAs(tester, _item(left: 0));
+
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.descendant(
+                of: _banner(),
+                matching: find.byType(FilledButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
     });
   });
 

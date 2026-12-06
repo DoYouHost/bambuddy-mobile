@@ -16,6 +16,7 @@ import '../../../core/format/duration_format.dart';
 import '../../../core/models/ams_filament_preset.dart';
 import '../../../core/models/inventory.dart';
 import '../../../core/models/panda_breath.dart';
+import '../../../core/models/current_user.dart';
 import '../../../core/models/printer.dart';
 import '../../../core/models/printer_capabilities.dart';
 import '../../../core/models/ai_detection.dart';

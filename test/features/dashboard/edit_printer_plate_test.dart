@@ -1,10 +1,12 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/add_printer_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,6 +74,7 @@ void main() {
     WidgetTester tester,
     Printer printer, {
     double textScale = 1,
+    List<Override> extra = const [],
   }) async {
     usePhoneWindow(tester, dp: 3000);
     final dio = testDio();
@@ -92,6 +95,7 @@ void main() {
         requirePlateClearProvider.overrideWithValue(
           const AsyncValue.data(true),
         ),
+        ...extra,
       ],
     );
     await tester.pumpAndSettle();
@@ -339,6 +343,31 @@ void main() {
       await pump(tester, _printer());
 
       expect(byLogId('add_printer.plate_refill'), findsNothing);
+    });
+
+    testWidgets('is shut without printers:clear_plate', (tester) async {
+      await pump(
+        tester,
+        _printer(capacity: 10, remaining: 7),
+        extra: [
+          currentUserOverride(
+            const CurrentUser(id: 7, username: 'op', isAdmin: false),
+          ),
+        ],
+      );
+      await tester.ensureVisible(byLogId('add_printer.plate_refill'));
+
+      expect(
+        tester
+            .widget<TextButton>(
+              find.descendant(
+                of: byLogId('add_printer.plate_refill'),
+                matching: find.byType(TextButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
     });
 
     testWidgets('asks first, and backing out sends nothing', (tester) async {

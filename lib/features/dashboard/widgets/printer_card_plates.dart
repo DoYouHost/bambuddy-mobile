@@ -64,31 +64,30 @@ class _PlateChangerGlyph extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final tone = _plateChangerTone(t, left);
     final label = l10n.plateChangerLabel(left, capacity);
+    // The count is for everyone; refilling takes `printers:clear_plate`, as in
+    // the web, so without it the glyph is a picture with a name and no action.
+    final may = ref.watch(permissionProvider(Permissions.printersClearPlate));
+    void refill() => refillPlateChanger(
+      context,
+      ref,
+      printer,
+      action: 'printer.plate_changer',
+    );
     // A button with a name and a tap action of its own. What is inside it stays
     // in the semantics tree (the dense card's glyph speaks the printer state there,
     // and has no pill to say it elsewhere); only the digit is left out, since
     // the label already holds the count.
     return Semantics(
-      button: true,
+      button: may,
       label: label,
-      onTap: () => refillPlateChanger(
-        context,
-        ref,
-        printer,
-        action: 'printer.plate_changer',
-      ),
+      onTap: may ? refill : null,
       child: Tooltip(
         message: label,
         excludeFromSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
-          onTap: () => refillPlateChanger(
-            context,
-            ref,
-            printer,
-            action: 'printer.plate_changer',
-          ),
+          onTap: may ? refill : null,
           child: SizedBox(
             width: kMinInteractiveDimension,
             height: kMinInteractiveDimension,
@@ -168,12 +167,14 @@ class _PlateChangerBanner extends ConsumerWidget {
     final copyStyle = t.bodyPlain.copyWith(color: t.textPrimary);
 
     final button = FilledButton(
-      onPressed: () => refillPlateChanger(
-        context,
-        ref,
-        printer,
-        action: 'printer.plate_changer_refill',
-      ),
+      onPressed: ref.watch(permissionProvider(Permissions.printersClearPlate))
+          ? () => refillPlateChanger(
+              context,
+              ref,
+              printer,
+              action: 'printer.plate_changer_refill',
+            )
+          : null,
       style: FilledButton.styleFrom(
         backgroundColor: tone.fill,
         foregroundColor: tone.ink,

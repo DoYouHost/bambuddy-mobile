@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/discovery.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_create.dart';
 import '../../core/models/printer_diagnostic.dart';
@@ -762,7 +763,11 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
-            onPressed: _busy
+            onPressed:
+                _busy ||
+                    !ref.watch(
+                      permissionProvider(Permissions.printersClearPlate),
+                    )
                 ? null
                 : () => refillPlateChanger(
                     context,
