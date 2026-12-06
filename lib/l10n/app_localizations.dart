@@ -18421,6 +18421,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Detailed filament list'**
   String get amsQuickLook;
+
+  /// No description provided for @editPrinterPlateClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Require plate clear'**
+  String get editPrinterPlateClear;
+
+  /// No description provided for @editPrinterPlateClearFollowOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow setting (on)'**
+  String get editPrinterPlateClearFollowOn;
+
+  /// No description provided for @editPrinterPlateClearFollowOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow setting (off)'**
+  String get editPrinterPlateClearFollowOff;
+
+  /// No description provided for @editPrinterPlateClearOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get editPrinterPlateClearOn;
+
+  /// No description provided for @editPrinterPlateClearOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get editPrinterPlateClearOff;
+
+  /// No description provided for @editPrinterPlateClearHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Overrides the server setting for this printer. Off suits a printer with an automatic plate changer.'**
+  String get editPrinterPlateClearHelp;
+
+  /// No description provided for @editPrinterPlateCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate changer capacity'**
+  String get editPrinterPlateCapacity;
+
+  /// No description provided for @editPrinterPlateCapacityHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Plates the changer holds. Leave empty for no changer.'**
+  String get editPrinterPlateCapacityHelp;
+
+  /// No description provided for @editPrinterPlateCapacityInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number from 1 to 999'**
+  String get editPrinterPlateCapacityInvalid;
+
+  /// No description provided for @editPrinterPlateShowCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the count on the card'**
+  String get editPrinterPlateShowCount;
+
+  /// No description provided for @editPrinterPlateShowCountHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'An empty changer is shown regardless.'**
+  String get editPrinterPlateShowCountHelp;
+
+  /// No description provided for @plateRefillAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Refill'**
+  String get plateRefillAction;
+
+  /// No description provided for @plateRefillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refill the plate changer?'**
+  String get plateRefillTitle;
+
+  /// No description provided for @plateRefillBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets the count of {printer} back to {capacity}. Queued jobs for this printer start again.'**
+  String plateRefillBody(String printer, int capacity);
+
+  /// No description provided for @plateRefilledSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate changer refilled'**
+  String get plateRefilledSnack;
+
+  /// No description provided for @plateChangerLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last plate · {remaining}/{capacity}'**
+  String plateChangerLast(int remaining, int capacity);
+
+  /// No description provided for @plateChangerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Changer empty · {remaining}/{capacity}'**
+  String plateChangerEmpty(int remaining, int capacity);
+
+  /// No description provided for @plateChangerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate changer: {remaining} of {capacity} left. Tap to refill.'**
+  String plateChangerLabel(int remaining, int capacity);
 }
 
 class _AppLocalizationsDelegate

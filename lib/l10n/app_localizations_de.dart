@@ -11260,4 +11260,70 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get amsQuickLook => 'Detaillierte Filamentliste';
+
+  @override
+  String get editPrinterPlateClear => 'Freie Druckplatte bestätigen';
+
+  @override
+  String get editPrinterPlateClearFollowOn => 'Wie Einstellung (an)';
+
+  @override
+  String get editPrinterPlateClearFollowOff => 'Wie Einstellung (aus)';
+
+  @override
+  String get editPrinterPlateClearOn => 'An';
+
+  @override
+  String get editPrinterPlateClearOff => 'Aus';
+
+  @override
+  String get editPrinterPlateClearHelp =>
+      'Überschreibt die Servereinstellung für diesen Drucker. Aus passt für einen Drucker mit automatischem Plattenwechsler.';
+
+  @override
+  String get editPrinterPlateCapacity => 'Kapazität des Plattenwechslers';
+
+  @override
+  String get editPrinterPlateCapacityHelp =>
+      'Wie viele Platten der Wechsler fasst. Leer lassen, wenn es keinen gibt.';
+
+  @override
+  String get editPrinterPlateCapacityInvalid =>
+      'Ganze Zahl von 1 bis 999 eingeben';
+
+  @override
+  String get editPrinterPlateShowCount => 'Zähler auf der Karte zeigen';
+
+  @override
+  String get editPrinterPlateShowCountHelp =>
+      'Ein leerer Wechsler wird immer angezeigt.';
+
+  @override
+  String get plateRefillAction => 'Auffüllen';
+
+  @override
+  String get plateRefillTitle => 'Plattenwechsler auffüllen?';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return 'Setzt den Zähler von $printer auf $capacity zurück. Wartende Aufträge für diesen Drucker laufen wieder an.';
+  }
+
+  @override
+  String get plateRefilledSnack => 'Plattenwechsler aufgefüllt';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return 'Letzte Platte · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return 'Wechsler leer · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return 'Plattenwechsler: noch $remaining von $capacity. Tippen zum Auffüllen.';
+  }
 }

@@ -11371,4 +11371,70 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get amsQuickLook => 'Liste détaillée du filament';
+
+  @override
+  String get editPrinterPlateClear => 'Confirmer que le plateau est vide';
+
+  @override
+  String get editPrinterPlateClearFollowOn => 'Suivre le réglage (activé)';
+
+  @override
+  String get editPrinterPlateClearFollowOff => 'Suivre le réglage (désactivé)';
+
+  @override
+  String get editPrinterPlateClearOn => 'Activé';
+
+  @override
+  String get editPrinterPlateClearOff => 'Désactivé';
+
+  @override
+  String get editPrinterPlateClearHelp =>
+      'Remplace le réglage du serveur pour cette imprimante. Désactivé convient à une imprimante avec changeur de plateaux automatique.';
+
+  @override
+  String get editPrinterPlateCapacity => 'Capacité du changeur de plateaux';
+
+  @override
+  String get editPrinterPlateCapacityHelp =>
+      'Nombre de plateaux que contient le changeur. Laissez vide s\'il n\'y en a pas.';
+
+  @override
+  String get editPrinterPlateCapacityInvalid =>
+      'Saisissez un nombre entier de 1 à 999';
+
+  @override
+  String get editPrinterPlateShowCount => 'Afficher le compteur sur la carte';
+
+  @override
+  String get editPrinterPlateShowCountHelp =>
+      'Un changeur vide s\'affiche toujours.';
+
+  @override
+  String get plateRefillAction => 'Remplir';
+
+  @override
+  String get plateRefillTitle => 'Remplir le changeur de plateaux ?';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return 'Remet le compteur de $printer à $capacity. Les travaux en file d\'attente de cette imprimante reprennent.';
+  }
+
+  @override
+  String get plateRefilledSnack => 'Changeur de plateaux rempli';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return 'Dernier plateau · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return 'Changeur vide · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return 'Changeur de plateaux : $remaining sur $capacity restants. Touchez pour remplir.';
+  }
 }

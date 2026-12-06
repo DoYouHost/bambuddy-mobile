@@ -11244,6 +11244,73 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get amsQuickLook => 'Lista detalhada do filamento';
+
+  @override
+  String get editPrinterPlateClear => 'Confirmar que a placa está vazia';
+
+  @override
+  String get editPrinterPlateClearFollowOn => 'Seguir a definição (ativado)';
+
+  @override
+  String get editPrinterPlateClearFollowOff =>
+      'Seguir a definição (desativado)';
+
+  @override
+  String get editPrinterPlateClearOn => 'Ativado';
+
+  @override
+  String get editPrinterPlateClearOff => 'Desativado';
+
+  @override
+  String get editPrinterPlateClearHelp =>
+      'Substitui a definição do servidor para esta impressora. Desativado serve para uma impressora com trocador de placas automático.';
+
+  @override
+  String get editPrinterPlateCapacity => 'Capacidade do trocador de placas';
+
+  @override
+  String get editPrinterPlateCapacityHelp =>
+      'Quantas placas cabem no trocador. Deixe vazio se não houver.';
+
+  @override
+  String get editPrinterPlateCapacityInvalid =>
+      'Introduza um número inteiro de 1 a 999';
+
+  @override
+  String get editPrinterPlateShowCount => 'Mostrar a contagem no cartão';
+
+  @override
+  String get editPrinterPlateShowCountHelp =>
+      'Um trocador vazio é sempre mostrado.';
+
+  @override
+  String get plateRefillAction => 'Reabastecer';
+
+  @override
+  String get plateRefillTitle => 'Reabastecer o trocador de placas?';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return 'Repõe o contador de $printer em $capacity. Os trabalhos em fila desta impressora são retomados.';
+  }
+
+  @override
+  String get plateRefilledSnack => 'Trocador de placas reabastecido';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return 'Última placa · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return 'Trocador vazio · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return 'Trocador de placas: restam $remaining de $capacity. Toque para reabastecer.';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22497,4 +22564,71 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get amsQuickLook => 'Lista detalhada do filamento';
+
+  @override
+  String get editPrinterPlateClear => 'Confirmar que a placa está vazia';
+
+  @override
+  String get editPrinterPlateClearFollowOn => 'Seguir a configuração (ativado)';
+
+  @override
+  String get editPrinterPlateClearFollowOff =>
+      'Seguir a configuração (desativado)';
+
+  @override
+  String get editPrinterPlateClearOn => 'Ativado';
+
+  @override
+  String get editPrinterPlateClearOff => 'Desativado';
+
+  @override
+  String get editPrinterPlateClearHelp =>
+      'Substitui a configuração do servidor para esta impressora. Desativado serve para uma impressora com trocador de placas automático.';
+
+  @override
+  String get editPrinterPlateCapacity => 'Capacidade do trocador de placas';
+
+  @override
+  String get editPrinterPlateCapacityHelp =>
+      'Quantas placas cabem no trocador. Deixe vazio se não houver.';
+
+  @override
+  String get editPrinterPlateCapacityInvalid =>
+      'Digite um número inteiro de 1 a 999';
+
+  @override
+  String get editPrinterPlateShowCount => 'Mostrar a contagem no cartão';
+
+  @override
+  String get editPrinterPlateShowCountHelp =>
+      'Um trocador vazio é sempre mostrado.';
+
+  @override
+  String get plateRefillAction => 'Reabastecer';
+
+  @override
+  String get plateRefillTitle => 'Reabastecer o trocador de placas?';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return 'Volta o contador de $printer para $capacity. Os trabalhos na fila desta impressora são retomados.';
+  }
+
+  @override
+  String get plateRefilledSnack => 'Trocador de placas reabastecido';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return 'Última placa · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return 'Trocador vazio · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return 'Trocador de placas: restam $remaining de $capacity. Toque para reabastecer.';
+  }
 }

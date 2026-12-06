@@ -8274,5 +8274,63 @@
   "amsViewTilesDesc": "Colour, material, name and amount.",
   "amsViewShort": "Short tiles",
   "amsViewShortDesc": "Colour, material and amount, no name.",
-  "amsQuickLook": "Detailed filament list"
+  "amsQuickLook": "Detailed filament list",
+  "editPrinterPlateClear": "Require plate clear",
+  "editPrinterPlateClearFollowOn": "Follow setting (on)",
+  "editPrinterPlateClearFollowOff": "Follow setting (off)",
+  "editPrinterPlateClearOn": "On",
+  "editPrinterPlateClearOff": "Off",
+  "editPrinterPlateClearHelp": "Overrides the server setting for this printer. Off suits a printer with an automatic plate changer.",
+  "editPrinterPlateCapacity": "Plate changer capacity",
+  "editPrinterPlateCapacityHelp": "Plates the changer holds. Leave empty for no changer.",
+  "editPrinterPlateCapacityInvalid": "Enter a whole number from 1 to 999",
+  "editPrinterPlateShowCount": "Show the count on the card",
+  "editPrinterPlateShowCountHelp": "An empty changer is shown regardless.",
+  "plateRefillAction": "Refill",
+  "plateRefillTitle": "Refill the plate changer?",
+  "plateRefillBody": "Sets the count of {printer} back to {capacity}. Queued jobs for this printer start again.",
+  "@plateRefillBody": {
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      },
+      "capacity": {
+        "type": "int"
+      }
+    }
+  },
+  "plateRefilledSnack": "Plate changer refilled",
+  "plateChangerLast": "Last plate · {remaining}/{capacity}",
+  "@plateChangerLast": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "capacity": {
+        "type": "int"
+      }
+    }
+  },
+  "plateChangerEmpty": "Changer empty · {remaining}/{capacity}",
+  "@plateChangerEmpty": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "capacity": {
+        "type": "int"
+      }
+    }
+  },
+  "plateChangerLabel": "Plate changer: {remaining} of {capacity} left. Tap to refill.",
+  "@plateChangerLabel": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "capacity": {
+        "type": "int"
+      }
+    }
+  }
 }

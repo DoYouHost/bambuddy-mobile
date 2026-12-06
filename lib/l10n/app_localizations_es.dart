@@ -11285,4 +11285,70 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get amsQuickLook => 'Lista detallada del filamento';
+
+  @override
+  String get editPrinterPlateClear => 'Confirmar que la placa está vacía';
+
+  @override
+  String get editPrinterPlateClearFollowOn => 'Seguir el ajuste (activado)';
+
+  @override
+  String get editPrinterPlateClearFollowOff => 'Seguir el ajuste (desactivado)';
+
+  @override
+  String get editPrinterPlateClearOn => 'Activado';
+
+  @override
+  String get editPrinterPlateClearOff => 'Desactivado';
+
+  @override
+  String get editPrinterPlateClearHelp =>
+      'Sustituye el ajuste del servidor para esta impresora. Desactivado va bien con una impresora con cambiador de placas automático.';
+
+  @override
+  String get editPrinterPlateCapacity => 'Capacidad del cambiador de placas';
+
+  @override
+  String get editPrinterPlateCapacityHelp =>
+      'Cuántas placas caben en el cambiador. Déjalo vacío si no hay.';
+
+  @override
+  String get editPrinterPlateCapacityInvalid =>
+      'Introduce un número entero de 1 a 999';
+
+  @override
+  String get editPrinterPlateShowCount => 'Mostrar el contador en la tarjeta';
+
+  @override
+  String get editPrinterPlateShowCountHelp =>
+      'Un cambiador vacío se muestra siempre.';
+
+  @override
+  String get plateRefillAction => 'Rellenar';
+
+  @override
+  String get plateRefillTitle => '¿Rellenar el cambiador de placas?';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return 'Vuelve a poner el contador de $printer en $capacity. Los trabajos en cola de esta impresora se reanudan.';
+  }
+
+  @override
+  String get plateRefilledSnack => 'Cambiador de placas rellenado';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return 'Última placa · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return 'Cambiador vacío · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return 'Cambiador de placas: quedan $remaining de $capacity. Toca para rellenar.';
+  }
 }

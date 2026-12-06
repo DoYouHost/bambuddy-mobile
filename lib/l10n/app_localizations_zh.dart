@@ -10657,4 +10657,66 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get amsQuickLook => '详细耗材列表';
+
+  @override
+  String get editPrinterPlateClear => '确认打印板已清空';
+
+  @override
+  String get editPrinterPlateClearFollowOn => '跟随设置（开）';
+
+  @override
+  String get editPrinterPlateClearFollowOff => '跟随设置（关）';
+
+  @override
+  String get editPrinterPlateClearOn => '开';
+
+  @override
+  String get editPrinterPlateClearOff => '关';
+
+  @override
+  String get editPrinterPlateClearHelp => '覆盖此打印机的服务器设置。带自动换板器的打印机适合选择关。';
+
+  @override
+  String get editPrinterPlateCapacity => '换板器容量';
+
+  @override
+  String get editPrinterPlateCapacityHelp => '换板器可放多少块板。没有换板器时留空。';
+
+  @override
+  String get editPrinterPlateCapacityInvalid => '请输入 1 到 999 之间的整数';
+
+  @override
+  String get editPrinterPlateShowCount => '在卡片上显示数量';
+
+  @override
+  String get editPrinterPlateShowCountHelp => '空的换板器始终会显示。';
+
+  @override
+  String get plateRefillAction => '已补充';
+
+  @override
+  String get plateRefillTitle => '补充换板器？';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return '将 $printer 的数量重置为 $capacity。此打印机队列中的任务会继续。';
+  }
+
+  @override
+  String get plateRefilledSnack => '换板器已补充';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return '最后一块板 · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return '换板器已空 · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return '换板器：剩余 $remaining/$capacity。点按以补充。';
+  }
 }

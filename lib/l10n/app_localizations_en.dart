@@ -11145,4 +11145,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get amsQuickLook => 'Detailed filament list';
+
+  @override
+  String get editPrinterPlateClear => 'Require plate clear';
+
+  @override
+  String get editPrinterPlateClearFollowOn => 'Follow setting (on)';
+
+  @override
+  String get editPrinterPlateClearFollowOff => 'Follow setting (off)';
+
+  @override
+  String get editPrinterPlateClearOn => 'On';
+
+  @override
+  String get editPrinterPlateClearOff => 'Off';
+
+  @override
+  String get editPrinterPlateClearHelp =>
+      'Overrides the server setting for this printer. Off suits a printer with an automatic plate changer.';
+
+  @override
+  String get editPrinterPlateCapacity => 'Plate changer capacity';
+
+  @override
+  String get editPrinterPlateCapacityHelp =>
+      'Plates the changer holds. Leave empty for no changer.';
+
+  @override
+  String get editPrinterPlateCapacityInvalid =>
+      'Enter a whole number from 1 to 999';
+
+  @override
+  String get editPrinterPlateShowCount => 'Show the count on the card';
+
+  @override
+  String get editPrinterPlateShowCountHelp =>
+      'An empty changer is shown regardless.';
+
+  @override
+  String get plateRefillAction => 'Refill';
+
+  @override
+  String get plateRefillTitle => 'Refill the plate changer?';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return 'Sets the count of $printer back to $capacity. Queued jobs for this printer start again.';
+  }
+
+  @override
+  String get plateRefilledSnack => 'Plate changer refilled';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return 'Last plate · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return 'Changer empty · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return 'Plate changer: $remaining of $capacity left. Tap to refill.';
+  }
 }

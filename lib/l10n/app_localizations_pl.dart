@@ -11361,4 +11361,70 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get amsQuickLook => 'Szczegółowa lista filamentu';
+
+  @override
+  String get editPrinterPlateClear => 'Potwierdzenie pustego stołu';
+
+  @override
+  String get editPrinterPlateClearFollowOn => 'Jak w ustawieniach (włączone)';
+
+  @override
+  String get editPrinterPlateClearFollowOff => 'Jak w ustawieniach (wyłączone)';
+
+  @override
+  String get editPrinterPlateClearOn => 'Włączone';
+
+  @override
+  String get editPrinterPlateClearOff => 'Wyłączone';
+
+  @override
+  String get editPrinterPlateClearHelp =>
+      'Zastępuje ustawienie serwera dla tej drukarki. Wyłączone pasuje do drukarki z automatyczną wymianą płyt.';
+
+  @override
+  String get editPrinterPlateCapacity => 'Pojemność zmieniacza płyt';
+
+  @override
+  String get editPrinterPlateCapacityHelp =>
+      'Ile płyt mieści zmieniacz. Puste, gdy drukarka go nie ma.';
+
+  @override
+  String get editPrinterPlateCapacityInvalid =>
+      'Wpisz liczbę całkowitą od 1 do 999';
+
+  @override
+  String get editPrinterPlateShowCount => 'Pokaż licznik na karcie';
+
+  @override
+  String get editPrinterPlateShowCountHelp =>
+      'Pusty zmieniacz pokazuje się zawsze.';
+
+  @override
+  String get plateRefillAction => 'Uzupełnij';
+
+  @override
+  String get plateRefillTitle => 'Uzupełnić zmieniacz płyt?';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return 'Ustawia licznik drukarki $printer z powrotem na $capacity. Zadania w kolejce dla tej drukarki ruszą dalej.';
+  }
+
+  @override
+  String get plateRefilledSnack => 'Zmieniacz płyt uzupełniony';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return 'Ostatnia płyta · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return 'Zmieniacz pusty · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return 'Zmieniacz płyt: zostało $remaining z $capacity. Dotknij, aby uzupełnić.';
+  }
 }

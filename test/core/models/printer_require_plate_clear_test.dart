@@ -2,7 +2,7 @@ import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_create.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// `require_plate_clear` (server #2860, 1.3.2): a printer's own answer to the
+/// `require_plate_clear` (server #2860, 1.3.3): a printer's own answer to the
 /// app-wide setting. An older server drops it on a `PATCH`, so the key's presence
 /// is the only thing that may switch the editor's select and the write on.
 void main() {

@@ -59,6 +59,17 @@ class DemoBackend {
   static const _demoPauseLayers = [96, 192];
   static const _demoWearCostPerHour = 0.25;
 
+  /// What every printer row carries since the plate changer and the per-printer
+  /// plate-clear policy (#3575, #2860): the keys are always there, null when
+  /// unset, and their presence is what the editor reads as "this server knows
+  /// them".
+  static const _demoPlateFields = <String, Object?>{
+    'require_plate_clear': null,
+    'plate_capacity': null,
+    'plates_remaining': null,
+    'plate_changer_show_count': true,
+  };
+
   /// How many machines the demo runs a print on at once, from app settings.
   ///
   /// Two by default, the X1C and the dual-nozzle H2D, so the screens of a
@@ -430,7 +441,7 @@ class DemoBackend {
           final p = rowById(_printers, pid);
           if (p == null) return demoNotFound();
           // The access code is write-only on the real server too.
-          if (m == 'PATCH') p.addAll(body..remove('access_code'));
+          if (m == 'PATCH') return _patchPrinter(p, body);
           return demoOk(p);
         }
         if (at(2, 'status')) return demoOk(statusJson(pid));
@@ -501,6 +512,18 @@ class DemoBackend {
           return demoOk(const {'success': true});
         }
         if (at(2, 'clear-plate')) return demoOk(const {'ok': true});
+        if (at(2, 'refill-plates') && m == 'POST') {
+          final p = rowById(_printers, pid);
+          if (p == null) return demoNotFound();
+          if (p['plate_capacity'] == null) {
+            return demoRefuse(
+              400,
+              'This printer has no plate changer capacity set',
+            );
+          }
+          p['plates_remaining'] = p['plate_capacity'];
+          return demoOk(p);
+        }
         if (at(2, 'wled') && s.length == 4 && m == 'POST') {
           return switch (s[3]) {
             'presets' => demoOk(_wledPresets),
@@ -1539,6 +1562,7 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': 2,
+      ..._demoPlateFields,
       'nozzle_count': 1,
       'wear_cost_per_hour': _demoWearCostPerHour,
       'wled_config': {
@@ -1558,6 +1582,9 @@ class DemoBackend {
       'location': 'Office',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
+      'plate_capacity': 8,
+      'plates_remaining': 1,
       'nozzle_count': 1,
     },
     {
@@ -1570,6 +1597,9 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
+      'plate_capacity': 10,
+      'plates_remaining': 7,
       'nozzle_count': 1,
     },
     // Carries both P2S accessory fan kits — the only configuration that shows
@@ -1585,6 +1615,10 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
+      'plate_capacity': 6,
+      'plates_remaining': 0,
+      'require_plate_clear': false,
       'nozzle_count': 1,
     },
     // The second X1C, and the only reason the fleet is five rather than four:
@@ -1604,6 +1638,7 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': 1,
+      ..._demoPlateFields,
       'nozzle_count': 1,
     },
     // The only machine with two nozzles and a chamber heater, so the four
@@ -1619,6 +1654,7 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
       'nozzle_count': 2,
     },
     // A rack printer: an AMS 3H numbered 28-36 with its dryer, nine external
@@ -1634,6 +1670,7 @@ class DemoBackend {
       'location': 'Office',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
       'nozzle_count': 1,
     },
     // The other rack printer, for the AMS 3P: seven slots numbered 37-43, told
@@ -1648,9 +1685,51 @@ class DemoBackend {
       'location': 'Office',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
       'nozzle_count': 1,
     },
   ];
+
+  /// `PATCH /printers/{id}` as the server applies it: the access code is
+  /// write-only, an explicit null display flag means "unchanged", and the plate
+  /// count follows the capacity (a fresh capacity starts full, a lowered one
+  /// clamps the count, no capacity clears it).
+  DemoResult _patchPrinter(
+    Map<String, dynamic> row,
+    Map<String, dynamic> body,
+  ) {
+    final update = {...body}..remove('access_code');
+    if (update.containsKey('plate_changer_show_count') &&
+        update['plate_changer_show_count'] == null) {
+      update.remove('plate_changer_show_count');
+    }
+    if (update.containsKey('plate_capacity') ||
+        update.containsKey('plates_remaining')) {
+      final capacity = update.containsKey('plate_capacity')
+          ? update['plate_capacity'] as int?
+          : row['plate_capacity'] as int?;
+      final sent = update['plates_remaining'] as int?;
+      if (capacity == null) {
+        update['plates_remaining'] = null;
+      } else if (sent != null) {
+        if (sent > capacity) {
+          return demoRefuse(
+            400,
+            'plates_remaining cannot exceed plate_capacity',
+          );
+        }
+      } else if (row['plate_capacity'] == null ||
+          row['plates_remaining'] == null) {
+        update['plates_remaining'] = capacity;
+      } else {
+        update.remove('plates_remaining');
+        final left = row['plates_remaining'] as int;
+        if (left > capacity) update['plates_remaining'] = capacity;
+      }
+    }
+    row.addAll(update);
+    return demoOk(row);
+  }
 
   /// Full status for the REST endpoint (`id`+`name` included).
   /// For WS frames use [statusData] (id travels as `printer_id`).

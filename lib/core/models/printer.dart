@@ -85,7 +85,7 @@ class Printer {
   bool get servesDispatchPriority =>
       servedKeys.contains(PrinterKey.dispatchPriority);
 
-  /// `require_plate_clear` (#2860) is sent, null or not, from 1.3.2.
+  /// `require_plate_clear` (#2860) is sent, null or not, from 1.3.3.
   bool get servesRequirePlateClear =>
       servedKeys.contains(PrinterKey.requirePlateClear);
 

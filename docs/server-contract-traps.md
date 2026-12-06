@@ -378,6 +378,35 @@ The web names a slot row with `cloudInfo.name` before it falls back to
   ([above](#an-unknown-route-answers-404-or-405)) and the rows keep the older chain.
 - The `k` (pressure advance) the answer also carries is not read.
 
+## Plate clear, per printer, and the plate changer
+
+Server #2860 (1.3.3) and #3575 (1.3.3). Both are `PrinterUpdate` fields, so an
+older server takes them and keeps nothing: the editor offers them only when the
+row carries the key (`Printer.servedKeys`), and `latest` (1.3.2) is the contract
+suite's proof that it carries none.
+
+- **The server raises `awaiting_plate_clear` at every print end** and lets the
+  policy decide whether anything waits on it: the printer's own
+  `require_plate_clear` when set, else the app setting (`plate_clear.applies`). The
+  button, the queue start's confirmation and the watch therefore read
+  `printer override ?? setting`, never the setting alone
+  (`lib/features/common/plate_clear.dart`).
+- **`refill-plates` only resets to the capacity.** The count can be any value
+  through `PATCH` (`plates_remaining`, at most the capacity) but the web has no
+  field for it and neither has the app: a partial top-up is not offered.
+- **A save repeats the unchanged capacity** and must: the server does not read it
+  as a refill (the contract test sets the count to 3, saves, and reads 3 back). A
+  new capacity starts full, a lowered one clamps the count, none clears it.
+- **Capacity 0 is a 422**, so the editor turns 0 and empty into null, as the web
+  does. `plate_changer_show_count` null is "unchanged" (the column is NOT NULL).
+- **A printer whose policy is off spends a plate at every print end**, since
+  nobody clears it by hand (`consume_auto_cleared_plate`); one that requires the
+  confirmation spends none. That is why the two settings sit side by side in the
+  editor.
+- **`printer_plates_changed` is a trigger only.** The count is a column of the
+  printer row, which no socket frame carries, so the frame bumps
+  `platesChangedProvider` and the dashboard re-reads its roster.
+
 ## Deliberate deviations from the web
 
 The web is the default ([AGENTS.md](../AGENTS.md)); these are the places the app follows
