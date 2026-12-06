@@ -52,6 +52,11 @@ class PrinterCommandsRepository {
   Future<void> clearPlate(int printerId) =>
       _post(Endpoints.printerClearPlate(printerId), keepDetail: true);
 
+  /// The plate changer was refilled and its bin emptied: the count goes back to
+  /// the capacity, which releases every job the queue was holding (#3575).
+  Future<void> refillPlates(int printerId) =>
+      _post(Endpoints.printerRefillPlates(printerId));
+
   /// Chamber light: `on=true|false`.
   Future<void> setChamberLight(int printerId, {required bool on}) =>
       _post(Endpoints.chamberLight(printerId), query: {'on': on});

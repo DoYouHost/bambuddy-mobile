@@ -165,6 +165,11 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     );
     ref.onDispose(archiveSub.cancel);
 
+    final platesSub = client.platesChanges.listen(
+      (_) => ref.read(platesChangedProvider.notifier).bump(),
+    );
+    ref.onDispose(platesSub.cancel);
+
     final announcementsSub = client.announcementChanges.listen(
       (_) => ref.read(announcementsChangedProvider.notifier).bump(),
     );

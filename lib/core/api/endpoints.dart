@@ -234,6 +234,12 @@ abstract final class Endpoints {
   static String printerClearPlate(int printerId) =>
       '$apiPrefix/printers/$printerId/clear-plate';
 
+  /// Put the plate changer's count back to its capacity once it was refilled
+  /// (`POST`, empty body; answers the printer row). 400 when the printer has no
+  /// capacity set. Bambuddy-side state only, so it needs no connection.
+  static String printerRefillPlates(int printerId) =>
+      '$apiPrefix/printers/$printerId/refill-plates';
+
   /// Clear the printer's active error dialog (`clean_print_error`) — one call
   /// per printer, not per error. Empty body. 400 when it is not connected.
   static String hmsClear(int printerId) =>

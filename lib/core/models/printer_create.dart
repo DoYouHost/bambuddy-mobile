@@ -53,6 +53,8 @@ class PrinterUpdate {
     this.wearCostPerHour,
     this.dispatchPriority,
     this.requirePlateClear,
+    this.plateCapacity,
+    this.plateChangerShowCount = true,
     this.served = const {},
   });
 
@@ -74,6 +76,13 @@ class PrinterUpdate {
 
   /// The printer's own plate-clear policy (#2860): null follows the app setting.
   final bool? requirePlateClear;
+
+  /// Plates the changer holds (#3575), 1 to 999; null turns counting off. The
+  /// count itself is never sent: the server fills a freshly set capacity and
+  /// clamps the count to a lowered one, and repeating an unchanged capacity on
+  /// every save is how the web does it too.
+  final int? plateCapacity;
+  final bool plateChangerShowCount;
 
   /// The row's `Printer.servedKeys`. A field from [PrinterKey] is sent only
   /// when its key is in here: an older server takes it and drops it unseen.
@@ -103,7 +112,14 @@ class PrinterUpdate {
       ),
     if (served.contains(PrinterKey.requirePlateClear))
       PrinterKey.requirePlateClear: requirePlateClear,
+    if (served.contains(PrinterKey.plateCapacity)) ...{
+      PrinterKey.plateCapacity: plateCapacity?.clamp(1, maxPlateCapacity),
+      PrinterKey.plateChangerShowCount: plateChangerShowCount,
+    },
   };
+
+  /// `PrinterUpdate.plate_capacity`'s `le=999`.
+  static const maxPlateCapacity = 999;
 
   /// `PrinterUpdate.dispatch_priority`'s `le=100000`.
   static const maxDispatchPriority = 100000;

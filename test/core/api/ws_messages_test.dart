@@ -112,6 +112,24 @@ void main() {
       }
     });
 
+    test('printer_plates_changed names the printer and nothing else', () {
+      // The counts ride along but are not read: they are columns of the
+      // printer row, and the roster re-read brings the authoritative ones.
+      final msg = parseWsMessage(
+        '{"type":"printer_plates_changed","printer_id":4,'
+        '"data":{"plates_remaining":3,"plate_capacity":10}}',
+      );
+      expect(msg, isA<WsPlatesChanged>());
+      expect((msg! as WsPlatesChanged).printerId, 4);
+    });
+
+    test('printer_plates_changed with no printer is unknown, not a crash', () {
+      expect(
+        parseWsMessage('{"type":"printer_plates_changed"}'),
+        isA<WsUnknown>(),
+      );
+    });
+
     test('announcements_changed is a bare trigger', () {
       expect(
         parseWsMessage('{"type":"announcements_changed"}'),

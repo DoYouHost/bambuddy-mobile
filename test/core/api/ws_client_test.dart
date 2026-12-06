@@ -777,6 +777,11 @@ void main() {
         (c) => c.announcementChanges,
       ),
       (
+        'printer_plates_changed',
+        '{"type":"printer_plates_changed","printer_id":4,"data":{}}',
+        (c) => c.platesChanges,
+      ),
+      (
         'print_confirm_request',
         '{"type":"print_confirm_request","printer_id":1,"data":{"archive_id":5}}',
         (c) => c.confirmRequests,

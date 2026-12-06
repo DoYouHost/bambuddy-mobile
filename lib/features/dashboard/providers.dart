@@ -109,6 +109,10 @@ class DashboardNotifier extends Notifier<DashboardState> {
       (_, connected) => _retune(connected: connected, generation: generation),
     );
 
+    // The plate changer count is a column of the printer row, which the
+    // socket never carries: its frame says only that the roster is stale.
+    ref.listen(platesChangedProvider, (_, _) => _poll(generation));
+
     _arm(connected: _wsConnectedNow(), generation: generation);
     ref.onDispose(() => _timer?.cancel());
     Future.microtask(() => _poll(generation));

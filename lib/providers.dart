@@ -955,6 +955,10 @@ final archiveChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
 /// reading it re-fetches when it is the tab being looked at.
 final inventoryChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
 
+/// Bumped when a printer's plate changer count moves; the dashboard re-reads its
+/// roster, which is where the count lives.
+final platesChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
+
 /// Bumped when the server says its announcements changed.
 final announcementsChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
 

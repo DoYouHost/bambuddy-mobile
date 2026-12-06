@@ -1022,6 +1022,8 @@ class RecordingCommands implements PrinterCommandsRepository {
   @override
   Future<void> clearPlate(int id) => _do('clearPlate:$id');
   @override
+  Future<void> refillPlates(int id) => _do('refillPlates:$id');
+  @override
   Future<void> setChamberLight(int id, {required bool on}) =>
       _do('light:$id:$on');
   @override
