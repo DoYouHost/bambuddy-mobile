@@ -489,6 +489,33 @@ void main() {
       await _leave(tester);
     });
 
+    testWidgets('a printer of another model is listed off', (tester) async {
+      final transport = _transport(
+        _list([
+          {..._job(2, printerId: null), 'sliced_for_model': 'X1C'},
+        ]),
+        fleet: const WearFleet(
+          printers: [
+            PrinterWithStatus(
+              printer: Printer(id: 7, name: 'Desk', model: 'A1 mini'),
+            ),
+            PrinterWithStatus(
+              printer: Printer(id: 8, name: 'Workshop', model: 'P1S'),
+            ),
+          ],
+          queuePending: 1,
+        ),
+      );
+      await _pump(tester, transport);
+      await _openJob(tester, 'job2');
+      await _tapOn(tester, find.text(pl.queueStart));
+
+      expect(find.text(pl.wearPrinterOtherModel), findsOneWidget);
+      expect(tester.widget<WearRow>(_row('Desk')).onTap, isNull);
+      expect(tester.widget<WearRow>(_row('Workshop')).onTap, isNotNull);
+      await _leave(tester);
+    });
+
     testWidgets('a job the start claims is released with no questions', (
       tester,
     ) async {

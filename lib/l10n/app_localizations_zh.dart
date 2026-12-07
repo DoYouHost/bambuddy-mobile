@@ -10811,4 +10811,17 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '$filament 不足：$slots 仅剩 $remaining g，任务需要 $required g';
   }
+
+  @override
+  String queuePrinterWrongGcode(String model) {
+    return '与 $model G-code 不兼容';
+  }
+
+  @override
+  String queuePrinterWrongGcodeNote(String sliced, String model) {
+    return '为 $sliced 切片，无法在 $model 上打印';
+  }
+
+  @override
+  String get wearPrinterOtherModel => '机型不符';
 }

@@ -11405,6 +11405,19 @@ class AppLocalizationsPt extends AppLocalizations {
   ) {
     return 'Não há $filament suficiente: $slots tem $remaining g, o trabalho precisa de $required g';
   }
+
+  @override
+  String queuePrinterWrongGcode(String model) {
+    return 'incompatível com o G-code de $model';
+  }
+
+  @override
+  String queuePrinterWrongGcodeNote(String sliced, String model) {
+    return 'Slice feito para $sliced, não imprime na $model';
+  }
+
+  @override
+  String get wearPrinterOtherModel => 'Outro modelo';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22819,4 +22832,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   ) {
     return 'Não há $filament suficiente: $slots tem $remaining g, o trabalho precisa de $required g';
   }
+
+  @override
+  String queuePrinterWrongGcode(String model) {
+    return 'incompatível com o G-code de $model';
+  }
+
+  @override
+  String queuePrinterWrongGcodeNote(String sliced, String model) {
+    return 'Fatiado para $sliced, não imprime na $model';
+  }
+
+  @override
+  String get wearPrinterOtherModel => 'Outro modelo';
 }

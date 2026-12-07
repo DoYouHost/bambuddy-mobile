@@ -4468,5 +4468,8 @@
   "queueTodoShortPlain": "Za mało {filament}",
   "queueTodoShortIn": "Za mało {filament} w {slots}",
   "queueTodoShortHas": "Za mało {filament}: {slots} ma {remaining} g",
-  "queueTodoShortNeeds": "Za mało {filament}: {slots} ma {remaining} g, zadanie potrzebuje {required} g"
+  "queueTodoShortNeeds": "Za mało {filament}: {slots} ma {remaining} g, zadanie potrzebuje {required} g",
+  "queuePrinterWrongGcode": "niezgodne z G-code dla {model}",
+  "queuePrinterWrongGcodeNote": "Plik pocięty pod {sliced} nie wydrukuje się na {model}",
+  "wearPrinterOtherModel": "Inny model"
 }

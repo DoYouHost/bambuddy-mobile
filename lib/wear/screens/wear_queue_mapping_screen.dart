@@ -9,6 +9,7 @@ import '../../core/ams/filament_mapping.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_item.dart';
+import '../../core/printers/gcode_compat.dart';
 import '../../core/printers/nozzle_rack.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../core/watch/wear_queue_op.dart';
@@ -509,7 +510,11 @@ class _SlotPicker extends StatelessWidget {
 /// The printers a job without one can start on, the phone's picker: every one
 /// that is not printing, an offline one included — the server wakes it.
 class WearQueuePrinterPicker extends ConsumerWidget {
-  const WearQueuePrinterPicker({super.key});
+  const WearQueuePrinterPicker({super.key, this.slicedFor});
+
+  /// The model the job's file was sliced for: a printer that cannot run it is
+  /// listed off (#3843).
+  final String? slicedFor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -532,22 +537,32 @@ class WearQueuePrinterPicker extends ConsumerWidget {
             wearBodyLine(l10n.queueNoFreePrinters),
           if (fleet != null && !fleet.stale)
             for (final p in free) ...[
-              WearRow(
-                title: p.printer.name,
-                lines: [
-                  wearRowLine(
-                    wearStateOf(p.status).label(l10n),
-                    color: wearStateOf(
-                      p.status,
-                    ).colorIn(Theme.of(context).colorScheme),
-                  ),
-                ],
-                onTap: () => Navigator.of(context).pop(p.printer.id),
-              ),
+              _row(context, l10n, p),
               const SizedBox(height: WearSpace.inGroup),
             ],
         ],
       ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    AppLocalizations l10n,
+    PrinterWithStatus p,
+  ) {
+    final ok = isGcodeCompatible(slicedFor, p.printer.model);
+    final state = wearStateOf(p.status);
+    return WearRow(
+      title: p.printer.name,
+      lines: [
+        wearRowLine(
+          ok ? state.label(l10n) : l10n.wearPrinterOtherModel,
+          color: ok
+              ? state.colorIn(Theme.of(context).colorScheme)
+              : Theme.of(context).colorScheme.error,
+        ),
+      ],
+      onTap: ok ? () => Navigator.of(context).pop(p.printer.id) : null,
     );
   }
 }

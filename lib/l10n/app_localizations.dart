@@ -18666,6 +18666,24 @@ abstract class AppLocalizations {
     int remaining,
     int required,
   );
+
+  /// Under a printer a file cannot be sent to: the model the file was sliced for
+  ///
+  /// In en, this message translates to:
+  /// **'incompatible with {model} G-code'**
+  String queuePrinterWrongGcode(String model);
+
+  /// Error under the printer select of a queued job whose printer cannot run its file
+  ///
+  /// In en, this message translates to:
+  /// **'Sliced for {sliced}, cannot print on {model}'**
+  String queuePrinterWrongGcodeNote(String sliced, String model);
+
+  /// Watch printer picker: this printer's model cannot run the job's file
+  ///
+  /// In en, this message translates to:
+  /// **'Other model'**
+  String get wearPrinterOtherModel;
 }
 
 class _AppLocalizationsDelegate

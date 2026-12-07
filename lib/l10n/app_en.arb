@@ -8428,5 +8428,30 @@
         "type": "int"
       }
     }
+  },
+  "queuePrinterWrongGcode": "incompatible with {model} G-code",
+  "@queuePrinterWrongGcode": {
+    "description": "Under a printer a file cannot be sent to: the model the file was sliced for",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "queuePrinterWrongGcodeNote": "Sliced for {sliced}, cannot print on {model}",
+  "@queuePrinterWrongGcodeNote": {
+    "description": "Error under the printer select of a queued job whose printer cannot run its file",
+    "placeholders": {
+      "sliced": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "wearPrinterOtherModel": "Other model",
+  "@wearPrinterOtherModel": {
+    "description": "Watch printer picker: this printer's model cannot run the job's file"
   }
 }

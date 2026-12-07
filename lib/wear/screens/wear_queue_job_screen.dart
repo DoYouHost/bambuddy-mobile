@@ -221,7 +221,9 @@ class _JobBodyState extends ConsumerState<_JobBody> with WearAction {
     }
     var printerId = item.printerId;
     printerId ??= await Navigator.of(context).push<int>(
-      MaterialPageRoute<int>(builder: (_) => const WearQueuePrinterPicker()),
+      MaterialPageRoute<int>(
+        builder: (_) => WearQueuePrinterPicker(slicedFor: item.slicedForModel),
+      ),
     );
     if (printerId == null || !context.mounted) return;
     // A start that claims the job takes no change before it, so no mapping;

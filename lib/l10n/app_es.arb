@@ -5157,5 +5157,8 @@
   "queueTodoShortPlain": "No hay suficiente {filament}",
   "queueTodoShortIn": "No hay suficiente {filament} en {slots}",
   "queueTodoShortHas": "No hay suficiente {filament}: {slots} tiene {remaining} g",
-  "queueTodoShortNeeds": "No hay suficiente {filament}: {slots} tiene {remaining} g, el trabajo necesita {required} g"
+  "queueTodoShortNeeds": "No hay suficiente {filament}: {slots} tiene {remaining} g, el trabajo necesita {required} g",
+  "queuePrinterWrongGcode": "incompatible con el G-code de {model}",
+  "queuePrinterWrongGcodeNote": "Laminado para {sliced}, no se puede imprimir en {model}",
+  "wearPrinterOtherModel": "Otro modelo"
 }

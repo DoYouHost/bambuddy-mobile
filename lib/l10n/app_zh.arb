@@ -3139,5 +3139,8 @@
   "queueTodoShortPlain": "{filament} 不足",
   "queueTodoShortIn": "{slots} 中的 {filament} 不足",
   "queueTodoShortHas": "{filament} 不足：{slots} 仅剩 {remaining} g",
-  "queueTodoShortNeeds": "{filament} 不足：{slots} 仅剩 {remaining} g，任务需要 {required} g"
+  "queueTodoShortNeeds": "{filament} 不足：{slots} 仅剩 {remaining} g，任务需要 {required} g",
+  "queuePrinterWrongGcode": "与 {model} G-code 不兼容",
+  "queuePrinterWrongGcodeNote": "为 {sliced} 切片，无法在 {model} 上打印",
+  "wearPrinterOtherModel": "机型不符"
 }

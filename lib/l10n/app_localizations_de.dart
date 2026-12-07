@@ -11421,4 +11421,17 @@ class AppLocalizationsDe extends AppLocalizations {
   ) {
     return 'Zu wenig $filament: $slots hat $remaining g, der Auftrag braucht $required g';
   }
+
+  @override
+  String queuePrinterWrongGcode(String model) {
+    return 'nicht kompatibel mit $model-G-Code';
+  }
+
+  @override
+  String queuePrinterWrongGcodeNote(String sliced, String model) {
+    return 'Für $sliced geslict, auf $model nicht druckbar';
+  }
+
+  @override
+  String get wearPrinterOtherModel => 'Anderes Modell';
 }

@@ -894,7 +894,14 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
       }
       return;
     }
-    final added = await _queueFiles(s.selected.toList(), 'files.add_to_queue');
+    final added = await _queueFiles(
+      s.selected.toList(),
+      'files.add_to_queue',
+      slicedFor: [
+        for (final f in s.files)
+          if (s.selected.contains(f.id)) f.slicedForModel,
+      ],
+    );
     if (added && mounted) {
       ref.read(fileManagerProvider.notifier).clearSelection();
     }
@@ -907,7 +914,11 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
       await _printFile(file, schedule: QueueScheduleType.queue);
       return;
     }
-    await _queueFiles([file.id], 'file_actions.add_to_queue');
+    await _queueFiles(
+      [file.id],
+      'file_actions.add_to_queue',
+      slicedFor: [file.slicedForModel],
+    );
   }
 
   Future<bool> _billingOn() =>
@@ -1007,7 +1018,11 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
 
   /// Queues [ids], first asking where when the server can be told (#3112).
   /// Returns whether anything was queued.
-  Future<bool> _queueFiles(List<int> ids, String action) async {
+  Future<bool> _queueFiles(
+    List<int> ids,
+    String action, {
+    required List<String?> slicedFor,
+  }) async {
     final repo = ref.read(libraryRepositoryProvider);
     // The bulk route checks no budget and takes no cost center, so on a billing
     // server it would queue jobs that can then never start: each file goes in
@@ -1035,6 +1050,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
             context,
             fileCount: ids.length,
             printers: printers,
+            slicedFor: slicedFor,
           );
           if (picked == null || !mounted) return false;
           target = picked;

@@ -19,6 +19,7 @@ import '../../core/models/plate_list.dart';
 import '../../core/models/printer_capabilities.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/settings/print_options.dart';
+import '../../core/printers/gcode_compat.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -453,6 +454,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         style: t.bodyPlain.copyWith(color: t.textTertiary),
       );
     }
+    final sliced = widget.item.slicedForModel;
+    final wrong = _wrongPrinterModel(watch: true);
     // A select, not a tile per printer: a farm of twenty would be twenty tiles
     // between the toggle and the rest of the form. Typing narrows it by name.
     return dashCombo<int>(
@@ -461,6 +464,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       label: Text(l10n.queueEditPrinter),
       filterable: true,
       initialSelection: _printerId,
+      errorText: wrong == null
+          ? null
+          : l10n.queuePrinterWrongGcodeNote(sliced!, wrong),
+      decorationTheme: dashInputTheme(t).copyWith(errorMaxLines: 5),
       onSelected: (id) => setState(() {
         if (id == null || id == _printerId) return;
         _nozzleRackChoice.clear();
@@ -469,25 +476,42 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         _amsMapping = null;
         _printerId = id;
       }),
-      entries: [
-        for (final p in printers)
-          DropdownMenuEntry(
-            value: p.id,
-            label: p.name,
-            labelWidget: logTag(
-              'queue_edit.printer',
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(p.name, style: t.titleSm),
-                  if (_printerDetail(p) case final detail
-                      when detail.isNotEmpty)
-                    Text(detail, style: t.monoMicro),
-                ],
-              ),
+      entries: [for (final p in printers) _printerEntry(l10n, t, p, sliced)],
+    );
+  }
+
+  /// A printer that cannot run the file is listed, off, with the reason, as
+  /// the web does (`PrinterSelector.tsx`).
+  DropdownMenuEntry<int> _printerEntry(
+    AppLocalizations l10n,
+    DashTokens t,
+    Printer p,
+    String? sliced,
+  ) {
+    final ok = isGcodeCompatible(sliced, p.model);
+    return DropdownMenuEntry(
+      value: p.id,
+      label: p.name,
+      enabled: ok,
+      labelWidget: logTag(
+        'queue_edit.printer',
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              p.name,
+              style: ok ? t.titleSm : t.titleSm.copyWith(color: t.textTertiary),
             ),
-          ),
-      ],
+            if (_printerDetail(p) case final detail when detail.isNotEmpty)
+              Text(detail, style: t.monoMicro),
+            if (!ok)
+              Text(
+                l10n.queuePrinterWrongGcode(sliced!),
+                style: t.monoMicro.copyWith(color: t.dangerInk),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -545,8 +569,21 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   Widget _submitAction(AppLocalizations l10n) => QueueSubmitAction(
     id: widget._isCreate ? 'queue_create.save' : 'queue_edit.save',
     label: widget._isCreate ? l10n.queueCreateSubmit : l10n.queueEditSave,
-    onPressed: _saving || !_costCenterAllowsSubmit ? null : _submit,
+    onPressed:
+        _saving ||
+            !_costCenterAllowsSubmit ||
+            _wrongPrinterModel(watch: true) != null
+        ? null
+        : _submit,
   );
+
+  /// The selected printer's model when its G-code is another's, else null: the
+  /// job would be refused (#3843), and on an older server printed as it is.
+  String? _wrongPrinterModel({required bool watch}) {
+    if (_modelMode) return null;
+    final model = _resolvedTargetModel(watch: watch);
+    return isGcodeCompatible(widget.item.slicedForModel, model) ? null : model;
+  }
 
   // --- Billing ---
 

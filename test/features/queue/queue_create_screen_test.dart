@@ -292,7 +292,7 @@ void main() {
   group('printer select', () {
     final farm = [
       for (var i = 1; i <= 20; i++)
-        Printer(id: i, name: 'Farm-$i', model: 'X1C', ipAddress: '10.0.0.$i'),
+        Printer(id: i, name: 'Farm-$i', model: 'X2D', ipAddress: '10.0.0.$i'),
     ];
 
     testWidgets('a farm is one field, not a tile per printer', (tester) async {

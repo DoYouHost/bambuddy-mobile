@@ -5157,5 +5157,8 @@
   "queueTodoShortPlain": "Zu wenig {filament}",
   "queueTodoShortIn": "Zu wenig {filament} in {slots}",
   "queueTodoShortHas": "Zu wenig {filament}: {slots} hat {remaining} g",
-  "queueTodoShortNeeds": "Zu wenig {filament}: {slots} hat {remaining} g, der Auftrag braucht {required} g"
+  "queueTodoShortNeeds": "Zu wenig {filament}: {slots} hat {remaining} g, der Auftrag braucht {required} g",
+  "queuePrinterWrongGcode": "nicht kompatibel mit {model}-G-Code",
+  "queuePrinterWrongGcodeNote": "Für {sliced} geslict, auf {model} nicht druckbar",
+  "wearPrinterOtherModel": "Anderes Modell"
 }

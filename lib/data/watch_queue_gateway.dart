@@ -69,6 +69,7 @@ class WatchQueueGateway {
     'created_by_id',
     'plate_id',
     'target_model',
+    'sliced_for_model',
     'variants',
     'ams_mapping',
     'nozzle_rack_choice',

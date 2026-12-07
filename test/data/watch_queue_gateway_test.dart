@@ -73,6 +73,7 @@ Map<String, dynamic> _row(
   'printer_name': 'X1 Carbon Workshop',
   'print_time_seconds': 12345,
   'plate_id': 1,
+  'sliced_for_model': 'X1C',
   'ams_mapping': [0, 1, 2, 3],
   // What a full row carries and the watch never reads.
   'filament_type': 'PLA, PETG, PLA, PLA',
@@ -120,6 +121,18 @@ void main() {
     final items = (answer['items'] as List).cast<Map<String, dynamic>>();
     expect(items, hasLength(2));
     expect(items.firstWhere((i) => i['id'] == 1)['status'], 'printing');
+  });
+
+  // Without it the watch cannot tell which printers may run the job (#3843).
+  test('the model a job was sliced for reaches the watch', () async {
+    final (gateway, _) = _gateway({
+      _pending: [_row(1)],
+      _printing: const <Object>[],
+    });
+
+    final answer = await gateway.run(WearQueueOp.list, const {});
+
+    expect((answer['items'] as List).single['sliced_for_model'], 'X1C');
   });
 
   test('a failed queue read is an error, not an empty queue', () async {

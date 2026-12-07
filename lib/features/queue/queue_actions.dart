@@ -8,6 +8,7 @@ import '../../core/app_context.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_item.dart';
+import '../../core/printers/gcode_compat.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -127,7 +128,12 @@ Future<void> _sendQueuedPrint(
   final claims = providers.read(startClaimsJobProvider(item.createdById));
   var printerId = item.printerId ?? onPrinter;
   if (printerId == null) {
-    final printer = await _pickQueuePrinter(context, ref, l10n);
+    final printer = await _pickQueuePrinter(
+      context,
+      ref,
+      l10n,
+      slicedFor: item.slicedForModel,
+    );
     if (printer == null || !context.mounted) return;
     printerId = printer.id;
   }
@@ -273,8 +279,9 @@ Future<bool?> _plateClearOverride(
 Future<Printer?> _pickQueuePrinter(
   BuildContext context,
   WidgetRef ref,
-  AppLocalizations l10n,
-) async {
+  AppLocalizations l10n, {
+  required String? slicedFor,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final List<PrinterCandidate> candidates;
   try {
@@ -305,6 +312,9 @@ Future<Printer?> _pickQueuePrinter(
           for (final c in candidates)
             _PrinterCandidateTile(
               candidate: c,
+              wrongGcode: isGcodeCompatible(slicedFor, c.printer.model)
+                  ? null
+                  : slicedFor,
               onTap: () => Navigator.pop(ctx, c.printer),
             ),
         ],
@@ -317,9 +327,16 @@ Future<Printer?> _pickQueuePrinter(
 /// icon if printer has smart plug assigned (bambuddy will wake it before start).
 /// No explanatory text.
 class _PrinterCandidateTile extends StatelessWidget {
-  const _PrinterCandidateTile({required this.candidate, required this.onTap});
+  const _PrinterCandidateTile({
+    required this.candidate,
+    required this.wrongGcode,
+    required this.onTap,
+  });
 
   final PrinterCandidate candidate;
+
+  /// The model the file was sliced for, when this printer cannot run it.
+  final String? wrongGcode;
   final VoidCallback onTap;
 
   @override
@@ -329,17 +346,28 @@ class _PrinterCandidateTile extends StatelessWidget {
     final t = DashTokens.of(context);
     final p = candidate.printer;
     final offline = !candidate.online;
+    final wrong = wrongGcode;
+    final off = offline || wrong != null;
 
     return ListTile(
+      enabled: wrong == null,
       leading: Icon(
-        offline ? Icons.print_disabled_outlined : Icons.print_outlined,
-        color: offline ? theme.disabledColor : null,
+        off ? Icons.print_disabled_outlined : Icons.print_outlined,
+        color: off ? theme.disabledColor : null,
       ),
       title: Text(p.name),
       subtitle: Text(
-        offline ? l10n.offline : l10n.online,
+        wrong != null
+            ? l10n.queuePrinterWrongGcode(wrong)
+            : offline
+            ? l10n.offline
+            : l10n.online,
         style: theme.textTheme.bodySmall?.copyWith(
-          color: offline ? theme.disabledColor : theme.colorScheme.primary,
+          color: wrong != null
+              ? t.dangerInk
+              : offline
+              ? theme.disabledColor
+              : theme.colorScheme.primary,
         ),
       ),
       trailing: candidate.hasPlug
