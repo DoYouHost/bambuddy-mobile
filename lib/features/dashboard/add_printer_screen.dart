@@ -1175,13 +1175,17 @@ bool rateIsValid(String text) {
   return v != null && v >= 0 && v <= 100000;
 }
 
-/// A priority as typed: ASCII digits only, so `0x10`, `+5` and `1e3` are not
-/// numbers here (`int.tryParse` reads the first as 16). Null for empty or odd
-/// input.
-int? parseDispatchPriority(String text) {
+/// ASCII digits only, so `0x10`, `+5` and `1e3` are not numbers here
+/// (`int.tryParse` reads the first as 16). Null for empty or odd input.
+int? _asciiInt(String text, {required int maxDigits}) {
   final t = text.trim();
-  return RegExp(r'^\d{1,6}$').hasMatch(t) ? int.parse(t) : null;
+  return t.length <= maxDigits && RegExp(r'^\d+$').hasMatch(t)
+      ? int.parse(t)
+      : null;
 }
+
+/// A priority as typed.
+int? parseDispatchPriority(String text) => _asciiInt(text, maxDigits: 6);
 
 /// The server's own bound (`Field(ge=0, le=100000)`) on a whole number, checked
 /// before it 422s. Empty is allowed: it clears the priority, which sorts last.
@@ -1191,19 +1195,17 @@ bool dispatchPriorityIsValid(String text) {
   return v != null && v <= PrinterUpdate.maxDispatchPriority;
 }
 
-/// A capacity as typed: ASCII digits only, one to three of them. Zero and
-/// empty both mean "no changer", as the web reads them, so both give null.
+/// A capacity as typed. Zero and empty both mean "no changer", as the web reads
+/// them, so both give null.
 int? parsePlateCapacity(String text) {
-  final t = text.trim();
-  if (!RegExp(r'^\d{1,3}$').hasMatch(t)) return null;
-  final v = int.parse(t);
+  final v = _asciiInt(text, maxDigits: 3);
   return v == 0 ? null : v;
 }
 
 /// The server's own bound (`Field(ge=1, le=999)`), checked before it 422s.
 /// Empty and 0 are allowed: they turn counting off.
 bool plateCapacityIsValid(String text) =>
-    text.trim().isEmpty || RegExp(r'^\d{1,3}$').hasMatch(text.trim());
+    text.trim().isEmpty || _asciiInt(text, maxDigits: 3) != null;
 
 /// A printer's own answer to the server's plate-clear setting (#2860): follow
 /// it, or decide for itself.
