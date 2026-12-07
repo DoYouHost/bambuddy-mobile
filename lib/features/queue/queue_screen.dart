@@ -16,7 +16,6 @@ import 'queue_actions.dart';
 import 'queue_bulk_edit_screen.dart';
 import 'queue_card.dart';
 import 'queue_history.dart';
-import '../common/search_debouncer.dart';
 import 'queue_providers.dart';
 import 'queue_removal.dart';
 import 'queue_resume_banner.dart';
@@ -50,7 +49,6 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   /// The label filter's text, held here so the field keeps it while the To do
   /// tab hides the field.
   final _labelText = TextEditingController();
-  final _labelDebounce = SearchDebouncer(const Duration(milliseconds: 300));
 
   /// The queue and its history, the web's first and History tabs, and the To do
   /// tab (#3615) on a server that has it: three or two, so the controller is made
@@ -199,7 +197,6 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   void dispose() {
     _stopTimer();
     _lifecycle.dispose();
-    _labelDebounce.dispose();
     _labelText.dispose();
     _tabs.dispose();
     for (final retired in _retired) {
@@ -376,11 +373,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                     id: 'queue.label_filter',
                     controller: _labelText,
                     hintText: l10n.queueLabelFilterHint,
-                    onChanged: (text) => _labelDebounce.run(text, (query) {
-                      if (mounted) {
-                        ref.read(queueLabelQueryProvider.notifier).set(query);
-                      }
-                    }),
+                    onChanged: ref.read(queueLabelQueryProvider.notifier).set,
                   ),
                 ),
               Expanded(

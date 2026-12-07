@@ -36,12 +36,12 @@ class QueueLabelQueryNotifier extends Notifier<String> {
 }
 
 /// The label filter in force: none on a server without labels, where a leftover
-/// query would hide every job with no field on screen to clear it.
-final queueLabelFilterProvider = Provider.autoDispose<String>(
-  (ref) => ref.watch(queueLabelProvider).orFalse
-      ? ref.watch(queueLabelQueryProvider)
-      : '',
-);
+/// query would hide every job with no field on screen to clear it. The query is
+/// watched either way, so it stays what the field shows.
+final queueLabelFilterProvider = Provider.autoDispose<String>((ref) {
+  final query = ref.watch(queueLabelQueryProvider).trim();
+  return ref.watch(queueLabelProvider).orFalse ? query : '';
+});
 
 /// Print queue (M5). Shows only ACTIVE items (pending, scheduled, printing, paused)
 /// sorted by `position` — history (completed/cancelled) lives in archive, not queue.
@@ -74,6 +74,8 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     if (!ref.mounted) return;
     // No profile (mid server-change) → nothing to fetch; mirrors [build].
     if (ref.read(serverProfileProvider) == null) return;
+    final mine = ++_refreshes;
+    _refreshing++;
     state = const AsyncLoading<List<QueueItem>>();
     final skipped = ref.exists(queueSkippedProvider)
         ? ref.read(queueSkippedProvider.notifier).refresh()
@@ -86,10 +88,16 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
       () async =>
           activeQueue(await ref.read(queueRepositoryProvider).fetchActive()),
     );
+    _refreshing--;
     if (!ref.mounted) return;
-    state = next;
+    // A newer one is out, and its answer is the later truth.
+    if (mine == _refreshes) state = next;
     await Future.wait([skipped, todo]);
   }
+
+  /// Refreshes started and still out, for [reorder] to know one overlapped it.
+  int _refreshes = 0;
+  int _refreshing = 0;
 
   /// Optimistic reorder (drag&drop). Indices in `onReorderItem` convention from
   /// `ReorderableListView` — `newIndex` is already adjusted for removing from
@@ -136,6 +144,8 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     ];
     state = AsyncValue.data(list); // optimistic
 
+    final refreshes = _refreshes;
+    final refreshOut = _refreshing > 0;
     _reordering = true;
     try {
       final repo = ref.read(queueRepositoryProvider);
@@ -145,14 +155,22 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
                 for (var i = 0; i < list.length; i++)
                   (id: list[i].id, position: i + 1),
               ]
-            : await _ownPositions(repo, reordered),
+            : await _filteredPositions(repo, reordered),
       );
+      // A poll asked before the server had the drag may have put the old order
+      // back over it.
+      if (ref.mounted && (refreshOut || _refreshes != refreshes)) {
+        unawaited(refresh());
+      }
       return ActionOutcome.ok;
     } catch (e) {
       final live = ref.mounted ? state.value : null;
       final row = live?.where((i) => i.id == moved.id).firstOrNull;
-      // Gone meanwhile (deleted, finished): there is no row left to move.
-      if (row != null) {
+      // Gone meanwhile (deleted, finished): there is no row left to move. A
+      // filtered drag shifted other rows too, which go back either way.
+      if (live != null && shown != null) {
+        state = AsyncValue.data(_shownBack(shown, current, live));
+      } else if (row != null) {
         state = AsyncValue.data(_placedBack(row, current, live!));
       }
       if (e is! AppApiException) rethrow;
@@ -164,21 +182,57 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
 
   bool _reordering = false;
 
-  /// The waiting rows of [reordered] on the positions they already hold between
-  /// them. Read fresh: a reorder leaves the rows here with their old `position`.
-  Future<List<({int id, int position})>> _ownPositions(
+  /// The positions to send for a filtered drag, read fresh since a reorder
+  /// leaves the rows here with their old `position`. The shown waiting rows swap
+  /// among the positions they already hold, as the web does it. Where positions
+  /// are shared (a pipeline run's jobs all get 0) a swap would change nothing,
+  /// so every waiting row is numbered, the hidden ones keeping their places.
+  Future<List<({int id, int position})>> _filteredPositions(
     QueueRepository repo,
     List<QueueItem> reordered,
   ) async {
-    final held = {for (final i in await repo.fetchActive()) i.id: i.position};
+    final waiting = [
+      for (final i in activeQueue(await repo.fetchActive()))
+        if (queuePrintingFirst(i) != 0) i,
+    ];
+    final held = {for (final i in waiting) i.id: i.position};
     final ids = [
       for (final i in reordered)
-        if (queuePrintingFirst(i) != 0 && held.containsKey(i.id)) i.id,
+        if (held.containsKey(i.id)) i.id,
     ];
-    final slots = [for (final id in ids) held[id]!]..sort();
+    if (held.values.toSet().length == held.length) {
+      final slots = [for (final id in ids) held[id]!]..sort();
+      return [
+        for (var i = 0; i < ids.length; i++) (id: ids[i], position: slots[i]),
+      ];
+    }
+    final moved = ids.toSet();
+    var next = 0;
     return [
-      for (var i = 0; i < ids.length; i++) (id: ids[i], position: slots[i]),
+      for (final (i, row) in waiting.indexed)
+        (id: moved.contains(row.id) ? ids[next++] : row.id, position: i + 1),
     ];
+  }
+
+  /// [rows] with the filtered ones in the order [before] had them.
+  List<QueueItem> _shownBack(
+    bool Function(QueueItem item) shown,
+    List<QueueItem> before,
+    List<QueueItem> rows,
+  ) {
+    final was = {for (final (i, item) in before.indexed) item.id: i};
+    final back = rows.where(shown).toList()
+      ..sort((a, b) {
+        final byPrinting = queuePrintingFirst(
+          a,
+        ).compareTo(queuePrintingFirst(b));
+        if (byPrinting != 0) return byPrinting;
+        return (was[a.id] ?? before.length).compareTo(
+          was[b.id] ?? before.length,
+        );
+      });
+    var next = 0;
+    return [for (final item in rows) shown(item) ? back[next++] : item];
   }
 
   /// [rows] with [item] moved to where [before] had it: just below the lowest

@@ -19,6 +19,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/color_dot.dart';
 import '../common/dash_async.dart';
+import '../common/search_debouncer.dart';
 import 'color_substitution_chip.dart';
 import 'queue_edit_screen.dart';
 import 'queue_item_view.dart';
@@ -93,8 +94,14 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
   @override
   Future<QueueHistoryState> build() {
     ref.watch(queueRepositoryProvider);
-    // The server filters the history, so a new filter is a new first page.
-    ref.watch(queueLabelFilterProvider);
+    // The server filters the history, so a new filter is a new first page, asked
+    // once the typing pauses, as on the web. The queue narrows at once.
+    final typing = SearchDebouncer(const Duration(milliseconds: 300));
+    ref.onDispose(typing.dispose);
+    ref.listen(
+      queueLabelFilterProvider,
+      (_, filter) => typing.run(filter, (_) => ref.invalidateSelf()),
+    );
     _limit = QueueHistoryView.pageSize;
     _generation++;
     // A new order starts again from one page (#2682 on the web). Only the

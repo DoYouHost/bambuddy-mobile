@@ -150,6 +150,25 @@ void main() {
     expect(find.text('job 80'), findsOneWidget);
   });
 
+  testWidgets('the queue narrows at once, the history after a pause', (
+    tester,
+  ) async {
+    final log = await openQueue(tester);
+    await tester.enterText(byLogId('queue.label_filter'), '7652');
+    await tester.pump();
+    expect(find.text('job 80'), findsNothing);
+    await tester.enterText(byLogId('queue.label_filter'), '');
+
+    await tester.tap(byLogId('queue.tab_history'));
+    await tester.pumpAndSettle();
+    log.requests.clear();
+    await tester.enterText(byLogId('queue.label_filter'), '76');
+    await tester.pump(const Duration(milliseconds: 100));
+    await filter(tester, '  7652 ');
+
+    expect(log.requests.single.queryParameters['label'], '7652');
+  });
+
   testWidgets('a picked job the filter hides leaves the selection', (
     tester,
   ) async {
