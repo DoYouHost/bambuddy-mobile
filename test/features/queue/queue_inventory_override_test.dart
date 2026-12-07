@@ -51,7 +51,20 @@ class _Printers extends PrintersRepository {
   Future<List<Printer>> fetchPrinters() async => const [];
 
   @override
-  Future<PrinterStatus?> fetchStatus(int printerId) async => null;
+  Future<PrinterStatus?> fetchStatus(int printerId) async =>
+      const PrinterStatus(
+        id: 1,
+        ams: [
+          AmsUnit(
+            id: 0,
+            trays: [AmsTray(id: 0, trayType: 'PLA', trayColor: 'FF0000FF')],
+          ),
+        ],
+      );
+
+  @override
+  Future<SlotInventory> fetchInventoryRemain(int printerId) async =>
+      (grams: const <int, double>{}, spools: const <int, SlotSpool>{});
 }
 
 const _brownOption = 'Basic PLA (Earth Brown)';
@@ -70,11 +83,19 @@ void main() {
     bool offered = true,
     QueueItem? item,
     double textScale = 1,
+    bool anyFile = false,
   }) async {
     usePhoneWindow(tester, dp: 3200);
     await tester.pumpWidget(
       queueFormScreen(
-        item ?? archiveDraft(printerId: null),
+        item ??
+            (anyFile
+                ? QueueItem.draft(archiveId: 77, name: 'cube.3mf')
+                : archiveDraft(printerId: null)),
+        printers: const [
+          Printer(id: 1, name: 'Left', model: 'X2D'),
+          Printer(id: 2, name: 'Right', model: 'P1S'),
+        ],
         schedule: QueueScheduleType.queue,
         mode: item == null ? QueueEditMode.create : QueueEditMode.edit,
         requirements: const [
@@ -107,7 +128,11 @@ void main() {
     await tester.pumpAndSettle();
     // "Any X2D": the override belongs to a job for any printer of the model.
     if (item == null) {
-      await tester.tap(find.text(pl.queueEditAnyModel('X2D')));
+      await tester.tap(
+        anyFile
+            ? find.text(pl.queueEditAnyModelGeneric)
+            : find.text(pl.queueEditAnyModel('X2D')),
+      );
       await tester.pumpAndSettle();
     }
   }
@@ -252,6 +277,76 @@ void main() {
     expect(find.text('PLA Basic'), findsOneWidget);
     expect(find.textContaining('Earth Brown'), findsNothing);
     expect(printers.asked, 0);
+  });
+
+  Future<void> changeModel(WidgetTester tester, String model) async {
+    final arrow = find.descendant(
+      of: byLogId('queue_edit.target_model'),
+      matching: find.byIcon(Icons.arrow_drop_down),
+    );
+    await tester.ensureVisible(arrow);
+    await tester.tap(arrow);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(model).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('another model drops the picks, and the tick the shelf set', (
+    tester,
+  ) async {
+    await open(tester, anyFile: true);
+    await choose(tester, _brownOption);
+
+    // The form starts at P1S, the first model by name.
+    await changeModel(tester, 'X2D');
+
+    expect(find.textContaining('Earth Brown'), findsNothing);
+    expect(ticked(tester), isFalse);
+  });
+
+  testWidgets('but a tick the user made stays', (tester) async {
+    await open(tester, anyFile: true);
+    await tester.ensureVisible(box());
+    await tester.tap(box());
+    await tester.pumpAndSettle();
+
+    // The form starts at P1S, the first model by name.
+    await changeModel(tester, 'X2D');
+
+    expect(ticked(tester), isTrue);
+  });
+
+  testWidgets('a tick confirmed in the mapping sheet is the user\'s', (
+    tester,
+  ) async {
+    await open(tester);
+    await choose(tester, _brownOption);
+    await tester.tap(find.text(pl.queueEditSpecificPrinter));
+    await tester.pumpAndSettle();
+    await openQueueFormPrinterSelect(tester);
+    await tester.tap(
+      find.descendant(
+        of: byLogId('queue_edit.printer'),
+        matching: find.text('Left'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(pl.queueEditMappingAuto));
+    await tester.tap(find.text(pl.queueEditMappingAuto));
+    await tester.pumpAndSettle();
+    // Off and on again: the same value, now chosen by hand.
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Checkbox).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, pl.fmSave).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(pl.queueEditAnyModel('X2D')));
+    await tester.pumpAndSettle();
+
+    await choose(tester, 'PLA Basic (');
+
+    expect(ticked(tester), isTrue);
   });
 
   QueueItem stored(Map<String, Object?> override) => QueueItem.fromJson({

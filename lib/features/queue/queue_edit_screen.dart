@@ -488,6 +488,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                 _targetModel ??= modelFixed
                     ? slicedModel
                     : (models.isNotEmpty ? models.first : null);
+                // Remembered here too, or the first change from it would read as
+                // a first choice and keep this model's picks.
+                _lastTargetModel ??= _targetModel;
               }
             }),
           ),
@@ -1025,6 +1028,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                     // without saving takes them back, as it does its slot picks.
                     final rackBefore = {..._nozzleRackChoice};
                     final forceBefore = {..._forceColorMatch};
+                    final autoBefore = {..._autoForced};
                     final mapping = await showQueueMappingSheet(
                       context,
                       item: widget.item,
@@ -1035,6 +1039,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                       startFrom: _amsMapping ?? const [],
                       forceColorMatch: _forceColorMatch,
                       onForceColorMatch: (slotId, value) => setState(() {
+                        _autoForced.remove(slotId);
                         if (value) {
                           _forceColorMatch[slotId] = true;
                         } else {
@@ -1058,6 +1063,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                         _forceColorMatch
                           ..clear()
                           ..addAll(forceBefore);
+                        _autoForced
+                          ..clear()
+                          ..addAll(autoBefore);
                       });
                     } else if (mapping.isNotEmpty) {
                       setState(() => _amsMapping = mapping);
@@ -1898,8 +1906,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     if (modelChanged && !plateChanged && previous == null) return;
     if (widget._isCreate || previous != null) {
       _overrides.clear();
-      _forceColorMatch.clear();
-      _autoForced.clear();
+      // A tick the user set stays, as on the web: slot ids belong to the file,
+      // not the model (#3733). One an inventory pick set goes with that pick.
+      _autoForced
+        ..forEach(_forceColorMatch.remove)
+        ..clear();
     }
   }
 
