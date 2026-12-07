@@ -4495,5 +4495,22 @@
   "queueLabelSet": "Ustaw",
   "queueLabelRemove": "Usuń",
   "queueLabelSemantic": "Etykieta: {label}",
-  "queueHistoryClearLabelledMessage": "{count, plural, =1{Usunąć z historii 1 zadanie pasujące do filtra?} few{Usunąć z historii {count} zadania pasujące do filtra?} other{Usunąć z historii {count} zadań pasujących do filtra?}}"
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{Usunąć z historii 1 zadanie pasujące do filtra?} few{Usunąć z historii {count} zadania pasujące do filtra?} other{Usunąć z historii {count} zadań pasujących do filtra?}}",
+  "projectFileDoneOfTarget": "Gotowe {done} / {target}",
+  "projectFileDoneCount": "Gotowe: {count}",
+  "projectFilePrinting": "Drukowane: {count}",
+  "projectFileQueued": "W kolejce: {count}",
+  "projectFileFailed": "Nieudane: {count}",
+  "projectFileRejected": "Odrzucone: {count}",
+  "projectPlannedSets": "Zaplanowane: {count}",
+  "projectFileFilterLabel": "Stan druku",
+  "projectFileFilterAll": "Wszystkie",
+  "projectFileFilterNotStarted": "Nierozpoczęte",
+  "projectFileFilterQueued": "W kolejce",
+  "projectFileFilterPrinting": "Drukowane",
+  "projectFileFilterFailed": "Nieudane",
+  "projectFileFilterDone": "Gotowe",
+  "projectFileFilterRemaining": "Pozostałe",
+  "projectFileFilterOption": "{name} ({count})",
+  "projectFileFilterNoMatch": "Żaden plik nie pasuje do filtra."
 }

@@ -18833,6 +18833,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{Remove the 1 job shown by this filter from the history?} other{Remove the {count} jobs shown by this filter from the history?}}'**
   String queueHistoryClearLabelledMessage(int count);
+
+  /// No description provided for @projectFileDoneOfTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Done {done} / {target}'**
+  String projectFileDoneOfTarget(int done, int target);
+
+  /// No description provided for @projectFileDoneCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {count}'**
+  String projectFileDoneCount(int count);
+
+  /// No description provided for @projectFilePrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} printing'**
+  String projectFilePrinting(int count);
+
+  /// No description provided for @projectFileQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} queued'**
+  String projectFileQueued(int count);
+
+  /// No description provided for @projectFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String projectFileFailed(int count);
+
+  /// No description provided for @projectFileRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rejected'**
+  String projectFileRejected(int count);
+
+  /// No description provided for @projectPlannedSets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} planned'**
+  String projectPlannedSets(int count);
+
+  /// No description provided for @projectFileFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Print status'**
+  String get projectFileFilterLabel;
+
+  /// No description provided for @projectFileFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get projectFileFilterAll;
+
+  /// No description provided for @projectFileFilterNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get projectFileFilterNotStarted;
+
+  /// No description provided for @projectFileFilterQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get projectFileFilterQueued;
+
+  /// No description provided for @projectFileFilterPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing'**
+  String get projectFileFilterPrinting;
+
+  /// No description provided for @projectFileFilterFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get projectFileFilterFailed;
+
+  /// No description provided for @projectFileFilterDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get projectFileFilterDone;
+
+  /// No description provided for @projectFileFilterRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get projectFileFilterRemaining;
+
+  /// No description provided for @projectFileFilterOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({count})'**
+  String projectFileFilterOption(String name, int count);
+
+  /// No description provided for @projectFileFilterNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No files match the filter.'**
+  String get projectFileFilterNoMatch;
 }
 
 class _AppLocalizationsDelegate

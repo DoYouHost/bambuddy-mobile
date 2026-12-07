@@ -11516,6 +11516,92 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String projectFileDoneOfTarget(int done, int target) {
+    return 'Feito $done / $target';
+  }
+
+  @override
+  String projectFileDoneCount(int count) {
+    return 'Feito: $count';
+  }
+
+  @override
+  String projectFilePrinting(int count) {
+    return '$count a imprimir';
+  }
+
+  @override
+  String projectFileQueued(int count) {
+    return '$count na fila';
+  }
+
+  @override
+  String projectFileFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count falhadas',
+      one: '1 falhada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectFileRejected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rejeitadas',
+      one: '1 rejeitada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectPlannedSets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count planeados',
+      one: '1 planeado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get projectFileFilterLabel => 'Estado de impressão';
+
+  @override
+  String get projectFileFilterAll => 'Todos';
+
+  @override
+  String get projectFileFilterNotStarted => 'Não iniciados';
+
+  @override
+  String get projectFileFilterQueued => 'Na fila';
+
+  @override
+  String get projectFileFilterPrinting => 'A imprimir';
+
+  @override
+  String get projectFileFilterFailed => 'Falhados';
+
+  @override
+  String get projectFileFilterDone => 'Concluídos';
+
+  @override
+  String get projectFileFilterRemaining => 'Restantes';
+
+  @override
+  String projectFileFilterOption(String name, int count) {
+    return '$name ($count)';
+  }
+
+  @override
+  String get projectFileFilterNoMatch =>
+      'Nenhum ficheiro corresponde ao filtro.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -23041,4 +23127,90 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
+
+  @override
+  String projectFileDoneOfTarget(int done, int target) {
+    return 'Concluídos $done / $target';
+  }
+
+  @override
+  String projectFileDoneCount(int count) {
+    return 'Concluídos: $count';
+  }
+
+  @override
+  String projectFilePrinting(int count) {
+    return '$count imprimindo';
+  }
+
+  @override
+  String projectFileQueued(int count) {
+    return '$count na fila';
+  }
+
+  @override
+  String projectFileFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count falharam',
+      one: '1 falhou',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectFileRejected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rejeitadas',
+      one: '1 rejeitada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectPlannedSets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count planejados',
+      one: '1 planejado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get projectFileFilterLabel => 'Status de impressão';
+
+  @override
+  String get projectFileFilterAll => 'Todos';
+
+  @override
+  String get projectFileFilterNotStarted => 'Não iniciados';
+
+  @override
+  String get projectFileFilterQueued => 'Na fila';
+
+  @override
+  String get projectFileFilterPrinting => 'Imprimindo';
+
+  @override
+  String get projectFileFilterFailed => 'Com falha';
+
+  @override
+  String get projectFileFilterDone => 'Concluídos';
+
+  @override
+  String get projectFileFilterRemaining => 'Restantes';
+
+  @override
+  String projectFileFilterOption(String name, int count) {
+    return '$name ($count)';
+  }
+
+  @override
+  String get projectFileFilterNoMatch =>
+      'Nenhum arquivo corresponde ao filtro.';
 }

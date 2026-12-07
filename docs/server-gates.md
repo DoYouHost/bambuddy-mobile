@@ -848,8 +848,9 @@ The user's own label on a queue job (an order number), `?label=` on
 stops counting runs the user rejected.
 
 - **An older server:** sends the finished count alone, so the others would read
-  zero and a file whose prints all failed would look untouched. The status
-  filter and the planned sets are hidden there; the finished count stays.
+  zero and a file whose prints all failed would look untouched. The per-file
+  status line, the filter and the planned sets are hidden there; the complete
+  sets bar stays.
 - **How it is known:** `ProjectsRepository.fileStatusCapability` watches for
   `queued_count` on the rows; an empty answer leaves it to the version.
 - **Being early costs:** filters that show nothing under Queued and Printing.

@@ -11632,4 +11632,71 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String projectFileDoneOfTarget(int done, int target) {
+    return 'Gotowe $done / $target';
+  }
+
+  @override
+  String projectFileDoneCount(int count) {
+    return 'Gotowe: $count';
+  }
+
+  @override
+  String projectFilePrinting(int count) {
+    return 'Drukowane: $count';
+  }
+
+  @override
+  String projectFileQueued(int count) {
+    return 'W kolejce: $count';
+  }
+
+  @override
+  String projectFileFailed(int count) {
+    return 'Nieudane: $count';
+  }
+
+  @override
+  String projectFileRejected(int count) {
+    return 'Odrzucone: $count';
+  }
+
+  @override
+  String projectPlannedSets(int count) {
+    return 'Zaplanowane: $count';
+  }
+
+  @override
+  String get projectFileFilterLabel => 'Stan druku';
+
+  @override
+  String get projectFileFilterAll => 'Wszystkie';
+
+  @override
+  String get projectFileFilterNotStarted => 'Nierozpoczęte';
+
+  @override
+  String get projectFileFilterQueued => 'W kolejce';
+
+  @override
+  String get projectFileFilterPrinting => 'Drukowane';
+
+  @override
+  String get projectFileFilterFailed => 'Nieudane';
+
+  @override
+  String get projectFileFilterDone => 'Gotowe';
+
+  @override
+  String get projectFileFilterRemaining => 'Pozostałe';
+
+  @override
+  String projectFileFilterOption(String name, int count) {
+    return '$name ($count)';
+  }
+
+  @override
+  String get projectFileFilterNoMatch => 'Żaden plik nie pasuje do filtra.';
 }

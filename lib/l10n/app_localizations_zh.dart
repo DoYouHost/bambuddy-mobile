@@ -10918,4 +10918,71 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String projectFileDoneOfTarget(int done, int target) {
+    return '已完成 $done / $target';
+  }
+
+  @override
+  String projectFileDoneCount(int count) {
+    return '已完成：$count';
+  }
+
+  @override
+  String projectFilePrinting(int count) {
+    return '$count 个打印中';
+  }
+
+  @override
+  String projectFileQueued(int count) {
+    return '$count 个排队中';
+  }
+
+  @override
+  String projectFileFailed(int count) {
+    return '$count 个失败';
+  }
+
+  @override
+  String projectFileRejected(int count) {
+    return '$count 个报废';
+  }
+
+  @override
+  String projectPlannedSets(int count) {
+    return '计划 $count 套';
+  }
+
+  @override
+  String get projectFileFilterLabel => '打印状态';
+
+  @override
+  String get projectFileFilterAll => '全部';
+
+  @override
+  String get projectFileFilterNotStarted => '未开始';
+
+  @override
+  String get projectFileFilterQueued => '排队中';
+
+  @override
+  String get projectFileFilterPrinting => '打印中';
+
+  @override
+  String get projectFileFilterFailed => '失败';
+
+  @override
+  String get projectFileFilterDone => '已完成';
+
+  @override
+  String get projectFileFilterRemaining => '剩余';
+
+  @override
+  String projectFileFilterOption(String name, int count) {
+    return '$name（$count）';
+  }
+
+  @override
+  String get projectFileFilterNoMatch => '没有符合筛选条件的文件。';
 }

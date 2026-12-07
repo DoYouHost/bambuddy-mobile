@@ -5184,5 +5184,22 @@
   "queueLabelSet": "Establecer en",
   "queueLabelRemove": "Quitar",
   "queueLabelSemantic": "Etiqueta: {label}",
-  "queueHistoryClearLabelledMessage": "{count, plural, =1{¿Quitar del historial el trabajo que coincide con el filtro?} other{¿Quitar del historial los {count} trabajos que coinciden con el filtro?}}"
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{¿Quitar del historial el trabajo que coincide con el filtro?} other{¿Quitar del historial los {count} trabajos que coinciden con el filtro?}}",
+  "projectFileDoneOfTarget": "Hecho {done} / {target}",
+  "projectFileDoneCount": "Hecho: {count}",
+  "projectFilePrinting": "{count} imprimiendo",
+  "projectFileQueued": "{count} en cola",
+  "projectFileFailed": "{count, plural, =1{1 fallida} other{{count} fallidas}}",
+  "projectFileRejected": "{count, plural, =1{1 rechazada} other{{count} rechazadas}}",
+  "projectPlannedSets": "{count, plural, =1{1 planificado} other{{count} planificados}}",
+  "projectFileFilterLabel": "Estado de impresión",
+  "projectFileFilterAll": "Todos",
+  "projectFileFilterNotStarted": "Sin empezar",
+  "projectFileFilterQueued": "En cola",
+  "projectFileFilterPrinting": "Imprimiendo",
+  "projectFileFilterFailed": "Fallidos",
+  "projectFileFilterDone": "Hecho",
+  "projectFileFilterRemaining": "Pendientes",
+  "projectFileFilterOption": "{name} ({count})",
+  "projectFileFilterNoMatch": "Ningún archivo coincide con el filtro."
 }

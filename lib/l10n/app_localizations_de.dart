@@ -11532,4 +11532,71 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String projectFileDoneOfTarget(int done, int target) {
+    return 'Fertig $done / $target';
+  }
+
+  @override
+  String projectFileDoneCount(int count) {
+    return 'Fertig: $count';
+  }
+
+  @override
+  String projectFilePrinting(int count) {
+    return '$count im Druck';
+  }
+
+  @override
+  String projectFileQueued(int count) {
+    return '$count in der Warteschlange';
+  }
+
+  @override
+  String projectFileFailed(int count) {
+    return '$count fehlgeschlagen';
+  }
+
+  @override
+  String projectFileRejected(int count) {
+    return '$count Ausschuss';
+  }
+
+  @override
+  String projectPlannedSets(int count) {
+    return '$count geplant';
+  }
+
+  @override
+  String get projectFileFilterLabel => 'Druckstatus';
+
+  @override
+  String get projectFileFilterAll => 'Alle';
+
+  @override
+  String get projectFileFilterNotStarted => 'Nicht begonnen';
+
+  @override
+  String get projectFileFilterQueued => 'Warteschlange';
+
+  @override
+  String get projectFileFilterPrinting => 'Druckt';
+
+  @override
+  String get projectFileFilterFailed => 'Fehlgeschlagen';
+
+  @override
+  String get projectFileFilterDone => 'Fertig';
+
+  @override
+  String get projectFileFilterRemaining => 'Offen';
+
+  @override
+  String projectFileFilterOption(String name, int count) {
+    return '$name ($count)';
+  }
+
+  @override
+  String get projectFileFilterNoMatch => 'Keine Datei passt zum Filter.';
 }

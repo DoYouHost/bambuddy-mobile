@@ -25,6 +25,14 @@ import 'a11y_harness.dart';
 /// Not covered: the system file picker behind "Import", "Upload cover" and
 /// "Upload attachment", and the save-file dialog behind "Export" and
 /// "Download" — platform UI a widget test cannot render.
+/// Settled before the tap: scrolled to the very end, the page springs back a
+/// pixel, and a scroll closes an open menu.
+Future<void> _openFileFilter(WidgetTester tester) async {
+  await tester.ensureVisible(byLogId('project.file_filter'));
+  await tester.pumpAndSettle();
+  await tester.tap(byLogId('project.file_filter'));
+}
+
 void main() {
   a11ySurface(
     'projects list',
@@ -184,6 +192,38 @@ void main() {
     shows: byLogId('project.print_file'),
   );
 
+  // The demo's rack project: a file done, one printing, one only queued.
+  a11ySurface(
+    'project detail, file statuses',
+    home: () => const ProjectDetailScreen(projectId: 1),
+    arrange: (tester) async {
+      await a11yTap(tester, byLogId('project.folder'));
+    },
+    shows: find.text(pl.projectFileDoneOfTarget(4, 4)),
+  );
+
+  a11ySurface(
+    'project detail, file filter open',
+    home: () => const ProjectDetailScreen(projectId: 1),
+    arrange: _openFileFilter,
+    shows: byLogId('project.file_filter.option'),
+  );
+
+  a11ySurface(
+    'project detail, file filter matches nothing',
+    home: () => const ProjectDetailScreen(projectId: 1),
+    arrange: (tester) async {
+      await _openFileFilter(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find
+            .text(pl.projectFileFilterOption(pl.projectFileFilterNotStarted, 0))
+            .last,
+      );
+    },
+    shows: find.text(pl.projectFileFilterNoMatch),
+  );
+
   a11ySurface(
     'project detail, overflow menu',
     home: () => const ProjectDetailScreen(projectId: 1),
@@ -254,7 +294,8 @@ void main() {
     arrange: (tester) async {
       // Sections each have a `project.section_action`; the BOM one is the
       // last with the add label.
-      await tester.tap(find.text(pl.bomAdd));
+      // Below the fold at a large text size.
+      await a11yTap(tester, find.text(pl.bomAdd), settle: Duration.zero);
     },
     shows: find.text(pl.bomAddTitle),
   );

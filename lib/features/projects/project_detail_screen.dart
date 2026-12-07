@@ -34,6 +34,8 @@ class ProjectDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final async = ref.watch(projectDetailProvider(projectId));
+    // Keeps the files' status filter while the section is scrolled out of view.
+    ref.listen(projectFileFilterProvider(projectId), (_, _) {});
 
     return DashBackground(
       child: Scaffold(
@@ -330,12 +332,22 @@ class _ProgressCard extends ConsumerWidget {
     if (sets == null) return const [];
     final complete = sets.complete;
 
+    // The sets there will be once what is printing and queued finishes (#3745).
+    final planned =
+        ref.watch(projectFileStatusProvider).orFalse && sets.planned > complete
+        ? sets.planned
+        : null;
+    final done = l10n.projectSetsOfTarget(complete, target);
+
     return [
       const SizedBox(height: DashSpace.md),
       _ProgressRow(
         label: l10n.projectStatSets,
         percent: (complete / target * 100).clamp(0, 100).toDouble(),
-        trailing: l10n.projectSetsOfTarget(complete, target),
+        trailing: planned == null
+            ? done
+            : '$done · ${l10n.projectPlannedSets(planned)}',
+        planned: planned == null ? null : planned / target,
       ),
     ];
   }
@@ -346,11 +358,15 @@ class _ProgressRow extends StatelessWidget {
     required this.label,
     required this.percent,
     this.trailing,
+    this.planned,
   });
 
   final String label;
   final double percent;
   final String? trailing;
+
+  /// A fraction past [percent] that is on its way, drawn paler.
+  final double? planned;
 
   @override
   Widget build(BuildContext context) {
@@ -358,20 +374,39 @@ class _ProgressRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(label, style: t.body),
-            Text(
-              trailing == null
-                  ? '${percent.toStringAsFixed(0)}%'
-                  : '${percent.toStringAsFixed(0)}% · $trailing',
-              style: t.monoLabel,
-            ),
-          ],
+        // Wraps: the planned sets make the numbers too long to sit beside the
+        // label at a large text size.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: DashSpace.md,
+            runSpacing: DashSpace.xs,
+            children: [
+              Text(label, style: t.body),
+              Text(
+                trailing == null
+                    ? '${percent.toStringAsFixed(0)}%'
+                    : '${percent.toStringAsFixed(0)}% · $trailing',
+                style: t.monoLabel,
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: DashSpace.sm),
-        DashProgressBar(value: progressFraction(percent), height: DashSize.d8),
+        if (planned case final planned?)
+          ProjectProgressBar(
+            done: percent / 100,
+            planned: planned,
+            height: DashSize.d8,
+            color: t.accentGreen,
+            plannedColor: t.accentBlue,
+          )
+        else
+          DashProgressBar(
+            value: progressFraction(percent),
+            height: DashSize.d8,
+          ),
       ],
     );
   }

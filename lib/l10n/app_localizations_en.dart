@@ -11414,4 +11414,71 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String projectFileDoneOfTarget(int done, int target) {
+    return 'Done $done / $target';
+  }
+
+  @override
+  String projectFileDoneCount(int count) {
+    return 'Done: $count';
+  }
+
+  @override
+  String projectFilePrinting(int count) {
+    return '$count printing';
+  }
+
+  @override
+  String projectFileQueued(int count) {
+    return '$count queued';
+  }
+
+  @override
+  String projectFileFailed(int count) {
+    return '$count failed';
+  }
+
+  @override
+  String projectFileRejected(int count) {
+    return '$count rejected';
+  }
+
+  @override
+  String projectPlannedSets(int count) {
+    return '$count planned';
+  }
+
+  @override
+  String get projectFileFilterLabel => 'Print status';
+
+  @override
+  String get projectFileFilterAll => 'All';
+
+  @override
+  String get projectFileFilterNotStarted => 'Not started';
+
+  @override
+  String get projectFileFilterQueued => 'Queued';
+
+  @override
+  String get projectFileFilterPrinting => 'Printing';
+
+  @override
+  String get projectFileFilterFailed => 'Failed';
+
+  @override
+  String get projectFileFilterDone => 'Done';
+
+  @override
+  String get projectFileFilterRemaining => 'Remaining';
+
+  @override
+  String projectFileFilterOption(String name, int count) {
+    return '$name ($count)';
+  }
+
+  @override
+  String get projectFileFilterNoMatch => 'No files match the filter.';
 }

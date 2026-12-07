@@ -223,3 +223,53 @@ Future<PickedFile?> pickProjectFile(
   }
   return picked.file;
 }
+
+/// A bar with what is done in [color] and, past it, what is on its way in a
+/// paler [plannedColor]. The numbers it draws are written beside it, so it says
+/// nothing to a screen reader.
+class ProjectProgressBar extends StatelessWidget {
+  const ProjectProgressBar({
+    super.key,
+    required this.done,
+    required this.planned,
+    required this.height,
+    required this.color,
+    this.plannedColor,
+  });
+
+  /// Fractions of the target; [planned] includes [done].
+  final double done;
+  final double planned;
+  final double height;
+  final Color color;
+  final Color? plannedColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    Widget fill(double fraction, Color colour) => FractionallySizedBox(
+      alignment: Alignment.centerLeft,
+      widthFactor: fraction.clamp(0, 1),
+      child: ColoredBox(color: colour),
+    );
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(DashRadius.sm),
+        child: SizedBox(
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: t.gaugeTrack),
+              fill(
+                planned,
+                (plannedColor ?? color).withValues(alpha: DashAlpha.outline),
+              ),
+              fill(done, color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

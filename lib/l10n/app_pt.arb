@@ -3117,5 +3117,22 @@
   "queueLabelSet": "Definir como",
   "queueLabelRemove": "Remover",
   "queueLabelSemantic": "Etiqueta: {label}",
-  "queueHistoryClearLabelledMessage": "{count, plural, =1{Remover do histórico o trabalho que corresponde ao filtro?} other{Remover do histórico os {count} trabalhos que correspondem ao filtro?}}"
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{Remover do histórico o trabalho que corresponde ao filtro?} other{Remover do histórico os {count} trabalhos que correspondem ao filtro?}}",
+  "projectFileDoneOfTarget": "Feito {done} / {target}",
+  "projectFileDoneCount": "Feito: {count}",
+  "projectFilePrinting": "{count} a imprimir",
+  "projectFileQueued": "{count} na fila",
+  "projectFileFailed": "{count, plural, =1{1 falhada} other{{count} falhadas}}",
+  "projectFileRejected": "{count, plural, =1{1 rejeitada} other{{count} rejeitadas}}",
+  "projectPlannedSets": "{count, plural, =1{1 planeado} other{{count} planeados}}",
+  "projectFileFilterLabel": "Estado de impressão",
+  "projectFileFilterAll": "Todos",
+  "projectFileFilterNotStarted": "Não iniciados",
+  "projectFileFilterQueued": "Na fila",
+  "projectFileFilterPrinting": "A imprimir",
+  "projectFileFilterFailed": "Falhados",
+  "projectFileFilterDone": "Concluídos",
+  "projectFileFilterRemaining": "Restantes",
+  "projectFileFilterOption": "{name} ({count})",
+  "projectFileFilterNoMatch": "Nenhum ficheiro corresponde ao filtro."
 }

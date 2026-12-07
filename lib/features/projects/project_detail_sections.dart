@@ -136,20 +136,89 @@ class ProjectFilesSection extends ConsumerWidget {
             return _emptyHint(context, l10n.projectFilesEmpty);
           }
           final files = filesAsync.value ?? const <LibraryFile>[];
+          // Print status (#3745). The rows are read either way: they are what
+          // shows whether the server counts more than finished prints.
+          final rows = ref.watch(projectFileProgressProvider(projectId)).value;
+          final counts =
+              ref.watch(projectFileStatusProvider).orFalse && rows != null
+              ? {for (final r in rows) r.fileId: r}
+              : null;
+          final sets = ref
+              .watch(projectDetailProvider(projectId))
+              .value
+              ?.targetSets;
+          final target = sets != null && sets > 0 ? sets : null;
+          final printable = [
+            for (final f in files)
+              if (f.isPrintable) f,
+          ];
+          // "Remaining" needs a target to be short of.
+          final offered = [
+            for (final f in ProjectFileFilter.values)
+              if (target != null || f != ProjectFileFilter.remaining) f,
+          ];
+          final picked = ref.watch(projectFileFilterProvider(projectId));
+          final filter = counts != null && offered.contains(picked)
+              ? picked
+              : ProjectFileFilter.all;
+          final filtering = filter != ProjectFileFilter.all;
+          bool matches(ProjectFileFilter by, LibraryFile f) =>
+              by.matches(counts?[f.id] ?? ProjectFileProgress.none, target);
+          final tiles = <Widget>[];
+          for (final folder in folders) {
+            final inFolder = [
+              for (final f in files)
+                if (f.folderId == folder.id &&
+                    (!filtering || f.isPrintable && matches(filter, f)))
+                  f,
+            ];
+            if (filtering && inFolder.isEmpty) continue;
+            tiles.add(
+              _FolderTile(
+                // A filtered folder opens: its matches are what was asked for.
+                key: ValueKey((folder.id, filtering)),
+                folder: folder,
+                files: inFolder,
+                counts: counts,
+                target: target,
+                open: filtering,
+                onPrint: (f) => _print(context, ref, f),
+                onUnlink: mayLink ? () => _unlink(context, ref, folder) : null,
+              ),
+            );
+          }
           return Column(
             children: [
-              for (final folder in folders)
-                _FolderTile(
-                  folder: folder,
-                  files: [
-                    for (final f in files)
-                      if (f.folderId == folder.id) f,
-                  ],
-                  onPrint: (f) => _print(context, ref, f),
-                  onUnlink: mayLink
-                      ? () => _unlink(context, ref, folder)
-                      : null,
+              if (counts != null && printable.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
+                  child: dashCombo<ProjectFileFilter>(
+                    context,
+                    id: 'project.file_filter',
+                    label: Text(l10n.projectFileFilterLabel),
+                    initialSelection: filter,
+                    onSelected: (v) =>
+                        ref
+                                .read(
+                                  projectFileFilterProvider(projectId).notifier,
+                                )
+                                .state =
+                            v ?? ProjectFileFilter.all,
+                    entries: [
+                      for (final by in offered)
+                        _filterEntry(
+                          by,
+                          l10n.projectFileFilterOption(
+                            _filterName(l10n, by),
+                            printable.where((f) => matches(by, f)).length,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
+              ...tiles,
+              if (filtering && tiles.isEmpty)
+                _emptyHint(context, l10n.projectFileFilterNoMatch),
             ],
           );
         },
@@ -257,26 +326,64 @@ class ProjectFilesSection extends ConsumerWidget {
     }
   }
 
+  DropdownMenuEntry<ProjectFileFilter> _filterEntry(
+    ProjectFileFilter value,
+    String text,
+  ) => DropdownMenuEntry(
+    value: value,
+    label: text,
+    labelWidget: logTag('project.file_filter.option', Text(text)),
+  );
+
+  static String _filterName(AppLocalizations l10n, ProjectFileFilter filter) =>
+      switch (filter) {
+        ProjectFileFilter.all => l10n.projectFileFilterAll,
+        ProjectFileFilter.notStarted => l10n.projectFileFilterNotStarted,
+        ProjectFileFilter.queued => l10n.projectFileFilterQueued,
+        ProjectFileFilter.printing => l10n.projectFileFilterPrinting,
+        ProjectFileFilter.failed => l10n.projectFileFilterFailed,
+        ProjectFileFilter.done => l10n.projectFileFilterDone,
+        ProjectFileFilter.remaining => l10n.projectFileFilterRemaining,
+      };
+
   /// Print a project file: the full print form, opened on ASAP. Printer choice
   /// lives in the form, so there is no separate picker or confirm step here.
-  Future<void> _print(BuildContext context, WidgetRef ref, LibraryFile file) =>
-      openQueueCreate(
-        context,
-        draft: libraryFileQueueDraft(file),
-        schedule: QueueScheduleType.asap,
-      );
+  Future<void> _print(
+    BuildContext context,
+    WidgetRef ref,
+    LibraryFile file,
+  ) async {
+    // Taken first: the form can outlive this section.
+    final providers = ProviderScope.containerOf(context, listen: false);
+    final queued = await openQueueCreate(
+      context,
+      draft: libraryFileQueueDraft(file),
+      schedule: QueueScheduleType.asap,
+    );
+    // The new job is one more queued print of the file.
+    if (queued) providers.invalidate(projectFileProgressProvider(projectId));
+  }
 }
 
 class _FolderTile extends StatelessWidget {
   const _FolderTile({
+    super.key,
     required this.folder,
     required this.files,
+    required this.counts,
+    required this.target,
+    required this.open,
     required this.onPrint,
     required this.onUnlink,
   });
 
   final LibraryFolder folder;
   final List<LibraryFile> files;
+
+  /// Print status by file id, null where the server does not count it.
+  final Map<int, ProjectFileProgress>? counts;
+  final int? target;
+  final bool open;
   final ValueChanged<LibraryFile> onPrint;
   final VoidCallback? onUnlink;
 
@@ -288,6 +395,7 @@ class _FolderTile extends StatelessWidget {
       // Remove the default ExpansionTile divider lines for a cleaner card.
       data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
       child: ExpansionTile(
+        initiallyExpanded: open,
         tilePadding: EdgeInsets.zero,
         childrenPadding: const EdgeInsets.only(
           left: DashSpace.sm,
@@ -329,6 +437,7 @@ class _FolderTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: t.body,
                 ),
+                subtitle: _status(f),
                 trailing: f.isPrintable
                     ? IconButton(
                         icon: Icon(
@@ -342,6 +451,77 @@ class _FolderTile extends StatelessWidget {
               ).tagged('project.file'),
         ],
       ).tagged('project.folder'),
+    );
+  }
+
+  /// Nothing for a file that cannot print, nor, without a target to fall short
+  /// of, for one nothing has happened to (the web's `FileProgressBadge`).
+  Widget? _status(LibraryFile file) {
+    final all = counts;
+    if (all == null || !file.isPrintable) return null;
+    final own = all[file.id] ?? ProjectFileProgress.none;
+    if (target == null && own.plannedCount == 0 && own.unsuccessfulCount == 0) {
+      return null;
+    }
+    return _FileStatus(counts: own, target: target);
+  }
+}
+
+/// One file's prints in words, with a bar towards the project's copies per file.
+/// Only what is above zero is listed, the finished count always.
+class _FileStatus extends StatelessWidget {
+  const _FileStatus({required this.counts, required this.target});
+
+  final ProjectFileProgress counts;
+  final int? target;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = DashTokens.of(context);
+    final (fill, ink) = switch (projectFileStatus(counts, target)) {
+      ProjectFileStatus.done => (t.accentGreen, t.accentGreenInk),
+      ProjectFileStatus.printing => (t.accentBlue, t.accentBlueInk),
+      ProjectFileStatus.queued => (t.accentOrange, t.accentOrangeInk),
+      ProjectFileStatus.inProgress => (t.warning, t.warningInk),
+      ProjectFileStatus.none => (t.textTertiary, t.textSecondary),
+    };
+    Widget word(String text, [Color? colour]) =>
+        Text(text, style: t.micro.copyWith(color: colour ?? t.textSecondary));
+    final aim = target;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: DashSpace.md,
+          runSpacing: DashSpace.xs,
+          children: [
+            word(
+              aim == null
+                  ? l10n.projectFileDoneCount(counts.completedCount)
+                  : l10n.projectFileDoneOfTarget(counts.completedCount, aim),
+              ink,
+            ),
+            if (counts.printingCount > 0)
+              word(l10n.projectFilePrinting(counts.printingCount)),
+            if (counts.queuedCount > 0)
+              word(l10n.projectFileQueued(counts.queuedCount)),
+            if (counts.failedCount > 0)
+              word(l10n.projectFileFailed(counts.failedCount), t.dangerInk),
+            if (counts.rejectedCount > 0)
+              word(l10n.projectFileRejected(counts.rejectedCount), t.dangerInk),
+          ],
+        ),
+        if (aim != null) ...[
+          const SizedBox(height: DashSpace.xs),
+          ProjectProgressBar(
+            done: counts.completedCount / aim,
+            planned: counts.plannedCount / aim,
+            height: DashSize.d4,
+            color: fill,
+          ),
+        ],
+      ],
     );
   }
 }

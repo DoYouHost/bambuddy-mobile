@@ -8577,5 +8577,84 @@
         "type": "int"
       }
     }
-  }
+  },
+  "projectFileDoneOfTarget": "Done {done} / {target}",
+  "@projectFileDoneOfTarget": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileDoneCount": "Done: {count}",
+  "@projectFileDoneCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFilePrinting": "{count} printing",
+  "@projectFilePrinting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileQueued": "{count} queued",
+  "@projectFileQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileFailed": "{count} failed",
+  "@projectFileFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileRejected": "{count} rejected",
+  "@projectFileRejected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectPlannedSets": "{count} planned",
+  "@projectPlannedSets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileFilterLabel": "Print status",
+  "projectFileFilterAll": "All",
+  "projectFileFilterNotStarted": "Not started",
+  "projectFileFilterQueued": "Queued",
+  "projectFileFilterPrinting": "Printing",
+  "projectFileFilterFailed": "Failed",
+  "projectFileFilterDone": "Done",
+  "projectFileFilterRemaining": "Remaining",
+  "projectFileFilterOption": "{name} ({count})",
+  "@projectFileFilterOption": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileFilterNoMatch": "No files match the filter."
 }

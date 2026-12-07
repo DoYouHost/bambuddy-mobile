@@ -5184,5 +5184,22 @@
   "queueLabelSet": "Setzen auf",
   "queueLabelRemove": "Entfernen",
   "queueLabelSemantic": "Bezeichnung: {label}",
-  "queueHistoryClearLabelledMessage": "{count, plural, =1{1 Auftrag, der zum Filter passt, aus dem Verlauf entfernen?} other{{count} Aufträge, die zum Filter passen, aus dem Verlauf entfernen?}}"
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{1 Auftrag, der zum Filter passt, aus dem Verlauf entfernen?} other{{count} Aufträge, die zum Filter passen, aus dem Verlauf entfernen?}}",
+  "projectFileDoneOfTarget": "Fertig {done} / {target}",
+  "projectFileDoneCount": "Fertig: {count}",
+  "projectFilePrinting": "{count} im Druck",
+  "projectFileQueued": "{count} in der Warteschlange",
+  "projectFileFailed": "{count} fehlgeschlagen",
+  "projectFileRejected": "{count} Ausschuss",
+  "projectPlannedSets": "{count} geplant",
+  "projectFileFilterLabel": "Druckstatus",
+  "projectFileFilterAll": "Alle",
+  "projectFileFilterNotStarted": "Nicht begonnen",
+  "projectFileFilterQueued": "Warteschlange",
+  "projectFileFilterPrinting": "Druckt",
+  "projectFileFilterFailed": "Fehlgeschlagen",
+  "projectFileFilterDone": "Fertig",
+  "projectFileFilterRemaining": "Offen",
+  "projectFileFilterOption": "{name} ({count})",
+  "projectFileFilterNoMatch": "Keine Datei passt zum Filter."
 }
