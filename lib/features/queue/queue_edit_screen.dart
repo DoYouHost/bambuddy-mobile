@@ -1849,9 +1849,14 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         'on': _gcodeInjection,
         'sent': _gcodeInjectionPayload != null,
         'models': models.length,
+        // A job with versions matches when every one of them does.
         'match':
             _gcodeInjection &&
-            models.contains(_resolvedTargetModel(watch: false)),
+            (widget.item.isCrossModel
+                ? widget.item.variants.every(
+                    (v) => models.contains(v.targetModel),
+                  )
+                : models.contains(_resolvedTargetModel(watch: false))),
       },
     );
   }
