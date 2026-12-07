@@ -566,26 +566,6 @@ final mayDuplicateQueueProvider = Provider<bool>(
 /// Filaments loaded on active printers of a model, for the Edit Queue Item
 /// filament-override dropdowns. Keyed by `(model, location)` — location `''`
 /// means no filter.
-/// Whether the print form offers the inventory's colours (#3590): the server's
-/// "Show inventory colours" is on and the account may read the inventory. A
-/// server before it never sets the flag.
-final inventoryColoursOnProvider = Provider.autoDispose<bool>(
-  (ref) =>
-      (ref
-              .watch(serverUiFlagsProvider)
-              .value
-              ?.settingBool('filament_override_inventory') ??
-          false) &&
-      ref.watch(permissionProvider(Permissions.inventoryRead)),
-);
-
-/// The inventory's colours, empty while they are not offered.
-final inventoryFilamentsProvider =
-    FutureProvider.autoDispose<List<InventoryFilament>>((ref) async {
-      if (!ref.watch(inventoryColoursOnProvider)) return const [];
-      return ref.watch(printersRepositoryProvider).fetchInventoryFilaments();
-    });
-
 final availableFilamentsProvider = FutureProvider.autoDispose
     .family<List<AvailableFilament>, (String, String)>(
       (ref, key) => ref
@@ -595,6 +575,27 @@ final availableFilamentsProvider = FutureProvider.autoDispose
             location: key.$2.isEmpty ? null : key.$2,
           ),
     );
+
+/// Whether the print form offers the inventory's colours (#3590): the server's
+/// "Show inventory colours" is on, and the account holds both permissions the
+/// route takes. A server before it never sets the flag.
+final inventoryColoursOnProvider = Provider.autoDispose<bool>(
+  (ref) =>
+      (ref
+              .watch(serverUiFlagsProvider)
+              .value
+              ?.settingBool('filament_override_inventory') ??
+          false) &&
+      ref.watch(permissionProvider(Permissions.inventoryRead)) &&
+      ref.watch(permissionProvider(Permissions.queueCreate)),
+);
+
+/// The inventory's colours, empty while they are not offered.
+final inventoryFilamentsProvider =
+    FutureProvider.autoDispose<List<InventoryFilament>>((ref) async {
+      if (!ref.watch(inventoryColoursOnProvider)) return const [];
+      return ref.watch(printersRepositoryProvider).fetchInventoryFilaments();
+    });
 
 /// Printers available to start next print on. Only exclude those ACTUALLY busy
 /// (printing/paused) — OFFLINE printers stay in list because bambuddy will wake

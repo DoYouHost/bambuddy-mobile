@@ -62,15 +62,24 @@ void main() {
     expect(printers.asked, 0);
   });
 
-  test('an account that may not read the inventory is not asked', () async {
-    const noInventory = CurrentUser(
-      id: 2,
-      username: 'anna',
-      isAdmin: false,
-      permissions: {'queue:create'},
-    );
+  CurrentUser holding(Set<String> permissions) => CurrentUser(
+    id: 2,
+    username: 'anna',
+    isAdmin: false,
+    permissions: permissions,
+  );
 
-    expect(await offered(flags: on, user: noInventory), isEmpty);
-    expect(printers.asked, 0);
+  // The route takes both, and refuses with either one missing.
+  for (final one in ['queue:create', 'inventory:read']) {
+    test('an account with only $one is not asked', () async {
+      expect(await offered(flags: on, user: holding({one})), isEmpty);
+      expect(printers.asked, 0);
+    });
+  }
+
+  test('both are enough', () async {
+    final user = holding({'queue:create', 'inventory:read'});
+
+    expect(await offered(flags: on, user: user), hasLength(1));
   });
 }
