@@ -3,6 +3,7 @@ import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/cloud_repository.dart';
 import 'package:bambuddy_mobile/features/settings/app_settings_screen.dart';
 import 'package:bambuddy_mobile/features/settings/cloud_account_screen.dart';
+import 'package:bambuddy_mobile/features/settings/threedfp_screen.dart';
 import 'package:bambuddy_mobile/features/settings/pause_warning_screen.dart';
 import 'package:bambuddy_mobile/features/settings/queue_settings_screen.dart';
 import 'package:bambuddy_mobile/features/settings/server_settings_screen.dart';
@@ -30,6 +31,7 @@ void main() {
   _pauseWarning();
   _wled();
   _cloudAccount();
+  _threeDfp();
   _appSettings();
 }
 
@@ -162,6 +164,32 @@ class _Cloud implements CloudRepository {
 
   @override
   Future<void> logout() async {}
+}
+
+void _threeDfp() {
+  a11ySurface(
+    '3D Filament Profiles, connected',
+    home: () => const ThreeDfpScreen(),
+    shows: byLogId('threedfp.disconnect'),
+  );
+
+  a11ySurface(
+    '3D Filament Profiles, not connected',
+    home: () => const ThreeDfpScreen(),
+    arrange: (tester) => a11yTap(tester, byLogId('threedfp.disconnect')),
+    shows: byLogId('threedfp.connect'),
+  );
+
+  // The demo approves on the first poll, 2 s after the code.
+  a11ySurface(
+    '3D Filament Profiles, the code to approve',
+    home: () => const ThreeDfpScreen(),
+    arrange: (tester) async {
+      await a11yTap(tester, byLogId('threedfp.disconnect'));
+      await a11yTap(tester, byLogId('threedfp.connect'));
+    },
+    shows: byLogId('threedfp.open'),
+  );
 }
 
 void _cloudAccount() {

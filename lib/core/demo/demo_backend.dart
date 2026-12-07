@@ -668,6 +668,9 @@ class DemoBackend {
       case 'inventory':
         return _inventoryRoute(m, s, q, body, rawBody);
 
+      case 'threedfp':
+        return _threeDfpRoute(m, s, q, body);
+
       case 'spoolman':
         // Demo runs the native backend, and says so where the app asks.
         if (at(1, 'status')) {
@@ -1112,6 +1115,129 @@ class DemoBackend {
   /// older than the endpoint is the common cause of an unresolved answer, and
   /// it is the only way to reach the panel's "opened on the schema's own
   /// defaults, and here is why" state.
+  // 3D Filament Profiles (#2981): connected from the start, so the spool form
+  // shows the feature, with the first spool already linked.
+  bool _threeDfpConnected = true;
+  final Map<String, int> _threeDfpLinks = {'inventory/1': 101};
+
+  Map<String, dynamic> _threeDfpSummary(int id) => switch (id) {
+    101 => {
+      'id': 101,
+      'brand_name': 'Prusament',
+      'material': 'PLA',
+      'color': 'Galaxy Black',
+      'rgb': '#2B2B2E',
+    },
+    _ => {
+      'id': 102,
+      'brand_name': 'Polymaker',
+      'material': 'PETG',
+      'color': 'Teal',
+      'rgb': '#00968F',
+    },
+  };
+
+  Map<String, dynamic> _threeDfpFilament(int id) => {
+    ..._threeDfpSummary(id),
+    'material_type': 'Basic',
+    'discontinued': false,
+    'url': 'https://3dfilamentprofiles.com/filament/details/$id',
+    'nominal_weight': 1000,
+    'spool_weight': 201,
+    'stores': const [
+      {
+        'region': 'eu',
+        'price': 29.99,
+        'currency': 'EUR',
+        'availability': 'in_stock',
+        'url': 'https://3dfilamentprofiles.com',
+      },
+      {
+        'region': 'us',
+        'price': 32.5,
+        'currency': 'USD',
+        'availability': 'out_of_stock',
+        'url': 'https://3dfilamentprofiles.com',
+      },
+    ],
+  };
+
+  DemoResult _threeDfpRoute(
+    String m,
+    List<String> s,
+    Map<String, String> q,
+    Map<String, dynamic> body,
+  ) {
+    final path = s.skip(1).join('/');
+    if (s.length == 4 && s[1] == 'spool-links') {
+      final key = '${s[2]}/${s[3]}';
+      if (m == 'PUT') {
+        final filament = body['filament_id'];
+        filament is int
+            ? _threeDfpLinks[key] = filament
+            : _threeDfpLinks.remove(key);
+      }
+      return demoOk({'filament_id': _threeDfpLinks[key]});
+    }
+    switch (path) {
+      case 'status':
+        return demoOk({
+          'connected': _threeDfpConnected,
+          'email': _threeDfpConnected ? 'demo@example.com' : null,
+        });
+      case 'device/start':
+        return demoOk(const {
+          'user_code': 'DEMO-2981',
+          'verification_uri_complete': 'https://3dfilamentprofiles.com/device',
+          'interval': 2,
+          'expires_in': 600,
+        });
+      case 'device/poll':
+        _threeDfpConnected = true;
+        return demoOk(const {'status': 'complete', 'connected': true});
+      case 'disconnect':
+        _threeDfpConnected = false;
+        return demoOk(const {'success': true});
+    }
+    if (!_threeDfpConnected) {
+      return demoRefuse(409, '3D Filament Profiles is not connected.');
+    }
+    if (path == 'account') {
+      return demoOk(const {
+        'email': 'demo@example.com',
+        'plan': 'free',
+        'active_scopes': ['filaments:read'],
+        'quota': {'limit': 100, 'remaining': 93},
+        'upgrade_url': 'https://3dfilamentprofiles.com',
+      });
+    }
+    if (path.startsWith('filaments/')) {
+      final id = int.tryParse(s[2]);
+      return id == 101 || id == 102
+          ? demoOk(_threeDfpFilament(id!))
+          : demoNotFound();
+    }
+    if (path == 'lookup') {
+      final query = (q['q'] ?? '').trim();
+      final linked = RegExp(r'/filament/details/(\d+)').firstMatch(query);
+      final digits = linked?.group(1) ?? query;
+      if (!RegExp(r'^\d{1,14}$').hasMatch(digits)) {
+        return demoRefuse(400, 'Enter a barcode, an id or a link.');
+      }
+      if (digits.length >= 8) {
+        // Every barcode is two filaments here, so picking one shows.
+        return demoOk({
+          'results': [_threeDfpSummary(101), _threeDfpSummary(102)],
+        });
+      }
+      final id = int.parse(digits);
+      return demoOk({
+        'results': [if (id == 101 || id == 102) _threeDfpFilament(id)],
+      });
+    }
+    return demoNotFound();
+  }
+
   DemoResult _presetValues(Map<String, String> q) {
     if ((q['slot'] ?? 'process') != 'process') {
       return demoRefuse(400, "Only the 'process' slot is supported");

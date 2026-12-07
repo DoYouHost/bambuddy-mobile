@@ -299,6 +299,47 @@ void main() {
     shows: find.text(pl.inventoryBulkRestoreTitle(1)),
   );
 
+  // --- 3D Filament Profiles in the spool form (#2981) ---
+
+  Future<void> lookUp(WidgetTester tester, String query) async {
+    await a11yTap(tester, byLogId('inventory.add_spool'));
+    await a11yTap(tester, byLogId('spool_form.threedfp'));
+    await tester.enterText(_input('threedfp.query'), query);
+    await a11yTap(tester, byLogId('threedfp.lookup'));
+    await a11ySettle(tester, const Duration(seconds: 1));
+  }
+
+  a11ySurface(
+    'spool form, 3D Filament Profiles row',
+    home: () => const InventoryScreen(),
+    arrange: (tester) => a11yTap(tester, byLogId('inventory.add_spool')),
+    shows: byLogId('spool_form.threedfp_scan'),
+  );
+
+  a11ySurface(
+    'spool form, 3D Filament Profiles results',
+    home: () => const InventoryScreen(),
+    arrange: (tester) => lookUp(tester, '4012345678901'),
+    shows: byLogId('threedfp.result'),
+  );
+
+  a11ySurface(
+    'spool form, filled and linked',
+    home: () => const InventoryScreen(),
+    arrange: (tester) => lookUp(tester, '101'),
+    shows: byLogId('spool_form.threedfp_linked'),
+  );
+
+  a11ySurface(
+    'spool form, shops of the linked filament',
+    home: () => const InventoryScreen(),
+    arrange: (tester) async {
+      await lookUp(tester, '101');
+      await a11yTap(tester, byLogId('spool_form.threedfp_linked'));
+    },
+    shows: byLogId('threedfp.reorder'),
+  );
+
   // --- Mass edit ---
 
   a11ySurface(

@@ -91,6 +91,13 @@ file with no `variant_position` is never folded.
 they are there; an older server sends neither and `POST /queue/{id}/start-now`
 is only reachable from the stage they describe.
 
+### 3D Filament Profiles (#2981) — no version row
+
+`ThreeDfpRepository.capability` is probed with `GET /threedfp/status`: 404 on an
+older server, 403 for a user without `threedfp:auth` or a key without cloud
+access. The spool links are inventory data with no such fence, so a linked spool
+shows its filament to anyone who may read the inventory.
+
 ### sliceLayoutOptions — 1.2.6 (server #2548)
 
 `auto_orient` / `auto_arrange` on `SliceRequest`. **The reference silent drop:**

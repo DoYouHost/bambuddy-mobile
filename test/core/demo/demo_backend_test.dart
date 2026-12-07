@@ -39,6 +39,7 @@ import 'package:bambuddy_mobile/data/firmware_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/core/models/location_sensor.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
+import 'package:bambuddy_mobile/data/threedfp_repository.dart';
 import 'package:bambuddy_mobile/data/location_sensors_repository.dart';
 import 'package:bambuddy_mobile/data/maintenance_repository.dart';
 import 'package:bambuddy_mobile/data/makerworld_repository.dart';
@@ -2841,6 +2842,21 @@ void main() {
     await expectLater(
       queue.startNow(preheat.queueItemId),
       throwsA(isA<AppApiException>()),
+    );
+  });
+
+  test('3D Filament Profiles: a barcode, a pick and a link', () async {
+    final threedfp = ThreeDfpRepository(dio);
+    expect((await threedfp.status())!.connected, isTrue);
+    final found = await threedfp.lookup('4012345678901');
+    expect(found.map((f) => f.isSummary), [true, true]);
+    expect((await threedfp.filament(found.last.id)).stores, hasLength(2));
+    expect((await threedfp.lookup('101')).single.id, 101);
+
+    await threedfp.setSpoolLink(spoolman: false, spoolId: 2, filamentId: 102);
+    expect(
+      (await threedfp.spoolLink(spoolman: false, spoolId: 2))!.filamentId,
+      102,
     );
   });
 
