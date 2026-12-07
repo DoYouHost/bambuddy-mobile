@@ -10,6 +10,7 @@ import 'package:app_util/app_util.dart';
 import '../ams/filament_naming.dart';
 import '../ams/slot_addressing.dart';
 import '../models/json_utils.dart';
+import '../models/queue_item.dart' show queueLabelMatches, queueLabelMaxLength;
 import '../printers/model_registry.dart';
 import '../models/pipeline_run.dart';
 import '../models/print_run.dart';
@@ -3236,6 +3237,7 @@ class DemoBackend {
       amsMapping: const [3],
       // On a plate-swap rig: the queue row's "clears its plate" badge.
       clearsPlate: true,
+      label: '#7652',
     ),
     _queueItem(
       id: 102,
@@ -3251,6 +3253,7 @@ class DemoBackend {
       // Shows the Staged chip; the demo's admin is never held for review.
       manualStart: true,
       libraryFileId: 2,
+      label: '#7652',
     ),
     // Plate-swap job on the one model demo has snippets for: opening it shows
     // the injection checkbox already ticked, with no "nothing will be injected"
@@ -3287,6 +3290,7 @@ class DemoBackend {
       libraryFileId: 3,
       slicedForModel: 'P1S',
       errorMessage: 'Filament ran out',
+      label: '#7581',
       // The blue spool was empty, so the slot was sent with a yellow one.
       colorSubstitutions: const [
         {
@@ -3432,8 +3436,11 @@ class DemoBackend {
     String? waitingReason,
     // The job clears its own plate (#3576).
     bool clearsPlate = false,
+    // The user's own label, such as an order number (#3847).
+    String? label,
   }) => {
     'id': id,
+    'label': label,
     'error_message': errorMessage,
     'waiting_reason': waitingReason,
     'cost_center_id': costCenterId,
@@ -3531,6 +3538,7 @@ class DemoBackend {
         gcodeInjection: body['gcode_injection'] == true,
         confirmOutcome: body['confirm_outcome'] == true,
         clearsPlate: clears,
+        label: _storedLabel(body['label']),
         slicedForModel: '${lead?['sliced_for_model'] ?? 'X1C'}',
         variants: [
           for (final (position, f) in variantFiles.indexed)
@@ -3643,6 +3651,7 @@ class DemoBackend {
           grams * 0.025 * copies,
         );
         if (overBudget != null) return overBudget;
+        if (_labelRefusal(body['label']) case final refused?) return refused;
         final batch = _batchForCopies(body['batch_id'] as int?, copies, name);
         if (batch case DemoResult refused) return refused;
         final batchMap = batch as Map<String, dynamic>?;
@@ -3661,8 +3670,11 @@ class DemoBackend {
       return demoOk(_queueTodo());
     }
     if (s.length == 3 && s[1] == 'history' && s[2] == 'clear' && m == 'POST') {
-      final cleared = _queue.where(_inHistory).length;
-      _queue.removeWhere(_inHistory);
+      bool gone(Map<String, dynamic> i) =>
+          _inHistory(i) &&
+          queueLabelMatches(i['label'] as String?, q['label'] ?? '');
+      final cleared = _queue.where(gone).length;
+      _queue.removeWhere(gone);
       return demoOk({'cleared': cleared, 'kept': 0});
     }
     if (s.length == 2 && s[1] == 'bulk' && m == 'PATCH') {
@@ -3722,6 +3734,7 @@ class DemoBackend {
           : item['cost_center_id'];
       final overBudget = _budgetRefusal(center, _jobCost(item));
       if (overBudget != null) return overBudget;
+      if (_labelRefusal(body['label']) case final refused?) return refused;
       item['cost_center_id'] = center;
       if (body.containsKey('printer_id')) {
         item['printer_id'] = body['printer_id'];
@@ -3738,6 +3751,9 @@ class DemoBackend {
       }
       if (body['clears_plate'] is bool) {
         _setClearsPlate(item, body['clears_plate'] as bool);
+      }
+      if (body.containsKey('label')) {
+        item['label'] = _storedLabel(body['label']);
       }
       return demoOk(item);
     }
@@ -3845,15 +3861,19 @@ class DemoBackend {
     if (changes.isEmpty) {
       return demoRefuse(400, 'No fields to update');
     }
+    if (_labelRefusal(changes['label']) case final refused?) return refused;
     final printerId = changes['printer_id'];
     final printer = rowById(_printers, printerId);
     if (printerId != null && printer == null) {
       return demoRefuse(400, 'Printer not found');
     }
-    Object? stored(String key, Object? value) =>
-        const {'bed_levelling', 'flow_cali', 'nozzle_offset_cali'}.contains(key)
-        ? (value is bool ? (value ? 'on' : 'off') : value)
-        : value;
+    Object? stored(String key, Object? value) => switch (key) {
+      'label' => _storedLabel(value),
+      'bed_levelling' ||
+      'flow_cali' ||
+      'nozzle_offset_cali' when value is bool => value ? 'on' : 'off',
+      _ => value,
+    };
     var updated = 0;
     var skipped = 0;
     for (final item in _queue.where((e) => ids.contains(e['id']))) {
@@ -3889,6 +3909,19 @@ class DemoBackend {
   static bool _inHistory(Map<String, dynamic> item) =>
       _historyStatuses.contains(item['status']);
 
+  /// The 422 `QueueLabel` answers a label it cannot take with.
+  static DemoResult? _labelRefusal(Object? value) =>
+      value == null ||
+          value is String && value.trim().runes.length <= queueLabelMaxLength
+      ? null
+      : demoRefuse(422, 'label: at most $queueLabelMaxLength characters');
+
+  /// A label as the server stores it: trimmed, a blank one as null.
+  static String? _storedLabel(Object? value) {
+    final text = value is String ? value.trim() : '';
+    return text.isEmpty ? null : text;
+  }
+
   /// `GET /queue/history` as `list_queue_history` shapes it: the page in
   /// `sort_by` order, then the other runs of the batches on it.
   Map<String, dynamic> _queueHistory(Map<String, String> q) {
@@ -3898,29 +3931,38 @@ class DemoBackend {
         ((i[key] ?? '') as String).toLowerCase();
     String when(Map<String, dynamic> i) =>
         (i['completed_at'] ?? i['created_at'] ?? '') as String;
-    final all = _queue.where(_inHistory).toList()
-      ..sort((a, b) {
-        final cmp = switch (q['sort_by']) {
-          'name' =>
-            text(
-              a,
-              a['archive_name'] == null ? 'library_file_name' : 'archive_name',
-            ).compareTo(
-              text(
-                b,
-                b['archive_name'] == null
-                    ? 'library_file_name'
-                    : 'archive_name',
-              ),
-            ),
-          'printer' => text(
-            a,
-            'printer_name',
-          ).compareTo(text(b, 'printer_name')),
-          _ => when(b).compareTo(when(a)),
-        };
-        return reverse ? -cmp : cmp;
-      });
+    final all =
+        _queue
+            .where(
+              (i) =>
+                  _inHistory(i) &&
+                  queueLabelMatches(i['label'] as String?, q['label'] ?? ''),
+            )
+            .toList()
+          ..sort((a, b) {
+            final cmp = switch (q['sort_by']) {
+              'name' =>
+                text(
+                  a,
+                  a['archive_name'] == null
+                      ? 'library_file_name'
+                      : 'archive_name',
+                ).compareTo(
+                  text(
+                    b,
+                    b['archive_name'] == null
+                        ? 'library_file_name'
+                        : 'archive_name',
+                  ),
+                ),
+              'printer' => text(
+                a,
+                'printer_name',
+              ).compareTo(text(b, 'printer_name')),
+              _ => when(b).compareTo(when(a)),
+            };
+            return reverse ? -cmp : cmp;
+          });
     final page = all.take(limit).toList();
     final batches = {for (final i in page) ?i['batch_id']};
     return {

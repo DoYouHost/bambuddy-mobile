@@ -78,6 +78,7 @@ class QueueItem {
     this.gcodeInjection = false,
     this.confirmOutcome = false,
     this.clearsPlate = false,
+    this.label,
     this.nozzleMapping,
     this.nozzleRackChoice,
     this.slicedForModel,
@@ -311,6 +312,11 @@ class QueueItem {
       variants.any((v) => v.clearsPlate) &&
       !variants.every((v) => v.clearsPlate);
 
+  /// The user's own label on the job, such as an order number (#3847); the
+  /// server stores it trimmed and a blank one as null. Absent on an older
+  /// server; its presence is what `QueueRepository.labelCapability` observes.
+  final String? label;
+
   /// Dual-nozzle-rack physical pick (H2C/O1C2); opaque, forwarded verbatim.
   final List<int>? nozzleMapping;
 
@@ -518,6 +524,16 @@ List<GateBlockedModel> gateBlockedModels(Iterable<QueueItem> items) {
   }
   return [for (final e in counts.entries) (model: e.key, waiting: e.value)]
     ..sort((a, b) => compareIgnoringCase(a.model, b.model));
+}
+
+/// The longest label the server takes (`QueueLabel`, a 422 past it).
+const queueLabelMaxLength = 100;
+
+/// Whether [label] holds [filter], as the web narrows the queue by label and the
+/// server its history (`icontains`, #3847). A blank filter matches every job.
+bool queueLabelMatches(String? label, String filter) {
+  final wanted = filter.trim().toLowerCase();
+  return wanted.isEmpty || (label ?? '').toLowerCase().contains(wanted);
 }
 
 /// Printing rows sort before every waiting one.

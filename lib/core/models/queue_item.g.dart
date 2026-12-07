@@ -71,6 +71,7 @@ QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
   gcodeInjection: json['gcode_injection'] as bool? ?? false,
   confirmOutcome: json['confirm_outcome'] as bool? ?? false,
   clearsPlate: json['clears_plate'] as bool? ?? false,
+  label: json['label'] as String?,
   nozzleMapping: (json['nozzle_mapping'] as List<dynamic>?)
       ?.map((e) => (e as num).toInt())
       .toList(),

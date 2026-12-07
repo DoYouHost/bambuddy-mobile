@@ -826,6 +826,21 @@ answers outright what a version can only suggest. Landed on the 1.3.3b1 dailies 
 and is refused with a 403 whose sentence names it; switching it off, and an edit that sends
 the value a job already has, take nothing (`server-contract-traps.md`).
 
+### queueLabel — 1.3.3 (server #3847, commit 93e9174d)
+
+The user's own label on a queue job (an order number), `?label=` on
+`GET /queue/history` and on `POST /queue/history/clear`.
+
+- **An older server:** drops `label` from a create, an update or a bulk update
+  without a word, and a bulk update of the label alone is a 400 ("No fields to
+  update"). The field, the card's label and the filter are hidden there.
+- **How it is known:** `QueueRepository.labelCapability` watches for the `label`
+  key on queue rows; before any row, the version.
+- **Being early costs:** a typed label that is not stored, and a label-only bulk
+  edit answered with that 400. A filtered clear is not left to the version: a
+  server without labels ignores `?label=` and would clear the whole history, so
+  `clearHistory` sends it only after a row has shown the field.
+
 ### queueTodo — 1.3.3 (server #3615, commit 7439170)
 
 `GET /queue/todo`: what the waiting queue needs a person for, grouped by printer or by

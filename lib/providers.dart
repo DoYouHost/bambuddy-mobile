@@ -1034,6 +1034,12 @@ final queueClearsPlateProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).clearsPlateCapability,
 );
 
+/// Whether a queued job can carry the user's own label (#3847): the label field,
+/// the card's label and the filter. See `QueueRepository.labelCapability`.
+final queueLabelProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).labelCapability,
+);
+
 /// What the server's own print dialog starts the switch at
 /// (`default_confirm_outcome`, Settings → Workflow on the web). A new job here
 /// starts from the same answer rather than from one this phone remembers.

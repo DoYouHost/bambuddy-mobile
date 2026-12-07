@@ -89,6 +89,7 @@ class _History extends QueueRepository {
     required String sortBy,
     required bool reverse,
     required int limit,
+    String label = '',
   }) async {
     if (!paged) {
       final all = await fetchHistory();
@@ -112,8 +113,11 @@ class _History extends QueueRepository {
   }
 
   @override
-  Future<QueueHistoryCleared> clearHistory(List<QueueItem> shown) async {
-    if (!paged) return super.clearHistory(shown);
+  Future<QueueHistoryCleared> clearHistory(
+    List<QueueItem> shown, {
+    String label = '',
+  }) async {
+    if (!paged) return super.clearHistory(shown, label: label);
     clears++;
     final cleared = items.length;
     items = const [];

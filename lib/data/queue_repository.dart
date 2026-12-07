@@ -56,6 +56,7 @@ class QueueCreateOptions {
     this.gcodeInjection,
     this.confirmOutcome,
     this.clearsPlate,
+    this.label,
     this.preheatOverride,
     this.preheatChamberTargetOverride,
     this.nozzleRackChoice,
@@ -98,6 +99,9 @@ class QueueCreateOptions {
   /// alternatives or the archive, as the server does; sent only where the server
   /// serves it, since an older one drops it unseen.
   final bool? clearsPlate;
+
+  /// The user's own label (#3847). Sent only where the server keeps it.
+  final String? label;
 
   final String? preheatOverride;
   final int? preheatChamberTargetOverride;
@@ -143,6 +147,7 @@ class QueueCreateOptions {
     gcodeInjection: gcodeInjection,
     confirmOutcome: confirmOutcome,
     clearsPlate: clearsPlate,
+    label: label,
     preheatOverride: preheatOverride,
     preheatChamberTargetOverride: preheatChamberTargetOverride,
     nozzleRackChoice: nozzleRackChoice,
@@ -175,6 +180,7 @@ class QueueCreateOptions {
     'gcode_injection': ?gcodeInjection,
     'confirm_outcome': ?confirmOutcome,
     'clears_plate': ?clearsPlate,
+    'label': ?label,
     'preheat_override': ?preheatOverride,
     'preheat_chamber_target_override': ?preheatChamberTargetOverride,
     'nozzle_rack_choice': ?rackChoiceWire(nozzleRackChoice),
@@ -186,7 +192,7 @@ class QueueCreateOptions {
 /// One change for many queue items — the body of `PATCH /queue/bulk`
 /// (`PrintQueueBulkUpdate`) without the ids. Every field null means "leave it":
 /// the server applies only the keys that are present, so a field the user did
-/// not touch is never sent. The web's modal offers exactly these fourteen and no
+/// not touch is never sent. The web's modal offers exactly these fifteen and no
 /// more, and so does the app.
 ///
 /// [printerId] has three states instead of two, which is why it is an `Object?`
@@ -194,6 +200,8 @@ class QueueCreateOptions {
 /// `null` takes the item off its printer, an `int` puts it on that one. The
 /// route has no `target_model`, so an "any X" item given a printer here keeps its
 /// model, where the single-item edit clears it.
+///
+/// [label] has the same three states: unset, `null` to remove it, or the text.
 class QueueBulkChanges {
   const QueueBulkChanges({
     this.printerId = kQueueUpdateUnset,
@@ -210,9 +218,11 @@ class QueueBulkChanges {
     this.confirmOutcome,
     this.clearsPlate,
     this.nozzleOffsetCali,
+    this.label = kQueueUpdateUnset,
   });
 
   final Object? printerId;
+  final Object? label;
   final bool? manualStart;
   final bool? autoOffAfter;
   final bool? requirePreviousSuccess;
@@ -252,6 +262,7 @@ class QueueBulkChanges {
     'confirm_outcome': ?confirmOutcome,
     'clears_plate': ?clearsPlate,
     'nozzle_offset_cali': ?nozzleOffsetCali?.toWire(triState: triState),
+    if (label != kQueueUpdateUnset) 'label': label,
   };
 }
 
@@ -319,6 +330,15 @@ class QueueRepository {
   /// create, an update or a bulk update without a word, so unknown → hidden.
   late final clearsPlateCapability = ObservedCapability(
     ServerFeature.clearsPlate,
+    _serverVersion,
+  );
+
+  /// Whether a job can carry the user's own label (#3847). Observed like
+  /// [clearsPlateCapability]: every queue row has `label` from the feature on,
+  /// and an older server drops it from a write without a word, so unknown →
+  /// hidden.
+  late final labelCapability = ObservedCapability(
+    ServerFeature.queueLabel,
     _serverVersion,
   );
 
@@ -395,6 +415,7 @@ class QueueRepository {
     _observeCalibrationWire(body);
     outcomeCapability.observeKey(body.firstOrNull, 'confirm_outcome');
     clearsPlateCapability.observeKey(body.firstOrNull, 'clears_plate');
+    labelCapability.observeKey(body.firstOrNull, 'label');
     return parseJsonList(body, QueueItem.fromJson);
   }
 
@@ -452,11 +473,13 @@ class QueueRepository {
   /// [Endpoints.queueHistory]; on an older server the whole history from
   /// [fetchHistory], for the caller to sort ([QueueHistoryPage.serverOrdered]).
   /// [sortBy] and [reverse] are the route's own: date/name/printer, and newest
-  /// first, A to Z unless reversed.
+  /// first, A to Z unless reversed. [label] narrows it to the jobs whose label
+  /// holds it; only a server with labels takes it, and one has the route.
   Future<QueueHistoryPage> fetchHistoryPage({
     required String sortBy,
     required bool reverse,
     required int limit,
+    String label = '',
   }) async {
     if (_hasHistoryRoute != false) {
       try {
@@ -466,6 +489,7 @@ class QueueRepository {
             'sort_by': sortBy,
             'reverse': reverse,
             'limit': limit,
+            if (label.trim().isNotEmpty) 'label': label.trim(),
           },
         );
         _hasHistoryRoute = true;
@@ -474,6 +498,7 @@ class QueueRepository {
         _observeCalibrationWire(rows);
         // The history can be all there is to see: an empty active queue says nothing.
         clearsPlateCapability.observeKey(rows.firstOrNull, 'clears_plate');
+        labelCapability.observeKey(rows.firstOrNull, 'label');
         return (
           items: parseJsonList(rows, QueueItem.fromJson),
           total: toInt(body['total']),
@@ -488,17 +513,34 @@ class QueueRepository {
         _hasHistoryRoute = false;
       }
     }
-    final items = await fetchHistory();
+    final items = [
+      for (final item in await fetchHistory())
+        if (queueLabelMatches(item.label, label)) item,
+    ];
     return (items: items, total: items.length, serverOrdered: false);
   }
 
   /// Clears the history: one [Endpoints.queueHistoryClear] where the server
   /// has it, else one `DELETE` per row of [shown], which is then the whole
   /// history. Counts the runs a batch order kept as cancelled instead.
-  Future<QueueHistoryCleared> clearHistory(List<QueueItem> shown) async {
+  ///
+  /// [label] is the filter the history is shown under: without it the one call
+  /// would remove the jobs the filter hides too. A server without labels
+  /// ignores `?label=` and clears everything, so a filtered clear goes only to
+  /// one that has shown the field on a row; there is nothing to match elsewhere.
+  Future<QueueHistoryCleared> clearHistory(
+    List<QueueItem> shown, {
+    String label = '',
+  }) async {
+    if (label.trim().isNotEmpty && labelCapability.observedAnswer != true) {
+      return (cleared: 0, kept: 0);
+    }
     if (_hasHistoryRoute == true) {
       return guard(() async {
-        final res = await _dio.post<dynamic>(Endpoints.queueHistoryClear);
+        final res = await _dio.post<dynamic>(
+          Endpoints.queueHistoryClear,
+          queryParameters: {if (label.trim().isNotEmpty) 'label': label.trim()},
+        );
         final data = res.data;
         return (
           cleared: data is Map ? toIntOrNull(data['cleared']) ?? 0 : 0,
@@ -509,6 +551,7 @@ class QueueRepository {
     var cleared = 0;
     var kept = 0;
     for (final item in shown) {
+      if (!queueLabelMatches(item.label, label)) continue;
       if (await delete(item.id)) {
         cleared++;
       } else {
@@ -588,6 +631,7 @@ class QueueRepository {
     bool? gcodeInjection,
     bool? confirmOutcome,
     bool? clearsPlate,
+    Object? label = kQueueUpdateUnset,
     String? preheatOverride,
     Object? preheatChamberTargetOverride = kQueueUpdateUnset,
     Object? nozzleRackChoice = kQueueUpdateUnset,
@@ -620,6 +664,7 @@ class QueueRepository {
       'gcode_injection': ?gcodeInjection,
       'confirm_outcome': ?confirmOutcome,
       'clears_plate': ?clearsPlate,
+      if (label != kQueueUpdateUnset) 'label': label,
       'preheat_override': ?preheatOverride,
       if (preheatChamberTargetOverride != kQueueUpdateUnset)
         'preheat_chamber_target_override': preheatChamberTargetOverride,

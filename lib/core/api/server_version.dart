@@ -147,6 +147,10 @@ enum ServerFeature {
   /// switch must be hidden on an older server, not just left unsent.
   clearsPlate,
 
+  /// `label` on a queue job, such as an order number, and `?label=` on the queue
+  /// history and its clear. An older server drops it from a write without a word.
+  queueLabel,
+
   /// The nozzle a slice is cut for: `nozzle_volume_type` and `filament_map` on a
   /// slice request and on a pipeline. All dropped without a word by an older
   /// server.
@@ -286,6 +290,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.clearsPlate: (1, 3, 3, 0),
     ServerFeature.sliceNozzles: (1, 3, 3, 0),
     ServerFeature.queueTodo: (1, 3, 3, 0),
+    ServerFeature.queueLabel: (1, 3, 3, 0),
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
   };
