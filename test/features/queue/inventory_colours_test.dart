@@ -62,6 +62,14 @@ void main() {
     expect(printers.asked, 0);
   });
 
+  test('a Spoolman install is not asked, whatever the switch says', () async {
+    expect(
+      await offered(flags: const {...on, 'spoolman_enabled': 'true'}),
+      isEmpty,
+    );
+    expect(printers.asked, 0);
+  });
+
   CurrentUser holding(Set<String> permissions) => CurrentUser(
     id: 2,
     username: 'anna',

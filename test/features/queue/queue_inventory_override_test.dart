@@ -84,6 +84,7 @@ void main() {
     QueueItem? item,
     double textScale = 1,
     bool anyFile = false,
+    String slotType = 'PLA',
   }) async {
     usePhoneWindow(tester, dp: 3200);
     await tester.pumpWidget(
@@ -98,10 +99,10 @@ void main() {
         ],
         schedule: QueueScheduleType.queue,
         mode: item == null ? QueueEditMode.create : QueueEditMode.edit,
-        requirements: const [
+        requirements: [
           FilamentRequirement(
             slotId: 1,
-            type: 'PLA',
+            type: slotType,
             color: '#FF0000',
             usedGrams: 100,
           ),
@@ -316,6 +317,21 @@ void main() {
     expect(ticked(tester), isTrue);
   });
 
+  // Without a type the box works only beside a pick, so it goes with the pick.
+  testWidgets('a slot of unknown type loses its tick with the model', (
+    tester,
+  ) async {
+    await open(tester, anyFile: true, slotType: '');
+    await choose(tester, 'PLA Basic');
+    await tester.tap(box());
+    await tester.pumpAndSettle();
+    expect(ticked(tester), isTrue);
+
+    await changeModel(tester, 'X2D');
+
+    expect(ticked(tester), isFalse);
+  });
+
   testWidgets('a tick confirmed in the mapping sheet is the user\'s', (
     tester,
   ) async {
@@ -378,6 +394,20 @@ void main() {
 
     expect(sent['tray_info_idx'], 'GFA00');
     expect(sent['color_name'], 'Brąz z pudełka');
+  });
+
+  // Only the tick was set: the job asks for the file's own filament.
+  testWidgets('a colour match alone reads as the original', (tester) async {
+    await open(
+      tester,
+      offered: false,
+      item: stored(const {'color': '#FF0000'}),
+    );
+
+    expect(find.text('${pl.queueEditOriginal}: PLA'), findsOneWidget);
+    final sent = await send(tester, edit: true);
+    expect(sent['color'], '#FF0000');
+    expect(sent['force_color_match'], isTrue);
   });
 
   testWidgets('a colour that is gone stays on the form as saved', (

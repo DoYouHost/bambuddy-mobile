@@ -1250,6 +1250,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                 r,
                 slotChoices(
                   slotType: r.type,
+                  slotColor: r.color,
                   available: available,
                   inventory: inventory,
                   pick: _overrides[r.slotId],
@@ -1906,6 +1907,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     if (modelChanged && !plateChanged && previous == null) return;
     if (widget._isCreate || previous != null) {
       _overrides.clear();
+      // A slot of unknown type has no box to untick once its pick is gone.
+      for (final r in _requirements()) {
+        if (r.type.isEmpty) _forceColorMatch.remove(r.slotId);
+      }
       // A tick the user set stays, as on the web: slot ids belong to the file,
       // not the model (#3733). One an inventory pick set goes with that pick.
       _autoForced

@@ -577,18 +577,16 @@ final availableFilamentsProvider = FutureProvider.autoDispose
     );
 
 /// Whether the print form offers the inventory's colours (#3590): the server's
-/// "Show inventory colours" is on, and the account holds both permissions the
-/// route takes. A server before it never sets the flag.
-final inventoryColoursOnProvider = Provider.autoDispose<bool>(
-  (ref) =>
-      (ref
-              .watch(serverUiFlagsProvider)
-              .value
-              ?.settingBool('filament_override_inventory') ??
-          false) &&
+/// "Show inventory colours" is on, it runs the built-in inventory, and the
+/// account holds both permissions the route takes. A server before it never sets
+/// the flag.
+final inventoryColoursOnProvider = Provider.autoDispose<bool>((ref) {
+  final flags = ref.watch(serverUiFlagsProvider).value;
+  return (flags?.settingBool('filament_override_inventory') ?? false) &&
+      !(flags?.settingBool('spoolman_enabled') ?? false) &&
       ref.watch(permissionProvider(Permissions.inventoryRead)) &&
-      ref.watch(permissionProvider(Permissions.queueCreate)),
-);
+      ref.watch(permissionProvider(Permissions.queueCreate));
+});
 
 /// The inventory's colours, empty while they are not offered.
 final inventoryFilamentsProvider =

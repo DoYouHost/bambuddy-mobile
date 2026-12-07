@@ -104,6 +104,7 @@ class SlotChoices {
 /// offered every loaded filament (as this form always did), and no stock.
 SlotChoices slotChoices({
   required String slotType,
+  String slotColor = '',
   required List<AvailableFilament> available,
   required List<InventoryFilament> inventory,
   OverridePick? pick,
@@ -138,6 +139,14 @@ SlotChoices slotChoices({
     );
   }
   final entry = findStoredMatch(stocked, (f) => f.key, pick.key);
+  // A stored entry that only forced the slot's own filament is no override: it
+  // reads as the original, not as a saved colour of its own.
+  final own = (type: slotType, color: slotColor, idx: '');
+  if (entry == null &&
+      pick.idx.isEmpty &&
+      sameFilament(pick.key, own, exactVariant: true)) {
+    return SlotChoices(loaded: loaded, stocked: stocked);
+  }
   return SlotChoices(
     loaded: loaded,
     stocked: stocked,
