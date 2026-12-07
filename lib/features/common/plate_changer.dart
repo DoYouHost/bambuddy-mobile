@@ -12,7 +12,7 @@ import 'api_failure_snack.dart';
 /// capacity is set and the count is not switched off for this printer. An empty
 /// changer shows regardless, as the web does, since the queue is held on it.
 bool plateChangerShown(Printer printer) =>
-    printer.plateCapacity != null &&
+    printer.platesLeft != null &&
     (printer.plateChangerShowCount || printer.platesLeft == 0);
 
 /// Confirm, put the count back to the capacity, say so. One path for the card
@@ -30,8 +30,8 @@ Future<void> refillPlateChanger(
   Printer printer, {
   required String action,
 }) async {
-  final capacity = printer.plateCapacity;
-  if (capacity == null) return;
+  if (printer.platesLeft == null) return;
+  final capacity = printer.plateCapacity!;
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final commands = ref.read(printerCommandsRepositoryProvider);

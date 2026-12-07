@@ -186,7 +186,7 @@ class QueueCreateOptions {
 /// One change for many queue items — the body of `PATCH /queue/bulk`
 /// (`PrintQueueBulkUpdate`) without the ids. Every field null means "leave it":
 /// the server applies only the keys that are present, so a field the user did
-/// not touch is never sent. The web's modal offers exactly these thirteen and no
+/// not touch is never sent. The web's modal offers exactly these fourteen and no
 /// more, and so does the app.
 ///
 /// [printerId] has three states instead of two, which is why it is an `Object?`
@@ -364,9 +364,10 @@ class QueueRepository {
   }
 
   /// GET /queue/todo — what the waiting queue needs a person for. An older
-  /// server, or a key that may not read the queue, answers with nothing to do
-  /// rather than throwing: every caller is a badge that has nothing to say
-  /// about either.
+  /// server, or a session that may not read the queue (403), answers with nothing
+  /// to do rather than throwing. The tab is hidden only for the older server: a
+  /// refusal is the session's and not the server's age, so there the tab stays
+  /// and its list says there is nothing to do.
   Future<QueueTodo> fetchTodo() => todoCapability.watching(
     () async {
       final res = await _dio.get<Map<String, dynamic>>(Endpoints.queueTodo);

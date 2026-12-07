@@ -293,6 +293,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('going away while another tab of the app is shown reads '
+        'nothing', (tester) async {
+      // The shell keeps this screen mounted under the other tabs, so a tab the
+      // route falls back to is no news to anyone.
+      final shown = ValueNotifier(true);
+      addTearDown(shown.dispose);
+      await open(
+        tester,
+        screen(
+          app: (child) => ValueListenableBuilder<bool>(
+            valueListenable: shown,
+            builder: (_, on, _) => plApp(TickerMode(enabled: on, child: child)),
+          ),
+        ),
+      );
+      await openTab(tester);
+      shown.value = false;
+      await tester.pump();
+      _EmptyHistory.refreshes = 0;
+
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen, skipOffstage: false)),
+      ).read(_served.notifier).state = const AsyncData(
+        false,
+      );
+      await tester.pumpAndSettle();
+
+      expect(_EmptyHistory.refreshes, 0);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('leaving the screen right after the tabs changed disposes '
         'every controller', (tester) async {
       await open(tester, screen());
@@ -687,6 +718,67 @@ void main() {
     );
 
     todo.hold!.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a confirmation in flight stays with its printer when another '
+      'group is listed above it', (tester) async {
+    final todo = _FixedTodo(_demo);
+    final commands = RecordingCommands()..gate = Completer<void>();
+    await open(
+      tester,
+      screen(
+        extra: [
+          queueTodoProvider.overrideWith(() => todo),
+          printerCommandsRepositoryProvider.overrideWithValue(commands),
+        ],
+      ),
+    );
+    await openTab(tester);
+    await tester.tap(byLogId('queue.todo.plate_clear'));
+    await tester.pump();
+
+    todo.put(
+      _todo([
+        _printer('Newcomer', id: 9, [
+          {
+            'kind': 'plate_clear',
+            'jobs': [_job(8, 'Fresh')],
+          },
+        ]),
+        ..._demo.groups
+            .map(
+              (g) => _printer(g.printerName, id: g.printerId ?? 0, [
+                for (final e in g.entries)
+                  if (e.kind == QueueTodoKind.plateClear)
+                    {
+                      'kind': 'plate_clear',
+                      'jobs': [_job(1, 'Plate swap job')],
+                    },
+              ]),
+            )
+            .take(1),
+      ]),
+    );
+    await tester.pump();
+
+    final buttons = find.descendant(
+      of: byLogId('queue.todo.plate_clear'),
+      matching: find.byType(FilledButton),
+    );
+    expect(buttons, findsNWidgets(2));
+    expect(
+      tester.widget<FilledButton>(buttons.first).onPressed,
+      isNotNull,
+      reason: 'the newcomer is not the printer that was confirmed',
+    );
+    expect(
+      tester.widget<FilledButton>(buttons.last).onPressed,
+      isNull,
+      reason: 'the printer that was confirmed is still waiting for its answer',
+    );
+
+    commands.gate!.complete();
     await tester.pumpAndSettle();
   });
 

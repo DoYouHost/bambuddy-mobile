@@ -208,6 +208,50 @@ void main() {
       },
     );
 
+    test('a refresh that fails after the build it overlapped answered keeps '
+        'that list', () async {
+      repo.hold = true;
+      container.listen(queueTodoProvider, (_, _) {});
+      await settle();
+      final refreshing = container.read(queueTodoProvider.notifier).refresh();
+      await settle();
+
+      repo.held[0].complete(_todo(4));
+      await settle();
+      await settle();
+      repo.held[1].completeError(Exception('network'));
+      await refreshing;
+
+      expect(container.read(queueTodoProvider).value?.count, 4);
+      expect(container.read(queueTodoProvider).hasError, isFalse);
+    });
+
+    test('a rebuild that answers first is not swapped for the list it kept '
+        'while loading', () async {
+      repo.hold = true;
+      container.listen(queueTodoProvider, (_, _) {});
+      await settle();
+      repo.held[0].complete(_todo(1));
+      await settle();
+      await settle();
+
+      // The count of a plate changer moved: a rebuild, with the old list still
+      // in view while it loads, and a refresh from the poll beside it.
+      container.read(platesChangedProvider.notifier).bump();
+      await settle();
+      final refreshing = container.read(queueTodoProvider.notifier).refresh();
+      await settle();
+
+      repo.held[1].complete(_todo(5));
+      await settle();
+      await settle();
+      expect(container.read(queueTodoProvider).value?.count, 5);
+
+      repo.held[2].complete(_todo(6));
+      await refreshing;
+      expect(container.read(queueTodoProvider).value?.count, 6);
+    });
+
     test('a retry after a first load that failed shows it is trying', () async {
       repo.answers.add(Exception('network'));
       container.listen(queueTodoProvider, (_, _) {});

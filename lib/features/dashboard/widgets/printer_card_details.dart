@@ -49,6 +49,9 @@ class _PlateClearBannerState extends ConsumerState<_PlateClearBanner> {
 
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
+    // The server refuses the acknowledgement without it, and the web shuts its
+    // button the same way.
+    final may = ref.watch(permissionProvider(Permissions.printersClearPlate));
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.md),
       child: Container(
@@ -91,7 +94,9 @@ class _PlateClearBannerState extends ConsumerState<_PlateClearBanner> {
               tooltip: l10n.plateClearAction,
               color: t.accentBlue,
               borderColor: t.accentBlue.withValues(alpha: DashAlpha.scrim),
-              onPressed: _busy || offer == ControlOffer.pending ? null : _clear,
+              onPressed: _busy || !may || offer == ControlOffer.pending
+                  ? null
+                  : _clear,
             ),
           ],
         ),

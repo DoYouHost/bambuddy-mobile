@@ -8638,6 +8638,7 @@ class DemoBackend {
               'filename': f['filename'],
               'target_model': f['sliced_for_model'],
               'position': position,
+              'clears_plate': f['clears_plate'] == true,
             },
         ],
       };
@@ -8730,6 +8731,7 @@ class DemoBackend {
                 type: 'PLA',
                 color: '#808080',
                 createdDaysAgo: 0,
+                clearsPlate: f['clears_plate'] == true,
               ),
             );
           }

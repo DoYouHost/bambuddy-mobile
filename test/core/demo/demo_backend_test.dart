@@ -2195,6 +2195,26 @@ void main() {
       expect(await repo.listTrash(), isEmpty);
     });
 
+    test(
+      'queueing a file that clears its plate carries the flag over',
+      () async {
+        // The real route copies `clears_plate` off each file (library.py).
+        final flagged = (await LibraryRepository(
+          dio,
+        ).listAllFiles()).firstWhere((f) => f.clearsPlate);
+
+        await dio.post<dynamic>(
+          '/api/v1/library/files/add-to-queue',
+          data: {
+            'file_ids': [flagged.id],
+          },
+        );
+
+        final queue = await QueueRepository(dio).fetch();
+        expect(queue.last.clearsPlate, isTrue);
+      },
+    );
+
     test('a folder moves into another one and back to the root', () async {
       final repo = LibraryRepository(dio);
 

@@ -223,17 +223,32 @@ Future<bool> _awaitingPlateClear(
   } on AppApiException {
     return false;
   }
-  // Nothing waits on a clean plate: no reason to ask for the policy.
-  if (status?.awaitingPlateClear != true) return false;
+  // Nothing waits on a clean plate: no reason to ask for the policy. A frame the
+  // socket delivered during the fetch is newer than the fetched answer.
+  final current = providers.read(printerStatusesProvider)[printerId] ?? status;
+  if (current?.awaitingPlateClear != true) return false;
   // The printer's own policy (#2860) outranks the app setting, as the server
   // applies it (`plate_clear.applies`); an unreadable list means "follow it".
   final printerOverride = await _plateClearOverride(providers, printerId);
   final bool gateEnabled =
       printerOverride ??
       await settledGate<bool>(providers, requirePlateClearProvider);
+  if (!gateEnabled) return false;
   // Both reads above were awaited: the plate may have been cleared on the
-  // dashboard or the web meanwhile, and a prompt for it would end in a 400.
-  final latest = providers.read(printerStatusesProvider)[printerId] ?? status;
+  // dashboard or the web meanwhile, and a prompt for it would end in a 400. With
+  // no cached status nothing keeps the fetched one fresh, so it is asked again.
+  final PrinterStatus? latest;
+  try {
+    latest =
+        providers.read(printerStatusesProvider)[printerId] ??
+        (cached == null
+            ? await providers
+                  .read(printersRepositoryProvider)
+                  .fetchStatus(printerId)
+            : status);
+  } on AppApiException {
+    return false;
+  }
   return plateClearPending(latest, gateEnabled: () => gateEnabled);
 }
 

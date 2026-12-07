@@ -759,7 +759,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           onChanged: _busy ? null : (v) => setState(() => _showPlateCount = v),
         ),
       // Only a saved capacity can be refilled: the route answers 400 for none.
-      if (printer.plateCapacity != null)
+      if (printer.platesLeft != null)
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton.icon(

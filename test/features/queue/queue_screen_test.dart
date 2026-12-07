@@ -7,6 +7,7 @@ import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
+import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/orders/orders_providers.dart';
 import 'package:bambuddy_mobile/features/queue/color_substitution_chip.dart';
@@ -17,6 +18,7 @@ import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_screen.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderPointerListener;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -847,6 +849,8 @@ void main() {
       AsyncValue<bool> gate = const AsyncValue.data(true),
       bool? policy,
       Future<List<Printer>> Function()? printers,
+      PrinterStatusesNotifier Function()? statuses,
+      PrintersRepository? printersRepository,
     }) {
       queue = FakeQueue([pending]);
       commands = _HeldCommands();
@@ -859,7 +863,11 @@ void main() {
           // The scheduler gates on the plate, and this printer's is dirty —
           // the branch that sends a request before the start does.
           requirePlateClearProvider.overrideWithValue(gate),
-          printerStatusesProvider.overrideWith(_DirtyPlateStatuses.new),
+          printerStatusesProvider.overrideWith(
+            statuses ?? _DirtyPlateStatuses.new,
+          ),
+          if (printersRepository != null)
+            printersRepositoryProvider.overrideWithValue(printersRepository),
           printerListProvider.overrideWith(
             (ref) =>
                 printers?.call() ??
@@ -958,6 +966,51 @@ void main() {
 
       expect(find.text(pl.plateClearConfirm), findsNothing);
       expect(commands.acks, 0);
+      expect(queue.started, [(item: 78, printer: 1)]);
+    });
+
+    testWidgets('a status fetched for want of a cached one is read again', (
+      tester,
+    ) async {
+      // Nothing keeps a fetched status fresh, so the plate cleared while the
+      // policy is read would otherwise still be asked about, ending in a 400.
+      final held = Completer<List<Printer>>();
+      final repo = _ScriptedStatuses([true, false]);
+      await tester.pumpWidget(
+        screen(
+          gate: const AsyncValue.data(true),
+          printers: () => held.future,
+          statuses: _NoStatuses.new,
+          printersRepository: repo,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await startThroughMapping(tester);
+      held.complete([const Printer(id: 1, name: 'X1C')]);
+      await tester.pumpAndSettle();
+
+      expect(repo.asked, 2);
+      expect(find.text(pl.plateClearConfirm), findsNothing);
+      expect(queue.started, [(item: 78, printer: 1)]);
+    });
+
+    testWidgets('a printer that does not gate on the plate is not asked about '
+        'its status twice', (tester) async {
+      final repo = _ScriptedStatuses([true]);
+      await tester.pumpWidget(
+        screen(
+          policy: false,
+          statuses: _NoStatuses.new,
+          printersRepository: repo,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await startThroughMapping(tester);
+      await tester.pumpAndSettle();
+
+      expect(repo.asked, 1);
       expect(queue.started, [(item: 78, printer: 1)]);
     });
 
@@ -1069,6 +1122,31 @@ class _CleanPlateStatuses extends PrinterStatusesNotifier {
   Map<int, PrinterStatus> build() => const {
     1: PrinterStatus(id: 1, connected: true),
   };
+}
+
+class _NoStatuses extends PrinterStatusesNotifier {
+  @override
+  Map<int, PrinterStatus> build() => const {};
+}
+
+/// Answers each status fetch with the next flag of the script, then the last.
+class _ScriptedStatuses extends PrintersRepository {
+  _ScriptedStatuses(this._script) : super(Dio());
+
+  final List<bool> _script;
+  int asked = 0;
+
+  @override
+  Future<PrinterStatus?> fetchStatus(int printerId) async {
+    final awaiting =
+        _script[asked < _script.length ? asked : _script.length - 1];
+    asked++;
+    return PrinterStatus(
+      id: printerId,
+      connected: true,
+      awaitingPlateClear: awaiting,
+    );
+  }
 }
 
 class _DirtyPlateStatuses extends PrinterStatusesNotifier {

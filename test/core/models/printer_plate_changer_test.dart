@@ -60,6 +60,15 @@ void main() {
       );
     });
 
+    test('a capacity below one is no changer, and does not throw', () {
+      // The server refuses to store one, but a row read back is not checked.
+      for (final capacity in [0, -1]) {
+        final p = printer({'plate_capacity': capacity, 'plates_remaining': 2});
+
+        expect(p.platesLeft, isNull, reason: 'capacity $capacity');
+      }
+    });
+
     test('an older server sends no key at all', () {
       final p = printer(const {});
 

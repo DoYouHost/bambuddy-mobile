@@ -10,6 +10,7 @@ import 'package:bambuddy_mobile/features/queue/queue_removal.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
@@ -29,6 +30,8 @@ void main() {
       Printer(id: 2, name: 'P1S', model: 'P1S', nozzleCount: 1),
     ],
     CurrentUser? user,
+    List<Override> extra = const [],
+    Override? clearsPlateGate,
   }) => ProviderScope(
     retry: neverRetry,
     overrides: [
@@ -38,8 +41,10 @@ void main() {
       triStateCalibrationProvider.overrideWithValue(AsyncData(triState)),
       gcodeSnippetModelsProvider.overrideWithValue(AsyncData(snippets)),
       queueOutcomeProvider.overrideWithValue(AsyncData(outcome)),
-      queueClearsPlateProvider.overrideWithValue(AsyncData(clearsPlate)),
+      clearsPlateGate ??
+          queueClearsPlateProvider.overrideWithValue(AsyncData(clearsPlate)),
       currentUserOverride(user),
+      ...extra,
     ],
     child: plApp(const QueueBulkEditScreen(itemIds: [4, 9])),
   );
@@ -293,6 +298,101 @@ void main() {
       expect(queue.calls.single.$2, {'clears_plate': true});
     });
 
+    testWidgets('a pick stays undoable when the permission goes after it', (
+      tester,
+    ) async {
+      final may = _Flag();
+      await open(
+        tester,
+        screen(
+          extra: [
+            _flag.overrideWith(() => may),
+            permissionProvider.overrideWith(
+              (ref, permission) =>
+                  permission != Permissions.printersClearPlate ||
+                  ref.watch(_flag),
+            ),
+          ],
+        ),
+      );
+      await tester.tap(choice('queue_bulk.clears_plate', pl.commonOn));
+      await tester.pump();
+      expect(applyEnabled(tester), isTrue);
+
+      may.value = false;
+      await tester.pump();
+      await tester.tap(
+        choice('queue_bulk.clears_plate', pl.commonOn),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+
+      expect(
+        applyEnabled(tester),
+        isFalse,
+        reason: 'the pick is withdrawn, not left in the body behind a shut row',
+      );
+    });
+
+    testWidgets('an Off picked before the permission went cannot become On', (
+      tester,
+    ) async {
+      final queue = _BulkQueue();
+      final may = _Flag();
+      await open(
+        tester,
+        screen(
+          queue: queue,
+          extra: [
+            _flag.overrideWith(() => may),
+            permissionProvider.overrideWith(
+              (ref, permission) =>
+                  permission != Permissions.printersClearPlate ||
+                  ref.watch(_flag),
+            ),
+          ],
+        ),
+      );
+      await tester.tap(choice('queue_bulk.clears_plate', pl.commonOff));
+      await tester.pump();
+
+      may.value = false;
+      await tester.pump();
+      await tester.tap(choice('queue_bulk.clears_plate', pl.commonOn));
+      await tester.pump();
+      await tester.tap(apply());
+      await tester.pumpAndSettle();
+
+      expect(queue.calls.single.$2, {'clears_plate': false});
+    });
+
+    testWidgets('a server found not to keep the flag drops a pick already '
+        'made', (tester) async {
+      final keeps = _Flag();
+      await open(
+        tester,
+        screen(
+          extra: [_flag.overrideWith(() => keeps)],
+          clearsPlateGate: queueClearsPlateProvider.overrideWith(
+            (ref) => AsyncData(ref.watch(_flag)),
+          ),
+        ),
+      );
+      await tester.tap(choice('queue_bulk.clears_plate', pl.commonOn));
+      await tester.pump();
+      expect(applyEnabled(tester), isTrue);
+
+      keeps.value = false;
+      await tester.pump();
+
+      expect(byLogId('queue_bulk.clears_plate'), findsNothing);
+      expect(
+        applyEnabled(tester),
+        isFalse,
+        reason: 'an older server would take the key and answer 200',
+      );
+    });
+
     testWidgets('is shut without printers:clear_plate: the server would refuse '
         'the whole call', (tester) async {
       await open(tester, screen(user: user({Permissions.queueUpdateOwn})));
@@ -387,4 +487,14 @@ class _BulkQueue extends QueueNotifier {
     calls.add((itemIds, changes.toJson(triState: true)));
     return (outcome: ActionOutcome.ok, result: (updated: 2, skipped: 0));
   }
+}
+
+/// A switch a test flips after the screen is up.
+final _flag = NotifierProvider<_Flag, bool>(_Flag.new);
+
+class _Flag extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  set value(bool v) => state = v;
 }

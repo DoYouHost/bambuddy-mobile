@@ -671,6 +671,41 @@ void main() {
       expect(find.byType(QueueEditScreen, skipOffstage: false), findsOneWidget);
     });
 
+    testWidgets('a source read that ends under another screen opens no form '
+        'over it', (tester) async {
+      final held = Completer<Archive>();
+      await _openHistory(
+        tester,
+        _History([_item(1)]),
+        extra: [
+          served,
+          archiveRepositoryProvider.overrideWithValue(_HeldArchives(held)),
+        ],
+      );
+
+      await tester.tap(byLogId('queue_history.requeue'));
+      await tester.pump();
+      unawaited(
+        Navigator.of(tester.element(find.byType(QueueHistoryView))).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('elsewhere')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      held.complete(
+        Archive.fromJson({
+          'id': 101,
+          'filename': 'c.3mf',
+          'status': 'completed',
+        }),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QueueEditScreen, skipOffstage: false), findsNothing);
+      expect(find.text('elsewhere'), findsOneWidget);
+    });
+
     testWidgets('asks nothing of a server that does not serve the flag', (
       tester,
     ) async {

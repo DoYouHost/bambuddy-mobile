@@ -80,7 +80,9 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
       if (_retired.remove(old)) old.dispose();
       // The index was clamped (the To do tab went while it was shown): the tab it
       // landed on is news, as when a tab is tapped.
-      if (mounted && _tabs.index != shown) unawaited(_refreshShown());
+      if (mounted && _visible && _tabs.index != shown) {
+        unawaited(_refreshShown());
+      }
     });
   }
 

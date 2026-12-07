@@ -727,7 +727,9 @@ class _HistoryRow extends ConsumerWidget {
     } finally {
       _requeueLookup = false;
     }
-    if (!context.mounted) return;
+    // The row stays mounted under a dialog or a screen the user opened while the
+    // source was read (Delete, Clear history): the form would land on top of it.
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) return;
     await openQueueCreate(
       context,
       draft: QueueItem.draft(

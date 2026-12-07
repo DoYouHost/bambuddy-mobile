@@ -42,7 +42,7 @@ const _keepPrinter = (set: false, id: null);
 const _noPrinter = (set: true, id: null);
 
 /// The web's "Edit N items" modal (`QueuePage.tsx::BulkEditModal`): the same
-/// thirteen settings, each left alone until the user picks a value for it. A
+/// fourteen settings, each left alone until the user picks a value for it. A
 /// setting nobody touched is never sent, so editing the timelapse of ten items
 /// cannot rewrite their calibration.
 class QueueBulkEditScreen extends ConsumerStatefulWidget {
@@ -86,7 +86,11 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
     timelapse: _timelapse,
     useAms: _useAms,
     confirmOutcome: _confirmOutcome,
-    clearsPlate: _clearsPlate,
+    // Not sent once the row is gone: a poll can show the server not to keep the
+    // flag after the pick, and the older one would take the key and say nothing.
+    clearsPlate: ref.read(queueClearsPlateProvider).orFalse
+        ? _clearsPlate
+        : null,
     nozzleOffsetCali: _nozzleOffsetCali,
   );
 
@@ -236,10 +240,24 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
               id: 'queue_bulk.clears_plate',
               title: l10n.queueOptClearsPlate,
               value: _clearsPlate,
-              enabled: ref.watch(
-                permissionProvider(Permissions.printersClearPlate),
-              ),
-              onChanged: (v) => setState(() => _clearsPlate = v),
+              // A pick stays undoable when the permission goes after it was made:
+              // the row is shut otherwise, with `On` in the body.
+              enabled:
+                  ref.watch(
+                    permissionProvider(Permissions.printersClearPlate),
+                  ) ||
+                  _clearsPlate != null,
+              onChanged: (v) {
+                // Switching it on is what the permission is for; a pick made
+                // before it was known to be missing can only be undone or turned off.
+                if (v == true &&
+                    !ref.read(
+                      permissionProvider(Permissions.printersClearPlate),
+                    )) {
+                  return;
+                }
+                setState(() => _clearsPlate = v);
+              },
             ),
         ],
       ),

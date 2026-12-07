@@ -80,13 +80,15 @@ class PrinterUpdate {
   /// Plates the changer holds (#3575), 1 to 999; null turns counting off. The
   /// count itself is never sent: the server fills a freshly set capacity and
   /// clamps the count to a lowered one. Send it only when it changed, as the web
-  /// does: the server reads a capacity in the body as a reset whenever the count
-  /// is missing, so repeating it on every save can refill an empty changer.
+  /// does: the server reads a capacity in the body as a reset whenever it holds
+  /// no count for the printer (a changer the scheduler treats as empty, not one
+  /// counted down to 0), so repeating it on every save can refill it.
   final int? plateCapacity;
   final bool plateChangerShowCount;
 
-  /// The row's `Printer.servedKeys`. A field from [PrinterKey] is sent only
-  /// when its key is in here: an older server takes it and drops it unseen.
+  /// The keys to send: the row's `Printer.servedKeys`, less any plate changer
+  /// field the edit left as it was. A field from [PrinterKey] is sent only when
+  /// its key is in here: an older server takes it and drops it unseen.
   /// Every key in here is sent, null included, and null clears the field: give
   /// each one its current value unless the edit means to clear it.
   final Set<String> served;

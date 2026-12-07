@@ -93,10 +93,14 @@ class Printer {
   /// fields landed with it.
   bool get servesPlateChanger => servedKeys.contains(PrinterKey.plateCapacity);
 
-  /// Plates left, floored at zero; null where nothing is counted.
+  /// Plates left, floored at zero; null where nothing is counted. A capacity
+  /// below 1 is no changer: the server refuses to store one, but a row read back
+  /// is not checked, and `clamp` throws on an upper bound under the lower.
   int? get platesLeft {
     final capacity = plateCapacity;
-    return capacity == null ? null : (platesRemaining ?? 0).clamp(0, capacity);
+    return capacity == null || capacity < 1
+        ? null
+        : (platesRemaining ?? 0).clamp(0, capacity);
   }
 
   /// Null both for a printer with no WLED mapping and for a server older than

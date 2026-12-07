@@ -284,6 +284,33 @@ void main() {
       expect(commands.calls, isEmpty);
     });
 
+    testWidgets('the plate-clear button is shut too, as on the web', (
+      tester,
+    ) async {
+      // Both routes take the same permission: a button that answers 403 is
+      // worse than one that says it is not for this user.
+      final commands = await pumpAs(
+        tester,
+        const PrinterWithStatus(
+          printer: Printer(id: 3, name: 'A1 mini', model: 'A1 mini'),
+          status: PrinterStatus(
+            id: 3,
+            connected: true,
+            state: 'IDLE',
+            awaitingPlateClear: true,
+          ),
+        ),
+      );
+
+      final button = find.descendant(
+        of: byLogId('printer.plate_clear'),
+        matching: find.byType(IconButton),
+      );
+      expect(button, findsOneWidget);
+      expect(tester.widget<IconButton>(button).onPressed, isNull);
+      expect(commands.calls, isEmpty);
+    });
+
     testWidgets('and the banner\'s button is shut', (tester) async {
       await pumpAs(tester, _item(left: 0));
 

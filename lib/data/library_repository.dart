@@ -360,6 +360,9 @@ class LibraryRepository {
     final res = await _dio.get<Map<String, dynamic>>(
       Endpoints.libraryFile(fileId),
     );
+    // A file row always carries it from #3576 on, so this answer settles the
+    // gate as the listing would, for a screen opened before any listing.
+    clearsPlateCapability.observeKey(res.data, 'clears_plate');
     return LibraryFileDetail.fromJson(res.data ?? const {});
   });
 

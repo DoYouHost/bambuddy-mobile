@@ -49,8 +49,15 @@ class QueueTodoView extends ConsumerWidget {
                   DashSpace.gutter,
                 ),
                 children: [
-                  for (final group in todo.shown) ...[
-                    _GroupCard(group: group),
+                  for (final (i, group) in todo.shown.indexed) ...[
+                    _GroupCard(
+                      key: _keys(
+                        todo.shown,
+                        i,
+                        (g) => (g.printerId, g.targetModel, g.printerName),
+                      ),
+                      group: group,
+                    ),
                     const SizedBox(height: DashSpace.md),
                   ],
                 ],
@@ -60,8 +67,18 @@ class QueueTodoView extends ConsumerWidget {
   }
 }
 
+/// A key for the [index]th of [items]: what [identity] says of it, and which of
+/// the items saying the same it is, so two alike never share one. Row state (a
+/// plate confirmation in flight) follows the printer when the list reorders
+/// under it, and not the position it happened to be at.
+Key _keys<T>(List<T> items, int index, Object Function(T) identity) {
+  final id = identity(items[index]);
+  final alike = items.take(index).where((e) => identity(e) == id).length;
+  return ValueKey((id, alike));
+}
+
 class _GroupCard extends StatelessWidget {
-  const _GroupCard({required this.group});
+  const _GroupCard({super.key, required this.group});
 
   final TodoGroup group;
 
@@ -92,7 +109,11 @@ class _GroupCard extends StatelessWidget {
             for (final (i, entry) in group.entries.indexed) ...[
               if (i > 0) Divider(height: DashSpace.xl, color: t.subCardBorder),
               if (i == 0) const SizedBox(height: DashSpace.sm),
-              _EntryRow(group: group, entry: entry),
+              _EntryRow(
+                key: _keys(group.entries, i, (e) => e.kind),
+                group: group,
+                entry: entry,
+              ),
             ],
           ],
         ),
@@ -112,7 +133,7 @@ IconData _iconOf(QueueTodoKind kind) => switch (kind) {
 };
 
 class _EntryRow extends ConsumerStatefulWidget {
-  const _EntryRow({required this.group, required this.entry});
+  const _EntryRow({super.key, required this.group, required this.entry});
 
   final TodoGroup group;
   final TodoEntry entry;

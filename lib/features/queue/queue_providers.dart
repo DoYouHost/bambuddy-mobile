@@ -514,6 +514,11 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
   /// goes, and the older answer must not land on top of the newer.
   int _generation = 0;
 
+  /// The newest generation whose answer reached [state] as a real list. A build
+  /// older than it has been overtaken; one that merely sees a value in [state]
+  /// has not, since a rebuild keeps the previous list there while it loads.
+  int _answered = 0;
+
   @override
   Future<QueueTodo> build() async {
     // Watched here, read in [_load]: a profile that changes rebuilds the list,
@@ -527,15 +532,12 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
       final loaded = await _load();
       // A refresh that started after this build has answered already: its list is
       // the newer one. When it has not, this answer stands until it does.
-      if (generation != _generation && state.hasValue) {
-        return state.requireValue;
-      }
+      if (generation < _answered) return state.requireValue;
+      _answered = generation;
       return loaded;
     } on Object {
       // The same for a failure: it must not replace a list a newer refresh got.
-      if (generation != _generation && state.hasValue) {
-        return state.requireValue;
-      }
+      if (generation < _answered) return state.requireValue;
       rethrow;
     }
   }
@@ -551,13 +553,15 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
   /// Keeps the list on screen while the new answer is out.
   Future<void> refresh() async {
     if (!ref.mounted) return;
-    final before = state.value;
     final generation = ++_generation;
     // With nothing to keep on screen (the first load failed) a retry shows its
     // spinner, or the button would look dead for as long as the request takes.
-    if (before == null) state = const AsyncLoading<QueueTodo>();
+    if (state.value == null) state = const AsyncLoading<QueueTodo>();
     final next = await AsyncValue.guard(_load);
     if (!ref.mounted || generation != _generation) return;
-    state = next.hasError && before != null ? AsyncData(before) : next;
+    // Read after the wait: the build this overlapped may have put a list there.
+    final keep = state.value;
+    if (!next.hasError) _answered = generation;
+    state = next.hasError && keep != null ? AsyncData(keep) : next;
   }
 }
