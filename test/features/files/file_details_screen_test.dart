@@ -98,9 +98,7 @@ void main() {
   });
 
   group('clears its plate (#3576)', () {
-    final served = libraryClearsPlateProvider.overrideWithValue(
-      const AsyncData(true),
-    );
+    final served = clearsPlateProvider.overrideWithValue(const AsyncData(true));
     final operator = currentUserOverride(
       const CurrentUser(id: 7, username: 'op', isAdmin: false),
     );

@@ -267,7 +267,7 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
         (v) => _setOptions(_options.copyWith(layerInspect: v)),
       ),
       if (ref.watch(queueOutcomeProvider).orFalse) _confirmOutcomeRow(l10n),
-      if (ref.watch(queueClearsPlateProvider).orFalse) _clearsPlateRow(l10n),
+      if (ref.watch(clearsPlateProvider).orFalse) _clearsPlateRow(l10n),
       if (dualNozzle)
         PrintOptionRow(
           id: 'controller.print.more.nozzle_offset',

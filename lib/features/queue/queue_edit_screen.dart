@@ -1590,8 +1590,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// speak for: its files carry their own (the web hides it there too).
   bool _offersClearsPlate({required bool watch}) {
     final served = watch
-        ? ref.watch(queueClearsPlateProvider)
-        : ref.read(queueClearsPlateProvider);
+        ? ref.watch(clearsPlateProvider)
+        : ref.read(clearsPlateProvider);
     return served.orFalse && !widget.item.isCrossModel;
   }
 

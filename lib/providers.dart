@@ -997,10 +997,20 @@ final serverVersionLabelProvider = FutureProvider.autoDispose<String?>((ref) {
   });
 });
 
+/// One latch for the queue and the library (server #3576 added `clears_plate` to
+/// both rows at once), so whichever payload is read first answers for both.
+final clearsPlateCapabilityProvider = Provider<ObservedCapability>(
+  (ref) => ObservedCapability(
+    ServerFeature.clearsPlate,
+    ref.watch(serverVersionServiceProvider),
+  ),
+);
+
 final queueRepositoryProvider = Provider<QueueRepository>(
   (ref) => QueueRepository(
     ref.watch(apiClientProvider).dio,
     ref.watch(serverVersionServiceProvider),
+    ref.watch(clearsPlateCapabilityProvider),
   ),
 );
 
@@ -1030,10 +1040,10 @@ final queueOutcomeProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).outcomeCapability,
 );
 
-/// Whether a queued job can clear its own plate (#3576), the print form's
-/// "Clears its plate" switch. See `QueueRepository.clearsPlateCapability`.
-final queueClearsPlateProvider = capabilityGate(
-  (ref) => ref.watch(queueRepositoryProvider).clearsPlateCapability,
+/// Whether a job or a library file can clear its own plate (#3576): the print
+/// form's switch, the upload switch and the file's own flag.
+final clearsPlateProvider = capabilityGate(
+  (ref) => ref.watch(clearsPlateCapabilityProvider),
 );
 
 /// Whether a queued job can carry the user's own label (#3847): the label field,
@@ -1069,12 +1079,6 @@ final crossModelVariantsProvider = capabilityGate(
 /// `QueueRepository.todoCapability`.
 final queueTodoSupportedProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).todoCapability,
-);
-
-/// Whether a library file can clear its own plate (#3576): the upload switch and
-/// the file's own flag. See `LibraryRepository.clearsPlateCapability`.
-final libraryClearsPlateProvider = capabilityGate(
-  (ref) => ref.watch(libraryRepositoryProvider).clearsPlateCapability,
 );
 
 /// Whether the slice sheet may offer `auto_orient` / `auto_arrange`.
@@ -1211,6 +1215,7 @@ final libraryRepositoryProvider = Provider<LibraryRepository>(
   (ref) => LibraryRepository(
     ref.watch(apiClientProvider).dio,
     ref.watch(serverVersionServiceProvider),
+    ref.watch(clearsPlateCapabilityProvider),
   ),
 );
 

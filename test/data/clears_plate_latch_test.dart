@@ -1,0 +1,78 @@
+import 'package:bambuddy_mobile/core/api/api_client.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/providers.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers.dart';
+
+/// The version is never answered here, so only a payload can open the gate.
+ProviderContainer _container(Map<String, Object> answers) {
+  final dio = Dio(BaseOptions(baseUrl: fakeServerBaseUrl))
+    ..interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) => handler.resolve(
+          Response(
+            requestOptions: options,
+            statusCode: 200,
+            data: answers[options.path] ?? <String, dynamic>{},
+          ),
+        ),
+      ),
+    );
+  final container = ProviderContainer(
+    retry: neverRetry,
+    overrides: [
+      fakeServerProfileOverride(),
+      apiClientProvider.overrideWithValue(
+        ApiClient(
+          profile: const ServerProfile(
+            baseUrl: fakeServerBaseUrl,
+            authMode: AuthMode.none,
+          ),
+          credentials: InMemoryCredentialsStore(),
+          dio: dio,
+        ),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  container.listen(clearsPlateProvider, (_, _) {});
+  return container;
+}
+
+List<Object> _rows({required bool carries}) => <Object>[
+  <String, dynamic>{'id': 1, if (carries) 'clears_plate': false},
+];
+
+void main() {
+  const files = '/api/v1/library/files';
+  const queue = '/api/v1/queue/';
+
+  test('a file listing opens the gate the print form reads', () async {
+    final c = _container({files: _rows(carries: true), queue: <Object>[]});
+
+    await c.read(libraryRepositoryProvider).listFiles();
+    await c.read(queueRepositoryProvider).fetch();
+
+    expect(c.read(clearsPlateProvider).value ?? false, isTrue);
+  });
+
+  test('a queue listing opens the gate the file screens read', () async {
+    final c = _container({files: <Object>[], queue: _rows(carries: true)});
+
+    await c.read(queueRepositoryProvider).fetch();
+    await c.read(libraryRepositoryProvider).listFiles();
+
+    expect(c.read(clearsPlateProvider).value ?? false, isTrue);
+  });
+
+  test('a row without the key keeps it shut', () async {
+    final c = _container({files: _rows(carries: false)});
+
+    await c.read(libraryRepositoryProvider).listFiles();
+
+    expect(c.read(clearsPlateProvider).value ?? false, isFalse);
+  });
+}

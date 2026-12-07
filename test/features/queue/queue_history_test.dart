@@ -590,9 +590,7 @@ void main() {
   });
 
   group('re-queue and the plate flag (#3576)', () {
-    final served = queueClearsPlateProvider.overrideWithValue(
-      const AsyncData(true),
-    );
+    final served = clearsPlateProvider.overrideWithValue(const AsyncData(true));
 
     /// The form's starting flag, for a history job that ran with [ran] while the
     /// archive says [now].

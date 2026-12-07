@@ -957,7 +957,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
                     : null,
                 gcodeInjection: _injectionPayload,
                 // Only a choice made: untouched, the server takes the file's own.
-                clearsPlate: ref.read(queueClearsPlateProvider).orFalse
+                clearsPlate: ref.read(clearsPlateProvider).orFalse
                     ? _extras.clearsPlate
                     : null,
                 preheatOverride: _extras.preheatOverride,

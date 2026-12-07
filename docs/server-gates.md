@@ -836,8 +836,8 @@ create, the update and the bulk update of the queue, on the library upload and f
 and read back on every one of those rows. **A silent drop below it**: `PrintQueueItemCreate`,
 `PrintQueueItemUpdate` and `FileUpdate` take an unknown field and say nothing, so a switch
 that looked saved would change nothing, and the control is hidden, not merely left unsent.
-Both repositories observe the key on their own listing (`QueueRepository.clearsPlateCapability`,
-`LibraryRepository.clearsPlateCapability`), which outranks the row, since the key's presence
+Both repositories observe the key on their own listing into one latch
+(`clearsPlateCapabilityProvider`), which outranks the row, since the key's presence
 answers outright what a version can only suggest. Landed on the 1.3.3b1 dailies on
 2026-11-26; `latest` (1.3.2) has no key. Switching it **on** takes `printers:clear_plate`
 and is refused with a 403 whose sentence names it; switching it off, and an edit that sends

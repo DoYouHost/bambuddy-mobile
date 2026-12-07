@@ -296,7 +296,10 @@ typedef QueueHistoryCleared = ({int cleared, int kept});
 /// Auth adds [AuthInterceptor] to the shared Dio.
 /// Each method maps [DioException] to [AppApiException].
 class QueueRepository {
-  QueueRepository(this._dio, [this._serverVersion]);
+  QueueRepository(this._dio, [this._serverVersion, this._sharedClearsPlate]);
+
+  /// The app hands both repositories one latch (`clearsPlateCapabilityProvider`).
+  final ObservedCapability? _sharedClearsPlate;
 
   final Dio _dio;
 
@@ -328,10 +331,9 @@ class QueueRepository {
   /// [outcomeCapability]: `clears_plate` is a defaulted field of every queue row
   /// from the feature on, absent before it, and an older server drops it from a
   /// create, an update or a bulk update without a word, so unknown → hidden.
-  late final clearsPlateCapability = ObservedCapability(
-    ServerFeature.clearsPlate,
-    _serverVersion,
-  );
+  late final clearsPlateCapability =
+      _sharedClearsPlate ??
+      ObservedCapability(ServerFeature.clearsPlate, _serverVersion);
 
   /// Whether a job can carry the user's own label (#3847). Observed like
   /// [clearsPlateCapability]: every queue row has `label` from the feature on,

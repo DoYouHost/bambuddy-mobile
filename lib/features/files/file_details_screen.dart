@@ -74,7 +74,7 @@ class _FileDetailsScreenState extends ConsumerState<FileDetailsScreen> {
                 onTap: () => openWebLink(context, d.sourceUrl!),
               ).tagged('file_details.source'),
             _notesTile(l10n, d),
-            if (ref.watch(libraryClearsPlateProvider).orFalse)
+            if (ref.watch(clearsPlateProvider).orFalse)
               _clearsPlateTile(l10n, d),
           ],
         ),

@@ -1403,9 +1403,7 @@ void main() {
   });
 
   group('clears its plate (#3576)', () {
-    final served = queueClearsPlateProvider.overrideWithValue(
-      const AsyncData(true),
-    );
+    final served = clearsPlateProvider.overrideWithValue(const AsyncData(true));
 
     QueueItem draftOf({required bool clears}) => QueueItem.draft(
       libraryFileId: 5,

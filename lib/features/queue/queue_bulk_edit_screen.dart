@@ -106,9 +106,7 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
     confirmOutcome: _confirmOutcome,
     // Not sent once the row is gone: a poll can show the server not to keep the
     // flag after the pick, and the older one would take the key and say nothing.
-    clearsPlate: ref.read(queueClearsPlateProvider).orFalse
-        ? _clearsPlate
-        : null,
+    clearsPlate: ref.read(clearsPlateProvider).orFalse ? _clearsPlate : null,
     nozzleOffsetCali: _nozzleOffsetCali,
     // Not sent once the row is gone, as [clearsPlate] above.
     label: ref.read(queueLabelProvider).orFalse
@@ -257,7 +255,7 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
           // Last, as in the form. Switching it on takes `printers:clear_plate`,
           // and the server refuses the whole call without it. An older server
           // drops the field, so the row is offered where it is known to be read.
-          if (ref.watch(queueClearsPlateProvider).orFalse)
+          if (ref.watch(clearsPlateProvider).orFalse)
             _SwitchChoice(
               id: 'queue_bulk.clears_plate',
               title: l10n.queueOptClearsPlate,

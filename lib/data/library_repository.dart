@@ -31,7 +31,10 @@ typedef FileMoveOutcome = ({
 });
 
 class LibraryRepository {
-  LibraryRepository(this._dio, [this._serverVersion]);
+  LibraryRepository(this._dio, [this._serverVersion, this._sharedClearsPlate]);
+
+  /// The app hands both repositories one latch (`clearsPlateCapabilityProvider`).
+  final ObservedCapability? _sharedClearsPlate;
 
   final Dio _dio;
 
@@ -65,10 +68,9 @@ class LibraryRepository {
   /// Observed on the listing: `clears_plate` is a defaulted field of every file
   /// row from that commit on, and an older server drops it from an upload or an
   /// update without a word.
-  late final clearsPlateCapability = ObservedCapability(
-    ServerFeature.clearsPlate,
-    _serverVersion,
-  );
+  late final clearsPlateCapability =
+      _sharedClearsPlate ??
+      ObservedCapability(ServerFeature.clearsPlate, _serverVersion);
 
   /// Records whether a listing carried the 1.2.6 variant fields and the #3077
   /// extras. A listing with no rows at all is left unobserved — an empty

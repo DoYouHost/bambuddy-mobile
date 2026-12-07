@@ -797,7 +797,7 @@ class _HistoryRow extends ConsumerWidget {
   /// not serve the flag, and where the source cannot be read: the form then shows
   /// it off, and the server still decides.
   Future<bool> _sourceClearsPlate(WidgetRef ref) async {
-    if (!ref.read(queueClearsPlateProvider).orFalse) return false;
+    if (!ref.read(clearsPlateProvider).orFalse) return false;
     final archiveId = item.archiveId;
     final fileId = item.libraryFileId;
     try {

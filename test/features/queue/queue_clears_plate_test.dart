@@ -20,7 +20,7 @@ void main() {
   const id = 'queue_edit.clears_plate';
 
   List<Override> served({bool yes = true, bool permitted = true}) => [
-    queueClearsPlateProvider.overrideWithValue(AsyncData(yes)),
+    clearsPlateProvider.overrideWithValue(AsyncData(yes)),
     if (!permitted)
       currentUserOverride(
         const CurrentUser(id: 7, username: 'op', isAdmin: false),

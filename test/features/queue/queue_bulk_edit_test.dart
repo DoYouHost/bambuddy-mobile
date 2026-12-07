@@ -42,7 +42,7 @@ void main() {
       gcodeSnippetModelsProvider.overrideWithValue(AsyncData(snippets)),
       queueOutcomeProvider.overrideWithValue(AsyncData(outcome)),
       clearsPlateGate ??
-          queueClearsPlateProvider.overrideWithValue(AsyncData(clearsPlate)),
+          clearsPlateProvider.overrideWithValue(AsyncData(clearsPlate)),
       currentUserOverride(user),
       ...extra,
     ],
@@ -373,7 +373,7 @@ void main() {
         tester,
         screen(
           extra: [_flag.overrideWith(() => keeps)],
-          clearsPlateGate: queueClearsPlateProvider.overrideWith(
+          clearsPlateGate: clearsPlateProvider.overrideWith(
             (ref) => AsyncData(ref.watch(_flag)),
           ),
         ),

@@ -1293,7 +1293,7 @@ void main() {
     });
 
     group('and the plate (#3576)', () {
-      final served = libraryClearsPlateProvider.overrideWithValue(
+      final served = clearsPlateProvider.overrideWithValue(
         const AsyncData(true),
       );
 

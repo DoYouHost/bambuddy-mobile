@@ -19,7 +19,7 @@ Future<bool?> askUploadClearsPlate(
   WidgetRef ref,
   String filename,
 ) async {
-  if (!ref.read(libraryClearsPlateProvider).orFalse) return false;
+  if (!ref.read(clearsPlateProvider).orFalse) return false;
   // Who this is, settled before the switch is drawn: an identity still on its
   // way reads as "may", and a switch that then goes dead is one tapped wrong.
   await ref.read(currentUserProvider.future).catchError((Object _) => null);
