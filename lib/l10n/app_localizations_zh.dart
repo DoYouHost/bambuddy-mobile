@@ -11264,4 +11264,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get threedfpTitle => '3D Filament Profiles';
+
+  @override
+  String get threedfpLinkReadFailed => '无法读取该料盘的链接。点按重试。';
 }

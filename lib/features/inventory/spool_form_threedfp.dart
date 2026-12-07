@@ -5,9 +5,16 @@ part of 'inventory_screen.dart';
 class _ThreeDfpRow extends ConsumerWidget {
   const _ThreeDfpRow({
     required this.filamentId,
+    required this.link,
+    required this.onRetry,
     required this.onApply,
     required this.onUnlink,
   });
+
+  /// The read of an existing spool's link, null once the form has its own
+  /// answer (or there is no spool to read).
+  final AsyncValue<int?>? link;
+  final VoidCallback onRetry;
 
   /// The filament the spool is linked to.
   final int? filamentId;
@@ -44,6 +51,20 @@ class _ThreeDfpRow extends ConsumerWidget {
     final status = ref.watch(threedfpStatusProvider).value;
     final connected = status?.connected ?? false;
     final id = filamentId;
+    // Not "unlinked" before the answer, nor after a read that failed.
+    if (link case final link? when link.hasError) {
+      return dashPickerField(
+        context,
+        id: 'spool_form.threedfp_retry',
+        label: l10n.threedfpTitle,
+        placeholder: l10n.retry,
+        helperText: l10n.threedfpLinkReadFailed,
+        prefixIcon: Icons.link_off,
+        trailingIcon: Icons.refresh,
+        onTap: onRetry,
+      );
+    }
+    if (link?.isLoading ?? false) return const SizedBox.shrink();
     if (id != null) {
       final linked = connected
           ? ref.watch(threedfpFilamentProvider(id)).value

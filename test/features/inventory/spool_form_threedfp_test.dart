@@ -62,6 +62,8 @@ class _Server {
   /// What a spool is linked to, by id.
   final links = <int, int?>{};
   bool refuseLink = false;
+  final refusedSpools = <int>{};
+  bool failLinkRead = false;
   int _nextSpool = 40;
 
   ResponseBody answer(RequestOptions o) {
@@ -84,8 +86,13 @@ class _Server {
     }
     if (path.startsWith('/threedfp/spool-links/')) {
       final spool = int.parse(path.split('/').last);
+      if (o.method != 'PUT' && failLinkRead) {
+        return _json({'detail': 'down'}, 500);
+      }
       if (o.method == 'PUT') {
-        if (refuseLink) return _json({'detail': 'no'}, 500);
+        if (refuseLink || refusedSpools.contains(spool)) {
+          return _json({'detail': 'no'}, 500);
+        }
         links[spool] = (o.data as Map)['filament_id'] as int?;
       }
       return _json({'filament_id': links[spool]});
@@ -244,6 +251,36 @@ void main() {
     await tap(tester, byLogId('spool_form.save'));
 
     expect(server.links, {40: 102, 41: 102});
+  });
+
+  testWidgets('one refused link does not stop the others of a restock', (
+    tester,
+  ) async {
+    server.refusedSpools.add(40);
+    await openForm(tester);
+    await tap(tester, byLogId('spool_form.threedfp'));
+    await lookUp(tester, '4012345678901', 'Polymaker PETG Teal');
+    await tap(tester, find.byIcon(Icons.add).first);
+
+    await tap(tester, byLogId('spool_form.save'));
+
+    expect(server.links, {41: 102});
+  });
+
+  testWidgets('a link that could not be read says so and reads again', (
+    tester,
+  ) async {
+    server.failLinkRead = true;
+    server.links[3] = 101;
+    await openForm(tester, copyOf: _spool);
+    expect(find.text(pl.threedfpLinkReadFailed), findsOneWidget);
+    expect(byLogId('spool_form.threedfp'), findsNothing);
+
+    server.failLinkRead = false;
+    await tap(tester, byLogId('spool_form.threedfp_retry'));
+    await tap(tester, byLogId('spool_form.save'));
+
+    expect(server.links[40], 101);
   });
 
   testWidgets('a link the server refuses keeps the sheet for a retry', (

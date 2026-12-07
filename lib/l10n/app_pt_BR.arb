@@ -3212,5 +3212,6 @@
   "threedfpScanHint": "Aponte a câmera para o código de barras na caixa ou no carretel",
   "threedfpShops": "Lojas: {count}",
   "threedfpSearchAnother": "Buscar outro",
-  "threedfpTitle": "3D Filament Profiles"
+  "threedfpTitle": "3D Filament Profiles",
+  "threedfpLinkReadFailed": "Não foi possível ler o vínculo deste carretel. Toque para tentar novamente."
 }

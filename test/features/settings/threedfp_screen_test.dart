@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bambuddy_mobile/data/threedfp_repository.dart';
@@ -25,6 +26,9 @@ class _Server {
   List<String> polls = ['complete'];
   int polled = 0;
 
+  /// Holds the answer of the first poll back until completed.
+  Completer<void>? holdFirstPoll;
+
   ResponseBody answer(RequestOptions o) {
     switch (o.path.replaceFirst('/api/v1/threedfp/', '')) {
       case 'status':
@@ -48,6 +52,20 @@ class _Server {
         final status = polls[polled < polls.length ? polled : polls.length - 1];
         polled++;
         if (status == 'complete') connected = true;
+        final held = holdFirstPoll;
+        if (held != null && polled == 1) {
+          return ResponseBody(
+            Stream.fromFuture(
+              held.future.then(
+                (_) => utf8.encode(jsonEncode({'status': status})),
+              ),
+            ),
+            200,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+            },
+          );
+        }
         return _json({'status': status});
       case 'disconnect':
         connected = false;
@@ -130,6 +148,28 @@ void main() {
     expect(byLogId('threedfp.connect'), findsOneWidget);
   });
 
+  testWidgets('a poll left over from a cancelled code does not stop the next', (
+    tester,
+  ) async {
+    server.polls = ['authorization_pending'];
+    final held = server.holdFirstPoll = Completer<void>();
+    await pump(tester);
+    await tap(tester, 'threedfp.connect');
+    await wait(tester, 2);
+    await tap(tester, 'threedfp.cancel');
+    await tap(tester, 'threedfp.connect');
+    // The new code's first poll falls due while the old one is still out.
+    await wait(tester, 3);
+    held.complete();
+    await wait(tester, 1);
+    final asked = server.polled;
+
+    await wait(tester, 6);
+
+    expect(server.polled, greaterThan(asked));
+    await tap(tester, 'threedfp.cancel');
+  });
+
   testWidgets('slow_down asks five seconds less often', (tester) async {
     server.polls = ['slow_down', 'authorization_pending'];
     await pump(tester);
@@ -164,6 +204,26 @@ void main() {
 
     await wait(tester, 61);
 
+    expect(find.text(pl.threedfpExpired), findsOneWidget);
+  });
+
+  testWidgets('back after the code ran out: expired, not asked', (
+    tester,
+  ) async {
+    server.polls = ['authorization_pending'];
+    await pump(tester);
+    await tap(tester, 'threedfp.connect');
+    final asked = server.polled;
+
+    // The clock moves while the app is away; its timers have not run yet.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    (tester.binding as AutomatedTestWidgetsFlutterBinding).elapseBlocking(
+      const Duration(seconds: 90),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+
+    expect(server.polled, asked);
     expect(find.text(pl.threedfpExpired), findsOneWidget);
   });
 

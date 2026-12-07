@@ -11775,4 +11775,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get threedfpTitle => '3D Filament Profiles';
+
+  @override
+  String get threedfpLinkReadFailed =>
+      'The link of this spool could not be read. Tap to retry.';
 }

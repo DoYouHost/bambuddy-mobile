@@ -4590,5 +4590,6 @@
   "threedfpScanHint": "Skieruj aparat na kod kreskowy na pudełku lub szpuli",
   "threedfpShops": "Sklepy: {count}",
   "threedfpSearchAnother": "Wyszukaj inny",
-  "threedfpTitle": "3D Filament Profiles"
+  "threedfpTitle": "3D Filament Profiles",
+  "threedfpLinkReadFailed": "Nie udało się odczytać powiązania tej szpuli. Dotknij, aby ponowić."
 }

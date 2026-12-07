@@ -66,7 +66,10 @@ class _ConnectState extends ConsumerState<_Connect> {
   Timer? _poll;
   Timer? _tick;
   bool _starting = false;
-  bool _polling = false;
+
+  /// The code a poll is out for. Per code: one left over from a cancelled
+  /// pairing must not silence the next one's.
+  ThreeDfpDeviceCode? _asking;
   String? _error;
   late final AppLifecycleListener _lifecycle;
 
@@ -141,9 +144,12 @@ class _ConnectState extends ConsumerState<_Connect> {
 
   Future<void> _ask() async {
     final code = _code;
-    if (code == null || _polling) return;
-    _polling = true;
+    if (code == null || identical(_asking, code)) return;
     final l10n = AppLocalizations.of(context);
+    // Coming back long after: the code is dead, and asking would only report
+    // whatever the server makes of it.
+    if (!clock.now().isBefore(_expires!)) return _end(l10n.threedfpExpired);
+    _asking = code;
     final messenger = ScaffoldMessenger.of(context);
     try {
       final answer = await ref.read(threedfpRepositoryProvider).devicePoll();
@@ -168,7 +174,7 @@ class _ConnectState extends ConsumerState<_Connect> {
       recordActionFailure(e, action: 'threedfp.poll', shown: mounted);
       if (mounted && _code == code) _end(l10n.threedfpPollFailed);
     } finally {
-      _polling = false;
+      if (identical(_asking, code)) _asking = null;
     }
   }
 

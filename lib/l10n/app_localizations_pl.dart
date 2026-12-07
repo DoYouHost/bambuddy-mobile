@@ -11995,4 +11995,8 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get threedfpTitle => '3D Filament Profiles';
+
+  @override
+  String get threedfpLinkReadFailed =>
+      'Nie udało się odczytać powiązania tej szpuli. Dotknij, aby ponowić.';
 }

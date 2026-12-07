@@ -19403,6 +19403,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'3D Filament Profiles'**
   String get threedfpTitle;
+
+  /// No description provided for @threedfpLinkReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The link of this spool could not be read. Tap to retry.'**
+  String get threedfpLinkReadFailed;
 }
 
 class _AppLocalizationsDelegate

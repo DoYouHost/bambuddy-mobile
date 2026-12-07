@@ -5279,5 +5279,6 @@
   "threedfpScanHint": "Richte die Kamera auf den Barcode auf Karton oder Spule",
   "threedfpShops": "Shops: {count}",
   "threedfpSearchAnother": "Anderes suchen",
-  "threedfpTitle": "3D Filament Profiles"
+  "threedfpTitle": "3D Filament Profiles",
+  "threedfpLinkReadFailed": "Die Verknüpfung dieser Spule konnte nicht gelesen werden. Zum Wiederholen tippen."
 }

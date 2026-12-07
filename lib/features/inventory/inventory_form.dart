@@ -568,20 +568,23 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         // Every copy is the same product, so every copy gets the link. A
         // failure does not keep the sheet: a retry would restock again.
         if (threedfp != null) {
+          AppApiException? refused;
           for (final id in created.nonNulls) {
             try {
               await linkSpool(id);
             } on AppApiException catch (e) {
-              threedfpFailed = true;
-              showApiFailure(
-                mounted ? messenger : null,
-                e,
-                l10n,
-                action: 'spool_form.save_threedfp',
-                message: l10n.threedfpLinkSaveFailed,
-              );
-              break;
+              refused ??= e;
             }
+          }
+          if (refused != null) {
+            threedfpFailed = true;
+            showApiFailure(
+              mounted ? messenger : null,
+              refused,
+              l10n,
+              action: 'spool_form.save_threedfp',
+              message: l10n.threedfpLinkSaveFailed,
+            );
           }
         }
       } else {
@@ -736,7 +739,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     final suppliersGate = ref.watch(suppliersSupportedProvider);
     final showSuppliers = _showsSupplierLinks(suppliersGate.orFalse);
     // A failed read leaves the link alone: nothing is written that was not
-    // picked or read.
+    // picked or read. The row says it failed, since a copy would go without.
     final threedfpLink = sourceId == null
         ? null
         : ref.watch(threedfpSpoolLinkProvider(sourceId));
@@ -810,6 +813,9 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
 
             _ThreeDfpRow(
               filamentId: _threedfpId,
+              link: _threedfpTouched ? null : threedfpLink,
+              onRetry: () =>
+                  ref.invalidate(threedfpSpoolLinkProvider(sourceId!)),
               onApply: _applyThreeDfp,
               onUnlink: () => setState(() {
                 _threedfpPicked = null;
@@ -1268,8 +1274,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   }
 
   /// Whether the per-model preset section is offered: the server has to have
-  /// the routes, and a bulk "restock" has no spool to write them to —
-  /// `bulkCreateSpools` answers with a count, not with the rows it created.
+  /// the routes, and a bulk "restock" has no one spool to write them to.
   bool _showsPresetOverrides(bool supported) =>
       supported && (_isEdit || _quantity == 1);
 

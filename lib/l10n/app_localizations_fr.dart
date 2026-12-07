@@ -12026,4 +12026,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get threedfpTitle => '3D Filament Profiles';
+
+  @override
+  String get threedfpLinkReadFailed =>
+      'Impossible de lire le lien de cette bobine. Touchez pour réessayer.';
 }

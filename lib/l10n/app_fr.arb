@@ -5279,5 +5279,6 @@
   "threedfpScanHint": "Visez le code-barres sur la boîte ou la bobine",
   "threedfpShops": "Boutiques : {count}",
   "threedfpSearchAnother": "Chercher un autre",
-  "threedfpTitle": "3D Filament Profiles"
+  "threedfpTitle": "3D Filament Profiles",
+  "threedfpLinkReadFailed": "Impossible de lire le lien de cette bobine. Touchez pour réessayer."
 }

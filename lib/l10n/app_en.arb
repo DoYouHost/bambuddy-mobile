@@ -8899,5 +8899,6 @@
     }
   },
   "threedfpSearchAnother": "Search another",
-  "threedfpTitle": "3D Filament Profiles"
+  "threedfpTitle": "3D Filament Profiles",
+  "threedfpLinkReadFailed": "The link of this spool could not be read. Tap to retry."
 }

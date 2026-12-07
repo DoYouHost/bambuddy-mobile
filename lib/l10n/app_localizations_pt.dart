@@ -11898,6 +11898,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get threedfpTitle => '3D Filament Profiles';
+
+  @override
+  String get threedfpLinkReadFailed =>
+      'Não foi possível ler a associação desta bobina. Toque para repetir.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -23804,4 +23808,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get threedfpTitle => '3D Filament Profiles';
+
+  @override
+  String get threedfpLinkReadFailed =>
+      'Não foi possível ler o vínculo deste carretel. Toque para tentar novamente.';
 }

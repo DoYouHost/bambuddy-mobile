@@ -3212,5 +3212,6 @@
   "threedfpScanHint": "Aponte a câmara ao código de barras na caixa ou na bobina",
   "threedfpShops": "Lojas: {count}",
   "threedfpSearchAnother": "Procurar outro",
-  "threedfpTitle": "3D Filament Profiles"
+  "threedfpTitle": "3D Filament Profiles",
+  "threedfpLinkReadFailed": "Não foi possível ler a associação desta bobina. Toque para repetir."
 }

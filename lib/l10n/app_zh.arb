@@ -3261,5 +3261,6 @@
   "threedfpScanHint": "将相机对准包装盒或料盘上的条码",
   "threedfpShops": "商店：{count}",
   "threedfpSearchAnother": "查找其他",
-  "threedfpTitle": "3D Filament Profiles"
+  "threedfpTitle": "3D Filament Profiles",
+  "threedfpLinkReadFailed": "无法读取该料盘的链接。点按重试。"
 }
