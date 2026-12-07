@@ -72,11 +72,19 @@ void main() {
     test('the uploaded file is one the sets count', () async {
       expect(file.isPrintable, isTrue);
       expect((await projects.linkedFolders(projectId)).single.id, folderId);
+      // The sets target came with the route that counts against it (1.2.5.2).
+      if (await projects.fileProgress(projectId) == null) {
+        return markTestSkipped('the server has no file-progress route');
+      }
       expect((await projects.get(projectId)).targetSets, 3);
     });
 
     test('a waiting job is counted against its file', () async {
-      expect(await projects.fileProgress(projectId), isEmpty);
+      final untouched = await projects.fileProgress(projectId);
+      if (untouched == null) {
+        return markTestSkipped('the server has no file-progress route');
+      }
+      expect(untouched, isEmpty);
       final before = {for (final i in await queue.fetch()) i.id};
       await queue.addFromLibraryFile(
         file.id,

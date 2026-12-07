@@ -71,10 +71,12 @@ up() {
 
   # The sidecar of the server's own generation: `daily` and `latest` have tags of
   # their own, a release `bambuddy-X.Y.Z`. Where there is none the slicing tests
-  # skip.
+  # skip. None on 1.2.5, as in contract-tests.yml: that server cannot take the
+  # nozzle choice they slice.
   local slicer_tag="$tag" slicer_url=""
   [[ "$tag" == daily || "$tag" == latest ]] || slicer_tag="bambuddy-$tag"
-  if docker pull --quiet "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null 2>&1; then
+  if [[ "$tag" != 1.2.5 ]] &&
+    docker pull --quiet "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null 2>&1; then
     docker run -d --rm --name "$slicer" "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null
     slicer_url="http://$(ip_of "$slicer"):3000"
   else
