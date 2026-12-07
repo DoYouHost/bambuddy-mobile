@@ -100,8 +100,8 @@ class SlotChoices {
 
 /// The web's rows of `FilamentOverride`: loaded filaments of the slot's type,
 /// inventory entries of it that none of them already is (type and colour), and
-/// where [pick] lands among them. A slot of unknown type is offered every loaded
-/// filament and nothing from the inventory.
+/// where [pick] lands among them. Unlike the web, a slot of unknown type is
+/// offered every loaded filament (as this form always did), and no stock.
 SlotChoices slotChoices({
   required String slotType,
   required List<AvailableFilament> available,

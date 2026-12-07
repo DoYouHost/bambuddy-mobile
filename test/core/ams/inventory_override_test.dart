@@ -128,6 +128,34 @@ void main() {
       expect(choices.selectedStock, isNull);
     });
 
+    // The same colour with and without a variant are two entries on the shelf.
+    test('a pick without a variant lands on the entry without one', () {
+      const generic = InventoryFilament(
+        type: 'PLA',
+        color: '0000ff',
+        spoolCount: 1,
+        remainingGrams: 100,
+      );
+      const pick = OverridePick(type: 'PLA', color: '0000ff');
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [],
+        inventory: const [blue, generic],
+        pick: pick,
+      );
+
+      expect(choices.selectedStock, generic);
+      expect(
+        inventoryDemand(
+          inventory: const [blue, generic],
+          slots: const [(slotId: 1, grams: 250)],
+          picks: const {1: pick},
+          copies: 1,
+        ),
+        {'PLA|0000ff|': 250},
+      );
+    });
+
     test('demand adds the slots of one entry, over every copy', () {
       final demand = inventoryDemand(
         inventory: const [blue],

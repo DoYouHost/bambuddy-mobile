@@ -3,9 +3,11 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/ams/color_names.dart';
+import '../../core/ams/inventory_override.dart';
 import '../../core/ams/job_cost.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/format/filament_colour.dart';
@@ -14,6 +16,7 @@ import '../../core/models/calibration_option.dart';
 import '../../core/models/cost_center.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/filament_requirement.dart';
+import '../../core/models/inventory_filament.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/printer_capabilities.dart';
@@ -28,6 +31,7 @@ import '../slicer/slice_providers.dart';
 import '../common/color_catalog.dart';
 import '../common/color_dot.dart';
 import '../common/dash_async.dart';
+import '../common/section_label.dart';
 import '../orders/orders_providers.dart';
 import 'job_cost_providers.dart';
 import 'queue_cost_center_state.dart';
@@ -107,8 +111,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
 
   // Filament overrides (model mode): slot_id → chosen filament, and per-slot
   // force-color-match flags. Prefilled from the item's stored overrides.
-  final Map<int, ({String type, String color})> _overrides = {};
+  final Map<int, OverridePick> _overrides = {};
   final Map<int, bool> _forceColorMatch = {};
+
+  /// Slots whose colour match an inventory pick ticked, so it is unticked again
+  /// with the pick unless the user touched the box since.
+  final Set<int> _autoForced = {};
 
   /// The last model actually targeted — nulls skipped — as the web's
   /// `prevTargetModel`, for [_dropOverridesOnRetarget].
@@ -229,7 +237,13 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       final type = o['type'] as String?;
       final color = o['color'] as String?;
       if (type != null && color != null) {
-        _overrides[slot] = (type: type, color: color);
+        // The variant and the colour's name survive an edit (#3590).
+        _overrides[slot] = OverridePick(
+          type: type,
+          color: color,
+          idx: toStringOrNull(o['tray_info_idx']) ?? '',
+          colorName: toStringOrNull(o['color_name']),
+        );
       }
       if (o['force_color_match'] == true) _forceColorMatch[slot] = true;
     }
@@ -1192,6 +1206,21 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   .value ??
               const <AvailableFilament>[]);
     final reqs = _requirements();
+    // Empty unless the server offers them, and while they load or are refused.
+    final offered = ref.watch(inventoryColoursOnProvider);
+    final inventory = offered
+        ? ref.watch(inventoryFilamentsProvider).value ??
+              const <InventoryFilament>[]
+        : const <InventoryFilament>[];
+    final grams = {
+      for (final r in _parsedRequirements()) r.slotId: r.usedGrams ?? 0,
+    };
+    final demand = inventoryDemand(
+      inventory: inventory,
+      slots: [for (final e in grams.entries) (slotId: e.key, grams: e.value)],
+      picks: _overrides,
+      copies: _costCopies,
+    );
     return QueueSectionCard(
       tone: QueueSectionTone.filament,
       title: l10n.queueEditFilamentOverride,
@@ -1206,7 +1235,21 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
               style: t.bodyPlain.copyWith(color: t.textTertiary),
             )
           else
-            for (final r in reqs) _overrideRow(l10n, t, r, available),
+            for (final r in reqs)
+              _overrideRow(
+                l10n,
+                t,
+                r,
+                slotChoices(
+                  slotType: r.type,
+                  available: available,
+                  inventory: inventory,
+                  pick: _overrides[r.slotId],
+                ),
+                offered: offered,
+                needed: (grams[r.slotId] ?? 0) * _costCopies,
+                demand: demand,
+              ),
         ],
       ),
     );
@@ -1216,24 +1259,22 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     AppLocalizations l10n,
     DashTokens t,
     ({int slotId, String type, String color}) req,
-    List<AvailableFilament> available,
-  ) {
-    // Same-material options only (uppercase compare — good enough without the
-    // full canonical grouping the web does for CF families). If the slot material
-    // is unknown (e.g. multi-material print where types diverged), allow picking
-    // from any available spool rather than presenting an empty list.
-    final canon = req.type.trim().toUpperCase();
-    final compatible = req.type.isEmpty
-        ? available
-        : [
-            for (final f in available)
-              if (f.type.trim().toUpperCase() == canon) f,
-          ];
+    SlotChoices choices, {
+    required bool offered,
+    required double needed,
+    required Map<String, double> demand,
+  }) {
     final override = _overrides[req.slotId];
-    final selected = override == null
-        ? null
-        : '${override.type}|${override.color}';
     final typeLabel = req.type.isEmpty ? '—' : req.type;
+    // Headings and colour names only while there is more than the loaded rows,
+    // so the list reads as before with the inventory colours off.
+    final saved = choices.saved;
+    final grouped = offered && (choices.stocked.isNotEmpty || saved != null);
+    final names = ref.watchColorNames();
+    String named(String hex, String material) =>
+        colorDisplayName(l10n, names, hex, material: material);
+    final stock = choices.selectedStock;
+    final force = _forceColorMatch[req.slotId] ?? false;
     return Padding(
       padding: const EdgeInsets.only(bottom: DashSpace.md),
       child: Column(
@@ -1241,44 +1282,60 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         children: [
           _Dropdown<String?>(
             label: l10n.queueEditSlotLabel('${req.slotId}', typeLabel),
-            value: selected,
+            value: choices.selected,
             placeholder: l10n.queueEditOriginal,
             items: [
               (
                 value: null,
                 label: '${l10n.queueEditOriginal}: $typeLabel',
                 swatch: _swatch(req.color),
+                group: null,
+                meta: null,
+                warns: false,
               ),
-              for (final f in compatible)
+              for (final f in choices.loaded)
                 (
-                  value: '${f.type}|${f.color}',
-                  label: f.label,
+                  value: loadedValue(f),
+                  label: grouped
+                      ? '${f.label} (${named(f.color, f.label)})'
+                      : f.label,
                   swatch: _swatch(f.color),
+                  group: grouped ? l10n.queueOverrideGroupLoaded : null,
+                  meta: null,
+                  warns: false,
+                ),
+              for (final f in choices.stocked)
+                (
+                  value: stockedValue(f.key),
+                  label: _stockLabel(l10n, names, f),
+                  swatch: _swatch(f.rgba ?? f.color),
+                  group: l10n.queueOverrideGroupInventory,
+                  meta: _stockMeta(l10n, f),
+                  warns: f.spoolCount <= 0,
+                ),
+              if (saved != null)
+                (
+                  value: choices.selected,
+                  label:
+                      '${saved.type} '
+                      '(${saved.colorName ?? named(saved.color, saved.type)})',
+                  swatch: _swatch(saved.color),
+                  group: l10n.queueOverrideGroupSaved,
+                  meta: null,
+                  warns: false,
                 ),
             ],
-            onChanged: (v) => setState(() {
-              if (v == null) {
-                _overrides.remove(req.slotId);
-                if (req.type.isEmpty) {
-                  _forceColorMatch.remove(req.slotId);
-                }
-              } else {
-                final parts = v.split('|');
-                _overrides[req.slotId] = (
-                  type: parts[0],
-                  color: parts.length > 1 ? parts[1] : '',
-                );
-              }
-            }),
+            onChanged: (v) => setState(() => _pickOverride(req, v, choices)),
           ),
           _CheckRow(
             id: 'queue_edit.force_color_match',
             icon: Icons.palette_outlined,
             label: l10n.queueEditForceColorMatch,
-            value: _forceColorMatch[req.slotId] ?? false,
+            value: force,
             onChanged: (req.type.isEmpty && override == null)
                 ? null
                 : (v) => setState(() {
+                    _autoForced.remove(req.slotId);
                     if (v) {
                       _forceColorMatch[req.slotId] = true;
                     } else {
@@ -1286,9 +1343,115 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                     }
                   }),
           ),
+          if (stock != null)
+            ?_stockWarning(
+              l10n,
+              stock,
+              demand[stockedValue(stock.key)] ?? needed,
+              waits: force,
+            ),
         ],
       ),
     );
+  }
+
+  void _pickOverride(
+    ({int slotId, String type, String color}) req,
+    String? value,
+    SlotChoices choices,
+  ) {
+    final slot = req.slotId;
+    // The saved row is the pick already.
+    if (value != null && value == choices.selected) return;
+    void release() {
+      if (_autoForced.remove(slot)) _forceColorMatch.remove(slot);
+    }
+
+    if (value == null) {
+      _overrides.remove(slot);
+      release();
+      if (req.type.isEmpty) _forceColorMatch.remove(slot);
+      return;
+    }
+    final stock = choices.stocked
+        .where((f) => stockedValue(f.key) == value)
+        .firstOrNull;
+    if (stock != null) {
+      _overrides[slot] = OverridePick(
+        type: stock.type,
+        color: stock.color,
+        idx: stock.trayInfoIdx,
+        colorName: _ownColorName(stock),
+        fromInventory: true,
+      );
+      // Stock is about a colour, so the pick asks for that colour; a box the
+      // user ticked stays theirs.
+      if (!(_forceColorMatch[slot] ?? false)) {
+        _forceColorMatch[slot] = true;
+        _autoForced.add(slot);
+      }
+      return;
+    }
+    final loaded = choices.loaded.firstWhere((f) => loadedValue(f) == value);
+    _overrides[slot] = OverridePick(type: loaded.type, color: loaded.color);
+    release();
+  }
+
+  /// The entry's own colour name; a Bambu colour code is not one.
+  String? _ownColorName(InventoryFilament f) {
+    final name = f.colorName;
+    return name == null || RegExp(r'^[A-Z]\d+-[A-Z]\d+$').hasMatch(name)
+        ? null
+        : name;
+  }
+
+  String _stockLabel(
+    AppLocalizations l10n,
+    ColorCatalog names,
+    InventoryFilament f,
+  ) {
+    final subtype = f.subtype;
+    final base =
+        subtype != null && !subtype.toUpperCase().contains(f.type.toUpperCase())
+        ? '$subtype ${f.type}'
+        : subtype ?? f.type;
+    final colour =
+        _ownColorName(f) ??
+        colorDisplayName(l10n, names, f.rgba ?? f.color, material: base);
+    return '$base ($colour)';
+  }
+
+  String _stockMeta(AppLocalizations l10n, InventoryFilament f) {
+    if (f.spoolCount <= 0) return l10n.queueStockNone;
+    final spools = l10n.queueStockSpools(f.spoolCount);
+    if (f.weightUnknown) return spools;
+    final number = NumberFormat.decimalPattern(l10n.localeName)
+      ..maximumFractionDigits = 1;
+    final grams = f.remainingGrams;
+    return grams < 1000
+        ? '$spools · ${number.format(grams.round())} g'
+        : '$spools · ${number.format(grams / 1000)} kg';
+  }
+
+  Widget? _stockWarning(
+    AppLocalizations l10n,
+    InventoryFilament stock,
+    double required, {
+    required bool waits,
+  }) {
+    final text = switch (stockShortfall(stock, required)) {
+      null => null,
+      // Only a forced colour makes the job wait for it.
+      StockShortfall.noneLeft =>
+        waits
+            ? '${l10n.queueStockNoneWarning} ${l10n.queueStockNoneWaits}'
+            : l10n.queueStockNoneWarning,
+      StockShortfall.notEnough => l10n.queueStockShortWarning(
+        required.ceil(),
+        stock.remainingGrams.floor(),
+      ),
+    };
+    return text == null ? null : InlineNote(text, urgent: true, announce: true);
   }
 
   /// Build the `filament_overrides` payload (model mode). Mirrors the web rule:
@@ -1328,9 +1491,15 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         'type': type,
         'color': color,
         // The web's `getColorName`: the server quotes it back in its waiting
-        // reasons, where a bare hex tells the reader nothing.
-        'color_name': colorNameForServer(catalog, color),
-        ...?_storedVariant(r.slotId, type, color),
+        // reasons, where a bare hex tells the reader nothing. An inventory pick
+        // goes under the entry's own name, a stored one under what it came with.
+        'color_name': ov?.colorName ?? colorNameForServer(catalog, color),
+        // A pick's own variant wins; an inventory pick without one must not get
+        // a stored one back (#3590).
+        if (ov != null && ov.idx.isNotEmpty)
+          'tray_info_idx': ov.idx
+        else if (ov == null || !ov.fromInventory)
+          ...?_storedVariant(r.slotId, type, color),
         'force_color_match': force,
       });
     }
@@ -1730,6 +1899,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     if (widget._isCreate || previous != null) {
       _overrides.clear();
       _forceColorMatch.clear();
+      _autoForced.clear();
     }
   }
 
@@ -2141,7 +2311,17 @@ class _Dropdown<T> extends StatelessWidget {
   final String label;
   final T value;
   final String placeholder;
-  final List<({T value, String label, Color? swatch})> items;
+  final List<
+    ({
+      T value,
+      String label,
+      Color? swatch,
+      String? group,
+      String? meta,
+      bool warns,
+    })
+  >
+  items;
   final ValueChanged<T> onChanged;
 
   @override
@@ -2171,14 +2351,27 @@ class _Dropdown<T> extends StatelessWidget {
             ),
           ),
           menuChildren: [
-            for (final it in items)
+            for (final (i, it) in items.indexed) ...[
+              if (it.group != null && it.group != items[i - 1].group)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    DashSpace.md,
+                    DashSpace.md,
+                    DashSpace.md,
+                    DashSpace.xs,
+                  ),
+                  child: SectionLabel(it.group!),
+                ),
               _menuItem(
                 t,
                 it.label,
                 it.swatch,
                 it.value == value,
                 () => onChanged(it.value),
+                meta: it.meta,
+                warns: it.warns,
               ),
+            ],
           ],
           builder: (context, controller, _) => _field(
             t,
@@ -2198,8 +2391,10 @@ class _Dropdown<T> extends StatelessWidget {
     String label,
     Color? swatch,
     bool selected,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    String? meta,
+    bool warns = false,
+  }) {
     return MenuItemButton(
       onPressed: onTap,
       leadingIcon: swatch != null
@@ -2223,7 +2418,24 @@ class _Dropdown<T> extends StatelessWidget {
           fontWeight: DashWeight.semibold,
         ),
       ),
-      child: Text(label),
+      child: meta == null
+          ? Text(label)
+          : Padding(
+              padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label),
+                  Text(
+                    meta,
+                    style: warns
+                        ? t.labelSoft.copyWith(color: t.accentOrangeInk)
+                        : t.labelSoft,
+                  ),
+                ],
+              ),
+            ),
     ).tagged('queue_edit.menu_item', selected: selected);
   }
 
