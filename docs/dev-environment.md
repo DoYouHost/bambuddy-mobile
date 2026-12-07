@@ -135,7 +135,8 @@ The traps that shaped them are written next to the code they bit:
 `BAMBUDDY_CONTRACT_URL` is unset. `just contract-up <tag>`
 ([contract_stack.sh](../tool/contract_stack.sh)) mirrors
 [contract-tests.yml](../.github/workflows/contract-tests.yml): a broker standing in
-for a printer, `ghcr.io/maziggy/bambuddy:<tag>` published on the docker bridge's
+for a printer with its [file storage](../tool/ci/fake_printer_ftp.py) at the same
+address, `ghcr.io/maziggy/bambuddy:<tag>` published on the docker bridge's
 gateway, the [fake WLED](../tool/ci/fake_wled.py), Spoolman and the Bambu Studio
 sidecar (`ghcr.io/maziggy/bambu-studio-api`, 2 GB, the tag of the server's
 generation) as containers, all
@@ -156,6 +157,12 @@ the form sends against the sidecar and reads the settings back out of the G-code
 note. Two traps it met: a printer counts as dual-nozzle only once it reports a
 second nozzle temperature, and a multi-filament 3MF without project colours crashes
 the sidecar (the web's request does the same).
+
+**A queued job is really dispatched.** The server uploads it to the FTP stand-in
+and sends `project_file`; the test then reports the print itself
+(`camera_access_contract_test.dart`). `BAMBUDDY_CONTRACT_PRINTER_FTP=1` says the
+stand-in is there. A job a user without `queue:start_unreviewed` queues waits for
+approval instead.
 
 A stand-in is never a process on the host: on a host whose firewall drops
 container-to-host traffic (NixOS by default) the server cannot reach it, and a WLED
@@ -186,7 +193,7 @@ Working with the seeded server: it has a library file but no archive; one is mad
 `POST /archives/upload` with that file's bytes. A print is driven with
 `publishReport` in [contract_harness.dart](../test/contract/contract_harness.dart)
 (`mosquitto_pub` into the broker container); the server's print-start handling
-retries FTP against the stand-in for a while, so wait for the archive before
+looks for the 3MF on the printer's FTP for a while, so wait for the archive before
 publishing `FINISH`. A test that moves the seeded printer is named to sort last
 (`ws_…`), since the files run in name order. Prove a new test bites: invert the
 detection it relies on and watch it fail.

@@ -22,6 +22,7 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 # on the same host is not torn down by this one.
 prefix="contract-${USER:-local}-${tag//[^a-zA-Z0-9]/_}"
 broker="$prefix-broker"
+ftp="$prefix-ftp"
 server="$prefix-server"
 wled="$prefix-wled"
 threedfp="$prefix-threedfp"
@@ -30,7 +31,8 @@ slicer="$prefix-slicer"
 envfile="$repo/build/contract-$tag.env"
 
 down() {
-  docker rm -f "$broker" "$server" "$wled" "$threedfp" "$spoolman" "$slicer" >/dev/null 2>&1 || true
+  # The FTP stand-in first: it lives in the broker's network.
+  docker rm -f "$ftp" "$broker" "$server" "$wled" "$threedfp" "$spoolman" "$slicer" >/dev/null 2>&1 || true
   rm -f "$envfile"
 }
 
@@ -63,6 +65,13 @@ up() {
   docker cp "$repo/tool/ci/mosquitto.conf" "$broker":/mosquitto/config/mosquitto.conf
   docker cp "$certs" "$broker":/mosquitto/certs
   docker start "$broker" >/dev/null
+
+  # The stand-in printer's file storage, at the same address as its broker.
+  docker create --rm --name "$ftp" --network "container:$broker" python:3.13-slim \
+    python /fake_printer_ftp.py /certs/server.crt /certs/server.key >/dev/null
+  docker cp "$repo/tool/ci/fake_printer_ftp.py" "$ftp":/fake_printer_ftp.py
+  docker cp "$certs" "$ftp":/certs
+  docker start "$ftp" >/dev/null
 
   docker create --rm --name "$wled" python:3.13-slim python /fake_wled.py >/dev/null
   docker cp "$repo/tool/ci/fake_wled.py" "$wled":/fake_wled.py
@@ -127,6 +136,7 @@ BAMBUDDY_CONTRACT_BROKER_IP=$broker_ip
 BAMBUDDY_CONTRACT_SPOOLMAN_URL=http://$(ip_of "$spoolman"):8000
 BAMBUDDY_CONTRACT_WLED_URL=http://$(ip_of "$wled")
 BAMBUDDY_CONTRACT_THREEDFP=1
+BAMBUDDY_CONTRACT_PRINTER_FTP=1
 BAMBUDDY_CONTRACT_EXTERNAL_ROOT=/srv/external
 BAMBUDDY_CONTRACT_SLICER_URL=$slicer_url
 TZ=Europe/Warsaw

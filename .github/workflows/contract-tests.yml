@@ -75,6 +75,7 @@ jobs:
           chmod -R a+rX "$certs"
 
           broker="fake-printer-${GITHUB_RUN_ID}-${{ matrix.tag }}"
+          ftp="printer-ftp-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           server="bambuddy-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           spoolman="spoolman-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           labelprinter="label-printer-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
@@ -83,6 +84,7 @@ jobs:
           slicer="slicer-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           {
             echo "broker=$broker"
+            echo "ftp=$ftp"
             echo "labelprinter=$labelprinter"
             echo "wled=$wled"
             echo "threedfp=$threedfp"
@@ -96,6 +98,15 @@ jobs:
           docker cp tool/ci/mosquitto.conf "$broker":/mosquitto/config/mosquitto.conf
           docker cp "$certs" "$broker":/mosquitto/certs
           docker start "$broker"
+
+          # The stand-in printer's file storage, at the same address as its
+          # broker: without it no queued job is ever dispatched.
+          docker pull --quiet python:3.13-slim
+          docker create --rm --name "$ftp" --network "container:$broker" python:3.13-slim \
+            python /fake_printer_ftp.py /certs/server.crt /certs/server.key >/dev/null
+          docker cp tool/ci/fake_printer_ftp.py "$ftp":/fake_printer_ftp.py
+          docker cp "$certs" "$ftp":/certs
+          docker start "$ftp" >/dev/null
 
           # Off until spoolman_contract_test enables it; the default bridge has no
           # DNS, so the server gets an IP.
@@ -249,6 +260,8 @@ jobs:
           BAMBUDDY_CONTRACT_WLED_URL: ${{ steps.server.outputs.wled_url }}
           # tool/ci/fake_threedfp.py stands behind the server's 3DFP routes.
           BAMBUDDY_CONTRACT_THREEDFP: "1"
+          # tool/ci/fake_printer_ftp.py takes the files of dispatched jobs.
+          BAMBUDDY_CONTRACT_PRINTER_FTP: "1"
           BAMBUDDY_CONTRACT_EXTERNAL_ROOT: /srv/external
           # Prints into /tmp/lp0 in its container; the tests read it via `docker exec`.
           LABEL_PRINTER_CONTRACT_URL: ${{ steps.server.outputs.labelprinter_url }}
@@ -293,6 +306,7 @@ jobs:
           echo "::endgroup::"
           echo "::group::stand-in printer"
           docker logs "${{ steps.server.outputs.broker }}" 2>&1 | tail -50
+          docker logs "${{ steps.server.outputs.ftp }}" 2>&1 | tail -50
           echo "::endgroup::"
           echo "::group::spoolman"
           docker logs "${{ steps.server.outputs.spoolman }}" 2>&1 | tail -50
@@ -316,6 +330,7 @@ jobs:
         if: always()
         run: |
           docker rm -f "${{ steps.server.outputs.name }}" >/dev/null 2>&1 || true
+          docker rm -f "${{ steps.server.outputs.ftp }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.broker }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.spoolman }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.wled }}" >/dev/null 2>&1 || true

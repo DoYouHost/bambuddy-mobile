@@ -1,16 +1,17 @@
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/api_key.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
+import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/data/queue_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
 
-/// Camera access limited to one's own prints (#3854). The "yes" for a print of
-/// one's own needs a job dispatched to a printer's FTP, which the stand-in does
-/// not have; the same route and parser answer the "yes" of `camera:view`.
+/// Camera access limited to one's own prints (#3854).
 void main() {
   late Dio admin;
   late bool served;
@@ -76,4 +77,111 @@ void main() {
     expect(res.statusCode, 403);
     expect((res.data as Map)['detail'], contains('camera:view_own'));
   });
+
+  test(
+    'a print of one\'s own opens it, to that user and while it runs',
+    skip: printerFtpSkipReason,
+    // Longer than its waits together, so the one that hangs is the one named.
+    timeout: const Timeout(Duration(minutes: 5)),
+    () async {
+      if (!served) return markTestSkipped('no camera:view_own here');
+      const serial = '00M00A3854000002';
+      final printer = await createBrokerPrinter(
+        admin,
+        name: 'camera-own',
+        serial: serial,
+      );
+      final queue = QueueRepository(admin);
+      addTearDown(() async {
+        // Each on its own: a job already gone with its user, or one still
+        // printing, must not leave the printer behind.
+        try {
+          for (final job in await queue.fetch(printerId: printer)) {
+            await queue.delete(job.id);
+          }
+        } on AppApiException catch (_) {}
+        await admin.delete<dynamic>(Endpoints.printer(printer));
+      });
+      const permissions = [
+        'printers:read',
+        Permissions.cameraViewOwn,
+        'queue:read',
+        'queue:create',
+        // Without it the job waits for someone to approve it (#1620).
+        'queue:start_unreviewed',
+        // The seeded file is the admin's.
+        'library:read_all',
+      ];
+      final anna = await contractUser(admin, permissions);
+      final bartek = await contractUser(admin, permissions);
+      Future<bool> mayWatch(Dio dio) =>
+          PrintersRepository(dio).cameraAccess(printer);
+      await reportUntil(
+        admin,
+        printerId: printer,
+        serial: serial,
+        report: const {'command': 'push_status', 'gcode_state': 'IDLE'},
+        what: 'the stand-in printer to be idle',
+        ready: (s) => s.connected == true && s.state == 'IDLE',
+      );
+      final file = (await LibraryRepository(
+        admin,
+      ).listFiles()).firstWhere((f) => f.filename == 'contract-probe.3mf');
+
+      // Dispatched: uploaded to the stand-in's FTP, then told to start.
+      final command = await firstRequest(
+        serial,
+        () => QueueRepository(
+          anna.dio,
+        ).addFromLibraryFile(file.id, printerId: printer),
+        where: (print) => print['command'] == 'project_file',
+        within: const Duration(seconds: 90),
+      );
+      Map<String, Object?> state(String gcodeState) => {
+        'command': 'push_status',
+        'gcode_state': gcodeState,
+        'subtask_name': command['subtask_name'],
+        'subtask_id': command['subtask_id'],
+        'gcode_file': command['param'],
+      };
+      await pollUntil(
+        'the run of the print to open',
+        () async {
+          await publishReport(serial, state('RUNNING'));
+          return await mayWatch(anna.dio) ? true : null;
+        },
+        within: const Duration(seconds: 60),
+        every: const Duration(seconds: 2),
+      );
+
+      expect(await mayWatch(bartek.dio), isFalse);
+      // The stream's own check lets the token through; there is no camera
+      // behind it, so what comes back is not a picture, nor a refusal.
+      final minted = await anna.dio.post<Map<String, dynamic>>(
+        Endpoints.cameraStreamToken,
+      );
+      final shot = await Dio(BaseOptions(baseUrl: contractBaseUrl))
+          .get<dynamic>(
+            Endpoints.cameraSnapshot(printer),
+            queryParameters: {'token': minted.data!['token']},
+            options: Options(validateStatus: (_) => true),
+          );
+      expect(shot.statusCode, isNot(anyOf(401, 403)));
+
+      // The camera is shut while the server handles the end too, so the answer
+      // that counts is the one after the job has left the printer.
+      await pollUntil(
+        'the job to finish',
+        () async {
+          await publishReport(serial, state('FINISH'));
+          final jobs = await queue.fetch(printerId: printer);
+          return jobs.any((j) => j.status == 'printing') ? null : true;
+        },
+        within: const Duration(seconds: 60),
+        every: const Duration(seconds: 2),
+      );
+      await Future<void>.delayed(const Duration(seconds: 5));
+      expect(await mayWatch(anna.dio), isFalse);
+    },
+  );
 }

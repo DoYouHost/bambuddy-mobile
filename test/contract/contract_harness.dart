@@ -104,6 +104,14 @@ String? get threedfpSkipReason =>
         ? null
         : 'BAMBUDDY_CONTRACT_THREEDFP is unset');
 
+/// Set where `tool/ci/fake_printer_ftp.py` takes the stand-in printer's files:
+/// without it a queued job is never dispatched.
+String? get printerFtpSkipReason =>
+    brokerSkipReason ??
+    (Platform.environment['BAMBUDDY_CONTRACT_PRINTER_FTP'] == '1'
+        ? null
+        : 'BAMBUDDY_CONTRACT_PRINTER_FTP is unset');
+
 String? get spoolmanSkipReason =>
     contractSkipReason ??
     ((contractSpoolmanUrl ?? '').isEmpty
@@ -410,11 +418,13 @@ Future<Map<String, dynamic>> firstRequest(
   String serial,
   Future<void> Function() send, {
   required bool Function(Map<String, dynamic> print) where,
+  Duration within = const Duration(seconds: 15),
 }) async {
   final message = await firstMessage(
     'device/$serial/request',
     send,
     where: (m) => m['print'] is Map<String, dynamic> && where(m['print']),
+    within: within,
   );
   return message['print'] as Map<String, dynamic>;
 }
@@ -430,6 +440,7 @@ Future<Map<String, dynamic>> firstMessage(
   String topic,
   Future<void> Function() send, {
   required bool Function(Map<String, dynamic> message) where,
+  Duration within = const Duration(seconds: 15),
 }) async {
   final sub = await Process.start('docker', [
     'exec',
@@ -449,7 +460,7 @@ Future<Map<String, dynamic>> firstMessage(
     '-t',
     topic,
     '-W',
-    '20',
+    '${within.inSeconds + 5}',
   ]);
   final subscribed = Completer<void>();
   final found = Completer<Map<String, dynamic>>();
@@ -472,7 +483,7 @@ Future<Map<String, dynamic>> firstMessage(
   try {
     await subscribed.future.timeout(const Duration(seconds: 10));
     await send();
-    return await found.future.timeout(const Duration(seconds: 15));
+    return await found.future.timeout(within);
   } finally {
     await lines.cancel();
     sub.kill();
