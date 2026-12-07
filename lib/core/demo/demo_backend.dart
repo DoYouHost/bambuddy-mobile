@@ -1961,10 +1961,54 @@ class DemoBackend {
     },
     // Written for every printer, null where none is bound, as the server does.
     'panda_breath': printerId == 2 ? _pandaBreathJson() : null,
+    // Likewise (#3839).
+    'queue_preheat': null,
+    if (printerId == _preheatPrinterId && _preheating) ..._preheatStatus(),
     // A finished print that still waits for its plate to be cleared (#2860's
     // per-printer policy is on for printer 3, so the gate is up there).
     if (_plateAwaiting.contains(printerId)) 'awaiting_plate_clear': true,
   });
+
+  /// The second X1C soaks for the queue's job [_preheatJobId] until that job
+  /// is started, cancelled or removed, or the printer is set printing.
+  static const _preheatPrinterId = 5;
+  static const _preheatJobId = 110;
+  static const _preheatSoakSeconds = 600;
+
+  bool get _preheating =>
+      !_printsNow(_preheatPrinterId) &&
+      rowById(_queue, _preheatJobId)?['status'] == 'pending';
+
+  Map<String, dynamic> _preheatStatus() => {
+    'queue_preheat': {
+      'queue_item_id': _preheatJobId,
+      'created_by_id': null,
+      'job_name': 'Server rack – plate 12',
+      'stage': 'soak',
+      'bed_target': 90,
+      'chamber_target': 45,
+      'chamber_measured': true,
+      'soak_seconds': _preheatSoakSeconds,
+      // Starts over once it runs out, so the demo never stands at zero.
+      'soak_ends_at': isoUtc(
+        DateTime.now().add(
+          Duration(
+            seconds: _preheatSoakSeconds - _elapsedSec % _preheatSoakSeconds,
+          ),
+        ),
+      ),
+      'timed_out': false,
+      'bed_reached': null,
+      'chamber_reached': null,
+    },
+    'temperatures': {
+      'nozzle': _r1(31 + _wiggle(0.3, phase: 25)),
+      'nozzle_target': 0.0,
+      'bed': _r1(90 + _wiggle(0.4, phase: 60)),
+      'bed_target': 90.0,
+      'chamber': _r1(45 + _wiggle(0.4, phase: 80)),
+    },
+  };
 
   Map<String, dynamic> _pandaBreathJson() {
     final drying = _pandaOn && _pandaMode == 'filament drying';
@@ -3295,6 +3339,15 @@ class DemoBackend {
       slicedForModel: 'P1S',
       errorMessage: 'Filament ran out',
       label: '#7581',
+      // Sent before its chamber was warm (#3839).
+      preheatNote: const {
+        'kind': 'max_wait',
+        'waited_seconds': 900,
+        'bed': 90.0,
+        'bed_target': 90,
+        'chamber': 38.0,
+        'chamber_target': 45,
+      },
       // The blue spool was empty, so the slot was sent with a yellow one.
       colorSubstitutions: const [
         {
@@ -3407,6 +3460,20 @@ class DemoBackend {
         },
       ],
     ),
+    // What the second X1C is heating for (#3839).
+    _queueItem(
+      id: _preheatJobId,
+      printerId: _preheatPrinterId,
+      position: 8,
+      name: 'Server rack – plate 12',
+      status: 'pending',
+      timeSec: 3540,
+      grams: 15.8,
+      type: 'ABS',
+      color: '#161616',
+      createdDaysAgo: 0,
+      libraryFileId: 1,
+    ),
   ];
 
   /// Demo filaments "loaded on other printers of the model" — options for the
@@ -3478,9 +3545,11 @@ class DemoBackend {
     bool clearsPlate = false,
     // The user's own label, such as an order number (#3847).
     String? label,
+    Map<String, dynamic>? preheatNote,
   }) => {
     'id': id,
     'label': label,
+    'preheat_note': preheatNote,
     'error_message': errorMessage,
     'waiting_reason': waitingReason,
     'cost_center_id': costCenterId,
@@ -3802,6 +3871,14 @@ class DemoBackend {
     if (s.length >= 3 && s[2] == 'cancel') {
       item['status'] = 'cancelled';
       return demoOk(const {'ok': true});
+    }
+    if (s.length == 3 && s[2] == 'start-now') {
+      if (itemId != _preheatJobId || !_preheating) {
+        return demoRefuse(409, 'This job is not preheating');
+      }
+      item['status'] = 'printing';
+      item['started_at'] = isoUtc(DateTime.now());
+      return demoOk(const {'message': 'Starting now'});
     }
     if (s.length >= 3 && s[2] == 'start') {
       final overBudget = _budgetRefusal(item['cost_center_id'], _jobCost(item));

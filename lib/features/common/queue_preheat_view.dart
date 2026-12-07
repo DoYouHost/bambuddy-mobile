@@ -31,6 +31,16 @@ String? preheatTimeLeft(
   return left == null ? null : l10n.preheatSoakLeft(formatClock(left));
 }
 
+/// "Heat soak · 3:12 left", for a surface with one line for both.
+String preheatStageLine(
+  AppLocalizations l10n,
+  QueuePreheat preheat,
+  DateTime now,
+) => [
+  preheatStageLabel(l10n, preheat),
+  ?preheatTimeLeft(l10n, preheat, now),
+].join(' · ');
+
 String preheatTemperatures(
   AppLocalizations l10n,
   QueuePreheat preheat,

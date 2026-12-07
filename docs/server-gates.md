@@ -85,6 +85,12 @@ Folding a group into one card in the File Manager (#3628) has no row of its own:
 the listing is asked `with_variant_members`, which an older server ignores, and a
 file with no `variant_position` is never folded.
 
+### Queue preheat (#3839) — no row
+
+`queue_preheat` in a printer status and `preheat_note` on a job are read when
+they are there; an older server sends neither and `POST /queue/{id}/start-now`
+is only reachable from the stage they describe.
+
 ### sliceLayoutOptions — 1.2.6 (server #2548)
 
 `auto_orient` / `auto_arrange` on `SliceRequest`. **The reference silent drop:**

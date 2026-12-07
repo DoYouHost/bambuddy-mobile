@@ -513,10 +513,7 @@ class _PreheatCard extends StatelessWidget {
             PreheatClock(
               preheat: preheat,
               builder: (context, now) => Text(
-                [
-                  preheatStageLabel(l10n, preheat),
-                  ?preheatTimeLeft(l10n, preheat, now),
-                ].join(' · '),
+                preheatStageLine(l10n, preheat, now),
                 style: t.titleMd.copyWith(color: t.accentOrangeInk),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

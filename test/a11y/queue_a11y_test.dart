@@ -145,6 +145,24 @@ Future<void> main() async {
     shows: find.text(pl.queueStartNext),
   );
 
+  // The demo's job that a printer is heating for (#3839), at the list's end.
+  a11ySurface(
+    'queue, a job preheating',
+    home: () => const QueueScreen(),
+    arrange: (tester) async {
+      // Dragging the screen: which scrollable holds the list depends on the
+      // text size.
+      final button = byLogId('queue.start_now');
+      for (var i = 0; i < 80 && button.evaluate().isEmpty; i++) {
+        await tester.dragFrom(const Offset(200, 600), const Offset(0, -200));
+        await tester.pump();
+      }
+      await tester.ensureVisible(button);
+      await a11ySettle(tester, const Duration(milliseconds: 700));
+    },
+    shows: byLogId('queue.start_now'),
+  );
+
   // The demo's to-do list: a plate to confirm, a changer, a sensor, filament
   // short and out of stock, a staged job with no printer.
   a11ySurface(

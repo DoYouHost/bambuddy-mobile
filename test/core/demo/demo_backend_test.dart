@@ -2825,6 +2825,25 @@ void main() {
     });
   });
 
+  test('the second X1C heats a queue job until Start now', () async {
+    final printers = PrintersRepository(dio);
+    final queue = QueueRepository(dio);
+    final preheat = (await printers.fetchStatus(5))!.queuePreheat!;
+    expect(preheat.soaking, isTrue);
+    expect(
+      (await queue.fetch(status: 'pending')).map((i) => i.id),
+      contains(preheat.queueItemId),
+    );
+
+    await queue.startNow(preheat.queueItemId);
+
+    expect((await printers.fetchStatus(5))!.queuePreheat, isNull);
+    await expectLater(
+      queue.startNow(preheat.queueItemId),
+      throwsA(isA<AppApiException>()),
+    );
+  });
+
   group('library variant groups', () {
     final library = LibraryRepository(dio);
 

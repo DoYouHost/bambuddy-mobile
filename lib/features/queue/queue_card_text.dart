@@ -172,10 +172,7 @@ class _QueuePreheat extends ConsumerWidget {
           PreheatClock(
             preheat: preheat,
             builder: (context, now) => Text(
-              [
-                preheatStageLabel(l10n, preheat),
-                ?preheatTimeLeft(l10n, preheat, now),
-              ].join(' · '),
+              preheatStageLine(l10n, preheat, now),
               style: t.label.copyWith(color: t.accentOrangeInk),
             ),
           ),
