@@ -176,6 +176,7 @@ void main() {
     test('is nothing where no file can be printed', () {
       expect(projectSets([file(2, 'part.stl', 'stl')], rows, 3), isNull);
       expect(projectSets(const [], rows, 3), isNull);
+      expect(projectSets([file(1, 'part.gcode.3mf')], rows, 0), isNull);
     });
   });
 

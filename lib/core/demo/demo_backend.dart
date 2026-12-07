@@ -8926,7 +8926,7 @@ class DemoBackend {
           final pid = int.tryParse(s.length > 3 ? s[3] : '');
           return demoOk([
             for (final f in _libraryFolders)
-              if (f['project_id'] == pid) f,
+              if (pid != null && f['project_id'] == pid) f,
           ]);
         }
         final folderId = int.tryParse(s.length > 2 ? s[2] : '');
@@ -9068,9 +9068,10 @@ class DemoBackend {
 
   /// The files of the folders linked to [projectId].
   List<Map<String, dynamic>> _projectFiles(int? projectId) {
+    // An unreadable id is no project, not every folder without one.
     final linked = {
       for (final f in _libraryFolders)
-        if (f['project_id'] == projectId) f['id'],
+        if (projectId != null && f['project_id'] == projectId) f['id'],
     };
     return [
       for (final f in _libraryFiles)
@@ -9078,8 +9079,9 @@ class DemoBackend {
     ];
   }
 
-  /// `get_project_file_progress`: one file done, one on its way with a failed
-  /// run behind it, one only queued. A file with nothing is left out.
+  /// `get_project_file_progress`: one file done, one printing with another job
+  /// waiting and a failed run, one waiting with a rejected run. A file with
+  /// nothing would be left out.
   List<Map<String, dynamic>> _fileProgress(int projectId) {
     const counts = {
       1: (done: 4, queued: 0, printing: 0, failed: 0, rejected: 0),

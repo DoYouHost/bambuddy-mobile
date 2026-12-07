@@ -315,7 +315,7 @@ int plannedSetsFor(
 
 /// A project's sets as the web counts them: over the printable files only, since
 /// a model nobody sliced would hold them at zero, and no higher than [target].
-/// Null where no file is printable.
+/// Null without a target, or where no file is printable.
 ({int complete, int planned})? projectSets(
   Iterable<LibraryFile> files,
   Iterable<ProjectFileProgress> progress,
@@ -325,7 +325,7 @@ int plannedSetsFor(
     for (final f in files)
       if (f.isPrintable) f.id,
   ];
-  if (printable.isEmpty) return null;
+  if (target <= 0 || printable.isEmpty) return null;
   return (
     complete: math.min(completeSetsFor(printable, progress), target),
     planned: math.min(plannedSetsFor(printable, progress), target),
@@ -338,12 +338,12 @@ int _smallestCount(
   int Function(ProjectFileProgress) count,
 ) {
   final counts = {for (final p in progress) p.fileId: count(p)};
-  var smallest = -1;
+  int? smallest;
   for (final id in fileIds) {
     final done = counts[id] ?? 0;
-    if (smallest < 0 || done < smallest) smallest = done;
+    if (smallest == null || done < smallest) smallest = done;
   }
-  return smallest < 0 ? 0 : smallest;
+  return smallest ?? 0;
 }
 
 /// Full project detail (`ProjectResponse`) from `GET /projects/{id}`.

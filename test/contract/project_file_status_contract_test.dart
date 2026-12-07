@@ -55,11 +55,18 @@ void main() {
     });
 
     tearDownAll(() async {
-      try {
-        if (job case final id?) await queue.delete(id);
-        await dio.delete<dynamic>('/api/v1/library/folders/$folderId');
-        await projects.delete(projectId);
-      } catch (_) {}
+      // Each on its own: one that is already gone must not keep the others.
+      for (final remove in [
+        () async {
+          if (job case final id?) await queue.delete(id);
+        },
+        () => dio.delete<dynamic>('/api/v1/library/folders/$folderId'),
+        () => projects.delete(projectId),
+      ]) {
+        try {
+          await remove();
+        } catch (_) {}
+      }
     });
 
     test('the uploaded file is one the sets count', () async {
