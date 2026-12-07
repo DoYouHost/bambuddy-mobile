@@ -248,7 +248,12 @@ data, or it is left out.
   through the report's *Struck off* section, which quotes the line verbatim
   without its checkbox — the job compares the two lists and fails the run on
   a line that left any other way. A line that quietly differs between
-  the old body and the new one is a bug in the triage, not tidying. Ticked lines
+  the old body and the new one is a bug in the triage, not tidying. **Never
+  reword, extend or "correct" a standing unticked line**, not even to add a
+  clarification the new diff makes true (one run appended a note about
+  `lib/features/label_printer/` mid-line and failed the job): copy it byte for
+  byte. A new fact about it goes on a new line below it, or the old line goes
+  under *Struck off* and a fresh one is written. Ticked lines
   are the exception, and not yours: the job lifts those out after you write the
   file.
 - **"Broken now: none" is a claim, not a default.** It is only allowed with a
