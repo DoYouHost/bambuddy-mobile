@@ -5160,5 +5160,10 @@
   "queueTodoShortNeeds": "Pas assez de {filament} : {slots} en a {remaining} g, la tâche en demande {required} g",
   "queuePrinterWrongGcode": "incompatible avec le G-code {model}",
   "queuePrinterWrongGcodeNote": "Découpé pour {sliced}, impossible à imprimer sur {model}",
-  "wearPrinterOtherModel": "Autre modèle"
+  "wearPrinterOtherModel": "Autre modèle",
+  "inventoryFieldNozzleMin": "Buse min.",
+  "inventoryFieldNozzleMax": "Max.",
+  "inventoryNozzleFromPreset": "Du préréglage",
+  "inventoryNozzleIncomplete": "Saisissez les deux températures ou aucune",
+  "inventoryNozzleInvalid": "Degrés entiers 1–500, min. pas au-dessus du max."
 }

@@ -29,6 +29,7 @@ import '../../core/models/location_sensor.dart';
 import '../../core/models/profile_default.dart';
 import '../../core/models/slicer_preset.dart';
 import '../../core/models/spool_label.dart';
+import '../../core/models/spool_nozzle_range.dart';
 import '../../core/models/spool_preset_override.dart';
 import '../../core/models/supplier.dart';
 import '../../core/settings/label_print_prefs.dart';

@@ -8453,5 +8453,25 @@
   "wearPrinterOtherModel": "Other model",
   "@wearPrinterOtherModel": {
     "description": "Watch printer picker: this printer's model cannot run the job's file"
+  },
+  "inventoryFieldNozzleMin": "Nozzle min.",
+  "@inventoryFieldNozzleMin": {
+    "description": "Spool form: lowest nozzle temperature of the spool, in °C"
+  },
+  "inventoryFieldNozzleMax": "Max.",
+  "@inventoryFieldNozzleMax": {
+    "description": "Spool form: highest nozzle temperature, beside the lowest"
+  },
+  "inventoryNozzleFromPreset": "From preset",
+  "@inventoryNozzleFromPreset": {
+    "description": "Under the nozzle temperature fields when the slicer preset filled them"
+  },
+  "inventoryNozzleIncomplete": "Enter both temperatures or neither",
+  "@inventoryNozzleIncomplete": {
+    "description": "Error: only one end of the nozzle temperature range is filled in"
+  },
+  "inventoryNozzleInvalid": "Whole degrees 1–500, min. not above max.",
+  "@inventoryNozzleInvalid": {
+    "description": "Error: the nozzle temperature range is not whole degrees from 1 to 500 in ascending order"
   }
 }

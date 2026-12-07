@@ -5160,5 +5160,10 @@
   "queueTodoShortNeeds": "No hay suficiente {filament}: {slots} tiene {remaining} g, el trabajo necesita {required} g",
   "queuePrinterWrongGcode": "incompatible con el G-code de {model}",
   "queuePrinterWrongGcodeNote": "Laminado para {sliced}, no se puede imprimir en {model}",
-  "wearPrinterOtherModel": "Otro modelo"
+  "wearPrinterOtherModel": "Otro modelo",
+  "inventoryFieldNozzleMin": "Boquilla mín.",
+  "inventoryFieldNozzleMax": "Máx.",
+  "inventoryNozzleFromPreset": "Del preajuste",
+  "inventoryNozzleIncomplete": "Indica las dos temperaturas o ninguna",
+  "inventoryNozzleInvalid": "Grados enteros 1–500, mín. no mayor que máx."
 }

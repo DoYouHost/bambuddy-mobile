@@ -185,6 +185,9 @@ void main() {
     final dio = testDio()..httpClientAdapter = server;
     final repo = _MockRepo();
     when(() => repo.savePresetOverrides(any(), any())).thenAnswer((_) async {});
+    when(
+      () => repo.fetchPresetNozzleRange(any()),
+    ).thenAnswer((_) async => null);
     await pumpPhone(
       tester,
       Builder(

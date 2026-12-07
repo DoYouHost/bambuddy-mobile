@@ -12,6 +12,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 void main() {
   group('inventory contract', skip: contractSkipReason, () {
@@ -83,6 +84,34 @@ void main() {
         expect(e.statusCode, anyOf(404, 405, 422), reason: '$e');
       }
     });
+
+    // The form's own writes, recorded by `spool_nozzle_range_form_test.dart`.
+    test(
+      'the nozzle range the spool form sends is stored, and cleared',
+      () async {
+        final made = (await replayWrites(
+          dio,
+          recordedWrites('spool_nozzle_from_preset'),
+        )).single;
+        expect(made.statusCode, 200, reason: '${made.data}');
+        final id = (made.data as Map<String, dynamic>)['id'] as int;
+        createdSpoolIds.add(id);
+        Future<Spool> read() async =>
+            (await repo.fetchSpools()).firstWhere((s) => s.id == id);
+
+        var stored = await read();
+        expect((stored.nozzleTempMin, stored.nozzleTempMax), (190, 230));
+
+        final cleared = (await replayWrites(
+          dio,
+          recordedWrites('spool_nozzle_cleared'),
+          item: id,
+        )).single;
+        expect(cleared.statusCode, 200, reason: '${cleared.data}');
+        stored = await read();
+        expect((stored.nozzleTempMin, stored.nozzleTempMax), (null, null));
+      },
+    );
 
     tearDownAll(() async {
       for (final id in createdSpoolIds) {

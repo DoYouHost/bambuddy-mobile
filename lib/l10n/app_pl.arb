@@ -4471,5 +4471,10 @@
   "queueTodoShortNeeds": "Za mało {filament}: {slots} ma {remaining} g, zadanie potrzebuje {required} g",
   "queuePrinterWrongGcode": "niezgodne z G-code dla {model}",
   "queuePrinterWrongGcodeNote": "Plik pocięty pod {sliced} nie wydrukuje się na {model}",
-  "wearPrinterOtherModel": "Inny model"
+  "wearPrinterOtherModel": "Inny model",
+  "inventoryFieldNozzleMin": "Dysza min.",
+  "inventoryFieldNozzleMax": "Maks.",
+  "inventoryNozzleFromPreset": "Z profilu",
+  "inventoryNozzleIncomplete": "Podaj obie temperatury albo żadnej",
+  "inventoryNozzleInvalid": "Pełne stopnie 1–500, minimum nie wyższe niż maksimum"
 }

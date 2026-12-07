@@ -11535,4 +11535,20 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get wearPrinterOtherModel => 'Inny model';
+
+  @override
+  String get inventoryFieldNozzleMin => 'Dysza min.';
+
+  @override
+  String get inventoryFieldNozzleMax => 'Maks.';
+
+  @override
+  String get inventoryNozzleFromPreset => 'Z profilu';
+
+  @override
+  String get inventoryNozzleIncomplete => 'Podaj obie temperatury albo żadnej';
+
+  @override
+  String get inventoryNozzleInvalid =>
+      'Pełne stopnie 1–500, minimum nie wyższe niż maksimum';
 }

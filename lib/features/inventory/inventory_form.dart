@@ -85,6 +85,15 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   DateTime? _lastDried;
   bool _lastDriedTouched = false;
 
+  /// Where the nozzle range in the two fields came from, and why a save of it
+  /// was refused.
+  var _nozzleSource = NozzleRangeSource.none;
+  NozzleRangeError? _nozzleError;
+
+  /// The sheet's list, to bring a refused field back on screen: Save is at the
+  /// bottom.
+  ScrollController? _scroll;
+
   /// Supplier assignments as they will be written. Seeded from the spool the
   /// form opened on — they ride on its row, so there is no read to fail.
   ///
@@ -165,7 +174,12 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       'lowStock': TextEditingController(text: n(s?.lowStockThresholdPct)),
       'location': TextEditingController(text: s?.storageLocation ?? ''),
       'note': TextEditingController(text: s?.note ?? ''),
+      'nozzleMin': TextEditingController(text: n(s?.nozzleTempMin)),
+      'nozzleMax': TextEditingController(text: n(s?.nozzleTempMax)),
     };
+    if (s?.nozzleTempMin != null || s?.nozzleTempMax != null) {
+      _nozzleSource = NozzleRangeSource.own;
+    }
     _coreWeightCatalogId = s?.coreWeightCatalogId;
     _lastDried = widget.existing?.lastDriedAt;
     _effectType = s?.effectType;
@@ -203,6 +217,73 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   bool _showsMaterialNumber(WidgetRef ref) =>
       ref.read(materialNumberSupportedProvider).orFalse &&
       ref.read(inventoryBackendProvider).value == InventoryBackend.native;
+
+  /// Spoolman keeps one temperature on the filament, so it has no range.
+  bool _showsNozzleRange(WidgetRef ref) =>
+      ref.read(inventoryBackendProvider).value == InventoryBackend.native;
+
+  void _setNozzleRange(NozzleRange? range, NozzleRangeSource source) {
+    _c['nozzleMin']!.text = range == null ? '' : '${range.min}';
+    _c['nozzleMax']!.text = range == null ? '' : '${range.max}';
+    _nozzleSource = source;
+    _nozzleError = null;
+  }
+
+  /// Prefills the range from a preset chosen in this sheet (#3769), as the web:
+  /// the previous preset's range goes at once, a stored or typed one stays.
+  /// Opening a spool is not choosing its preset. Call inside a `setState`.
+  Future<void> _fillNozzleRange() async {
+    final preset = _slicerFilament;
+    if (_nozzleSource == NozzleRangeSource.preset) {
+      _setNozzleRange(null, NozzleRangeSource.none);
+    }
+    if (preset == null || preset.isEmpty) return;
+    final NozzleRange? range;
+    try {
+      range = await ref
+          .read(inventoryRepositoryProvider)
+          .fetchPresetNozzleRange(preset);
+    } on AppApiException {
+      // An older server has no such route; no range is not a failure.
+      return;
+    }
+    if (!mounted || range == null || preset != _slicerFilament) return;
+    if (_nozzleSource == NozzleRangeSource.own ||
+        _nozzleSource == NozzleRangeSource.typed) {
+      return;
+    }
+    setState(() => _setNozzleRange(range, NozzleRangeSource.preset));
+  }
+
+  /// What a save carries of the range, the web's `nozzleTempsPayload`: one the
+  /// user typed or picked a preset for, blank included, which empties the
+  /// stored one; one merely loaded is left alone, except that a copy takes it.
+  ({int? min, int? max, Set<String> clears}) _nozzleWrite() {
+    switch (_nozzleSource) {
+      case NozzleRangeSource.typed || NozzleRangeSource.preset:
+        final range = readNozzleRange(
+          _c['nozzleMin']!.text,
+          _c['nozzleMax']!.text,
+        ).range;
+        return (
+          min: range?.min,
+          max: range?.max,
+          clears: {
+            if (range == null && _writtenOver?.nozzleTempMin != null)
+              'nozzle_temp_min',
+            if (range == null && _writtenOver?.nozzleTempMax != null)
+              'nozzle_temp_max',
+          },
+        );
+      case NozzleRangeSource.own || NozzleRangeSource.none:
+        final copy = widget.copyOf;
+        return (
+          min: copy?.nozzleTempMin,
+          max: copy?.nozzleTempMax,
+          clears: const {},
+        );
+    }
+  }
 
   /// Whether the form offers the drying date: only on a spool that exists (the
   /// web's `showLastDried={isEditing}`), and only where the server stores it —
@@ -288,6 +369,24 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       setState(() => _materialMissing = true);
     }
     if (!formOk || material.isEmpty) return;
+    final showsNozzle = _showsNozzleRange(ref);
+    if (showsNozzle &&
+        (_nozzleSource == NozzleRangeSource.typed ||
+            _nozzleSource == NozzleRangeSource.preset)) {
+      final error = readNozzleRange(
+        _c['nozzleMin']!.text,
+        _c['nozzleMax']!.text,
+      ).error;
+      if (error != null) {
+        setState(() => _nozzleError = error);
+        _scroll?.animateTo(
+          0,
+          duration: kThemeAnimationDuration,
+          curve: Curves.easeOut,
+        );
+        return;
+      }
+    }
 
     final l10n = AppLocalizations.of(context);
     final kept = _writtenOver;
@@ -308,6 +407,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       used = widget.existing!.weightUsed;
     }
     final writesDried = _showsLastDried(ref) && _lastDriedTouched;
+    final nozzle = showsNozzle ? _nozzleWrite() : null;
     final built = SpoolDraft(
       material: material,
       brand: _trim('brand'),
@@ -331,8 +431,13 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       slicerFilament: _slicerFilament,
       slicerFilamentName: _slicerFilamentName,
       note: _trim('note'),
+      nozzleTempMin: nozzle?.min,
+      nozzleTempMax: nozzle?.max,
       lastDriedAt: writesDried ? _lastDried : null,
-      clears: {if (writesDried && _lastDried == null) 'last_dried_at'},
+      clears: {
+        if (writesDried && _lastDried == null) 'last_dried_at',
+        ...?nozzle?.clears,
+      },
     );
     final before = _writtenOver;
     final draft = before == null
@@ -542,7 +647,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       builder: (context, controller) => Form(
         key: _formKey,
         child: ListView(
-          controller: controller,
+          controller: _scroll = controller,
           padding: EdgeInsets.fromLTRB(
             DashSpace.gutter,
             0,
@@ -580,6 +685,9 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
             // --- FILAMENT ---
             _FormSection(label: l10n.inventorySectionFilament),
             _slicerPresetField(l10n),
+            if (ref.watch(inventoryBackendProvider).value ==
+                InventoryBackend.native)
+              _nozzleRangeFields(l10n),
             _combo(
               'material',
               l10n.inventoryFieldMaterial,
@@ -922,7 +1030,80 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
           _slicerFilament = null;
           _slicerFilamentName = null;
           _slicerFromDefault = false;
+          unawaited(_fillNozzleRange());
         }),
+      ),
+    );
+  }
+
+  /// The spool's optional nozzle range, both ends or none. The line below says
+  /// the preset filled it, or why it cannot be saved.
+  Widget _nozzleRangeFields(AppLocalizations l10n) {
+    final t = DashTokens.of(context);
+    final error = switch (_nozzleError) {
+      NozzleRangeError.incomplete => l10n.inventoryNozzleIncomplete,
+      NozzleRangeError.invalid => l10n.inventoryNozzleInvalid,
+      null => null,
+    };
+    final note =
+        error ??
+        (_nozzleSource == NozzleRangeSource.preset
+            ? l10n.inventoryNozzleFromPreset
+            : null);
+    Widget field(String key, String label) => Expanded(
+      child: logTag(
+        _fieldTag(key),
+        TextField(
+          controller: _c[key],
+          style: t.body,
+          keyboardType: TextInputType.number,
+          onChanged: (_) => setState(() {
+            _nozzleSource = NozzleRangeSource.typed;
+            _nozzleError = null;
+          }),
+          // An empty error draws the red border; its words are the line below.
+          decoration:
+              dashDecoration(
+                t,
+                labelText: label,
+                suffixText: '°C',
+                errorText: error == null ? null : '',
+              ).copyWith(
+                errorStyle: const TextStyle(fontSize: 0, height: 0),
+                // Inside an empty half-width field the label is cut at 200% text.
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+              ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              field('nozzleMin', l10n.inventoryFieldNozzleMin),
+              const SizedBox(width: DashSpace.sm),
+              const Text('–'),
+              const SizedBox(width: DashSpace.sm),
+              field('nozzleMax', l10n.inventoryFieldNozzleMax),
+            ],
+          ),
+          if (note != null)
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.only(top: DashSpace.xs),
+                child: Text(
+                  note,
+                  style: t.labelSoft.copyWith(
+                    color: error != null ? t.dangerInk : t.accentGreenInk,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -936,9 +1117,11 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     );
     if (picked == null || !mounted) return;
     setState(() {
+      final changed = picked.id != _slicerFilament;
       _slicerFilament = picked.id;
       _slicerFilamentName = picked.name;
       _slicerFromDefault = false;
+      if (changed) unawaited(_fillNozzleRange());
       final mat = picked.filamentType?.trim();
       if (_c['material']!.text.trim().isEmpty &&
           mat != null &&
@@ -1032,6 +1215,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       filled[row.key] = row;
     }
     _defaultOverrides = filled;
+    final presetBefore = _slicerFilament;
     final code = resolved?.slicerFilament ?? '';
     if (code.isNotEmpty &&
         ((_slicerFilament ?? '').isEmpty || _slicerFromDefault)) {
@@ -1043,6 +1227,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       _slicerFilamentName = null;
       _slicerFromDefault = false;
     }
+    if (_slicerFilament != presetBefore) unawaited(_fillNozzleRange());
     // Only what actually went into the form: a default whose preset lost to the
     // user's own pick filled nothing.
     _prefilledFrom = filled.isNotEmpty || _slicerFromDefault

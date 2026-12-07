@@ -3093,5 +3093,10 @@
   "queueTodoShortNeeds": "Não há {filament} suficiente: {slots} tem {remaining} g, o trabalho precisa de {required} g",
   "queuePrinterWrongGcode": "incompatível com o G-code de {model}",
   "queuePrinterWrongGcodeNote": "Fatiado para {sliced}, não imprime na {model}",
-  "wearPrinterOtherModel": "Outro modelo"
+  "wearPrinterOtherModel": "Outro modelo",
+  "inventoryFieldNozzleMin": "Bico mín.",
+  "inventoryFieldNozzleMax": "Máx.",
+  "inventoryNozzleFromPreset": "Do preset",
+  "inventoryNozzleIncomplete": "Informe ambas as temperaturas ou nenhuma",
+  "inventoryNozzleInvalid": "Graus inteiros 1–500, mín. não acima do máx."
 }

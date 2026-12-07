@@ -11418,6 +11418,23 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get wearPrinterOtherModel => 'Outro modelo';
+
+  @override
+  String get inventoryFieldNozzleMin => 'Bico mín.';
+
+  @override
+  String get inventoryFieldNozzleMax => 'Máx.';
+
+  @override
+  String get inventoryNozzleFromPreset => 'Da predefinição';
+
+  @override
+  String get inventoryNozzleIncomplete =>
+      'Indique ambas as temperaturas ou nenhuma';
+
+  @override
+  String get inventoryNozzleInvalid =>
+      'Graus inteiros 1–500, mín. não acima do máx.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22845,4 +22862,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get wearPrinterOtherModel => 'Outro modelo';
+
+  @override
+  String get inventoryFieldNozzleMin => 'Bico mín.';
+
+  @override
+  String get inventoryFieldNozzleMax => 'Máx.';
+
+  @override
+  String get inventoryNozzleFromPreset => 'Do preset';
+
+  @override
+  String get inventoryNozzleIncomplete =>
+      'Informe ambas as temperaturas ou nenhuma';
+
+  @override
+  String get inventoryNozzleInvalid =>
+      'Graus inteiros 1–500, mín. não acima do máx.';
 }

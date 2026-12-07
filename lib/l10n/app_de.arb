@@ -5160,5 +5160,10 @@
   "queueTodoShortNeeds": "Zu wenig {filament}: {slots} hat {remaining} g, der Auftrag braucht {required} g",
   "queuePrinterWrongGcode": "nicht kompatibel mit {model}-G-Code",
   "queuePrinterWrongGcodeNote": "Für {sliced} geslict, auf {model} nicht druckbar",
-  "wearPrinterOtherModel": "Anderes Modell"
+  "wearPrinterOtherModel": "Anderes Modell",
+  "inventoryFieldNozzleMin": "Düse min.",
+  "inventoryFieldNozzleMax": "Max.",
+  "inventoryNozzleFromPreset": "Aus dem Profil",
+  "inventoryNozzleIncomplete": "Beide Temperaturen angeben oder keine",
+  "inventoryNozzleInvalid": "1–500 in ganzen Grad, Min. nicht über Max."
 }

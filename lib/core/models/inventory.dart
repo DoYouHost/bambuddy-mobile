@@ -542,9 +542,10 @@ class SpoolDraft {
 
   /// The fields the per-spool form edits and the user can blank, by native wire
   /// key: how to read each from a stored [Spool] and from a draft. `rgba` and
-  /// the weights are left out (blanking them is not a clear), and so are
-  /// `nozzle_temp_*` and `last_scale_weight`, which the form does not manage
-  /// or the server does not clear.
+  /// the weights are left out (blanking them is not a clear), and so is
+  /// `last_scale_weight`, which the server does not clear. `nozzle_temp_*` are
+  /// out too: a draft that leaves them empty has usually just not touched them
+  /// (#3768), so the form names them in [clears] itself.
   static final _clearable =
       <
         String,

@@ -18684,6 +18684,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Other model'**
   String get wearPrinterOtherModel;
+
+  /// Spool form: lowest nozzle temperature of the spool, in °C
+  ///
+  /// In en, this message translates to:
+  /// **'Nozzle min.'**
+  String get inventoryFieldNozzleMin;
+
+  /// Spool form: highest nozzle temperature, beside the lowest
+  ///
+  /// In en, this message translates to:
+  /// **'Max.'**
+  String get inventoryFieldNozzleMax;
+
+  /// Under the nozzle temperature fields when the slicer preset filled them
+  ///
+  /// In en, this message translates to:
+  /// **'From preset'**
+  String get inventoryNozzleFromPreset;
+
+  /// Error: only one end of the nozzle temperature range is filled in
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both temperatures or neither'**
+  String get inventoryNozzleIncomplete;
+
+  /// Error: the nozzle temperature range is not whole degrees from 1 to 500 in ascending order
+  ///
+  /// In en, this message translates to:
+  /// **'Whole degrees 1–500, min. not above max.'**
+  String get inventoryNozzleInvalid;
 }
 
 class _AppLocalizationsDelegate

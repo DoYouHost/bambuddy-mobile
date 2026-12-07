@@ -3142,5 +3142,10 @@
   "queueTodoShortNeeds": "{filament} 不足：{slots} 仅剩 {remaining} g，任务需要 {required} g",
   "queuePrinterWrongGcode": "与 {model} G-code 不兼容",
   "queuePrinterWrongGcodeNote": "为 {sliced} 切片，无法在 {model} 上打印",
-  "wearPrinterOtherModel": "机型不符"
+  "wearPrinterOtherModel": "机型不符",
+  "inventoryFieldNozzleMin": "喷嘴最低",
+  "inventoryFieldNozzleMax": "最高",
+  "inventoryNozzleFromPreset": "来自预设",
+  "inventoryNozzleIncomplete": "请同时填写两个温度，或都留空",
+  "inventoryNozzleInvalid": "请输入 1–500 的整数，最低不得高于最高"
 }

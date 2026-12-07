@@ -10824,4 +10824,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get wearPrinterOtherModel => '机型不符';
+
+  @override
+  String get inventoryFieldNozzleMin => '喷嘴最低';
+
+  @override
+  String get inventoryFieldNozzleMax => '最高';
+
+  @override
+  String get inventoryNozzleFromPreset => '来自预设';
+
+  @override
+  String get inventoryNozzleIncomplete => '请同时填写两个温度，或都留空';
+
+  @override
+  String get inventoryNozzleInvalid => '请输入 1–500 的整数，最低不得高于最高';
 }

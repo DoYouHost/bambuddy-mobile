@@ -11434,4 +11434,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get wearPrinterOtherModel => 'Anderes Modell';
+
+  @override
+  String get inventoryFieldNozzleMin => 'Düse min.';
+
+  @override
+  String get inventoryFieldNozzleMax => 'Max.';
+
+  @override
+  String get inventoryNozzleFromPreset => 'Aus dem Profil';
+
+  @override
+  String get inventoryNozzleIncomplete =>
+      'Beide Temperaturen angeben oder keine';
+
+  @override
+  String get inventoryNozzleInvalid =>
+      '1–500 in ganzen Grad, Min. nicht über Max.';
 }
