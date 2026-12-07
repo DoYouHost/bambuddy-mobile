@@ -11602,6 +11602,13 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get projectFileFilterNoMatch =>
       'Nenhum ficheiro corresponde ao filtro.';
+
+  @override
+  String get queueVersions => 'Versões';
+
+  @override
+  String get queueVersionsNote =>
+      'Estas versões foram definidas ao colocar o trabalho na fila. Para as alterar, cancele-o e volte a colocá-lo na fila.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -23213,4 +23220,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get projectFileFilterNoMatch =>
       'Nenhum arquivo corresponde ao filtro.';
+
+  @override
+  String get queueVersions => 'Versões';
+
+  @override
+  String get queueVersionsNote =>
+      'Estas versões foram definidas ao enfileirar o trabalho. Para alterá-las, cancele e enfileire de novo.';
 }

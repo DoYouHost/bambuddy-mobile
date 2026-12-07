@@ -4512,5 +4512,7 @@
   "projectFileFilterDone": "Gotowe",
   "projectFileFilterRemaining": "Pozostałe",
   "projectFileFilterOption": "{name} ({count})",
-  "projectFileFilterNoMatch": "Żaden plik nie pasuje do filtra."
+  "projectFileFilterNoMatch": "Żaden plik nie pasuje do filtra.",
+  "queueVersions": "Wersje",
+  "queueVersionsNote": "Wersje ustawiono przy dodawaniu zadania do kolejki. Aby je zmienić, anuluj zadanie i dodaj je ponownie."
 }

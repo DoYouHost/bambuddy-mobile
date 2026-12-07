@@ -18935,6 +18935,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No files match the filter.'**
   String get projectFileFilterNoMatch;
+
+  /// No description provided for @queueVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Versions'**
+  String get queueVersions;
+
+  /// No description provided for @queueVersionsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'These versions were set when the job was queued. Cancel it and queue it again to change them.'**
+  String get queueVersionsNote;
 }
 
 class _AppLocalizationsDelegate

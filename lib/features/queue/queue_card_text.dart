@@ -5,8 +5,10 @@ import '../../core/format/duration_format.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../slicer/slice_providers.dart';
 import 'color_substitution_chip.dart';
 import 'queue_filament_row.dart';
+import 'queue_filaments.dart';
 import 'queue_item_view.dart';
 import 'queue_providers.dart';
 
@@ -21,10 +23,29 @@ class QueueCardText extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
+    // The plate a job prints, or each alternative's plate and filaments
+    // (#3846).
+    String plateNumber(int index) => l10n.queueEditPlateSelected(index);
+    final versions = variantPlans(
+      item,
+      (id) => ref.watch(plateListProvider((false, id))).value,
+      plateNumber,
+    );
+    final source = queuePlateSource(item);
+    final plate = versions.isNotEmpty
+        ? (variantPlansAgree(versions) ? versions.first.plate : null)
+        : item.isCrossModel || item.plateId == null || source == null
+        ? null
+        : plateLabelOf(
+            ref.watch(plateListProvider(source)).value,
+            item.plateId,
+            plateNumber,
+          );
     final facts = queueFacts(
       l10n,
       t,
       item,
+      plate: plate,
       awaitingReview: ref.watch(awaitingReviewProvider),
     );
     final batch = item.batchName;
@@ -70,6 +91,7 @@ class QueueCardText extends ConsumerWidget {
           ),
         QueueFilamentRow(
           item: item,
+          versions: versions,
           // Left out when there is nothing to show: a zero-size child that
           // lands on a new run still costs a `runSpacing`.
           leading: [
@@ -110,6 +132,7 @@ QueueFacts queueFacts(
   DashTokens t,
   QueueItem item, {
   required bool awaitingReview,
+  String? plate,
 }) {
   final (statusLabel, accent) = queueStatusLabel(l10n, t, item);
   final routine = item.statusKind == QueueItemStatusKind.pending;
@@ -126,6 +149,7 @@ QueueFacts queueFacts(
     // about where it can run. Naming the candidates beats a bare "Any model":
     // the whole point is that the user chose this specific set.
     if (item.isCrossModel) queueTargetLabel(l10n, item),
+    ?plate,
     if (item.printTimeSeconds != null)
       formatMinutes(l10n, item.printTimeSeconds! ~/ 60),
     // Says the print will land in the exact trays the slicer picked, rather

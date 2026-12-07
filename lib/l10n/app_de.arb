@@ -5201,5 +5201,7 @@
   "projectFileFilterDone": "Fertig",
   "projectFileFilterRemaining": "Offen",
   "projectFileFilterOption": "{name} ({count})",
-  "projectFileFilterNoMatch": "Keine Datei passt zum Filter."
+  "projectFileFilterNoMatch": "Keine Datei passt zum Filter.",
+  "queueVersions": "Varianten",
+  "queueVersionsNote": "Diese Varianten wurden beim Einreihen festgelegt. Zum Ändern abbrechen und neu einreihen."
 }

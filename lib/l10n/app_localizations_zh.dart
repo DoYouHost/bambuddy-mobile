@@ -10985,4 +10985,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get projectFileFilterNoMatch => '没有符合筛选条件的文件。';
+
+  @override
+  String get queueVersions => '版本';
+
+  @override
+  String get queueVersionsNote => '这些版本在任务加入队列时确定。如需更改，请取消后重新加入队列。';
 }

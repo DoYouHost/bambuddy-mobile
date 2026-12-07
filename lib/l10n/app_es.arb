@@ -5201,5 +5201,7 @@
   "projectFileFilterDone": "Hecho",
   "projectFileFilterRemaining": "Pendientes",
   "projectFileFilterOption": "{name} ({count})",
-  "projectFileFilterNoMatch": "Ningún archivo coincide con el filtro."
+  "projectFileFilterNoMatch": "Ningún archivo coincide con el filtro.",
+  "queueVersions": "Versiones",
+  "queueVersionsNote": "Estas versiones se fijaron al poner el trabajo en cola. Para cambiarlas, cancélalo y vuelve a ponerlo en cola."
 }

@@ -32,6 +32,8 @@ import '../orders/orders_providers.dart';
 import 'job_cost_providers.dart';
 import 'queue_cost_center_state.dart';
 import 'queue_create_service.dart';
+import 'queue_filament_row.dart';
+import 'queue_filaments.dart';
 import 'queue_form_parts.dart';
 import 'queue_item_view.dart';
 import 'queue_mapping_sheet.dart';
@@ -331,16 +333,24 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
               // in rather than after.
               ?_costCenterBlockedNote(l10n),
               const SizedBox(height: DashSpace.lg),
-              _targetSection(l10n, t),
-              const SizedBox(height: DashSpace.lg),
-              ?_plateSection(l10n, t),
-              ?_copiesSection(l10n, t),
-              if (!_modelMode) ...[
-                _mappingSection(l10n, t),
+              // A job with versions has its files, plates and filaments fixed:
+              // they are shown, and none of the choices below is offered (the
+              // web's `hasEditingVariants`; the server refuses a new target).
+              if (widget.item.isCrossModel) ...[
+                _versionsSection(l10n, t),
                 const SizedBox(height: DashSpace.lg),
               ] else ...[
-                _filamentOverrideSection(l10n, t),
+                _targetSection(l10n, t),
                 const SizedBox(height: DashSpace.lg),
+                ?_plateSection(l10n, t),
+                ?_copiesSection(l10n, t),
+                if (!_modelMode) ...[
+                  _mappingSection(l10n, t),
+                  const SizedBox(height: DashSpace.lg),
+                ] else ...[
+                  _filamentOverrideSection(l10n, t),
+                  const SizedBox(height: DashSpace.lg),
+                ],
               ],
               _printOptionsSection(l10n, t),
               const SizedBox(height: DashSpace.lg),
@@ -354,6 +364,34 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// The alternatives of a cross-model job, read only (#3846). A server that
+  /// names no plate lists the files alone.
+  Widget _versionsSection(AppLocalizations l10n, DashTokens t) {
+    final plans = variantPlans(
+      widget.item,
+      (id) => ref.watch(plateListProvider((false, id))).value,
+      l10n.queueEditPlateSelected,
+    );
+    return QueueSectionCard(
+      tone: QueueSectionTone.target,
+      title: l10n.queueVersions,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, v) in widget.item.variants.indexed) ...[
+            if (i < plans.length)
+              QueueVersionLine(plan: plans[i])
+            else
+              Text(v.targetModel, style: t.titleSm),
+            Text(v.filename, style: t.labelSoft),
+            const SizedBox(height: DashSpace.md),
+          ],
+          Text(l10n.queueVersionsNote, style: t.labelSoft),
+        ],
       ),
     );
   }
@@ -1611,11 +1649,15 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
-    if (_modelMode && (_targetModel == null || _targetModel!.isEmpty)) {
+    // A job with versions has no target to be missing.
+    final pickedTarget = !widget.item.isCrossModel;
+    if (pickedTarget &&
+        _modelMode &&
+        (_targetModel == null || _targetModel!.isEmpty)) {
       messenger.snack(l10n.queueEditNoModel);
       return;
     }
-    if (!_modelMode && _printerId == null) {
+    if (pickedTarget && !_modelMode && _printerId == null) {
       messenger.snack(l10n.queueEditNoPrinter);
       return;
     }
@@ -1624,7 +1666,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     setState(() => _saving = true);
     try {
       _logGcodeInjection();
-      _sentMapping = _modelMode ? null : await _matchMapping();
+      _sentMapping = _modelMode || !pickedTarget ? null : await _matchMapping();
 
       final result = await ref
           .read(queueProvider.notifier)
@@ -1841,15 +1883,31 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
 
   Future<void> _update(QueueRepository repo) => repo.updateItem(
     widget.item.id,
-    printerId: _modelMode ? null : _printerId,
-    targetModel: _modelMode ? _targetModel : null,
-    targetLocation: _modelMode ? _targetLocation : null,
+    // None of the four is a job with versions' to change: see
+    // [_versionsSection].
+    printerId: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _modelMode
+        ? null
+        : _printerId,
+    targetModel: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _modelMode
+        ? _targetModel
+        : null,
+    targetLocation: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _modelMode
+        ? _targetLocation
+        : null,
     amsMapping: _modelMode
         ? kQueueUpdateUnset
         : _sentMapping ?? kQueueUpdateUnset,
     // Null, not unset: a job moved to a printer must not keep a model job's
     // overrides it no longer carries (#3133).
-    filamentOverrides: _modelMode
+    filamentOverrides: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _modelMode
         ? _buildFilamentOverrides()
         : _buildPrinterOverrides(),
     scheduledTime: _scheduledTimeIso,

@@ -11481,4 +11481,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectFileFilterNoMatch => 'No files match the filter.';
+
+  @override
+  String get queueVersions => 'Versions';
+
+  @override
+  String get queueVersionsNote =>
+      'These versions were set when the job was queued. Cancel it and queue it again to change them.';
 }

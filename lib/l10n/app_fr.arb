@@ -5201,5 +5201,7 @@
   "projectFileFilterDone": "Terminés",
   "projectFileFilterRemaining": "Restants",
   "projectFileFilterOption": "{name} ({count})",
-  "projectFileFilterNoMatch": "Aucun fichier ne correspond au filtre."
+  "projectFileFilterNoMatch": "Aucun fichier ne correspond au filtre.",
+  "queueVersions": "Versions",
+  "queueVersionsNote": "Ces versions ont été définies lors de la mise en file. Pour les modifier, annulez le travail et remettez-le en file."
 }

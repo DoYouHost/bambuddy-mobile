@@ -1,0 +1,17 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/queue/5",
+    "body": {
+      "scheduled_time": null,
+      "require_previous_success": false,
+      "auto_off_after": false,
+      "manual_start": false,
+      "vibration_cali": true,
+      "layer_inspect": false,
+      "timelapse": false,
+      "preheat_override": "inherit",
+      "preheat_chamber_target_override": null
+    }
+  }
+]

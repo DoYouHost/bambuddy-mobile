@@ -1202,7 +1202,11 @@ class DemoBackend {
             // this backend produced itself.
             'print_time_seconds': toIntOrNull(file['print_time_seconds']),
             'filament_used_grams': toDoubleOrNull(file['filament_used_grams']),
-            'filaments': <Object>[],
+            // The plate's own slots, as the requirements route answers them: a
+            // queue row draws its colours from these.
+            'filaments': _libraryFilaments(file, {
+              'plate_id': '$i',
+            })['filaments'],
           },
       ],
       'is_multi_plate': count > 1,

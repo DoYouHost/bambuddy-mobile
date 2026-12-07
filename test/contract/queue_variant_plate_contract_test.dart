@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// Each alternative of a cross-model job as the queue reports it (server #3846):
 /// its plate and its filament overrides. A server before it names no plate, and
@@ -71,6 +72,23 @@ void main() {
       )).firstWhere((q) => q.id == id);
       final first = item.variants.first;
       final second = item.variants.last;
+
+      // What `queue_versions_ui_test.dart` saw the edit screen send: the server
+      // takes it and leaves the versions as they were.
+      final saved = (await replayWrites(
+        dio,
+        recordedWrites('queue_versions_edit'),
+        item: id,
+      )).single;
+      expect(saved.statusCode, 200, reason: '${saved.data}');
+      final after = (await queue.fetch(
+        status: 'pending',
+      )).firstWhere((q) => q.id == id);
+      expect(after.variants.map((v) => v.libraryFileId), [
+        seededFileId,
+        otherFileId,
+      ]);
+      expect(after.printerId, isNull);
 
       if (!first.plateReported) {
         expect(second.plateReported, isFalse);

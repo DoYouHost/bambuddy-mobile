@@ -8656,5 +8656,7 @@
       }
     }
   },
-  "projectFileFilterNoMatch": "No files match the filter."
+  "projectFileFilterNoMatch": "No files match the filter.",
+  "queueVersions": "Versions",
+  "queueVersionsNote": "These versions were set when the job was queued. Cancel it and queue it again to change them."
 }

@@ -462,6 +462,35 @@ Future<void> main() async {
 
   // --- The print form ---
 
+  // The demo's job offered in two versions: the read-only list in place of the
+  // target and filament sections.
+  a11ySurface(
+    'edit, a job with versions',
+    home: () => QueueEditScreen(
+      item: QueueItem.fromJson({
+        'id': 109,
+        'position': 9,
+        'status': 'pending',
+        'target_model': 'P1S',
+        'library_file_name': 'Cable clip (all versions)',
+        'variants': [
+          for (final (i, model) in ['P1S', 'X1C'].indexed)
+            {
+              'library_file_id': 3 + i * 2,
+              'filename': '$model.gcode.3mf',
+              'target_model': model,
+              'position': i,
+              'plate_id': null,
+              'filament_overrides': [
+                {'slot_id': 1, 'type': 'PLA', 'color': '#E8B923'},
+              ],
+            },
+        ],
+      }),
+    ),
+    shows: find.text(pl.queueVersionsNote),
+  );
+
   QueueEditScreen edit(QueueItem item) => QueueEditScreen(item: item);
 
   a11ySurface(

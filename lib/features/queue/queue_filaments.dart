@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/slot_addressing.dart';
 import '../../core/models/plate_list.dart';
@@ -128,6 +130,22 @@ List<QueueFilament>? plannedQueueFilaments(
   ];
 }
 
+/// The name a queue row gives plate [plateId] (`plateLabelOf`): none for a file
+/// of one plate or a job that names none; [plateNumber] for an unnamed one.
+String? plateLabelOf(
+  PlateList? file,
+  int? plateId,
+  String Function(int index) plateNumber,
+) {
+  if (file == null || plateId == null || !file.isMultiPlate) return null;
+  final name = file.plates
+      .where((p) => p.index == plateId)
+      .firstOrNull
+      ?.name
+      ?.trim();
+  return name == null || name.isEmpty ? plateNumber(plateId) : name;
+}
+
 /// What one alternative of a cross-model job prints (#3846).
 typedef VariantPlan = ({
   String model,
@@ -152,16 +170,15 @@ List<VariantPlan> variantPlans(
     for (final v in item.variants)
       () {
         final list = platesOf(v.libraryFileId);
-        final plates = list?.plates ?? const <PlateInfo>[];
-        final id = v.plateId;
         return (
           model: v.targetModel,
-          plate: id == null || !(list?.isMultiPlate ?? false)
-              ? null
-              : plates.where((p) => p.index == id).firstOrNull?.name ??
-                    plateNumber(id),
+          plate: plateLabelOf(list, v.plateId, plateNumber),
           filaments:
-              plannedQueueFilaments(id, v.filamentOverrides, plates) ??
+              plannedQueueFilaments(
+                v.plateId,
+                v.filamentOverrides,
+                list?.plates ?? const [],
+              ) ??
               const <QueueFilament>[],
         );
       }(),
@@ -177,11 +194,12 @@ bool variantPlansAgree(List<VariantPlan> plans) {
     return raw.length > 6 ? raw.substring(0, 6) : raw;
   }
 
-  String key(VariantPlan plan) => [
+  // Encoded, so no plate name can pass for a filament or for no plate.
+  String key(VariantPlan plan) => jsonEncode([
     plan.plate,
     for (final f in plan.filaments)
-      '${f.slotId} ${f.type.toUpperCase()} ${hex(f.color)}',
-  ].join('|');
+      [f.slotId, f.type.toUpperCase(), hex(f.color)],
+  ]);
   return plans.every((plan) => key(plan) == key(plans.first));
 }
 

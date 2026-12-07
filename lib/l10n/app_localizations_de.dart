@@ -11599,4 +11599,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get projectFileFilterNoMatch => 'Keine Datei passt zum Filter.';
+
+  @override
+  String get queueVersions => 'Varianten';
+
+  @override
+  String get queueVersionsNote =>
+      'Diese Varianten wurden beim Einreihen festgelegt. Zum Ändern abbrechen und neu einreihen.';
 }

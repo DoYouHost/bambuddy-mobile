@@ -30,9 +30,14 @@ class QueueFilamentRow extends ConsumerWidget {
     super.key,
     required this.item,
     this.leading = const [],
+    this.versions = const [],
   });
 
   final QueueItem item;
+
+  /// The alternatives of a cross-model job ([variantPlans]): one capsule where
+  /// they agree, else a line for each model.
+  final List<VariantPlan> versions;
 
   /// Chips that open the row, in the same wrapping run as the capsule: the
   /// colour-substitution pill, which is about those very colours.
@@ -40,16 +45,7 @@ class QueueFilamentRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final catalog = ref.watchColorNames();
-    // A library file's plates, or the archive's; none for an archive whose 3MF
-    // went with it (the web skips that request, which only answers 404).
-    final library = item.libraryFileId != null && item.archiveId == null;
-    final source = library
-        ? (false, item.libraryFileId!)
-        : item.archiveId != null && !item.archiveDeleted
-        ? (true, item.archiveId!)
-        : null;
+    final source = queuePlateSource(item);
     final plates = source == null
         ? const <Never>[]
         : ref.watch(plateListProvider(source)).value?.plates ?? const [];
@@ -57,14 +53,103 @@ class QueueFilamentRow extends ConsumerWidget {
     final status = printerId == null
         ? null
         : ref.watch(printerStatusesProvider)[printerId];
-    final filaments = resolveQueueFilaments(
-      item,
-      plates,
-      buildLoadedFilaments(status),
-      status,
-    );
-    if (filaments.isEmpty && leading.isEmpty) return const SizedBox.shrink();
+    // A job with versions has no filaments of its own until one is picked.
+    final agreed = versions.isNotEmpty && variantPlansAgree(versions);
+    final perModel = versions.isNotEmpty && !agreed;
+    final filaments = agreed
+        ? versions.first.filaments
+        : perModel
+        ? const <QueueFilament>[]
+        : resolveQueueFilaments(
+            item,
+            plates,
+            buildLoadedFilaments(status),
+            status,
+          );
+    final models = [
+      if (perModel)
+        for (final v in versions)
+          if (v.filaments.isNotEmpty || v.plate != null) v,
+    ];
+    if (filaments.isEmpty && leading.isEmpty && models.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
+    Widget capsule(List<QueueFilament> list) =>
+        QueueFilamentCapsule(filaments: list);
+
+    final row = Wrap(
+      spacing: DashSpace.xs,
+      runSpacing: DashSpace.xs,
+      // A leading chip may be a 48 dp tap target around a smaller pill;
+      // top-aligned, its pill sat lower than the capsule.
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [...leading, if (filaments.isNotEmpty) capsule(filaments)],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: DashSpace.sm),
+      child: models.isEmpty
+          ? row
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (leading.isNotEmpty) row,
+                for (final v in models)
+                  Padding(
+                    padding: const EdgeInsets.only(top: DashSpace.xs),
+                    child: QueueVersionLine(plan: v),
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Where [item]'s plate list comes from: its library file, or its archive; none
+/// for an archive whose 3MF went with it (the web skips that request, which only
+/// answers 404).
+(bool, int)? queuePlateSource(QueueItem item) =>
+    item.libraryFileId != null && item.archiveId == null
+    ? (false, item.libraryFileId!)
+    : item.archiveId != null && !item.archiveDeleted
+    ? (true, item.archiveId!)
+    : null;
+
+/// One alternative of a cross-model job: its model and plate, then its capsule.
+class QueueVersionLine extends StatelessWidget {
+  const QueueVersionLine({super.key, required this.plan});
+
+  final VariantPlan plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    return Wrap(
+      spacing: DashSpace.sm,
+      runSpacing: DashSpace.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          [plan.model, ?plan.plate].join(' · '),
+          style: t.micro.copyWith(color: t.textPrimary),
+        ),
+        if (plan.filaments.isNotEmpty)
+          QueueFilamentCapsule(filaments: plan.filaments),
+      ],
+    );
+  }
+}
+
+/// [filaments] as one capsule, spoken slot by slot.
+class QueueFilamentCapsule extends ConsumerWidget {
+  const QueueFilamentCapsule({super.key, required this.filaments});
+
+  final List<QueueFilament> filaments;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final catalog = ref.watchColorNames();
     String spoken(QueueFilament f) {
       // Trimmed like the summary's: a blank material is no material.
       final type = f.type.trim();
@@ -85,24 +170,10 @@ class QueueFilamentRow extends ConsumerWidget {
       ].join(' · ');
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(top: DashSpace.sm),
-      child: Wrap(
-        spacing: DashSpace.xs,
-        runSpacing: DashSpace.xs,
-        // A leading chip may be a 48 dp tap target around a smaller pill;
-        // top-aligned, its pill sat lower than the capsule.
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          ...leading,
-          if (filaments.isNotEmpty)
-            Semantics(
-              label: filaments.map(spoken).join(', '),
-              excludeSemantics: true,
-              child: _Capsule(filaments: filaments, l10n: l10n),
-            ),
-        ],
-      ),
+    return Semantics(
+      label: filaments.map(spoken).join(', '),
+      excludeSemantics: true,
+      child: _Capsule(filaments: filaments, l10n: l10n),
     );
   }
 }

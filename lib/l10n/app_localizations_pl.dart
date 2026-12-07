@@ -11699,4 +11699,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get projectFileFilterNoMatch => 'Żaden plik nie pasuje do filtra.';
+
+  @override
+  String get queueVersions => 'Wersje';
+
+  @override
+  String get queueVersionsNote =>
+      'Wersje ustawiono przy dodawaniu zadania do kolejki. Aby je zmienić, anuluj zadanie i dodaj je ponownie.';
 }

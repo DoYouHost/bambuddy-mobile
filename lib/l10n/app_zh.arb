@@ -3183,5 +3183,7 @@
   "projectFileFilterDone": "已完成",
   "projectFileFilterRemaining": "剩余",
   "projectFileFilterOption": "{name}（{count}）",
-  "projectFileFilterNoMatch": "没有符合筛选条件的文件。"
+  "projectFileFilterNoMatch": "没有符合筛选条件的文件。",
+  "queueVersions": "版本",
+  "queueVersionsNote": "这些版本在任务加入队列时确定。如需更改，请取消后重新加入队列。"
 }

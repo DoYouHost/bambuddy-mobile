@@ -3134,5 +3134,7 @@
   "projectFileFilterDone": "Concluídos",
   "projectFileFilterRemaining": "Restantes",
   "projectFileFilterOption": "{name} ({count})",
-  "projectFileFilterNoMatch": "Nenhum arquivo corresponde ao filtro."
+  "projectFileFilterNoMatch": "Nenhum arquivo corresponde ao filtro.",
+  "queueVersions": "Versões",
+  "queueVersionsNote": "Estas versões foram definidas ao enfileirar o trabalho. Para alterá-las, cancele e enfileire de novo."
 }
