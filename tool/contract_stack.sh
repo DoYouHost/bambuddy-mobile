@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The contract-test stack of .github/workflows/contract-tests.yml on this
-# machine: a stand-in printer's broker, a bambuddy image, the fake WLED and
-# Spoolman, seeded the way CI seeds them.
+# machine: a stand-in printer's broker, a bambuddy image, its slicer sidecar, the
+# fake WLED and Spoolman, seeded the way CI seeds them.
 #
 #   tool/contract_stack.sh up [tag] [port]   # tag: daily | latest | 1.2.5 ...
 #   tool/contract_stack.sh down [tag]
@@ -25,10 +25,11 @@ broker="$prefix-broker"
 server="$prefix-server"
 wled="$prefix-wled"
 spoolman="$prefix-spoolman"
+slicer="$prefix-slicer"
 envfile="$repo/build/contract-$tag.env"
 
 down() {
-  docker rm -f "$broker" "$server" "$wled" "$spoolman" >/dev/null 2>&1 || true
+  docker rm -f "$broker" "$server" "$wled" "$spoolman" "$slicer" >/dev/null 2>&1 || true
   rm -f "$envfile"
 }
 
@@ -68,6 +69,18 @@ up() {
 
   docker run -d --rm --name "$spoolman" ghcr.io/donkie/spoolman:latest >/dev/null
 
+  # The sidecar of the server's own generation: `daily` and `latest` have tags of
+  # their own, a release `bambuddy-X.Y.Z`. Where there is none the slicing tests
+  # skip.
+  local slicer_tag="$tag" slicer_url=""
+  [[ "$tag" == daily || "$tag" == latest ]] || slicer_tag="bambuddy-$tag"
+  if docker pull --quiet "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null 2>&1; then
+    docker run -d --rm --name "$slicer" "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null
+    slicer_url="http://$(ip_of "$slicer"):3000"
+  else
+    echo "no bambu-studio-api:$slicer_tag, the slicing tests will skip" >&2
+  fi
+
   docker pull --quiet "ghcr.io/maziggy/bambuddy:$tag" >/dev/null
   # Two directories the tests may mount as external library folders, one
   # writable and one to mount read-only: the server takes only paths under
@@ -105,6 +118,7 @@ BAMBUDDY_CONTRACT_BROKER_IP=$broker_ip
 BAMBUDDY_CONTRACT_SPOOLMAN_URL=http://$(ip_of "$spoolman"):8000
 BAMBUDDY_CONTRACT_WLED_URL=http://$(ip_of "$wled")
 BAMBUDDY_CONTRACT_EXTERNAL_ROOT=/srv/external
+BAMBUDDY_CONTRACT_SLICER_URL=$slicer_url
 TZ=Europe/Warsaw
 ENV
   echo "bambuddy:$tag $(curl -s "$base/api/v1/updates/version") at $base"

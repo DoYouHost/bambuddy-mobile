@@ -136,7 +136,9 @@ The traps that shaped them are written next to the code they bit:
 ([contract_stack.sh](../tool/contract_stack.sh)) mirrors
 [contract-tests.yml](../.github/workflows/contract-tests.yml): a broker standing in
 for a printer, `ghcr.io/maziggy/bambuddy:<tag>` published on the docker bridge's
-gateway, the [fake WLED](../tool/ci/fake_wled.py) and Spoolman as containers, all
+gateway, the [fake WLED](../tool/ci/fake_wled.py), Spoolman and the Bambu Studio
+sidecar (`ghcr.io/maziggy/bambu-studio-api`, 2 GB, the tag of the server's
+generation) as containers, all
 seeded, under names that carry your user so another session's stack survives. The
 server gets `/srv/external/{rw,ro}` and `BAMBUDDY_EXTERNAL_ROOTS` for the
 external-folder tests.
@@ -147,6 +149,13 @@ The workflow's matrix is `latest` (last release), `daily` (development branch, n
 features) and a pinned older release. A new field is asserted on `daily`; the older
 tags prove the silent drop, so write each test to pass on all of them (detect the
 feature from the payload, `markTestSkipped` where an old server has nothing to check).
+
+**A slice is tested by slicing.** `slice_nozzles_contract_test.dart` replays what
+the form sends against the sidecar and reads the settings back out of the G-code
+3MF; a new field of `SliceRequest` belongs there, not in a "check it on the phone"
+note. Two traps it met: a printer counts as dual-nozzle only once it reports a
+second nozzle temperature, and a multi-filament 3MF without project colours crashes
+the sidecar (the web's request does the same).
 
 A stand-in is never a process on the host: on a host whose firewall drops
 container-to-host traffic (NixOS by default) the server cannot reach it, and a WLED

@@ -1,7 +1,7 @@
 [
   {
     "method": "POST",
-    "path": "/api/v1/archives/5/slice",
+    "path": "/api/v1/library/files/5/slice",
     "body": {
       "printer_preset": {
         "source": "standard",
@@ -9,24 +9,17 @@
       },
       "process_preset": {
         "source": "standard",
-        "id": "std"
+        "id": "0.20mm Standard @BBL H2D"
       },
-      "filament_presets": [
-        {
-          "source": "standard",
-          "id": "pla"
-        },
-        {
-          "source": "standard",
-          "id": "pla"
-        }
-      ],
+      "filament_preset": {
+        "source": "standard",
+        "id": "Bambu PLA Basic @BBL H2D"
+      },
       "nozzle_volume_type": [
         "High Flow",
         "High Flow"
       ],
       "filament_map": [
-        0,
         2
       ]
     }

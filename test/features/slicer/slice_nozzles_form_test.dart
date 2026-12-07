@@ -38,14 +38,17 @@ const _p2s = SlicerPreset(
   name: 'Bambu Lab P2S 0.4 nozzle',
 );
 
+/// Named as a real sidecar names them: the recorded requests are really sliced
+/// by `slice_nozzles_contract_test.dart`.
+const _process = '0.20mm Standard @BBL H2D';
+const _pla = 'Bambu PLA Basic @BBL H2D';
+
 UnifiedPresets _presets(SlicerPreset printer) => UnifiedPresets(
   printers: [printer],
   processes: const [
-    SlicerPreset(source: 'standard', id: 'std', name: '0.20mm Standard'),
+    SlicerPreset(source: 'standard', id: _process, name: _process),
   ],
-  filaments: const [
-    SlicerPreset(source: 'standard', id: 'pla', name: 'Bambu PLA Basic'),
-  ],
+  filaments: const [SlicerPreset(source: 'standard', id: _pla, name: _pla)],
 );
 
 const _twoSlots = [
@@ -87,6 +90,7 @@ void main() {
     List<SlicerPipeline> pipelines = const [],
     bool nozzles = true,
     int? archivePrinter,
+    bool library = false,
     EmbeddedSettings embedded = EmbeddedSettings.none,
     double textScale = 1,
     Future<void>? holdSpools,
@@ -117,7 +121,13 @@ void main() {
           body: TextButton(
             onPressed: () => showSliceScreen(
               context,
-              SliceTarget.archive(5, 'thing.3mf', printerId: archivePrinter),
+              library
+                  ? const SliceTarget.libraryFile(5, 'cube.stl')
+                  : SliceTarget.archive(
+                      5,
+                      'thing.3mf',
+                      printerId: archivePrinter,
+                    ),
             ),
             child: const Text('open'),
           ),
@@ -222,10 +232,16 @@ void main() {
     });
 
     testWidgets('sends what the sheet picked', (tester) async {
-      await openForm(tester);
+      await openForm(
+        tester,
+        library: true,
+        requirements: const [
+          FilamentRequirement(slotId: 1, type: 'PLA', color: '#00AE42'),
+        ],
+      );
       await openSheet(tester);
       await pick(tester, 'slice.nozzle_flow', 0, highFlow);
-      await pick(tester, 'slice.nozzle_side', 1, pl.sliceSideRight);
+      await pick(tester, 'slice.nozzle_side', 0, pl.sliceSideRight);
       await closeSheet(tester);
 
       // A pick needs no "as fitted" under it.
@@ -463,10 +479,10 @@ void main() {
               source: 'standard',
               id: 'Bambu Lab H2D 0.4 nozzle',
             ),
-            processPreset: PresetRef(source: 'standard', id: 'std'),
+            processPreset: PresetRef(source: 'standard', id: _process),
             filamentPresets: [
-              PresetRef(source: 'standard', id: 'pla'),
-              PresetRef(source: 'standard', id: 'pla'),
+              PresetRef(source: 'standard', id: _pla),
+              PresetRef(source: 'standard', id: _pla),
             ],
             filamentMap: [2, 1],
           ),

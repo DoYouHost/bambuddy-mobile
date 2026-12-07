@@ -72,6 +72,17 @@ String? get brokerSkipReason =>
         ? 'BAMBUDDY_CONTRACT_BROKER / _BROKER_IP are unset'
         : null);
 
+/// A Bambu Studio sidecar (`ghcr.io/maziggy/bambu-studio-api`) the server under
+/// test can reach, for the tests that really slice.
+String? get contractSlicerUrl =>
+    Platform.environment['BAMBUDDY_CONTRACT_SLICER_URL'];
+
+String? get slicerSkipReason =>
+    brokerSkipReason ??
+    ((contractSlicerUrl ?? '').isEmpty
+        ? 'BAMBUDDY_CONTRACT_SLICER_URL is unset'
+        : null);
+
 /// A Spoolman the server under test can reach, as the server would address it:
 /// `http://<ip>:8000` on Docker's default bridge, which resolves no names. The Spoolman tests point the server at it for
 /// their own run and put the setting back after.

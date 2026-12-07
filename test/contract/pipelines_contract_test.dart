@@ -100,8 +100,9 @@ void main() {
       },
     );
 
-    // The stack has no slicer, so the slice itself cannot run: what is held to
-    // the server is that it takes the body, which it validates first.
+    // The sidecar-free half of `slice_nozzles_contract_test.dart`, for the jobs
+    // without one: the server takes the recorded body, which it validates before
+    // it looks for the file.
     test('the slice request the form sends passes validation', () async {
       final served = (await contractServerVersion()).supports(
         ServerFeature.sliceNozzles,
@@ -118,7 +119,7 @@ void main() {
       expect(
         await status({
           ...sent,
-          'filament_map': [1],
+          'filament_map': [1, 2],
         }),
         served ? 422 : isNot(422),
       );

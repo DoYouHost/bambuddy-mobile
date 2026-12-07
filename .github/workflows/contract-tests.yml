@@ -79,10 +79,12 @@ jobs:
           spoolman="spoolman-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           labelprinter="label-printer-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           wled="wled-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
+          slicer="slicer-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           {
             echo "broker=$broker"
             echo "labelprinter=$labelprinter"
             echo "wled=$wled"
+            echo "slicer=$slicer"
             echo "name=$server"
             echo "spoolman=$spoolman"
           } >> "$GITHUB_OUTPUT"
@@ -114,6 +116,20 @@ jobs:
           docker cp tool/ci/fake_wled.py "$wled":/fake_wled.py
           docker start "$wled" >/dev/null
 
+          # The slicer the tests that really slice talk to. Not on the 1.2.5
+          # job, to spare a 2 GB pull: there they skip, and
+          # pipelines_contract_test.dart still holds the request to the server.
+          slicer_url=""
+          if [ "${{ matrix.tag }}" != "1.2.5" ]; then
+            # As in tool/contract_stack.sh: a release's sidecar is tagged
+            # bambuddy-X.Y.Z.
+            slicer_tag="${{ matrix.tag }}"
+            [ "$slicer_tag" = daily ] || [ "$slicer_tag" = latest ] || slicer_tag="bambuddy-$slicer_tag"
+            docker pull --quiet "ghcr.io/maziggy/bambu-studio-api:$slicer_tag"
+            docker run -d --rm --name "$slicer" "ghcr.io/maziggy/bambu-studio-api:$slicer_tag"
+            slicer_url="http://$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$slicer"):3000"
+          fi
+
           docker pull --quiet "$BAMBUDDY_IMAGE"
           # /srv/external/{rw,ro}: what the external-folder tests mount.
           docker run -d --rm --name "$server" \
@@ -130,6 +146,7 @@ jobs:
           {
             echo "spoolman_url=http://${spoolman_ip}:8000"
             echo "wled_url=http://${wled_ip}"
+            echo "slicer_url=${slicer_url}"
             echo "base=http://${gateway}:8000"
             echo "labelprinter_url=http://${gateway}:8200"
           } >> "$GITHUB_OUTPUT"
@@ -226,6 +243,7 @@ jobs:
           LABEL_PRINTER_CONTRACT_URL: ${{ steps.server.outputs.labelprinter_url }}
           LABEL_PRINTER_CONTRACT_CONTAINER: ${{ steps.server.outputs.labelprinter }}
           LABEL_PRINTER_CONTRACT_OUT: /tmp/lp0
+          BAMBUDDY_CONTRACT_SLICER_URL: ${{ steps.server.outputs.slicer_url }}
           BAMBUDDY_CONTRACT_MANYFOLD_URL: ${{ steps.manyfold.outputs.url }}
           BAMBUDDY_CONTRACT_MANYFOLD_CLIENT_ID: ${{ steps.manyfold_app.outputs.client_id }}
           BAMBUDDY_CONTRACT_MANYFOLD_CLIENT_SECRET: ${{ steps.manyfold_app.outputs.client_secret }}
@@ -268,6 +286,11 @@ jobs:
           echo "::group::spoolman"
           docker logs "${{ steps.server.outputs.spoolman }}" 2>&1 | tail -50
           echo "::endgroup::"
+          if [ -n "${{ steps.server.outputs.slicer_url }}" ]; then
+            echo "::group::slicer"
+            docker logs "${{ steps.server.outputs.slicer }}" 2>&1 | tail -100
+            echo "::endgroup::"
+          fi
           echo "::group::label print server"
           docker logs "${{ steps.server.outputs.labelprinter }}" 2>&1 | tail -80
           echo "::endgroup::"
@@ -285,5 +308,6 @@ jobs:
           docker rm -f "${{ steps.server.outputs.broker }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.spoolman }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.wled }}" >/dev/null 2>&1 || true
+          docker rm -f "${{ steps.server.outputs.slicer }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.labelprinter }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.manyfold.outputs.name }}" >/dev/null 2>&1 || true
