@@ -339,13 +339,7 @@ class _QueryChip extends StatelessWidget {
               minHeight: kMinInteractiveDimension,
             ),
             padding: const EdgeInsets.symmetric(horizontal: DashSpace.md),
-            decoration: BoxDecoration(
-              color: t.accentInk.withValues(alpha: DashAlpha.faint),
-              borderRadius: radius,
-              border: Border.all(
-                color: t.accentInk.withValues(alpha: DashAlpha.outline),
-              ),
-            ),
+            decoration: t.tintBox(t.accentInk, radius: DashSpace.md),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

@@ -714,13 +714,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       DashSpace.sm,
       DashSpace.sm,
     ),
-    decoration: BoxDecoration(
-      color: t.accentBlue.withValues(alpha: DashAlpha.faint),
-      borderRadius: BorderRadius.circular(DashRadius.lg),
-      border: Border.all(
-        color: t.accentBlue.withValues(alpha: DashAlpha.outline),
-      ),
-    ),
+    decoration: t.tintBox(t.accentBlue),
     child: Row(
       children: [
         Icon(Icons.cloud_off, size: DashIcon.md, color: t.accentBlue),

@@ -448,6 +448,7 @@ class _LayerWarning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     const amber = Color(0xFFF59E0B);
     return Container(
@@ -455,11 +456,7 @@ class _LayerWarning extends StatelessWidget {
         horizontal: DashSpace.lg,
         vertical: DashSpace.md,
       ),
-      decoration: BoxDecoration(
-        color: amber.withValues(alpha: DashAlpha.faint),
-        borderRadius: BorderRadius.circular(DashRadius.lg),
-        border: Border.all(color: amber.withValues(alpha: DashAlpha.outline)),
-      ),
+      decoration: t.tintBox(amber),
       child: Row(
         children: [
           const Icon(
@@ -472,9 +469,7 @@ class _LayerWarning extends StatelessWidget {
             child: Text(
               l10n.skipObjectsWaitForLayer(layer),
               // The ink, not the swatch: the amber reads 1.9:1 as text.
-              style: DashTokens.of(
-                context,
-              ).labelSoft.copyWith(color: DashTokens.of(context).warningInk),
+              style: t.labelSoft.copyWith(color: t.warningInk),
             ),
           ),
         ],

@@ -191,13 +191,7 @@ class _PlateChangerBanner extends ConsumerWidget {
           DashSpace.md,
           DashSpace.md,
         ),
-        decoration: BoxDecoration(
-          color: accent.withValues(alpha: DashAlpha.faint),
-          borderRadius: BorderRadius.circular(DashRadius.lg),
-          border: Border.all(
-            color: accent.withValues(alpha: DashAlpha.outline),
-          ),
-        ),
+        decoration: t.tintBox(accent),
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Measured with the style the button renders with (the theme's

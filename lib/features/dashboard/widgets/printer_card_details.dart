@@ -61,13 +61,7 @@ class _PlateClearBannerState extends ConsumerState<_PlateClearBanner> {
           DashSpace.md,
           DashSpace.md,
         ),
-        decoration: BoxDecoration(
-          color: t.accentBlue.withValues(alpha: DashAlpha.faint),
-          borderRadius: BorderRadius.circular(DashRadius.lg),
-          border: Border.all(
-            color: t.accentBlue.withValues(alpha: DashAlpha.outline),
-          ),
-        ),
+        decoration: t.tintBox(t.accentBlue),
         child: Row(
           children: [
             Icon(
