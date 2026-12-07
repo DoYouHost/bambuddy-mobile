@@ -8,10 +8,12 @@ import '../../core/api/action_outcome.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/available_filament.dart';
 import '../../core/models/current_user.dart';
+import '../../core/models/inventory_filament.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/queue_access.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/models/queue_todo.dart';
+import '../../core/settings/server_settings.dart';
 import '../../data/queue_repository.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
@@ -564,6 +566,26 @@ final mayDuplicateQueueProvider = Provider<bool>(
 /// Filaments loaded on active printers of a model, for the Edit Queue Item
 /// filament-override dropdowns. Keyed by `(model, location)` — location `''`
 /// means no filter.
+/// Whether the print form offers the inventory's colours (#3590): the server's
+/// "Show inventory colours" is on and the account may read the inventory. A
+/// server before it never sets the flag.
+final inventoryColoursOnProvider = Provider.autoDispose<bool>(
+  (ref) =>
+      (ref
+              .watch(serverUiFlagsProvider)
+              .value
+              ?.settingBool('filament_override_inventory') ??
+          false) &&
+      ref.watch(permissionProvider(Permissions.inventoryRead)),
+);
+
+/// The inventory's colours, empty while they are not offered.
+final inventoryFilamentsProvider =
+    FutureProvider.autoDispose<List<InventoryFilament>>((ref) async {
+      if (!ref.watch(inventoryColoursOnProvider)) return const [];
+      return ref.watch(printersRepositoryProvider).fetchInventoryFilaments();
+    });
+
 final availableFilamentsProvider = FutureProvider.autoDispose
     .family<List<AvailableFilament>, (String, String)>(
       (ref, key) => ref

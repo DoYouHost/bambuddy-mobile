@@ -169,6 +169,9 @@ abstract final class Permissions {
   /// inventory writes. `backend/app/core/permissions.py::Permission`
   static const inventoryUpdate = 'inventory:update';
 
+  /// Reading the spools. An API key holds it with `can_read_status`.
+  static const inventoryRead = 'inventory:read';
+
   /// Driving a printer: pause, stop, smart plugs. The bulk queue edit greys its
   /// "power off when done" row without it, as the web does — the route itself
   /// does not ask (`print_queue.py::bulk_update_queue_items`), so this is a

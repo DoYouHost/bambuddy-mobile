@@ -176,14 +176,15 @@ final _equivalence = {
     for (final t in group) t.toUpperCase(): group.first.toUpperCase(),
 };
 
-String _canonicalFilamentType(String? type) {
+/// `canonicalFilamentType`: equivalent types as the first of their group.
+String canonicalFilamentType(String? type) {
   if (type == null || type.isEmpty) return '';
   final upper = type.toUpperCase();
   return _equivalence[upper] ?? upper;
 }
 
 bool filamentTypesCompatible(String? a, String? b) =>
-    _canonicalFilamentType(a) == _canonicalFilamentType(b);
+    canonicalFilamentType(a) == canonicalFilamentType(b);
 
 /// `colorsAreSimilar`: every RGB channel within [threshold].
 bool colorsAreSimilar(String? a, String? b, {int threshold = 40}) {

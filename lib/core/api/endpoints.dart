@@ -70,6 +70,11 @@ abstract final class Endpoints {
   // and `/printers` (without slash) returns 404 for authenticated requests.
   static const printers = '$apiPrefix/printers/';
 
+  /// The built-in inventory per type, colour and variant (server #3590). Takes
+  /// `queue:create` and `inventory:read`; empty on a Spoolman install.
+  static const printersInventoryFilaments =
+      '$apiPrefix/printers/inventory-filaments';
+
   /// Filaments currently loaded on active printers of a model (query `model`,
   /// optional `location`) — options for model-based filament overrides.
   static const printersAvailableFilaments =

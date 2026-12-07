@@ -1,0 +1,82 @@
+import 'package:bambuddy_mobile/core/ams/inventory_override.dart';
+import 'package:bambuddy_mobile/core/models/inventory_filament.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+FilamentKey _key(String type, String color, [String idx = '']) =>
+    (type: type, color: color, idx: idx);
+
+void main() {
+  FilamentKey? match(List<FilamentKey> rows, FilamentKey stored) =>
+      findStoredMatch(rows, (r) => r, stored);
+
+  test(
+    'alpha, hash, case and equivalent types do not make another filament',
+    () {
+      final row = _key('PA12-CF', 'FF0000');
+
+      expect(match([row], _key('pahT-cf', '#ff0000FF')), row);
+      expect(match([row], _key('PA-CF', '00ff00')), isNull);
+      expect(match([row], _key('PLA', 'ff0000')), isNull);
+    },
+  );
+
+  test('a stored variant takes only that variant', () {
+    final plain = _key('PLA', 'ff0000');
+    final basic = _key('PLA', 'ff0000', 'GFA00');
+
+    expect(match([plain, basic], _key('PLA', 'ff0000', 'GFA00')), basic);
+    expect(match([plain], _key('PLA', 'ff0000', 'GFA00')), isNull);
+  });
+
+  test('without one it prefers a row without, else takes any', () {
+    final plain = _key('PLA', 'ff0000');
+    final basic = _key('PLA', 'ff0000', 'GFA00');
+
+    expect(match([basic, plain], _key('PLA', 'ff0000')), plain);
+    expect(match([basic], _key('PLA', 'ff0000')), basic);
+    expect(match(const [], _key('PLA', 'ff0000')), isNull);
+  });
+
+  test('short of stock: none left, not enough, or unknown and silent', () {
+    InventoryFilament entry(int spools, double grams) => InventoryFilament(
+      type: 'PLA',
+      color: 'ff0000',
+      spoolCount: spools,
+      remainingGrams: grams,
+    );
+
+    expect(stockShortfall(entry(0, 0), 10), StockShortfall.noneLeft);
+    expect(stockShortfall(entry(1, 99), 100), StockShortfall.notEnough);
+    expect(stockShortfall(entry(1, 100), 100), isNull);
+    // Spools that never reported a weight are not an empty shelf.
+    expect(stockShortfall(entry(2, 0), 100), isNull);
+  });
+
+  test('a row with nothing in it parses to an empty entry', () {
+    final entry = InventoryFilament.fromJson(const {});
+
+    expect(entry.type, '');
+    expect(entry.trayInfoIdx, '');
+    expect(entry.spoolCount, 0);
+    expect(entry.weightUnknown, isFalse);
+  });
+
+  test('a row parses as the server sends it', () {
+    final entry = InventoryFilament.fromJson(const {
+      'type': 'PLA',
+      'color': '#8B4513',
+      'tray_info_idx': 'GFA00',
+      'subtype': 'Basic',
+      'color_name': 'Earth Brown',
+      'rgba': '8B4513FF',
+      'extra_colors': null,
+      'effect_type': null,
+      'spool_count': 2,
+      'remaining_grams': 1400,
+    });
+
+    expect(entry.key, (type: 'PLA', color: '#8B4513', idx: 'GFA00'));
+    expect(entry.colorName, 'Earth Brown');
+    expect(entry.remainingGrams, 1400);
+  });
+}

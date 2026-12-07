@@ -8,6 +8,7 @@ import '../core/api/observed_capability.dart';
 import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
 import '../core/models/available_filament.dart';
+import '../core/models/inventory_filament.dart';
 import '../core/models/printer.dart';
 import '../core/models/printer_create.dart';
 import '../core/models/printer_diagnostic.dart';
@@ -175,6 +176,15 @@ class PrintersRepository {
       },
     );
     return AvailableFilament.parseList(res.data ?? const []);
+  });
+
+  /// The inventory's colours for a filament override. Asked only where the
+  /// server switched them on, so only of a server that has the route.
+  Future<List<InventoryFilament>> fetchInventoryFilaments() => guard(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      Endpoints.printersInventoryFilaments,
+    );
+    return parseJsonList(res.data?['filaments'], InventoryFilament.fromJson);
   });
 
   /// Add a printer (`POST /printers/`). The server verifies the MQTT connection
