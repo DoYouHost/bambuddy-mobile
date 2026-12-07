@@ -88,6 +88,10 @@ final queueHistoryProvider =
 class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
   int _limit = QueueHistoryView.pageSize;
 
+  /// The label filter the history is asked under: what was typed once the typing
+  /// paused, so a refresh or "show more" meanwhile keeps the rows' own.
+  String _label = '';
+
   /// Bumped by every load, so an answer overtaken by a newer one is dropped.
   int _generation = 0;
 
@@ -100,8 +104,11 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
     ref.onDispose(typing.dispose);
     ref.listen(
       queueLabelFilterProvider,
-      (_, filter) => typing.run(filter, (_) => ref.invalidateSelf()),
+      (_, filter) => typing.run(filter, (typed) {
+        if (typed != _label) ref.invalidateSelf();
+      }),
     );
+    _label = ref.read(queueLabelFilterProvider);
     _limit = QueueHistoryView.pageSize;
     _generation++;
     // A new order starts again from one page (#2682 on the web). Only the
@@ -156,7 +163,7 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
     final order = ref.read(queueHistoryOrderProvider);
     // Taken before the await: the answer is for the page that was asked for.
     final limit = _limit;
-    final label = ref.read(queueLabelFilterProvider);
+    final label = _label;
     final page = await ref
         .read(queueRepositoryProvider)
         .fetchHistoryPage(

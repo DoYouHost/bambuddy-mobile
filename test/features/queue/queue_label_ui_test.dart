@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
 import 'package:bambuddy_mobile/features/queue/queue_bulk_edit_screen.dart';
 import 'package:bambuddy_mobile/features/queue/queue_edit_screen.dart';
 import 'package:bambuddy_mobile/features/queue/queue_form_parts.dart';
+import 'package:bambuddy_mobile/features/queue/queue_history.dart';
 import 'package:bambuddy_mobile/features/queue/queue_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -167,6 +170,27 @@ void main() {
     await filter(tester, '  7652 ');
 
     expect(log.requests.single.queryParameters['label'], '7652');
+
+    // Typed and taken back within the pause: nothing to ask again.
+    log.requests.clear();
+    await tester.enterText(byLogId('queue.label_filter'), '76521');
+    await tester.pump(const Duration(milliseconds: 100));
+    await filter(tester, '7652');
+    expect(log.requests, isEmpty);
+
+    // A refresh within the pause still asks under the rows' own filter.
+    await tester.enterText(byLogId('queue.label_filter'), '');
+    await tester.pump(const Duration(milliseconds: 100));
+    // Not awaited: the mock answers on the test's clock, which only pumps move.
+    unawaited(
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueHistoryView)),
+      ).read(queueHistoryProvider.notifier).refresh(),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(log.requests.single.queryParameters['label'], '7652');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a picked job the filter hides leaves the selection', (
