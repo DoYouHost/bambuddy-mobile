@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/features/files/queue_target_sheet.dart';
@@ -95,6 +97,89 @@ void main() {
       expect(saveEnabled(tester), isTrue);
       await openQueueFormPrinterSelect(tester);
       expect(find.textContaining('G-code'), findsNothing);
+    });
+
+    // Left over from before the server checked it; the toggle already reads
+    // "Any X1C" and there is no model select to put it right with.
+    testWidgets('an "any printer" job aimed at another model is saved for the '
+        'one the form names', (tester) async {
+      await tester.pumpWidget(
+        form(
+          QueueItem.fromJson({
+            'id': 5,
+            'position': 1,
+            'status': 'pending',
+            'archive_id': 77,
+            'target_model': 'A1 mini',
+            'sliced_for_model': 'X1C',
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(pl.queueEditAnyModel('X1C')), findsOneWidget);
+      await submitQueueForm(tester, edit: true);
+
+      expect(capturedBody?['target_model'], 'X1C');
+    });
+
+    testWidgets('an "any printer" job of the same family keeps its model', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        form(
+          QueueItem.fromJson({
+            'id': 5,
+            'position': 1,
+            'status': 'pending',
+            'archive_id': 77,
+            'target_model': 'P1S',
+            'sliced_for_model': 'X1C',
+          }),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await submitQueueForm(tester, edit: true);
+
+      expect(capturedBody?['target_model'], 'P1S');
+    });
+
+    testWidgets('Save waits for the printers before it can judge one', (
+      tester,
+    ) async {
+      final printers = Completer<List<Printer>>();
+      await tester.pumpWidget(
+        queueFormScreen(
+          job(printerId: 2),
+          mode: QueueEditMode.edit,
+          schedule: QueueScheduleType.queue,
+          extra: [printerListProvider.overrideWith((ref) => printers.future)],
+        ),
+      );
+      await tester.pump();
+      expect(saveEnabled(tester), isFalse);
+
+      printers.complete(const [p1s, mini]);
+      await tester.pumpAndSettle();
+      expect(saveEnabled(tester), isFalse);
+    });
+
+    // A list that cannot be read must not lock the form: the server judges.
+    testWidgets('a printer list that failed leaves Save on', (tester) async {
+      await tester.pumpWidget(
+        queueFormScreen(
+          job(),
+          mode: QueueEditMode.edit,
+          schedule: QueueScheduleType.queue,
+          extra: [
+            printerListProvider.overrideWith(
+              (ref) async => throw StateError('no list'),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(saveEnabled(tester), isTrue);
     });
 
     for (final scale in [1.0, 1.5, 2.0]) {

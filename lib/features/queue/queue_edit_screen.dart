@@ -174,7 +174,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     final it = widget.item;
     _modelMode = it.targetModel != null;
     _printerId = it.printerId;
-    _targetModel = it.targetModel;
+    // The form reads "Any <sliced model>" and offers no other, so a stored
+    // target that cannot run the file would be sent unseen, and refused.
+    _targetModel = isGcodeCompatible(it.slicedForModel, it.targetModel)
+        ? it.targetModel
+        : it.slicedForModel;
     _targetLocation = it.targetLocation;
     _amsMapping = it.amsMapping;
     _plateId = it.plateId;
@@ -572,10 +576,19 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     onPressed:
         _saving ||
             !_costCenterAllowsSubmit ||
+            _printerUnjudged ||
             _wrongPrinterModel(watch: true) != null
         ? null
         : _submit,
   );
+
+  /// A named printer whose model is not known yet, for a file that names one.
+  /// A list that failed does not count: the form would never unlock.
+  bool get _printerUnjudged {
+    if (_modelMode || widget.item.slicedForModel == null) return false;
+    final printers = ref.watch(printerListProvider);
+    return printers.isLoading && !printers.hasValue;
+  }
 
   /// The selected printer's model when its G-code is another's, else null: the
   /// job would be refused (#3843), and on an older server printed as it is.
