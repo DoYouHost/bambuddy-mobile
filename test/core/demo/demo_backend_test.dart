@@ -129,6 +129,22 @@ void main() {
     expect(buildLoadedFilaments(mapping.status), isNotEmpty);
   });
 
+  test(
+    'the override has a shelf: colours with stock and one run out',
+    () async {
+      final flags = await ServerSettingsRepository(dio).fetchUiFlags();
+      final shelf = await PrintersRepository(dio).fetchInventoryFilaments();
+
+      expect(flags['filament_override_inventory'], isTrue);
+      expect(
+        shelf.where((f) => f.spoolCount > 0 && f.remainingGrams > 0),
+        isNotEmpty,
+      );
+      expect(shelf.where((f) => f.spoolCount == 0), isNotEmpty);
+      expect(shelf.every((f) => f.type.isNotEmpty), isTrue);
+    },
+  );
+
   group('printers', () {
     test(
       'the printers that heat their chamber say so, and the rest say no',

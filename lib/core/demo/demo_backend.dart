@@ -438,6 +438,7 @@ class DemoBackend {
         if (s.length == 1) return demoOk(_printers);
         if (at(1, 'camera')) return demoOk({'token': 'demo-camera-token'});
         if (at(1, 'available-filaments')) return demoOk(_availableFilaments());
+        if (at(1, 'inventory-filaments')) return demoOk(_inventoryFilaments());
         final pid = id(1);
         if (pid == null) return demoNotFound();
         if (s.length == 2) {
@@ -893,6 +894,8 @@ class DemoBackend {
     // they gate are live without a tap.
     'queue_shortest_first': true,
     'queue_reread_unidentified_spools': true,
+    // On, so the print form's override shows the shelf (#3590).
+    'filament_override_inventory': true,
     'queue_max_concurrent_uploads': 2,
     'preheat_enabled': true,
     'preheat_max_wait_seconds': 1200,
@@ -3606,6 +3609,40 @@ class DemoBackend {
       libraryFileId: 1,
     ),
   ];
+
+  /// The shelf per material, colour and line, from the demo's own spools; a
+  /// colour whose spools are all used up or archived reads as none left.
+  Map<String, dynamic> _inventoryFilaments() {
+    final entries = <String, Map<String, dynamic>>{};
+    for (final spool in _spools) {
+      final rgba = spool['rgba'] as String;
+      final entry = entries.putIfAbsent(
+        '${spool['material']}|${spool['subtype']}|$rgba',
+        () => {
+          'type': spool['material'],
+          'color': '#${rgba.substring(0, 6)}',
+          'tray_info_idx': '',
+          'subtype': spool['subtype'],
+          'color_name': spool['color_name'],
+          'rgba': rgba,
+          'extra_colors': spool['extra_colors'],
+          'effect_type': spool['effect_type'],
+          'spool_count': 0,
+          'remaining_grams': 0.0,
+        },
+      );
+      final left =
+          (spool['label_weight'] as num) - (spool['weight_used'] as num);
+      if (spool['archived_at'] != null || left <= 0) continue;
+      entry['spool_count'] = (entry['spool_count'] as int) + 1;
+      entry['remaining_grams'] =
+          (entry['remaining_grams'] as double) + left.toDouble();
+    }
+    return {
+      'inventory_available': true,
+      'filaments': [...entries.values],
+    };
+  }
 
   /// Demo filaments "loaded on other printers of the model" — options for the
   /// Edit Queue Item filament-override dropdowns. Static set covering the common
