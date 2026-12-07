@@ -81,6 +81,10 @@ is unknown.
 several sliced files, one job, whichever printer frees up first.
 `LibraryRepository.variantsCapability` observes it and outranks the row.
 
+Folding a group into one card in the File Manager (#3628) has no row of its own:
+the listing is asked `with_variant_members`, which an older server ignores, and a
+file with no `variant_position` is never folded.
+
 ### sliceLayoutOptions — 1.2.6 (server #2548)
 
 `auto_orient` / `auto_arrange` on `SliceRequest`. **The reference silent drop:**
