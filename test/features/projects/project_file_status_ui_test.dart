@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:app_util/app_util.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
+import 'package:bambuddy_mobile/core/models/project.dart';
 import 'package:bambuddy_mobile/data/projects_repository.dart';
 import 'package:bambuddy_mobile/features/projects/project_detail_screen.dart';
 import 'package:bambuddy_mobile/features/projects/project_detail_sections.dart';
@@ -49,6 +52,8 @@ void main() {
   Future<RequestLog> open(
     WidgetTester tester, {
     List<Map<String, dynamic>>? rows,
+    List<Map<String, dynamic>>? files,
+    Future<void>? holdProgress,
     int? target = 4,
     double scale = 1,
   }) async {
@@ -68,11 +73,15 @@ void main() {
       ..onGet(
         '/api/v1/library/files',
         queryParameters: {'project_id': 1, 'include_root': false},
-        (server) => server.reply(200, [
-          file(11, 'a.gcode.3mf'),
-          file(12, 'b.gcode.3mf'),
-          file(13, 'c.stl'),
-        ]),
+        (server) => server.reply(
+          200,
+          files ??
+              [
+                file(11, 'a.gcode.3mf'),
+                file(12, 'b.gcode.3mf'),
+                file(13, 'c.stl'),
+              ],
+        ),
       )
       ..onGet(
         progressPath,
@@ -81,6 +90,16 @@ void main() {
           rows ?? [row(11, done: 1, queued: 2, printing: 1, failed: 1)],
         ),
       );
+    if (holdProgress != null) {
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            if (options.path == progressPath) await holdProgress;
+            handler.next(options);
+          },
+        ),
+      );
+    }
     final log = captureRequests(dio);
     usePhoneWindow(tester, dp: 2400);
     await tester.pumpWidget(
@@ -219,6 +238,77 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(log.paths.where((p) => p == progressPath), hasLength(1));
+  });
+
+  testWidgets('leaving while the counts are read leaves no timer', (
+    tester,
+  ) async {
+    final held = Completer<void>();
+    await open(tester, holdProgress: held.future);
+
+    await tester.pumpWidget(const SizedBox());
+    held.complete();
+    await tester.pump(const Duration(seconds: 1));
+    // The test binding fails this test on a timer still pending.
+  });
+
+  testWidgets('coming back reads the counts at once', (tester) async {
+    final log = await open(tester);
+    int reads() => log.paths.where((p) => p == progressPath).length;
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pump(projectProgressPoll * 2);
+    expect(reads(), 1, reason: 'nobody is looking');
+    for (final state in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+
+    expect(reads(), 2);
+  });
+
+  testWidgets('a filter whose select has gone no longer applies', (
+    tester,
+  ) async {
+    await open(tester, files: [file(13, 'c.stl')]);
+    ProviderScope.containerOf(
+          tester.element(find.byType(ProjectFilesSection)),
+        ).read(projectFileFilterProvider(1).notifier).state =
+        ProjectFileFilter.queued;
+    await tester.pumpAndSettle();
+
+    expect(byLogId('project.file_filter'), findsNothing);
+    expect(find.text(pl.projectFileFilterNoMatch), findsNothing);
+    expect(find.text('Parts'), findsOneWidget);
+  });
+
+  testWidgets('another filter opens a folder closed under the last', (
+    tester,
+  ) async {
+    await open(tester);
+    await pick(
+      tester,
+      pl.projectFileFilterOption(pl.projectFileFilterQueued, 1),
+    );
+    await openFolder(tester);
+    expect(find.text('a.gcode.3mf'), findsNothing);
+
+    await pick(
+      tester,
+      pl.projectFileFilterOption(pl.projectFileFilterPrinting, 1),
+    );
+
+    expect(find.text('a.gcode.3mf'), findsOneWidget);
   });
 
   testWidgets('the sets bar adds what is on its way', (tester) async {

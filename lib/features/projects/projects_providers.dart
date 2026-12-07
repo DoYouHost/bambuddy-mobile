@@ -222,14 +222,25 @@ const projectProgressPoll = Duration(seconds: 30);
 final projectFileProgressProvider = FutureProvider.autoDispose
     .family<List<ProjectFileProgress>?, int>((ref, projectId) async {
       Timer? timer;
-      ref.onDispose(() => timer?.cancel());
-      void poll() => timer = Timer(projectProgressPoll, () {
-        // Nobody sees the counts while the app is away.
-        final state = WidgetsBinding.instance.lifecycleState;
-        state == null || state == AppLifecycleState.resumed
-            ? ref.invalidateSelf()
-            : poll();
+      AppLifecycleListener? returns;
+      ref.onDispose(() {
+        timer?.cancel();
+        returns?.dispose();
       });
+      void poll() {
+        // The screen can be left, or the counts asked again, mid-request.
+        if (!ref.mounted) return;
+        // Away, nobody sees the counts; the return reads them at once, as the
+        // web does on focus.
+        returns = AppLifecycleListener(onResume: ref.invalidateSelf);
+        timer = Timer(projectProgressPoll, () {
+          final state = WidgetsBinding.instance.lifecycleState;
+          if (state == null || state == AppLifecycleState.resumed) {
+            ref.invalidateSelf();
+          }
+        });
+      }
+
       try {
         final rows = await ref
             .watch(projectsRepositoryProvider)

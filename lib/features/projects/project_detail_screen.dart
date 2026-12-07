@@ -365,7 +365,8 @@ class _ProgressRow extends StatelessWidget {
   final double percent;
   final String? trailing;
 
-  /// A fraction past [percent] that is on its way, drawn paler.
+  /// The fraction there will be, [percent] included; the rest of it is drawn
+  /// paler.
   final double? planned;
 
   @override

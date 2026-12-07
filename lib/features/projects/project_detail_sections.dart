@@ -148,9 +148,11 @@ class ProjectFilesSection extends ConsumerWidget {
               .value
               ?.targetSets;
           final target = sets != null && sets > 0 ? sets : null;
+          // Only what a tile below can show, so a count never promises more.
+          final linked = {for (final folder in folders) folder.id};
           final printable = [
             for (final f in files)
-              if (f.isPrintable) f,
+              if (f.isPrintable && linked.contains(f.folderId)) f,
           ];
           // "Remaining" needs a target to be short of.
           final offered = [
@@ -158,7 +160,9 @@ class ProjectFilesSection extends ConsumerWidget {
               if (target != null || f != ProjectFileFilter.remaining) f,
           ];
           final picked = ref.watch(projectFileFilterProvider(projectId));
-          final filter = counts != null && offered.contains(picked)
+          // Never a filter without its select on screen to take it back.
+          final selectable = counts != null && printable.isNotEmpty;
+          final filter = selectable && offered.contains(picked)
               ? picked
               : ProjectFileFilter.all;
           final filtering = filter != ProjectFileFilter.all;
@@ -176,7 +180,7 @@ class ProjectFilesSection extends ConsumerWidget {
             tiles.add(
               _FolderTile(
                 // A filtered folder opens: its matches are what was asked for.
-                key: ValueKey((folder.id, filtering)),
+                key: ValueKey((folder.id, filter)),
                 folder: folder,
                 files: inFolder,
                 counts: counts,
@@ -189,7 +193,7 @@ class ProjectFilesSection extends ConsumerWidget {
           }
           return Column(
             children: [
-              if (counts != null && printable.isNotEmpty)
+              if (selectable)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
                   child: dashCombo<ProjectFileFilter>(
