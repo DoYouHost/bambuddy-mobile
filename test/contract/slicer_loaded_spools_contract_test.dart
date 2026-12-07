@@ -9,17 +9,21 @@ import 'contract_harness.dart';
 /// `GET /slicer/loaded-spools` (#3172): every key the slice form's filters
 /// and spool picker read, off the seeded printer's AMS — and nothing at all
 /// from a server that predates the route.
-/// The route lists connected printers only, and the seeded one's session is not
-/// there at every moment of a suite that adds and removes printers around it.
+/// The route lists connected printers only, and the seeded one's session and its
+/// AMS report are not there at every moment of a suite that adds and removes
+/// printers around it.
+bool _hasAms(Object? printer) =>
+    printer is Map && (printer['ams'] as List?)?.isNotEmpty == true;
+
 Future<Response<Map<String, dynamic>>> _listing(Dio dio) =>
-    pollUntil('a connected printer in the listing', () async {
+    pollUntil('a connected printer with an AMS in the listing', () async {
       final res = await dio.get<Map<String, dynamic>>(
         Endpoints.slicerLoadedSpools,
         options: Options(validateStatus: (_) => true),
       );
       final printers = res.data?['printers'];
       // An older server's 404 is an answer too.
-      return res.statusCode == 200 && printers is List && printers.isEmpty
+      return res.statusCode == 200 && printers is List && !printers.any(_hasAms)
           ? null
           : res;
     }, within: const Duration(seconds: 60));
@@ -41,7 +45,8 @@ void main() {
 
       // Keys first: the parser defaults a missing one, which would read as an
       // empty slot rather than as a renamed field.
-      final printer = (raw.data!['printers'] as List).first as Map;
+      final printer =
+          (raw.data!['printers'] as List).firstWhere(_hasAms) as Map;
       expect(
         printer.keys,
         containsAll([
@@ -72,7 +77,7 @@ void main() {
       );
 
       // The seed loads two PLA Basic spools into AMS 0 (`seed_bambuddy.sh`).
-      final parsed = printers!.first.ams.first;
+      final parsed = printers!.firstWhere((p) => p.ams.isNotEmpty).ams.first;
       expect(parsed.isAmsHt, isFalse);
       expect(parsed.trays.first.isLoaded, isTrue);
       expect(parsed.trays.first.traySubBrands, 'PLA Basic');
