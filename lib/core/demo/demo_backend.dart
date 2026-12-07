@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:app_util/app_util.dart';
 
+import '../ams/filament_naming.dart';
 import '../ams/slot_addressing.dart';
 import '../models/json_utils.dart';
 import '../models/pipeline_run.dart';
@@ -2561,6 +2562,30 @@ class DemoBackend {
   /// Presets imported from a slicer bundle. The P1S one is here to show the
   /// printer filter doing something on the X1C card, and the ASA one to show a
   /// preset that declares no compatibility staying visible anyway.
+  /// A local preset states its own range; Bambu's go by the material in their
+  /// name.
+  Map<String, dynamic> _presetNozzleRange(String preset) {
+    for (final local in _localPresets) {
+      if ('${local['id']}' != preset) continue;
+      return {
+        'nozzle_temp_min': local['nozzle_temp_min'],
+        'nozzle_temp_max': local['nozzle_temp_max'],
+        'source': 'local',
+      };
+    }
+    final range = nozzleTemperaturesFor(
+      _builtinFilaments.firstWhere(
+        (f) => f['filament_id'] == preset,
+        orElse: () => {'name': preset},
+      )['name']!,
+    );
+    return {
+      'nozzle_temp_min': range.min,
+      'nozzle_temp_max': range.max,
+      'source': 'system',
+    };
+  }
+
   static const _localPresets = [
     {
       'id': 1,
@@ -7652,6 +7677,8 @@ class DemoBackend {
         return demoOk(_coreWeights);
       case 'colors':
         return demoOk(_colorCatalog);
+      case 'preset-nozzle-range':
+        return demoOk(_presetNozzleRange('${q['slicer_filament']}'));
       case 'locations':
         return demoOk(const [
           {'id': 1, 'name': 'Shelf A', 'spool_count': 3},

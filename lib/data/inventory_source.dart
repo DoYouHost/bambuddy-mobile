@@ -9,6 +9,7 @@ import '../core/api/endpoints.dart';
 import '../core/models/inventory.dart';
 import '../core/models/inventory_bulk.dart';
 import '../core/models/inventory_reference.dart';
+import '../core/models/spool_nozzle_range.dart';
 import '../core/models/spool_label.dart';
 import '../core/models/spool_preset_override.dart';
 import '../core/format/system_clock_sync.dart';
@@ -172,6 +173,10 @@ abstract class SpoolInventorySource {
   /// Degrade to empty lists — form allows manual entry.
   Future<List<CoreWeightEntry>> fetchCoreWeights();
   Future<List<ColorEntry>> fetchColors();
+
+  /// The nozzle range the preset [slicerFilament] carries, null when it states
+  /// none. Spoolman keeps one temperature on the filament, so it has no range.
+  Future<NozzleRange?> fetchPresetNozzleRange(String slicerFilament);
   Future<List<FilamentPreset>> fetchFilamentPresets();
 
   /// Storage-location catalog for the location picker, and for matching a
@@ -537,6 +542,15 @@ class NativeInventorySource implements SpoolInventorySource {
   }
 
   @override
+  Future<NozzleRange?> fetchPresetNozzleRange(String slicerFilament) => guard(
+    () => _dio.getObject(Endpoints.inventoryPresetNozzleRange, (json) {
+      final min = toIntOrNull(json['nozzle_temp_min']);
+      final max = toIntOrNull(json['nozzle_temp_max']);
+      return min == null || max == null ? null : (min: min, max: max);
+    }, query: {'slicer_filament': slicerFilament}),
+  );
+
+  @override
   Future<List<FilamentPreset>> fetchFilamentPresets() async {
     return guard(
       () => _dio.getList(Endpoints.filamentCatalog, FilamentPreset.fromJson),
@@ -804,6 +818,10 @@ class SpoolmanInventorySource implements SpoolInventorySource {
 
   @override
   Future<List<ColorEntry>> fetchColors() async => const [];
+
+  @override
+  Future<NozzleRange?> fetchPresetNozzleRange(String slicerFilament) async =>
+      null;
 
   @override
   Future<List<FilamentPreset>> fetchFilamentPresets() async => const [];

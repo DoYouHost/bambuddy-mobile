@@ -7,6 +7,7 @@ import '../core/models/inventory.dart';
 import '../core/models/inventory_bulk.dart';
 import '../core/models/inventory_reference.dart';
 import '../core/models/spool_label.dart';
+import '../core/models/spool_nozzle_range.dart';
 import '../core/models/spool_preset_override.dart';
 import 'inventory_source.dart';
 
@@ -172,6 +173,9 @@ class InventoryRepository {
       _on((s) => s.fetchCoreWeights());
 
   Future<List<ColorEntry>> fetchColors() => _on((s) => s.fetchColors());
+
+  Future<NozzleRange?> fetchPresetNozzleRange(String slicerFilament) =>
+      _on((s) => s.fetchPresetNozzleRange(slicerFilament));
 
   Future<List<FilamentPreset>> fetchFilamentPresets() =>
       _on((s) => s.fetchFilamentPresets());

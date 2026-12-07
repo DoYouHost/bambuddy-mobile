@@ -1053,6 +1053,11 @@ abstract final class Endpoints {
   /// create spool (body `SpoolCreate`, returns `SpoolResponse`).
   static const inventorySpools = '$apiPrefix/inventory/spools';
 
+  /// `GET ?slicer_filament=` — the nozzle temperature range that preset
+  /// carries (#3769), all null when it cannot be told. Absent on older servers.
+  static const inventoryPresetNozzleRange =
+      '$apiPrefix/inventory/preset-nozzle-range';
+
   /// Bulk-create identical spools ("restock"). `POST` body
   /// `SpoolBulkCreate` (`{spool: SpoolCreate, quantity: 1..100}`), returns
   /// `SpoolResponse[]`.
