@@ -303,6 +303,14 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// Null when there is nothing to warn about.
   String? get _modelMissingSnippet {
     if (!_gcodeInjection) return null;
+    // Whichever version is picked is the one injected into.
+    if (widget.item.isCrossModel) {
+      final models = _snippetModels(watch: true);
+      return widget.item.variants
+          .map((v) => v.targetModel)
+          .where((m) => !models.contains(m))
+          .firstOrNull;
+    }
     final model = _resolvedTargetModel(watch: true);
     if (model == null || model.isEmpty) return null;
     return _snippetModels(watch: true).contains(model) ? null : model;
@@ -626,7 +634,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// A named printer whose model is not known yet, for a file that names one.
   /// A list that failed does not count: the form would never unlock.
   bool get _printerUnjudged {
-    if (_modelMode || widget.item.slicedForModel == null) return false;
+    if (widget.item.isCrossModel ||
+        _modelMode ||
+        widget.item.slicedForModel == null) {
+      return false;
+    }
     final printers = ref.watch(printerListProvider);
     return printers.isLoading && !printers.hasValue;
   }
@@ -634,7 +646,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// The selected printer's model when its G-code is another's, else null: the
   /// job would be refused (#3843), and on an older server printed as it is.
   String? _wrongPrinterModel({required bool watch}) {
-    if (_modelMode) return null;
+    if (widget.item.isCrossModel || _modelMode) return null;
     final model = _resolvedTargetModel(watch: watch);
     return isGcodeCompatible(widget.item.slicedForModel, model) ? null : model;
   }
@@ -764,7 +776,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   JobCost? _jobCost() {
     final source = _plateSource;
     final printerId = _printerId;
-    if (_modelMode || source == null || printerId == null) return null;
+    if (widget.item.isCrossModel ||
+        _modelMode ||
+        source == null ||
+        printerId == null) {
+      return null;
+    }
     return ref
         .watch(
           jobCostProvider((
@@ -1900,7 +1917,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         : _modelMode
         ? _targetLocation
         : null,
-    amsMapping: _modelMode
+    amsMapping: widget.item.isCrossModel || _modelMode
         ? kQueueUpdateUnset
         : _sentMapping ?? kQueueUpdateUnset,
     // Null, not unset: a job moved to a printer must not keep a model job's
@@ -1949,6 +1966,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// which is every item on every printer without a rack, and the only shape a
   /// server that predates the field ever sees.
   Object? get _rackChoiceUpdate {
+    // Each version has its own, and the row's column is rewritten from the one
+    // picked at dispatch.
+    if (widget.item.isCrossModel) return kQueueUpdateUnset;
     final stored = widget.item.nozzleRackChoice ?? const <int, int>{};
     final picked = _modelMode ? const <int, int>{} : _nozzleRackChoice;
     if (picked.isEmpty && stored.isEmpty) return kQueueUpdateUnset;

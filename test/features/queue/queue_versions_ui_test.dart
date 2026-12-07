@@ -171,16 +171,54 @@ void main() {
     );
   });
 
+  // Dispatch copies the picked version onto the row and keeps the list.
+  testWidgets('a job already on a printer reads as that print', (tester) async {
+    final item = QueueItem.fromJson({
+      ...{
+        'id': 5,
+        'position': 1,
+        'status': 'printing',
+        'printer_id': 3,
+        'printer_name': 'Garage',
+        'library_file_id': 1,
+        'plate_id': 2,
+      },
+      'variants': [
+        version('P1S', 1, '#E8B923', plate: 2),
+        version('X1C', 2, '#2D7FF9'),
+      ],
+    });
+    await openCard(tester, item);
+
+    expect(
+      find.textContaining(
+        'Garage · ${pl.queueEditPlateSelected(2)}',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(pl.queueAnyOfModels('P1S, X1C'), findRichText: true),
+      findsNothing,
+    );
+    expect(find.textContaining('X1C'), findsNothing);
+  });
+
   group('the edit screen', () {
     setUp(setUpQueueForm);
 
-    Future<void> openEdit(WidgetTester tester, QueueItem item) async {
+    Future<void> openEdit(
+      WidgetTester tester,
+      QueueItem item, {
+      Set<String> snippets = const {},
+    }) async {
       usePhoneWindow(tester, dp: 3000);
       await tester.pumpWidget(
         queueFormScreen(
           item,
           schedule: QueueScheduleType.queue,
           mode: QueueEditMode.edit,
+          snippets: snippets,
           extra: [
             plateListProvider.overrideWith((ref, source) async => plates(2)),
             colorNameCatalogProvider.overrideWith(
@@ -204,6 +242,47 @@ void main() {
       expect(find.text('P1S.gcode.3mf'), findsOneWidget);
       expect(find.text('X1C.gcode.3mf'), findsOneWidget);
       expect(byLogId('queue_edit.target_mode'), findsNothing);
+    });
+
+    testWidgets('warns of a version with no G-code to inject', (tester) async {
+      final item = QueueItem.fromJson({
+        'id': 5,
+        'position': 1,
+        'status': 'pending',
+        'target_model': 'P1S',
+        'gcode_injection': true,
+        'variants': [
+          version('P1S', 1, '#E8B923'),
+          version('X1C', 2, '#2D7FF9'),
+        ],
+      });
+      await openEdit(tester, item, snippets: {'P1S'});
+
+      expect(
+        find.text(pl.queueEditGcodeInjectionNoSnippet('X1C')),
+        findsWidgets,
+      );
+    });
+
+    testWidgets("leaves the row's rack pick alone", (tester) async {
+      final item = QueueItem.fromJson({
+        'id': 5,
+        'position': 1,
+        'status': 'pending',
+        'target_model': 'P1S',
+        // Left by a version it was offered as and held from.
+        'nozzle_rack_choice': {'1': 2},
+        'variants': [
+          version('P1S', 1, '#E8B923'),
+          version('X1C', 2, '#2D7FF9'),
+        ],
+      });
+      await openEdit(tester, item);
+
+      await tester.tap(find.byType(QueueSubmitAction));
+      await tester.pumpAndSettle();
+
+      expect(capturedBody, isNot(contains('nozzle_rack_choice')));
     });
 
     testWidgets('saves without touching what the versions fix', (tester) async {

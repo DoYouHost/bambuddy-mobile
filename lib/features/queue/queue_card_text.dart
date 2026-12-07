@@ -34,7 +34,11 @@ class QueueCardText extends ConsumerWidget {
     final source = queuePlateSource(item);
     final plate = versions.isNotEmpty
         ? (variantPlansAgree(versions) ? versions.first.plate : null)
-        : item.isCrossModel || item.plateId == null || source == null
+        // A waiting job with versions can carry the columns of one it was
+        // offered as and held from: its plate is not the job's.
+        : (item.isCrossModel && item.printerId == null) ||
+              item.plateId == null ||
+              source == null
         ? null
         : plateLabelOf(
             ref.watch(plateListProvider(source)).value,
@@ -144,11 +148,12 @@ QueueFacts queueFacts(
     if (item.manualStart)
       queueStagedLabel(l10n, awaitingReview: awaitingReview),
     if (item.printerName != null) item.printerName!,
-    // A cross-model item (server #671) has no printer yet and never will
-    // until dispatch picks one, so without this the row would say nothing
-    // about where it can run. Naming the candidates beats a bare "Any model":
-    // the whole point is that the user chose this specific set.
-    if (item.isCrossModel) queueTargetLabel(l10n, item),
+    // A cross-model item (server #671) has no printer until dispatch picks one,
+    // so without this the row would say nothing about where it can run. Naming
+    // the candidates beats a bare "Any model": the whole point is that the user
+    // chose this specific set. Once picked, the printer's name says it all.
+    if (item.isCrossModel && item.printerId == null)
+      queueTargetLabel(l10n, item),
     ?plate,
     if (item.printTimeSeconds != null)
       formatMinutes(l10n, item.printTimeSeconds! ~/ 60),
