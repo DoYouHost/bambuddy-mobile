@@ -94,7 +94,7 @@ Future<RequestLog> _pump(
       (s) => s.reply(200, {'version': '1.3.3', 'repo': 'maziggy/bambuddy'}),
     )
     ..onGet(
-      '/api/v1/library/variant-groups/by-file/1',
+      '/api/v1/library/variant-groups/7',
       (s) => s.reply(200, {
         'id': 7,
         'name': 'Shelf bracket',
@@ -346,6 +346,19 @@ void main() {
       expect(writesOf(log.requests), isEmpty);
       expect(find.text(pl.fmSelectedCount(1)), findsOneWidget);
     });
+  });
+
+  testWidgets('a second tap while the first is on its way adds nothing', (
+    tester,
+  ) async {
+    final log = await _pump(tester, _group());
+    await _longPress(tester, _card);
+
+    await tester.tap(byLogId('files.add_to_queue'));
+    await tester.tap(byLogId('files.add_to_queue'));
+    await tester.pumpAndSettle();
+
+    expect(writesOf(log.requests), hasLength(1));
   });
 
   testWidgets('a server that folds nothing keeps the flat list', (

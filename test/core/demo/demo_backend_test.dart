@@ -2847,14 +2847,14 @@ void main() {
       expect(grouped.variantGroupId, group.id);
       expect(grouped.hasVariants, isTrue);
 
-      expect((await library.variantGroupForFile(p1s.id))?.id, group.id);
+      expect((await library.variantGroup(group.id))?.id, group.id);
 
       await library.deleteVariantGroup(group.id);
       final ungrouped = (await library.listAllFiles()).firstWhere(
         (f) => f.id == x1c.id,
       );
       expect(ungrouped.variantGroupId, isNull);
-      expect(await library.variantGroupForFile(p1s.id), isNull);
+      expect(await library.variantGroup(group.id), isNull);
     });
 
     test('the seeded group folds, with a version from a folder', () async {
@@ -2865,9 +2865,14 @@ void main() {
       expect(versions.map((f) => f.variantPosition), [0, 1]);
       expect(versions.last.folderName, 'Household');
 
+      // Not a file of this group.
+      await expectLater(
+        library.removeVariantGroupMember(1, 1),
+        throwsA(isA<AppApiException>()),
+      );
       await library.removeVariantGroupMember(1, versions.last.id);
       // One version is no choice, so the group goes with it.
-      expect(await library.variantGroupForFile(versions.first.id), isNull);
+      expect(await library.variantGroup(1), isNull);
     });
 
     test('two files sliced for the same printer are refused', () async {

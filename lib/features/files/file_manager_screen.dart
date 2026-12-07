@@ -331,7 +331,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
               subtitle: Text(l10n.fmVariantsMemberCount(row.members.length)),
               onTap: () {
                 Navigator.pop(ctx);
-                _queueAsVariants(row.lead);
+                _queueGroup(row.lead, 'group_actions.queue', askCenter: true);
               },
             ).tagged('group_actions.queue'),
             ListTile(
@@ -657,7 +657,11 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
                 subtitle: Text(l10n.fmVariantsMemberCount(file.variantCount)),
                 onTap: () {
                   Navigator.pop(ctx);
-                  _queueAsVariants(file);
+                  _queueGroup(
+                    file,
+                    'file_actions.queue_variants',
+                    askCenter: true,
+                  );
                 },
               ).tagged('file_actions.queue_variants'),
               ListTile(
@@ -998,35 +1002,35 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     }
   }
 
-  /// Queue [file]'s whole group as one cross-model job — the point of grouping.
-  Future<void> _queueAsVariants(LibraryFile file) async {
-    // Billing refuses a job without a cost center, and no form here sets one.
-    final billing = await _billingOn();
-    if (!mounted) return;
-    final centerId = billing ? await _askCostCenter(1) : null;
-    if ((billing && centerId == null) || !mounted) return;
-    await _queueGroup(file, centerId, 'file_actions.queue_variants');
-  }
-
-  /// Whether the group went in.
+  /// Queue [file]'s whole group as one cross-model job — the point of
+  /// grouping. Whether it went in.
   ///
   /// Fetches the group first rather than trusting the cached row: the scheduler
-  /// needs every member in its priority order. A group that vanished between
-  /// listing and tap comes back as null.
+  /// needs every member in its priority order. [askCenter] asks for a cost
+  /// center here, once the group is known to exist; a bulk add passes
+  /// [centerId] it asked for itself.
   Future<bool> _queueGroup(
     LibraryFile file,
+    String action, {
     int? centerId,
-    String action,
-  ) async {
+    bool askCenter = false,
+  }) async {
     // Taken before the first await: the gates below are read after it.
     final providers = ProviderScope.containerOf(context, listen: false);
     try {
       final group = await ref
           .read(libraryRepositoryProvider)
-          .variantGroupForFile(file.id);
+          .variantGroup(file.variantGroupId!);
+      if (!mounted) return false;
       if (group == null || group.members.length < 2) {
-        if (mounted) _snack(_l10n.fmVariantsGone);
+        _snack(_l10n.fmVariantsGone);
         return false;
+      }
+      // Billing refuses a job without a cost center, and no form here sets one.
+      if (askCenter && await _billingOn()) {
+        if (!mounted) return false;
+        centerId = await _askCostCenter(1);
+        if (centerId == null) return false;
       }
       await providers.read(queueRepositoryProvider).addCrossModel(
         [for (final m in group.members) m.libraryFileId],
@@ -1060,9 +1064,22 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     }
   }
 
+  /// The button stays live while the questions are on their way.
+  bool _addingSelection = false;
+
+  Future<void> _addSelectedToQueue(FileManagerState s) async {
+    if (_addingSelection) return;
+    _addingSelection = true;
+    try {
+      await _queueSelection(s);
+    } finally {
+      _addingSelection = false;
+    }
+  }
+
   /// A fully ticked group is one job, the rest go in file by file. What got in
   /// leaves the selection, so a second try after a failure repeats nothing.
-  Future<void> _addSelectedToQueue(FileManagerState s) async {
+  Future<void> _queueSelection(FileManagerState s) async {
     var (whole: jobs, :partial) = s.selectedGroups;
     if (partial.isNotEmpty) {
       final asOne = await _askPartial(partial, s.selected);
@@ -1081,7 +1098,9 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     final notifier = ref.read(fileManagerProvider.notifier);
     if (jobs.isEmpty) {
       final only = loose.length == 1 ? s.fileById(loose.single) : null;
-      final added = only != null && await _billingOn()
+      final form = only != null && await _billingOn();
+      if (!mounted) return;
+      final added = form
           ? await _printFile(only, schedule: QueueScheduleType.queue)
           : await _queueFiles(
               loose,
@@ -1110,8 +1129,12 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
       notifier.deselect(loose);
     }
     for (final row in jobs) {
-      if (!await _queueGroup(row.lead, centerId, 'files.add_to_queue')) return;
-      if (!mounted) return;
+      final added = await _queueGroup(
+        row.lead,
+        'files.add_to_queue',
+        centerId: centerId,
+      );
+      if (!added || !mounted) return;
       notifier.deselect([for (final f in row.members) f.id]);
     }
   }
@@ -1157,7 +1180,9 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   /// On a billing server the job needs a cost center, which only the print form
   /// can set: one file opens it, lined up rather than started.
   Future<void> _addToQueue(LibraryFile file) async {
-    if (await _billingOn()) {
+    final billing = await _billingOn();
+    if (!mounted) return;
+    if (billing) {
       await _printFile(file, schedule: QueueScheduleType.queue);
       return;
     }
@@ -1219,12 +1244,12 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
 
   /// What to tell the user about a file the server refused: the reasons a bulk
   /// add meets, then the queue's own (billing among them), else its words.
-  String _refusal(AppApiException e) {
+  String _refusal(AppLocalizations l10n, AppApiException e) {
     final detail = e.detail;
     return (detail == null
             ? null
-            : knownRefusal(_l10n, detail, _queueRefusals)) ??
-        queueRefusal(_l10n, e);
+            : knownRefusal(l10n, detail, _queueRefusals)) ??
+        queueRefusal(l10n, e);
   }
 
   /// One `POST /queue/` per file, each charged to [centerId] — the bulk route
@@ -1238,6 +1263,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   ) async {
     final providers = ProviderScope.containerOf(context, listen: false);
     final repo = ref.read(queueRepositoryProvider);
+    final l10n = _l10n;
     final confirmOutcome = await _confirmOutcomeDefault(providers);
     var added = 0;
     final reasons = <String>[];
@@ -1256,7 +1282,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         added++;
       } on AppApiException catch (e) {
         first ??= e;
-        reasons.add(_refusal(e));
+        reasons.add(_refusal(l10n, e));
       }
     }
     if (added == 0 && first != null) throw first;
@@ -1334,7 +1360,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
           e,
           _l10n,
           action: action,
-          message: _refusal(e),
+          message: _refusal(_l10n, e),
         );
       } else {
         _failed(e, action);

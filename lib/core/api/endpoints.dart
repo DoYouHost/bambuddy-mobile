@@ -1480,11 +1480,6 @@ abstract final class Endpoints {
   static String libraryVariantGroup(int groupId) =>
       '$apiPrefix/library/variant-groups/$groupId';
 
-  /// The group a file belongs to (`GET`) → `VariantGroupResponse`. 404 when the
-  /// file is in none, which is the ordinary case and not an error.
-  static String libraryVariantGroupByFile(int fileId) =>
-      '$apiPrefix/library/variant-groups/by-file/$fileId';
-
   /// Add a member (`POST`, body `{library_file_id, target_model?}`).
   static String libraryVariantGroupMembers(int groupId) =>
       '$apiPrefix/library/variant-groups/$groupId/members';

@@ -226,19 +226,14 @@ class LibraryRepository {
   // Gate every entry point on [variantsCapability]: an older server
   // 404s these paths, which would surface as a generic failure.
 
-  /// GET /library/variant-groups/by-file/{id} — the group [fileId] belongs to.
-  ///
-  /// Null rather than an exception when it belongs to none: the server says so
-  /// with a 404, and "this file is not grouped" is the ordinary answer, not a
-  /// failure. A 404 from an older server that has no such route reads the same
-  /// and is equally harmless.
-  Future<VariantGroup?> variantGroupForFile(int fileId) =>
-      guardAbsent(() async {
-        final res = await _dio.get<Map<String, dynamic>>(
-          Endpoints.libraryVariantGroupByFile(fileId),
-        );
-        return VariantGroup.fromJson(res.data ?? const <String, dynamic>{});
-      }, null);
+  /// GET /library/variant-groups/{id}. Null when it is gone (404). Asked by
+  /// the group's own id: a file of it may have left since the listing.
+  Future<VariantGroup?> variantGroup(int groupId) => guardAbsent(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      Endpoints.libraryVariantGroup(groupId),
+    );
+    return VariantGroup.fromJson(res.data ?? const <String, dynamic>{});
+  }, null);
 
   /// GET /library/files/{id}/plates — the plates of a multi-plate 3MF.
   ///

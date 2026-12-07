@@ -8910,7 +8910,12 @@ class DemoBackend {
     final group = rowById(_variantGroups, groupId);
     if (group == null) return demoNotFound();
     if (s.length == 5 && s[3] == 'members' && m == 'DELETE') {
-      _leaveVariantGroups([int.tryParse(s[4])]);
+      final fileId = int.tryParse(s[4]);
+      final inGroup = (group['members'] as List).any(
+        (m) => (m as Map)['library_file_id'] == fileId,
+      );
+      if (!inGroup) return demoNotFound();
+      _leaveVariantGroups([fileId]);
       return demoOk(const {'ok': true});
     }
     if (s.length == 3 && m == 'GET') return demoOk(group);

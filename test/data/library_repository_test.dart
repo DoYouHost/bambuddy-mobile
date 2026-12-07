@@ -401,9 +401,9 @@ void main() {
       expect(await repo.variantsCapability.supported, isFalse);
     });
 
-    test('parses a file group', () async {
+    test('parses a group', () async {
       adapter.onGet(
-        '/api/v1/library/variant-groups/by-file/7',
+        '/api/v1/library/variant-groups/3',
         (s) => s.reply(200, {
           'id': 3,
           'name': 'Mug',
@@ -424,24 +424,20 @@ void main() {
         }),
       );
 
-      final group = await repo.variantGroupForFile(7);
+      final group = await repo.variantGroup(3);
 
       expect(group, isNotNull);
       expect(group!.targetModels, ['H2C', 'H2S']);
     });
 
-    test(
-      '404 → null: an ungrouped file and an old server read the same',
-      () async {
-        adapter.onGet(
-          '/api/v1/library/variant-groups/by-file/7',
-          (s) =>
-              s.reply(404, {'detail': 'File is not part of a variant group'}),
-        );
+    test('404 → null: the group is gone', () async {
+      adapter.onGet(
+        '/api/v1/library/variant-groups/3',
+        (s) => s.reply(404, {'detail': 'Variant group not found'}),
+      );
 
-        expect(await repo.variantGroupForFile(7), isNull);
-      },
-    );
+      expect(await repo.variantGroup(3), isNull);
+    });
 
     test('createVariantGroup sends members in priority order', () async {
       adapter.onPost(
