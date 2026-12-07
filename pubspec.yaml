@@ -129,6 +129,9 @@ dev_dependencies:
   # the system swipe, permission dialogs, notifications. Dart, so the same tests
   # can later run on the phone and on iOS.
   patrol: ^4.10.0
+  # Test-only: builds the sliced 3MF a contract test uploads. Already in the tree
+  # as a transitive dependency.
+  archive: ^4.0.9
   build_runner: ^2.4.13
   flutter_lints: ^6.0.0
   # A secure storage fake that keeps `storageNamespace`s apart, as the Android
