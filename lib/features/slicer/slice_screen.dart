@@ -185,7 +185,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final processSettings = ref.watch(processSettingsAvailableProvider).orFalse;
     final layoutOptions = ref.watch(sliceLayoutOptionsProvider).orFalse;
     final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
-    final loadedPrinters = ref.watch(loadedSpoolsProvider).value;
+    final loadedAsync = ref.watch(loadedSpoolsProvider);
+    final loadedPrinters = loadedAsync.value;
     final facets =
         ref.watch(ownedSpoolFacetsProvider).value ??
         (materials: const <String>{}, brands: const <String>{});
@@ -303,8 +304,13 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             final canUseEmbedded = embedded.matchesPrinter(_printer?.name);
             final asDesigned = _useEmbedded && canUseEmbedded;
 
-            // The file's own settings keep its own flow and sides.
-            SliceNozzles? nozzlesNow() => !nozzleChoice || asDesigned
+            // The file's own settings keep its own flow and sides. Not before the
+            // printers and the plate's filaments are known: the sheet is built
+            // from this build's reading of them.
+            final nozzlesPending =
+                reqsPending || (loadedAsync.isLoading && !loadedAsync.hasValue);
+            SliceNozzles? nozzlesNow() =>
+                !nozzleChoice || asDesigned || nozzlesPending
                 ? null
                 : SliceNozzles.of(
                     model: profileModel,

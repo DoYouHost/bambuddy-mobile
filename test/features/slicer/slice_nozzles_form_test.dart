@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/models/embedded_settings.dart';
@@ -11,6 +12,7 @@ import 'package:bambuddy_mobile/data/pipelines_repository.dart';
 import 'package:bambuddy_mobile/data/slicer_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
 import 'package:bambuddy_mobile/features/pipelines/pipelines_providers.dart';
+import 'package:bambuddy_mobile/features/slicer/slice_nozzle_card.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -87,6 +89,7 @@ void main() {
     int? archivePrinter,
     EmbeddedSettings embedded = EmbeddedSettings.none,
     double textScale = 1,
+    Future<void>? holdSpools,
   }) async {
     usePhoneWindow(tester, dp: 2600);
     SharedPreferences.setMockInitialValues({});
@@ -146,7 +149,10 @@ void main() {
         pipelinesSupportedProvider.overrideWithValue(const AsyncData(true)),
         pipelinesProvider.overrideWith((ref) async => pipelines),
         canWritePipelinesProvider.overrideWithValue(const AsyncData(true)),
-        loadedSpoolsProvider.overrideWith((ref) async => loaded ?? [_farm()]),
+        loadedSpoolsProvider.overrideWith((ref) async {
+          await holdSpools;
+          return loaded ?? [_farm()];
+        }),
         printerModelRegistryProvider.overrideWith(
           (ref) async => const <String, String>{},
         ),
@@ -230,6 +236,43 @@ void main() {
       expectSentAsRecorded('slice_nozzles', writesOf(server.requests));
     });
 
+    // A sheet opened over printers not yet known would stay without them.
+    testWidgets('the card waits for what the printers have fitted', (
+      tester,
+    ) async {
+      final spools = Completer<void>();
+      await openForm(tester, holdSpools: spools.future);
+      expect(card(), findsNothing);
+
+      spools.complete();
+      await settle(tester);
+
+      expect(onCard(dualDefault), findsOneWidget);
+    });
+
+    // The server picks that side itself; the warning must say which it means.
+    testWidgets('a warning on an Auto filament names the side', (tester) async {
+      await openForm(
+        tester,
+        loaded: [
+          LoadedSpoolPrinter(
+            id: 1,
+            name: 'Odd',
+            model: 'H2D',
+            nozzles: [_n(1, '0.2'), _n(0, '0.6')],
+          ),
+        ],
+      );
+      await openSheet(tester);
+
+      expect(
+        find.text(
+          '${pl.sliceSideLeft}: ${pl.sliceNozzleMisfit('Odd', '0.2', '0.4')}',
+        ),
+        findsNWidgets(2),
+      );
+    });
+
     testWidgets('picking Auto again drops the map', (tester) async {
       await openForm(tester);
       await openSheet(tester);
@@ -250,7 +293,9 @@ void main() {
       await openSheet(tester);
       await pick(tester, 'slice.nozzle_side', 1, pl.sliceSideRight);
       expect(
-        find.text(pl.sliceNozzleMisfit('Farm', '0.6', '0.4')),
+        find.text(
+          '${pl.sliceSideRight}: ${pl.sliceNozzleMisfit('Farm', '0.6', '0.4')}',
+        ),
         findsOneWidget,
       );
       await closeSheet(tester);
@@ -274,7 +319,9 @@ void main() {
       await pick(tester, 'slice.nozzle_side', 0, pl.sliceSideRight);
 
       expect(
-        find.text(pl.sliceNozzleMisfit('Own', '0.6', '0.4')),
+        find.text(
+          '${pl.sliceSideRight}: ${pl.sliceNozzleMisfit('Own', '0.6', '0.4')}',
+        ),
         findsOneWidget,
       );
     });
@@ -295,6 +342,16 @@ void main() {
       await openSheet(tester);
       expect(byLogId('slice.nozzle_side'), findsNothing);
       await closeSheet(tester);
+      expect((await slice(tester)).containsKey('nozzle_volume_type'), isFalse);
+    });
+
+    testWidgets('tapping the flow already shown is not a pick', (tester) async {
+      await openForm(tester, printer: _p2s, loaded: const []);
+      await openSheet(tester);
+      await pick(tester, 'slice.nozzle_flow', 0, standardFlow);
+      await closeSheet(tester);
+
+      expect(onCard(pl.sliceNozzleFlowUnknown), findsOneWidget);
       expect((await slice(tester)).containsKey('nozzle_volume_type'), isFalse);
     });
 
@@ -425,6 +482,22 @@ void main() {
 
       expect((await slice(tester))['filament_map'], [2, 1]);
     });
+  });
+
+  // A plate that prints no filament says nothing about which sides are used, so
+  // every side needs a fitting nozzle, as on the web.
+  test('no used filament reads every nozzle', () {
+    final nozzles = SliceNozzles.of(
+      model: 'H2D',
+      diameter: '0.4',
+      printers: [_farm(right: '0.6')],
+      usedSlots: const [],
+      sides: const {},
+      pickedFlows: null,
+    )!;
+
+    expect(nozzles.fromPrinter, isNull);
+    expect(nozzles.requestFlows, isNull);
   });
 
   for (final scale in [1.0, 1.5, 2.0]) {

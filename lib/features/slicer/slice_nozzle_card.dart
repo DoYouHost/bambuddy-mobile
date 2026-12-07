@@ -39,7 +39,8 @@ class SliceNozzles {
       printers,
       model,
       diameter,
-      usedSides: hasSides
+      // None used says nothing, so every nozzle is read: the web's `|| null`.
+      usedSides: hasSides && usedSlots.isNotEmpty
           ? {
               for (final slot in usedSlots)
                 resolvedSide(sides[slot] ?? autoSideChoice, fitted, diameter),
@@ -211,7 +212,9 @@ Future<void> showSliceNozzleSheet(
             ChoiceChip(
               label: Text(label),
               selected: value == selected,
-              onSelected: (_) {
+              onSelected: (selected) {
+                // A tap on the one already on would turn a default into a pick.
+                if (!selected) return;
                 onPick(value);
                 redraw(() {});
               },
@@ -270,11 +273,9 @@ Future<void> showSliceNozzleSheet(
                   ),
                   if (nozzles.misfitOf(slot) case final misfit?)
                     Text(
-                      l10n.sliceNozzleMisfit(
-                        misfit.printer.printerName,
-                        misfitSize(misfit.printer, misfit.side),
-                        nozzles.diameter!,
-                      ),
+                      // Named: under "Auto" nothing else says which side.
+                      '${_sideName(l10n, misfit.side)}: '
+                      '${l10n.sliceNozzleMisfit(misfit.printer.printerName, misfitSize(misfit.printer, misfit.side), nozzles.diameter!)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: t.dangerInk,
                       ),
