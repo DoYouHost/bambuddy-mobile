@@ -4591,5 +4591,8 @@
   "threedfpShops": "Sklepy: {count}",
   "threedfpSearchAnother": "Wyszukaj inny",
   "threedfpTitle": "3D Filament Profiles",
-  "threedfpLinkReadFailed": "Nie udało się odczytać powiązania tej szpuli. Dotknij, aby ponowić."
+  "threedfpLinkReadFailed": "Nie udało się odczytać powiązania tej szpuli. Dotknij, aby ponowić.",
+  "cameraNoPermission": "Nie masz uprawnień do podglądu kamer",
+  "cameraOwnPrintOnly": "Kamerę możesz oglądać tylko wtedy, gdy drukuje się tu zadanie dodane przez Ciebie do kolejki",
+  "groupCameraViewOwnHint": "Tylko podczas wydruków, które użytkownik sam dodał do kolejki."
 }

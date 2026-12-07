@@ -5280,5 +5280,8 @@
   "threedfpShops": "Boutiques : {count}",
   "threedfpSearchAnother": "Chercher un autre",
   "threedfpTitle": "3D Filament Profiles",
-  "threedfpLinkReadFailed": "Impossible de lire le lien de cette bobine. Touchez pour réessayer."
+  "threedfpLinkReadFailed": "Impossible de lire le lien de cette bobine. Touchez pour réessayer.",
+  "cameraNoPermission": "Vous n’avez pas l’autorisation de voir les caméras",
+  "cameraOwnPrintOnly": "Vous ne pouvez voir la caméra que pendant l’impression d’une tâche que vous avez mise en file",
+  "groupCameraViewOwnHint": "Uniquement pendant une impression que l’utilisateur a lui-même mise en file."
 }

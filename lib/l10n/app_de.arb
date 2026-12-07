@@ -5280,5 +5280,8 @@
   "threedfpShops": "Shops: {count}",
   "threedfpSearchAnother": "Anderes suchen",
   "threedfpTitle": "3D Filament Profiles",
-  "threedfpLinkReadFailed": "Die Verknüpfung dieser Spule konnte nicht gelesen werden. Zum Wiederholen tippen."
+  "threedfpLinkReadFailed": "Die Verknüpfung dieser Spule konnte nicht gelesen werden. Zum Wiederholen tippen.",
+  "cameraNoPermission": "Du hast keine Berechtigung, Kameras anzusehen",
+  "cameraOwnPrintOnly": "Du kannst die Kamera nur ansehen, während hier ein von dir eingereihter Druck läuft",
+  "groupCameraViewOwnHint": "Nur während der Drucker einen selbst eingereihten Druck ausführt."
 }

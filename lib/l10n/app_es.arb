@@ -5280,5 +5280,8 @@
   "threedfpShops": "Tiendas: {count}",
   "threedfpSearchAnother": "Buscar otro",
   "threedfpTitle": "3D Filament Profiles",
-  "threedfpLinkReadFailed": "No se pudo leer el vínculo de esta bobina. Toque para reintentar."
+  "threedfpLinkReadFailed": "No se pudo leer el vínculo de esta bobina. Toque para reintentar.",
+  "cameraNoPermission": "No tienes permiso para ver las cámaras",
+  "cameraOwnPrintOnly": "Solo puedes ver la cámara mientras aquí se imprime un trabajo que pusiste en cola",
+  "groupCameraViewOwnHint": "Solo mientras la impresora ejecuta una impresión que el propio usuario puso en cola."
 }

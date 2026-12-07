@@ -3213,5 +3213,8 @@
   "threedfpShops": "Lojas: {count}",
   "threedfpSearchAnother": "Buscar outro",
   "threedfpTitle": "3D Filament Profiles",
-  "threedfpLinkReadFailed": "Não foi possível ler o vínculo deste carretel. Toque para tentar novamente."
+  "threedfpLinkReadFailed": "Não foi possível ler o vínculo deste carretel. Toque para tentar novamente.",
+  "cameraNoPermission": "Você não tem permissão para ver as câmeras",
+  "cameraOwnPrintOnly": "Você só pode ver a câmera enquanto uma impressão que você colocou na fila estiver em andamento aqui",
+  "groupCameraViewOwnHint": "Somente enquanto a impressora executa uma impressão que o próprio usuário colocou na fila."
 }

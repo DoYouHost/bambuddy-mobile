@@ -7,6 +7,7 @@ import '../../core/api/endpoints.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/photo_pager.dart';
+import 'camera_access.dart';
 import 'mjpeg_view.dart';
 import 'demo_camera_feed.dart';
 import 'zoomable.dart';
@@ -36,6 +37,9 @@ class _CameraViewState extends ConsumerState<CameraView> {
   /// refresh loop if error doesn't stem from expired token.
   String? _remintedFor;
 
+  /// The refused stream already asked about, so a rebuild does not ask again.
+  Object? _askedAbout;
+
   void _retry() {
     setState(() => _remintedFor = null);
     ref.read(cameraTokenServiceProvider).invalidate();
@@ -47,7 +51,10 @@ class _CameraViewState extends ConsumerState<CameraView> {
     final l10n = AppLocalizations.of(context);
     final profile = ref.watch(serverProfileProvider);
     final baseUrl = profile?.baseUrl;
-    final tokenAsync = ref.watch(cameraTokenProvider);
+    final refusal = cameraRefusal(
+      l10n,
+      ref.watch(cameraAccessProvider(widget.printerId)),
+    );
 
     // The theme's own bar colours win over a bar's `foregroundColor`, so a
     // light theme drew the arrow and the name dark on black.
@@ -63,7 +70,10 @@ class _CameraViewState extends ConsumerState<CameraView> {
         body: Center(
           // The demo has no MJPEG source; it shows a frame it ships with, and
           // explains when a printer has none (the offline one).
-          child: profile?.isDemo == true
+          // No token is minted and no stream opened for a closed camera.
+          child: refusal != null
+              ? CameraRefused(refusal)
+              : profile?.isDemo == true
               ? SizedBox.expand(
                   child: Zoomable(
                     builder: (_, _) => DemoCameraFeed(
@@ -78,12 +88,14 @@ class _CameraViewState extends ConsumerState<CameraView> {
                 )
               : baseUrl == null
               ? _Message(text: l10n.cameraError, onRetry: _retry)
-              : tokenAsync.when(
-                  loading: () => _Loading(text: l10n.cameraConnecting),
-                  error: (_, _) =>
-                      _Message(text: l10n.cameraError, onRetry: _retry),
-                  data: (token) => _stream(baseUrl, token, l10n),
-                ),
+              : ref
+                    .watch(cameraTokenProvider)
+                    .when(
+                      loading: () => _Loading(text: l10n.cameraConnecting),
+                      error: (_, _) =>
+                          _Message(text: l10n.cameraError, onRetry: _retry),
+                      data: (token) => _stream(baseUrl, token, l10n),
+                    ),
         ),
       ),
     );
@@ -128,6 +140,15 @@ class _CameraViewState extends ConsumerState<CameraView> {
                   ),
                 );
               }
+              // The server's 403 on a stream is "not your print" (#3854).
+              if (error is MjpegHttpStatus &&
+                  error.status == 403 &&
+                  !identical(_askedAbout, error)) {
+                _askedAbout = error;
+                Future.microtask(() {
+                  if (mounted) recheckCameraAccess(ref);
+                });
+              }
               return Center(
                 child: ResetsZoom(
                   child: _Message(text: l10n.cameraError, onRetry: _retry),
@@ -139,6 +160,37 @@ class _CameraViewState extends ConsumerState<CameraView> {
       ),
     );
   }
+}
+
+/// A closed camera: why, and nothing to retry. Scrolls where the room is small
+/// (the Move sheet) rather than shrinking or clipping the sentence.
+class CameraRefused extends StatelessWidget {
+  const CameraRefused(this.reason, {super.key});
+
+  final String reason;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(DashSpace.md),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.videocam_off,
+            color: Colors.white54,
+            size: DashIcon.xl,
+          ),
+          const SizedBox(height: DashSpace.sm),
+          Text(
+            reason,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 bool _isTokenExpired(Object error) =>

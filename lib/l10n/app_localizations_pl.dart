@@ -11999,4 +11999,15 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get threedfpLinkReadFailed =>
       'Nie udało się odczytać powiązania tej szpuli. Dotknij, aby ponowić.';
+
+  @override
+  String get cameraNoPermission => 'Nie masz uprawnień do podglądu kamer';
+
+  @override
+  String get cameraOwnPrintOnly =>
+      'Kamerę możesz oglądać tylko wtedy, gdy drukuje się tu zadanie dodane przez Ciebie do kolejki';
+
+  @override
+  String get groupCameraViewOwnHint =>
+      'Tylko podczas wydruków, które użytkownik sam dodał do kolejki.';
 }

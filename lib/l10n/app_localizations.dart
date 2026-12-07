@@ -19409,6 +19409,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The link of this spool could not be read. Tap to retry.'**
   String get threedfpLinkReadFailed;
+
+  /// No description provided for @cameraNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view cameras'**
+  String get cameraNoPermission;
+
+  /// No description provided for @cameraOwnPrintOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'You can only watch the camera while a print you queued is running here'**
+  String get cameraOwnPrintOnly;
+
+  /// No description provided for @groupCameraViewOwnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while the printer runs a print they queued themselves.'**
+  String get groupCameraViewOwnHint;
 }
 
 class _AppLocalizationsDelegate

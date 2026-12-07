@@ -11902,6 +11902,17 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get threedfpLinkReadFailed =>
       'Não foi possível ler a associação desta bobina. Toque para repetir.';
+
+  @override
+  String get cameraNoPermission => 'Não tem permissão para ver as câmaras';
+
+  @override
+  String get cameraOwnPrintOnly =>
+      'Só pode ver a câmara enquanto aqui decorre uma impressão que colocou na fila';
+
+  @override
+  String get groupCameraViewOwnHint =>
+      'Apenas enquanto a impressora executa uma impressão que o próprio utilizador colocou na fila.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -23812,4 +23823,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get threedfpLinkReadFailed =>
       'Não foi possível ler o vínculo deste carretel. Toque para tentar novamente.';
+
+  @override
+  String get cameraNoPermission => 'Você não tem permissão para ver as câmeras';
+
+  @override
+  String get cameraOwnPrintOnly =>
+      'Você só pode ver a câmera enquanto uma impressão que você colocou na fila estiver em andamento aqui';
+
+  @override
+  String get groupCameraViewOwnHint =>
+      'Somente enquanto a impressora executa uma impressão que o próprio usuário colocou na fila.';
 }

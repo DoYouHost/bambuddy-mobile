@@ -11899,4 +11899,16 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get threedfpLinkReadFailed =>
       'Die Verknüpfung dieser Spule konnte nicht gelesen werden. Zum Wiederholen tippen.';
+
+  @override
+  String get cameraNoPermission =>
+      'Du hast keine Berechtigung, Kameras anzusehen';
+
+  @override
+  String get cameraOwnPrintOnly =>
+      'Du kannst die Kamera nur ansehen, während hier ein von dir eingereihter Druck läuft';
+
+  @override
+  String get groupCameraViewOwnHint =>
+      'Nur während der Drucker einen selbst eingereihten Druck ausführt.';
 }

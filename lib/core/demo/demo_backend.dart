@@ -448,6 +448,11 @@ class DemoBackend {
           return demoOk(p);
         }
         if (at(2, 'status')) return demoOk(statusJson(pid));
+        // The demo's user holds camera:view, so the app never asks; kept for the
+        // route table to be whole.
+        if (at(2, 'camera') && at(3, 'access')) {
+          return demoOk(const {'allowed': true});
+        }
         if (at(2, 'print')) {
           if (at(3, 'objects')) return demoOk(_printObjectsResponse(pid));
           if (at(3, 'skip-objects')) return _skipObjects(pid, rawBody);

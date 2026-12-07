@@ -11943,4 +11943,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get threedfpLinkReadFailed =>
       'No se pudo leer el vínculo de esta bobina. Toque para reintentar.';
+
+  @override
+  String get cameraNoPermission => 'No tienes permiso para ver las cámaras';
+
+  @override
+  String get cameraOwnPrintOnly =>
+      'Solo puedes ver la cámara mientras aquí se imprime un trabajo que pusiste en cola';
+
+  @override
+  String get groupCameraViewOwnHint =>
+      'Solo mientras la impresora ejecuta una impresión que el propio usuario puso en cola.';
 }

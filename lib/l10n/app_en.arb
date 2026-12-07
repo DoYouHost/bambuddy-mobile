@@ -8900,5 +8900,8 @@
   },
   "threedfpSearchAnother": "Search another",
   "threedfpTitle": "3D Filament Profiles",
-  "threedfpLinkReadFailed": "The link of this spool could not be read. Tap to retry."
+  "threedfpLinkReadFailed": "The link of this spool could not be read. Tap to retry.",
+  "cameraNoPermission": "You do not have permission to view cameras",
+  "cameraOwnPrintOnly": "You can only watch the camera while a print you queued is running here",
+  "groupCameraViewOwnHint": "Only while the printer runs a print they queued themselves."
 }

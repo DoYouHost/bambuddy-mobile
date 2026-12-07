@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/api_exceptions.dart';
 import '../../core/models/current_user.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../dashboard/ws_providers.dart';
 
@@ -17,19 +19,37 @@ enum CameraAccess {
   forbidden,
 }
 
+/// Why the camera is closed, null while it is open.
+String? cameraRefusal(AppLocalizations l10n, CameraAccess access) =>
+    switch (access) {
+      CameraAccess.allowed => null,
+      CameraAccess.notOwnPrint => l10n.cameraOwnPrintOnly,
+      CameraAccess.forbidden => l10n.cameraNoPermission,
+    };
+
 /// How often the server is asked again while a print runs, as the web does: the
 /// print's run is written a moment after the print starts.
 const cameraAccessRecheck = Duration(seconds: 30);
 
-/// The server's answer for one print on one printer; a new print is a new
-/// question, so an earlier "yes" cannot carry over.
+/// The server's answer for one file on one printer since the last regained
+/// contact: another file, or a gap in which the print may have changed, is a
+/// new question. The same file printed back to back is caught by the re-ask, as
+/// on the web, and the server ends the stream itself.
 final _ownPrintAnswerProvider = FutureProvider.autoDispose
-    .family<bool, ({int printerId, String print})>((ref, key) async {
+    .family<bool, ({int printerId, String print, int contact})>((
+      ref,
+      key,
+    ) async {
       final repository = ref.watch(printersRepositoryProvider);
       final again = Timer(cameraAccessRecheck, ref.invalidateSelf);
       ref.onDispose(again.cancel);
       return repository.cameraAccess(key.printerId);
     });
+
+/// For a stream the server refused: ask again now, not at the next re-check. The
+/// answer reaches every camera surface, and a later "yes" reopens the picture.
+void recheckCameraAccess(WidgetRef ref) =>
+    ref.invalidate(_ownPrintAnswerProvider);
 
 /// The web's rule (`PrintersPage.tsx`, `canOpenCamera`): `camera:view` always;
 /// `camera:view_own` while a print runs and the server says it is the account's.
@@ -55,9 +75,20 @@ final cameraAccessProvider = Provider.autoDispose.family<CameraAccess, int>((
     }),
   );
   if (print == null) return CameraAccess.notOwnPrint;
-  // A re-ask that fails keeps the last answer, as the web's query does.
-  final allowed = ref
-      .watch(_ownPrintAnswerProvider((printerId: printerId, print: print)))
-      .value;
-  return allowed ?? false ? CameraAccess.allowed : CameraAccess.notOwnPrint;
+  final answer = ref.watch(
+    _ownPrintAnswerProvider((
+      printerId: printerId,
+      print: print,
+      contact: ref.watch(serverContactEpochProvider),
+    )),
+  );
+  // A re-ask that gets no answer keeps the last one, as the web's query does; a
+  // refusal is an answer.
+  final refused = switch (answer.error) {
+    ApiException(statusCode: 401 || 403 || 404) => true,
+    _ => false,
+  };
+  return !refused && (answer.value ?? false)
+      ? CameraAccess.allowed
+      : CameraAccess.notOwnPrint;
 });

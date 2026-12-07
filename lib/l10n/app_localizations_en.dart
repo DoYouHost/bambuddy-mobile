@@ -11779,4 +11779,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get threedfpLinkReadFailed =>
       'The link of this spool could not be read. Tap to retry.';
+
+  @override
+  String get cameraNoPermission => 'You do not have permission to view cameras';
+
+  @override
+  String get cameraOwnPrintOnly =>
+      'You can only watch the camera while a print you queued is running here';
+
+  @override
+  String get groupCameraViewOwnHint =>
+      'Only while the printer runs a print they queued themselves.';
 }

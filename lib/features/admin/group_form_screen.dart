@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../common/section_label.dart';
 import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/group_summary.dart';
 import '../../core/models/group_write.dart';
 import '../../core/models/permission_catalog.dart';
@@ -396,7 +397,20 @@ class _CategoryTile extends StatelessWidget {
                     horizontal: DashSpace.xs,
                   ),
                   title: Text(p.label, style: t.body),
-                  subtitle: Text(p.value, style: t.monoMicro),
+                  subtitle: p.value == Permissions.cameraViewOwn
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(p.value, style: t.monoMicro),
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              ).groupCameraViewOwnHint,
+                              style: t.microSoft,
+                            ),
+                          ],
+                        )
+                      : Text(p.value, style: t.monoMicro),
                 ).tagged('group_form.permission'),
             ],
           ).tagged('group_form.category'),

@@ -11267,4 +11267,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get threedfpLinkReadFailed => '无法读取该料盘的链接。点按重试。';
+
+  @override
+  String get cameraNoPermission => '您没有查看摄像头的权限';
+
+  @override
+  String get cameraOwnPrintOnly => '仅当此打印机正在打印您加入队列的任务时才能查看摄像头';
+
+  @override
+  String get groupCameraViewOwnHint => '仅在打印机运行用户本人加入队列的打印时有效。';
 }

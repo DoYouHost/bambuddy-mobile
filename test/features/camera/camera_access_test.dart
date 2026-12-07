@@ -149,6 +149,26 @@ void main() {
     expect(server.asked, hasLength(3));
   });
 
+  watching('a refused re-ask closes it, unlike a lost line', ownOnly, () {
+    expect(after('RUNNING', file: 'a'), CameraAccess.allowed);
+
+    server.answer = const ApiException(AppErrorCode.forbidden, statusCode: 403);
+
+    expect(later(), CameraAccess.notOwnPrint);
+  });
+
+  // A reprint of the same file may have started while nothing was heard.
+  watching('regained contact is a new question', ownOnly, () {
+    expect(after('RUNNING', file: 'a'), CameraAccess.allowed);
+
+    server.answer = false;
+    c.read(serverContactEpochProvider.notifier).bump();
+    time.elapse(Duration.zero);
+
+    expect(c.read(cameraAccessProvider(1)), CameraAccess.notOwnPrint);
+    expect(server.asked, [1, 1]);
+  });
+
   watching('a first question that fails leaves it closed', ownOnly, () {
     server.answer = unreachable;
 

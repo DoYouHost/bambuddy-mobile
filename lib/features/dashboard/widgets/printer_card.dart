@@ -41,6 +41,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../l10n/error_messages.dart';
 import '../../../providers.dart';
 import '../../camera/camera_pane.dart';
+import '../../camera/camera_access.dart';
 import '../../camera/camera_view.dart';
 import '../../../core/ams/color_names.dart';
 import '../../common/api_failure_snack.dart';
@@ -808,16 +809,28 @@ class _HeaderActions extends StatelessWidget {
           ),
         ),
         const SizedBox(width: DashSpace.sm),
-        _HeaderIconButton(
-          id: 'printer.camera',
-          tooltip: l10n.cameraTooltip,
-          icon: Icons.videocam_outlined,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  CameraView(printerId: printerId, printerName: printerName),
-            ),
-          ),
+        Consumer(
+          builder: (context, ref, _) {
+            final refusal = cameraRefusal(
+              l10n,
+              ref.watch(cameraAccessProvider(printerId)),
+            );
+            return _HeaderIconButton(
+              id: 'printer.camera',
+              tooltip: refusal ?? l10n.cameraTooltip,
+              icon: Icons.videocam_outlined,
+              onPressed: refusal != null
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CameraView(
+                          printerId: printerId,
+                          printerName: printerName,
+                        ),
+                      ),
+                    ),
+            );
+          },
         ),
         // Skip objects only makes sense during an active print.
         if (printing) ...[

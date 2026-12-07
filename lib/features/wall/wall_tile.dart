@@ -1,5 +1,6 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/queue_preheat.dart';
@@ -10,6 +11,7 @@ import '../../core/notifications/hms_catalog.dart';
 import '../../core/printers/offline_debounce.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/printers_repository.dart';
+import '../camera/camera_access.dart';
 import '../camera/camera_view.dart';
 import '../dashboard/widgets/printer_state_pill.dart';
 import 'wall_camera.dart';
@@ -20,7 +22,7 @@ import '../../l10n/app_localizations.dart';
 ///
 /// Offline follows the printer card's rule ([OfflineDebounce]), so the wall and
 /// the dashboard beneath it never disagree about the same printer.
-class WallTile extends StatefulWidget {
+class WallTile extends ConsumerStatefulWidget {
   const WallTile({
     super.key,
     required this.item,
@@ -38,10 +40,10 @@ class WallTile extends StatefulWidget {
   final DateTime? inTouchSince;
 
   @override
-  State<WallTile> createState() => _WallTileState();
+  ConsumerState<WallTile> createState() => _WallTileState();
 }
 
-class _WallTileState extends State<WallTile> {
+class _WallTileState extends ConsumerState<WallTile> {
   final _debounce = OfflineDebounce();
 
   // No status at all is the roster without a frame: unreachable, as the
@@ -90,7 +92,11 @@ class _WallTileState extends State<WallTile> {
     final printing = !offline && (status?.isPrinting ?? false);
     final preheat = offline ? null : status?.shownPreheat;
     final progress = status?.progress;
-    if (widget.camera && !offline) {
+    // An account that may not watch gets the tile without a picture.
+    if (widget.camera &&
+        !offline &&
+        ref.watch(cameraAccessProvider(widget.item.printer.id)) ==
+            CameraAccess.allowed) {
       return _cameraTile(context, status: status, fault: fault);
     }
 

@@ -14,6 +14,7 @@ import '../dashboard/print_lifecycle.dart';
 import '../dashboard/skip_objects_screen.dart';
 import '../dashboard/smart_plugs_providers.dart';
 import '../dashboard/widgets/print_meta_row.dart';
+import '../camera/camera_access.dart';
 import '../wall/wall_camera.dart';
 import 'scale_to_fit.dart';
 import 'controller_controls.dart';
@@ -254,7 +255,11 @@ class _ViewCard extends ConsumerWidget {
     );
     // A printer that does not answer has no stream; the file preview is what is
     // left to show, so it takes the place of a dark rectangle.
-    final live = liveSetting && (status?.connected ?? false);
+    // So does a camera this account may not watch.
+    final live =
+        liveSetting &&
+        (status?.connected ?? false) &&
+        ref.watch(cameraAccessProvider(printerId)) == CameraAccess.allowed;
     return Container(
       decoration: t.cardBox,
       clipBehavior: Clip.antiAlias,

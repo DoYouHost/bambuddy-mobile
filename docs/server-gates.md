@@ -360,6 +360,18 @@ firmware ignores soft endstops on MQTT G-code. So it is decided in
 `test/contract/bed_jog_contract_test.dart` reads the G-code the server
 publishes to the stand-in printer, which is the only place the sign is visible.
 
+## Not a row: camera access for one's own prints (server #3854)
+
+`camera:view_own` lets an account watch a printer only while it runs a queue job
+the account created. Nothing is gated: only a server with the feature can grant
+the permission, so on an older one no account holds it and the app asks nothing
+new. `cameraAccessProvider` (`lib/features/camera/camera_access.dart`) is the
+web's rule: `camera:view` always; `camera:view_own` while a print runs and
+`GET /printers/{id}/camera/access` says yes, asked again every 30 s, on another
+file and after regained contact. The server ends such a stream with the print
+and answers the next request 403, on which the full-screen view asks again at
+once. An API key cannot hold the permission.
+
 ## From latch to screen
 
 How an answer is decided is `ObservedCapability` (above). How it reaches a
