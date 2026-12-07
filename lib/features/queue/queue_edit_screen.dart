@@ -1250,7 +1250,6 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                 r,
                 slotChoices(
                   slotType: r.type,
-                  slotColor: r.color,
                   available: available,
                   inventory: inventory,
                   pick: _overrides[r.slotId],

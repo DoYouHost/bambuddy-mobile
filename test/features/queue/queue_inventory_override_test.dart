@@ -396,15 +396,18 @@ void main() {
     expect(sent['color_name'], 'Brąz z pudełka');
   });
 
-  // Only the tick was set: the job asks for the file's own filament.
-  testWidgets('a colour match alone reads as the original', (tester) async {
+  // As the web: a stored entry is shown for what it is, so what the form says
+  // and what it sends stay the same, with the inventory colours off too.
+  testWidgets('a colour match alone is shown as saved with the job', (
+    tester,
+  ) async {
     await open(
       tester,
       offered: false,
-      item: stored(const {'color': '#FF0000'}),
+      item: stored(const {'color': '#FF0000', 'color_name': 'Red'}),
     );
 
-    expect(find.text('${pl.queueEditOriginal}: PLA'), findsOneWidget);
+    expect(find.text('PLA (Red)'), findsOneWidget);
     final sent = await send(tester, edit: true);
     expect(sent['color'], '#FF0000');
     expect(sent['force_color_match'], isTrue);
