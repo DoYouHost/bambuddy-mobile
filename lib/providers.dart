@@ -57,6 +57,7 @@ import 'data/ams_history_repository.dart';
 import 'data/api_keys_repository.dart';
 import 'data/archive_repository.dart';
 import 'data/cloud_repository.dart';
+import 'data/threedfp_repository.dart';
 import 'data/discovery_repository.dart';
 import 'data/finance_repository.dart';
 import 'data/external_links_repository.dart';
@@ -1517,6 +1518,15 @@ final makerworldRepositoryProvider = Provider<MakerWorldRepository>(
 );
 
 /// Bambu Cloud login (prerequisite for downloads).
+final threedfpRepositoryProvider = Provider<ThreeDfpRepository>(
+  (ref) => ThreeDfpRepository(ref.watch(apiClientProvider).dio),
+);
+
+/// Whether this session may connect and use a 3D Filament Profiles account.
+final threedfpProvider = capabilityGate(
+  (ref) => ref.watch(threedfpRepositoryProvider).capability,
+);
+
 final cloudRepositoryProvider = Provider<CloudRepository>(
   (ref) => CloudRepository(ref.watch(apiClientProvider).dio),
 );

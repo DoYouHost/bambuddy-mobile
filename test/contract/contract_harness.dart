@@ -95,6 +95,15 @@ String? get contractSpoolmanUrl =>
 String? get contractWledUrl =>
     Platform.environment['BAMBUDDY_CONTRACT_WLED_URL'];
 
+/// Set where the server under test was started with `THREEDFP_BASE_URL` on
+/// `tool/ci/fake_threedfp.py`; without it a lookup would leave for the real
+/// service.
+String? get threedfpSkipReason =>
+    contractSkipReason ??
+    (Platform.environment['BAMBUDDY_CONTRACT_THREEDFP'] == '1'
+        ? null
+        : 'BAMBUDDY_CONTRACT_THREEDFP is unset');
+
 String? get spoolmanSkipReason =>
     contractSkipReason ??
     ((contractSpoolmanUrl ?? '').isEmpty

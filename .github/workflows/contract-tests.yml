@@ -79,11 +79,13 @@ jobs:
           spoolman="spoolman-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           labelprinter="label-printer-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           wled="wled-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
+          threedfp="threedfp-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           slicer="slicer-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           {
             echo "broker=$broker"
             echo "labelprinter=$labelprinter"
             echo "wled=$wled"
+            echo "threedfp=$threedfp"
             echo "slicer=$slicer"
             echo "name=$server"
             echo "spoolman=$spoolman"
@@ -116,6 +118,12 @@ jobs:
           docker cp tool/ci/fake_wled.py "$wled":/fake_wled.py
           docker start "$wled" >/dev/null
 
+          # 3D Filament Profiles, which the server is pointed at below.
+          docker create --rm --name "$threedfp" python:3.13-slim python /fake_threedfp.py >/dev/null
+          docker cp tool/ci/fake_threedfp.py "$threedfp":/fake_threedfp.py
+          docker start "$threedfp" >/dev/null
+          threedfp_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$threedfp")"
+
           # The slicer the tests that really slice talk to. Not on the 1.2.5
           # job, to spare a 2 GB pull: there they skip, and
           # pipelines_contract_test.dart still holds the request to the server.
@@ -136,6 +144,7 @@ jobs:
             -p "${gateway}:8000:8000" \
             -e "DATA_DIR=/app/data" -e "TZ=Europe/Warsaw" \
             -e "BAMBUDDY_EXTERNAL_ROOTS=/srv/external" \
+            -e "THREEDFP_BASE_URL=http://${threedfp_ip}/api/v1" \
             --tmpfs /srv/external/rw:mode=1777 --tmpfs /srv/external/ro:mode=1777 \
             "$BAMBUDDY_IMAGE"
 
@@ -238,6 +247,8 @@ jobs:
           BAMBUDDY_CONTRACT_SPOOLMAN_URL: ${{ steps.server.outputs.spoolman_url }}
           # tool/ci/fake_wled.py, on the bridge so the server can reach it.
           BAMBUDDY_CONTRACT_WLED_URL: ${{ steps.server.outputs.wled_url }}
+          # tool/ci/fake_threedfp.py stands behind the server's 3DFP routes.
+          BAMBUDDY_CONTRACT_THREEDFP: "1"
           BAMBUDDY_CONTRACT_EXTERNAL_ROOT: /srv/external
           # Prints into /tmp/lp0 in its container; the tests read it via `docker exec`.
           LABEL_PRINTER_CONTRACT_URL: ${{ steps.server.outputs.labelprinter_url }}
@@ -308,6 +319,7 @@ jobs:
           docker rm -f "${{ steps.server.outputs.broker }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.spoolman }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.wled }}" >/dev/null 2>&1 || true
+          docker rm -f "${{ steps.server.outputs.threedfp }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.slicer }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.labelprinter }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.manyfold.outputs.name }}" >/dev/null 2>&1 || true

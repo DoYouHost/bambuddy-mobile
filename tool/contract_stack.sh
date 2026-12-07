@@ -24,12 +24,13 @@ prefix="contract-${USER:-local}-${tag//[^a-zA-Z0-9]/_}"
 broker="$prefix-broker"
 server="$prefix-server"
 wled="$prefix-wled"
+threedfp="$prefix-threedfp"
 spoolman="$prefix-spoolman"
 slicer="$prefix-slicer"
 envfile="$repo/build/contract-$tag.env"
 
 down() {
-  docker rm -f "$broker" "$server" "$wled" "$spoolman" "$slicer" >/dev/null 2>&1 || true
+  docker rm -f "$broker" "$server" "$wled" "$threedfp" "$spoolman" "$slicer" >/dev/null 2>&1 || true
   rm -f "$envfile"
 }
 
@@ -67,6 +68,11 @@ up() {
   docker cp "$repo/tool/ci/fake_wled.py" "$wled":/fake_wled.py
   docker start "$wled" >/dev/null
 
+  # 3D Filament Profiles, which the server is pointed at below.
+  docker create --rm --name "$threedfp" python:3.13-slim python /fake_threedfp.py >/dev/null
+  docker cp "$repo/tool/ci/fake_threedfp.py" "$threedfp":/fake_threedfp.py
+  docker start "$threedfp" >/dev/null
+
   docker run -d --rm --name "$spoolman" ghcr.io/donkie/spoolman:latest >/dev/null
 
   # The sidecar of the server's own generation: `daily` and `latest` have tags of
@@ -90,6 +96,7 @@ up() {
   docker run -d --rm --name "$server" -p "$gateway:$port:8000" \
     -e DATA_DIR=/app/data -e TZ=Europe/Warsaw \
     -e BAMBUDDY_EXTERNAL_ROOTS=/srv/external \
+    -e "THREEDFP_BASE_URL=http://$(ip_of "$threedfp")/api/v1" \
     --tmpfs /srv/external/rw:mode=1777 --tmpfs /srv/external/ro:mode=1777 \
     "ghcr.io/maziggy/bambuddy:$tag" >/dev/null
 
@@ -119,6 +126,7 @@ BAMBUDDY_CONTRACT_BROKER=$broker
 BAMBUDDY_CONTRACT_BROKER_IP=$broker_ip
 BAMBUDDY_CONTRACT_SPOOLMAN_URL=http://$(ip_of "$spoolman"):8000
 BAMBUDDY_CONTRACT_WLED_URL=http://$(ip_of "$wled")
+BAMBUDDY_CONTRACT_THREEDFP=1
 BAMBUDDY_CONTRACT_EXTERNAL_ROOT=/srv/external
 BAMBUDDY_CONTRACT_SLICER_URL=$slicer_url
 TZ=Europe/Warsaw

@@ -1464,6 +1464,26 @@ abstract final class Endpoints {
   /// `{file_ids, tag_ids, action}` → `TagBulkAssignResponse`).
   static const libraryTagsBulkAssign = '$apiPrefix/library/tags/bulk-assign';
 
+  // --- 3D Filament Profiles (server #2981) ---
+
+  static const threedfpStatus = '$apiPrefix/threedfp/status';
+  static const threedfpAccount = '$apiPrefix/threedfp/account';
+  static const threedfpDeviceStart = '$apiPrefix/threedfp/device/start';
+  static const threedfpDevicePoll = '$apiPrefix/threedfp/device/poll';
+  static const threedfpDisconnect = '$apiPrefix/threedfp/disconnect';
+
+  /// `GET ?q=` — a barcode, a filament id or a link to a filament's page.
+  static const threedfpLookup = '$apiPrefix/threedfp/lookup';
+  static String threedfpFilament(int id) => '$apiPrefix/threedfp/filaments/$id';
+
+  /// `GET`/`PUT {filament_id}`. A Spoolman spool's id is Spoolman's own.
+  static String threedfpSpoolLink({
+    required bool spoolman,
+    required int spoolId,
+  }) =>
+      '$apiPrefix/threedfp/spool-links/'
+      '${spoolman ? 'spoolman' : 'inventory'}/$spoolId';
+
   // --- Library variant groups (server #671) ---
   //
   // The same job sliced for different printer models, grouped so a queue item
