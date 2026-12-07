@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/profile_default.dart';
@@ -13,7 +12,6 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,14 +42,6 @@ class _MockRepo extends Mock implements InventoryRepository {}
 
 const _resolvePath = '/api/v1/inventory/profile-defaults/resolve';
 const _listPath = '/api/v1/inventory/profile-defaults';
-
-ResponseBody _json(Object? body, [int status = 200]) => ResponseBody.fromString(
-  jsonEncode(body),
-  status,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
 
 /// What the server answers for a product; null is "no default".
 typedef _Resolver = Map<String, dynamic>? Function(ProfileProduct product);
@@ -154,33 +144,23 @@ void main() {
           colorName: '${q['color_name']}',
         );
         if (resolveStatus != 200 || (failFor?.call(product) ?? false)) {
-          return _json({
+          return jsonReply({
             'detail': 'boom',
           }, resolveStatus == 200 ? 500 : resolveStatus);
         }
         final answer = (resolver ?? (_) => null)(product);
         if (gate != null && (holdWhen?.call(product) ?? false)) {
           // The body arrives only when the test says so.
-          return ResponseBody(
-            Stream.fromFuture(
-              gate.future.then(
-                (_) => Uint8List.fromList(utf8.encode(jsonEncode(answer))),
-              ),
-            ),
-            200,
-            headers: {
-              Headers.contentTypeHeader: [Headers.jsonContentType],
-            },
-          );
+          return heldReply(gate, answer);
         }
-        return _json(answer);
+        return jsonReply(answer);
       }
-      if (o.path == _listPath && o.method == 'GET') return _json(stored);
+      if (o.path == _listPath && o.method == 'GET') return jsonReply(stored);
       if (o.path == _listPath && o.method == 'PUT') {
-        if (putStatus != 200) return _json({'detail': 'no'}, putStatus);
-        return _json({..._stored(5), ...(o.data as Map<String, dynamic>)});
+        if (putStatus != 200) return jsonReply({'detail': 'no'}, putStatus);
+        return jsonReply({..._stored(5), ...(o.data as Map<String, dynamic>)});
       }
-      return _json({'detail': 'Not Found'}, 404);
+      return jsonReply({'detail': 'Not Found'}, 404);
     });
     final dio = testDio()..httpClientAdapter = server;
     final repo = _MockRepo();

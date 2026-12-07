@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/slicer_preset.dart';
@@ -12,7 +10,6 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,14 +49,6 @@ const _ranges = <String, Map<String, int?>>{
   'GFA01': {'nozzle_temp_min': 220, 'nozzle_temp_max': 260},
 };
 
-ResponseBody _json(Object? body, [int status = 200]) => ResponseBody.fromString(
-  jsonEncode(body),
-  status,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
-
 Spool _spool({int? min, int? max}) => Spool(
   id: 3,
   material: 'PLA',
@@ -84,29 +73,19 @@ void main() {
     usePhoneWindow(tester, dp: 2600);
     server = ScriptedAdapter((o) {
       if (o.path == _rangePath) {
-        if (oldServer) return _json({'detail': 'Not Found'}, 404);
+        if (oldServer) return jsonReply({'detail': 'Not Found'}, 404);
         final preset = '${o.queryParameters['slicer_filament']}';
         final answer =
             _ranges[preset] ??
             {'nozzle_temp_min': null, 'nozzle_temp_max': null};
         if (preset == 'GFA00' && holdPla != null) {
-          return ResponseBody(
-            Stream.fromFuture(
-              holdPla.future.then(
-                (_) => Uint8List.fromList(utf8.encode(jsonEncode(answer))),
-              ),
-            ),
-            200,
-            headers: {
-              Headers.contentTypeHeader: [Headers.jsonContentType],
-            },
-          );
+          return heldReply(holdPla, answer);
         }
-        return _json(answer);
+        return jsonReply(answer);
       }
-      if (o.method == 'GET') return _json(const <Object>[]);
+      if (o.method == 'GET') return jsonReply(const <Object>[]);
       // As the routes answer: the spool as this write left it.
-      return _json({'id': 3, ...o.data as Map<String, dynamic>});
+      return jsonReply({'id': 3, ...o.data as Map<String, dynamic>});
     });
     final dio = testDio()..httpClientAdapter = server;
     final repo = InventoryRepository(

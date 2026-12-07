@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/supplier.dart';
 import 'package:bambuddy_mobile/core/models/threedfp.dart';
@@ -22,14 +20,6 @@ import '../../helpers.dart';
 
 /// The spool form's 3D Filament Profiles row (#2981), with the real notifier
 /// and repositories, so what is recorded is what leaves the phone.
-
-ResponseBody _json(Object? body, [int status = 200]) => ResponseBody.fromString(
-  jsonEncode(body),
-  status,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
 
 const _summaries = [
   {'id': 101, 'brand_name': 'Prusament', 'material': 'PLA', 'color': 'Black'},
@@ -69,42 +59,42 @@ class _Server {
   ResponseBody answer(RequestOptions o) {
     final path = o.path.replaceFirst('/api/v1', '');
     if (path.startsWith('/threedfp') && connected == null) {
-      return _json({'detail': 'Not Found'}, 404);
+      return jsonReply({'detail': 'Not Found'}, 404);
     }
     if (path == '/threedfp/status') {
-      return _json({'connected': connected});
+      return jsonReply({'connected': connected});
     }
     if (path == '/threedfp/lookup') {
       return switch (o.queryParameters['q']) {
-        '4012345678901' => _json({'results': _summaries}),
-        '429' => _json({'detail': 'limit'}, 429),
-        _ => _json({'results': <Object>[]}),
+        '4012345678901' => jsonReply({'results': _summaries}),
+        '429' => jsonReply({'detail': 'limit'}, 429),
+        _ => jsonReply({'results': <Object>[]}),
       };
     }
     if (path.startsWith('/threedfp/filaments/')) {
-      return _json(_full(int.parse(path.split('/').last)));
+      return jsonReply(_full(int.parse(path.split('/').last)));
     }
     if (path.startsWith('/threedfp/spool-links/')) {
       final spool = int.parse(path.split('/').last);
       if (o.method != 'PUT' && failLinkRead) {
-        return _json({'detail': 'down'}, 500);
+        return jsonReply({'detail': 'down'}, 500);
       }
       if (o.method == 'PUT') {
         if (refuseLink || refusedSpools.contains(spool)) {
-          return _json({'detail': 'no'}, 500);
+          return jsonReply({'detail': 'no'}, 500);
         }
         links[spool] = (o.data as Map)['filament_id'] as int?;
       }
-      return _json({'filament_id': links[spool]});
+      return jsonReply({'filament_id': links[spool]});
     }
     if (path == '/inventory/spools/bulk') {
-      return _json([
+      return jsonReply([
         for (var i = 0; i < ((o.data as Map)['quantity'] as int); i++)
           {'id': _nextSpool++, 'material': 'PETG'},
       ]);
     }
-    if (o.method == 'GET') return _json(const <Object>[]);
-    return _json({
+    if (o.method == 'GET') return jsonReply(const <Object>[]);
+    return jsonReply({
       'id': o.method == 'POST' ? _nextSpool++ : 3,
       ...o.data as Map<String, dynamic>,
     });

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/models/embedded_settings.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
@@ -16,7 +15,6 @@ import 'package:bambuddy_mobile/features/slicer/slice_nozzle_card.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,14 +69,6 @@ LoadedSpoolPrinter _farm({
   nozzles: [_n(1, '0.4', standardFlow), _n(0, right, highFlow)],
 );
 
-ResponseBody _json(Object? body) => ResponseBody.fromString(
-  jsonEncode(body),
-  200,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
-
 void main() {
   late ScriptedAdapter server;
 
@@ -100,13 +90,13 @@ void main() {
     final preferences = await SharedPreferences.getInstance();
     server = ScriptedAdapter((o) {
       if (o.method == 'GET') {
-        return _json({
+        return jsonReply({
           'job_id': 7,
           'status': 'completed',
           'result': {'library_file_id': 9, 'name': 'out.gcode.3mf'},
         });
       }
-      return _json({
+      return jsonReply({
         'job_id': 7,
         'id': 3,
         'name': 'saved',

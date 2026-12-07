@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_test_kit/app_test_kit.dart';
@@ -8,7 +11,6 @@ import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/announcements/announcements_providers.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
-import 'dart:async';
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
@@ -61,6 +63,22 @@ import 'package:watch_connectivity/watch_connectivity.dart';
 export 'package:app_test_kit/app_test_kit.dart';
 export 'package:bambuddy_mobile/core/auth/credentials_store.dart'
     show InMemoryCredentialsStore;
+
+const _jsonHeaders = {
+  Headers.contentTypeHeader: [Headers.jsonContentType],
+};
+
+/// What a `ScriptedAdapter` step answers with: [body] as JSON.
+ResponseBody jsonReply(Object? body, [int status = 200]) =>
+    ResponseBody.fromString(jsonEncode(body), status, headers: _jsonHeaders);
+
+/// [jsonReply] whose body arrives once [gate] completes: the request is out and
+/// the answer is not.
+ResponseBody heldReply(Completer<void> gate, Object? body) => ResponseBody(
+  Stream.fromFuture(gate.future.then((_) => utf8.encode(jsonEncode(body)))),
+  200,
+  headers: _jsonHeaders,
+);
 
 /// Printer firmware kept off the network: the card reads it while it renders. See
 /// "The inert overrides" in docs/test-harness.md.

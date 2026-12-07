@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:bambuddy_mobile/data/threedfp_repository.dart';
 import 'package:bambuddy_mobile/features/settings/threedfp_screen.dart';
@@ -10,14 +9,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
-
-ResponseBody _json(Object? body, [int status = 200]) => ResponseBody.fromString(
-  jsonEncode(body),
-  status,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
 
 class _Server {
   bool connected = false;
@@ -32,9 +23,9 @@ class _Server {
   ResponseBody answer(RequestOptions o) {
     switch (o.path.replaceFirst('/api/v1/threedfp/', '')) {
       case 'status':
-        return _json({'connected': connected});
+        return jsonReply({'connected': connected});
       case 'account':
-        return _json({
+        return jsonReply({
           'email': 'jan@example.com',
           'plan': 'free',
           'active_scopes': ['filaments:read'],
@@ -42,7 +33,7 @@ class _Server {
           'upgrade_url': 'https://3dfilamentprofiles.com/upgrade',
         });
       case 'device/start':
-        return _json({
+        return jsonReply({
           'user_code': 'ABCD-1234',
           'verification_uri_complete': 'https://3dfilamentprofiles.com/device',
           'interval': 2,
@@ -54,24 +45,14 @@ class _Server {
         if (status == 'complete') connected = true;
         final held = holdFirstPoll;
         if (held != null && polled == 1) {
-          return ResponseBody(
-            Stream.fromFuture(
-              held.future.then(
-                (_) => utf8.encode(jsonEncode({'status': status})),
-              ),
-            ),
-            200,
-            headers: {
-              Headers.contentTypeHeader: [Headers.jsonContentType],
-            },
-          );
+          return heldReply(held, {'status': status});
         }
-        return _json({'status': status});
+        return jsonReply({'status': status});
       case 'disconnect':
         connected = false;
-        return _json({'success': true});
+        return jsonReply({'success': true});
     }
-    return _json({'detail': 'Not Found'}, 404);
+    return jsonReply({'detail': 'Not Found'}, 404);
   }
 }
 
