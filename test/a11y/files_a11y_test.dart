@@ -319,6 +319,72 @@ void main() {
     shows: byLogId('file_actions.tags'),
   );
 
+  // --- A version group (#3628), the demo's 'Cable clip' ---
+
+  Future<void> openVersions(WidgetTester tester) =>
+      a11yTap(tester, byLogId('files.version_group_toggle'));
+  // The one kept in a folder, so its line also says where.
+  final elsewhere = find.text('Cable clip – P1S');
+  final here = find.text('Cable clip – X1C');
+
+  a11ySurface(
+    'library, version group opened',
+    home: () => const FileManagerScreen(),
+    arrange: openVersions,
+    shows: find.text(pl.fmVersionsInFolder('Household')),
+  );
+
+  a11ySurface(
+    'library, version group ticked',
+    home: () => const FileManagerScreen(),
+    arrange: (tester) async {
+      await openVersions(tester);
+      await a11yLongPress(tester, find.text('Cable clip'));
+    },
+    shows: find.text(pl.fmSelectedCount(1)),
+  );
+
+  a11ySurface(
+    'library, version group sheet',
+    home: () => const FileManagerScreen(),
+    arrange: (tester) => a11yTap(tester, find.text('Cable clip')),
+    shows: byLogId('group_actions.delete'),
+  );
+
+  a11ySurface(
+    'library, version sheet',
+    home: () => const FileManagerScreen(),
+    arrange: (tester) async {
+      await openVersions(tester);
+      await a11yTap(tester, here);
+    },
+    shows: byLogId('file_actions.remove_version'),
+  );
+
+  a11ySurface(
+    'library, delete all versions question',
+    home: () => const FileManagerScreen(),
+    arrange: (tester) async {
+      await a11yTap(tester, find.text('Cable clip'));
+      await a11yTap(tester, byLogId('group_actions.delete'));
+    },
+    shows: find.text(pl.fmVersionsDeleteAll),
+  );
+
+  // Search lists both versions as the folder's own, so one alone is a part.
+  a11ySurface(
+    'library, partial versions question',
+    home: () => const FileManagerScreen(),
+    arrange: (tester) async {
+      await tester.enterText(find.byType(TextField), 'Cable');
+      await a11ySettle(tester, const Duration(seconds: 1));
+      await openVersions(tester);
+      await a11yLongPress(tester, elsewhere);
+      await a11yTap(tester, byLogId('files.add_to_queue'));
+    },
+    shows: byLogId('files.partial_one_job'),
+  );
+
   // --- The hand-built listing ---
 
   a11ySurface(

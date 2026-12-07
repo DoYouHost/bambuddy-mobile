@@ -2183,8 +2183,10 @@ void main() {
     test('files, folders, stats, trash', () async {
       final repo = LibraryRepository(dio);
       final rootFiles = await repo.listFiles();
-      // The four un-sliced sources; every sliced output sits in a folder.
-      expect(rootFiles, hasLength(4));
+      // The four un-sliced sources, the one sliced file at the root, and its
+      // version listed from a folder.
+      expect(rootFiles, hasLength(6));
+      expect(rootFiles.where((f) => !f.variantElsewhere), hasLength(5));
       final all = await repo.listAllFiles();
       expect(all.length, greaterThanOrEqualTo(6));
       final folderFiles = await repo.listFiles(folderId: 1);
@@ -2853,6 +2855,19 @@ void main() {
       );
       expect(ungrouped.variantGroupId, isNull);
       expect(await library.variantGroupForFile(p1s.id), isNull);
+    });
+
+    test('the seeded group folds, with a version from a folder', () async {
+      final root = await library.listFiles();
+      final versions = root.where((f) => f.variantGroupId == 1).toList();
+
+      expect(versions.map((f) => f.variantElsewhere), [false, true]);
+      expect(versions.map((f) => f.variantPosition), [0, 1]);
+      expect(versions.last.folderName, 'Household');
+
+      await library.removeVariantGroupMember(1, versions.last.id);
+      // One version is no choice, so the group goes with it.
+      expect(await library.variantGroupForFile(versions.first.id), isNull);
     });
 
     test('two files sliced for the same printer are refused', () async {

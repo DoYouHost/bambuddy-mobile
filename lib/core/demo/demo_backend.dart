@@ -8560,7 +8560,7 @@ class DemoBackend {
       'id': 2,
       'name': 'Household',
       'parent_id': null,
-      'file_count': 2,
+      'file_count': 3,
       'children': <Object>[],
     },
   ];
@@ -8668,6 +8668,23 @@ class DemoBackend {
       fileType: 'step',
       model: null,
     ),
+    // One job sliced for two printers, grouped, with the second kept in a
+    // folder: what the file manager folds into a card (#3628).
+    for (final (id, folder, model, timeSec) in [
+      (10, null, 'X1C', 1500),
+      (11, 2, 'P1S', 1860),
+    ])
+      _libFile(
+          id,
+          'Cable clip – $model.gcode.3mf',
+          folder,
+          412500,
+          timeSec: timeSec,
+          grams: 14,
+          model: model,
+        )
+        ..['variant_group_id'] = 1
+        ..['variant_count'] = 2,
   ];
 
   final List<Map<String, dynamic>> _libraryTrash = [];
@@ -8728,8 +8745,80 @@ class DemoBackend {
   /// is already grouped, a file that is not sliced output, and two members
   /// sliced for the same printer — the last one being the whole point, since a
   /// group of two X1C files expresses no choice for the scheduler.
-  final List<Map<String, dynamic>> _variantGroups = [];
-  int _nextVariantGroupId = 1;
+  late final List<Map<String, dynamic>> _variantGroups = [
+    {
+      'id': 1,
+      'name': 'Cable clip',
+      'members': [
+        for (final (position, id, model) in [(0, 10, 'X1C'), (1, 11, 'P1S')])
+          {
+            'library_file_id': id,
+            'filename': 'Cable clip – $model.gcode.3mf',
+            'target_model': model,
+            'position': position,
+            'clears_plate': false,
+          },
+      ],
+    },
+  ];
+  int _nextVariantGroupId = 2;
+
+  /// What `with_variant_members` adds to a listing (#3628): the group's name,
+  /// each version's place, and the versions kept elsewhere.
+  List<Map<String, dynamic>> _withVariantMembers(
+    List<Map<String, dynamic>> shown,
+  ) {
+    final ids = {for (final f in shown) f['id']};
+    final groups = {for (final f in shown) ?f['variant_group_id']};
+    final rows = [
+      ...shown,
+      for (final f in _libraryFiles)
+        if (groups.contains(f['variant_group_id']) && !ids.contains(f['id']))
+          {
+            ...f,
+            'variant_elsewhere': true,
+            'folder_name': rowById(_libraryFolders, f['folder_id'])?['name'],
+          },
+    ];
+    return [
+      for (final f in rows)
+        if (rowById(_variantGroups, f['variant_group_id']) case final group?)
+          {
+            ...f,
+            'variant_group_name': group['name'],
+            'variant_position': (group['members'] as List).indexWhere(
+              (m) => (m as Map)['library_file_id'] == f['id'],
+            ),
+            'variant_group_editable': true,
+          }
+        else
+          f,
+    ];
+  }
+
+  /// Takes deleted or removed files out of their groups; a group left with one
+  /// version is dissolved, as on the server.
+  void _leaveVariantGroups(Iterable<Object?> fileIds) {
+    final gone = fileIds.toSet();
+    for (final group in [..._variantGroups]) {
+      final members = group['members'] as List;
+      final kept = [
+        for (final m in members)
+          if (!gone.contains((m as Map)['library_file_id'])) m,
+      ];
+      if (kept.length == members.length) continue;
+      final left = kept.length < 2
+          ? <Object?>{}
+          : {for (final m in kept) m['library_file_id']};
+      for (final f in _libraryFiles) {
+        if (f['variant_group_id'] != group['id']) continue;
+        if (!left.contains(f['id'])) f['variant_group_id'] = null;
+        f['variant_count'] = left.contains(f['id']) ? left.length : 0;
+      }
+      group['members'] = kept;
+      if (kept.length < 2) _variantGroups.remove(group);
+    }
+  }
 
   DemoResult _variantGroupRoute(
     String m,
@@ -8820,6 +8909,10 @@ class DemoBackend {
     final groupId = int.tryParse(s.length > 2 ? s[2] : '');
     final group = rowById(_variantGroups, groupId);
     if (group == null) return demoNotFound();
+    if (s.length == 5 && s[3] == 'members' && m == 'DELETE') {
+      _leaveVariantGroups([int.tryParse(s[4])]);
+      return demoOk(const {'ok': true});
+    }
     if (s.length == 3 && m == 'GET') return demoOk(group);
     if (s.length == 3 && m == 'DELETE') {
       _variantGroups.remove(group);
@@ -8847,16 +8940,14 @@ class DemoBackend {
             return demoOk(_projectFiles(int.tryParse(pid)));
           }
           final folderId = int.tryParse(q['folder_id'] ?? '');
-          if (folderId != null) {
-            return demoOk(
-              _libraryFiles.where((f) => f['folder_id'] == folderId).toList(),
-            );
-          }
           // include_root=false → whole library; otherwise root level only.
+          final shown = folderId == null && q['include_root'] == 'false'
+              ? _libraryFiles
+              : _libraryFiles.where((f) => f['folder_id'] == folderId).toList();
           return demoOk(
-            q['include_root'] == 'false'
-                ? _libraryFiles
-                : _libraryFiles.where((f) => f['folder_id'] == null).toList(),
+            q['with_variant_members'] == 'true'
+                ? _withVariantMembers(shown)
+                : shown,
           );
         }
         if (s.length == 2 && m == 'POST') {
@@ -8920,6 +9011,7 @@ class DemoBackend {
             return demoOk(file);
           }
           if (m == 'DELETE') {
+            _leaveVariantGroups([file['id']]);
             _libraryFiles.remove(file);
             _libraryTrash.add({
               'id': file['id'],
@@ -9005,6 +9097,7 @@ class DemoBackend {
 
       case 'bulk-delete':
         final fileIds = (body['file_ids'] as List?) ?? const [];
+        _leaveVariantGroups(fileIds);
         _libraryFiles.removeWhere((f) => fileIds.contains(f['id']));
         return demoOk(const {'ok': true});
 
