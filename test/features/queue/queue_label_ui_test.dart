@@ -48,7 +48,8 @@ void main() {
     final dio = testDio();
     final pending = [
       job(79, 'pending', label: '#7652', served: served),
-      job(80, 'pending', served: served),
+      // A blank label is no label, as the web reads it.
+      job(80, 'pending', label: '', served: served),
       job(81, 'pending', label: '#7652', served: served),
     ];
     final adapter = mockServer(dio)
@@ -124,6 +125,7 @@ void main() {
     ) async {
       await openQueue(tester, scale: scale);
       expect(find.text('#7652'), findsNWidgets(2));
+      expect(find.byIcon(Icons.sell_outlined), findsNWidgets(2));
       expect(find.text('job 80'), findsOneWidget);
 
       await filter(tester, '7652');
@@ -327,6 +329,17 @@ void main() {
 
       expect(capturedBody!['label'], '#7700');
       expectSentAsRecorded('queue_label_edit', writes());
+    });
+
+    testWidgets('an edit that leaves the label alone does not send it', (
+      tester,
+    ) async {
+      await open(tester, stored('#7652'), edit: true);
+
+      await save(tester);
+
+      // Sent, it would undo a label changed elsewhere since the form opened.
+      expect(capturedBody, isNot(contains('label')));
     });
 
     testWidgets('an emptied field takes the label off', (tester) async {

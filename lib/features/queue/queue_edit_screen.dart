@@ -1871,16 +1871,20 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     preheatChamberTargetOverride: _chamberTargetValue,
     nozzleRackChoice: _rackChoiceUpdate,
     costCenterId: _costCenterPayload,
-    // A blank field takes the label off.
-    label: ref.read(queueLabelProvider).orFalse
-        ? _typedLabel
-        : kQueueUpdateUnset,
+    label: _labelUpdate,
   );
 
   String? get _typedLabel {
     final text = _label.text.trim();
     return text.isEmpty ? null : text;
   }
+
+  /// Only a change is sent, so saving another setting cannot undo a label set
+  /// elsewhere meanwhile. A blank field takes the label off.
+  Object? get _labelUpdate =>
+      ref.read(queueLabelProvider).orFalse && _typedLabel != widget.item.label
+      ? _typedLabel
+      : kQueueUpdateUnset;
 
   /// The rack pick for a PATCH: the chosen positions, `null` to clear one the
   /// item still carries, and [kQueueUpdateUnset] when there is nothing to say —

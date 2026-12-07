@@ -37,12 +37,12 @@ Future<bool> openQueueBulkEdit(BuildContext context, List<int> itemIds) async {
 
 /// What the printer select can hold: leave the printer, take the items off
 /// theirs (`id` null), or put them on one.
-/// What the bulk edit does with the picked jobs' labels (#3847).
-enum _LabelChange { keep, set, remove }
-
 typedef _PrinterPick = ({bool set, int? id});
 const _keepPrinter = (set: false, id: null);
 const _noPrinter = (set: true, id: null);
+
+/// What the bulk edit does with the picked jobs' labels (#3847).
+enum _LabelChange { keep, set, remove }
 
 /// The web's "Edit N items" modal (`QueuePage.tsx::BulkEditModal`): the same
 /// fifteen settings, each left alone until the user picks a value for it. A

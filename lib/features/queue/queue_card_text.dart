@@ -73,7 +73,7 @@ class QueueCardText extends ConsumerWidget {
           // Left out when there is nothing to show: a zero-size child that
           // lands on a new run still costs a `runSpacing`.
           leading: [
-            if (item.label case final label?)
+            if (item.label case final label? when label.isNotEmpty)
               // The user's own, such as an order number (#3847).
               Semantics(
                 label: l10n.queueLabelSemantic(label),
