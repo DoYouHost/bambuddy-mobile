@@ -60,8 +60,9 @@ class _ThreeDfpRow extends ConsumerWidget {
         placeholder: l10n.retry,
         helperText: l10n.threedfpLinkReadFailed,
         prefixIcon: Icons.link_off,
-        trailingIcon: Icons.refresh,
-        onTap: onRetry,
+        // A retry keeps the old error until it answers.
+        trailingIcon: link.isLoading ? Icons.hourglass_empty : Icons.refresh,
+        onTap: link.isLoading ? () {} : onRetry,
       );
     }
     if (link?.isLoading ?? false) return const SizedBox.shrink();
