@@ -1,0 +1,34 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/archives/5/slice",
+    "body": {
+      "printer_preset": {
+        "source": "standard",
+        "id": "Bambu Lab H2D 0.4 nozzle"
+      },
+      "process_preset": {
+        "source": "standard",
+        "id": "std"
+      },
+      "filament_presets": [
+        {
+          "source": "standard",
+          "id": "pla"
+        },
+        {
+          "source": "standard",
+          "id": "pla"
+        }
+      ],
+      "nozzle_volume_type": [
+        "High Flow",
+        "High Flow"
+      ],
+      "filament_map": [
+        0,
+        2
+      ]
+    }
+  }
+]

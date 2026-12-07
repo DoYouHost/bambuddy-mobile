@@ -8473,5 +8473,88 @@
   "inventoryNozzleInvalid": "Whole degrees 1–500, min. not above max.",
   "@inventoryNozzleInvalid": {
     "description": "Error: the nozzle temperature range is not whole degrees from 1 to 500 in ascending order"
+  },
+  "sliceNozzle": "Nozzle",
+  "@sliceNozzle": {
+    "description": "Slice form card: the nozzle choice of a single-nozzle printer"
+  },
+  "sliceNozzles": "Nozzles",
+  "@sliceNozzles": {
+    "description": "Slice form card and sheet: the nozzle choices of a dual-nozzle printer"
+  },
+  "sliceNozzleAsFitted": "As fitted on {name}",
+  "@sliceNozzleAsFitted": {
+    "description": "Nozzle card: the flow was read off this printer",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceNozzleFlowUnknown": "No printer reports its flow",
+  "@sliceNozzleFlowUnknown": {
+    "description": "Nozzle card: no online printer says which flow its nozzle is"
+  },
+  "sliceNozzleFlowSection": "Flow",
+  "@sliceNozzleFlowSection": {
+    "description": "Heading of the flow choice in the nozzle sheet"
+  },
+  "sliceNozzleSideSection": "Side per filament",
+  "@sliceNozzleSideSection": {
+    "description": "Heading of the per-filament nozzle side in the nozzle sheet"
+  },
+  "sliceSideLeft": "Left",
+  "@sliceSideLeft": {
+    "description": "Left nozzle"
+  },
+  "sliceSideRight": "Right",
+  "@sliceSideRight": {
+    "description": "Right nozzle"
+  },
+  "sliceSideAuto": "Auto",
+  "@sliceSideAuto": {
+    "description": "The server picks the nozzle side"
+  },
+  "sliceSideAutoTo": "Auto: {side}",
+  "@sliceSideAutoTo": {
+    "description": "Auto, naming the side the nozzle sizes decide",
+    "placeholders": {
+      "side": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceNozzleMisfit": "{printer} has a {size} mm nozzle there, the profile is for {profile} mm",
+  "@sliceNozzleMisfit": {
+    "description": "Warning under a filament's side: the nozzle there is another size",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceNozzleMisfitRow": "Filament {n}, {side}: {size} mm nozzle, profile {profile} mm",
+  "@sliceNozzleMisfitRow": {
+    "description": "The same warning on the closed nozzle card",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "side": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "profile": {
+        "type": "String"
+      }
+    }
   }
 }

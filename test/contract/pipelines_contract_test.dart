@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 void main() {
   group('pipelines contract', skip: contractSkipReason, () {
@@ -73,6 +74,54 @@ void main() {
         (p) => p.id == made.id,
       );
       expect(stored.filamentMap, served ? [0, 1, 2] : isNull);
+    });
+
+    // Recorded by `slice_nozzles_form_test.dart`: "Save as pipeline" with a
+    // side picked.
+    test(
+      'the pipeline the slice form saves is stored with its sides',
+      () async {
+        if (!await pipelinesAvailable()) return;
+        final served = (await contractServerVersion()).supports(
+          ServerFeature.sliceNozzles,
+        );
+        final made = (await replayWrites(
+          dio,
+          recordedWrites('pipeline_nozzle_sides'),
+        )).single;
+        expect(made.statusCode, 201, reason: '${made.data}');
+        final id = (made.data as Map<String, dynamic>)['id'] as int;
+        addTearDown(() => pipelinesRepo.delete(id));
+
+        final stored = (await pipelinesRepo.list()).firstWhere(
+          (p) => p.id == id,
+        );
+        expect(stored.filamentMap, served ? [0, 2] : isNull);
+      },
+    );
+
+    // The stack has no slicer, so the slice itself cannot run: what is held to
+    // the server is that it takes the body, which it validates first.
+    test('the slice request the form sends passes validation', () async {
+      final served = (await contractServerVersion()).supports(
+        ServerFeature.sliceNozzles,
+      );
+      final write = recordedWrites('slice_nozzles').single;
+      Future<int?> status(Map<String, dynamic> body) async =>
+          (await replayWrites(dio, [
+            (method: write.method, path: write.path, body: body, query: null),
+          ], item: 999999)).single.statusCode;
+
+      final sent = write.body! as Map<String, dynamic>;
+      expect(await status(sent), isNot(422));
+      // A map of another length is refused where the field is known.
+      expect(
+        await status({
+          ...sent,
+          'filament_map': [1],
+        }),
+        served ? 422 : isNot(422),
+      );
     });
 
     test(

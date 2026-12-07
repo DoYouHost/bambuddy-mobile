@@ -383,7 +383,11 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     Navigator.pop(context);
     await showSliceScreen(
       context,
-      SliceTarget.archive(archive.id, archive.displayName),
+      SliceTarget.archive(
+        archive.id,
+        archive.displayName,
+        printerId: archive.printerId,
+      ),
     );
   }
 

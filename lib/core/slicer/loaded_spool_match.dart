@@ -39,6 +39,11 @@ String? printerPresetModel(String? name, Map<String, String> registry) {
   return fragment;
 }
 
+/// The name that says a printer preset's model and nozzle: the preset it was
+/// saved from where it has one, as the web's `printerProfileModel` (#3250).
+String? printerProfileName(SlicerPreset? preset) =>
+    (preset?.inherits ?? '').isNotEmpty ? preset!.inherits : preset?.name;
+
 bool sameModel(String? a, String? b) {
   if (a == null || b == null || a.trim().isEmpty || b.trim().isEmpty) {
     return false;
@@ -63,7 +68,7 @@ bool isConnectedModelPreset(
   List<String?> connectedModels,
   Map<String, String> registry,
 ) {
-  final model = printerPresetModel(preset.name, registry);
+  final model = printerPresetModel(printerProfileName(preset), registry);
   if (model == null) return true;
   return connectedModels.any((c) => sameModel(c, model));
 }
@@ -78,14 +83,12 @@ SlicerPreset? pickConnectedPrinterPreset(
 ) {
   SlicerPreset? fallback;
   for (final preset in printers) {
-    final model = printerPresetModel(preset.name, registry);
+    final name = printerProfileName(preset)!;
+    final model = printerPresetModel(name, registry);
     if (model == null || !connectedModels.any((c) => sameModel(c, model))) {
       continue;
     }
-    if (RegExp(
-      r'\b0\.4\s*nozzle\b',
-      caseSensitive: false,
-    ).hasMatch(preset.name)) {
+    if (RegExp(r'\b0\.4\s*nozzle\b', caseSensitive: false).hasMatch(name)) {
       return preset;
     }
     fallback ??= preset;

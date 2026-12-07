@@ -4476,5 +4476,17 @@
   "inventoryFieldNozzleMax": "Maks.",
   "inventoryNozzleFromPreset": "Z profilu",
   "inventoryNozzleIncomplete": "Podaj obie temperatury albo żadnej",
-  "inventoryNozzleInvalid": "Pełne stopnie 1–500, minimum nie wyższe niż maksimum"
+  "inventoryNozzleInvalid": "Pełne stopnie 1–500, minimum nie wyższe niż maksimum",
+  "sliceNozzle": "Dysza",
+  "sliceNozzles": "Dysze",
+  "sliceNozzleAsFitted": "Jak w {name}",
+  "sliceNozzleFlowUnknown": "Żadna drukarka nie podaje przepływu",
+  "sliceNozzleFlowSection": "Przepływ",
+  "sliceNozzleSideSection": "Strona dla filamentu",
+  "sliceSideLeft": "Lewa",
+  "sliceSideRight": "Prawa",
+  "sliceSideAuto": "Auto",
+  "sliceSideAutoTo": "Auto: {side}",
+  "sliceNozzleMisfit": "{printer} ma tam dyszę {size} mm, a profil jest dla {profile} mm",
+  "sliceNozzleMisfitRow": "Filament {n}, {side}: dysza {size} mm, profil {profile} mm"
 }

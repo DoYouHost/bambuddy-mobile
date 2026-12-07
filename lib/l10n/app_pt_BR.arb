@@ -3098,5 +3098,17 @@
   "inventoryFieldNozzleMax": "Máx.",
   "inventoryNozzleFromPreset": "Do preset",
   "inventoryNozzleIncomplete": "Informe ambas as temperaturas ou nenhuma",
-  "inventoryNozzleInvalid": "Graus inteiros 1–500, mín. não acima do máx."
+  "inventoryNozzleInvalid": "Graus inteiros 1–500, mín. não acima do máx.",
+  "sliceNozzle": "Bico",
+  "sliceNozzles": "Bicos",
+  "sliceNozzleAsFitted": "Como em {name}",
+  "sliceNozzleFlowUnknown": "Nenhuma impressora informa o fluxo",
+  "sliceNozzleFlowSection": "Fluxo",
+  "sliceNozzleSideSection": "Lado por filamento",
+  "sliceSideLeft": "Esquerdo",
+  "sliceSideRight": "Direito",
+  "sliceSideAuto": "Auto",
+  "sliceSideAutoTo": "Auto: {side}",
+  "sliceNozzleMisfit": "{printer} tem ali um bico de {size} mm e o perfil é para {profile} mm",
+  "sliceNozzleMisfitRow": "Filamento {n}, {side}: bico {size} mm, perfil {profile} mm"
 }

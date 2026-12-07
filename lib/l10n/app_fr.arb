@@ -5165,5 +5165,17 @@
   "inventoryFieldNozzleMax": "Max.",
   "inventoryNozzleFromPreset": "Du préréglage",
   "inventoryNozzleIncomplete": "Saisissez les deux températures ou aucune",
-  "inventoryNozzleInvalid": "Degrés entiers 1–500, min. pas au-dessus du max."
+  "inventoryNozzleInvalid": "Degrés entiers 1–500, min. pas au-dessus du max.",
+  "sliceNozzle": "Buse",
+  "sliceNozzles": "Buses",
+  "sliceNozzleAsFitted": "Comme sur {name}",
+  "sliceNozzleFlowUnknown": "Aucune imprimante n’indique le débit",
+  "sliceNozzleFlowSection": "Débit",
+  "sliceNozzleSideSection": "Côté par filament",
+  "sliceSideLeft": "Gauche",
+  "sliceSideRight": "Droite",
+  "sliceSideAuto": "Auto",
+  "sliceSideAutoTo": "Auto : {side}",
+  "sliceNozzleMisfit": "La buse de {printer} fait {size} mm de ce côté, le profil est prévu pour {profile} mm",
+  "sliceNozzleMisfitRow": "Filament {n}, {side} : buse {size} mm, profil {profile} mm"
 }

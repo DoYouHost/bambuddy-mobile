@@ -11551,4 +11551,53 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get inventoryNozzleInvalid =>
       'Pełne stopnie 1–500, minimum nie wyższe niż maksimum';
+
+  @override
+  String get sliceNozzle => 'Dysza';
+
+  @override
+  String get sliceNozzles => 'Dysze';
+
+  @override
+  String sliceNozzleAsFitted(String name) {
+    return 'Jak w $name';
+  }
+
+  @override
+  String get sliceNozzleFlowUnknown => 'Żadna drukarka nie podaje przepływu';
+
+  @override
+  String get sliceNozzleFlowSection => 'Przepływ';
+
+  @override
+  String get sliceNozzleSideSection => 'Strona dla filamentu';
+
+  @override
+  String get sliceSideLeft => 'Lewa';
+
+  @override
+  String get sliceSideRight => 'Prawa';
+
+  @override
+  String get sliceSideAuto => 'Auto';
+
+  @override
+  String sliceSideAutoTo(String side) {
+    return 'Auto: $side';
+  }
+
+  @override
+  String sliceNozzleMisfit(String printer, String size, String profile) {
+    return '$printer ma tam dyszę $size mm, a profil jest dla $profile mm';
+  }
+
+  @override
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  ) {
+    return 'Filament $n, $side: dysza $size mm, profil $profile mm';
+  }
 }

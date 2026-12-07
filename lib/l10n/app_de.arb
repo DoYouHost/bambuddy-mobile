@@ -5165,5 +5165,17 @@
   "inventoryFieldNozzleMax": "Max.",
   "inventoryNozzleFromPreset": "Aus dem Profil",
   "inventoryNozzleIncomplete": "Beide Temperaturen angeben oder keine",
-  "inventoryNozzleInvalid": "1–500 in ganzen Grad, Min. nicht über Max."
+  "inventoryNozzleInvalid": "1–500 in ganzen Grad, Min. nicht über Max.",
+  "sliceNozzle": "Düse",
+  "sliceNozzles": "Düsen",
+  "sliceNozzleAsFitted": "Wie in {name} eingebaut",
+  "sliceNozzleFlowUnknown": "Kein Drucker meldet den Durchfluss",
+  "sliceNozzleFlowSection": "Durchfluss",
+  "sliceNozzleSideSection": "Seite je Filament",
+  "sliceSideLeft": "Links",
+  "sliceSideRight": "Rechts",
+  "sliceSideAuto": "Auto",
+  "sliceSideAutoTo": "Auto: {side}",
+  "sliceNozzleMisfit": "{printer} hat dort eine {size}-mm-Düse, das Profil gilt für {profile} mm",
+  "sliceNozzleMisfitRow": "Filament {n}, {side}: {size}-mm-Düse, Profil {profile} mm"
 }

@@ -27,6 +27,7 @@ class PipelineSliceBar extends ConsumerStatefulWidget {
     required this.process,
     required this.filaments,
     required this.bedType,
+    required this.filamentMap,
     required this.onApply,
     required this.busy,
   });
@@ -35,6 +36,9 @@ class PipelineSliceBar extends ConsumerStatefulWidget {
   final SlicerPreset? process;
   final List<SlicerPreset?> filaments;
   final String? bedType;
+
+  /// The nozzle sides picked on the form, null while all are Auto.
+  final List<int>? filamentMap;
 
   /// Handed the picked pipeline; the form decides how to fold it into its slots.
   final void Function(SlicerPipeline) onApply;
@@ -153,6 +157,7 @@ class _PipelineSliceBarState extends ConsumerState<PipelineSliceBar> {
               processPreset: refOf(widget.process!),
               filamentPresets: [for (final f in widget.filaments) refOf(f!)],
               bedType: widget.bedType,
+              filamentMap: widget.filamentMap,
             ),
           );
       ref.invalidate(pipelinesProvider);

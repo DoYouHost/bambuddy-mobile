@@ -11435,6 +11435,55 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get inventoryNozzleInvalid =>
       'Graus inteiros 1–500, mín. não acima do máx.';
+
+  @override
+  String get sliceNozzle => 'Bico';
+
+  @override
+  String get sliceNozzles => 'Bicos';
+
+  @override
+  String sliceNozzleAsFitted(String name) {
+    return 'Como em $name';
+  }
+
+  @override
+  String get sliceNozzleFlowUnknown => 'Nenhuma impressora indica o fluxo';
+
+  @override
+  String get sliceNozzleFlowSection => 'Fluxo';
+
+  @override
+  String get sliceNozzleSideSection => 'Lado por filamento';
+
+  @override
+  String get sliceSideLeft => 'Esquerdo';
+
+  @override
+  String get sliceSideRight => 'Direito';
+
+  @override
+  String get sliceSideAuto => 'Auto';
+
+  @override
+  String sliceSideAutoTo(String side) {
+    return 'Auto: $side';
+  }
+
+  @override
+  String sliceNozzleMisfit(String printer, String size, String profile) {
+    return '$printer tem aí um bico de $size mm e o perfil é para $profile mm';
+  }
+
+  @override
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  ) {
+    return 'Filamento $n, $side: bico $size mm, perfil $profile mm';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22879,4 +22928,53 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get inventoryNozzleInvalid =>
       'Graus inteiros 1–500, mín. não acima do máx.';
+
+  @override
+  String get sliceNozzle => 'Bico';
+
+  @override
+  String get sliceNozzles => 'Bicos';
+
+  @override
+  String sliceNozzleAsFitted(String name) {
+    return 'Como em $name';
+  }
+
+  @override
+  String get sliceNozzleFlowUnknown => 'Nenhuma impressora informa o fluxo';
+
+  @override
+  String get sliceNozzleFlowSection => 'Fluxo';
+
+  @override
+  String get sliceNozzleSideSection => 'Lado por filamento';
+
+  @override
+  String get sliceSideLeft => 'Esquerdo';
+
+  @override
+  String get sliceSideRight => 'Direito';
+
+  @override
+  String get sliceSideAuto => 'Auto';
+
+  @override
+  String sliceSideAutoTo(String side) {
+    return 'Auto: $side';
+  }
+
+  @override
+  String sliceNozzleMisfit(String printer, String size, String profile) {
+    return '$printer tem ali um bico de $size mm e o perfil é para $profile mm';
+  }
+
+  @override
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  ) {
+    return 'Filamento $n, $side: bico $size mm, perfil $profile mm';
+  }
 }

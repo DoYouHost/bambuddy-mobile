@@ -10839,4 +10839,53 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inventoryNozzleInvalid => '请输入 1–500 的整数，最低不得高于最高';
+
+  @override
+  String get sliceNozzle => '喷嘴';
+
+  @override
+  String get sliceNozzles => '喷嘴';
+
+  @override
+  String sliceNozzleAsFitted(String name) {
+    return '与 $name 一致';
+  }
+
+  @override
+  String get sliceNozzleFlowUnknown => '没有打印机报告流量';
+
+  @override
+  String get sliceNozzleFlowSection => '流量';
+
+  @override
+  String get sliceNozzleSideSection => '每种耗材的喷嘴侧';
+
+  @override
+  String get sliceSideLeft => '左';
+
+  @override
+  String get sliceSideRight => '右';
+
+  @override
+  String get sliceSideAuto => '自动';
+
+  @override
+  String sliceSideAutoTo(String side) {
+    return '自动：$side';
+  }
+
+  @override
+  String sliceNozzleMisfit(String printer, String size, String profile) {
+    return '$printer 该侧为 $size mm 喷嘴，而配置适用于 $profile mm';
+  }
+
+  @override
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  ) {
+    return '耗材 $n，$side：喷嘴 $size mm，配置 $profile mm';
+  }
 }

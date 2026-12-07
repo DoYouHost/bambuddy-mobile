@@ -3147,5 +3147,17 @@
   "inventoryFieldNozzleMax": "最高",
   "inventoryNozzleFromPreset": "来自预设",
   "inventoryNozzleIncomplete": "请同时填写两个温度，或都留空",
-  "inventoryNozzleInvalid": "请输入 1–500 的整数，最低不得高于最高"
+  "inventoryNozzleInvalid": "请输入 1–500 的整数，最低不得高于最高",
+  "sliceNozzle": "喷嘴",
+  "sliceNozzles": "喷嘴",
+  "sliceNozzleAsFitted": "与 {name} 一致",
+  "sliceNozzleFlowUnknown": "没有打印机报告流量",
+  "sliceNozzleFlowSection": "流量",
+  "sliceNozzleSideSection": "每种耗材的喷嘴侧",
+  "sliceSideLeft": "左",
+  "sliceSideRight": "右",
+  "sliceSideAuto": "自动",
+  "sliceSideAutoTo": "自动：{side}",
+  "sliceNozzleMisfit": "{printer} 该侧为 {size} mm 喷嘴，而配置适用于 {profile} mm",
+  "sliceNozzleMisfitRow": "耗材 {n}，{side}：喷嘴 {size} mm，配置 {profile} mm"
 }

@@ -18714,6 +18714,83 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Whole degrees 1–500, min. not above max.'**
   String get inventoryNozzleInvalid;
+
+  /// Slice form card: the nozzle choice of a single-nozzle printer
+  ///
+  /// In en, this message translates to:
+  /// **'Nozzle'**
+  String get sliceNozzle;
+
+  /// Slice form card and sheet: the nozzle choices of a dual-nozzle printer
+  ///
+  /// In en, this message translates to:
+  /// **'Nozzles'**
+  String get sliceNozzles;
+
+  /// Nozzle card: the flow was read off this printer
+  ///
+  /// In en, this message translates to:
+  /// **'As fitted on {name}'**
+  String sliceNozzleAsFitted(String name);
+
+  /// Nozzle card: no online printer says which flow its nozzle is
+  ///
+  /// In en, this message translates to:
+  /// **'No printer reports its flow'**
+  String get sliceNozzleFlowUnknown;
+
+  /// Heading of the flow choice in the nozzle sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get sliceNozzleFlowSection;
+
+  /// Heading of the per-filament nozzle side in the nozzle sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Side per filament'**
+  String get sliceNozzleSideSection;
+
+  /// Left nozzle
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get sliceSideLeft;
+
+  /// Right nozzle
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get sliceSideRight;
+
+  /// The server picks the nozzle side
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get sliceSideAuto;
+
+  /// Auto, naming the side the nozzle sizes decide
+  ///
+  /// In en, this message translates to:
+  /// **'Auto: {side}'**
+  String sliceSideAutoTo(String side);
+
+  /// Warning under a filament's side: the nozzle there is another size
+  ///
+  /// In en, this message translates to:
+  /// **'{printer} has a {size} mm nozzle there, the profile is for {profile} mm'**
+  String sliceNozzleMisfit(String printer, String size, String profile);
+
+  /// The same warning on the closed nozzle card
+  ///
+  /// In en, this message translates to:
+  /// **'Filament {n}, {side}: {size} mm nozzle, profile {profile} mm'**
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  );
 }
 
 class _AppLocalizationsDelegate

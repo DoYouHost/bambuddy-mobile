@@ -11561,4 +11561,53 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get inventoryNozzleInvalid =>
       'Degrés entiers 1–500, min. pas au-dessus du max.';
+
+  @override
+  String get sliceNozzle => 'Buse';
+
+  @override
+  String get sliceNozzles => 'Buses';
+
+  @override
+  String sliceNozzleAsFitted(String name) {
+    return 'Comme sur $name';
+  }
+
+  @override
+  String get sliceNozzleFlowUnknown => 'Aucune imprimante n’indique le débit';
+
+  @override
+  String get sliceNozzleFlowSection => 'Débit';
+
+  @override
+  String get sliceNozzleSideSection => 'Côté par filament';
+
+  @override
+  String get sliceSideLeft => 'Gauche';
+
+  @override
+  String get sliceSideRight => 'Droite';
+
+  @override
+  String get sliceSideAuto => 'Auto';
+
+  @override
+  String sliceSideAutoTo(String side) {
+    return 'Auto : $side';
+  }
+
+  @override
+  String sliceNozzleMisfit(String printer, String size, String profile) {
+    return 'La buse de $printer fait $size mm de ce côté, le profil est prévu pour $profile mm';
+  }
+
+  @override
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  ) {
+    return 'Filament $n, $side : buse $size mm, profil $profile mm';
+  }
 }

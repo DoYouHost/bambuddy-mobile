@@ -11474,4 +11474,53 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get inventoryNozzleInvalid =>
       'Grados enteros 1–500, mín. no mayor que máx.';
+
+  @override
+  String get sliceNozzle => 'Boquilla';
+
+  @override
+  String get sliceNozzles => 'Boquillas';
+
+  @override
+  String sliceNozzleAsFitted(String name) {
+    return 'Como en $name';
+  }
+
+  @override
+  String get sliceNozzleFlowUnknown => 'Ninguna impresora indica el flujo';
+
+  @override
+  String get sliceNozzleFlowSection => 'Flujo';
+
+  @override
+  String get sliceNozzleSideSection => 'Lado por filamento';
+
+  @override
+  String get sliceSideLeft => 'Izquierda';
+
+  @override
+  String get sliceSideRight => 'Derecha';
+
+  @override
+  String get sliceSideAuto => 'Auto';
+
+  @override
+  String sliceSideAutoTo(String side) {
+    return 'Auto: $side';
+  }
+
+  @override
+  String sliceNozzleMisfit(String printer, String size, String profile) {
+    return '$printer tiene ahí una boquilla de $size mm y el perfil es para $profile mm';
+  }
+
+  @override
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  ) {
+    return 'Filamento $n, $side: boquilla $size mm, perfil $profile mm';
+  }
 }

@@ -5165,5 +5165,17 @@
   "inventoryFieldNozzleMax": "Máx.",
   "inventoryNozzleFromPreset": "Del preajuste",
   "inventoryNozzleIncomplete": "Indica las dos temperaturas o ninguna",
-  "inventoryNozzleInvalid": "Grados enteros 1–500, mín. no mayor que máx."
+  "inventoryNozzleInvalid": "Grados enteros 1–500, mín. no mayor que máx.",
+  "sliceNozzle": "Boquilla",
+  "sliceNozzles": "Boquillas",
+  "sliceNozzleAsFitted": "Como en {name}",
+  "sliceNozzleFlowUnknown": "Ninguna impresora indica el flujo",
+  "sliceNozzleFlowSection": "Flujo",
+  "sliceNozzleSideSection": "Lado por filamento",
+  "sliceSideLeft": "Izquierda",
+  "sliceSideRight": "Derecha",
+  "sliceSideAuto": "Auto",
+  "sliceSideAutoTo": "Auto: {side}",
+  "sliceNozzleMisfit": "{printer} tiene ahí una boquilla de {size} mm y el perfil es para {profile} mm",
+  "sliceNozzleMisfitRow": "Filamento {n}, {side}: boquilla {size} mm, perfil {profile} mm"
 }
