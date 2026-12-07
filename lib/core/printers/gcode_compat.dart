@@ -1,10 +1,10 @@
 /// Whether a file sliced for one printer model may be printed on another.
 ///
 /// A port of the server's `is_gcode_compatible`
-/// (`backend/app/utils/printer_models.py`). The server enforces it only for jobs
-/// aimed at "any printer of a model" (`print_queue.py`, scheduler); a job for a
-/// named printer is accepted whatever the file was sliced for. The single-printer
-/// controller always names its printer, so the guard has to live here.
+/// (`backend/app/utils/printer_models.py`). Since #3843 the server refuses a
+/// mismatch for a named printer too; older servers refuse it only for "any
+/// printer of a model" and run whatever a named one is sent, so the app guards
+/// its printer pickers on every version.
 library;
 
 import 'model_registry.dart';

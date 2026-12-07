@@ -138,6 +138,21 @@ void main() {
     });
   });
 
+  // `_GCODE_MODEL_ALIASES` (#3843): bare names the maps only know with a brand.
+  group('bare long names', () {
+    test('resolve to their short names', () {
+      expect(isGcodeCompatible('X1 Carbon', 'X1C'), isTrue);
+      expect(isGcodeCompatible('X1C', 'x1-carbon'), isTrue);
+      expect(isGcodeCompatible('A1M', 'A1 Mini'), isTrue);
+      expect(isGcodeCompatible('Bambu Lab A1M', 'N1'), isTrue);
+    });
+
+    test('keep their family', () {
+      expect(isGcodeCompatible('X1 Carbon', 'P1S'), isTrue);
+      expect(isGcodeCompatible('A1M', 'A1'), isFalse);
+    });
+  });
+
   group('nonsense input', () {
     test('does not throw and is not compatible with a real model', () {
       expect(isGcodeCompatible('???', 'X1C'), isFalse);
