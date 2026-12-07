@@ -47,6 +47,43 @@ void main() {
       );
     });
 
+    test('and one with the softer outline, a width or a comment inside', () {
+      expect(
+        _drawnByHand('''
+          BoxDecoration(
+            // 1) the wash
+            boxShadow: [BoxShadow(color: s.withValues(alpha: DashAlpha.faint))],
+            shape: BoxShape.rectangle,
+            color: DashTokens.of(context).accentBlue.withValues(
+              alpha: DashAlpha.faint,
+            ),
+            border: Border.all(
+              width: 1,
+              color: DashTokens.of(context).accentBlue.withValues(
+                alpha: DashAlpha.soft,
+              ),
+            ),
+          )'''),
+        isTrue,
+      );
+    });
+
+    test('but not a circle, or an outline of another colour', () {
+      expect(
+        _drawnByHand('''
+          BoxDecoration(
+            shape: BoxShape.circle,
+            color: a.withValues(alpha: DashAlpha.faint),
+            border: Border.all(color: a.withValues(alpha: DashAlpha.outline)),
+          ),
+          BoxDecoration(
+            color: a.withValues(alpha: DashAlpha.faint),
+            border: Border.all(color: b.withValues(alpha: DashAlpha.outline)),
+          )'''),
+        isFalse,
+      );
+    });
+
     test('and does not join two neighbouring boxes into one', () {
       expect(
         _drawnByHand('''
@@ -63,25 +100,31 @@ void main() {
 /// A `BoxDecoration` filled and outlined with one colour. A selected or active
 /// state is another role (its fill is conditional), and so is a circle.
 bool _drawnByHand(String source) {
-  for (final start in 'BoxDecoration('.allMatches(source)) {
+  // A bracket in a comment would end or extend a box.
+  final code = source.replaceAll(RegExp(r'//[^\n]*'), '');
+  // `a.b`, `Color(0x..)`, `DashTokens.of(context).b`.
+  const colour = r'([\w.!]+(?:\([^()]*\)[\w.!]*)?)';
+  for (final start in 'BoxDecoration('.allMatches(code)) {
     var depth = 1;
     var end = start.end;
-    for (; depth > 0 && end < source.length; end++) {
-      if (source[end] == '(') depth++;
-      if (source[end] == ')') depth--;
+    for (; depth > 0 && end < code.length; end++) {
+      if (code[end] == '(') depth++;
+      if (code[end] == ')') depth--;
     }
-    final box = source.substring(start.end, end);
-    if (box.contains('shape:')) continue;
-    final fill = RegExp(
-      r'color:\s*([\w.]+)\.withValues\(\s*alpha:\s*DashAlpha\.faint\b',
-    ).firstMatch(box);
-    if (fill == null) continue;
-    final outline = RegExp(
-      r'Border\.all\(\s*color:\s*' +
-          RegExp.escape(fill[1]!) +
-          r'\.withValues\(\s*alpha:\s*DashAlpha\.(?:soft|outline)\b',
-    );
-    if (outline.hasMatch(box)) return true;
+    final box = code.substring(start.end, end);
+    final border = box.indexOf('Border.all(');
+    if (border < 0 || box.contains('BoxShape.circle')) continue;
+    final fills = RegExp(
+      r'color:\s*' + colour + r'\.withValues\(\s*alpha:\s*DashAlpha\.faint\b',
+    ).allMatches(box);
+    for (final fill in fills) {
+      final outline = RegExp(
+        r'color:\s*' +
+            RegExp.escape(fill[1]!) +
+            r'\.withValues\(\s*alpha:\s*DashAlpha\.(?:soft|outline)\b',
+      );
+      if (outline.hasMatch(box.substring(border))) return true;
+    }
   }
   return false;
 }

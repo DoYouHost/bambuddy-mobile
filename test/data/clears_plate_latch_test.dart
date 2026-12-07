@@ -82,6 +82,39 @@ void main() {
     expect(c.read(clearsPlateProvider).value, isFalse);
   });
 
+  test('stays shut with neither a row nor a version', () async {
+    final c = _container({files: <Object>[]});
+
+    await c.read(libraryRepositoryProvider).listFiles();
+    await pumpEventQueue();
+
+    expect(c.read(clearsPlateProvider).value, isFalse);
+  });
+
+  test('stays shut on a version from before the feature', () async {
+    final c = _container({
+      version: <String, Object>{'version': '1.3.2'},
+      files: <Object>[],
+    });
+
+    await c.read(libraryRepositoryProvider).listFiles();
+    await pumpEventQueue();
+
+    expect(c.read(clearsPlateProvider).value, isFalse);
+  });
+
+  test('another server starts with nothing heard', () async {
+    final c = _container({files: _rows(carries: true)});
+    await c.read(libraryRepositoryProvider).listFiles();
+    expect(c.read(clearsPlateProvider).value, isTrue);
+
+    // What a changed server profile rebuilds.
+    c.invalidate(serverVersionServiceProvider);
+    await pumpEventQueue();
+
+    expect(c.read(clearsPlateProvider).value, isFalse);
+  });
+
   test('with no row to read, the version decides', () async {
     final c = _container({version: claiming, files: <Object>[]});
 

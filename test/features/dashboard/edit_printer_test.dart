@@ -76,32 +76,6 @@ void main() {
     });
   });
 
-  group('dispatchPriorityIsValid', () {
-    test('a whole number from 0 to the server\'s ceiling, or empty', () {
-      for (final ok in ['', '  ', '0', '7', ' 12 ', '100000']) {
-        expect(dispatchPriorityIsValid(ok), isTrue, reason: '"$ok"');
-      }
-    });
-
-    test('anything else is refused before the server 422s it', () {
-      for (final bad in [
-        '-1',
-        '100001',
-        '1.5',
-        '1,5',
-        'abc',
-        '1e3',
-        '٣',
-        '0x10',
-        '+5',
-        '-0',
-        '1000000',
-      ]) {
-        expect(dispatchPriorityIsValid(bad), isFalse, reason: '"$bad"');
-      }
-    });
-  });
-
   group('Printer.servesWearCost', () {
     test('a null rate still says the server knows the field', () {
       final p = _printer(rate: null);

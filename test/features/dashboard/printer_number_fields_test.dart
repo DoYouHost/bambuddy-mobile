@@ -8,8 +8,32 @@ void main() {
     for (final odd in ['', '  ', '0x10', '+5', '-1', '1e3', '1.5', '1234567']) {
       expect(parseDispatchPriority(odd), isNull, reason: odd);
     }
-    expect(dispatchPriorityIsValid(''), isTrue);
-    expect(dispatchPriorityIsValid('100001'), isFalse);
+  });
+
+  group('dispatchPriorityIsValid', () {
+    test('a whole number from 0 to the server\'s ceiling, or empty', () {
+      for (final ok in ['', '  ', '0', '7', ' 12 ', '100000']) {
+        expect(dispatchPriorityIsValid(ok), isTrue, reason: '"$ok"');
+      }
+    });
+
+    test('anything else is refused before the server 422s it', () {
+      for (final bad in [
+        '-1',
+        '100001',
+        '1.5',
+        '1,5',
+        'abc',
+        '1e3',
+        '٣',
+        '0x10',
+        '+5',
+        '-0',
+        '1000000',
+      ]) {
+        expect(dispatchPriorityIsValid(bad), isFalse, reason: '"$bad"');
+      }
+    });
   });
 
   test('a capacity is up to three ASCII digits, and zero is none', () {
@@ -17,8 +41,9 @@ void main() {
     for (final none in ['', '0', '000', '0x1', '+5', '1e2', '1000']) {
       expect(parsePlateCapacity(none), isNull, reason: none);
     }
-    expect(plateCapacityIsValid(''), isTrue);
-    expect(plateCapacityIsValid('0'), isTrue);
+    for (final ok in ['', '  ', '0', '7', ' 999 ']) {
+      expect(plateCapacityIsValid(ok), isTrue, reason: '"$ok"');
+    }
     expect(plateCapacityIsValid('1000'), isFalse);
     expect(plateCapacityIsValid('0x1'), isFalse);
   });
