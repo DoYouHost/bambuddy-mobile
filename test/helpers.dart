@@ -953,8 +953,9 @@ final inertDashboardPollOverrides = [
   aiDetectionOverride(),
 ];
 
-/// Everything a printer card reads besides its status, kept off the network. A
-/// test that needs one of them real layers its own over this (`layerOverrides`).
+/// The printer card's side reads kept off the network. The server profile, media
+/// auth and inventory backend stay with the caller; a test that needs one of
+/// these real layers its own over this (`layerOverrides`).
 final inertPrinterCardOverrides = <Override>[
   inertFirmwareOverride,
   inertTotalPrintHoursOverride,

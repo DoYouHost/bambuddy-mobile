@@ -70,7 +70,7 @@ is the map and the decisions.
 | `writesOf` / `expectSentAsRecorded` / `replayWrites`: a screen's writes recorded by its widget test and replayed by a contract test, the live id swapped for the first all-digit path segment | [test/contract/sent_writes.dart](../test/contract/sent_writes.dart) |
 | `inertDashboardPollOverrides`: the dashboard's polls silenced, for any test that puts a printing card on screen | [test/helpers.dart](../test/helpers.dart) |
 | `FileCardLead`, `FileCardTitle`, `FileTagRow`, `fileCardColors`: a library card's thumbnail or tick, name over facts, and capped tags, for a file and for a group of versions | [version_group_tile.dart](../lib/features/files/version_group_tile.dart) |
-| `jsonReply`, `heldReply`: a `ScriptedAdapter` step's JSON answer, at once or when the test says; `inertPrinterCardOverrides`: everything a printer card reads besides its status | [test/helpers.dart](../test/helpers.dart) |
+| `jsonReply`, `heldReply`: a `ScriptedAdapter` step's JSON answer, at once or when the test says; `inertPrinterCardOverrides`: the printer card's side reads (not the profile, media auth or inventory backend) | [test/helpers.dart](../test/helpers.dart) |
 | `mockActiveQueue`, `expectPrinterSave`: the queue screen's two opening reads; the edit-printer form's check and save | [queue_fakes.dart](../test/features/queue/queue_fakes.dart), [edit_printer_expect.dart](../test/features/dashboard/edit_printer_expect.dart) |
 | `textScaled(scale)`: the `builder:` for a run at 150 % or 200 % text, for `plApp` and `pumpPhone` | [test/helpers.dart](../test/helpers.dart) |
 | `mintContractApiKey`, `apiKeyClient`, `contractApiKeyDio`: a contract test's API key, waited for until committed and deleted with the test; `firstRequest`: what the server published to the stand-in printer | [test/contract/contract_harness.dart](../test/contract/contract_harness.dart) |
@@ -143,8 +143,8 @@ is the map and the decisions.
 - **A search field that owns its debouncer.** It would save three lines at five
   sites and drop a pending keystroke whenever the field leaves the tree.
 - **The slice screen tests' overrides.** The two lists share their providers and
-  almost none of their values, and a provider cannot be overridden twice, so a
-  helper would take a parameter per line.
+  almost none of their values: the screen test passes its own for nearly every one,
+  so a shared base would be replaced entry by entry.
 
 Each of these was measured; the merge either changes pixels or behaviour, or costs
 more than the lines it saves.

@@ -7,7 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 
-/// The version is never answered here, so only a payload can open the gate.
+/// An unanswered path gets `{}`, so without a version only a payload can open
+/// the gate.
 ProviderContainer _container(Map<String, Object> answers) {
   final dio = Dio(BaseOptions(baseUrl: fakeServerBaseUrl))
     ..interceptors.add(
@@ -68,11 +69,25 @@ void main() {
     expect(c.read(clearsPlateProvider).value ?? false, isTrue);
   });
 
-  test('a row without the key keeps it shut', () async {
-    final c = _container({files: _rows(carries: false)});
+  // A version that has the feature, so only what the rows say can shut it.
+  const version = '/api/v1/updates/version';
+  const claiming = <String, Object>{'version': '1.3.3'};
+
+  test('a row without the key shuts it, whatever the version says', () async {
+    final c = _container({version: claiming, files: _rows(carries: false)});
 
     await c.read(libraryRepositoryProvider).listFiles();
+    await pumpEventQueue();
 
-    expect(c.read(clearsPlateProvider).value ?? false, isFalse);
+    expect(c.read(clearsPlateProvider).value, isFalse);
+  });
+
+  test('with no row to read, the version decides', () async {
+    final c = _container({version: claiming, files: <Object>[]});
+
+    await c.read(libraryRepositoryProvider).listFiles();
+    await pumpEventQueue();
+
+    expect(c.read(clearsPlateProvider).value, isTrue);
   });
 }

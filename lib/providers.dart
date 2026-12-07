@@ -998,7 +998,8 @@ final serverVersionLabelProvider = FutureProvider.autoDispose<String?>((ref) {
 });
 
 /// One latch for the queue and the library (server #3576 added `clears_plate` to
-/// both rows at once), so whichever payload is read first answers for both.
+/// both rows at once), so whichever payload is read first answers for both. A
+/// test that overrides a repository does not feed this: override the gate too.
 final clearsPlateCapabilityProvider = Provider<ObservedCapability>(
   (ref) => ObservedCapability(
     ServerFeature.clearsPlate,
