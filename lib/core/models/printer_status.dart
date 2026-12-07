@@ -282,6 +282,10 @@ class PrinterStatus {
   @JsonKey(fromJson: queuePreheatFromJson)
   final QueuePreheat? queuePreheat;
 
+  /// [queuePreheat] where a screen shows it: a running print outranks it, as on
+  /// the web.
+  QueuePreheat? get shownPreheat => isPrinting ? null : queuePreheat;
+
   /// The BIQU Panda Breath bound to this printer, null without one and on a
   /// server before #1466. **Not inherited by [mergedWith]**, for the reason
   /// [nextPause] is not: the server writes the key into every status with null

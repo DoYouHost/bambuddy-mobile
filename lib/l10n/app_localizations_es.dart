@@ -11713,4 +11713,51 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get fmVersionsSelectedOnly => 'Solo la selección';
+
+  @override
+  String get preheatHeating => 'Precalentando';
+
+  @override
+  String get preheatSoaking => 'Estabilización térmica';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return 'quedan $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return 'Cama $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return 'Cámara $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => 'Iniciar ahora';
+
+  @override
+  String get preheatGone => 'El trabajo ya no se está precalentando';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return 'La cámara llegó a $reached de $target °C, se inicia igualmente';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return 'La cama llegó a $reached de $target °C, se inicia igualmente';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return 'Tras $minutes min de precalentamiento la cámara estaba a $reached de $target °C. Se envió igualmente.';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return 'Tras $minutes min de precalentamiento la cama estaba a $reached de $target °C. Se envió igualmente.';
+  }
 }

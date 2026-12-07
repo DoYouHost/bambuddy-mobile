@@ -11771,4 +11771,51 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get fmVersionsSelectedOnly => 'Tylko zaznaczone';
+
+  @override
+  String get preheatHeating => 'Nagrzewanie';
+
+  @override
+  String get preheatSoaking => 'Wygrzewanie';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return 'zostało $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return 'Stół $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return 'Komora $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => 'Uruchom teraz';
+
+  @override
+  String get preheatGone => 'Zadanie nie jest już nagrzewane';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return 'Komora osiągnęła $reached z $target °C, start mimo to';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return 'Stół osiągnął $reached z $target °C, start mimo to';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return 'Po $minutes min nagrzewania komora miała $reached z $target °C. Wysłano mimo to.';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return 'Po $minutes min nagrzewania stół miał $reached z $target °C. Wysłano mimo to.';
+  }
 }

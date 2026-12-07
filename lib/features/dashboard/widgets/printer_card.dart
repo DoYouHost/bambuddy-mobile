@@ -32,6 +32,7 @@ import '../../../core/notifications/hms_catalog.dart';
 import '../../../core/slicer/loaded_spool_match.dart';
 import '../../../core/settings/ams_view.dart';
 import '../../../core/settings/printer_card_layout.dart';
+import '../../common/queue_preheat_view.dart';
 import '../../../core/settings/server_profile.dart';
 import '../../../data/inventory_source.dart';
 import '../../../data/printer_commands_repository.dart';
@@ -344,6 +345,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             status: _StateChip(
               label: _stateChipLabel(l10n, status),
               offline: !connected,
+              heating: status?.shownPreheat != null,
             ),
             toggle: collapseButton,
           ),
@@ -392,6 +394,9 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
           if (printing) ...[
             const SizedBox(height: DashSpace.md),
             _PrintPanel(printerId: printerId, status: status!),
+          ] else if (status?.shownPreheat case final preheat?) ...[
+            const SizedBox(height: DashSpace.md),
+            PreheatPanel(preheat: preheat, temperatures: status!.temperatures),
           ],
           if (readings.isNotEmpty || status?.pandaBreath != null) ...[
             const SizedBox(height: DashSpace.lg),

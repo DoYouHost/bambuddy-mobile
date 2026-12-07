@@ -3201,5 +3201,16 @@
   "fmVersionsPartialTitle": "作为一个任务加入？",
   "fmVersionsPartialMessage": "已选择“{name}”{total} 个版本中的 {selected} 个。是否将全部 {total} 个版本作为一个带备选打印机的任务加入？",
   "fmVersionsAsOneJob": "作为一个任务",
-  "fmVersionsSelectedOnly": "仅所选"
+  "fmVersionsSelectedOnly": "仅所选",
+  "preheatHeating": "预热中",
+  "preheatSoaking": "热浸中",
+  "preheatSoakLeft": "剩余 {time}",
+  "preheatBed": "热床 {now} / {target} °C",
+  "preheatChamber": "腔体 {now} / {target} °C",
+  "preheatStartNow": "立即开始",
+  "preheatGone": "该任务已不在预热",
+  "preheatShortChamber": "腔体达到 {reached}/{target} °C，仍将开始",
+  "preheatShortBed": "热床达到 {reached}/{target} °C，仍将开始",
+  "preheatNoteChamber": "预热 {minutes} 分钟后腔体为 {reached}/{target} °C，仍已发送。",
+  "preheatNoteBed": "预热 {minutes} 分钟后热床为 {reached}/{target} °C，仍已发送。"
 }

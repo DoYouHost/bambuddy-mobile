@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// A queue job heating its printer (#3839) against a real server: the stage in
 /// the printer's status, and Start now ending it. A server before it heats all
@@ -101,7 +102,13 @@ void main() {
       expect(preheat.chamberMeasured, isTrue);
       expect(preheat.createdById, isNotNull);
 
-      await queue.startNow(id);
+      // What the card's button sent, from `queue_preheat_ui_test.dart`.
+      final taken = (await replayWrites(
+        dio,
+        recordedWrites('queue_preheat_start_now'),
+        item: id,
+      )).single;
+      expect(taken.statusCode, 200, reason: '${taken.data}');
 
       await pollUntil('the stage to end', () async {
         final status = await PrintersRepository(dio).fetchStatus(printerId);

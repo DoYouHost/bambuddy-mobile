@@ -5219,5 +5219,16 @@
   "fmVersionsPartialTitle": "¿Añadir como un solo trabajo?",
   "fmVersionsPartialMessage": "{selected} de {total} versiones de «{name}» están seleccionadas. ¿Añadir las {total} como un solo trabajo con impresoras alternativas?",
   "fmVersionsAsOneJob": "Como un solo trabajo",
-  "fmVersionsSelectedOnly": "Solo la selección"
+  "fmVersionsSelectedOnly": "Solo la selección",
+  "preheatHeating": "Precalentando",
+  "preheatSoaking": "Estabilización térmica",
+  "preheatSoakLeft": "quedan {time}",
+  "preheatBed": "Cama {now} / {target} °C",
+  "preheatChamber": "Cámara {now} / {target} °C",
+  "preheatStartNow": "Iniciar ahora",
+  "preheatGone": "El trabajo ya no se está precalentando",
+  "preheatShortChamber": "La cámara llegó a {reached} de {target} °C, se inicia igualmente",
+  "preheatShortBed": "La cama llegó a {reached} de {target} °C, se inicia igualmente",
+  "preheatNoteChamber": "Tras {minutes} min de precalentamiento la cámara estaba a {reached} de {target} °C. Se envió igualmente.",
+  "preheatNoteBed": "Tras {minutes} min de precalentamiento la cama estaba a {reached} de {target} °C. Se envió igualmente."
 }

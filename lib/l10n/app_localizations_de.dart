@@ -11671,4 +11671,51 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fmVersionsSelectedOnly => 'Nur Auswahl';
+
+  @override
+  String get preheatHeating => 'Vorheizen';
+
+  @override
+  String get preheatSoaking => 'Durchwärmen';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return 'noch $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return 'Bett $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return 'Kammer $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => 'Jetzt starten';
+
+  @override
+  String get preheatGone => 'Der Auftrag heizt nicht mehr vor';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return 'Kammer hat $reached von $target °C erreicht, Start trotzdem';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return 'Bett hat $reached von $target °C erreicht, Start trotzdem';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return 'Nach $minutes Min. Vorheizen war die Kammer bei $reached von $target °C. Trotzdem gesendet.';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return 'Nach $minutes Min. Vorheizen war das Bett bei $reached von $target °C. Trotzdem gesendet.';
+  }
 }

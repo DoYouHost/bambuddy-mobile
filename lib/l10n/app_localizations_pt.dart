@@ -11673,6 +11673,53 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get fmVersionsSelectedOnly => 'Só os selecionados';
+
+  @override
+  String get preheatHeating => 'A pré-aquecer';
+
+  @override
+  String get preheatSoaking => 'Estabilização térmica';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return 'faltam $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return 'Base $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return 'Câmara $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => 'Iniciar agora';
+
+  @override
+  String get preheatGone => 'O trabalho já não está a pré-aquecer';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return 'A câmara chegou a $reached de $target °C, a iniciar mesmo assim';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return 'A base chegou a $reached de $target °C, a iniciar mesmo assim';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return 'Após $minutes min de pré-aquecimento, a câmara estava a $reached de $target °C. Enviado mesmo assim.';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return 'Após $minutes min de pré-aquecimento, a base estava a $reached de $target °C. Enviado mesmo assim.';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -23356,4 +23403,51 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get fmVersionsSelectedOnly => 'Só os selecionados';
+
+  @override
+  String get preheatHeating => 'Pré-aquecendo';
+
+  @override
+  String get preheatSoaking => 'Estabilização térmica';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return 'faltam $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return 'Mesa $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return 'Câmara $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => 'Iniciar agora';
+
+  @override
+  String get preheatGone => 'O trabalho não está mais pré-aquecendo';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return 'A câmara chegou a $reached de $target °C, iniciando mesmo assim';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return 'A mesa chegou a $reached de $target °C, iniciando mesmo assim';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return 'Após $minutes min de pré-aquecimento, a câmara estava a $reached de $target °C. Enviado mesmo assim.';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return 'Após $minutes min de pré-aquecimento, a mesa estava a $reached de $target °C. Enviado mesmo assim.';
+  }
 }

@@ -40,6 +40,7 @@ class _CollapsedCard extends ConsumerWidget {
     final status = this.status;
     final connected = status?.connected ?? false;
     final printing = !offline && (status?.isPrinting ?? false);
+    final preheat = offline ? null : status?.shownPreheat;
     final progress = status?.progress;
     final showPercent =
         printing && progress != null && status!.preparingStage == null;
@@ -62,10 +63,20 @@ class _CollapsedCard extends ConsumerWidget {
                   height: DashStroke.regular,
                 ),
               )
+            : preheat != null
+            ? Padding(
+                padding: const EdgeInsets.only(top: DashSpace.xs),
+                child: PreheatBar(
+                  preheat: preheat,
+                  temperatures: status!.temperatures,
+                  height: DashStroke.regular,
+                ),
+              )
             : null,
         status: _StateChip(
           label: offline ? l10n.statusOffline : _stateChipLabel(l10n, status),
           offline: offline || !connected,
+          heating: preheat != null,
         ),
         toggle: onExpand == null
             ? null

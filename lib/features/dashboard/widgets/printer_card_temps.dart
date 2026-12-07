@@ -408,6 +408,9 @@ const _heaterHistoryKinds = {'nozzle', 'nozzle_2', 'bed', 'chamber'};
 /// the server's own state, or a word for its absence.
 String _stateChipLabel(AppLocalizations l10n, PrinterStatus? status) {
   if (status == null) return l10n.statusUnavailable;
+  if (status.shownPreheat case final preheat?) {
+    return preheatStageLabel(l10n, preheat);
+  }
   return status.state ??
       ((status.connected ?? false) ? l10n.online : l10n.offline);
 }
@@ -421,10 +424,17 @@ String _stateChipLabel(AppLocalizations l10n, PrinterStatus? status) {
 /// took "connected" as a hint and painted green anyway is how an OFFLINE label
 /// ended up in the green pill.
 class _StateChip extends StatelessWidget {
-  const _StateChip({required this.label, this.offline = false});
+  const _StateChip({
+    required this.label,
+    this.offline = false,
+    this.heating = false,
+  });
 
   final String label;
   final bool offline;
+
+  /// A queue job is preheating the printer (#3839).
+  final bool heating;
 
   @override
   Widget build(BuildContext context) {
@@ -437,6 +447,10 @@ class _StateChip extends StatelessWidget {
       bg = scheme.error.withValues(alpha: DashAlpha.wash);
       fg = scheme.error;
       border = Border.all(color: scheme.error, width: DashStroke.regular);
+    } else if (heating) {
+      bg = t.accentOrange.withValues(alpha: DashAlpha.wash);
+      fg = t.accentOrangeInk;
+      border = null;
     } else {
       bg = t.accentGreen.withValues(alpha: DashAlpha.wash);
       fg = t.accentGreenInk;

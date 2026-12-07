@@ -2,6 +2,8 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/models/queue_preheat.dart';
+import '../common/queue_preheat_view.dart';
 import '../../core/format/duration_format.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/notifications/hms_catalog.dart';
@@ -86,6 +88,7 @@ class _WallTileState extends State<WallTile> {
             describe: HmsCatalog.instance.describe,
           );
     final printing = !offline && (status?.isPrinting ?? false);
+    final preheat = offline ? null : status?.shownPreheat;
     final progress = status?.progress;
     if (widget.camera && !offline) {
       return _cameraTile(context, status: status, fault: fault);
@@ -145,6 +148,7 @@ class _WallTileState extends State<WallTile> {
               ),
             ),
             if (printing) ..._progress(t, l10n, status!),
+            if (preheat != null) _preheating(t, l10n, status!, preheat),
           ],
         ),
       ),
@@ -268,6 +272,11 @@ class _WallTileState extends State<WallTile> {
                                         const SizedBox(height: DashSpace.sm),
                                         ..._progress(t, l10n, status!),
                                       ],
+                                      if (status?.shownPreheat
+                                          case final preheat?) ...[
+                                        const SizedBox(height: DashSpace.sm),
+                                        _preheating(t, l10n, status!, preheat),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -295,6 +304,44 @@ class _WallTileState extends State<WallTile> {
     accentInk: t.dangerInk,
     icon: Icons.error_outline_rounded,
     dense: true,
+  );
+
+  /// A job preheating the printer (#3839): the bar, the soak's countdown and
+  /// the job. No Start now, as on the web's wall.
+  Widget _preheating(
+    DashTokens t,
+    AppLocalizations l10n,
+    PrinterStatus status,
+    QueuePreheat preheat,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      PreheatBar(
+        preheat: preheat,
+        temperatures: status.temperatures,
+        height: DashSize.d4,
+      ),
+      const SizedBox(height: DashSpace.sm),
+      PreheatClock(
+        preheat: preheat,
+        builder: (context, now) => Wrap(
+          spacing: DashSpace.md,
+          runSpacing: DashSpace.xs,
+          children: [
+            if (preheatTimeLeft(l10n, preheat, now) case final left?)
+              Text(left, style: t.monoValue),
+            if (preheat.jobName case final name?)
+              Text(
+                name,
+                style: t.monoLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+        ),
+      ),
+    ],
   );
 
   List<Widget> _progress(

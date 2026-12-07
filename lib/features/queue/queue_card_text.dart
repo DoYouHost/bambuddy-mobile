@@ -3,14 +3,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/format/duration_format.dart';
 import '../../core/models/queue_item.dart';
+import '../../core/models/queue_preheat.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/queue_preheat_view.dart';
+import '../dashboard/ws_providers.dart';
 import '../slicer/slice_providers.dart';
 import 'color_substitution_chip.dart';
 import 'queue_filament_row.dart';
 import 'queue_filaments.dart';
 import 'queue_item_view.dart';
 import 'queue_providers.dart';
+import 'queue_selection.dart';
 
 /// The text block of a queue card, left-aligned in one column: the name, one grey
 /// line of facts, the batch, and the filaments.
@@ -116,7 +120,84 @@ class QueueCardText extends ConsumerWidget {
               ColorSubstitutionChip(item: item),
           ],
         ),
+        if (item.statusKind == QueueItemStatusKind.pending)
+          _QueuePreheat(itemId: item.id),
+        if (item.preheatNote case final note?)
+          Padding(
+            padding: const EdgeInsets.only(top: DashSpace.xs),
+            child: Text(
+              preheatNoteText(l10n, note),
+              style: t.label.copyWith(color: t.warningInk),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+/// What a waiting job says while it preheats its printer (#3839): the stage,
+/// the temperatures and Start now. Nothing otherwise.
+class _QueuePreheat extends ConsumerWidget {
+  const _QueuePreheat({required this.itemId});
+
+  final int itemId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Looked for on every printer: a job that picks its printer at dispatch
+    // may still read as without one in the list.
+    final (preheat, bed, chamber) = ref.watch(
+      printerStatusesProvider.select<(QueuePreheat?, double?, double?)>((all) {
+        for (final status in all.values) {
+          final preheat = status.shownPreheat;
+          if (preheat?.queueItemId != itemId) continue;
+          final temperatures = status.temperatures;
+          return (preheat, temperatures?['bed'], temperatures?['chamber']);
+        }
+        return (null, null, null);
+      }),
+    );
+    if (preheat == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final t = DashTokens.of(context);
+    final short = preheat.shortfall;
+    final selecting = ref.watch(
+      queueSelectionProvider.select((s) => s.isNotEmpty),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: DashSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PreheatClock(
+            preheat: preheat,
+            builder: (context, now) => Text(
+              [
+                preheatStageLabel(l10n, preheat),
+                ?preheatTimeLeft(l10n, preheat, now),
+              ].join(' · '),
+              style: t.label.copyWith(color: t.accentOrangeInk),
+            ),
+          ),
+          Text(
+            preheatTemperatures(l10n, preheat, {
+              'bed': ?bed,
+              'chamber': ?chamber,
+            }),
+            style: t.monoLabel,
+          ),
+          if (short != null)
+            Text(
+              preheatShortfallText(l10n, short),
+              style: t.label.copyWith(color: t.warningInk),
+            ),
+          // While picking, a tap on the card is a tick.
+          if (!selecting) ...[
+            const SizedBox(height: DashSpace.sm),
+            PreheatStartNowButton(preheat: preheat, id: 'queue.start_now'),
+          ],
+        ],
+      ),
     );
   }
 }

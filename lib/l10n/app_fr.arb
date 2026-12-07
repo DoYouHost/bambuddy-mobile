@@ -5219,5 +5219,16 @@
   "fmVersionsPartialTitle": "Ajouter en une seule tâche ?",
   "fmVersionsPartialMessage": "{selected} versions sur {total} de « {name} » sont sélectionnées. Ajouter les {total} en une seule tâche avec des imprimantes alternatives ?",
   "fmVersionsAsOneJob": "En une seule tâche",
-  "fmVersionsSelectedOnly": "Sélection seulement"
+  "fmVersionsSelectedOnly": "Sélection seulement",
+  "preheatHeating": "Préchauffage",
+  "preheatSoaking": "Stabilisation thermique",
+  "preheatSoakLeft": "reste {time}",
+  "preheatBed": "Plateau {now} / {target} °C",
+  "preheatChamber": "Caisson {now} / {target} °C",
+  "preheatStartNow": "Démarrer maintenant",
+  "preheatGone": "La tâche n’est plus en préchauffage",
+  "preheatShortChamber": "Le caisson a atteint {reached} sur {target} °C, démarrage quand même",
+  "preheatShortBed": "Le plateau a atteint {reached} sur {target} °C, démarrage quand même",
+  "preheatNoteChamber": "Après {minutes} min de préchauffage, le caisson était à {reached} sur {target} °C. Envoyé quand même.",
+  "preheatNoteBed": "Après {minutes} min de préchauffage, le plateau était à {reached} sur {target} °C. Envoyé quand même."
 }

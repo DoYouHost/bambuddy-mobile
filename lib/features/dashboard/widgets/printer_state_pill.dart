@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/models/printer_status.dart';
 import '../../../core/theme/dash_theme.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../common/queue_preheat_view.dart';
 
 /// The pill that names a printer's state, worded as the printer card's own
 /// (`_stateChipLabel`) so every screen that shows a printer says the same thing
@@ -19,6 +20,14 @@ Widget printerStatePill(
       label: l10n.statusOffline,
       accent: t.danger,
       accentInk: t.dangerInk,
+      dense: true,
+    );
+  }
+  if (status?.shownPreheat case final preheat?) {
+    return DashPill(
+      label: preheatStageLabel(l10n, preheat).toUpperCase(),
+      accent: t.accentOrange,
+      accentInk: t.accentOrangeInk,
       dense: true,
     );
   }

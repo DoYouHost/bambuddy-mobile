@@ -3152,5 +3152,16 @@
   "fmVersionsPartialTitle": "Adicionar como um só trabalho?",
   "fmVersionsPartialMessage": "{selected} de {total} versões de «{name}» estão selecionadas. Adicionar as {total} como um só trabalho com impressoras alternativas?",
   "fmVersionsAsOneJob": "Como um só trabalho",
-  "fmVersionsSelectedOnly": "Só os selecionados"
+  "fmVersionsSelectedOnly": "Só os selecionados",
+  "preheatHeating": "A pré-aquecer",
+  "preheatSoaking": "Estabilização térmica",
+  "preheatSoakLeft": "faltam {time}",
+  "preheatBed": "Base {now} / {target} °C",
+  "preheatChamber": "Câmara {now} / {target} °C",
+  "preheatStartNow": "Iniciar agora",
+  "preheatGone": "O trabalho já não está a pré-aquecer",
+  "preheatShortChamber": "A câmara chegou a {reached} de {target} °C, a iniciar mesmo assim",
+  "preheatShortBed": "A base chegou a {reached} de {target} °C, a iniciar mesmo assim",
+  "preheatNoteChamber": "Após {minutes} min de pré-aquecimento, a câmara estava a {reached} de {target} °C. Enviado mesmo assim.",
+  "preheatNoteBed": "Após {minutes} min de pré-aquecimento, a base estava a {reached} de {target} °C. Enviado mesmo assim."
 }

@@ -5219,5 +5219,16 @@
   "fmVersionsPartialTitle": "Als einen Auftrag einreihen?",
   "fmVersionsPartialMessage": "{selected} von {total} Versionen von „{name}“ sind ausgewählt. Alle {total} als einen Auftrag mit Druckeralternativen einreihen?",
   "fmVersionsAsOneJob": "Als einen Auftrag",
-  "fmVersionsSelectedOnly": "Nur Auswahl"
+  "fmVersionsSelectedOnly": "Nur Auswahl",
+  "preheatHeating": "Vorheizen",
+  "preheatSoaking": "Durchwärmen",
+  "preheatSoakLeft": "noch {time}",
+  "preheatBed": "Bett {now} / {target} °C",
+  "preheatChamber": "Kammer {now} / {target} °C",
+  "preheatStartNow": "Jetzt starten",
+  "preheatGone": "Der Auftrag heizt nicht mehr vor",
+  "preheatShortChamber": "Kammer hat {reached} von {target} °C erreicht, Start trotzdem",
+  "preheatShortBed": "Bett hat {reached} von {target} °C erreicht, Start trotzdem",
+  "preheatNoteChamber": "Nach {minutes} Min. Vorheizen war die Kammer bei {reached} von {target} °C. Trotzdem gesendet.",
+  "preheatNoteBed": "Nach {minutes} Min. Vorheizen war das Bett bei {reached} von {target} °C. Trotzdem gesendet."
 }

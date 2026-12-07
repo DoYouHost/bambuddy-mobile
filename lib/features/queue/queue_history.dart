@@ -17,6 +17,7 @@ import '../../core/models/queue_item.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/queue_preheat_view.dart';
 import '../common/color_dot.dart';
 import '../common/dash_async.dart';
 import '../common/search_debouncer.dart';
@@ -720,6 +721,17 @@ class _HistoryRow extends ConsumerWidget {
                 ],
               ),
             ),
+            if (item.preheatNote case final note?)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: _indent,
+                  top: DashSpace.xs,
+                ),
+                child: Text(
+                  preheatNoteText(l10n, note),
+                  style: meta.copyWith(color: t.warningInk),
+                ),
+              ),
             if (showError)
               Padding(
                 padding: const EdgeInsets.only(

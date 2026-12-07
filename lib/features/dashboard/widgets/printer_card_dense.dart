@@ -83,6 +83,9 @@ class _DenseCard extends ConsumerWidget {
         if (printing && status != null) ...[
           gap,
           _DensePrintStrip(printerId: printerId, status: status),
+        ] else if (status?.shownPreheat case final preheat?) ...[
+          gap,
+          PreheatPanel(preheat: preheat, temperatures: status!.temperatures),
         ],
         if (readings.isNotEmpty || status?.pandaBreath != null) ...[
           gap,
@@ -150,6 +153,8 @@ class _DenseGlyph extends StatelessWidget {
         ? tokens.dangerInk
         : paused
         ? tokens.warningInk
+        : status?.shownPreheat != null
+        ? tokens.accentOrangeInk
         : null;
     final ringColor = tokens.accentGreenInk;
     final progress = status?.progress;

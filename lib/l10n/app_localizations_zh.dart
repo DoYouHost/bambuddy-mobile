@@ -11054,4 +11054,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fmVersionsSelectedOnly => '仅所选';
+
+  @override
+  String get preheatHeating => '预热中';
+
+  @override
+  String get preheatSoaking => '热浸中';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return '剩余 $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return '热床 $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return '腔体 $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => '立即开始';
+
+  @override
+  String get preheatGone => '该任务已不在预热';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return '腔体达到 $reached/$target °C，仍将开始';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return '热床达到 $reached/$target °C，仍将开始';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return '预热 $minutes 分钟后腔体为 $reached/$target °C，仍已发送。';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return '预热 $minutes 分钟后热床为 $reached/$target °C，仍已发送。';
+  }
 }

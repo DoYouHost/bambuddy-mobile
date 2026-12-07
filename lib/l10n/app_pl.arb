@@ -4530,5 +4530,16 @@
   "fmVersionsPartialTitle": "Dodać jako jedno zadanie?",
   "fmVersionsPartialMessage": "Zaznaczono {selected} z {total} wersji „{name}”. Dodać wszystkie {total} jako jedno zadanie z alternatywnymi drukarkami?",
   "fmVersionsAsOneJob": "Jako jedno zadanie",
-  "fmVersionsSelectedOnly": "Tylko zaznaczone"
+  "fmVersionsSelectedOnly": "Tylko zaznaczone",
+  "preheatHeating": "Nagrzewanie",
+  "preheatSoaking": "Wygrzewanie",
+  "preheatSoakLeft": "zostało {time}",
+  "preheatBed": "Stół {now} / {target} °C",
+  "preheatChamber": "Komora {now} / {target} °C",
+  "preheatStartNow": "Uruchom teraz",
+  "preheatGone": "Zadanie nie jest już nagrzewane",
+  "preheatShortChamber": "Komora osiągnęła {reached} z {target} °C, start mimo to",
+  "preheatShortBed": "Stół osiągnął {reached} z {target} °C, start mimo to",
+  "preheatNoteChamber": "Po {minutes} min nagrzewania komora miała {reached} z {target} °C. Wysłano mimo to.",
+  "preheatNoteBed": "Po {minutes} min nagrzewania stół miał {reached} z {target} °C. Wysłano mimo to."
 }

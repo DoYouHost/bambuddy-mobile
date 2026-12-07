@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/printers_repository.dart';
 import '../../core/models/printer_status.dart';
+import '../../core/models/queue_preheat.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/media_image.dart';
+import '../common/queue_preheat_view.dart';
 import '../dashboard/controls_providers.dart';
 import '../dashboard/print_lifecycle.dart';
 import '../dashboard/skip_objects_screen.dart';
@@ -36,6 +38,7 @@ class ControllerOverview extends ConsumerWidget {
     }
     final status = item?.status;
     final printing = status?.isPrinting ?? false;
+    final preheat = status?.shownPreheat;
     // A printer that does not answer cannot be told to pause: the card hides
     // the buttons then, and so does this.
     final controls = <Widget>[
@@ -43,6 +46,8 @@ class ControllerOverview extends ConsumerWidget {
         _Lifecycle(printerId: printerId, status: status),
       if (printing && item != null)
         _SkipObjectsRow(printerId: printerId, printerName: item.printer.name),
+      if (preheat != null)
+        PreheatStartNowButton(preheat: preheat, id: 'controller.start_now'),
     ];
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,9 +109,19 @@ class _RightColumn extends ConsumerWidget {
     final hasPlug = ref.watch(
       smartPlugsProvider.select((s) => s.plugForPrinterCard(printerId) != null),
     );
-    final job = status.isPrinting;
+    final preheat = status.shownPreheat;
+    final job = status.isPrinting || preheat != null;
     final sections = <({int share, Widget child})>[
-      if (job) (share: _jobShare, child: _JobCard(status: status)),
+      if (preheat != null)
+        (
+          share: _jobShare,
+          child: _PreheatCard(
+            preheat: preheat,
+            temperatures: status.temperatures,
+          ),
+        )
+      else if (job)
+        (share: _jobShare, child: _JobCard(status: status)),
       if (controllerReadings(status).isNotEmpty)
         (share: _readingsShare, child: ControllerReadings(status: status)),
       if (controllerSpeedVisible(status, refused: refused))
@@ -184,6 +199,8 @@ class _LargeOverview extends ConsumerWidget {
         _Lifecycle(printerId: printerId, status: status),
       if (printing)
         _SkipObjectsRow(printerId: printerId, printerName: item.printer.name),
+      if (status?.shownPreheat case final preheat?)
+        PreheatStartNowButton(preheat: preheat, id: 'controller.start_now'),
       // The select's label sits on its top edge and, at this size, reaches
       // into the gap above it.
       if (status != null && controllerSpeedVisible(status, refused: refused))
@@ -196,6 +213,8 @@ class _LargeOverview extends ConsumerWidget {
         ? const SizedBox.shrink()
         : column([
             if (printing) _JobCard(status: status),
+            if (status.shownPreheat case final preheat?)
+              _PreheatCard(preheat: preheat, temperatures: status.temperatures),
             if (readings) ControllerReadings(status: status),
             if (controllerLightVisible(status, refused: refused) || hasPlug)
               ControllerSwitches(printerId: printerId, status: status),
@@ -462,6 +481,74 @@ class _SkipObjectsRow extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A job preheating the printer (#3839), in the job card's place. Start now is
+/// with the buttons, where a print's are.
+class _PreheatCard extends StatelessWidget {
+  const _PreheatCard({required this.preheat, required this.temperatures});
+
+  final QueuePreheat preheat;
+  final Map<String, double>? temperatures;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    final short = preheat.shortfall;
+    return Container(
+      padding: EdgeInsets.all(
+        controllerLargeText(context) ? DashSpace.sm : DashSpace.md,
+      ),
+      decoration: t.cardBox,
+      child: Center(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PreheatClock(
+              preheat: preheat,
+              builder: (context, now) => Text(
+                [
+                  preheatStageLabel(l10n, preheat),
+                  ?preheatTimeLeft(l10n, preheat, now),
+                ].join(' · '),
+                style: t.titleMd.copyWith(color: t.accentOrangeInk),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (preheat.jobName case final name?)
+              Text(
+                name,
+                style: t.body,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            const SizedBox(height: DashSpace.sm),
+            PreheatBar(
+              preheat: preheat,
+              temperatures: temperatures,
+              height: DashSpace.sm,
+            ),
+            const SizedBox(height: DashSpace.sm),
+            // What the wait gave up on outranks the readings: the card has
+            // room for one of the two.
+            Text(
+              short == null
+                  ? preheatTemperatures(l10n, preheat, temperatures)
+                  : preheatShortfallText(l10n, short),
+              style: short == null
+                  ? t.monoLabel
+                  : t.label.copyWith(color: t.warningInk),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );

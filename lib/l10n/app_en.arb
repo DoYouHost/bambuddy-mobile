@@ -8721,5 +8721,89 @@
     }
   },
   "fmVersionsAsOneJob": "As one job",
-  "fmVersionsSelectedOnly": "Selected only"
+  "fmVersionsSelectedOnly": "Selected only",
+  "preheatHeating": "Preheating",
+  "preheatSoaking": "Heat soak",
+  "preheatSoakLeft": "{time} left",
+  "@preheatSoakLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "preheatBed": "Bed {now} / {target} °C",
+  "@preheatBed": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatChamber": "Chamber {now} / {target} °C",
+  "@preheatChamber": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatStartNow": "Start now",
+  "preheatGone": "The job is no longer preheating",
+  "preheatShortChamber": "Chamber reached {reached} of {target} °C, starting anyway",
+  "@preheatShortChamber": {
+    "placeholders": {
+      "reached": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatShortBed": "Bed reached {reached} of {target} °C, starting anyway",
+  "@preheatShortBed": {
+    "placeholders": {
+      "reached": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatNoteChamber": "After {minutes} min of preheating the chamber was at {reached} of {target} °C. Sent anyway.",
+  "@preheatNoteChamber": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "reached": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatNoteBed": "After {minutes} min of preheating the bed was at {reached} of {target} °C. Sent anyway.",
+  "@preheatNoteBed": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "reached": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -19043,6 +19043,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Selected only'**
   String get fmVersionsSelectedOnly;
+
+  /// No description provided for @preheatHeating.
+  ///
+  /// In en, this message translates to:
+  /// **'Preheating'**
+  String get preheatHeating;
+
+  /// No description provided for @preheatSoaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Heat soak'**
+  String get preheatSoaking;
+
+  /// No description provided for @preheatSoakLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left'**
+  String preheatSoakLeft(String time);
+
+  /// No description provided for @preheatBed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bed {now} / {target} °C'**
+  String preheatBed(String now, int target);
+
+  /// No description provided for @preheatChamber.
+  ///
+  /// In en, this message translates to:
+  /// **'Chamber {now} / {target} °C'**
+  String preheatChamber(String now, int target);
+
+  /// No description provided for @preheatStartNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Start now'**
+  String get preheatStartNow;
+
+  /// No description provided for @preheatGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The job is no longer preheating'**
+  String get preheatGone;
+
+  /// No description provided for @preheatShortChamber.
+  ///
+  /// In en, this message translates to:
+  /// **'Chamber reached {reached} of {target} °C, starting anyway'**
+  String preheatShortChamber(int reached, int target);
+
+  /// No description provided for @preheatShortBed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bed reached {reached} of {target} °C, starting anyway'**
+  String preheatShortBed(int reached, int target);
+
+  /// No description provided for @preheatNoteChamber.
+  ///
+  /// In en, this message translates to:
+  /// **'After {minutes} min of preheating the chamber was at {reached} of {target} °C. Sent anyway.'**
+  String preheatNoteChamber(int minutes, int reached, int target);
+
+  /// No description provided for @preheatNoteBed.
+  ///
+  /// In en, this message translates to:
+  /// **'After {minutes} min of preheating the bed was at {reached} of {target} °C. Sent anyway.'**
+  String preheatNoteBed(int minutes, int reached, int target);
 }
 
 class _AppLocalizationsDelegate

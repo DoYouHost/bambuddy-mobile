@@ -11801,4 +11801,51 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get fmVersionsSelectedOnly => 'Sélection seulement';
+
+  @override
+  String get preheatHeating => 'Préchauffage';
+
+  @override
+  String get preheatSoaking => 'Stabilisation thermique';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return 'reste $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return 'Plateau $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return 'Caisson $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => 'Démarrer maintenant';
+
+  @override
+  String get preheatGone => 'La tâche n’est plus en préchauffage';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return 'Le caisson a atteint $reached sur $target °C, démarrage quand même';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return 'Le plateau a atteint $reached sur $target °C, démarrage quand même';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return 'Après $minutes min de préchauffage, le caisson était à $reached sur $target °C. Envoyé quand même.';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return 'Après $minutes min de préchauffage, le plateau était à $reached sur $target °C. Envoyé quand même.';
+  }
 }
