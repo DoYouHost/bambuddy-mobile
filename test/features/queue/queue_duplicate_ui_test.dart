@@ -11,6 +11,7 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import 'queue_fakes.dart';
 
 /// Duplicate on the queue screen: a row's menu entry and the selection bar's
 /// icon, against the web's two buttons (`QueuePage.tsx`, `canDuplicate`).
@@ -47,25 +48,17 @@ void main() {
   }) async {
     onQueue.value = true;
     final dio = testDio();
-    mockServer(dio)
-      ..onGet(
-        '/api/v1/queue/',
-        (server) => server.reply(
-          200,
-          pending ?? [job(79, 'pending'), job(80, 'pending')],
-        ),
-        queryParameters: {'status': 'pending'},
-      )
-      ..onGet(
-        '/api/v1/queue/',
-        (server) => server.reply(200, [job(78, 'printing')]),
-        queryParameters: {'status': 'printing'},
-      )
-      ..onPost(
-        '/api/v1/queue/duplicate',
-        data: Matchers.any,
-        (server) => server.reply(200, answer),
-      );
+    final server = mockServer(dio);
+    mockActiveQueue(
+      server,
+      pending: pending ?? [job(79, 'pending'), job(80, 'pending')],
+      printing: [job(78, 'printing')],
+    );
+    server.onPost(
+      '/api/v1/queue/duplicate',
+      data: Matchers.any,
+      (server) => server.reply(200, answer),
+    );
     final log = captureRequests(dio);
     await tester.pumpWidget(
       ProviderScope(
@@ -249,23 +242,16 @@ void main() {
 
     testWidgets('keeps the picks when the server refuses', (tester) async {
       final dio = testDio();
-      mockServer(dio)
-        ..onGet(
-          '/api/v1/queue/',
-          (server) =>
-              server.reply(200, [job(79, 'pending'), job(80, 'pending')]),
-          queryParameters: {'status': 'pending'},
-        )
-        ..onGet(
-          '/api/v1/queue/',
-          (server) => server.reply(200, <dynamic>[]),
-          queryParameters: {'status': 'printing'},
-        )
-        ..onPost(
-          '/api/v1/queue/duplicate',
-          data: Matchers.any,
-          (server) => server.reply(500, {'detail': 'boom'}),
-        );
+      final server = mockServer(dio);
+      mockActiveQueue(
+        server,
+        pending: [job(79, 'pending'), job(80, 'pending')],
+      );
+      server.onPost(
+        '/api/v1/queue/duplicate',
+        data: Matchers.any,
+        (server) => server.reply(500, {'detail': 'boom'}),
+      );
       await tester.pumpWidget(
         ProviderScope(
           retry: neverRetry,

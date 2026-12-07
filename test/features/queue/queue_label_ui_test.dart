@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import 'queue_fakes.dart';
 import 'queue_form_harness.dart';
 
 /// The job's own label (server #3847): on the card, as a filter over the queue
@@ -52,17 +53,9 @@ void main() {
       job(80, 'pending', label: '', served: served),
       job(81, 'pending', label: '#7652', served: served),
     ];
-    final adapter = mockServer(dio)
-      ..onGet(
-        '/api/v1/queue/',
-        (server) => server.reply(200, pending),
-        queryParameters: {'status': 'pending'},
-      )
-      ..onGet(
-        '/api/v1/queue/',
-        (server) => server.reply(200, <Object>[]),
-        queryParameters: {'status': 'printing'},
-      )
+    final adapter = mockServer(dio);
+    mockActiveQueue(adapter, pending: pending);
+    adapter
       ..onPost(
         '/api/v1/queue/reorder',
         data: Matchers.any,
@@ -376,23 +369,14 @@ void main() {
   group('the bulk edit', () {
     Future<RequestLog> open(WidgetTester tester, {double scale = 1}) async {
       final dio = testDio();
-      mockServer(dio)
+      final server = mockServer(dio)
         ..onPatch(
           '/api/v1/queue/bulk',
           data: Matchers.any,
           (server) =>
               server.reply(200, {'updated_count': 2, 'skipped_count': 0}),
-        )
-        ..onGet(
-          '/api/v1/queue/',
-          queryParameters: {'status': 'pending'},
-          (server) => server.reply(200, <Object>[]),
-        )
-        ..onGet(
-          '/api/v1/queue/',
-          queryParameters: {'status': 'printing'},
-          (server) => server.reply(200, <Object>[]),
         );
+      mockActiveQueue(server);
       final log = captureRequests(dio);
       usePhoneWindow(tester, dp: 3000);
       await tester.pumpWidget(
