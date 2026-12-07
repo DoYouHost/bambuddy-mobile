@@ -7,6 +7,7 @@ import '../ams/slot_addressing.dart';
 import '../printers/model_registry.dart';
 import 'next_pause.dart';
 import 'panda_breath.dart';
+import 'queue_preheat.dart';
 import 'value_equality.dart';
 import 'json_utils.dart';
 
@@ -66,6 +67,7 @@ class PrinterStatus {
     this.trayChangeLog,
     this.extruderSlots,
     this.nextPause,
+    this.queuePreheat,
     this.pandaBreath,
   });
 
@@ -274,6 +276,12 @@ class PrinterStatus {
   @JsonKey(fromJson: nextPauseFromJson)
   final NextPause? nextPause;
 
+  /// The queue job heating this printer before it is sent (#3839). **Not
+  /// inherited by [mergedWith]**, as [nextPause] is not: carried forward, a
+  /// stage that ended would stay on the card.
+  @JsonKey(fromJson: queuePreheatFromJson)
+  final QueuePreheat? queuePreheat;
+
   /// The BIQU Panda Breath bound to this printer, null without one and on a
   /// server before #1466. **Not inherited by [mergedWith]**, for the reason
   /// [nextPause] is not: the server writes the key into every status with null
@@ -377,6 +385,7 @@ class PrinterStatus {
     trayChangeLog,
     nextPause,
     pandaBreath,
+    queuePreheat,
   ];
 
   /// Value equality — `ingestPoll` uses this to skip publishing a merged
@@ -469,8 +478,19 @@ class PrinterStatus {
       trayChangeLog: trayChangeLog ?? previous.trayChangeLog,
       nextPause: nextPause,
       pandaBreath: pandaBreath,
+      queuePreheat: queuePreheat,
     )._clearedIfOffline();
   }
+
+  /// This status with the plate-clear gate released, ahead of the server
+  /// saying so. What [mergedWith] never inherits has to be carried by hand.
+  PrinterStatus plateGateCleared() => PrinterStatus(
+    id: id,
+    awaitingPlateClear: false,
+    nextPause: nextPause,
+    pandaBreath: pandaBreath,
+    queuePreheat: queuePreheat,
+  ).mergedWith(this);
 
   /// Blank runtime telemetry when the printer is disconnected. On the backend an
   /// MQTT drop flips `connected:false` but never clears the last-known state

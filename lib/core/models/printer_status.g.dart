@@ -51,6 +51,7 @@ PrinterStatus _$PrinterStatusFromJson(Map<String, dynamic> json) =>
       trayChangeLog: _trayChangeLogOrNull(json['tray_change_log']),
       extruderSlots: _toExtruderSlotMapOrNull(json['extruder_slots']),
       nextPause: nextPauseFromJson(json['next_pause']),
+      queuePreheat: queuePreheatFromJson(json['queue_preheat']),
       pandaBreath: pandaBreathFromJson(json['panda_breath']),
     );
 

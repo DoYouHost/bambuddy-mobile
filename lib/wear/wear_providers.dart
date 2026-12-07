@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exceptions.dart';
-import '../core/models/printer_status.dart';
 import '../data/printers_repository.dart';
 import '../core/notifications/ongoing_text.dart';
 import '../core/printers/hms_readback.dart';
@@ -233,10 +232,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
             if (p.printer.id == printerId && p.status != null)
               PrinterWithStatus(
                 printer: p.printer,
-                status: PrinterStatus(
-                  id: printerId,
-                  awaitingPlateClear: false,
-                ).mergedWith(p.status),
+                status: p.status!.plateGateCleared(),
               )
             else
               p,

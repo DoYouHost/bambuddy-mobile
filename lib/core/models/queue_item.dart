@@ -3,6 +3,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'calibration_option.dart';
 import 'json_utils.dart';
+import 'queue_preheat.dart';
 import 'variant_group.dart';
 
 part 'queue_item.g.dart';
@@ -79,6 +80,7 @@ class QueueItem {
     this.confirmOutcome = false,
     this.clearsPlate = false,
     this.label,
+    this.preheatNote,
     this.nozzleMapping,
     this.nozzleRackChoice,
     this.slicedForModel,
@@ -316,6 +318,10 @@ class QueueItem {
   /// server stores it trimmed and a blank one as null. Absent on an older
   /// server; its presence is what `QueueRepository.labelCapability` observes.
   final String? label;
+
+  /// Set when the job was sent before its preheat targets were reached (#3839).
+  @JsonKey(fromJson: preheatNoteFromJson)
+  final PreheatNote? preheatNote;
 
   /// Dual-nozzle-rack physical pick (H2C/O1C2); opaque, forwarded verbatim.
   final List<int>? nozzleMapping;

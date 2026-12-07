@@ -899,6 +899,11 @@ class QueueRepository {
     () => _dio.post<dynamic>(Endpoints.queueItemCancel(itemId)),
   );
 
+  /// [Endpoints.queueItemStartNow].
+  Future<void> startNow(int itemId) => guardKeepingDetail(
+    () => _dio.post<dynamic>(Endpoints.queueItemStartNow(itemId)),
+  );
+
   /// POST /queue/{id}/stop — stop the print a `printing` item is running and drop the
   /// item out of the queue (the server writes it `cancelled`). The escape hatch for a
   /// row held as `printing`: `/cancel` takes `pending` alone and `DELETE` refuses a

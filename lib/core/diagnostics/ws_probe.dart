@@ -281,6 +281,11 @@ class WsProbe {
       'airduct': s.airductMode,
       'door_open': s.doorOpen == true ? true : null,
       'plate_wait': s.awaitingPlateClear == true ? true : null,
+      'preheat': switch (s.queuePreheat?.soaking) {
+        true => 'soak',
+        false => 'heating',
+        null => null,
+      },
       'extruder': s.activeExtruder,
       // Only on a machine with a Filament Track Switch fitted, which is the
       // only case where a slot's nozzle cannot be read off

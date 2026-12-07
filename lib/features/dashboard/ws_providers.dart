@@ -290,20 +290,12 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
   /// nothing arrives until the next REST poll — up to a minute of a banner
   /// offering a button the server now answers with 400.
   ///
-  /// Written as a one-field frame merged over the last known status: that is
-  /// exactly what a REST poll carrying the same news does, so the inheritance
-  /// and offline-clearing rules stay in [PrinterStatus.mergedWith] rather than
-  /// being reimplemented here.
+  /// [PrinterStatus.plateGateCleared] keeps the inheritance and
+  /// offline-clearing rules in one place.
   void plateGateAcknowledged(int printerId) {
     final prev = state[printerId];
     if (prev == null || prev.awaitingPlateClear != true) return;
-    state = {
-      ...state,
-      printerId: PrinterStatus(
-        id: printerId,
-        awaitingPlateClear: false,
-      ).mergedWith(prev),
-    };
+    state = {...state, printerId: prev.plateGateCleared()};
   }
 
   /// Called by lifecycle: background → close socket.

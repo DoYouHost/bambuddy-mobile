@@ -518,6 +518,11 @@ abstract final class Endpoints {
   /// `printing`). Present and unchanged since server v0.1.2.
   static String queueItemStop(int itemId) => '$apiPrefix/queue/$itemId/stop';
 
+  /// Ends the preheat or heat soak a job is in and sends it (`POST`, #3839);
+  /// 409 when the job is not in one.
+  static String queueItemStartNow(int itemId) =>
+      '$apiPrefix/queue/$itemId/start-now';
+
   /// `GET` since server v0.2.3, `POST` (group by hand) since v0.2.4.8; orders
   /// with per-plate targets, `PATCH` and [queueBatchDispatch] since 1.2.5.3
   /// (#342). The list looks no row up, so its 404 is the route missing — and
