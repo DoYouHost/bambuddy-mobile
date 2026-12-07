@@ -841,6 +841,19 @@ The user's own label on a queue job (an order number), `?label=` on
   server without labels ignores `?label=` and would clear the whole history, so
   `clearHistory` sends it only after a row has shown the field.
 
+### projectFileStatus — 1.3.3 (server #3745, commit e16bc4af)
+
+`queued_count`, `printing_count`, `failed_count` and `rejected_count` beside
+`completed_count` on `GET /projects/{id}/file-progress`; `completed_count` also
+stops counting runs the user rejected.
+
+- **An older server:** sends the finished count alone, so the others would read
+  zero and a file whose prints all failed would look untouched. The status
+  filter and the planned sets are hidden there; the finished count stays.
+- **How it is known:** `ProjectsRepository.fileStatusCapability` watches for
+  `queued_count` on the rows; an empty answer leaves it to the version.
+- **Being early costs:** filters that show nothing under Queued and Printing.
+
 ### queueTodo — 1.3.3 (server #3615, commit 7439170)
 
 `GET /queue/todo`: what the waiting queue needs a person for, grouped by printer or by

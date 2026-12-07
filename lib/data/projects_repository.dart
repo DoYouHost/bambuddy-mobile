@@ -3,6 +3,10 @@ import 'dart:typed_data';
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
 
+import '../core/api/observed_capability.dart';
+import '../core/api/server_version.dart';
+import '../core/api/server_version_service.dart';
+
 import '../core/api/api_exceptions.dart';
 import '../core/api/dio_json.dart';
 import '../core/api/endpoints.dart';
@@ -19,9 +23,18 @@ import 'streamed_download.dart';
 /// via `?token=`). Each call maps [DioException] to [AppApiException]; list
 /// parsing is defensive (unparseable entries skipped).
 class ProjectsRepository {
-  ProjectsRepository(this._dio);
+  ProjectsRepository(this._dio, [this._serverVersion]);
 
   final Dio _dio;
+  final ServerVersionService? _serverVersion;
+
+  /// Whether `file-progress` counts queued, printing, failed and rejected
+  /// prints (#3745) and not only finished ones. Observed on its rows; an empty
+  /// answer says nothing, and the version decides then.
+  late final fileStatusCapability = ObservedCapability(
+    ServerFeature.projectFileStatus,
+    _serverVersion,
+  );
 
   // --- Projects: list / CRUD ---
 
@@ -53,21 +66,21 @@ class ProjectsRepository {
     return ProjectResponse.fromJson(res.data ?? const {});
   });
 
-  /// GET /projects/{id}/file-progress — finished runs per library file.
+  /// GET /projects/{id}/file-progress — print status per library file.
   ///
   /// Returns `null` when the route doesn't exist (404 — it arrived in bambuddy
   /// 1.2.5.2), the same feature gate [LibraryRepository.listTags] uses: the
   /// sets progress bar stays hidden rather than reading zero on a server that
   /// simply cannot answer. Other failures propagate as real errors.
-  Future<List<ProjectFileProgress>?> fileProgress(int id) => guardAbsent(
-    () async {
-      final res = await _dio.get<List<dynamic>>(
-        Endpoints.projectFileProgress(id),
-      );
-      return parseJsonList(res.data ?? const [], ProjectFileProgress.fromJson);
-    },
-    null,
-  );
+  Future<List<ProjectFileProgress>?> fileProgress(int id) =>
+      guardAbsent(() async {
+        final res = await _dio.get<List<dynamic>>(
+          Endpoints.projectFileProgress(id),
+        );
+        final rows = res.data ?? const [];
+        fileStatusCapability.observeKey(rows.firstOrNull, 'queued_count');
+        return parseJsonList(rows, ProjectFileProgress.fromJson);
+      }, null);
 
   /// POST /projects/ — create.
   Future<ProjectResponse> create(ProjectCreate body) => guard(() async {

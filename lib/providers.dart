@@ -1134,7 +1134,16 @@ final timelapseRepositoryProvider = Provider<TimelapseRepository>(
 
 /// Projects (group prints toward a goal + BOM/stats/timeline).
 final projectsRepositoryProvider = Provider<ProjectsRepository>(
-  (ref) => ProjectsRepository(ref.watch(apiClientProvider).dio),
+  (ref) => ProjectsRepository(
+    ref.watch(apiClientProvider).dio,
+    ref.watch(serverVersionServiceProvider),
+  ),
+);
+
+/// Whether a project's files carry queued, printing and failed counts (#3745):
+/// the status filter, the planned sets and the counts beside the finished one.
+final projectFileStatusProvider = capabilityGate(
+  (ref) => ref.watch(projectsRepositoryProvider).fileStatusCapability,
 );
 
 final smartPlugsRepositoryProvider = Provider<SmartPlugsRepository>(

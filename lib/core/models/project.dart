@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:app_util/app_util.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 import 'json_utils.dart';
+import 'library_file.dart';
 
 part 'project.g.dart';
 
@@ -199,24 +202,97 @@ class ProjectStats {
   final double bomCost;
 }
 
-/// How many finished runs one library file has inside a project
-/// (`GET /projects/{id}/file-progress`, server ≥ 1.2.5.2).
+/// Where one library file stands inside a project
+/// (`GET /projects/{id}/file-progress`, server ≥ 1.2.5.2). A file with every
+/// counter at zero is left out of the answer.
 ///
-/// The count is per file, not per project, because "complete sets" asks how
-/// many whole assemblies exist: that is the *smallest* count across the
-/// project's files, so one part printed ten times and another printed once
-/// still makes exactly one set.
+/// Per file, not per project, because "complete sets" asks how many whole
+/// assemblies exist: that is the *smallest* count across the project's files,
+/// so one part printed ten times and another once still makes exactly one set.
+///
+/// The counters after [completedCount] arrived with server #3745 and read as
+/// zero before it; `ProjectsRepository.fileStatusCapability` says which it is.
 @JsonSerializable(createToJson: false, fieldRename: FieldRename.snake)
 class ProjectFileProgress {
-  const ProjectFileProgress({required this.fileId, this.completedCount = 0});
+  const ProjectFileProgress({
+    required this.fileId,
+    this.completedCount = 0,
+    this.queuedCount = 0,
+    this.printingCount = 0,
+    this.failedCount = 0,
+    this.rejectedCount = 0,
+  });
 
   factory ProjectFileProgress.fromJson(Map<String, dynamic> json) =>
       _$ProjectFileProgressFromJson(json);
 
+  /// A file the answer left out.
+  static const none = ProjectFileProgress(fileId: 0);
+
   @JsonKey(fromJson: toInt)
   final int fileId;
+
+  /// Finished runs, without the ones the user rejected.
   @JsonKey(fromJson: toInt)
   final int completedCount;
+
+  /// Queue jobs of the file still waiting, and printing now.
+  @JsonKey(fromJson: toInt)
+  final int queuedCount;
+  @JsonKey(fromJson: toInt)
+  final int printingCount;
+
+  /// Runs that failed, and finished runs the user rejected.
+  @JsonKey(fromJson: toInt)
+  final int failedCount;
+  @JsonKey(fromJson: toInt)
+  final int rejectedCount;
+
+  /// Prints done or on their way.
+  int get plannedCount => completedCount + printingCount + queuedCount;
+
+  /// Prints that gave no part.
+  int get unsuccessfulCount => failedCount + rejectedCount;
+}
+
+/// Where a file stands by what is happening to it now, the web's `fileStatus`
+/// (`projectFileProgress.ts`): [target] is the project's copies per file, null
+/// or 0 where it sets none.
+enum ProjectFileStatus { done, printing, queued, inProgress, none }
+
+ProjectFileStatus projectFileStatus(ProjectFileProgress counts, int? target) {
+  final aimed = target != null && target > 0;
+  if (aimed && counts.completedCount >= target) return ProjectFileStatus.done;
+  if (counts.printingCount > 0) return ProjectFileStatus.printing;
+  if (counts.queuedCount > 0) return ProjectFileStatus.queued;
+  if (counts.completedCount == 0) return ProjectFileStatus.none;
+  return aimed ? ProjectFileStatus.inProgress : ProjectFileStatus.done;
+}
+
+/// The web's file filters (#3745). [remaining] needs a target to be short of.
+enum ProjectFileFilter {
+  all,
+  notStarted,
+  queued,
+  printing,
+  failed,
+  done,
+  remaining;
+
+  bool matches(ProjectFileProgress counts, int? target) {
+    final aimed = target != null && target > 0;
+    return switch (this) {
+      all => true,
+      // A file whose only prints failed was started: it is under [failed].
+      notStarted => counts.plannedCount == 0 && counts.unsuccessfulCount == 0,
+      queued => counts.queuedCount > 0,
+      printing => counts.printingCount > 0,
+      failed => counts.unsuccessfulCount > 0,
+      done =>
+        aimed ? counts.completedCount >= target : counts.completedCount > 0,
+      remaining => aimed && counts.plannedCount < target,
+    };
+  }
 }
 
 /// How many complete sets [fileIds] amounts to, given per-file [progress].
@@ -229,8 +305,39 @@ class ProjectFileProgress {
 int completeSetsFor(
   Iterable<int> fileIds,
   Iterable<ProjectFileProgress> progress,
+) => _smallestCount(fileIds, progress, (p) => p.completedCount);
+
+/// The sets there will be once every printing and queued job finishes.
+int plannedSetsFor(
+  Iterable<int> fileIds,
+  Iterable<ProjectFileProgress> progress,
+) => _smallestCount(fileIds, progress, (p) => p.plannedCount);
+
+/// A project's sets as the web counts them: over the printable files only, since
+/// a model nobody sliced would hold them at zero, and no higher than [target].
+/// Null where no file is printable.
+({int complete, int planned})? projectSets(
+  Iterable<LibraryFile> files,
+  Iterable<ProjectFileProgress> progress,
+  int target,
 ) {
-  final counts = {for (final p in progress) p.fileId: p.completedCount};
+  final printable = [
+    for (final f in files)
+      if (f.isPrintable) f.id,
+  ];
+  if (printable.isEmpty) return null;
+  return (
+    complete: math.min(completeSetsFor(printable, progress), target),
+    planned: math.min(plannedSetsFor(printable, progress), target),
+  );
+}
+
+int _smallestCount(
+  Iterable<int> fileIds,
+  Iterable<ProjectFileProgress> progress,
+  int Function(ProjectFileProgress) count,
+) {
+  final counts = {for (final p in progress) p.fileId: count(p)};
   var smallest = -1;
   for (final id in fileIds) {
     final done = counts[id] ?? 0;

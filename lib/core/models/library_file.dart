@@ -136,7 +136,8 @@ class LibraryFile {
   /// Whether file is printable (sliced g-code). Print endpoint only accepts these
   /// — see `FilePrint` in API.
   bool get isPrintable =>
-      fileType.toLowerCase() == 'gcode' || isSlicedFilename(filename);
+      const {'gcode', 'gcode.3mf'}.contains(fileType.toLowerCase()) ||
+      isSlicedFilename(filename);
 }
 
 /// A sliced output's name (`.gcode`, `.gcode.3mf`) — what a library file is

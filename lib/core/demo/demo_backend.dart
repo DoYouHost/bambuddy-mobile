@@ -8510,6 +8510,7 @@ class DemoBackend {
       'id': 1,
       'name': 'Server rack',
       'parent_id': null,
+      'project_id': 1,
       'file_count': 3,
       'children': <Object>[],
     },
@@ -8800,7 +8801,9 @@ class DemoBackend {
     switch (s[1]) {
       case 'files':
         if (s.length == 2 && m == 'GET') {
-          if (q.containsKey('project_id')) return demoOk(const <Object>[]);
+          if (q['project_id'] case final String pid) {
+            return demoOk(_projectFiles(int.tryParse(pid)));
+          }
           final folderId = int.tryParse(q['folder_id'] ?? '');
           if (folderId != null) {
             return demoOk(
@@ -8920,13 +8923,20 @@ class DemoBackend {
           return demoOk(folder);
         }
         if (s.length >= 3 && s[2] == 'by-project') {
-          return demoOk(const <Object>[]);
+          final pid = int.tryParse(s.length > 3 ? s[3] : '');
+          return demoOk([
+            for (final f in _libraryFolders)
+              if (f['project_id'] == pid) f,
+          ]);
         }
         final folderId = int.tryParse(s.length > 2 ? s[2] : '');
         final folder = rowById(_libraryFolders, folderId);
         if (folder == null) return _fallback(m);
         if (m == 'PUT') {
           if (body.containsKey('name')) folder['name'] = body['name'];
+          if (body['project_id'] case final int project) {
+            folder['project_id'] = project == 0 ? null : project;
+          }
           // `0` lifts the folder to the root, as on the server.
           if (body['parent_id'] case final int parent) {
             folder['parent_id'] = parent == 0 ? null : parent;
@@ -9004,6 +9014,7 @@ class DemoBackend {
       'status': 'active',
       'target_count': 12,
       'target_parts_count': null,
+      'target_sets': 4,
       'budget': 60.0,
       'priority': 'normal',
       'tags': 'organization,workshop',
@@ -9054,6 +9065,40 @@ class DemoBackend {
   };
   int _nextBomId = 10;
   int _nextProjectId = 10;
+
+  /// The files of the folders linked to [projectId].
+  List<Map<String, dynamic>> _projectFiles(int? projectId) {
+    final linked = {
+      for (final f in _libraryFolders)
+        if (f['project_id'] == projectId) f['id'],
+    };
+    return [
+      for (final f in _libraryFiles)
+        if (linked.contains(f['folder_id'])) f,
+    ];
+  }
+
+  /// `get_project_file_progress`: one file done, one on its way with a failed
+  /// run behind it, one only queued. A file with nothing is left out.
+  List<Map<String, dynamic>> _fileProgress(int projectId) {
+    const counts = {
+      1: (done: 4, queued: 0, printing: 0, failed: 0, rejected: 0),
+      2: (done: 1, queued: 1, printing: 1, failed: 1, rejected: 0),
+      3: (done: 0, queued: 2, printing: 0, failed: 0, rejected: 1),
+    };
+    return [
+      for (final f in _projectFiles(projectId))
+        if (counts[f['id']] case final c?)
+          {
+            'file_id': f['id'],
+            'completed_count': c.done,
+            'queued_count': c.queued,
+            'printing_count': c.printing,
+            'failed_count': c.failed,
+            'rejected_count': c.rejected,
+          },
+    ];
+  }
 
   Map<String, dynamic> _projectListJson(Map<String, dynamic> p) {
     final isFirst = p['id'] == 1;
@@ -9185,6 +9230,8 @@ class DemoBackend {
           );
         case 'queue':
           return demoOk(const <Object>[]);
+        case 'file-progress':
+          return demoOk(_fileProgress(pid!));
         case 'timeline':
           return demoOk(const <Object>[]);
         case 'bom':

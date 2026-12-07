@@ -326,7 +326,9 @@ class _ProgressCard extends ConsumerWidget {
     final files = ref.watch(projectFilesProvider(project.id)).value;
     if (progress == null || files == null || files.isEmpty) return const [];
 
-    final complete = completeSetsFor([for (final f in files) f.id], progress);
+    final sets = projectSets(files, progress, target);
+    if (sets == null) return const [];
+    final complete = sets.complete;
 
     return [
       const SizedBox(height: DashSpace.md),
