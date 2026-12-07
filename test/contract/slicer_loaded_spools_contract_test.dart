@@ -9,15 +9,27 @@ import 'contract_harness.dart';
 /// `GET /slicer/loaded-spools` (#3172): every key the slice form's filters
 /// and spool picker read, off the seeded printer's AMS — and nothing at all
 /// from a server that predates the route.
+/// The route lists connected printers only, and the seeded one's session is not
+/// there at every moment of a suite that adds and removes printers around it.
+Future<Response<Map<String, dynamic>>> _listing(Dio dio) =>
+    pollUntil('a connected printer in the listing', () async {
+      final res = await dio.get<Map<String, dynamic>>(
+        Endpoints.slicerLoadedSpools,
+        options: Options(validateStatus: (_) => true),
+      );
+      final printers = res.data?['printers'];
+      // An older server's 404 is an answer too.
+      return res.statusCode == 200 && printers is List && printers.isEmpty
+          ? null
+          : res;
+    }, within: const Duration(seconds: 60));
+
 void main() {
   group('slicer loaded spools contract', skip: contractSkipReason, () {
     test('the online printer reports its AMS trays in the shape the app '
         'reads', () async {
       final dio = await authenticatedDio();
-      final raw = await dio.get<Map<String, dynamic>>(
-        Endpoints.slicerLoadedSpools,
-        options: Options(validateStatus: (_) => true),
-      );
+      final raw = await _listing(dio);
       final printers = await SlicerRepository(dio).loadedSpools();
 
       if (raw.statusCode == 404) {
@@ -72,6 +84,7 @@ void main() {
     test('the nozzle keys come with the nozzle choice (#3814)', () async {
       final dio = await authenticatedDio();
       final repo = SlicerRepository(dio);
+      await _listing(dio);
       final printers = await repo.loadedSpools();
       if (printers == null) return markTestSkipped('no loaded-spools route');
       final served = (await contractServerVersion()).supports(
