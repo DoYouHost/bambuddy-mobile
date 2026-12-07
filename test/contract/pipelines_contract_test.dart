@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/models/pipeline_run.dart';
 import 'package:bambuddy_mobile/core/models/slicer_pipeline.dart';
 import 'package:bambuddy_mobile/core/models/slicer_preset.dart';
@@ -46,6 +47,33 @@ void main() {
         }
       },
     );
+
+    // The server stores whatever refs it is given; only the map's length and
+    // its sides are checked.
+    test('a pipeline keeps its nozzle sides, or an older server drops them '
+        '(#3814)', () async {
+      if (!await pipelinesAvailable()) return;
+      final served = (await contractServerVersion()).supports(
+        ServerFeature.sliceNozzles,
+      );
+      const ref = PresetRef(source: 'standard', id: 'contract-nozzle-sides');
+      final made = await pipelinesRepo.create(
+        SlicerPipeline(
+          id: 0,
+          name: 'Contract sides ${DateTime.now().millisecondsSinceEpoch}',
+          printerPreset: ref,
+          processPreset: ref,
+          filamentPresets: const [ref, ref, ref],
+          filamentMap: const [0, 1, 2],
+        ),
+      );
+      addTearDown(() => pipelinesRepo.delete(made.id));
+
+      final stored = (await pipelinesRepo.list()).firstWhere(
+        (p) => p.id == made.id,
+      );
+      expect(stored.filamentMap, served ? [0, 1, 2] : isNull);
+    });
 
     test(
       'GET /pipeline-runs decodes into PipelineRunPage if supported',

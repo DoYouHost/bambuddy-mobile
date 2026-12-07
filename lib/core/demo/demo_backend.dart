@@ -10,6 +10,7 @@ import 'package:app_util/app_util.dart';
 import '../ams/filament_naming.dart';
 import '../ams/slot_addressing.dart';
 import '../models/json_utils.dart';
+import '../printers/model_registry.dart';
 import '../models/pipeline_run.dart';
 import '../models/print_run.dart';
 import '../models/queue_item.dart'
@@ -920,8 +921,24 @@ class DemoBackend {
   static const _slicerPresets = {
     'local': {
       'printer': [
-        {'source': 'local', 'id': 'p-x1c-04', 'name': 'X1C 0.4 nozzle'},
-        {'source': 'local', 'id': 'p-p1s-04', 'name': 'P1S 0.4 nozzle'},
+        {
+          'source': 'local',
+          'id': 'p-x1c-04',
+          'name': 'X1C 0.4 nozzle',
+          'inherits': 'Bambu Lab X1C 0.4 nozzle',
+        },
+        {
+          'source': 'local',
+          'id': 'p-p1s-04',
+          'name': 'P1S 0.4 nozzle',
+          'inherits': 'Bambu Lab P1S 0.4 nozzle',
+        },
+        {
+          'source': 'local',
+          'id': 'p-h2d-04',
+          'name': 'H2D 0.4 nozzle',
+          'inherits': 'Bambu Lab H2D 0.4 nozzle',
+        },
       ],
       'process': [
         {'source': 'local', 'id': 'q-020-std', 'name': '0.20mm Standard @X1C'},
@@ -1053,7 +1070,36 @@ class DemoBackend {
               ],
               'external_holders':
                   (status['vt_tray'] as List? ?? const []).length,
+              ..._fittedNozzles('${printer['model']}'),
             },
+      ],
+    };
+  }
+
+  /// The nozzle keys of a loaded-spools row (#3136). The H2D carries a 0.6 on
+  /// the right, so the slice form's side warning has something to say; the
+  /// H2C's rack is all High Flow.
+  Map<String, dynamic> _fittedNozzles(String model) {
+    Map<String, dynamic> nozzle(int extruder, String size, String flow) => {
+      'extruder_id': extruder,
+      'diameter': size,
+      'flow': flow,
+    };
+    final dual = printerModelOf(model)?.dualNozzle ?? false;
+    final rack = printerModelOf(model)?.nozzleRack ?? false;
+    return {
+      'nozzles': [
+        if (dual) ...[
+          nozzle(1, '0.4', 'Standard'),
+          nozzle(0, model == 'H2D' ? '0.6' : '0.4', 'High Flow'),
+        ] else
+          nozzle(0, '0.4', 'Standard'),
+      ],
+      'rack': [
+        if (rack) ...[
+          nozzle(0, '0.4', 'High Flow'),
+          nozzle(0, '0.4', 'High Flow'),
+        ],
       ],
     };
   }

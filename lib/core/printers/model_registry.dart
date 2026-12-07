@@ -32,6 +32,8 @@ class PrinterModelSpec {
     this.dualNozzle = false,
     this.bedSlinger = false,
     this.rackAms,
+    this.singleFlow = false,
+    this.nozzleRack = false,
   });
 
   /// The short name the add form stores.
@@ -63,6 +65,13 @@ class PrinterModelSpec {
   /// The [AmsType] of the rack AMS the model comes with, which also makes it a
   /// rack printer (`RACK_PRINTER_MODELS`, `trayIds.ts`).
   final int? rackAms;
+
+  /// Sold with one nozzle flow only (`SINGLE_NOZZLE_FLOW_MODELS`).
+  final bool singleFlow;
+
+  /// Changes hotends during a print (`NOZZLE_RACK_MODELS`): the slicer offers no
+  /// side per filament and reads the flow off the whole rack.
+  final bool nozzleRack;
 }
 
 const printerModels = [
@@ -84,15 +93,21 @@ const printerModels = [
     fan: EnclosureFan.exhaust,
     rackAms: AmsType.zmultiB,
   ),
-  PrinterModelSpec('A1', codes: ['N2S', 'A11'], bedSlinger: true),
+  PrinterModelSpec(
+    'A1',
+    codes: ['N2S', 'A11'],
+    bedSlinger: true,
+    singleFlow: true,
+  ),
   // "A1M" is the cloud's short code (#1649), not one the printer announces.
   PrinterModelSpec(
     'A1 Mini',
     codes: ['N1', 'A12', 'A04'],
     aliases: ['A1M'],
     bedSlinger: true,
+    singleFlow: true,
   ),
-  PrinterModelSpec('A2L', codes: ['N9'], bedSlinger: true),
+  PrinterModelSpec('A2L', codes: ['N9'], bedSlinger: true, singleFlow: true),
   PrinterModelSpec(
     'H2D',
     codes: ['O1D'],
@@ -113,6 +128,7 @@ const printerModels = [
     airduct: true,
     fan: EnclosureFan.exhaust,
     dualNozzle: true,
+    nozzleRack: true,
   ),
   PrinterModelSpec(
     'H2S',

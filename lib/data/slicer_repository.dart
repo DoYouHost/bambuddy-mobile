@@ -48,6 +48,13 @@ class SlicerRepository {
     _serverVersion,
   );
 
+  /// Whether the slice form may offer the nozzle flow and side. A `rack` on a
+  /// `/slicer/loaded-spools` row outranks the version.
+  late final nozzlesCapability = ObservedCapability(
+    ServerFeature.sliceNozzles,
+    _serverVersion,
+  );
+
   /// GET /slicer/presets — printer/process/filament options across all tiers.
   Future<UnifiedPresets> presets({bool refresh = false}) => guard(() async {
     return _dio.getObject(
@@ -68,10 +75,12 @@ class SlicerRepository {
         final res = await _dio.get<Map<String, dynamic>>(
           Endpoints.slicerLoadedSpools,
         );
-        return parseJsonList(
+        final printers = parseJsonList(
           res.data?['printers'],
           LoadedSpoolPrinter.fromJson,
         );
+        nozzlesCapability.observeFirst(printers, (p) => p.reportsRack);
+        return printers;
       });
 
   /// Filament slots a model needs, one per **project** slot.

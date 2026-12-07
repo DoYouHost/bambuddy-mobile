@@ -1074,6 +1074,11 @@ final sliceLayoutOptionsProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).layoutOptionsCapability,
 );
 
+/// Whether the slice sheet may offer the nozzle flow and side.
+final sliceNozzlesProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).nozzlesCapability,
+);
+
 /// Whether the slice sheet may offer the process-override panel. Asks the
 /// slicer repository, which prefers what `/slicer/preset-values` answered over
 /// the version number.

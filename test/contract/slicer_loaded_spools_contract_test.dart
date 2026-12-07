@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/data/slicer_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,23 @@ void main() {
       expect(parsed.trays.first.isLoaded, isTrue);
       expect(parsed.trays.first.traySubBrands, 'PLA Basic');
       expect(parsed.trays.first.trayColor, 'FF0000FF');
+    });
+
+    // The gate of the nozzle flow and side reads `rack`, so a server must send
+    // it exactly when it takes them.
+    test('the nozzle keys come with the nozzle choice (#3814)', () async {
+      final dio = await authenticatedDio();
+      final repo = SlicerRepository(dio);
+      final printers = await repo.loadedSpools();
+      if (printers == null) return markTestSkipped('no loaded-spools route');
+      final served = (await contractServerVersion()).supports(
+        ServerFeature.sliceNozzles,
+      );
+
+      final seeded = printers.first;
+      expect(seeded.reportsRack, served);
+      expect(repo.nozzlesCapability.observedAnswer, served);
+      if (!served) expect(seeded.nozzles, isEmpty);
     });
   });
 }

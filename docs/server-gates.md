@@ -799,6 +799,18 @@ the row decides. Being early costs one 404 shown after a tap, on a 1.3.3b1
 daily older than the commit; being late hides the action, as every app version before this
 one did. The request is cut into pieces of 500 ids, the route's own limit.
 
+### sliceNozzles — 1.3.3 (server #3136, #3270, #3814)
+
+`nozzle_volume_type` and `filament_map` on a slice request, `filament_map` on a
+slicer pipeline, and `nozzles` / `rack` on `GET /slicer/loaded-spools`.
+**A silent drop below it**: `SliceRequest` and the pipeline schemas take the
+unknown field and say nothing, so a High Flow or a Left pick would slice as if
+never made. `SlicerRepository.nozzlesCapability` observes `rack` on a
+loaded-spools row, which outranks the version; with no printer online the
+version decides. The 1.3.3b1 dailies from 2026-11-22 to 12-02 have the flow and
+the sides without `0` (auto) and without `rack`: they are offered by version and
+answer 422 to a map with a 0 in it. `latest` (1.3.2) has none of it.
+
 ### clearsPlate — 1.3.3 (server #3576, commit b55335e)
 
 `clears_plate` on a queue job, a library file and an archive: the job skips the

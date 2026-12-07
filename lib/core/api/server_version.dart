@@ -147,6 +147,11 @@ enum ServerFeature {
   /// switch must be hidden on an older server, not just left unsent.
   clearsPlate,
 
+  /// The nozzle a slice is cut for: `nozzle_volume_type` and `filament_map` on a
+  /// slice request and on a pipeline. All dropped without a word by an older
+  /// server.
+  sliceNozzles,
+
   /// `GET /queue/todo`: what the queue waits on, by printer. An older server
   /// answers 422: `todo` is read as a job id.
   queueTodo,
@@ -279,6 +284,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.ams3hUnloadAll: (1, 3, 3, 0),
     ServerFeature.queueDuplicate: (1, 3, 3, 0),
     ServerFeature.clearsPlate: (1, 3, 3, 0),
+    ServerFeature.sliceNozzles: (1, 3, 3, 0),
     ServerFeature.queueTodo: (1, 3, 3, 0),
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
