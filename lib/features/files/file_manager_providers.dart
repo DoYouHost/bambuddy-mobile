@@ -25,8 +25,11 @@ class LibraryRow {
   /// The first version stands for its group: picture, size and name.
   LibraryFile get lead => members.first;
 
-  String get name =>
-      (isGroup ? lead.variantGroupName : null) ?? lead.displayName;
+  String get name {
+    final group = isGroup ? lead.variantGroupName : null;
+    // A rename can leave the group's name empty.
+    return group == null || group.isEmpty ? lead.displayName : group;
+  }
 
   /// A group's newest version, so a new slice brings it up a date sort.
   DateTime? get createdAt => members
@@ -230,7 +233,21 @@ class FileManagerState {
         rows.add(LibraryRow(versions));
       }
     }
+    return _sorted(rows);
+  }
 
+  /// The files here one by one, for a list that folds nothing (the
+  /// single-printer controller): each sorts as itself.
+  List<LibraryFile> get visibleFiles {
+    final q = query.trim().toLowerCase();
+    final matching = [
+      for (final f in _source)
+        if (_matches(f, q)) LibraryRow([f]),
+    ];
+    return [for (final row in _sorted(matching)) row.lead];
+  }
+
+  List<LibraryRow> _sorted(List<LibraryRow> rows) {
     int byName(LibraryRow a, LibraryRow b) =>
         compareIgnoringCase(a.name, b.name);
     int bySize(LibraryRow a, LibraryRow b) =>
@@ -243,7 +260,7 @@ class FileManagerState {
       return da.compareTo(db);
     }
 
-    rows.sort(
+    return rows..sort(
       (a, b) => switch (sort) {
         FileSort.nameAsc => byName(a, b),
         FileSort.nameDesc => byName(b, a),
@@ -253,15 +270,7 @@ class FileManagerState {
         FileSort.dateDesc => byDate(b, a),
       },
     );
-    return rows;
   }
-
-  /// The files of [visibleRows] that are here, for a list without grouping.
-  List<LibraryFile> get visibleFiles => [
-    for (final row in visibleRows)
-      for (final f in row.members)
-        if (_matches(f, query.trim().toLowerCase())) f,
-  ];
 }
 
 final fileManagerProvider =

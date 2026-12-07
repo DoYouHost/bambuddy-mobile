@@ -111,6 +111,34 @@ void main() {
     expect(leads(FileSort.sizeDesc), [3, 1]);
   });
 
+  test('the flat list sorts each file as itself, not as its group', () {
+    final files = [
+      // The group's first version is elsewhere, big, new and named first.
+      _file(1, group: 7, position: 0, elsewhere: true, size: 900, day: 9),
+      _file(2, group: 7, position: 1, name: 'z.gcode', size: 1, day: 1),
+      _file(3, name: 'clip.gcode', size: 50, day: 5),
+    ];
+    List<int> flat(FileSort sort) => [
+      for (final f in FileManagerState(files: files, sort: sort).visibleFiles)
+        f.id,
+    ];
+
+    expect(flat(FileSort.nameAsc), [3, 2]);
+    expect(flat(FileSort.sizeDesc), [3, 2]);
+    expect(flat(FileSort.dateDesc), [3, 2]);
+  });
+
+  test('an empty group name falls back to the first version', () {
+    final state = FileManagerState(
+      files: [
+        _file(1, group: 7, position: 0, groupName: ''),
+        _file(2, group: 7, position: 1, groupName: ''),
+      ],
+    );
+
+    expect(state.visibleRows.single.name, 'file-1.gcode.3mf');
+  });
+
   test('a withheld group name falls back to the first version', () {
     final state = FileManagerState(
       files: [
