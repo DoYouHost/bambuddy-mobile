@@ -402,6 +402,13 @@ do not stay silent because it was not part of the task.
 
 ## Tests and verification
 
+- **Edge cases are half of it: always write tests from the user's side too.**
+  Besides the usual edges (empty, zero, the limit and one past it, odd input, a
+  double tap, leaving mid-action), follow what a user does: open the screen, tap
+  and type, go to another screen and back, meet a refusal or a lost connection,
+  change the server. Assert what they then see and what reaches the server, not a
+  provider's internal state. A unit test of a parser or a capability latch does
+  not stand in for this.
 - **Every feature that reads or writes new server fields gets tests in
   `test/contract/`**, run locally against a docker bambuddy
   (`ghcr.io/maziggy/bambuddy:daily` for the newest, `:latest` for the last
