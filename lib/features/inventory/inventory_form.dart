@@ -255,34 +255,33 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     setState(() => _setNozzleRange(range, NozzleRangeSource.preset));
   }
 
-  /// What a save carries of the range, the web's `nozzleTempsPayload`: one the
-  /// user typed or picked a preset for, blank included, which empties the
-  /// stored one; one merely loaded is left alone, except that a copy takes it.
+  /// What a save carries of the range, the web's `nozzleTempsPayload`: a range
+  /// merely loaded is left alone, except that a copy takes it; otherwise what
+  /// the fields hold. Empty fields clear what this spool has, which after a
+  /// failed follow-up write includes a preset's range sent a moment ago.
   ({int? min, int? max, Set<String> clears}) _nozzleWrite() {
-    switch (_nozzleSource) {
-      case NozzleRangeSource.typed || NozzleRangeSource.preset:
-        final range = readNozzleRange(
-          _c['nozzleMin']!.text,
-          _c['nozzleMax']!.text,
-        ).range;
-        return (
-          min: range?.min,
-          max: range?.max,
-          clears: {
-            if (range == null && _writtenOver?.nozzleTempMin != null)
-              'nozzle_temp_min',
-            if (range == null && _writtenOver?.nozzleTempMax != null)
-              'nozzle_temp_max',
-          },
-        );
-      case NozzleRangeSource.own || NozzleRangeSource.none:
-        final copy = widget.copyOf;
-        return (
-          min: copy?.nozzleTempMin,
-          max: copy?.nozzleTempMax,
-          clears: const {},
-        );
+    if (_nozzleSource == NozzleRangeSource.own) {
+      final copy = widget.copyOf;
+      return (
+        min: copy?.nozzleTempMin,
+        max: copy?.nozzleTempMax,
+        clears: const {},
+      );
     }
+    final range = readNozzleRange(
+      _c['nozzleMin']!.text,
+      _c['nozzleMax']!.text,
+    ).range;
+    return (
+      min: range?.min,
+      max: range?.max,
+      clears: {
+        if (range == null && _writtenOver?.nozzleTempMin != null)
+          'nozzle_temp_min',
+        if (range == null && _writtenOver?.nozzleTempMax != null)
+          'nozzle_temp_max',
+      },
+    );
   }
 
   /// Whether the form offers the drying date: only on a spool that exists (the

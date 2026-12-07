@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/slicer_preset.dart';
+import 'package:bambuddy_mobile/core/models/supplier.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
@@ -19,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import 'fake_suppliers.dart';
 
 /// The nozzle temperature range of the spool form (#3769), with the real
 /// notifier and repository, so what is recorded is what leaves the phone.
@@ -77,6 +79,7 @@ void main() {
     Completer<void>? holdPla,
     InventoryBackend backend = InventoryBackend.native,
     double textScale = 1,
+    FakeSuppliers? suppliers,
   }) async {
     usePhoneWindow(tester, dp: 2600);
     server = ScriptedAdapter((o) {
@@ -102,7 +105,8 @@ void main() {
         return _json(answer);
       }
       if (o.method == 'GET') return _json(const <Object>[]);
-      return _json({'id': 3, 'material': 'PLA'});
+      // As the routes answer: the spool as this write left it.
+      return _json({'id': 3, ...o.data as Map<String, dynamic>});
     });
     final dio = testDio()..httpClientAdapter = server;
     final repo = InventoryRepository(
@@ -140,6 +144,8 @@ void main() {
           ),
         ),
         printerModelRegistryProvider.overrideWith((_) async => const {}),
+        if (suppliers != null)
+          suppliersRepositoryProvider.overrideWithValue(suppliers),
       ],
     );
     await tester.tap(find.text('open'));
@@ -306,6 +312,36 @@ void main() {
       expect(sent()['nozzle_temp_min'], 200);
       expect(sent()['nozzle_temp_max'], 220);
     });
+  });
+
+  // The spool write landed and a later one failed, so the sheet stayed open on
+  // a spool that now has the preset's range.
+  testWidgets('a retry clears the range it wrote and has since dropped', (
+    tester,
+  ) async {
+    final suppliers = FakeSuppliers(
+      suppliers: const [Supplier(id: 5, name: 'Filamentworld')],
+    );
+    await openForm(tester, suppliers: suppliers);
+    await pickPreset(tester, 'Bambu PLA Basic');
+    await tester.tap(byLogId('spool_form.supplier_add'));
+    await settle(tester);
+    await tester.tap(find.text('Filamentworld'));
+    await settle(tester);
+
+    suppliers.failNextWrite = conflict;
+    await save(tester);
+    expect(sent()['nozzle_temp_min'], 190);
+
+    await tester.tap(byLogId('spool_form.preset.clear'));
+    await settle(tester);
+    await save(tester);
+
+    final retry = writesOf(server.requests).last.body! as Map<String, dynamic>;
+    expect(retry.containsKey('nozzle_temp_min'), isTrue);
+    expect(retry['nozzle_temp_min'], isNull);
+    expect(retry.containsKey('nozzle_temp_max'), isTrue);
+    expect(retry['nozzle_temp_max'], isNull);
   });
 
   group('a range that cannot be saved', () {
