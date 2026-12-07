@@ -66,10 +66,14 @@ class _CollapsedCard extends ConsumerWidget {
             : preheat != null
             ? Padding(
                 padding: const EdgeInsets.only(top: DashSpace.xs),
-                child: PreheatBar(
+                child: PreheatClock(
                   preheat: preheat,
-                  temperatures: status!.temperatures,
-                  height: DashStroke.regular,
+                  builder: (context, now) => PreheatBar(
+                    preheat: preheat,
+                    temperatures: status!.temperatures,
+                    height: DashStroke.regular,
+                    now: now,
+                  ),
                 ),
               )
             : null,

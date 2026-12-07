@@ -313,19 +313,20 @@ class _WallTileState extends State<WallTile> {
     AppLocalizations l10n,
     PrinterStatus status,
     QueuePreheat preheat,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      PreheatBar(
-        preheat: preheat,
-        temperatures: status.temperatures,
-        height: DashSize.d4,
-      ),
-      const SizedBox(height: DashSpace.sm),
-      PreheatClock(
-        preheat: preheat,
-        builder: (context, now) => Wrap(
+  ) => PreheatClock(
+    preheat: preheat,
+    builder: (context, now) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PreheatBar(
+          preheat: preheat,
+          temperatures: status.temperatures,
+          height: DashSize.d4,
+          now: now,
+        ),
+        const SizedBox(height: DashSpace.sm),
+        Wrap(
           spacing: DashSpace.md,
           runSpacing: DashSpace.xs,
           children: [
@@ -340,8 +341,8 @@ class _WallTileState extends State<WallTile> {
               ),
           ],
         ),
-      ),
-    ],
+      ],
+    ),
   );
 
   List<Widget> _progress(

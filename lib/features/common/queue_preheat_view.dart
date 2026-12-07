@@ -125,26 +125,36 @@ class PreheatBar extends StatelessWidget {
     required this.preheat,
     required this.temperatures,
     required this.height,
+    required this.now,
   });
 
   final QueuePreheat preheat;
   final Map<String, double>? temperatures;
   final double height;
 
+  /// From the [PreheatClock] around the surface, so the bar and the countdown
+  /// step together.
+  final DateTime now;
+
   @override
-  Widget build(BuildContext context) => PreheatClock(
-    preheat: preheat,
-    builder: (context, now) => DashProgressBar(
-      value: preheat.progress(temperatures, now),
-      height: height,
-      color: DashTokens.of(context).accentOrange,
-    ),
+  Widget build(BuildContext context) => DashProgressBar(
+    value: preheat.progress(temperatures, now),
+    height: height,
+    color: DashTokens.of(context).accentOrange,
   );
 }
 
-/// Start now: ends the wait and sends the job. Offered, as on the web, to
-/// whoever may update that job; nothing otherwise.
-class PreheatStartNowButton extends ConsumerWidget {
+/// Whether [PreheatStartNowButton] is offered, as on the web to whoever may
+/// update that job. Asked by the caller, which leaves out the button's gap too.
+bool mayStartPreheated(WidgetRef ref, QueuePreheat preheat) => canModifyOwned(
+  ref.watch(currentUserProvider).value,
+  all: Permissions.queueUpdateAll,
+  own: Permissions.queueUpdateOwn,
+  createdById: preheat.createdById,
+);
+
+/// Start now: ends the wait and sends the job.
+class PreheatStartNowButton extends StatelessWidget {
   const PreheatStartNowButton({
     super.key,
     required this.preheat,
@@ -154,22 +164,13 @@ class PreheatStartNowButton extends ConsumerWidget {
   final QueuePreheat preheat;
   final String id;
 
+  // Keyed by the job: the next one to heat here gets a button of its own.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final allowed = canModifyOwned(
-      ref.watch(currentUserProvider).value,
-      all: Permissions.queueUpdateAll,
-      own: Permissions.queueUpdateOwn,
-      createdById: preheat.createdById,
-    );
-    if (!allowed) return const SizedBox.shrink();
-    // Keyed by the job: the next one to heat here gets a button of its own.
-    return _StartNow(
-      key: ValueKey(preheat.queueItemId),
-      itemId: preheat.queueItemId,
-      id: id,
-    );
-  }
+  Widget build(BuildContext context) => _StartNow(
+    key: ValueKey(preheat.queueItemId),
+    itemId: preheat.queueItemId,
+    id: id,
+  );
 }
 
 class _StartNow extends ConsumerStatefulWidget {
@@ -188,6 +189,8 @@ class _StartNowState extends ConsumerState<_StartNow> {
   bool _sent = false;
 
   Future<void> _send() async {
+    // A second tap can land before the disabled button is drawn.
+    if (_sent) return;
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _sent = true);
@@ -217,7 +220,7 @@ class _StartNowState extends ConsumerState<_StartNow> {
 }
 
 /// The preheat where a print's panel sits on the printer card.
-class PreheatPanel extends StatelessWidget {
+class PreheatPanel extends ConsumerWidget {
   const PreheatPanel({
     super.key,
     required this.preheat,
@@ -228,7 +231,7 @@ class PreheatPanel extends StatelessWidget {
   final Map<String, double>? temperatures;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final short = preheat.shortfall;
@@ -241,34 +244,40 @@ class PreheatPanel extends StatelessWidget {
         children: [
           PreheatClock(
             preheat: preheat,
-            builder: (context, now) => Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              spacing: DashSpace.md,
-              runSpacing: DashSpace.xs,
+            builder: (context, now) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  preheatStageLabel(l10n, preheat).toUpperCase(),
-                  style: kicker,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: DashSpace.md,
+                  runSpacing: DashSpace.xs,
+                  children: [
+                    Text(
+                      preheatStageLabel(l10n, preheat).toUpperCase(),
+                      style: kicker,
+                    ),
+                    if (preheatTimeLeft(l10n, preheat, now) case final left?)
+                      Text(left, style: kicker),
+                  ],
                 ),
-                if (preheatTimeLeft(l10n, preheat, now) case final left?)
-                  Text(left, style: kicker),
+                if (preheat.jobName case final name?) ...[
+                  const SizedBox(height: DashSpace.sm),
+                  Text(
+                    name,
+                    style: t.body,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+                const SizedBox(height: DashSpace.md),
+                PreheatBar(
+                  preheat: preheat,
+                  temperatures: temperatures,
+                  height: DashSpace.sm,
+                  now: now,
+                ),
               ],
             ),
-          ),
-          if (preheat.jobName case final name?) ...[
-            const SizedBox(height: DashSpace.sm),
-            Text(
-              name,
-              style: t.body,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-          const SizedBox(height: DashSpace.md),
-          PreheatBar(
-            preheat: preheat,
-            temperatures: temperatures,
-            height: DashSpace.sm,
           ),
           const SizedBox(height: DashSpace.md),
           Text(
@@ -282,8 +291,10 @@ class PreheatPanel extends StatelessWidget {
               style: t.label.copyWith(color: t.warningInk),
             ),
           ],
-          const SizedBox(height: DashSpace.md),
-          PreheatStartNowButton(preheat: preheat, id: 'printer.start_now'),
+          if (mayStartPreheated(ref, preheat)) ...[
+            const SizedBox(height: DashSpace.md),
+            PreheatStartNowButton(preheat: preheat, id: 'printer.start_now'),
+          ],
         ],
       ),
     );

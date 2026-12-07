@@ -71,6 +71,17 @@ void main() {
       expect(offline.queuePreheat, isNull);
     });
 
+    test('of a printer that does not answer shows none, merged or not', () {
+      final dropped = PrinterStatus.fromJson({
+        'id': 1,
+        'connected': false,
+        'queue_preheat': _wire(),
+      });
+
+      expect(dropped.shownPreheat, isNull);
+      expect(_status(_wire()).shownPreheat, isNotNull);
+    });
+
     test('differs from one whose stage moved on', () {
       final soaking = _status(_wire(stage: 'soak'));
 

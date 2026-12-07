@@ -283,8 +283,10 @@ class PrinterStatus {
   final QueuePreheat? queuePreheat;
 
   /// [queuePreheat] where a screen shows it: a running print outranks it, as on
-  /// the web.
-  QueuePreheat? get shownPreheat => isPrinting ? null : queuePreheat;
+  /// the web, and a printer that does not answer shows no stage. The server
+  /// keeps the soak of one that dropped, and a REST read of it is not merged.
+  QueuePreheat? get shownPreheat =>
+      isPrinting || connected == false ? null : queuePreheat;
 
   /// The BIQU Panda Breath bound to this printer, null without one and on a
   /// server before #1466. **Not inherited by [mergedWith]**, for the reason

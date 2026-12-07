@@ -46,7 +46,7 @@ class ControllerOverview extends ConsumerWidget {
         _Lifecycle(printerId: printerId, status: status),
       if (printing && item != null)
         _SkipObjectsRow(printerId: printerId, printerName: item.printer.name),
-      if (preheat != null)
+      if (preheat != null && mayStartPreheated(ref, preheat))
         PreheatStartNowButton(preheat: preheat, id: 'controller.start_now'),
     ];
     return Row(
@@ -199,7 +199,8 @@ class _LargeOverview extends ConsumerWidget {
         _Lifecycle(printerId: printerId, status: status),
       if (printing)
         _SkipObjectsRow(printerId: printerId, printerName: item.printer.name),
-      if (status?.shownPreheat case final preheat?)
+      if (status?.shownPreheat case final preheat?
+          when mayStartPreheated(ref, preheat))
         PreheatStartNowButton(preheat: preheat, id: 'controller.start_now'),
       // The select's label sits on its top edge and, at this size, reaches
       // into the gap above it.
@@ -500,52 +501,57 @@ class _PreheatCard extends StatelessWidget {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final short = preheat.shortfall;
+    // At a large text size the page scrolls, so the lines wrap instead of
+    // losing their ends.
+    final lines = controllerLargeText(context) ? null : 1;
+    final overflow = lines == null ? null : TextOverflow.ellipsis;
     return Container(
       padding: EdgeInsets.all(
         controllerLargeText(context) ? DashSpace.sm : DashSpace.md,
       ),
       decoration: t.cardBox,
       child: Center(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PreheatClock(
-              preheat: preheat,
-              builder: (context, now) => Text(
+        child: PreheatClock(
+          preheat: preheat,
+          builder: (context, now) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
                 preheatStageLine(l10n, preheat, now),
                 style: t.titleMd.copyWith(color: t.accentOrangeInk),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: lines,
+                overflow: overflow,
               ),
-            ),
-            if (preheat.jobName case final name?)
+              if (preheat.jobName case final name?)
+                Text(
+                  name,
+                  style: t.body,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              const SizedBox(height: DashSpace.sm),
+              PreheatBar(
+                preheat: preheat,
+                temperatures: temperatures,
+                height: DashSpace.sm,
+                now: now,
+              ),
+              const SizedBox(height: DashSpace.sm),
+              // What the wait gave up on outranks the readings: the card has
+              // room for one of the two.
               Text(
-                name,
-                style: t.body,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                short == null
+                    ? preheatTemperatures(l10n, preheat, temperatures)
+                    : preheatShortfallText(l10n, short),
+                style: short == null
+                    ? t.monoLabel
+                    : t.label.copyWith(color: t.warningInk),
+                maxLines: lines,
+                overflow: overflow,
               ),
-            const SizedBox(height: DashSpace.sm),
-            PreheatBar(
-              preheat: preheat,
-              temperatures: temperatures,
-              height: DashSpace.sm,
-            ),
-            const SizedBox(height: DashSpace.sm),
-            // What the wait gave up on outranks the readings: the card has
-            // room for one of the two.
-            Text(
-              short == null
-                  ? preheatTemperatures(l10n, preheat, temperatures)
-                  : preheatShortfallText(l10n, short),
-              style: short == null
-                  ? t.monoLabel
-                  : t.label.copyWith(color: t.warningInk),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

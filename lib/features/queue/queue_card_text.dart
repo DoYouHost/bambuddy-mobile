@@ -189,7 +189,7 @@ class _QueuePreheat extends ConsumerWidget {
               style: t.label.copyWith(color: t.warningInk),
             ),
           // While picking, a tap on the card is a tick.
-          if (!selecting) ...[
+          if (!selecting && mayStartPreheated(ref, preheat)) ...[
             const SizedBox(height: DashSpace.sm),
             PreheatStartNowButton(preheat: preheat, id: 'queue.start_now'),
           ],

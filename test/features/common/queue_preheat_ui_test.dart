@@ -13,6 +13,7 @@ import 'package:bambuddy_mobile/features/queue/queue_card_text.dart';
 import 'package:bambuddy_mobile/features/wall/wall_tile.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:clock/clock.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -222,6 +223,17 @@ void main() {
       expect(_button(tester, 'printer.start_now').onPressed, isNull);
     });
 
+    testWidgets('two taps in one frame send once', (tester) async {
+      final server = _server();
+      await _pumpCard(tester, _status(_preheat()), server: server.override);
+
+      await tester.tap(byLogId('printer.start_now'));
+      await tester.tap(byLogId('printer.start_now'));
+      await tester.pumpAndSettle();
+
+      expect(writesOf(server.log.requests), hasLength(1));
+    });
+
     testWidgets('a stage that just ended says so and frees the button', (
       tester,
     ) async {
@@ -364,6 +376,31 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  testWidgets('the controller at large text keeps its lines whole', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpControllerPanel(
+      tester,
+      const Scaffold(body: ControllerOverview(printerId: 1)),
+      status: _status(_preheat(soaking: true)),
+      size: const Size(740, 360),
+      overrides: [currentUserOverride(null), ...inertDashboardPollOverrides],
+    );
+    // Lets the mock server answer what the panel asks on its way up.
+    await tester.pump(const Duration(milliseconds: 100));
+
+    for (final line in [
+      '${pl.preheatSoaking} · ${pl.preheatSoakLeft('3:12')}',
+      _temps,
+    ]) {
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(line));
+      expect(paragraph.didExceedMaxLines, isFalse, reason: line);
+    }
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the controller: the stage, and Start now with the buttons', (
