@@ -2426,10 +2426,10 @@
   "fmNotesNone": "Keine Notizen",
   "fmNotesEdit": "Notizen bearbeiten",
   "fmNotesSaved": "Notizen gespeichert",
-  "fmGroupAsVariants": "Als Alternativen gruppieren",
+  "fmGroupAsVariants": "Als Versionen gruppieren",
   "fmQueueAsVariants": "Als einen Auftrag einreihen",
-  "fmUngroupVariants": "Alternativen auflösen",
-  "fmVariantsGrouped": "{count} Dateien als Alternativen gruppiert",
+  "fmUngroupVariants": "Gruppierung aufheben",
+  "fmVariantsGrouped": "{count} Dateien als Versionen gruppiert",
   "@fmVariantsGrouped": {
     "placeholders": {
       "count": {
@@ -2437,8 +2437,8 @@
       }
     }
   },
-  "fmVariantsUngrouped": "Alternativen aufgelöst",
-  "fmVariantsMemberCount": "{count} Alternativen",
+  "fmVariantsUngrouped": "Gruppierung aufgehoben",
+  "fmVariantsMemberCount": "{count} Versionen",
   "@fmVariantsMemberCount": {
     "placeholders": {
       "count": {
@@ -5203,5 +5203,21 @@
   "projectFileFilterOption": "{name} ({count})",
   "projectFileFilterNoMatch": "Keine Datei passt zum Filter.",
   "queueVersions": "Varianten",
-  "queueVersionsNote": "Diese Varianten wurden beim Einreihen festgelegt. Zum Ändern abbrechen und neu einreihen."
+  "queueVersionsNote": "Diese Varianten wurden beim Einreihen festgelegt. Zum Ändern abbrechen und neu einreihen.",
+  "fmVersionsDeleteAll": "Alle Versionen löschen",
+  "fmVersionsDeleteConfirm": "Damit werden alle {count} Versionen von „{name}“ gelöscht.",
+  "fmVersionsDeleteElsewhere": "{count, plural, one{{count} davon liegt in einem anderen Ordner.} other{{count} davon liegen in anderen Ordnern.}}",
+  "fmVersionsUngroupConfirm": "Die {count} Versionen von „{name}“ werden wieder zu einzelnen Dateien. Es wird keine Datei gelöscht.",
+  "fmVersionsRemove": "Aus Gruppe entfernen",
+  "fmVersionsRemoved": "Aus der Gruppe entfernt",
+  "fmVersionsLocked": "Sie haben keine Berechtigung, diese Gruppe zu ändern",
+  "fmVersionsDeleteDenied": "Sie dürfen nicht jede Version löschen",
+  "fmVersionsInFolder": "im Ordner {folder}",
+  "fmVersionsInRoot": "im Hauptverzeichnis der Bibliothek",
+  "fmVersionsElsewhere": "in einem anderen Ordner",
+  "fmVersionsMixed": "Gemischt",
+  "fmVersionsPartialTitle": "Als einen Auftrag einreihen?",
+  "fmVersionsPartialMessage": "{selected} von {total} Versionen von „{name}“ sind ausgewählt. Alle {total} als einen Auftrag mit Druckeralternativen einreihen?",
+  "fmVersionsAsOneJob": "Als einen Auftrag",
+  "fmVersionsSelectedOnly": "Nur Auswahl"
 }

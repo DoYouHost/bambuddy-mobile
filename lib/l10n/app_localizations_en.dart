@@ -4535,25 +4535,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fmNotesSaved => 'Notes saved';
 
   @override
-  String get fmGroupAsVariants => 'Group as alternatives';
+  String get fmGroupAsVariants => 'Group as versions';
 
   @override
   String get fmQueueAsVariants => 'Queue as one job';
 
   @override
-  String get fmUngroupVariants => 'Ungroup alternatives';
+  String get fmUngroupVariants => 'Ungroup';
 
   @override
   String fmVariantsGrouped(int count) {
-    return '$count files grouped as alternatives';
+    return '$count files grouped as versions';
   }
 
   @override
-  String get fmVariantsUngrouped => 'Alternatives ungrouped';
+  String get fmVariantsUngrouped => 'Versions ungrouped';
 
   @override
   String fmVariantsMemberCount(int count) {
-    return '$count alternatives';
+    return '$count versions';
   }
 
   @override
@@ -11488,4 +11488,68 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get queueVersionsNote =>
       'These versions were set when the job was queued. Cancel it and queue it again to change them.';
+
+  @override
+  String get fmVersionsDeleteAll => 'Delete all versions';
+
+  @override
+  String fmVersionsDeleteConfirm(int count, String name) {
+    return 'This deletes all $count versions of “$name”.';
+  }
+
+  @override
+  String fmVersionsDeleteElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count of them are in other folders.',
+      one: '$count of them is in another folder.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fmVersionsUngroupConfirm(int count, String name) {
+    return 'The $count versions of “$name” become separate files again. No file is deleted.';
+  }
+
+  @override
+  String get fmVersionsRemove => 'Remove from group';
+
+  @override
+  String get fmVersionsRemoved => 'Removed from the group';
+
+  @override
+  String get fmVersionsLocked => 'You may not change this group';
+
+  @override
+  String get fmVersionsDeleteDenied => 'You may not delete every version';
+
+  @override
+  String fmVersionsInFolder(String folder) {
+    return 'in $folder';
+  }
+
+  @override
+  String get fmVersionsInRoot => 'in the library root';
+
+  @override
+  String get fmVersionsElsewhere => 'in another folder';
+
+  @override
+  String get fmVersionsMixed => 'Mixed';
+
+  @override
+  String get fmVersionsPartialTitle => 'Add as one job?';
+
+  @override
+  String fmVersionsPartialMessage(int selected, int total, String name) {
+    return '$selected of $total versions of “$name” are selected. Add all $total as one job with printer alternatives?';
+  }
+
+  @override
+  String get fmVersionsAsOneJob => 'As one job';
+
+  @override
+  String get fmVersionsSelectedOnly => 'Selected only';
 }

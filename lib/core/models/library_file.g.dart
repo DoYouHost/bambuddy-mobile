@@ -16,6 +16,7 @@ LibraryFile _$LibraryFileFromJson(Map<String, dynamic> json) => LibraryFile(
   isExternal: json['is_external'] as bool? ?? false,
   thumbnailPath: json['thumbnail_path'] as String?,
   duplicateCount: (json['duplicate_count'] as num?)?.toInt() ?? 0,
+  createdById: (json['created_by_id'] as num?)?.toInt(),
   createdByUsername: json['created_by_username'] as String?,
   createdAt: dateTimeFromJson(json['created_at']),
   printName: json['print_name'] as String?,

@@ -39,6 +39,7 @@ import 'library_thumbnail.dart';
 import 'queue_cost_center_sheet.dart';
 import 'queue_target_sheet.dart';
 import 'tag_sheets.dart';
+import 'version_group_tile.dart';
 
 /// File manager (library): folder navigation, thumbnails, file actions (print, queue,
 /// rename, move, delete), folder CRUD, upload, and trash. UI pattern consistent with archive screen.
@@ -55,6 +56,10 @@ class FileManagerScreen extends ConsumerStatefulWidget {
 class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   final _searchController = TextEditingController();
   final _debounce = SearchDebouncer(const Duration(milliseconds: 250));
+
+  /// The version groups opened by the user. Here, not in the listing's state:
+  /// a refresh after a version's action must not close its group.
+  final _openGroups = <int>{};
 
   @override
   void initState() {
@@ -188,17 +193,17 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     // Search and the tag filter are both library-wide — folders of the current
     // directory would be noise next to results from everywhere.
     final folders = s.isSearching || s.isTagFiltering ? const [] : s.subfolders;
-    final files = s.visibleFiles;
+    final rows = s.visibleRows;
     final notifier = ref.read(fileManagerProvider.notifier);
 
     final Widget content;
-    if (s.searching && files.isEmpty) {
+    if (s.searching && rows.isEmpty) {
       // Fetching search index, no results yet.
       content = const SliverFillRemaining(
         hasScrollBody: false,
         child: DashLoading(),
       );
-    } else if (folders.isEmpty && files.isEmpty) {
+    } else if (folders.isEmpty && rows.isEmpty) {
       content = SliverEmptyState(
         message: s.fetchFailed
             ? l10n.connectFailed
@@ -225,24 +230,24 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
                 onMove: () => _moveFolder(f),
                 onDelete: () => _deleteFolder(f),
               ),
-            for (final f in files)
-              _FileTile(
-                file: f,
-                selected: s.selected.contains(f.id),
-                selectionMode: s.selectionMode,
-                // Show folder location in global search results (root when none).
-                folderLabel: s.isSearching
-                    ? (s.folderName(f.folderId) ?? l10n.fmRoot)
-                    : null,
-                onTap: () {
-                  if (s.selectionMode) {
-                    notifier.toggleSelect(f.id);
-                  } else {
-                    _openFileSheet(f);
-                  }
-                },
-                onLongPress: () => notifier.toggleSelect(f.id),
-              ),
+            for (final row in rows)
+              if (row.isGroup)
+                _groupTile(s, row)
+              else
+                _FileTile(
+                  file: row.lead,
+                  selected: s.selected.contains(row.lead.id),
+                  selectionMode: s.selectionMode,
+                  folderLabel: _folderLabel(s, [row.lead]),
+                  onTap: () {
+                    if (s.selectionMode) {
+                      notifier.toggleSelect(row.lead.id);
+                    } else {
+                      _openFileSheet(row.lead);
+                    }
+                  },
+                  onLongPress: () => notifier.toggleSelect(row.lead.id),
+                ),
           ],
         ),
       );
@@ -264,6 +269,178 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         ],
       ),
     );
+  }
+
+  /// Where a search result lives (root when in no folder); nothing for a group
+  /// whose versions are spread over folders.
+  String? _folderLabel(FileManagerState s, List<LibraryFile> files) {
+    if (!s.isSearching) return null;
+    if ({for (final f in files) f.folderId}.length > 1) return null;
+    return s.folderName(files.first.folderId) ?? _l10n.fmRoot;
+  }
+
+  Widget _groupTile(FileManagerState s, LibraryRow row) {
+    final notifier = ref.read(fileManagerProvider.notifier);
+    final groupId = row.lead.variantGroupId!;
+    return VersionGroupTile(
+      key: ValueKey('version-group-$groupId'),
+      row: row,
+      selected: s.selected,
+      selectionMode: s.selectionMode,
+      open: _openGroups.contains(groupId),
+      folderLabel: _folderLabel(s, row.members),
+      onTap: () =>
+          s.selectionMode ? notifier.toggleGroup(row) : _openGroupSheet(row),
+      onLongPress: () => notifier.toggleGroup(row),
+      onToggleOpen: () => setState(() {
+        if (!_openGroups.remove(groupId)) _openGroups.add(groupId);
+      }),
+      onVersionTap: (f) => s.selectionMode
+          ? notifier.toggleSelect(f.id)
+          : _openFileSheet(f, inGroup: true),
+      onVersionLongPress: (f) => notifier.toggleSelect(f.id),
+    );
+  }
+
+  /// The actions of a whole group, the web's `VariantGroupActionStrip`.
+  void _openGroupSheet(LibraryRow row) {
+    final l10n = _l10n;
+    final me = ref.read(currentUserProvider).value;
+    // The server says up front what it would refuse (#3628).
+    final locked = row.members.any((f) => f.variantGroupEditable == false);
+    // No Delete for a file on a mount, as in its own sheet.
+    final external = row.members.any((f) => f.isExternal);
+    // `bulk-delete` skips another user's file without a word.
+    final mayDelete =
+        me == null ||
+        me.can(Permissions.libraryDeleteAll) ||
+        (me.can(Permissions.libraryDeleteOwn) &&
+            row.members.every((f) => f.createdById == me.id));
+    dashSheet<void>(
+      context,
+      scrollControlled: false,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            _sheetHeader(ctx, row.lead, row.name),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.playlist_add),
+              title: Text(l10n.fmQueueAsVariants),
+              subtitle: Text(l10n.fmVariantsMemberCount(row.members.length)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _queueAsVariants(row.lead);
+              },
+            ).tagged('group_actions.queue'),
+            ListTile(
+              leading: const Icon(Icons.call_split),
+              title: Text(l10n.fmUngroupVariants),
+              subtitle: locked ? Text(l10n.fmVersionsLocked) : null,
+              enabled: !locked,
+              onTap: () {
+                Navigator.pop(ctx);
+                _confirmUngroup(row);
+              },
+            ).tagged('group_actions.ungroup'),
+            if (!external)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: Text(l10n.fmVersionsDeleteAll),
+                subtitle: mayDelete ? null : Text(l10n.fmVersionsDeleteDenied),
+                enabled: mayDelete,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _deleteVersions(row);
+                },
+              ).tagged('group_actions.delete'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sheetHeader(BuildContext ctx, LibraryFile file, String title) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          DashSpace.gutter,
+          0,
+          DashSpace.gutter,
+          DashSpace.md,
+        ),
+        child: Row(
+          children: [
+            LibraryThumbnail(
+              fileId: file.id,
+              hasThumbnail: file.thumbnailPath != null,
+              size: DashSize.d56,
+            ),
+            const SizedBox(width: DashSpace.md),
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(ctx).textTheme.titleMedium,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Future<void> _confirmUngroup(LibraryRow row) async {
+    final ok = await confirmDialog(
+      context,
+      id: 'files.ungroup_confirm',
+      title: _l10n.fmUngroupVariants,
+      message: _l10n.fmVersionsUngroupConfirm(row.members.length, row.name),
+      confirmLabel: _l10n.fmUngroupVariants,
+    );
+    if (ok && mounted) await _ungroupVariants(row.lead);
+  }
+
+  /// Every version, wherever it is kept, so the question says how many are in
+  /// other folders.
+  Future<void> _deleteVersions(LibraryRow row) async {
+    final elsewhere = row.members.where((f) => f.variantElsewhere).length;
+    final ok = await confirmDialog(
+      context,
+      id: 'files.delete_versions_confirm',
+      title: _l10n.fmVersionsDeleteAll,
+      message: [
+        _l10n.fmVersionsDeleteConfirm(row.members.length, row.name),
+        if (elsewhere > 0) _l10n.fmVersionsDeleteElsewhere(elsewhere),
+      ].join(' '),
+      confirmLabel: _l10n.fmDelete,
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await ref
+          .read(libraryRepositoryProvider)
+          .bulkDelete(fileIds: [for (final f in row.members) f.id]);
+      if (!mounted) return;
+      await ref.read(fileManagerProvider.notifier).refresh();
+      if (!mounted) return;
+      _snack(_l10n.fmDeleted);
+    } on AppApiException catch (e) {
+      _failed(e, 'group_actions.delete');
+    }
+  }
+
+  Future<void> _removeVersion(LibraryFile file) async {
+    try {
+      await ref
+          .read(libraryRepositoryProvider)
+          .removeVariantGroupMember(file.variantGroupId!, file.id);
+      if (!mounted) return;
+      await ref.read(fileManagerProvider.notifier).refresh();
+      if (!mounted) return;
+      _snack(_l10n.fmVersionsRemoved);
+    } on AppApiException catch (e) {
+      _failed(e, 'file_actions.remove_version');
+    }
   }
 
   // --- Selection-mode app bar ---
@@ -300,7 +477,12 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
             IconButton(
               tooltip: l10n.fmGroupAsVariants,
               icon: const Icon(Icons.alt_route),
-              onPressed: s.selected.length < 2
+              // A file belongs to one group at most.
+              onPressed:
+                  s.selected.length < 2 ||
+                      s.selected.any(
+                        (id) => s.fileById(id)?.variantGroupId != null,
+                      )
                   ? null
                   : () => _groupAsVariants(s),
             ),
@@ -399,7 +581,9 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     );
   }
 
-  void _openFileSheet(LibraryFile file) {
+  /// [inGroup]: opened on a version of a folded group, whose own actions are on
+  /// the group's card.
+  void _openFileSheet(LibraryFile file, {bool inGroup = false}) {
     final l10n = _l10n;
     // Slicing only applies to un-sliced models (not gcode), and only when the
     // server's slicer sidecar is enabled.
@@ -431,32 +615,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DashSpace.gutter,
-                0,
-                DashSpace.gutter,
-                DashSpace.md,
-              ),
-              child: Row(
-                children: [
-                  LibraryThumbnail(
-                    fileId: file.id,
-                    hasThumbnail: file.thumbnailPath != null,
-                    size: DashSize.d56,
-                  ),
-                  const SizedBox(width: DashSpace.md),
-                  Expanded(
-                    child: Text(
-                      file.displayName,
-                      style: Theme.of(ctx).textTheme.titleMedium,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _sheetHeader(ctx, file, file.displayName),
             const Divider(height: 1),
             if (file.isPrintable) ...[
               ListTile(
@@ -476,9 +635,22 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
                 },
               ).tagged('file_actions.preview_gcode'),
             ],
-            // Only for a file that is actually grouped, so the action never
-            // appears on a server that has no variant groups at all.
-            if (file.hasVariants) ...[
+            if (inGroup)
+              ListTile(
+                leading: const Icon(Icons.call_split),
+                title: Text(l10n.fmVersionsRemove),
+                subtitle: file.variantGroupEditable == false
+                    ? Text(l10n.fmVersionsLocked)
+                    : null,
+                enabled: file.variantGroupEditable != false,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _removeVersion(file);
+                },
+              ).tagged('file_actions.remove_version'),
+            // A server that folds no groups: the file's own row stands for its
+            // group. Only for a file that is actually grouped.
+            if (!inGroup && file.hasVariants) ...[
               ListTile(
                 leading: const Icon(Icons.alt_route),
                 title: Text(l10n.fmQueueAsVariants),
@@ -827,12 +999,25 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   }
 
   /// Queue [file]'s whole group as one cross-model job — the point of grouping.
-  ///
-  /// Fetches the group first rather than trusting the cached row: the listing
-  /// carries only a count, and the scheduler needs the members in their
-  /// priority order. A group that vanished between listing and tap comes back
-  /// as null, which is the same "nothing to queue" as an ungrouped file.
   Future<void> _queueAsVariants(LibraryFile file) async {
+    // Billing refuses a job without a cost center, and no form here sets one.
+    final billing = await _billingOn();
+    if (!mounted) return;
+    final centerId = billing ? await _askCostCenter(1) : null;
+    if ((billing && centerId == null) || !mounted) return;
+    await _queueGroup(file, centerId, 'file_actions.queue_variants');
+  }
+
+  /// Whether the group went in.
+  ///
+  /// Fetches the group first rather than trusting the cached row: the scheduler
+  /// needs every member in its priority order. A group that vanished between
+  /// listing and tap comes back as null.
+  Future<bool> _queueGroup(
+    LibraryFile file,
+    int? centerId,
+    String action,
+  ) async {
     // Taken before the first await: the gates below are read after it.
     final providers = ProviderScope.containerOf(context, listen: false);
     try {
@@ -840,14 +1025,9 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
           .read(libraryRepositoryProvider)
           .variantGroupForFile(file.id);
       if (group == null || group.members.length < 2) {
-        if (!mounted) return;
-        _snack(_l10n.fmVariantsGone);
-        return;
+        if (mounted) _snack(_l10n.fmVariantsGone);
+        return false;
       }
-      // Billing refuses a job without a cost center, and no form here sets one.
-      final billing = await settledBillingEnabled(providers);
-      final centerId = billing ? await _askCostCenter(1) : null;
-      if (billing && centerId == null) return;
       await providers.read(queueRepositoryProvider).addCrossModel(
         [for (final m in group.members) m.libraryFileId],
         options: QueueCreateOptions(
@@ -855,16 +1035,13 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
           costCenterId: centerId,
         ),
       );
-      if (!mounted) return;
-      _snack(_l10n.fmAddedToQueue);
+      if (mounted) _snack(_l10n.fmAddedToQueue);
+      return true;
     } on AppApiException catch (e) {
       // A billing server refuses the job for want of a cost center; the
       // queue's own wording says what to do about it.
-      _failed(
-        e,
-        'file_actions.queue_variants',
-        message: queueRefusal(_l10n, e),
-      );
+      _failed(e, action, message: mounted ? queueRefusal(_l10n, e) : null);
+      return false;
     }
   }
 
@@ -883,28 +1060,98 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     }
   }
 
+  /// A fully ticked group is one job, the rest go in file by file. What got in
+  /// leaves the selection, so a second try after a failure repeats nothing.
   Future<void> _addSelectedToQueue(FileManagerState s) async {
-    final only = s.selected.length == 1
-        ? s.files.where((f) => f.id == s.selected.single).firstOrNull
-        : null;
-    if (only != null && await _billingOn()) {
-      final added = await _printFile(only, schedule: QueueScheduleType.queue);
-      if (added && mounted) {
-        ref.read(fileManagerProvider.notifier).clearSelection();
-      }
+    var (whole: jobs, :partial) = s.selectedGroups;
+    if (partial.isNotEmpty) {
+      final asOne = await _askPartial(partial, s.selected);
+      if (asOne == null || !mounted) return;
+      if (asOne) jobs = [...jobs, ...partial];
+    }
+    final inJobs = {
+      for (final row in jobs)
+        for (final f in row.members) f.id,
+    };
+    final loose = [
+      for (final id in s.selected)
+        if (!inJobs.contains(id)) id,
+    ];
+    final slicedFor = [for (final id in loose) s.fileById(id)?.slicedForModel];
+    final notifier = ref.read(fileManagerProvider.notifier);
+    if (jobs.isEmpty) {
+      final only = loose.length == 1 ? s.fileById(loose.single) : null;
+      final added = only != null && await _billingOn()
+          ? await _printFile(only, schedule: QueueScheduleType.queue)
+          : await _queueFiles(
+              loose,
+              'files.add_to_queue',
+              slicedFor: slicedFor,
+            );
+      if (added && mounted) notifier.clearSelection();
       return;
     }
-    final added = await _queueFiles(
-      s.selected.toList(),
-      'files.add_to_queue',
-      slicedFor: [
-        for (final f in s.files)
-          if (s.selected.contains(f.id)) f.slicedForModel,
-      ],
-    );
-    if (added && mounted) {
-      ref.read(fileManagerProvider.notifier).clearSelection();
+    // One cost center for everything, asked once.
+    final billing = await _billingOn();
+    if (!mounted) return;
+    final centerId = billing
+        ? await _askCostCenter(jobs.length + loose.length)
+        : null;
+    if ((billing && centerId == null) || !mounted) return;
+    // The files first: backing out of their target sheet queues nothing.
+    if (loose.isNotEmpty) {
+      final added = await _queueFiles(
+        loose,
+        'files.add_to_queue',
+        slicedFor: slicedFor,
+        centerId: centerId,
+      );
+      if (!added || !mounted) return;
+      notifier.deselect(loose);
     }
+    for (final row in jobs) {
+      if (!await _queueGroup(row.lead, centerId, 'files.add_to_queue')) return;
+      if (!mounted) return;
+      notifier.deselect([for (final f in row.members) f.id]);
+    }
+  }
+
+  /// The web's question about a group ticked in part: null to back out, true to
+  /// queue each such group whole, false to queue only what is ticked.
+  Future<bool?> _askPartial(List<LibraryRow> partial, Set<int> selected) {
+    final l10n = _l10n;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.fmVersionsPartialTitle),
+        content: SingleChildScrollView(
+          child: Text(
+            [
+              for (final row in partial)
+                l10n.fmVersionsPartialMessage(
+                  row.members.where((f) => selected.contains(f.id)).length,
+                  row.members.length,
+                  row.name,
+                ),
+            ].join('\n'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l10n.cancel),
+          ).tagged('files.partial_cancel'),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.fmVersionsSelectedOnly),
+          ).tagged('files.partial_selected'),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.fmVersionsAsOneJob),
+          ).tagged('files.partial_one_job'),
+        ],
+      ),
+    );
   }
 
   /// On a billing server the job needs a cost center, which only the print form
@@ -1022,14 +1269,18 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     List<int> ids,
     String action, {
     required List<String?> slicedFor,
+    int? centerId,
   }) async {
     final repo = ref.read(libraryRepositoryProvider);
     // The bulk route checks no budget and takes no cost center, so on a billing
     // server it would queue jobs that can then never start: each file goes in
     // on its own request instead, charged to the center asked for here.
-    final billing = await _billingOn();
-    final centerId = billing ? await _askCostCenter(ids.length) : null;
-    if (billing && centerId == null) return false;
+    // A caller that already asked passes [centerId].
+    if (centerId == null && await _billingOn()) {
+      if (!mounted) return false;
+      centerId = await _askCostCenter(ids.length);
+      if (centerId == null) return false;
+    }
     if (!mounted) return false;
     try {
       QueueTarget target = (printerId: null, model: null);
@@ -1591,15 +1842,9 @@ class _FileTile extends StatelessWidget {
                 vertical: DashSpace.sm,
               ),
               decoration: BoxDecoration(
-                color: selected
-                    ? t.accentGreen.withValues(alpha: DashAlpha.faint)
-                    : t.subCard,
+                color: fileCardColors(t, selected).fill,
                 borderRadius: BorderRadius.circular(DashRadius.xl),
-                border: Border.all(
-                  color: selected
-                      ? t.accentGreen.withValues(alpha: DashAlpha.outline)
-                      : t.subCardBorder,
-                ),
+                border: Border.all(color: fileCardColors(t, selected).border),
               ),
               child: Row(
                 children: [

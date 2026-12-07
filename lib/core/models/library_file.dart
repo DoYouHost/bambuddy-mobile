@@ -22,6 +22,7 @@ class LibraryFile {
     this.isExternal = false,
     this.thumbnailPath,
     this.duplicateCount = 0,
+    this.createdById,
     this.createdByUsername,
     this.createdAt,
     this.printName,
@@ -71,6 +72,8 @@ class LibraryFile {
   /// Duplicate count (same hash elsewhere in library).
   @JsonKey(defaultValue: 0)
   final int duplicateCount;
+
+  final int? createdById;
 
   /// Username who uploaded the file.
   final String? createdByUsername;

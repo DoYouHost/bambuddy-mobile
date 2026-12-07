@@ -3007,10 +3007,10 @@
   "fmNotesNone": "No notes",
   "fmNotesEdit": "Edit notes",
   "fmNotesSaved": "Notes saved",
-  "fmGroupAsVariants": "Group as alternatives",
+  "fmGroupAsVariants": "Group as versions",
   "fmQueueAsVariants": "Queue as one job",
-  "fmUngroupVariants": "Ungroup alternatives",
-  "fmVariantsGrouped": "{count} files grouped as alternatives",
+  "fmUngroupVariants": "Ungroup",
+  "fmVariantsGrouped": "{count} files grouped as versions",
   "@fmVariantsGrouped": {
     "placeholders": {
       "count": {
@@ -3018,8 +3018,8 @@
       }
     }
   },
-  "fmVariantsUngrouped": "Alternatives ungrouped",
-  "fmVariantsMemberCount": "{count} alternatives",
+  "fmVariantsUngrouped": "Versions ungrouped",
+  "fmVariantsMemberCount": "{count} versions",
   "@fmVariantsMemberCount": {
     "placeholders": {
       "count": {
@@ -8658,5 +8658,68 @@
   },
   "projectFileFilterNoMatch": "No files match the filter.",
   "queueVersions": "Versions",
-  "queueVersionsNote": "These versions were set when the job was queued. Cancel it and queue it again to change them."
+  "queueVersionsNote": "These versions were set when the job was queued. Cancel it and queue it again to change them.",
+  "fmVersionsDeleteAll": "Delete all versions",
+  "fmVersionsDeleteConfirm": "This deletes all {count} versions of “{name}”.",
+  "@fmVersionsDeleteConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fmVersionsDeleteElsewhere": "{count, plural, one{{count} of them is in another folder.} other{{count} of them are in other folders.}}",
+  "@fmVersionsDeleteElsewhere": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fmVersionsUngroupConfirm": "The {count} versions of “{name}” become separate files again. No file is deleted.",
+  "@fmVersionsUngroupConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fmVersionsRemove": "Remove from group",
+  "fmVersionsRemoved": "Removed from the group",
+  "fmVersionsLocked": "You may not change this group",
+  "fmVersionsDeleteDenied": "You may not delete every version",
+  "fmVersionsInFolder": "in {folder}",
+  "@fmVersionsInFolder": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "fmVersionsInRoot": "in the library root",
+  "fmVersionsElsewhere": "in another folder",
+  "fmVersionsMixed": "Mixed",
+  "fmVersionsPartialTitle": "Add as one job?",
+  "fmVersionsPartialMessage": "{selected} of {total} versions of “{name}” are selected. Add all {total} as one job with printer alternatives?",
+  "@fmVersionsPartialMessage": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fmVersionsAsOneJob": "As one job",
+  "fmVersionsSelectedOnly": "Selected only"
 }

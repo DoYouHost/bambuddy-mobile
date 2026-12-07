@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app_util/app_util.dart';
 
@@ -207,19 +208,7 @@ class FileManagerState {
   /// says of the others.
   List<LibraryRow> get visibleRows {
     final q = query.trim().toLowerCase();
-    final groups = <int, List<LibraryFile>>{};
-    for (final f in _source) {
-      if (f.variantGroupId case final id? when f.variantPosition != null) {
-        (groups[id] ??= []).add(f);
-      }
-    }
-    for (final versions in groups.values) {
-      versions.sort((a, b) {
-        final byPosition = a.variantPosition!.compareTo(b.variantPosition!);
-        return byPosition != 0 ? byPosition : a.id.compareTo(b.id);
-      });
-    }
-
+    final groups = _versions;
     final listed = <int>{};
     final rows = <LibraryRow>[];
     for (final f in _source) {
@@ -234,6 +223,48 @@ class FileManagerState {
       }
     }
     return _sorted(rows);
+  }
+
+  /// The versions of each group in the listing, in version order. Empty from a
+  /// server that gives no places.
+  Map<int, List<LibraryFile>> get _versions {
+    final groups = <int, List<LibraryFile>>{};
+    for (final f in _source) {
+      if (f.variantGroupId case final id? when f.variantPosition != null) {
+        (groups[id] ??= []).add(f);
+      }
+    }
+    for (final versions in groups.values) {
+      versions.sort((a, b) {
+        final byPosition = a.variantPosition!.compareTo(b.variantPosition!);
+        return byPosition != 0 ? byPosition : a.id.compareTo(b.id);
+      });
+    }
+    return groups;
+  }
+
+  LibraryFile? fileById(int id) => _source.firstWhereOrNull((f) => f.id == id);
+
+  /// How the selection queues (#3628), as the web's `planBulkPrint`: a group
+  /// whose versions here are all ticked is one job, one ticked in part is asked
+  /// about. A group the search now hides counts too, its ticks being kept.
+  /// Both in the order ticked.
+  ({List<LibraryRow> whole, List<LibraryRow> partial}) get selectedGroups {
+    final order = selected.toList();
+    int tickedAt(LibraryRow row) =>
+        row.members.map((f) => order.indexOf(f.id)).where((i) => i >= 0).min;
+    final whole = <LibraryRow>[];
+    final partial = <LibraryRow>[];
+    for (final versions in _versions.values) {
+      if (versions.length < 2) continue;
+      final here = versions.where((f) => !f.variantElsewhere);
+      final ticked = here.where((f) => selected.contains(f.id)).length;
+      if (ticked == 0) continue;
+      (ticked == here.length ? whole : partial).add(LibraryRow(versions));
+    }
+    int byTick(LibraryRow a, LibraryRow b) =>
+        tickedAt(a).compareTo(tickedAt(b));
+    return (whole: whole..sort(byTick), partial: partial..sort(byTick));
   }
 
   /// The files here one by one, for a list that folds nothing (the
@@ -451,6 +482,22 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
   void toggleSelect(int fileId) => _update((s) {
     final next = {...s.selected};
     next.contains(fileId) ? next.remove(fileId) : next.add(fileId);
+    return s.copyWith(selected: next, selectionMode: next.isNotEmpty);
+  });
+
+  /// A group's tick: every version in this folder, or none when all are ticked.
+  void toggleGroup(LibraryRow row) => _update((s) {
+    final here = [
+      for (final f in row.members)
+        if (!f.variantElsewhere) f.id,
+    ];
+    final next = {...s.selected};
+    here.every(next.contains) ? next.removeAll(here) : next.addAll(here);
+    return s.copyWith(selected: next, selectionMode: next.isNotEmpty);
+  });
+
+  void deselect(Iterable<int> ids) => _update((s) {
+    final next = {...s.selected}..removeAll(ids);
     return s.copyWith(selected: next, selectionMode: next.isNotEmpty);
   });
 

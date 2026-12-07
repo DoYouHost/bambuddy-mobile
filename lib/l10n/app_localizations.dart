@@ -7463,7 +7463,7 @@ abstract class AppLocalizations {
   /// No description provided for @fmGroupAsVariants.
   ///
   /// In en, this message translates to:
-  /// **'Group as alternatives'**
+  /// **'Group as versions'**
   String get fmGroupAsVariants;
 
   /// No description provided for @fmQueueAsVariants.
@@ -7475,25 +7475,25 @@ abstract class AppLocalizations {
   /// No description provided for @fmUngroupVariants.
   ///
   /// In en, this message translates to:
-  /// **'Ungroup alternatives'**
+  /// **'Ungroup'**
   String get fmUngroupVariants;
 
   /// No description provided for @fmVariantsGrouped.
   ///
   /// In en, this message translates to:
-  /// **'{count} files grouped as alternatives'**
+  /// **'{count} files grouped as versions'**
   String fmVariantsGrouped(int count);
 
   /// No description provided for @fmVariantsUngrouped.
   ///
   /// In en, this message translates to:
-  /// **'Alternatives ungrouped'**
+  /// **'Versions ungrouped'**
   String get fmVariantsUngrouped;
 
   /// No description provided for @fmVariantsMemberCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} alternatives'**
+  /// **'{count} versions'**
   String fmVariantsMemberCount(int count);
 
   /// No description provided for @fmVariantsGone.
@@ -18947,6 +18947,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'These versions were set when the job was queued. Cancel it and queue it again to change them.'**
   String get queueVersionsNote;
+
+  /// No description provided for @fmVersionsDeleteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all versions'**
+  String get fmVersionsDeleteAll;
+
+  /// No description provided for @fmVersionsDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes all {count} versions of “{name}”.'**
+  String fmVersionsDeleteConfirm(int count, String name);
+
+  /// No description provided for @fmVersionsDeleteElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} of them is in another folder.} other{{count} of them are in other folders.}}'**
+  String fmVersionsDeleteElsewhere(int count);
+
+  /// No description provided for @fmVersionsUngroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The {count} versions of “{name}” become separate files again. No file is deleted.'**
+  String fmVersionsUngroupConfirm(int count, String name);
+
+  /// No description provided for @fmVersionsRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from group'**
+  String get fmVersionsRemove;
+
+  /// No description provided for @fmVersionsRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the group'**
+  String get fmVersionsRemoved;
+
+  /// No description provided for @fmVersionsLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You may not change this group'**
+  String get fmVersionsLocked;
+
+  /// No description provided for @fmVersionsDeleteDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You may not delete every version'**
+  String get fmVersionsDeleteDenied;
+
+  /// No description provided for @fmVersionsInFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'in {folder}'**
+  String fmVersionsInFolder(String folder);
+
+  /// No description provided for @fmVersionsInRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'in the library root'**
+  String get fmVersionsInRoot;
+
+  /// No description provided for @fmVersionsElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'in another folder'**
+  String get fmVersionsElsewhere;
+
+  /// No description provided for @fmVersionsMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed'**
+  String get fmVersionsMixed;
+
+  /// No description provided for @fmVersionsPartialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add as one job?'**
+  String get fmVersionsPartialTitle;
+
+  /// No description provided for @fmVersionsPartialMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{selected} of {total} versions of “{name}” are selected. Add all {total} as one job with printer alternatives?'**
+  String fmVersionsPartialMessage(int selected, int total, String name);
+
+  /// No description provided for @fmVersionsAsOneJob.
+  ///
+  /// In en, this message translates to:
+  /// **'As one job'**
+  String get fmVersionsAsOneJob;
+
+  /// No description provided for @fmVersionsSelectedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected only'**
+  String get fmVersionsSelectedOnly;
 }
 
 class _AppLocalizationsDelegate

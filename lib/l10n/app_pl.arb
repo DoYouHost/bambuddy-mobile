@@ -1844,10 +1844,10 @@
   "fmNotesNone": "Brak notatek",
   "fmNotesEdit": "Edytuj notatki",
   "fmNotesSaved": "Zapisano notatki",
-  "fmGroupAsVariants": "Zgrupuj jako warianty",
+  "fmGroupAsVariants": "Grupuj jako wersje",
   "fmQueueAsVariants": "Dodaj do kolejki jako jedno zadanie",
-  "fmUngroupVariants": "Rozgrupuj warianty",
-  "fmVariantsGrouped": "Zgrupowano {count} plików jako warianty",
+  "fmUngroupVariants": "Rozgrupuj",
+  "fmVariantsGrouped": "Zgrupowano pliki jako wersje: {count}",
   "@fmVariantsGrouped": {
     "placeholders": {
       "count": {
@@ -1855,8 +1855,8 @@
       }
     }
   },
-  "fmVariantsUngrouped": "Rozgrupowano warianty",
-  "fmVariantsMemberCount": "{count} wariantów",
+  "fmVariantsUngrouped": "Rozgrupowano wersje",
+  "fmVariantsMemberCount": "Wersje: {count}",
   "@fmVariantsMemberCount": {
     "placeholders": {
       "count": {
@@ -4514,5 +4514,21 @@
   "projectFileFilterOption": "{name} ({count})",
   "projectFileFilterNoMatch": "Żaden plik nie pasuje do filtra.",
   "queueVersions": "Wersje",
-  "queueVersionsNote": "Wersje ustawiono przy dodawaniu zadania do kolejki. Aby je zmienić, anuluj zadanie i dodaj je ponownie."
+  "queueVersionsNote": "Wersje ustawiono przy dodawaniu zadania do kolejki. Aby je zmienić, anuluj zadanie i dodaj je ponownie.",
+  "fmVersionsDeleteAll": "Usuń wszystkie wersje",
+  "fmVersionsDeleteConfirm": "To usunie wszystkie wersje ({count}) „{name}”.",
+  "fmVersionsDeleteElsewhere": "{count, plural, one{{count} z nich jest w innym folderze.} other{Z nich w innych folderach: {count}.}}",
+  "fmVersionsUngroupConfirm": "Wersje ({count}) „{name}” znów będą osobnymi plikami. Żaden plik nie zostanie usunięty.",
+  "fmVersionsRemove": "Usuń z grupy",
+  "fmVersionsRemoved": "Usunięto z grupy",
+  "fmVersionsLocked": "Nie masz uprawnień do zmiany tej grupy",
+  "fmVersionsDeleteDenied": "Nie masz uprawnień do usunięcia każdej wersji",
+  "fmVersionsInFolder": "w folderze {folder}",
+  "fmVersionsInRoot": "w katalogu głównym biblioteki",
+  "fmVersionsElsewhere": "w innym folderze",
+  "fmVersionsMixed": "Mieszane",
+  "fmVersionsPartialTitle": "Dodać jako jedno zadanie?",
+  "fmVersionsPartialMessage": "Zaznaczono {selected} z {total} wersji „{name}”. Dodać wszystkie {total} jako jedno zadanie z alternatywnymi drukarkami?",
+  "fmVersionsAsOneJob": "Jako jedno zadanie",
+  "fmVersionsSelectedOnly": "Tylko zaznaczone"
 }

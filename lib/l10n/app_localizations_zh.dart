@@ -4366,25 +4366,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fmNotesSaved => '备注已保存';
 
   @override
-  String get fmGroupAsVariants => '按备选方案分组';
+  String get fmGroupAsVariants => '归为版本组';
 
   @override
   String get fmQueueAsVariants => '作为一个任务加入队列';
 
   @override
-  String get fmUngroupVariants => '取消备选分组';
+  String get fmUngroupVariants => '取消分组';
 
   @override
   String fmVariantsGrouped(int count) {
-    return '$count 个文件已作为备选方案分组';
+    return '已将 $count 个文件归为版本组';
   }
 
   @override
-  String get fmVariantsUngrouped => '已取消备选分组';
+  String get fmVariantsUngrouped => '已取消版本分组';
 
   @override
   String fmVariantsMemberCount(int count) {
-    return '$count 个备选';
+    return '$count 个版本';
   }
 
   @override
@@ -10991,4 +10991,67 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get queueVersionsNote => '这些版本在任务加入队列时确定。如需更改，请取消后重新加入队列。';
+
+  @override
+  String get fmVersionsDeleteAll => '删除所有版本';
+
+  @override
+  String fmVersionsDeleteConfirm(int count, String name) {
+    return '这将删除“$name”的全部 $count 个版本。';
+  }
+
+  @override
+  String fmVersionsDeleteElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '其中 $count 个位于其他文件夹。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fmVersionsUngroupConfirm(int count, String name) {
+    return '“$name”的 $count 个版本将重新变为独立文件，不会删除任何文件。';
+  }
+
+  @override
+  String get fmVersionsRemove => '从组中移除';
+
+  @override
+  String get fmVersionsRemoved => '已从组中移除';
+
+  @override
+  String get fmVersionsLocked => '您没有更改此组的权限';
+
+  @override
+  String get fmVersionsDeleteDenied => '您无权删除每个版本';
+
+  @override
+  String fmVersionsInFolder(String folder) {
+    return '位于 $folder';
+  }
+
+  @override
+  String get fmVersionsInRoot => '位于库根目录';
+
+  @override
+  String get fmVersionsElsewhere => '位于其他文件夹';
+
+  @override
+  String get fmVersionsMixed => '混合';
+
+  @override
+  String get fmVersionsPartialTitle => '作为一个任务加入？';
+
+  @override
+  String fmVersionsPartialMessage(int selected, int total, String name) {
+    return '已选择“$name”$total 个版本中的 $selected 个。是否将全部 $total 个版本作为一个带备选打印机的任务加入？';
+  }
+
+  @override
+  String get fmVersionsAsOneJob => '作为一个任务';
+
+  @override
+  String get fmVersionsSelectedOnly => '仅所选';
 }

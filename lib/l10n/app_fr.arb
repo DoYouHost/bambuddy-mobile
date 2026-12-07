@@ -2426,10 +2426,10 @@
   "fmNotesNone": "Aucune note",
   "fmNotesEdit": "Modifier les notes",
   "fmNotesSaved": "Notes enregistrées",
-  "fmGroupAsVariants": "Regrouper comme alternatives",
+  "fmGroupAsVariants": "Grouper comme versions",
   "fmQueueAsVariants": "Mettre en file d'attente comme une seule tâche",
-  "fmUngroupVariants": "Dissocier les alternatives",
-  "fmVariantsGrouped": "{count} fichiers regroupés comme alternatives",
+  "fmUngroupVariants": "Dissocier",
+  "fmVariantsGrouped": "{count} fichiers groupés comme versions",
   "@fmVariantsGrouped": {
     "placeholders": {
       "count": {
@@ -2437,8 +2437,8 @@
       }
     }
   },
-  "fmVariantsUngrouped": "Alternatives dissociées",
-  "fmVariantsMemberCount": "{count} alternatives",
+  "fmVariantsUngrouped": "Versions dissociées",
+  "fmVariantsMemberCount": "Versions : {count}",
   "@fmVariantsMemberCount": {
     "placeholders": {
       "count": {
@@ -5203,5 +5203,21 @@
   "projectFileFilterOption": "{name} ({count})",
   "projectFileFilterNoMatch": "Aucun fichier ne correspond au filtre.",
   "queueVersions": "Versions",
-  "queueVersionsNote": "Ces versions ont été définies lors de la mise en file. Pour les modifier, annulez le travail et remettez-le en file."
+  "queueVersionsNote": "Ces versions ont été définies lors de la mise en file. Pour les modifier, annulez le travail et remettez-le en file.",
+  "fmVersionsDeleteAll": "Supprimer toutes les versions",
+  "fmVersionsDeleteConfirm": "Cela supprime les {count} versions de « {name} ».",
+  "fmVersionsDeleteElsewhere": "{count, plural, one{{count} se trouve dans un autre dossier.} other{{count} se trouvent dans d’autres dossiers.}}",
+  "fmVersionsUngroupConfirm": "Les {count} versions de « {name} » redeviennent des fichiers indépendants. Aucun fichier n’est supprimé.",
+  "fmVersionsRemove": "Retirer du groupe",
+  "fmVersionsRemoved": "Retiré du groupe",
+  "fmVersionsLocked": "Vous n’avez pas la permission de modifier ce groupe",
+  "fmVersionsDeleteDenied": "Vous ne pouvez pas supprimer chaque version",
+  "fmVersionsInFolder": "dans {folder}",
+  "fmVersionsInRoot": "à la racine de la bibliothèque",
+  "fmVersionsElsewhere": "dans un autre dossier",
+  "fmVersionsMixed": "Mixte",
+  "fmVersionsPartialTitle": "Ajouter en une seule tâche ?",
+  "fmVersionsPartialMessage": "{selected} versions sur {total} de « {name} » sont sélectionnées. Ajouter les {total} en une seule tâche avec des imprimantes alternatives ?",
+  "fmVersionsAsOneJob": "En une seule tâche",
+  "fmVersionsSelectedOnly": "Sélection seulement"
 }

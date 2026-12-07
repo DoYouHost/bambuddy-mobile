@@ -2426,10 +2426,10 @@
   "fmNotesNone": "Sin notas",
   "fmNotesEdit": "Editar notas",
   "fmNotesSaved": "Notas guardadas",
-  "fmGroupAsVariants": "Agrupar como alternativas",
+  "fmGroupAsVariants": "Agrupar como versiones",
   "fmQueueAsVariants": "Añadir a la cola como un solo trabajo",
-  "fmUngroupVariants": "Desagrupar alternativas",
-  "fmVariantsGrouped": "{count} archivos agrupados como alternativas",
+  "fmUngroupVariants": "Desagrupar",
+  "fmVariantsGrouped": "{count} archivos agrupados como versiones",
   "@fmVariantsGrouped": {
     "placeholders": {
       "count": {
@@ -2437,8 +2437,8 @@
       }
     }
   },
-  "fmVariantsUngrouped": "Alternativas desagrupadas",
-  "fmVariantsMemberCount": "{count} alternativas",
+  "fmVariantsUngrouped": "Versiones desagrupadas",
+  "fmVariantsMemberCount": "{count} versiones",
   "@fmVariantsMemberCount": {
     "placeholders": {
       "count": {
@@ -5203,5 +5203,21 @@
   "projectFileFilterOption": "{name} ({count})",
   "projectFileFilterNoMatch": "Ningún archivo coincide con el filtro.",
   "queueVersions": "Versiones",
-  "queueVersionsNote": "Estas versiones se fijaron al poner el trabajo en cola. Para cambiarlas, cancélalo y vuelve a ponerlo en cola."
+  "queueVersionsNote": "Estas versiones se fijaron al poner el trabajo en cola. Para cambiarlas, cancélalo y vuelve a ponerlo en cola.",
+  "fmVersionsDeleteAll": "Eliminar todas las versiones",
+  "fmVersionsDeleteConfirm": "Esto elimina las {count} versiones de «{name}».",
+  "fmVersionsDeleteElsewhere": "{count, plural, one{{count} de ellas está en otra carpeta.} other{{count} de ellas están en otras carpetas.}}",
+  "fmVersionsUngroupConfirm": "Las {count} versiones de «{name}» vuelven a ser archivos independientes. No se elimina ningún archivo.",
+  "fmVersionsRemove": "Quitar del grupo",
+  "fmVersionsRemoved": "Quitado del grupo",
+  "fmVersionsLocked": "No tiene permiso para cambiar este grupo",
+  "fmVersionsDeleteDenied": "No tiene permiso para eliminar todas las versiones",
+  "fmVersionsInFolder": "en {folder}",
+  "fmVersionsInRoot": "en la raíz de la biblioteca",
+  "fmVersionsElsewhere": "en otra carpeta",
+  "fmVersionsMixed": "Mixto",
+  "fmVersionsPartialTitle": "¿Añadir como un solo trabajo?",
+  "fmVersionsPartialMessage": "{selected} de {total} versiones de «{name}» están seleccionadas. ¿Añadir las {total} como un solo trabajo con impresoras alternativas?",
+  "fmVersionsAsOneJob": "Como un solo trabajo",
+  "fmVersionsSelectedOnly": "Solo la selección"
 }

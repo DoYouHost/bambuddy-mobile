@@ -4577,25 +4577,25 @@ class AppLocalizationsPt extends AppLocalizations {
   String get fmNotesSaved => 'Notas guardadas';
 
   @override
-  String get fmGroupAsVariants => 'Agrupar como alternativas';
+  String get fmGroupAsVariants => 'Agrupar como versões';
 
   @override
   String get fmQueueAsVariants => 'Colocar na fila como um só trabalho';
 
   @override
-  String get fmUngroupVariants => 'Desagrupar alternativas';
+  String get fmUngroupVariants => 'Desagrupar';
 
   @override
   String fmVariantsGrouped(int count) {
-    return '$count ficheiros agrupados como alternativas';
+    return '$count ficheiros agrupados como versões';
   }
 
   @override
-  String get fmVariantsUngrouped => 'Alternativas desagrupadas';
+  String get fmVariantsUngrouped => 'Versões desagrupadas';
 
   @override
   String fmVariantsMemberCount(int count) {
-    return '$count alternativas';
+    return '$count versões';
   }
 
   @override
@@ -11609,6 +11609,70 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get queueVersionsNote =>
       'Estas versões foram definidas ao colocar o trabalho na fila. Para as alterar, cancele-o e volte a colocá-lo na fila.';
+
+  @override
+  String get fmVersionsDeleteAll => 'Eliminar todas as versões';
+
+  @override
+  String fmVersionsDeleteConfirm(int count, String name) {
+    return 'Isto elimina todas as $count versões de «$name».';
+  }
+
+  @override
+  String fmVersionsDeleteElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delas estão noutras pastas.',
+      one: '$count delas está noutra pasta.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fmVersionsUngroupConfirm(int count, String name) {
+    return 'As $count versões de «$name» voltam a ser ficheiros separados. Nenhum ficheiro é eliminado.';
+  }
+
+  @override
+  String get fmVersionsRemove => 'Remover do grupo';
+
+  @override
+  String get fmVersionsRemoved => 'Removido do grupo';
+
+  @override
+  String get fmVersionsLocked => 'Não tem permissão para alterar este grupo';
+
+  @override
+  String get fmVersionsDeleteDenied => 'Não pode eliminar todas as versões';
+
+  @override
+  String fmVersionsInFolder(String folder) {
+    return 'em $folder';
+  }
+
+  @override
+  String get fmVersionsInRoot => 'na raiz da biblioteca';
+
+  @override
+  String get fmVersionsElsewhere => 'noutra pasta';
+
+  @override
+  String get fmVersionsMixed => 'Misto';
+
+  @override
+  String get fmVersionsPartialTitle => 'Adicionar como um só trabalho?';
+
+  @override
+  String fmVersionsPartialMessage(int selected, int total, String name) {
+    return '$selected de $total versões de «$name» estão selecionadas. Adicionar as $total como um só trabalho com impressoras alternativas?';
+  }
+
+  @override
+  String get fmVersionsAsOneJob => 'Como um só trabalho';
+
+  @override
+  String get fmVersionsSelectedOnly => 'Só os selecionados';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -16192,25 +16256,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get fmNotesSaved => 'Notas salvas';
 
   @override
-  String get fmGroupAsVariants => 'Agrupar como alternativas';
+  String get fmGroupAsVariants => 'Agrupar como versões';
 
   @override
   String get fmQueueAsVariants => 'Enfileirar como um trabalho';
 
   @override
-  String get fmUngroupVariants => 'Desagrupar alternativas';
+  String get fmUngroupVariants => 'Desagrupar';
 
   @override
   String fmVariantsGrouped(int count) {
-    return '$count arquivos agrupados como alternativas';
+    return '$count arquivos agrupados como versões';
   }
 
   @override
-  String get fmVariantsUngrouped => 'Alternativas desagrupadas';
+  String get fmVariantsUngrouped => 'Versões desagrupadas';
 
   @override
   String fmVariantsMemberCount(int count) {
-    return '$count alternativas';
+    return '$count versões';
   }
 
   @override
@@ -23227,4 +23291,69 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get queueVersionsNote =>
       'Estas versões foram definidas ao enfileirar o trabalho. Para alterá-las, cancele e enfileire de novo.';
+
+  @override
+  String get fmVersionsDeleteAll => 'Excluir todas as versões';
+
+  @override
+  String fmVersionsDeleteConfirm(int count, String name) {
+    return 'Isso exclui todas as $count versões de \"$name\".';
+  }
+
+  @override
+  String fmVersionsDeleteElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count delas estão em outras pastas.',
+      one: '$count delas está em outra pasta.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fmVersionsUngroupConfirm(int count, String name) {
+    return 'As $count versões de \"$name\" voltam a ser arquivos separados. Nenhum arquivo é excluído.';
+  }
+
+  @override
+  String get fmVersionsRemove => 'Remover do grupo';
+
+  @override
+  String get fmVersionsRemoved => 'Removido do grupo';
+
+  @override
+  String get fmVersionsLocked =>
+      'Você não tem permissão para alterar este grupo';
+
+  @override
+  String get fmVersionsDeleteDenied => 'Você não pode excluir todas as versões';
+
+  @override
+  String fmVersionsInFolder(String folder) {
+    return 'em $folder';
+  }
+
+  @override
+  String get fmVersionsInRoot => 'na raiz da biblioteca';
+
+  @override
+  String get fmVersionsElsewhere => 'em outra pasta';
+
+  @override
+  String get fmVersionsMixed => 'Misto';
+
+  @override
+  String get fmVersionsPartialTitle => 'Adicionar como um único trabalho?';
+
+  @override
+  String fmVersionsPartialMessage(int selected, int total, String name) {
+    return '$selected de $total versões de \"$name\" estão selecionadas. Adicionar as $total como um único trabalho com impressoras alternativas?';
+  }
+
+  @override
+  String get fmVersionsAsOneJob => 'Como um único trabalho';
+
+  @override
+  String get fmVersionsSelectedOnly => 'Só os selecionados';
 }
