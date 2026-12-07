@@ -8903,5 +8903,32 @@
   "threedfpLinkReadFailed": "The link of this spool could not be read. Tap to retry.",
   "cameraNoPermission": "You do not have permission to view cameras",
   "cameraOwnPrintOnly": "You can only watch the camera while a print you queued is running here",
-  "groupCameraViewOwnHint": "Only while the printer runs a print they queued themselves."
+  "groupCameraViewOwnHint": "Only while the printer runs a print they queued themselves.",
+  "queueSettingsInventoryColoursTitle": "Show inventory colours",
+  "queueSettingsInventoryColoursDesc": "Offers inventory colours no printer has loaded, with their stock, when a job targets any printer of a model.",
+  "queueOverrideGroupLoaded": "Loaded now",
+  "queueOverrideGroupInventory": "In inventory, not loaded",
+  "queueOverrideGroupSaved": "Saved with this job",
+  "queueStockSpools": "{count, plural, =1{1 spool} other{{count} spools}}",
+  "@queueStockSpools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueStockNone": "none left in inventory",
+  "queueStockNoneWarning": "None of this filament is left in the inventory.",
+  "queueStockNoneWaits": "The job will wait until it is loaded.",
+  "queueStockShortWarning": "This job needs {required} g of this filament; the inventory has {remaining} g.",
+  "@queueStockShortWarning": {
+    "placeholders": {
+      "required": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  }
 }

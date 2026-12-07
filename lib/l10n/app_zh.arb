@@ -3265,5 +3265,15 @@
   "threedfpLinkReadFailed": "无法读取该料盘的链接。点按重试。",
   "cameraNoPermission": "您没有查看摄像头的权限",
   "cameraOwnPrintOnly": "仅当此打印机正在打印您加入队列的任务时才能查看摄像头",
-  "groupCameraViewOwnHint": "仅在打印机运行用户本人加入队列的打印时有效。"
+  "groupCameraViewOwnHint": "仅在打印机运行用户本人加入队列的打印时有效。",
+  "queueSettingsInventoryColoursTitle": "显示库存颜色",
+  "queueSettingsInventoryColoursDesc": "当任务指向某型号的任意打印机时，提供未装载的库存颜色及其余量。",
+  "queueOverrideGroupLoaded": "当前已装载",
+  "queueOverrideGroupInventory": "库存中，未装载",
+  "queueOverrideGroupSaved": "随此任务保存",
+  "queueStockSpools": "{count, plural, other{{count} 卷}}",
+  "queueStockNone": "库存已用完",
+  "queueStockNoneWarning": "库存中已没有该耗材。",
+  "queueStockNoneWaits": "任务将等待其装载。",
+  "queueStockShortWarning": "此任务需要 {required} 克该耗材；库存中有 {remaining} 克。"
 }

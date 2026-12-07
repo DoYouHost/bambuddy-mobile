@@ -12010,4 +12010,48 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get groupCameraViewOwnHint =>
       'Tylko podczas wydruków, które użytkownik sam dodał do kolejki.';
+
+  @override
+  String get queueSettingsInventoryColoursTitle => 'Pokaż kolory z magazynu';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      'Przy druku na dowolną drukarkę modelu proponuje kolory z magazynu, których nie ma w żadnej drukarce, wraz z ich stanem.';
+
+  @override
+  String get queueOverrideGroupLoaded => 'Aktualnie załadowane';
+
+  @override
+  String get queueOverrideGroupInventory => 'W magazynie, niezaładowane';
+
+  @override
+  String get queueOverrideGroupSaved => 'Zapisane z tym zadaniem';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count szpuli',
+      many: '$count szpul',
+      few: '$count szpule',
+      one: '1 szpula',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => 'brak w magazynie';
+
+  @override
+  String get queueStockNoneWarning => 'W magazynie nie ma już tego filamentu.';
+
+  @override
+  String get queueStockNoneWaits =>
+      'Zadanie będzie czekać, aż zostanie załadowany.';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return 'To zadanie wymaga $required g tego filamentu; w magazynie jest $remaining g.';
+  }
 }

@@ -12042,4 +12042,47 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get groupCameraViewOwnHint =>
       'Uniquement pendant une impression que l’utilisateur a lui-même mise en file.';
+
+  @override
+  String get queueSettingsInventoryColoursTitle =>
+      'Afficher les couleurs de l’inventaire';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      'Pour une impression sur n’importe quelle imprimante d’un modèle, propose les couleurs de l’inventaire non chargées, avec leur stock.';
+
+  @override
+  String get queueOverrideGroupLoaded => 'Chargés actuellement';
+
+  @override
+  String get queueOverrideGroupInventory => 'En stock, non chargés';
+
+  @override
+  String get queueOverrideGroupSaved => 'Enregistré avec cette tâche';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bobines',
+      one: '1 bobine',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => 'épuisé en stock';
+
+  @override
+  String get queueStockNoneWarning =>
+      'Il ne reste plus de ce filament en stock.';
+
+  @override
+  String get queueStockNoneWaits => 'La tâche attendra qu’il soit chargé.';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return 'Cette tâche demande $required g de ce filament ; le stock en contient $remaining g.';
+  }
 }

@@ -11276,4 +11276,44 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get groupCameraViewOwnHint => '仅在打印机运行用户本人加入队列的打印时有效。';
+
+  @override
+  String get queueSettingsInventoryColoursTitle => '显示库存颜色';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      '当任务指向某型号的任意打印机时，提供未装载的库存颜色及其余量。';
+
+  @override
+  String get queueOverrideGroupLoaded => '当前已装载';
+
+  @override
+  String get queueOverrideGroupInventory => '库存中，未装载';
+
+  @override
+  String get queueOverrideGroupSaved => '随此任务保存';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 卷',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => '库存已用完';
+
+  @override
+  String get queueStockNoneWarning => '库存中已没有该耗材。';
+
+  @override
+  String get queueStockNoneWaits => '任务将等待其装载。';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return '此任务需要 $required 克该耗材；库存中有 $remaining 克。';
+  }
 }

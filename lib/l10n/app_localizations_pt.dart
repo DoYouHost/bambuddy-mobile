@@ -11913,6 +11913,49 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get groupCameraViewOwnHint =>
       'Apenas enquanto a impressora executa uma impressão que o próprio utilizador colocou na fila.';
+
+  @override
+  String get queueSettingsInventoryColoursTitle =>
+      'Mostrar cores do inventário';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      'Ao imprimir em qualquer impressora de um modelo, propõe cores do inventário que nenhuma tem carregadas, com o respetivo stock.';
+
+  @override
+  String get queueOverrideGroupLoaded => 'Carregados agora';
+
+  @override
+  String get queueOverrideGroupInventory => 'No inventário, não carregados';
+
+  @override
+  String get queueOverrideGroupSaved => 'Guardado com este trabalho';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bobinas',
+      one: '1 bobina',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => 'esgotado no inventário';
+
+  @override
+  String get queueStockNoneWarning =>
+      'Já não há deste filamento no inventário.';
+
+  @override
+  String get queueStockNoneWaits => 'O trabalho esperará até ser carregado.';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return 'Este trabalho precisa de $required g deste filamento; o inventário tem $remaining g.';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -23834,4 +23877,48 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get groupCameraViewOwnHint =>
       'Somente enquanto a impressora executa uma impressão que o próprio usuário colocou na fila.';
+
+  @override
+  String get queueSettingsInventoryColoursTitle =>
+      'Mostrar cores do inventário';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      'Ao imprimir em qualquer impressora de um modelo, oferece cores do inventário que nenhuma tem carregadas, com o estoque.';
+
+  @override
+  String get queueOverrideGroupLoaded => 'Carregados agora';
+
+  @override
+  String get queueOverrideGroupInventory => 'No inventário, não carregados';
+
+  @override
+  String get queueOverrideGroupSaved => 'Salvo com este trabalho';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carretéis',
+      one: '1 carretel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => 'esgotado no inventário';
+
+  @override
+  String get queueStockNoneWarning =>
+      'Não há mais deste filamento no inventário.';
+
+  @override
+  String get queueStockNoneWaits =>
+      'O trabalho vai esperar até ele ser carregado.';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return 'Este trabalho precisa de $required g deste filamento; o inventário tem $remaining g.';
+  }
 }

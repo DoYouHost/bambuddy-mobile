@@ -11790,4 +11790,46 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get groupCameraViewOwnHint =>
       'Only while the printer runs a print they queued themselves.';
+
+  @override
+  String get queueSettingsInventoryColoursTitle => 'Show inventory colours';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      'Offers inventory colours no printer has loaded, with their stock, when a job targets any printer of a model.';
+
+  @override
+  String get queueOverrideGroupLoaded => 'Loaded now';
+
+  @override
+  String get queueOverrideGroupInventory => 'In inventory, not loaded';
+
+  @override
+  String get queueOverrideGroupSaved => 'Saved with this job';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count spools',
+      one: '1 spool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => 'none left in inventory';
+
+  @override
+  String get queueStockNoneWarning =>
+      'None of this filament is left in the inventory.';
+
+  @override
+  String get queueStockNoneWaits => 'The job will wait until it is loaded.';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return 'This job needs $required g of this filament; the inventory has $remaining g.';
+  }
 }

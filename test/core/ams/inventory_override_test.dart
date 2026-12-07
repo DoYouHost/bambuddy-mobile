@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/ams/inventory_override.dart';
+import 'package:bambuddy_mobile/core/models/available_filament.dart';
 import 'package:bambuddy_mobile/core/models/inventory_filament.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -78,5 +79,68 @@ void main() {
     expect(entry.key, (type: 'PLA', color: '#8B4513', idx: 'GFA00'));
     expect(entry.colorName, 'Earth Brown');
     expect(entry.remainingGrams, 1400);
+  });
+
+  group('what a slot offers', () {
+    const red = AvailableFilament(type: 'PLA', color: '#FF0000');
+    const redStock = InventoryFilament(type: 'PLA', color: 'ff0000FF');
+    const blue = InventoryFilament(
+      type: 'PLA',
+      color: '0000ff',
+      trayInfoIdx: 'GFA00',
+    );
+    const petg = InventoryFilament(type: 'PETG', color: '0000ff');
+
+    SlotChoices offer([OverridePick? pick, String type = 'PLA']) => slotChoices(
+      slotType: type,
+      available: const [red],
+      inventory: const [redStock, blue, petg],
+      pick: pick,
+    );
+
+    test('the stock of its type that no printer already has loaded', () {
+      expect(offer().stocked, [blue]);
+      expect(offer().selected, isNull);
+    });
+
+    test('a slot of unknown type gets no stock', () {
+      expect(offer(null, '').loaded, [red]);
+      expect(offer(null, '').stocked, isEmpty);
+    });
+
+    test('a pick lands on the loaded row, then on the stock', () {
+      final loaded = offer(const OverridePick(type: 'PLA', color: 'ff0000ff'));
+      expect(loaded.selected, 'PLA|#FF0000');
+      expect(loaded.saved, isNull);
+
+      final stocked = offer(const OverridePick(type: 'PLA', color: '0000ff'));
+      expect(stocked.selectedStock, blue);
+      expect(stocked.selected, 'PLA|0000ff|GFA00');
+    });
+
+    test('a pick that is nowhere any more stays as its own row', () {
+      const gone = OverridePick(type: 'PLA', color: '123456', idx: 'GFA01');
+
+      final choices = offer(gone);
+
+      expect(choices.saved, gone);
+      expect(choices.selected, 'PLA|123456|GFA01');
+      expect(choices.selectedStock, isNull);
+    });
+
+    test('demand adds the slots of one entry, over every copy', () {
+      final demand = inventoryDemand(
+        inventory: const [blue],
+        slots: const [(slotId: 1, grams: 100), (slotId: 2, grams: 50)],
+        picks: const {
+          1: OverridePick(type: 'PLA', color: '0000ff'),
+          2: OverridePick(type: 'PLA', color: '#0000FF'),
+          3: OverridePick(type: 'PLA', color: '0000ff'),
+        },
+        copies: 3,
+      );
+
+      expect(demand, {'PLA|0000ff|GFA00': 450});
+    });
   });
 }

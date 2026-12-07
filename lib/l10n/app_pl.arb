@@ -4594,5 +4594,15 @@
   "threedfpLinkReadFailed": "Nie udało się odczytać powiązania tej szpuli. Dotknij, aby ponowić.",
   "cameraNoPermission": "Nie masz uprawnień do podglądu kamer",
   "cameraOwnPrintOnly": "Kamerę możesz oglądać tylko wtedy, gdy drukuje się tu zadanie dodane przez Ciebie do kolejki",
-  "groupCameraViewOwnHint": "Tylko podczas wydruków, które użytkownik sam dodał do kolejki."
+  "groupCameraViewOwnHint": "Tylko podczas wydruków, które użytkownik sam dodał do kolejki.",
+  "queueSettingsInventoryColoursTitle": "Pokaż kolory z magazynu",
+  "queueSettingsInventoryColoursDesc": "Przy druku na dowolną drukarkę modelu proponuje kolory z magazynu, których nie ma w żadnej drukarce, wraz z ich stanem.",
+  "queueOverrideGroupLoaded": "Aktualnie załadowane",
+  "queueOverrideGroupInventory": "W magazynie, niezaładowane",
+  "queueOverrideGroupSaved": "Zapisane z tym zadaniem",
+  "queueStockSpools": "{count, plural, =1{1 szpula} few{{count} szpule} many{{count} szpul} other{{count} szpuli}}",
+  "queueStockNone": "brak w magazynie",
+  "queueStockNoneWarning": "W magazynie nie ma już tego filamentu.",
+  "queueStockNoneWaits": "Zadanie będzie czekać, aż zostanie załadowany.",
+  "queueStockShortWarning": "To zadanie wymaga {required} g tego filamentu; w magazynie jest {remaining} g."
 }

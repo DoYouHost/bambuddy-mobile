@@ -22,6 +22,78 @@ import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 /// silently when wrong — an unknown key is written and dropped, a refused write
 /// leaves a row reading the opposite of the truth — so both are pinned here.
 void main() {
+  group('inventory colours', () {
+    Future<RequestLog> pumpColours(
+      WidgetTester tester,
+      Map<String, dynamic> served, {
+      AuthMode authMode = AuthMode.none,
+      double textScale = 1,
+    }) => pumpQueueSettings(
+      tester,
+      served,
+      authMode: authMode,
+      textScale: textScale,
+      routes: (server) => server.onPut(
+        Endpoints.appSettingsUpdate,
+        (s) => s.reply(200, {...served, 'filament_override_inventory': true}),
+        data: {'filament_override_inventory': true},
+      ),
+    );
+
+    final row = find.text(pl.queueSettingsInventoryColoursTitle);
+    const off = {'filament_override_inventory': false};
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('turning them on sends that key alone, at $scale', (
+        tester,
+      ) async {
+        final log = await pumpColours(tester, off, textScale: scale);
+
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+
+        expect(log.statuses.last, 200, reason: 'the exact-body mock matched');
+        expect(tester.takeException(), isNull);
+        // Replayed by `inventory_colours_contract_test.dart`.
+        expectSentAsRecorded(
+          'queue_inventory_colours',
+          writesOf(log.requests.where((r) => r.method == 'PUT')),
+        );
+      });
+    }
+
+    testWidgets('a server before them has no such switch', (tester) async {
+      await pumpColours(tester, const {'queue_shortest_first': false});
+
+      expect(row, findsNothing);
+    });
+
+    // The web hides it too: the built-in inventory is not used there.
+    testWidgets('neither does a Spoolman install', (tester) async {
+      await pumpColours(tester, const {...off, 'spoolman_enabled': 'true'});
+
+      expect(row, findsNothing);
+    });
+
+    testWidgets('an API key sees the state and cannot change it', (
+      tester,
+    ) async {
+      await pumpColours(tester, const {
+        'filament_override_inventory': true,
+      }, authMode: AuthMode.apiKey);
+
+      final toggle = tester.widget<Switch>(
+        find.descendant(
+          of: find.ancestor(of: row, matching: find.byType(Row)),
+          matching: find.byType(Switch),
+        ),
+      );
+      expect(toggle.value, isTrue);
+      expect(toggle.onChanged, isNull);
+    });
+  });
+
   /// The queue block as a current server answers it. `GET /settings` always
   /// carries every field the schema knows, so a modern server has all of them.
   Map<String, dynamic> modernSettings({

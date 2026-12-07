@@ -5283,5 +5283,15 @@
   "threedfpLinkReadFailed": "Die Verknüpfung dieser Spule konnte nicht gelesen werden. Zum Wiederholen tippen.",
   "cameraNoPermission": "Du hast keine Berechtigung, Kameras anzusehen",
   "cameraOwnPrintOnly": "Du kannst die Kamera nur ansehen, während hier ein von dir eingereihter Druck läuft",
-  "groupCameraViewOwnHint": "Nur während der Drucker einen selbst eingereihten Druck ausführt."
+  "groupCameraViewOwnHint": "Nur während der Drucker einen selbst eingereihten Druck ausführt.",
+  "queueSettingsInventoryColoursTitle": "Inventarfarben anzeigen",
+  "queueSettingsInventoryColoursDesc": "Bietet beim Druck auf einen beliebigen Drucker eines Modells Inventarfarben an, die nirgends geladen sind, mit ihrem Bestand.",
+  "queueOverrideGroupLoaded": "Jetzt geladen",
+  "queueOverrideGroupInventory": "Im Inventar, nicht geladen",
+  "queueOverrideGroupSaved": "Mit diesem Auftrag gespeichert",
+  "queueStockSpools": "{count, plural, =1{1 Spule} other{{count} Spulen}}",
+  "queueStockNone": "nichts mehr im Inventar",
+  "queueStockNoneWarning": "Von diesem Filament ist nichts mehr im Inventar.",
+  "queueStockNoneWaits": "Der Auftrag wartet, bis es geladen ist.",
+  "queueStockShortWarning": "Dieser Auftrag braucht {required} g dieses Filaments; im Inventar sind {remaining} g."
 }

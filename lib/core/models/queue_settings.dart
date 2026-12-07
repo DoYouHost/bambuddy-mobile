@@ -12,6 +12,8 @@ enum QueueSetting {
   requirePlateClear('require_plate_clear'),
   shortestFirst('queue_shortest_first'),
   rereadSpools('queue_reread_unidentified_spools'),
+  // Inventory colours in the print form's filament override (#3590).
+  inventoryColours('filament_override_inventory'),
   maxConcurrentUploads.number('queue_max_concurrent_uploads', min: 1, max: 16),
   preheatEnabled('preheat_enabled'),
   preheatMaxWaitSeconds.number('preheat_max_wait_seconds', min: 60, max: 3600),
@@ -87,6 +89,11 @@ class QueueSettings {
     final known = <QueueSetting>{};
     for (final setting in QueueSetting.values) {
       if (!settings.containsKey(setting.key)) continue;
+      // The web offers it only with the built-in inventory.
+      if (setting == QueueSetting.inventoryColours &&
+          settings.settingBool('spoolman_enabled')) {
+        continue;
+      }
       known.add(setting);
       values[setting] = switch (setting.kind) {
         QueueSettingKind.flag => settings.settingBool(setting.key),

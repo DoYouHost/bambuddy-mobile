@@ -11954,4 +11954,47 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get groupCameraViewOwnHint =>
       'Solo mientras la impresora ejecuta una impresión que el propio usuario puso en cola.';
+
+  @override
+  String get queueSettingsInventoryColoursTitle =>
+      'Mostrar colores del inventario';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      'Al imprimir en cualquier impresora de un modelo, ofrece colores del inventario no cargados, con sus existencias.';
+
+  @override
+  String get queueOverrideGroupLoaded => 'Cargados ahora';
+
+  @override
+  String get queueOverrideGroupInventory => 'En inventario, sin cargar';
+
+  @override
+  String get queueOverrideGroupSaved => 'Guardado con este trabajo';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bobinas',
+      one: '1 bobina',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => 'agotado en inventario';
+
+  @override
+  String get queueStockNoneWarning =>
+      'No queda nada de este filamento en el inventario.';
+
+  @override
+  String get queueStockNoneWaits => 'El trabajo esperará hasta que se cargue.';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return 'Este trabajo necesita $required g de este filamento; en el inventario hay $remaining g.';
+  }
 }

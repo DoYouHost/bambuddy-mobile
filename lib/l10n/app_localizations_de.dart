@@ -11911,4 +11911,46 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get groupCameraViewOwnHint =>
       'Nur während der Drucker einen selbst eingereihten Druck ausführt.';
+
+  @override
+  String get queueSettingsInventoryColoursTitle => 'Inventarfarben anzeigen';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      'Bietet beim Druck auf einen beliebigen Drucker eines Modells Inventarfarben an, die nirgends geladen sind, mit ihrem Bestand.';
+
+  @override
+  String get queueOverrideGroupLoaded => 'Jetzt geladen';
+
+  @override
+  String get queueOverrideGroupInventory => 'Im Inventar, nicht geladen';
+
+  @override
+  String get queueOverrideGroupSaved => 'Mit diesem Auftrag gespeichert';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Spulen',
+      one: '1 Spule',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => 'nichts mehr im Inventar';
+
+  @override
+  String get queueStockNoneWarning =>
+      'Von diesem Filament ist nichts mehr im Inventar.';
+
+  @override
+  String get queueStockNoneWaits => 'Der Auftrag wartet, bis es geladen ist.';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return 'Dieser Auftrag braucht $required g dieses Filaments; im Inventar sind $remaining g.';
+  }
 }

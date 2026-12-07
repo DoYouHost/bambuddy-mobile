@@ -3216,5 +3216,15 @@
   "threedfpLinkReadFailed": "Não foi possível ler o vínculo deste carretel. Toque para tentar novamente.",
   "cameraNoPermission": "Você não tem permissão para ver as câmeras",
   "cameraOwnPrintOnly": "Você só pode ver a câmera enquanto uma impressão que você colocou na fila estiver em andamento aqui",
-  "groupCameraViewOwnHint": "Somente enquanto a impressora executa uma impressão que o próprio usuário colocou na fila."
+  "groupCameraViewOwnHint": "Somente enquanto a impressora executa uma impressão que o próprio usuário colocou na fila.",
+  "queueSettingsInventoryColoursTitle": "Mostrar cores do inventário",
+  "queueSettingsInventoryColoursDesc": "Ao imprimir em qualquer impressora de um modelo, oferece cores do inventário que nenhuma tem carregadas, com o estoque.",
+  "queueOverrideGroupLoaded": "Carregados agora",
+  "queueOverrideGroupInventory": "No inventário, não carregados",
+  "queueOverrideGroupSaved": "Salvo com este trabalho",
+  "queueStockSpools": "{count, plural, =1{1 carretel} other{{count} carretéis}}",
+  "queueStockNone": "esgotado no inventário",
+  "queueStockNoneWarning": "Não há mais deste filamento no inventário.",
+  "queueStockNoneWaits": "O trabalho vai esperar até ele ser carregado.",
+  "queueStockShortWarning": "Este trabalho precisa de {required} g deste filamento; o inventário tem {remaining} g."
 }

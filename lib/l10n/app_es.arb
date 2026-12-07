@@ -5283,5 +5283,15 @@
   "threedfpLinkReadFailed": "No se pudo leer el vínculo de esta bobina. Toque para reintentar.",
   "cameraNoPermission": "No tienes permiso para ver las cámaras",
   "cameraOwnPrintOnly": "Solo puedes ver la cámara mientras aquí se imprime un trabajo que pusiste en cola",
-  "groupCameraViewOwnHint": "Solo mientras la impresora ejecuta una impresión que el propio usuario puso en cola."
+  "groupCameraViewOwnHint": "Solo mientras la impresora ejecuta una impresión que el propio usuario puso en cola.",
+  "queueSettingsInventoryColoursTitle": "Mostrar colores del inventario",
+  "queueSettingsInventoryColoursDesc": "Al imprimir en cualquier impresora de un modelo, ofrece colores del inventario no cargados, con sus existencias.",
+  "queueOverrideGroupLoaded": "Cargados ahora",
+  "queueOverrideGroupInventory": "En inventario, sin cargar",
+  "queueOverrideGroupSaved": "Guardado con este trabajo",
+  "queueStockSpools": "{count, plural, =1{1 bobina} other{{count} bobinas}}",
+  "queueStockNone": "agotado en inventario",
+  "queueStockNoneWarning": "No queda nada de este filamento en el inventario.",
+  "queueStockNoneWaits": "El trabajo esperará hasta que se cargue.",
+  "queueStockShortWarning": "Este trabajo necesita {required} g de este filamento; en el inventario hay {remaining} g."
 }

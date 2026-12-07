@@ -3216,5 +3216,15 @@
   "threedfpLinkReadFailed": "Não foi possível ler a associação desta bobina. Toque para repetir.",
   "cameraNoPermission": "Não tem permissão para ver as câmaras",
   "cameraOwnPrintOnly": "Só pode ver a câmara enquanto aqui decorre uma impressão que colocou na fila",
-  "groupCameraViewOwnHint": "Apenas enquanto a impressora executa uma impressão que o próprio utilizador colocou na fila."
+  "groupCameraViewOwnHint": "Apenas enquanto a impressora executa uma impressão que o próprio utilizador colocou na fila.",
+  "queueSettingsInventoryColoursTitle": "Mostrar cores do inventário",
+  "queueSettingsInventoryColoursDesc": "Ao imprimir em qualquer impressora de um modelo, propõe cores do inventário que nenhuma tem carregadas, com o respetivo stock.",
+  "queueOverrideGroupLoaded": "Carregados agora",
+  "queueOverrideGroupInventory": "No inventário, não carregados",
+  "queueOverrideGroupSaved": "Guardado com este trabalho",
+  "queueStockSpools": "{count, plural, =1{1 bobina} other{{count} bobinas}}",
+  "queueStockNone": "esgotado no inventário",
+  "queueStockNoneWarning": "Já não há deste filamento no inventário.",
+  "queueStockNoneWaits": "O trabalho esperará até ser carregado.",
+  "queueStockShortWarning": "Este trabalho precisa de {required} g deste filamento; o inventário tem {remaining} g."
 }

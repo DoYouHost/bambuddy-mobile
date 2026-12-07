@@ -19427,6 +19427,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only while the printer runs a print they queued themselves.'**
   String get groupCameraViewOwnHint;
+
+  /// No description provided for @queueSettingsInventoryColoursTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show inventory colours'**
+  String get queueSettingsInventoryColoursTitle;
+
+  /// No description provided for @queueSettingsInventoryColoursDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers inventory colours no printer has loaded, with their stock, when a job targets any printer of a model.'**
+  String get queueSettingsInventoryColoursDesc;
+
+  /// No description provided for @queueOverrideGroupLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded now'**
+  String get queueOverrideGroupLoaded;
+
+  /// No description provided for @queueOverrideGroupInventory.
+  ///
+  /// In en, this message translates to:
+  /// **'In inventory, not loaded'**
+  String get queueOverrideGroupInventory;
+
+  /// No description provided for @queueOverrideGroupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved with this job'**
+  String get queueOverrideGroupSaved;
+
+  /// No description provided for @queueStockSpools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 spool} other{{count} spools}}'**
+  String queueStockSpools(int count);
+
+  /// No description provided for @queueStockNone.
+  ///
+  /// In en, this message translates to:
+  /// **'none left in inventory'**
+  String get queueStockNone;
+
+  /// No description provided for @queueStockNoneWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'None of this filament is left in the inventory.'**
+  String get queueStockNoneWarning;
+
+  /// No description provided for @queueStockNoneWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'The job will wait until it is loaded.'**
+  String get queueStockNoneWaits;
+
+  /// No description provided for @queueStockShortWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This job needs {required} g of this filament; the inventory has {remaining} g.'**
+  String queueStockShortWarning(int required, int remaining);
 }
 
 class _AppLocalizationsDelegate

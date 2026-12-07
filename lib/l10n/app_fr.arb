@@ -5283,5 +5283,15 @@
   "threedfpLinkReadFailed": "Impossible de lire le lien de cette bobine. Touchez pour réessayer.",
   "cameraNoPermission": "Vous n’avez pas l’autorisation de voir les caméras",
   "cameraOwnPrintOnly": "Vous ne pouvez voir la caméra que pendant l’impression d’une tâche que vous avez mise en file",
-  "groupCameraViewOwnHint": "Uniquement pendant une impression que l’utilisateur a lui-même mise en file."
+  "groupCameraViewOwnHint": "Uniquement pendant une impression que l’utilisateur a lui-même mise en file.",
+  "queueSettingsInventoryColoursTitle": "Afficher les couleurs de l’inventaire",
+  "queueSettingsInventoryColoursDesc": "Pour une impression sur n’importe quelle imprimante d’un modèle, propose les couleurs de l’inventaire non chargées, avec leur stock.",
+  "queueOverrideGroupLoaded": "Chargés actuellement",
+  "queueOverrideGroupInventory": "En stock, non chargés",
+  "queueOverrideGroupSaved": "Enregistré avec cette tâche",
+  "queueStockSpools": "{count, plural, =1{1 bobine} other{{count} bobines}}",
+  "queueStockNone": "épuisé en stock",
+  "queueStockNoneWarning": "Il ne reste plus de ce filament en stock.",
+  "queueStockNoneWaits": "La tâche attendra qu’il soit chargé.",
+  "queueStockShortWarning": "Cette tâche demande {required} g de ce filament ; le stock en contient {remaining} g."
 }
