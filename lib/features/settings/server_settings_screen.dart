@@ -84,6 +84,14 @@ class ServerSettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/settings/wled'),
                 id: 'server_settings.wled',
               ),
+            if (ref.watch(threedfpProvider).orFalse)
+              SettingsEntryTile(
+                icon: Icons.manage_search,
+                title: l10n.threedfpTitle,
+                subtitle: l10n.serverSettingsThreedfpSubtitle,
+                onTap: () => context.push('/settings/threedfp'),
+                id: 'server_settings.threedfp',
+              ),
             SettingsEntryTile(
               icon: Icons.cloud_outlined,
               title: l10n.cloudAccountMenu,

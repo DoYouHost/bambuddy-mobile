@@ -11101,4 +11101,167 @@ class AppLocalizationsZh extends AppLocalizations {
   String preheatNoteBed(int minutes, int reached, int target) {
     return '预热 $minutes 分钟后热床为 $reached/$target °C，仍已发送。';
   }
+
+  @override
+  String get threedfpDescription =>
+      '通过条形码查找耗材，并在料盘表单中查看商店价格和再次购买链接。每个用户连接自己的账户；免费账户每月可查找 100 次。';
+
+  @override
+  String get threedfpConnected => '已连接';
+
+  @override
+  String threedfpConnectedAs(String email) {
+    return '已连接为 $email';
+  }
+
+  @override
+  String get threedfpConnectedToast => '已连接到 3D Filament Profiles';
+
+  @override
+  String threedfpPlan(String plan) {
+    return '套餐：$plan';
+  }
+
+  @override
+  String get threedfpPlanFree => '免费';
+
+  @override
+  String get threedfpPlanApi => 'API 访问';
+
+  @override
+  String threedfpQuota(int remaining, int limit) {
+    return '本月剩余 $remaining / $limit 次请求';
+  }
+
+  @override
+  String get threedfpSyncNeedsApi => '料盘同步需要 3D Filament Profiles 的 API 访问权限。';
+
+  @override
+  String get threedfpUpgrade => '获取 API 访问权限';
+
+  @override
+  String get threedfpDisconnect => '断开连接';
+
+  @override
+  String get threedfpDisconnected => '已断开与 3D Filament Profiles 的连接';
+
+  @override
+  String get threedfpDeviceInstruction =>
+      '打开 3D Filament Profiles，确认其显示的是此代码，然后批准。批准后 Bambuddy 会立即连接。';
+
+  @override
+  String get threedfpDeviceOpen => '打开 3D Filament Profiles';
+
+  @override
+  String threedfpDeviceWaiting(String time) {
+    return '等待批准…（代码将在 $time 后过期）';
+  }
+
+  @override
+  String get threedfpStartFailed => '无法开始连接 3D Filament Profiles。';
+
+  @override
+  String get threedfpDenied => '连接在 3D Filament Profiles 上被拒绝。';
+
+  @override
+  String get threedfpExpired => '代码已过期。请点按“连接”重试。';
+
+  @override
+  String get threedfpPollFailed => '等待批准时连接中断。请重试。';
+
+  @override
+  String get threedfpAccountFailed => '无法从 3D Filament Profiles 加载账户信息。';
+
+  @override
+  String get threedfpDisconnectFailed => '无法断开与 3D Filament Profiles 的连接。';
+
+  @override
+  String get threedfpPlaceholder => '条形码、耗材 ID 或链接';
+
+  @override
+  String get threedfpLookup => '查找';
+
+  @override
+  String get threedfpPick => '有多个耗材匹配，请选择一个：';
+
+  @override
+  String get threedfpNoResults => '在 3D Filament Profiles 上未找到。';
+
+  @override
+  String get threedfpApplied => '已从 3D Filament Profiles 填写';
+
+  @override
+  String threedfpLinkedTo(int id) {
+    return '已关联 3D Filament Profiles 耗材 #$id';
+  }
+
+  @override
+  String get threedfpViewOn => '在 3D Filament Profiles 上查看';
+
+  @override
+  String get threedfpUnlink => '取消关联';
+
+  @override
+  String get threedfpReorder => '再次购买';
+
+  @override
+  String get threedfpNoStores => '暂无已知的商店价格。';
+
+  @override
+  String get threedfpDiscontinued => '已停产';
+
+  @override
+  String get threedfpInStock => '有货';
+
+  @override
+  String get threedfpOutOfStock => '缺货';
+
+  @override
+  String get threedfpLinkSaveFailed => '料盘已保存，但其 3D Filament Profiles 关联未保存。';
+
+  @override
+  String get threedfpErrorDisconnected =>
+      '3D Filament Profiles 不再接受此连接。请在设置中重新连接。';
+
+  @override
+  String get threedfpErrorNoAccess => '您的 3D Filament Profiles 套餐不包含此功能。';
+
+  @override
+  String get threedfpErrorRateLimited =>
+      '已达到 3D Filament Profiles 的请求上限，请稍后再试。';
+
+  @override
+  String get threedfpErrorBadQuery => '请输入条形码、耗材 ID 或耗材链接。';
+
+  @override
+  String get threedfpErrorFailed => '无法连接 3D Filament Profiles。';
+
+  @override
+  String get serverSettingsThreedfpSubtitle => '按条码查找耗材并查看价格';
+
+  @override
+  String get threedfpConnect => '连接';
+
+  @override
+  String get threedfpConnectHint => '在服务器设置中连接后即可查找料盘';
+
+  @override
+  String get threedfpFill => '通过条码、ID 或链接填写';
+
+  @override
+  String get threedfpScan => '扫描条码';
+
+  @override
+  String get threedfpScanHint => '将相机对准包装盒或料盘上的条码';
+
+  @override
+  String threedfpShops(int count) {
+    return '商店：$count';
+  }
+
+  @override
+  String get threedfpSearchAnother => '查找其他';
+
+  @override
+  String get threedfpTitle => '3D Filament Profiles';
 }

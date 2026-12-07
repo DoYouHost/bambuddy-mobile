@@ -1,0 +1,21 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/inventory/spools/3",
+    "body": {
+      "material": "PLA",
+      "label_weight": 0,
+      "weight_used": 0.0,
+      "core_weight": 250,
+      "slicer_filament": "GFA00",
+      "slicer_filament_name": "Bambu PLA Basic"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/threedfp/spool-links/inventory/3",
+    "body": {
+      "filament_id": null
+    }
+  }
+]

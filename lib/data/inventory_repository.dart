@@ -138,7 +138,7 @@ class InventoryRepository {
   Future<Spool> createSpool(SpoolDraft draft) =>
       _on((s) => s.createSpool(draft));
 
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity) =>
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity) =>
       _on((s) => s.bulkCreateSpools(draft, quantity));
 
   Future<Spool> updateSpool(int spoolId, SpoolDraft draft) =>

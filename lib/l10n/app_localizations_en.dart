@@ -11599,4 +11599,180 @@ class AppLocalizationsEn extends AppLocalizations {
   String preheatNoteBed(int minutes, int reached, int target) {
     return 'After $minutes min of preheating the bed was at $reached of $target °C. Sent anyway.';
   }
+
+  @override
+  String get threedfpDescription =>
+      'Look up filaments by barcode and see store prices with a Reorder link in the spool form. Every user connects their own account; a free account allows 100 lookups a month.';
+
+  @override
+  String get threedfpConnected => 'Connected';
+
+  @override
+  String threedfpConnectedAs(String email) {
+    return 'Connected as $email';
+  }
+
+  @override
+  String get threedfpConnectedToast => 'Connected to 3D Filament Profiles';
+
+  @override
+  String threedfpPlan(String plan) {
+    return 'Plan: $plan';
+  }
+
+  @override
+  String get threedfpPlanFree => 'Free';
+
+  @override
+  String get threedfpPlanApi => 'API access';
+
+  @override
+  String threedfpQuota(int remaining, int limit) {
+    return '$remaining of $limit requests left this month';
+  }
+
+  @override
+  String get threedfpSyncNeedsApi =>
+      'Spool sync needs API access on 3D Filament Profiles.';
+
+  @override
+  String get threedfpUpgrade => 'Get API access';
+
+  @override
+  String get threedfpDisconnect => 'Disconnect';
+
+  @override
+  String get threedfpDisconnected => 'Disconnected from 3D Filament Profiles';
+
+  @override
+  String get threedfpDeviceInstruction =>
+      'Open 3D Filament Profiles, check that it shows this code, and approve. Bambuddy connects as soon as you do.';
+
+  @override
+  String get threedfpDeviceOpen => 'Open 3D Filament Profiles';
+
+  @override
+  String threedfpDeviceWaiting(String time) {
+    return 'Waiting for approval… (code expires in $time)';
+  }
+
+  @override
+  String get threedfpStartFailed =>
+      'Could not start connecting to 3D Filament Profiles.';
+
+  @override
+  String get threedfpDenied =>
+      'The connection was denied on 3D Filament Profiles.';
+
+  @override
+  String get threedfpExpired => 'The code expired. Tap Connect to try again.';
+
+  @override
+  String get threedfpPollFailed =>
+      'Lost contact while waiting for approval. Please try again.';
+
+  @override
+  String get threedfpAccountFailed =>
+      'Could not load the account details from 3D Filament Profiles.';
+
+  @override
+  String get threedfpDisconnectFailed =>
+      'Could not disconnect from 3D Filament Profiles.';
+
+  @override
+  String get threedfpPlaceholder => 'Barcode, filament ID or link';
+
+  @override
+  String get threedfpLookup => 'Look up';
+
+  @override
+  String get threedfpPick => 'Several filaments match. Pick one:';
+
+  @override
+  String get threedfpNoResults => 'Nothing found on 3D Filament Profiles.';
+
+  @override
+  String get threedfpApplied => 'Filled in from 3D Filament Profiles';
+
+  @override
+  String threedfpLinkedTo(int id) {
+    return 'Linked to 3D Filament Profiles filament #$id';
+  }
+
+  @override
+  String get threedfpViewOn => 'View on 3D Filament Profiles';
+
+  @override
+  String get threedfpUnlink => 'Unlink';
+
+  @override
+  String get threedfpReorder => 'Reorder';
+
+  @override
+  String get threedfpNoStores => 'No store price known.';
+
+  @override
+  String get threedfpDiscontinued => 'Discontinued';
+
+  @override
+  String get threedfpInStock => 'in stock';
+
+  @override
+  String get threedfpOutOfStock => 'out of stock';
+
+  @override
+  String get threedfpLinkSaveFailed =>
+      'The spool was saved, but its 3D Filament Profiles link was not.';
+
+  @override
+  String get threedfpErrorDisconnected =>
+      '3D Filament Profiles no longer accepts the connection. Connect again in Settings.';
+
+  @override
+  String get threedfpErrorNoAccess =>
+      'Your 3D Filament Profiles plan does not include this.';
+
+  @override
+  String get threedfpErrorRateLimited =>
+      'The 3D Filament Profiles request limit is reached. Try again later.';
+
+  @override
+  String get threedfpErrorBadQuery =>
+      'Enter a barcode, a filament ID or a link to a filament.';
+
+  @override
+  String get threedfpErrorFailed =>
+      '3D Filament Profiles could not be reached.';
+
+  @override
+  String get serverSettingsThreedfpSubtitle =>
+      'Filament lookup by barcode and shop prices';
+
+  @override
+  String get threedfpConnect => 'Connect';
+
+  @override
+  String get threedfpConnectHint =>
+      'Connect it in server settings to look spools up';
+
+  @override
+  String get threedfpFill => 'Fill from a barcode, ID or link';
+
+  @override
+  String get threedfpScan => 'Scan barcode';
+
+  @override
+  String get threedfpScanHint =>
+      'Point the camera at the barcode on the box or spool';
+
+  @override
+  String threedfpShops(int count) {
+    return 'Shops: $count';
+  }
+
+  @override
+  String get threedfpSearchAnother => 'Search another';
+
+  @override
+  String get threedfpTitle => '3D Filament Profiles';
 }

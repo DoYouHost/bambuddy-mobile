@@ -37,19 +37,25 @@ class ThreeDfpRepository {
     observing: treat404AsAbsent,
   );
 
-  Future<ThreeDfpAccount> account() => guard(() async {
+  /// [guard] for the account's routes: a 403 on any of them, a right taken
+  /// away mid-session, settles [capability] too. 3DFP's own refusals reach the
+  /// app as other statuses, and a 404 here can be a filament that is not there.
+  Future<T> _asked<T>(Future<T> Function() request) =>
+      capability.watching(request);
+
+  Future<ThreeDfpAccount> account() => _asked(() async {
     final res = await _dio.get<Map<String, dynamic>>(Endpoints.threedfpAccount);
     return ThreeDfpAccount.fromJson(res.data ?? const {});
   });
 
-  Future<ThreeDfpDeviceCode> deviceStart() => guard(() async {
+  Future<ThreeDfpDeviceCode> deviceStart() => _asked(() async {
     final res = await _dio.post<Map<String, dynamic>>(
       Endpoints.threedfpDeviceStart,
     );
     return ThreeDfpDeviceCode.fromJson(res.data ?? const {});
   });
 
-  Future<ThreeDfpPoll> devicePoll() => guard(() async {
+  Future<ThreeDfpPoll> devicePoll() => _asked(() async {
     final res = await _dio.post<Map<String, dynamic>>(
       Endpoints.threedfpDevicePoll,
     );
@@ -57,11 +63,11 @@ class ThreeDfpRepository {
   });
 
   Future<void> disconnect() =>
-      guard(() => _dio.post<dynamic>(Endpoints.threedfpDisconnect));
+      _asked(() => _dio.post<dynamic>(Endpoints.threedfpDisconnect));
 
   /// A barcode answers every filament carrying it, as summaries; an id or a
   /// link to a filament's page answers that one, whole.
-  Future<List<ThreeDfpFilament>> lookup(String query) => guard(() async {
+  Future<List<ThreeDfpFilament>> lookup(String query) => _asked(() async {
     final res = await _dio.get<Map<String, dynamic>>(
       Endpoints.threedfpLookup,
       queryParameters: {'q': query},
@@ -74,7 +80,7 @@ class ThreeDfpRepository {
     ];
   });
 
-  Future<ThreeDfpFilament> filament(int id) => guard(() async {
+  Future<ThreeDfpFilament> filament(int id) => _asked(() async {
     final res = await _dio.get<Map<String, dynamic>>(
       Endpoints.threedfpFilament(id),
     );

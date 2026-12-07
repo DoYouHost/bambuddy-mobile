@@ -8805,5 +8805,99 @@
         "type": "int"
       }
     }
-  }
+  },
+  "threedfpDescription": "Look up filaments by barcode and see store prices with a Reorder link in the spool form. Every user connects their own account; a free account allows 100 lookups a month.",
+  "threedfpConnected": "Connected",
+  "threedfpConnectedAs": "Connected as {email}",
+  "@threedfpConnectedAs": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "threedfpConnectedToast": "Connected to 3D Filament Profiles",
+  "threedfpPlan": "Plan: {plan}",
+  "@threedfpPlan": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "threedfpPlanFree": "Free",
+  "threedfpPlanApi": "API access",
+  "threedfpQuota": "{remaining} of {limit} requests left this month",
+  "@threedfpQuota": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "threedfpSyncNeedsApi": "Spool sync needs API access on 3D Filament Profiles.",
+  "threedfpUpgrade": "Get API access",
+  "threedfpDisconnect": "Disconnect",
+  "threedfpDisconnected": "Disconnected from 3D Filament Profiles",
+  "threedfpDeviceInstruction": "Open 3D Filament Profiles, check that it shows this code, and approve. Bambuddy connects as soon as you do.",
+  "threedfpDeviceOpen": "Open 3D Filament Profiles",
+  "threedfpDeviceWaiting": "Waiting for approval… (code expires in {time})",
+  "@threedfpDeviceWaiting": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "threedfpStartFailed": "Could not start connecting to 3D Filament Profiles.",
+  "threedfpDenied": "The connection was denied on 3D Filament Profiles.",
+  "threedfpExpired": "The code expired. Tap Connect to try again.",
+  "threedfpPollFailed": "Lost contact while waiting for approval. Please try again.",
+  "threedfpAccountFailed": "Could not load the account details from 3D Filament Profiles.",
+  "threedfpDisconnectFailed": "Could not disconnect from 3D Filament Profiles.",
+  "threedfpPlaceholder": "Barcode, filament ID or link",
+  "threedfpLookup": "Look up",
+  "threedfpPick": "Several filaments match. Pick one:",
+  "threedfpNoResults": "Nothing found on 3D Filament Profiles.",
+  "threedfpApplied": "Filled in from 3D Filament Profiles",
+  "threedfpLinkedTo": "Linked to 3D Filament Profiles filament #{id}",
+  "@threedfpLinkedTo": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "threedfpViewOn": "View on 3D Filament Profiles",
+  "threedfpUnlink": "Unlink",
+  "threedfpReorder": "Reorder",
+  "threedfpNoStores": "No store price known.",
+  "threedfpDiscontinued": "Discontinued",
+  "threedfpInStock": "in stock",
+  "threedfpOutOfStock": "out of stock",
+  "threedfpLinkSaveFailed": "The spool was saved, but its 3D Filament Profiles link was not.",
+  "threedfpErrorDisconnected": "3D Filament Profiles no longer accepts the connection. Connect again in Settings.",
+  "threedfpErrorNoAccess": "Your 3D Filament Profiles plan does not include this.",
+  "threedfpErrorRateLimited": "The 3D Filament Profiles request limit is reached. Try again later.",
+  "threedfpErrorBadQuery": "Enter a barcode, a filament ID or a link to a filament.",
+  "threedfpErrorFailed": "3D Filament Profiles could not be reached.",
+  "serverSettingsThreedfpSubtitle": "Filament lookup by barcode and shop prices",
+  "threedfpConnect": "Connect",
+  "threedfpConnectHint": "Connect it in server settings to look spools up",
+  "threedfpFill": "Fill from a barcode, ID or link",
+  "threedfpScan": "Scan barcode",
+  "threedfpScanHint": "Point the camera at the barcode on the box or spool",
+  "threedfpShops": "Shops: {count}",
+  "@threedfpShops": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "threedfpSearchAnother": "Search another",
+  "threedfpTitle": "3D Filament Profiles"
 }

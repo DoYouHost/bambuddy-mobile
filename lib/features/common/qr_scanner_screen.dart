@@ -12,7 +12,8 @@ import '../../l10n/app_localizations.dart';
 /// preview), so it doesn't follow light/dark system theme like other screens.
 const kScanTokens = DashTokens.dark(bambuddyBrand);
 
-/// Full-screen QR code scanner, reusable across features. [extract] turns a raw
+/// Full-screen code scanner (QR unless [formats] says otherwise), reusable
+/// across features. [extract] turns a raw
 /// barcode value into the result [T] to return via [Navigator.pop] (returning
 /// null ignores that read and keeps scanning). Closes on the first successful
 /// extract; cancel/back → returns null. The controller starts the camera, which
@@ -26,7 +27,11 @@ class QrScannerScreen<T extends Object> extends StatefulWidget {
     required this.hint,
     required this.extract,
     this.header,
+    this.formats = const [BarcodeFormat.qrCode],
   });
+
+  /// The codes the camera looks for.
+  final List<BarcodeFormat> formats;
 
   /// App-bar title, and the heading of the failure message for any error that is
   /// not a refused permission (that one names itself).
@@ -51,10 +56,10 @@ class _QrScannerScreenState<T extends Object>
   // `autoStart: false` + explicit `start()` in initState — pattern from official package example.
   // We DON'T manage lifecycle with manual observer: start/stop would race with permission
   // request (dialog puts app to sleep) and leave detached texture → black preview on real device.
-  final MobileScannerController _controller = MobileScannerController(
+  late final _controller = MobileScannerController(
     autoStart: false,
     detectionSpeed: DetectionSpeed.noDuplicates,
-    formats: const [BarcodeFormat.qrCode],
+    formats: widget.formats,
   );
 
   /// Guard against multiple pops — camera can fire several reads before screen closes.

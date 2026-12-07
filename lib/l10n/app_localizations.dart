@@ -19109,6 +19109,300 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'After {minutes} min of preheating the bed was at {reached} of {target} °C. Sent anyway.'**
   String preheatNoteBed(int minutes, int reached, int target);
+
+  /// No description provided for @threedfpDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up filaments by barcode and see store prices with a Reorder link in the spool form. Every user connects their own account; a free account allows 100 lookups a month.'**
+  String get threedfpDescription;
+
+  /// No description provided for @threedfpConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get threedfpConnected;
+
+  /// No description provided for @threedfpConnectedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected as {email}'**
+  String threedfpConnectedAs(String email);
+
+  /// No description provided for @threedfpConnectedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to 3D Filament Profiles'**
+  String get threedfpConnectedToast;
+
+  /// No description provided for @threedfpPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan: {plan}'**
+  String threedfpPlan(String plan);
+
+  /// No description provided for @threedfpPlanFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get threedfpPlanFree;
+
+  /// No description provided for @threedfpPlanApi.
+  ///
+  /// In en, this message translates to:
+  /// **'API access'**
+  String get threedfpPlanApi;
+
+  /// No description provided for @threedfpQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {limit} requests left this month'**
+  String threedfpQuota(int remaining, int limit);
+
+  /// No description provided for @threedfpSyncNeedsApi.
+  ///
+  /// In en, this message translates to:
+  /// **'Spool sync needs API access on 3D Filament Profiles.'**
+  String get threedfpSyncNeedsApi;
+
+  /// No description provided for @threedfpUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Get API access'**
+  String get threedfpUpgrade;
+
+  /// No description provided for @threedfpDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get threedfpDisconnect;
+
+  /// No description provided for @threedfpDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected from 3D Filament Profiles'**
+  String get threedfpDisconnected;
+
+  /// No description provided for @threedfpDeviceInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open 3D Filament Profiles, check that it shows this code, and approve. Bambuddy connects as soon as you do.'**
+  String get threedfpDeviceInstruction;
+
+  /// No description provided for @threedfpDeviceOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open 3D Filament Profiles'**
+  String get threedfpDeviceOpen;
+
+  /// No description provided for @threedfpDeviceWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval… (code expires in {time})'**
+  String threedfpDeviceWaiting(String time);
+
+  /// No description provided for @threedfpStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start connecting to 3D Filament Profiles.'**
+  String get threedfpStartFailed;
+
+  /// No description provided for @threedfpDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection was denied on 3D Filament Profiles.'**
+  String get threedfpDenied;
+
+  /// No description provided for @threedfpExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The code expired. Tap Connect to try again.'**
+  String get threedfpExpired;
+
+  /// No description provided for @threedfpPollFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost contact while waiting for approval. Please try again.'**
+  String get threedfpPollFailed;
+
+  /// No description provided for @threedfpAccountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the account details from 3D Filament Profiles.'**
+  String get threedfpAccountFailed;
+
+  /// No description provided for @threedfpDisconnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not disconnect from 3D Filament Profiles.'**
+  String get threedfpDisconnectFailed;
+
+  /// No description provided for @threedfpPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode, filament ID or link'**
+  String get threedfpPlaceholder;
+
+  /// No description provided for @threedfpLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up'**
+  String get threedfpLookup;
+
+  /// No description provided for @threedfpPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Several filaments match. Pick one:'**
+  String get threedfpPick;
+
+  /// No description provided for @threedfpNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found on 3D Filament Profiles.'**
+  String get threedfpNoResults;
+
+  /// No description provided for @threedfpApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in from 3D Filament Profiles'**
+  String get threedfpApplied;
+
+  /// No description provided for @threedfpLinkedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked to 3D Filament Profiles filament #{id}'**
+  String threedfpLinkedTo(int id);
+
+  /// No description provided for @threedfpViewOn.
+  ///
+  /// In en, this message translates to:
+  /// **'View on 3D Filament Profiles'**
+  String get threedfpViewOn;
+
+  /// No description provided for @threedfpUnlink.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get threedfpUnlink;
+
+  /// No description provided for @threedfpReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder'**
+  String get threedfpReorder;
+
+  /// No description provided for @threedfpNoStores.
+  ///
+  /// In en, this message translates to:
+  /// **'No store price known.'**
+  String get threedfpNoStores;
+
+  /// No description provided for @threedfpDiscontinued.
+  ///
+  /// In en, this message translates to:
+  /// **'Discontinued'**
+  String get threedfpDiscontinued;
+
+  /// No description provided for @threedfpInStock.
+  ///
+  /// In en, this message translates to:
+  /// **'in stock'**
+  String get threedfpInStock;
+
+  /// No description provided for @threedfpOutOfStock.
+  ///
+  /// In en, this message translates to:
+  /// **'out of stock'**
+  String get threedfpOutOfStock;
+
+  /// No description provided for @threedfpLinkSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The spool was saved, but its 3D Filament Profiles link was not.'**
+  String get threedfpLinkSaveFailed;
+
+  /// No description provided for @threedfpErrorDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Filament Profiles no longer accepts the connection. Connect again in Settings.'**
+  String get threedfpErrorDisconnected;
+
+  /// No description provided for @threedfpErrorNoAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your 3D Filament Profiles plan does not include this.'**
+  String get threedfpErrorNoAccess;
+
+  /// No description provided for @threedfpErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The 3D Filament Profiles request limit is reached. Try again later.'**
+  String get threedfpErrorRateLimited;
+
+  /// No description provided for @threedfpErrorBadQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a barcode, a filament ID or a link to a filament.'**
+  String get threedfpErrorBadQuery;
+
+  /// No description provided for @threedfpErrorFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Filament Profiles could not be reached.'**
+  String get threedfpErrorFailed;
+
+  /// No description provided for @serverSettingsThreedfpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament lookup by barcode and shop prices'**
+  String get serverSettingsThreedfpSubtitle;
+
+  /// No description provided for @threedfpConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get threedfpConnect;
+
+  /// No description provided for @threedfpConnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect it in server settings to look spools up'**
+  String get threedfpConnectHint;
+
+  /// No description provided for @threedfpFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from a barcode, ID or link'**
+  String get threedfpFill;
+
+  /// No description provided for @threedfpScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan barcode'**
+  String get threedfpScan;
+
+  /// No description provided for @threedfpScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the barcode on the box or spool'**
+  String get threedfpScanHint;
+
+  /// No description provided for @threedfpShops.
+  ///
+  /// In en, this message translates to:
+  /// **'Shops: {count}'**
+  String threedfpShops(int count);
+
+  /// No description provided for @threedfpSearchAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Search another'**
+  String get threedfpSearchAnother;
+
+  /// No description provided for @threedfpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Filament Profiles'**
+  String get threedfpTitle;
 }
 
 class _AppLocalizationsDelegate

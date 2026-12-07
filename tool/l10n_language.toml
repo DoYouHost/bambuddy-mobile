@@ -158,6 +158,8 @@ known_words = [
   "Lab", "Studio", "Cloud", "Brother", "Authenticator", "Ludicrous",
   # BIQU's chamber heater, which the copy names as its maker does.
   "Panda", "Breath",
+  # The catalogue "3D Filament Profiles" (#2981).
+  "Filament", "Profiles",
   # Google's name for the wallpaper-derived palette, quoted as Android shows it.
   "Material", "You",
   "US", "Aux", "Temp", "Z", "hash", "hex", "proxy", "relay", "robin", "Keys", "code",

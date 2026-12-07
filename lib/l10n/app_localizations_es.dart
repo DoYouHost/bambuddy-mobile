@@ -11760,4 +11760,183 @@ class AppLocalizationsEs extends AppLocalizations {
   String preheatNoteBed(int minutes, int reached, int target) {
     return 'Tras $minutes min de precalentamiento la cama estaba a $reached de $target °C. Se envió igualmente.';
   }
+
+  @override
+  String get threedfpDescription =>
+      'Busca filamentos por código de barras y consulta precios de tiendas con un enlace para volver a pedir en el formulario de bobina. Cada usuario conecta su propia cuenta; una cuenta gratuita permite 100 búsquedas al mes.';
+
+  @override
+  String get threedfpConnected => 'Conectado';
+
+  @override
+  String threedfpConnectedAs(String email) {
+    return 'Conectado como $email';
+  }
+
+  @override
+  String get threedfpConnectedToast => 'Conectado a 3D Filament Profiles';
+
+  @override
+  String threedfpPlan(String plan) {
+    return 'Plan: $plan';
+  }
+
+  @override
+  String get threedfpPlanFree => 'Gratuito';
+
+  @override
+  String get threedfpPlanApi => 'Acceso API';
+
+  @override
+  String threedfpQuota(int remaining, int limit) {
+    return 'Quedan $remaining de $limit solicitudes este mes';
+  }
+
+  @override
+  String get threedfpSyncNeedsApi =>
+      'La sincronización de bobinas requiere acceso API en 3D Filament Profiles.';
+
+  @override
+  String get threedfpUpgrade => 'Obtener acceso API';
+
+  @override
+  String get threedfpDisconnect => 'Desconectar';
+
+  @override
+  String get threedfpDisconnected => 'Desconectado de 3D Filament Profiles';
+
+  @override
+  String get threedfpDeviceInstruction =>
+      'Abre 3D Filament Profiles, comprueba que muestra este código y apruébalo. Bambuddy se conecta en cuanto lo hagas.';
+
+  @override
+  String get threedfpDeviceOpen => 'Abrir 3D Filament Profiles';
+
+  @override
+  String threedfpDeviceWaiting(String time) {
+    return 'Esperando la aprobación… (el código caduca en $time)';
+  }
+
+  @override
+  String get threedfpStartFailed =>
+      'No se pudo iniciar la conexión con 3D Filament Profiles.';
+
+  @override
+  String get threedfpDenied =>
+      'La conexión fue rechazada en 3D Filament Profiles.';
+
+  @override
+  String get threedfpExpired =>
+      'El código ha caducado. Toca Conectar para intentarlo de nuevo.';
+
+  @override
+  String get threedfpPollFailed =>
+      'Se perdió el contacto mientras se esperaba la aprobación. Inténtalo de nuevo.';
+
+  @override
+  String get threedfpAccountFailed =>
+      'No se pudieron cargar los datos de la cuenta de 3D Filament Profiles.';
+
+  @override
+  String get threedfpDisconnectFailed =>
+      'No se pudo desconectar de 3D Filament Profiles.';
+
+  @override
+  String get threedfpPlaceholder =>
+      'Código de barras, ID de filamento o enlace';
+
+  @override
+  String get threedfpLookup => 'Buscar';
+
+  @override
+  String get threedfpPick => 'Coinciden varios filamentos. Elige uno:';
+
+  @override
+  String get threedfpNoResults =>
+      'No se encontró nada en 3D Filament Profiles.';
+
+  @override
+  String get threedfpApplied => 'Completado desde 3D Filament Profiles';
+
+  @override
+  String threedfpLinkedTo(int id) {
+    return 'Vinculado al filamento #$id de 3D Filament Profiles';
+  }
+
+  @override
+  String get threedfpViewOn => 'Ver en 3D Filament Profiles';
+
+  @override
+  String get threedfpUnlink => 'Desvincular';
+
+  @override
+  String get threedfpReorder => 'Volver a pedir';
+
+  @override
+  String get threedfpNoStores => 'No se conoce ningún precio de tienda.';
+
+  @override
+  String get threedfpDiscontinued => 'Descatalogado';
+
+  @override
+  String get threedfpInStock => 'en stock';
+
+  @override
+  String get threedfpOutOfStock => 'agotado';
+
+  @override
+  String get threedfpLinkSaveFailed =>
+      'La bobina se guardó, pero su vínculo con 3D Filament Profiles no.';
+
+  @override
+  String get threedfpErrorDisconnected =>
+      '3D Filament Profiles ya no acepta la conexión. Vuelve a conectar en Ajustes.';
+
+  @override
+  String get threedfpErrorNoAccess =>
+      'Tu plan de 3D Filament Profiles no incluye esto.';
+
+  @override
+  String get threedfpErrorRateLimited =>
+      'Se alcanzó el límite de solicitudes de 3D Filament Profiles. Inténtalo más tarde.';
+
+  @override
+  String get threedfpErrorBadQuery =>
+      'Introduce un código de barras, un ID de filamento o un enlace a un filamento.';
+
+  @override
+  String get threedfpErrorFailed =>
+      'No se pudo contactar con 3D Filament Profiles.';
+
+  @override
+  String get serverSettingsThreedfpSubtitle =>
+      'Búsqueda de filamentos por código de barras y precios';
+
+  @override
+  String get threedfpConnect => 'Conectar';
+
+  @override
+  String get threedfpConnectHint =>
+      'Conéctelo en los ajustes del servidor para buscar bobinas';
+
+  @override
+  String get threedfpFill => 'Rellenar desde código, ID o enlace';
+
+  @override
+  String get threedfpScan => 'Escanear código de barras';
+
+  @override
+  String get threedfpScanHint =>
+      'Apunte la cámara al código de barras de la caja o la bobina';
+
+  @override
+  String threedfpShops(int count) {
+    return 'Tiendas: $count';
+  }
+
+  @override
+  String get threedfpSearchAnother => 'Buscar otro';
+
+  @override
+  String get threedfpTitle => '3D Filament Profiles';
 }

@@ -138,10 +138,11 @@ abstract class SpoolInventorySource {
   /// Creates a new spool; returns the created, normalized record.
   Future<Spool> createSpool(SpoolDraft draft);
 
-  /// Bulk-creates [quantity] identical spools ("restock"). Returns how many
-  /// were actually created (Spoolman may create fewer than requested and
-  /// report partial success — see [SpoolmanInventorySource.bulkCreateSpools]).
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity);
+  /// Bulk-creates [quantity] identical spools ("restock"). Returns one entry
+  /// per spool created, its id where the answer names one (Spoolman may create
+  /// fewer than requested and report partial success — see
+  /// [SpoolmanInventorySource.bulkCreateSpools]).
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity);
 
   /// Updates spool fields; returns the updated record.
   Future<Spool> updateSpool(int spoolId, SpoolDraft draft);
@@ -447,14 +448,14 @@ class NativeInventorySource implements SpoolInventorySource {
   });
 
   @override
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity) =>
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity) =>
       guard(() async {
         final res = await _dio.post<List<dynamic>>(
           Endpoints.inventorySpoolsBulk,
           data: {'spool': draft.toNativeJson(), 'quantity': quantity},
         );
         // Endpoint returns the list of created spools.
-        return res.data?.length ?? 0;
+        return _createdIds(res.data);
       });
 
   @override
@@ -721,7 +722,7 @@ class SpoolmanInventorySource implements SpoolInventorySource {
   });
 
   @override
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity) =>
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity) =>
       guard(() async {
         final res = await _dio.post<dynamic>(
           Endpoints.spoolmanSpoolsBulk,
@@ -730,11 +731,11 @@ class SpoolmanInventorySource implements SpoolInventorySource {
         // 200 → JSON list of created spools; 207 → partial success object
         // `{created: [...], requested_count, failed_count, failures}`.
         final data = res.data;
-        if (data is List) return data.length;
+        if (data is List) return _createdIds(data);
         if (data is Map && data['created'] is List) {
-          return (data['created'] as List).length;
+          return _createdIds(data['created'] as List);
         }
-        return 0;
+        return const [];
       });
 
   @override
@@ -852,3 +853,8 @@ class SpoolmanInventorySource implements SpoolInventorySource {
     overrides,
   );
 }
+
+List<int?> _createdIds(List<dynamic>? spools) => [
+  for (final spool in spools ?? const <dynamic>[])
+    spool is Map ? toIntOrNull(spool['id']) : null,
+];

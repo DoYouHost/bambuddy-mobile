@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:app_util/app_util.dart';
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +33,7 @@ import '../../core/models/spool_label.dart';
 import '../../core/models/spool_nozzle_range.dart';
 import '../../core/models/spool_preset_override.dart';
 import '../../core/models/supplier.dart';
+import '../../core/models/threedfp.dart';
 import '../../core/settings/label_print_prefs.dart';
 import '../../core/slicer/preset_filters.dart';
 import '../../core/theme/dash_theme.dart';
@@ -47,6 +49,7 @@ import '../common/file_export.dart';
 import '../common/spool_colour_wheel.dart';
 import '../common/trimmed_or_null.dart';
 import '../label_printer/label_printer_providers.dart';
+import 'threedfp_sheets.dart';
 import '../dashboard/ams_slot_config_providers.dart';
 import '../dashboard/providers.dart';
 import '../dashboard/ws_providers.dart';
@@ -70,6 +73,7 @@ part 'location_climate.dart';
 part 'suppliers_sheet.dart';
 part 'spool_form_suppliers.dart';
 part 'spool_form_profile_default.dart';
+part 'spool_form_threedfp.dart';
 part 'color_catalogue_sheet.dart';
 
 /// Scans a spool QR code and opens its detail card (NOT edit mode). The

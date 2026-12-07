@@ -183,9 +183,10 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
       _mutate((repo) => repo.createSpool(draft));
 
   /// Bulk-creates [quantity] identical spools ("restock") and reloads the list.
-  /// Returns how many were actually created. Exceptions propagate to the UI,
-  /// but the list refreshes regardless (mirrors [_mutate]).
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity) async {
+  /// Returns one entry per spool created ([SpoolInventorySource.bulkCreateSpools]).
+  /// Exceptions propagate to the UI, but the list refreshes regardless
+  /// (mirrors [_mutate]).
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity) async {
     final repo = ref.read(inventoryRepositoryProvider);
     try {
       return await repo.bulkCreateSpools(draft, quantity);
@@ -1120,4 +1121,19 @@ final subtypeOptionsProvider = Provider.autoDispose<List<String>>((ref) {
     ..._commonSubtypes,
     for (final s in spools) s.subtype,
   ]);
+});
+
+/// The 3D Filament Profiles filament a spool is linked to (#2981); null for
+/// none, and on a server without links.
+final threedfpSpoolLinkProvider = FutureProvider.autoDispose.family<int?, int>((
+  ref,
+  spoolId,
+) async {
+  final inventory = ref.watch(inventoryRepositoryProvider);
+  final threedfp = ref.watch(threedfpRepositoryProvider);
+  final link = await threedfp.spoolLink(
+    spoolman: await inventory.backend() == InventoryBackend.spoolman,
+    spoolId: spoolId,
+  );
+  return link?.filamentId;
 });

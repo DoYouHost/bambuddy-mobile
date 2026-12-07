@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// 3D Filament Profiles (#2981) against a real server pointed at
 /// `tool/ci/fake_threedfp.py`: connecting, looking filaments up and linking a
@@ -130,6 +131,50 @@ void main() {
         spoolId: id,
         filamentId: null,
       );
+      expect(await linked(), isNull);
+    });
+
+    Future<List<Response<dynamic>>> replay(
+      List<SentWrite> writes, {
+      int? item,
+    }) async {
+      final answers = await replayWrites(dio, writes, item: item);
+      for (final answer in answers) {
+        expect(answer.statusCode, lessThan(300), reason: '${answer.data}');
+      }
+      return answers;
+    }
+
+    // `threedfp_screen_test.dart` records them.
+    test('what the account screen sends is taken', () async {
+      if (absent()) return;
+      await threedfp.disconnect();
+      final writes = recordedWrites('threedfp_connect');
+      await replay(writes.take(writes.length - 1).toList());
+      expect((await threedfp.status())!.connected, isTrue);
+      await replay([writes.last]);
+      expect((await threedfp.status())!.connected, isFalse);
+
+      // The tests after this one expect an account.
+      await threedfp.deviceStart();
+      await threedfp.devicePoll();
+      expect(await threedfp.devicePoll(), ThreeDfpPoll.complete);
+    });
+
+    // `spool_form_threedfp_test.dart` records them, on spools 40 and 3.
+    test('what the spool form sends is taken', () async {
+      if (absent()) return;
+      final [create, link] = recordedWrites('spool_threedfp_create');
+      final made = (await replay([create])).single.data as Map;
+      final id = made['id'] as int;
+      addTearDown(() => dio.delete<dynamic>(Endpoints.inventorySpool(id)));
+      Future<int?> linked() async =>
+          (await threedfp.spoolLink(spoolman: false, spoolId: id))!.filamentId;
+
+      await replay([link], item: id);
+      expect(await linked(), 102);
+
+      await replay(recordedWrites('spool_threedfp_unlink'), item: id);
       expect(await linked(), isNull);
     });
 

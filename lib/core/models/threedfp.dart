@@ -149,7 +149,7 @@ class ThreeDfpStore with ValueEquality {
 }
 
 /// A filament of the catalogue. A barcode lookup answers summaries, without
-/// the weights, temperatures and stores ([isSummary]).
+/// the weights and stores ([isSummary]).
 class ThreeDfpFilament with ValueEquality {
   const ThreeDfpFilament({
     required this.id,

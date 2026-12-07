@@ -107,6 +107,15 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   late final List<_LinkDraft> _links;
   bool _linksDirty = false;
 
+  /// The 3D Filament Profiles filament of the spool (#2981): what it is linked
+  /// to as the server says it, until this form picks or unlinks one. A copy
+  /// keeps its source's link, which names the product.
+  int? _threedfpStored;
+  int? _threedfpPicked;
+  bool _threedfpTouched = false;
+
+  int? get _threedfpId => _threedfpTouched ? _threedfpPicked : _threedfpStored;
+
   /// The spool this sheet created, once it has created one.
   ///
   /// Saving is up to three writes — the spool, its per-model presets, its
@@ -196,6 +205,66 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         _c[key]!.addListener(_scheduleResolve);
       }
     }
+  }
+
+  /// Fills the form from a catalogue filament and links the spool to it, as the
+  /// web's `applyThreedfp`. The preset only fills an empty field: for another
+  /// brand than Bambu Lab 3DFP gives the generic one, and a preset the user
+  /// chose says more.
+  void _applyThreeDfp(ThreeDfpFilament filament) {
+    final l10n = AppLocalizations.of(context);
+    final preset = filament.bambuFilamentId;
+    final fillPreset = preset != null && (_slicerFilament ?? '').isEmpty;
+    void put(String key, String? value) {
+      if (value != null) _c[key]!.text = value;
+    }
+
+    setState(() {
+      put('brand', filament.brand);
+      put('material', filament.material);
+      _c['subtype']!.text = filament.materialType ?? '';
+      put('colorName', filament.colorName);
+      if (filament.rgb case final rgb?) {
+        _c['rgba']!.text = '${rgb.substring(1).toUpperCase()}FF';
+        _c['extraColors']!.text = '';
+        _effectType = null;
+      }
+      if (filament.nominalWeight case final weight? when weight > 0) {
+        _c['labelWeight']!.text = '${weight.round()}';
+        _followLabel(_c['labelWeight']!.text);
+      }
+      if (filament.spoolWeight case final weight? when weight > 0) {
+        _c['coreWeight']!.text = '${weight.round()}';
+        _coreWeightCatalogId = null;
+      }
+      if (fillPreset) {
+        _slicerFilament = preset;
+        _slicerFilamentName = preset;
+        _slicerFromDefault = false;
+        unawaited(_fillNozzleRange());
+      }
+      if (filament.material != null) _materialMissing = false;
+      _threedfpPicked = filament.id;
+      _threedfpTouched = true;
+    });
+    ScaffoldMessenger.of(context).snack(l10n.threedfpApplied);
+    if (fillPreset) unawaited(_namePreset(preset));
+  }
+
+  /// The built-in list's name for a preset id, once it is read.
+  Future<void> _namePreset(String preset) async {
+    final String? name;
+    try {
+      name =
+          (await ref.read(amsSlotConfigRepositoryProvider).builtinFilaments())
+              .firstWhereOrNull((f) => f.id == preset)
+              ?.name;
+    } on AppApiException {
+      // The id stays as the name, as the web shows an id it does not know.
+      return;
+    }
+    if (!mounted || name == null || _slicerFilament != preset) return;
+    setState(() => _slicerFilamentName = name);
   }
 
   @override
@@ -457,6 +526,21 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         ? ref.read(suppliersRepositoryProvider)
         : null;
     final writeDefault = _defaultWriter();
+    // Written when changed, and onto a copy, which carries its source's link.
+    // Nothing to remove from a spool just made.
+    final threedfpId = _threedfpId;
+    final writesThreeDfp =
+        (_threedfpTouched || (widget.copyOf != null && threedfpId != null)) &&
+        (_isEdit || threedfpId != null);
+    final threedfp = writesThreeDfp
+        ? ref.read(threedfpRepositoryProvider)
+        : null;
+    Future<void> linkSpool(int spoolId) async => threedfp!.setSpoolLink(
+      spoolman: await repo.backend() == InventoryBackend.spoolman,
+      spoolId: spoolId,
+      filamentId: threedfpId,
+    );
+    var threedfpFailed = false;
     try {
       final String message;
       // Which spool the per-model presets belong to. Null for a restock, which
@@ -480,7 +564,26 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       } else if (_quantity > 1) {
         final created = await notifier.bulkCreateSpools(draft, _quantity);
         spoolId = null;
-        message = l10n.inventorySpoolsCreated(created);
+        message = l10n.inventorySpoolsCreated(created.length);
+        // Every copy is the same product, so every copy gets the link. A
+        // failure does not keep the sheet: a retry would restock again.
+        if (threedfp != null) {
+          for (final id in created.nonNulls) {
+            try {
+              await linkSpool(id);
+            } on AppApiException catch (e) {
+              threedfpFailed = true;
+              showApiFailure(
+                mounted ? messenger : null,
+                e,
+                l10n,
+                action: 'spool_form.save_threedfp',
+                message: l10n.threedfpLinkSaveFailed,
+              );
+              break;
+            }
+          }
+        }
       } else {
         final created = await notifier.createSpool(draft);
         _createdSpoolId = created?.id;
@@ -513,6 +616,16 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         // The spool write reloaded the shelf before these landed.
         unawaited(notifier.refresh());
       }
+      if (spoolId case final id? when threedfp != null) {
+        final saved = await _followUpWrite(
+          () => linkSpool(id),
+          logId: 'spool_form.save_threedfp',
+          message: l10n.threedfpLinkSaveFailed,
+          l10n: l10n,
+          messenger: messenger,
+        );
+        if (!saved) return;
+      }
       var defaultFailed = false;
       if (writeDefault != null) {
         try {
@@ -532,7 +645,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       }
       if (!mounted) return;
       Navigator.of(context).pop();
-      if (!defaultFailed) messenger.snack(message);
+      if (!defaultFailed && !threedfpFailed) messenger.snack(message);
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       showApiFailure(
@@ -562,13 +675,20 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     required String logId,
     required AppLocalizations l10n,
     required ScaffoldMessengerState messenger,
+    String? message,
   }) async {
     try {
       await write();
       return true;
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
-      showApiFailure(mounted ? messenger : null, e, l10n, action: logId);
+      showApiFailure(
+        mounted ? messenger : null,
+        e,
+        l10n,
+        action: logId,
+        message: message,
+      );
       return false;
     }
   }
@@ -615,15 +735,22 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     final showMaterialNumber = _showsMaterialNumber(ref);
     final suppliersGate = ref.watch(suppliersSupportedProvider);
     final showSuppliers = _showsSupplierLinks(suppliersGate.orFalse);
+    // A failed read leaves the link alone: nothing is written that was not
+    // picked or read.
+    final threedfpLink = sourceId == null
+        ? null
+        : ref.watch(threedfpSpoolLinkProvider(sourceId));
+    _threedfpStored = threedfpLink?.value;
     final copyPresetsPending =
         widget.copyOf != null &&
-        _showsPresetOverrides(true) &&
-        (overridesGate.offer == ControlOffer.pending ||
-            (showOverrides && stored.isLoading) ||
-            // A copy saved before this answers would leave the source's
-            // suppliers to the server's inheritance, which may pick another
-            // spool's.
-            suppliersGate.offer == ControlOffer.pending);
+        ((threedfpLink?.isLoading ?? false) ||
+            _showsPresetOverrides(true) &&
+                (overridesGate.offer == ControlOffer.pending ||
+                    (showOverrides && stored.isLoading) ||
+                    // A copy saved before this answers would leave the source's
+                    // suppliers to the server's inheritance, which may pick
+                    // another spool's.
+                    suppliersGate.offer == ControlOffer.pending));
     final models = showOverrides
         ? ref.watch(printerModelsProvider).value ?? const <String>[]
         : const <String>[];
@@ -680,6 +807,15 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
               ],
             ),
             const SizedBox(height: DashSpace.md),
+
+            _ThreeDfpRow(
+              filamentId: _threedfpId,
+              onApply: _applyThreeDfp,
+              onUnlink: () => setState(() {
+                _threedfpPicked = null;
+                _threedfpTouched = true;
+              }),
+            ),
 
             // --- FILAMENT ---
             _FormSection(label: l10n.inventorySectionFilament),

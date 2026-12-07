@@ -58,6 +58,7 @@ import 'data/api_keys_repository.dart';
 import 'data/archive_repository.dart';
 import 'data/cloud_repository.dart';
 import 'data/threedfp_repository.dart';
+import 'core/models/threedfp.dart';
 import 'data/discovery_repository.dart';
 import 'data/finance_repository.dart';
 import 'data/external_links_repository.dart';
@@ -1517,7 +1518,6 @@ final makerworldRepositoryProvider = Provider<MakerWorldRepository>(
   (ref) => MakerWorldRepository(ref.watch(apiClientProvider).dio),
 );
 
-/// Bambu Cloud login (prerequisite for downloads).
 final threedfpRepositoryProvider = Provider<ThreeDfpRepository>(
   (ref) => ThreeDfpRepository(ref.watch(apiClientProvider).dio),
 );
@@ -1527,6 +1527,18 @@ final threedfpProvider = capabilityGate(
   (ref) => ref.watch(threedfpRepositoryProvider).capability,
 );
 
+/// What the server holds of the user's account; null where it holds none to
+/// speak of (see [ThreeDfpRepository.capability]).
+final threedfpStatusProvider = FutureProvider.autoDispose<ThreeDfpStatus?>(
+  (ref) => ref.watch(threedfpRepositoryProvider).status(),
+);
+
+final threedfpFilamentProvider = FutureProvider.autoDispose
+    .family<ThreeDfpFilament, int>(
+      (ref, id) => ref.watch(threedfpRepositoryProvider).filament(id),
+    );
+
+/// Bambu Cloud login (prerequisite for downloads).
 final cloudRepositoryProvider = Provider<CloudRepository>(
   (ref) => CloudRepository(ref.watch(apiClientProvider).dio),
 );
