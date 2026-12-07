@@ -18791,6 +18791,48 @@ abstract class AppLocalizations {
     String size,
     String profile,
   );
+
+  /// No description provided for @queueLabelField.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get queueLabelField;
+
+  /// No description provided for @queueLabelPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. #7652'**
+  String get queueLabelPlaceholder;
+
+  /// No description provided for @queueLabelFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by label'**
+  String get queueLabelFilterHint;
+
+  /// No description provided for @queueLabelSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set to'**
+  String get queueLabelSet;
+
+  /// No description provided for @queueLabelRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get queueLabelRemove;
+
+  /// No description provided for @queueLabelSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'Label: {label}'**
+  String queueLabelSemantic(String label);
+
+  /// No description provided for @queueHistoryClearLabelledMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove the 1 job shown by this filter from the history?} other{Remove the {count} jobs shown by this filter from the history?}}'**
+  String queueHistoryClearLabelledMessage(int count);
 }
 
 class _AppLocalizationsDelegate

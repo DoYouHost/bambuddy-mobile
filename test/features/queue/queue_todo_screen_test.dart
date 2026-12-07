@@ -53,8 +53,13 @@ class _EmptyHistory extends QueueHistoryNotifier {
   Future<void> refresh() async => refreshes++;
 
   @override
-  Future<QueueHistoryState> build() async =>
-      (items: const <QueueItem>[], total: 0, serverOrdered: true, limit: 50);
+  Future<QueueHistoryState> build() async => (
+    items: const <QueueItem>[],
+    total: 0,
+    serverOrdered: true,
+    limit: 50,
+    label: '',
+  );
 }
 
 /// What the server's answer about the route is, for a test that changes it.

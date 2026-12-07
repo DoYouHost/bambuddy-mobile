@@ -4488,5 +4488,12 @@
   "sliceSideAuto": "Auto",
   "sliceSideAutoTo": "Auto: {side}",
   "sliceNozzleMisfit": "{printer} ma tam dyszę {size} mm, a profil jest dla {profile} mm",
-  "sliceNozzleMisfitRow": "Filament {n}, {side}: dysza {size} mm, profil {profile} mm"
+  "sliceNozzleMisfitRow": "Filament {n}, {side}: dysza {size} mm, profil {profile} mm",
+  "queueLabelField": "Etykieta",
+  "queueLabelPlaceholder": "np. #7652",
+  "queueLabelFilterHint": "Filtruj według etykiety",
+  "queueLabelSet": "Ustaw",
+  "queueLabelRemove": "Usuń",
+  "queueLabelSemantic": "Etykieta: {label}",
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{Usunąć z historii 1 zadanie pasujące do filtra?} few{Usunąć z historii {count} zadania pasujące do filtra?} other{Usunąć z historii {count} zadań pasujących do filtra?}}"
 }

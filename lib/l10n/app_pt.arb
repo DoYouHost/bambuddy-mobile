@@ -3110,5 +3110,12 @@
   "sliceSideAuto": "Auto",
   "sliceSideAutoTo": "Auto: {side}",
   "sliceNozzleMisfit": "{printer} tem aí um bico de {size} mm e o perfil é para {profile} mm",
-  "sliceNozzleMisfitRow": "Filamento {n}, {side}: bico {size} mm, perfil {profile} mm"
+  "sliceNozzleMisfitRow": "Filamento {n}, {side}: bico {size} mm, perfil {profile} mm",
+  "queueLabelField": "Etiqueta",
+  "queueLabelPlaceholder": "p. ex. #7652",
+  "queueLabelFilterHint": "Filtrar por etiqueta",
+  "queueLabelSet": "Definir como",
+  "queueLabelRemove": "Remover",
+  "queueLabelSemantic": "Etiqueta: {label}",
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{Remover do histórico o trabalho que corresponde ao filtro?} other{Remover do histórico os {count} trabalhos que correspondem ao filtro?}}"
 }

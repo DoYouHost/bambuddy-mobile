@@ -21,6 +21,28 @@ final queueProvider =
       QueueNotifier.new,
     );
 
+/// What is typed into the label filter (#3847), shared by the queue and its
+/// history as the web's one field is.
+final queueLabelQueryProvider =
+    NotifierProvider.autoDispose<QueueLabelQueryNotifier, String>(
+      QueueLabelQueryNotifier.new,
+    );
+
+class QueueLabelQueryNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String query) => state = query;
+}
+
+/// The label filter in force: none on a server without labels, where a leftover
+/// query would hide every job with no field on screen to clear it.
+final queueLabelFilterProvider = Provider.autoDispose<String>(
+  (ref) => ref.watch(queueLabelProvider).orFalse
+      ? ref.watch(queueLabelQueryProvider)
+      : '',
+);
+
 /// Print queue (M5). Shows only ACTIVE items (pending, scheduled, printing, paused)
 /// sorted by `position` — history (completed/cancelled) lives in archive, not queue.
 ///
@@ -79,32 +101,52 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   /// One at a time: the payload is the whole list, so a second drag sent while
   /// the first is out would carry the first one's order to the server even if
   /// that one is refused. A drag meanwhile is dropped and the row snaps back.
-  Future<ActionOutcome> reorder(int oldIndex, int newIndex) async {
+  ///
+  /// [shown] is the label filter's rows (#3847), and the indices then count
+  /// among them. The hidden jobs keep their places: the shown ones swap among
+  /// the positions they hold, as the web's `positionsFor` does.
+  Future<ActionOutcome> reorder(
+    int oldIndex,
+    int newIndex, {
+    bool Function(QueueItem item)? shown,
+  }) async {
     final current = state.value;
+    final rows = shown == null ? current : current?.where(shown).toList();
     // No rows are rendered while the queue is unloaded, so there was nothing
     // to drag: nothing was sent and there is nothing to report. Indices past
     // the end come from a list a poll shortened after it was drawn.
     if (current == null ||
+        rows == null ||
         _reordering ||
         oldIndex == newIndex ||
         oldIndex < 0 ||
         newIndex < 0 ||
-        oldIndex >= current.length ||
-        newIndex >= current.length) {
+        oldIndex >= rows.length ||
+        newIndex >= rows.length) {
       return ActionOutcome.ok;
     }
 
-    final list = [...current];
-    final moved = list.removeAt(oldIndex);
-    list.insert(newIndex, moved);
+    final reordered = [...rows];
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    var next = 0;
+    final list = [
+      for (final i in current)
+        shown == null || shown(i) ? reordered[next++] : i,
+    ];
     state = AsyncValue.data(list); // optimistic
 
-    final payload = [
-      for (var i = 0; i < list.length; i++) (id: list[i].id, position: i + 1),
-    ];
     _reordering = true;
     try {
-      await ref.read(queueRepositoryProvider).reorder(payload);
+      final repo = ref.read(queueRepositoryProvider);
+      await repo.reorder(
+        shown == null
+            ? [
+                for (var i = 0; i < list.length; i++)
+                  (id: list[i].id, position: i + 1),
+              ]
+            : await _ownPositions(repo, reordered),
+      );
       return ActionOutcome.ok;
     } catch (e) {
       final live = ref.mounted ? state.value : null;
@@ -121,6 +163,23 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   }
 
   bool _reordering = false;
+
+  /// The waiting rows of [reordered] on the positions they already hold between
+  /// them. Read fresh: a reorder leaves the rows here with their old `position`.
+  Future<List<({int id, int position})>> _ownPositions(
+    QueueRepository repo,
+    List<QueueItem> reordered,
+  ) async {
+    final held = {for (final i in await repo.fetchActive()) i.id: i.position};
+    final ids = [
+      for (final i in reordered)
+        if (queuePrintingFirst(i) != 0 && held.containsKey(i.id)) i.id,
+    ];
+    final slots = [for (final id in ids) held[id]!]..sort();
+    return [
+      for (var i = 0; i < ids.length; i++) (id: ids[i], position: slots[i]),
+    ];
+  }
 
   /// [rows] with [item] moved to where [before] had it: just below the lowest
   /// of the rows that stood above it there. Only that one row moves — the rest

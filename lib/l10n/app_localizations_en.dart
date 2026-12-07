@@ -11383,4 +11383,35 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return 'Filament $n, $side: $size mm nozzle, profile $profile mm';
   }
+
+  @override
+  String get queueLabelField => 'Label';
+
+  @override
+  String get queueLabelPlaceholder => 'e.g. #7652';
+
+  @override
+  String get queueLabelFilterHint => 'Filter by label';
+
+  @override
+  String get queueLabelSet => 'Set to';
+
+  @override
+  String get queueLabelRemove => 'Remove';
+
+  @override
+  String queueLabelSemantic(String label) {
+    return 'Label: $label';
+  }
+
+  @override
+  String queueHistoryClearLabelledMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove the $count jobs shown by this filter from the history?',
+      one: 'Remove the 1 job shown by this filter from the history?',
+    );
+    return '$_temp0';
+  }
 }

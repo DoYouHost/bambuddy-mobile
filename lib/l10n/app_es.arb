@@ -5177,5 +5177,12 @@
   "sliceSideAuto": "Auto",
   "sliceSideAutoTo": "Auto: {side}",
   "sliceNozzleMisfit": "{printer} tiene ahí una boquilla de {size} mm y el perfil es para {profile} mm",
-  "sliceNozzleMisfitRow": "Filamento {n}, {side}: boquilla {size} mm, perfil {profile} mm"
+  "sliceNozzleMisfitRow": "Filamento {n}, {side}: boquilla {size} mm, perfil {profile} mm",
+  "queueLabelField": "Etiqueta",
+  "queueLabelPlaceholder": "p. ej. #7652",
+  "queueLabelFilterHint": "Filtrar por etiqueta",
+  "queueLabelSet": "Establecer en",
+  "queueLabelRemove": "Quitar",
+  "queueLabelSemantic": "Etiqueta: {label}",
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{¿Quitar del historial el trabajo que coincide con el filtro?} other{¿Quitar del historial los {count} trabajos que coinciden con el filtro?}}"
 }

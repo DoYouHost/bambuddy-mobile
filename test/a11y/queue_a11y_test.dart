@@ -122,6 +122,12 @@ Future<void> _openHistory(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _filterBy(WidgetTester tester, String text) async {
+  await tester.enterText(byLogId('queue.label_filter'), text);
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _longPressFirstCard(WidgetTester tester) async {
   await tester.longPress(find.text('Gridfinity bin 2×1×9'));
   await tester.pumpAndSettle();
@@ -301,6 +307,7 @@ Future<void> main() async {
           total: 0,
           serverOrdered: true,
           limit: 50,
+          label: '',
         ),
       ),
     ],
@@ -335,6 +342,7 @@ Future<void> main() async {
     total: 120,
     serverOrdered: true,
     limit: 50,
+    label: '',
   );
 
   a11ySurface(
@@ -388,6 +396,35 @@ Future<void> main() async {
       await tester.pumpAndSettle();
     },
     shows: find.text(pl.queueHistoryRemoveTitle),
+  );
+
+  // The demo labels two waiting jobs, so 'queue' above has the chips.
+  a11ySurface(
+    'queue, filtered by label',
+    home: () => const QueueScreen(),
+    arrange: (tester) => _filterBy(tester, '7652'),
+    shows: byLogId('queue.label_filter'),
+  );
+
+  a11ySurface(
+    'queue, label filter matches nothing',
+    home: () => const QueueScreen(),
+    arrange: (tester) => _filterBy(tester, 'zzz'),
+    shows: find.text(pl.noSearchResults('zzz')),
+  );
+
+  a11ySurface(
+    'bulk edit, a label to set',
+    home: () => const QueueBulkEditScreen(itemIds: [101, 102]),
+    arrange: (tester) async {
+      await tester.ensureVisible(byLogId('queue_bulk.label_change'));
+      await tester.tap(byLogId('queue_bulk.label_change'));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('queue_bulk.label_change.set').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(byLogId('queue_bulk.label'));
+    },
+    shows: byLogId('queue_bulk.label'),
   );
 
   // --- Bulk edit ---

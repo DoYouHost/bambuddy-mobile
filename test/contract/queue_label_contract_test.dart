@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// The queue job's own label (server #3847) against a real server: how it is
 /// stored, what narrows the history and its clear, and that a server before it
@@ -138,6 +139,106 @@ void main() {
       addTearDown(() => remove(copy));
 
       expect(await labelOf(copy), 'Order #7652');
+    });
+
+    // The recordings are what `queue_label_ui_test.dart` saw the screens send.
+    test('what the print form sends creates and edits the label', () async {
+      if (!served) return markTestSkipped('the server predates #3847');
+      final before = {for (final i in await queue.fetch()) i.id};
+      final created = (await replayWrites(
+        dio,
+        recordedWrites('queue_label_create'),
+        ids: {'library_file_id': fileId, 'printer_id': printerId},
+      )).single;
+      expect(created.statusCode, 200, reason: '${created.data}');
+      final made = (await queue.fetch()).firstWhere(
+        (i) => !before.contains(i.id),
+      );
+      addTearDown(() => remove(made.id));
+      expect(made.label, '#7652');
+
+      final edited = (await replayWrites(
+        dio,
+        recordedWrites('queue_label_edit'),
+        item: made.id,
+        ids: {'printer_id': printerId},
+      )).single;
+      expect(edited.statusCode, 200, reason: '${edited.data}');
+      expect(await labelOf(made.id), '#7700');
+    });
+
+    test('what the bulk edit sends sets and removes it', () async {
+      if (!served) return markTestSkipped('the server predates #3847');
+      final a = await stage();
+      final b = await stage();
+      Future<void> replay(String name) async {
+        final res = (await replayWrites(
+          dio,
+          recordedWrites(name),
+          ids: {
+            'item_ids': [a, b],
+          },
+        )).single;
+        expect(res.statusCode, 200, reason: '${res.data}');
+      }
+
+      await replay('queue_label_bulk_set');
+      expect([await labelOf(a), await labelOf(b)], ['#7700', '#7700']);
+      await replay('queue_label_bulk_remove');
+      expect([await labelOf(a), await labelOf(b)], [null, null]);
+    });
+
+    test('what the filtered clear sends removes only the labelled', () async {
+      if (!served) return markTestSkipped('the server predates #3847');
+      final labelled = await stage('#7652');
+      final bare = await stage();
+      await queue.cancel(labelled);
+      await queue.cancel(bare);
+
+      final res = (await replayWrites(
+        dio,
+        recordedWrites('queue_label_history_clear'),
+      )).single;
+
+      expect(res.statusCode, 200, reason: '${res.data}');
+      final left = {for (final i in await queue.fetchHistory()) i.id};
+      expect(left, isNot(contains(labelled)));
+      expect(left, contains(bare));
+    });
+
+    test('a filtered drag moves two jobs and leaves the one between', () async {
+      if (!served) return markTestSkipped('the server predates #3847');
+      final a = await stage('#7652');
+      final hidden = await stage();
+      final c = await stage('#7652');
+      Future<Map<int, int>> positions() async => {
+        for (final i in await queue.fetch(status: 'pending')) i.id: i.position,
+      };
+      final before = await positions();
+
+      // The recorded request moves the third job over the first, around the
+      // hidden second; the ids and places here are this server's.
+      final recorded = recordedWrites('queue_label_reorder').single;
+      expect(((recorded.body as Map)['items'] as List).map((e) => e['id']), [
+        81,
+        79,
+      ]);
+      final res = await dio.request<dynamic>(
+        recorded.path,
+        options: Options(method: recorded.method),
+        data: {
+          'items': [
+            {'id': c, 'position': before[a]},
+            {'id': a, 'position': before[c]},
+          ],
+        },
+      );
+
+      expect(res.statusCode, 200);
+      final after = await positions();
+      expect(after[hidden], before[hidden]);
+      expect(after[c], before[a]);
+      expect(after[a], before[c]);
     });
 
     test('a server before it takes the writes and keeps nothing', () async {

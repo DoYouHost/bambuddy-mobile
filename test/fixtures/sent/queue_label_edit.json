@@ -1,0 +1,22 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/queue/5",
+    "body": {
+      "printer_id": 1,
+      "target_model": null,
+      "target_location": null,
+      "filament_overrides": null,
+      "scheduled_time": null,
+      "require_previous_success": false,
+      "auto_off_after": false,
+      "manual_start": false,
+      "vibration_cali": true,
+      "layer_inspect": false,
+      "timelapse": false,
+      "label": "#7700",
+      "preheat_override": "inherit",
+      "preheat_chamber_target_override": null
+    }
+  }
+]

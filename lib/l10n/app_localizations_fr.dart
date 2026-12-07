@@ -11610,4 +11610,36 @@ class AppLocalizationsFr extends AppLocalizations {
   ) {
     return 'Filament $n, $side : buse $size mm, profil $profile mm';
   }
+
+  @override
+  String get queueLabelField => 'Libellé';
+
+  @override
+  String get queueLabelPlaceholder => 'p. ex. #7652';
+
+  @override
+  String get queueLabelFilterHint => 'Filtrer par libellé';
+
+  @override
+  String get queueLabelSet => 'Définir';
+
+  @override
+  String get queueLabelRemove => 'Supprimer';
+
+  @override
+  String queueLabelSemantic(String label) {
+    return 'Libellé : $label';
+  }
+
+  @override
+  String queueHistoryClearLabelledMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Retirer de l’historique les $count travaux correspondant au filtre ?',
+      one: 'Retirer de l’historique le travail correspondant au filtre ?',
+    );
+    return '$_temp0';
+  }
 }

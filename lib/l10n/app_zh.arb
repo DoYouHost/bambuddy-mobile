@@ -3159,5 +3159,12 @@
   "sliceSideAuto": "自动",
   "sliceSideAutoTo": "自动：{side}",
   "sliceNozzleMisfit": "{printer} 该侧为 {size} mm 喷嘴，而配置适用于 {profile} mm",
-  "sliceNozzleMisfitRow": "耗材 {n}，{side}：喷嘴 {size} mm，配置 {profile} mm"
+  "sliceNozzleMisfitRow": "耗材 {n}，{side}：喷嘴 {size} mm，配置 {profile} mm",
+  "queueLabelField": "标签",
+  "queueLabelPlaceholder": "例如：#7652",
+  "queueLabelFilterHint": "按标签筛选",
+  "queueLabelSet": "设置为",
+  "queueLabelRemove": "移除",
+  "queueLabelSemantic": "标签：{label}",
+  "queueHistoryClearLabelledMessage": "{count, plural, other{从历史中移除符合筛选条件的 {count} 项？}}"
 }

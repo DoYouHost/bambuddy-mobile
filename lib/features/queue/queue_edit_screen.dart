@@ -139,6 +139,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// Collapsible sections the user has opened; the cards themselves hold no state.
   final _openSections = <String>{};
   late final TextEditingController _chamberTarget;
+  late final TextEditingController _label;
 
   // When to print
   late QueueScheduleType _scheduleType;
@@ -203,6 +204,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     _nozzleOffsetCali = options.nozzleOffsetCali;
     _gcodeInjection = options.gcodeInjection;
     _preheatOverride = it.preheatOverride;
+    _label = TextEditingController(text: it.label);
     _chamberTarget = TextEditingController(
       text: it.preheatChamberTargetOverride?.toString() ?? '',
     );
@@ -235,6 +237,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   @override
   void dispose() {
     _chamberTarget.dispose();
+    _label.dispose();
     super.dispose();
   }
 
@@ -1518,6 +1521,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             announce: true,
           ),
           if (_offersClearsPlate(watch: true)) _clearsPlateRow(l10n),
+          if (ref.watch(queueLabelProvider).orFalse) ...[
+            const SizedBox(height: DashSpace.md),
+            QueueLabelField(id: 'queue_edit.label', controller: _label),
+          ],
         ],
       ),
     );
@@ -1864,7 +1871,16 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     preheatChamberTargetOverride: _chamberTargetValue,
     nozzleRackChoice: _rackChoiceUpdate,
     costCenterId: _costCenterPayload,
+    // A blank field takes the label off.
+    label: ref.read(queueLabelProvider).orFalse
+        ? _typedLabel
+        : kQueueUpdateUnset,
   );
+
+  String? get _typedLabel {
+    final text = _label.text.trim();
+    return text.isEmpty ? null : text;
+  }
 
   /// The rack pick for a PATCH: the chosen positions, `null` to clear one the
   /// item still carries, and [kQueueUpdateUnset] when there is nothing to say —
@@ -1918,6 +1934,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         preheatChamberTargetOverride: _chamberTargetValue,
         nozzleRackChoice: _modelMode ? null : _nozzleRackChoice,
         costCenterId: _costCenterPayload,
+        label: ref.read(queueLabelProvider).orFalse ? _typedLabel : null,
       ),
     );
     _orderRefused = outcome.orderRefused;

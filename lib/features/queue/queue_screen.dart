@@ -16,6 +16,7 @@ import 'queue_actions.dart';
 import 'queue_bulk_edit_screen.dart';
 import 'queue_card.dart';
 import 'queue_history.dart';
+import '../common/search_debouncer.dart';
 import 'queue_providers.dart';
 import 'queue_removal.dart';
 import 'queue_resume_banner.dart';
@@ -45,6 +46,11 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 
   Timer? _timer;
   late final AppLifecycleListener _lifecycle;
+
+  /// The label filter's text, held here so the field keeps it while the To do
+  /// tab hides the field.
+  final _labelText = TextEditingController();
+  final _labelDebounce = SearchDebouncer(const Duration(milliseconds: 300));
 
   /// The queue and its history, the web's first and History tabs, and the To do
   /// tab (#3615) on a server that has it: three or two, so the controller is made
@@ -193,6 +199,8 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   void dispose() {
     _stopTimer();
     _lifecycle.dispose();
+    _labelDebounce.dispose();
+    _labelText.dispose();
     _tabs.dispose();
     for (final retired in _retired) {
       retired.dispose();
@@ -215,7 +223,9 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 
     // Pending prints (excluding currently printing) — "start next" button
     // visibility depends on their presence.
-    final items = async.value ?? const <QueueItem>[];
+    final all = async.value ?? const <QueueItem>[];
+    final filter = ref.watch(queueLabelFilterProvider);
+    final items = _matching(all, filter);
     final queued = [
       for (final i in items)
         if (i.statusKind != QueueItemStatusKind.printing) i,
@@ -355,39 +365,72 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
               ),
         body: RefreshWhenShown(
           onRefresh: _refreshShown,
-          child: TabBarView(
-            controller: _tabs,
+          child: Column(
             children: [
-              dashAsync(
-                context,
-                async,
-                onRetry: () => ref.read(queueProvider.notifier).refresh(),
-                data: (items) => RefreshIndicator(
-                  onRefresh: () => ref.read(queueProvider.notifier).refresh(),
-                  child: items.isEmpty
-                      // Nothing to scroll, so the banners sit above the message.
-                      ? Column(
-                          children: [
-                            const QueueResumeBanners(),
-                            Expanded(
-                              child: EmptyStateView(
-                                message: l10n.queueEmpty,
-                                icon: Icons.playlist_add_check,
-                              ),
-                            ),
-                          ],
-                        )
-                      : _QueueList(items: items),
+              // Over the queue and its history, which it narrows; the To do tab
+              // is not a list of jobs to narrow.
+              if ((_onQueue || _onHistory) &&
+                  ref.watch(queueLabelProvider).orFalse)
+                DashSearchBarBody(
+                  child: DashSearchField(
+                    id: 'queue.label_filter',
+                    controller: _labelText,
+                    hintText: l10n.queueLabelFilterHint,
+                    onChanged: (text) => _labelDebounce.run(text, (query) {
+                      if (mounted) {
+                        ref.read(queueLabelQueryProvider.notifier).set(query);
+                      }
+                    }),
+                  ),
+                ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabs,
+                  children: [
+                    dashAsync(
+                      context,
+                      async,
+                      onRetry: () => ref.read(queueProvider.notifier).refresh(),
+                      data: (all) => RefreshIndicator(
+                        onRefresh: () =>
+                            ref.read(queueProvider.notifier).refresh(),
+                        child: items.isEmpty
+                            // Nothing to scroll, so the banners sit above the message.
+                            ? Column(
+                                children: [
+                                  const QueueResumeBanners(),
+                                  Expanded(
+                                    child: EmptyStateView(
+                                      message: all.isEmpty
+                                          ? l10n.queueEmpty
+                                          : l10n.noSearchResults(filter),
+                                      icon: Icons.playlist_add_check,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : _QueueList(items: items, filter: filter),
+                      ),
+                    ),
+                    const QueueHistoryView(),
+                    if (_todoTab) const QueueTodoView(),
+                  ],
                 ),
               ),
-              const QueueHistoryView(),
-              if (_todoTab) const QueueTodoView(),
             ],
           ),
         ),
       ),
     );
   }
+
+  static List<QueueItem> _matching(List<QueueItem> items, String filter) =>
+      filter.isEmpty
+      ? items
+      : [
+          for (final i in items)
+            if (queueLabelMatches(i.label, filter)) i,
+        ];
 
   /// Opens the bulk edit for what is picked, in the queue's order. The picks
   /// are dropped only once something was applied: a refused edit keeps them, so
@@ -434,9 +477,11 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 }
 
 class _QueueList extends ConsumerWidget {
-  const _QueueList({required this.items});
+  const _QueueList({required this.items, required this.filter});
 
+  /// What the label filter lets through.
   final List<QueueItem> items;
+  final String filter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -481,7 +526,13 @@ class _QueueList extends ConsumerWidget {
         final messenger = ScaffoldMessenger.of(context);
         final result = await ref
             .read(queueProvider.notifier)
-            .reorder(oldIndex + offset, newIndex + offset);
+            .reorder(
+              oldIndex + offset,
+              newIndex + offset,
+              shown: filter.isEmpty
+                  ? null
+                  : (item) => queueLabelMatches(item.label, filter),
+            );
         snackQueueOutcome(messenger, result, l10n);
       },
       itemBuilder: (context, i) => QueueCard(

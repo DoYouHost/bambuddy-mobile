@@ -22,6 +22,7 @@ import '../common/dash_async.dart';
 import 'color_substitution_chip.dart';
 import 'queue_edit_screen.dart';
 import 'queue_item_view.dart';
+import 'queue_providers.dart';
 import 'queue_removal.dart';
 
 /// The share of a row a time may take and still sit beside the name.
@@ -71,6 +72,8 @@ typedef QueueHistoryState = ({
   int total,
   bool serverOrdered,
   int limit,
+  // The label filter these rows were asked under: what clearing them sends.
+  String label,
 });
 
 final queueHistoryProvider =
@@ -90,6 +93,8 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
   @override
   Future<QueueHistoryState> build() {
     ref.watch(queueRepositoryProvider);
+    // The server filters the history, so a new filter is a new first page.
+    ref.watch(queueLabelFilterProvider);
     _limit = QueueHistoryView.pageSize;
     _generation++;
     // A new order starts again from one page (#2682 on the web). Only the
@@ -136,6 +141,7 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
       total: s.total,
       serverOrdered: s.serverOrdered,
       limit: _limit,
+      label: s.label,
     );
   }
 
@@ -143,18 +149,21 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
     final order = ref.read(queueHistoryOrderProvider);
     // Taken before the await: the answer is for the page that was asked for.
     final limit = _limit;
+    final label = ref.read(queueLabelFilterProvider);
     final page = await ref
         .read(queueRepositoryProvider)
         .fetchHistoryPage(
           sortBy: order.by.name,
           reverse: order.ascending,
           limit: limit,
+          label: label,
         );
     return (
       items: page.items,
       total: page.total,
       serverOrdered: page.serverOrdered,
       limit: limit,
+      label: label,
     );
   }
 }
@@ -253,7 +262,9 @@ class _QueueHistoryViewState extends ConsumerState<QueueHistoryView> {
           return RefreshIndicator(
             onRefresh: refresh,
             child: EmptyStateView(
-              message: l10n.queueHistoryEmpty,
+              message: history.label.isEmpty
+                  ? l10n.queueHistoryEmpty
+                  : l10n.noSearchResults(history.label),
               icon: Icons.format_list_numbered,
             ),
           );
@@ -273,7 +284,11 @@ class _QueueHistoryViewState extends ConsumerState<QueueHistoryView> {
               DashSpace.xxl,
             ),
             children: [
-              _Header(items: sorted, total: history.total),
+              _Header(
+                items: sorted,
+                total: history.total,
+                label: history.label,
+              ),
               const SizedBox(height: DashSpace.md),
               for (final row in rows)
                 Padding(
@@ -317,12 +332,17 @@ class _QueueHistoryViewState extends ConsumerState<QueueHistoryView> {
 
 /// "History (12 items)", the order, and clearing it all.
 class _Header extends ConsumerWidget {
-  const _Header({required this.items, required this.total});
+  const _Header({
+    required this.items,
+    required this.total,
+    required this.label,
+  });
 
   /// What is loaded: the whole history from an older server, which then
   /// clears it row by row.
   final List<QueueItem> items;
   final int total;
+  final String label;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -377,7 +397,9 @@ class _Header extends ConsumerWidget {
       context,
       id: 'queue_history.clear_confirm',
       title: l10n.queueHistoryClearTitle,
-      message: l10n.queueHistoryClearMessage(total),
+      message: label.isEmpty
+          ? l10n.queueHistoryClearMessage(total)
+          : l10n.queueHistoryClearLabelledMessage(total),
       confirmLabel: l10n.queueHistoryClear,
       destructive: true,
     );
@@ -385,7 +407,7 @@ class _Header extends ConsumerWidget {
     try {
       final (:cleared, :kept) = await providers
           .read(queueRepositoryProvider)
-          .clearHistory(items);
+          .clearHistory(items, label: label);
       messenger.snack(
         kept > 0
             ? '${l10n.queueHistoryCleared(cleared)} '

@@ -2,16 +2,60 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/section_label.dart';
 import '../../core/models/calibration_option.dart';
+import '../../core/models/queue_item.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 
 // Form pieces the queue's edit screen and its bulk edit share: the titled
 // section card with its tone stripe, the segmented toggle, and the two option
 // rows.
+
+/// Cuts a label to what the server takes. It counts code points, where
+/// `maxLength` counts what the eye sees as one character.
+final queueLabelFormatter = TextInputFormatter.withFunction((_, next) {
+  if (next.text.runes.length <= queueLabelMaxLength) return next;
+  final text = String.fromCharCodes(next.text.runes.take(queueLabelMaxLength));
+  return TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: text.length),
+  );
+});
+
+/// The job's own label, such as an order number (#3847).
+class QueueLabelField extends StatelessWidget {
+  const QueueLabelField({
+    super.key,
+    required this.id,
+    required this.controller,
+    this.onChanged,
+  });
+
+  final String id;
+  final TextEditingController controller;
+  final ValueChanged<String>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = DashTokens.of(context);
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      inputFormatters: [queueLabelFormatter],
+      style: t.bodyStrong,
+      decoration: dashFieldDecoration(
+        t,
+        labelText: l10n.queueLabelField,
+        hintText: l10n.queueLabelPlaceholder,
+      ),
+    ).tagged(id);
+  }
+}
 
 /// How a [QueueSectionCard] folds: [id] is the header's diagnostic id.
 typedef QueueSectionCollapse = ({String id, bool open, VoidCallback onToggle});

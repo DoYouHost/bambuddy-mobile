@@ -5177,5 +5177,12 @@
   "sliceSideAuto": "Auto",
   "sliceSideAutoTo": "Auto: {side}",
   "sliceNozzleMisfit": "{printer} hat dort eine {size}-mm-Düse, das Profil gilt für {profile} mm",
-  "sliceNozzleMisfitRow": "Filament {n}, {side}: {size}-mm-Düse, Profil {profile} mm"
+  "sliceNozzleMisfitRow": "Filament {n}, {side}: {size}-mm-Düse, Profil {profile} mm",
+  "queueLabelField": "Bezeichnung",
+  "queueLabelPlaceholder": "z. B. #7652",
+  "queueLabelFilterHint": "Nach Bezeichnung filtern",
+  "queueLabelSet": "Setzen auf",
+  "queueLabelRemove": "Entfernen",
+  "queueLabelSemantic": "Bezeichnung: {label}",
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{1 Auftrag, der zum Filter passt, aus dem Verlauf entfernen?} other{{count} Aufträge, die zum Filter passen, aus dem Verlauf entfernen?}}"
 }

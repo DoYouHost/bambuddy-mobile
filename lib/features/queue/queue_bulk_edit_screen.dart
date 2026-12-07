@@ -37,12 +37,15 @@ Future<bool> openQueueBulkEdit(BuildContext context, List<int> itemIds) async {
 
 /// What the printer select can hold: leave the printer, take the items off
 /// theirs (`id` null), or put them on one.
+/// What the bulk edit does with the picked jobs' labels (#3847).
+enum _LabelChange { keep, set, remove }
+
 typedef _PrinterPick = ({bool set, int? id});
 const _keepPrinter = (set: false, id: null);
 const _noPrinter = (set: true, id: null);
 
 /// The web's "Edit N items" modal (`QueuePage.tsx::BulkEditModal`): the same
-/// fourteen settings, each left alone until the user picks a value for it. A
+/// fifteen settings, each left alone until the user picks a value for it. A
 /// setting nobody touched is never sent, so editing the timelapse of ten items
 /// cannot rewrite their calibration.
 class QueueBulkEditScreen extends ConsumerStatefulWidget {
@@ -70,8 +73,23 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
   bool? _confirmOutcome;
   bool? _clearsPlate;
   CalibrationOption? _nozzleOffsetCali;
+  _LabelChange _labelChange = _LabelChange.keep;
+  final _label = TextEditingController();
 
   bool _saving = false;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
+  }
+
+  /// "Set" with nothing typed changes nothing, as on the web.
+  Object? get _labelPayload => switch (_labelChange) {
+    _LabelChange.set when _label.text.trim().isNotEmpty => _label.text.trim(),
+    _LabelChange.remove => null,
+    _ => kQueueUpdateUnset,
+  };
 
   QueueBulkChanges get _changes => QueueBulkChanges(
     printerId: _printer.set ? _printer.id : kQueueUpdateUnset,
@@ -92,6 +110,10 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
         ? _clearsPlate
         : null,
     nozzleOffsetCali: _nozzleOffsetCali,
+    // Not sent once the row is gone, as [clearsPlate] above.
+    label: ref.read(queueLabelProvider).orFalse
+        ? _labelPayload
+        : kQueueUpdateUnset,
   );
 
   Future<void> _apply() async {
@@ -259,10 +281,43 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
                 setState(() => _clearsPlate = v);
               },
             ),
+          if (ref.watch(queueLabelProvider).orFalse) ..._labelRows(l10n),
         ],
       ),
     );
   }
+
+  List<Widget> _labelRows(AppLocalizations l10n) => [
+    const SizedBox(height: DashSpace.md),
+    dashCombo<_LabelChange>(
+      context,
+      id: 'queue_bulk.label_change',
+      label: Text(l10n.queueLabelField),
+      initialSelection: _labelChange,
+      onSelected: (v) => setState(() => _labelChange = v ?? _LabelChange.keep),
+      entries: [
+        for (final (value, text, id) in [
+          (_LabelChange.keep, l10n.queueBulkNoChange, 'keep'),
+          (_LabelChange.set, l10n.queueLabelSet, 'set'),
+          (_LabelChange.remove, l10n.queueLabelRemove, 'remove'),
+        ])
+          DropdownMenuEntry(
+            value: value,
+            label: text,
+            labelWidget: logTag('queue_bulk.label_change.$id', Text(text)),
+          ),
+      ],
+    ),
+    if (_labelChange == _LabelChange.set) ...[
+      const SizedBox(height: DashSpace.md),
+      QueueLabelField(
+        id: 'queue_bulk.label',
+        controller: _label,
+        // Apply follows what is typed.
+        onChanged: (_) => setState(() {}),
+      ),
+    ],
+  ];
 
   Widget _printOptionsSection(AppLocalizations l10n) {
     final triState = ref.watch(triStateCalibrationProvider).orFalse;

@@ -10888,4 +10888,34 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '耗材 $n，$side：喷嘴 $size mm，配置 $profile mm';
   }
+
+  @override
+  String get queueLabelField => '标签';
+
+  @override
+  String get queueLabelPlaceholder => '例如：#7652';
+
+  @override
+  String get queueLabelFilterHint => '按标签筛选';
+
+  @override
+  String get queueLabelSet => '设置为';
+
+  @override
+  String get queueLabelRemove => '移除';
+
+  @override
+  String queueLabelSemantic(String label) {
+    return '标签：$label';
+  }
+
+  @override
+  String queueHistoryClearLabelledMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '从历史中移除符合筛选条件的 $count 项？',
+    );
+    return '$_temp0';
+  }
 }

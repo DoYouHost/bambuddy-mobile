@@ -8556,5 +8556,26 @@
         "type": "String"
       }
     }
+  },
+  "queueLabelField": "Label",
+  "queueLabelPlaceholder": "e.g. #7652",
+  "queueLabelFilterHint": "Filter by label",
+  "queueLabelSet": "Set to",
+  "queueLabelRemove": "Remove",
+  "queueLabelSemantic": "Label: {label}",
+  "@queueLabelSemantic": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{Remove the 1 job shown by this filter from the history?} other{Remove the {count} jobs shown by this filter from the history?}}",
+  "@queueHistoryClearLabelledMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

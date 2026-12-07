@@ -5177,5 +5177,12 @@
   "sliceSideAuto": "Auto",
   "sliceSideAutoTo": "Auto : {side}",
   "sliceNozzleMisfit": "La buse de {printer} fait {size} mm de ce côté, le profil est prévu pour {profile} mm",
-  "sliceNozzleMisfitRow": "Filament {n}, {side} : buse {size} mm, profil {profile} mm"
+  "sliceNozzleMisfitRow": "Filament {n}, {side} : buse {size} mm, profil {profile} mm",
+  "queueLabelField": "Libellé",
+  "queueLabelPlaceholder": "p. ex. #7652",
+  "queueLabelFilterHint": "Filtrer par libellé",
+  "queueLabelSet": "Définir",
+  "queueLabelRemove": "Supprimer",
+  "queueLabelSemantic": "Libellé : {label}",
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{Retirer de l’historique le travail correspondant au filtre ?} other{Retirer de l’historique les {count} travaux correspondant au filtre ?}}"
 }

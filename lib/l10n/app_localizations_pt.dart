@@ -11484,6 +11484,38 @@ class AppLocalizationsPt extends AppLocalizations {
   ) {
     return 'Filamento $n, $side: bico $size mm, perfil $profile mm';
   }
+
+  @override
+  String get queueLabelField => 'Etiqueta';
+
+  @override
+  String get queueLabelPlaceholder => 'p. ex. #7652';
+
+  @override
+  String get queueLabelFilterHint => 'Filtrar por etiqueta';
+
+  @override
+  String get queueLabelSet => 'Definir como';
+
+  @override
+  String get queueLabelRemove => 'Remover';
+
+  @override
+  String queueLabelSemantic(String label) {
+    return 'Etiqueta: $label';
+  }
+
+  @override
+  String queueHistoryClearLabelledMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Remover do histórico os $count trabalhos que correspondem ao filtro?',
+      one: 'Remover do histórico o trabalho que corresponde ao filtro?',
+    );
+    return '$_temp0';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -22976,5 +23008,37 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     String profile,
   ) {
     return 'Filamento $n, $side: bico $size mm, perfil $profile mm';
+  }
+
+  @override
+  String get queueLabelField => 'Rótulo';
+
+  @override
+  String get queueLabelPlaceholder => 'ex.: #7652';
+
+  @override
+  String get queueLabelFilterHint => 'Filtrar por rótulo';
+
+  @override
+  String get queueLabelSet => 'Definir como';
+
+  @override
+  String get queueLabelRemove => 'Remover';
+
+  @override
+  String queueLabelSemantic(String label) {
+    return 'Rótulo: $label';
+  }
+
+  @override
+  String queueHistoryClearLabelledMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Remover do histórico os $count trabalhos que correspondem ao filtro?',
+      one: 'Remover do histórico o trabalho que corresponde ao filtro?',
+    );
+    return '$_temp0';
   }
 }
