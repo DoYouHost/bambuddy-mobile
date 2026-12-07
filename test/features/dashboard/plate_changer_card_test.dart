@@ -45,13 +45,7 @@ Widget _card(
     <Override>[
       fakeServerProfileOverride(),
       mediaAuthOverride(),
-      inertFirmwareOverride,
-      inertTotalPrintHoursOverride,
-      inertChamberMaxOverride,
-      ...inertCompactAmsOverrides,
-      inertFilamentNamesOverride,
-      ...inertHistorySupportOverrides,
-      ...inertDashboardPollOverrides,
+      ...inertPrinterCardOverrides,
     ],
     <Override>[
       // Over the inert layout the base carries: one override per provider.
@@ -244,13 +238,7 @@ void main() {
             <Override>[
               fakeServerProfileOverride(),
               mediaAuthOverride(),
-              inertFirmwareOverride,
-              inertTotalPrintHoursOverride,
-              inertChamberMaxOverride,
-              ...inertCompactAmsOverrides,
-              inertFilamentNamesOverride,
-              ...inertHistorySupportOverrides,
-              ...inertDashboardPollOverrides,
+              ...inertPrinterCardOverrides,
             ],
             <Override>[
               requirePlateClearProvider.overrideWithValue(

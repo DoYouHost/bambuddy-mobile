@@ -101,13 +101,7 @@ Future<void> _pumpCard(
         [
           fakeServerProfileOverride(),
           mediaAuthOverride(),
-          inertFirmwareOverride,
-          inertTotalPrintHoursOverride,
-          inertChamberMaxOverride,
-          ...inertCompactAmsOverrides,
-          inertFilamentNamesOverride,
-          ...inertHistorySupportOverrides,
-          ...inertDashboardPollOverrides,
+          ...inertPrinterCardOverrides,
         ],
         [
           printerCardLayoutOverride(layout),

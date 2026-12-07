@@ -412,13 +412,7 @@ Widget _scope(
     else
       inventoryBackendOverride(backend),
     mediaAuthProvider.overrideWith((ref) async => media),
-    inertFirmwareOverride,
-    inertTotalPrintHoursOverride,
-    inertChamberMaxOverride,
-    ...inertCompactAmsOverrides,
-    inertFilamentNamesOverride,
-    ...inertHistorySupportOverrides,
-    ...inertDashboardPollOverrides,
+    ...inertPrinterCardOverrides,
   ], extra),
   // On the app, not on the card: a sheet is a route above the card and would
   // otherwise open at 100 %.
@@ -459,13 +453,7 @@ Widget _cardSwap(
   overrides: [
     fakeServerProfileOverride(),
     mediaAuthOverride(),
-    inertFirmwareOverride,
-    inertTotalPrintHoursOverride,
-    inertChamberMaxOverride,
-    ...inertCompactAmsOverrides,
-    inertFilamentNamesOverride,
-    ...inertHistorySupportOverrides,
-    ...inertDashboardPollOverrides,
+    ...inertPrinterCardOverrides,
   ],
   child: plApp(
     Scaffold(
@@ -4828,13 +4816,7 @@ void main() {
         overrides: [
           fakeServerProfileOverride(),
           mediaAuthOverride(),
-          inertFirmwareOverride,
-          inertTotalPrintHoursOverride,
-          inertChamberMaxOverride,
-          ...inertCompactAmsOverrides,
-          inertFilamentNamesOverride,
-          ...inertHistorySupportOverrides,
-          ...inertDashboardPollOverrides,
+          ...inertPrinterCardOverrides,
           inventoryBackendOverride(),
           inventoryProvider.overrideWith(_assignedInventory),
           // The spool card fetches its usage on open; the repository behind it

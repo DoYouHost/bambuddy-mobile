@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import 'edit_printer_expect.dart';
 
 const _diagnoseBody = {
   'ip_address': '192.168.4.21',
@@ -101,23 +102,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  void expectSave(Map<String, Object?> body) => server
-    ..onPost(
-      Endpoints.printersDiagnostic,
-      (s) => s.reply(200, {
-        'overall': 'ok',
-        'checks': [
-          {'id': 'port_mqtt', 'status': 'pass'},
-        ],
-      }),
-      data: _diagnoseBody,
-    )
-    ..onPatch(
-      Endpoints.printer(1),
-      (s) => s.reply(200, {'id': 1, 'name': 'X1 Carbon'}),
-      data: body,
-    );
-
   Future<void> save(WidgetTester tester) async {
     await tester.tap(find.text(pl.editPrinterSubmit));
     await tester.pumpAndSettle();
@@ -185,7 +169,7 @@ void main() {
         await pump(tester, _printer());
 
         await choosePolicy(tester, id);
-        expectSave(_body(policy: wire));
+        expectPrinterSave(server, _body(policy: wire));
         await save(tester);
 
         expect(log.statuses, [200, 200]);
@@ -198,7 +182,7 @@ void main() {
       await pump(tester, _printer(policy: false));
 
       await choosePolicy(tester, 'follow');
-      expectSave(_body(policy: null));
+      expectPrinterSave(server, _body(policy: null));
       await save(tester);
 
       expect(log.statuses, [200, 200]);
@@ -211,7 +195,7 @@ void main() {
       await pump(tester, _printer(policy: true));
       expect(find.text(pl.editPrinterPlateClearOn), findsOneWidget);
 
-      expectSave(_body(policy: true));
+      expectPrinterSave(server, _body(policy: true));
       await save(tester);
 
       expect(log.statuses, [200, 200]);
@@ -244,7 +228,10 @@ void main() {
       await tester.ensureVisible(byLogId('add_printer.plate_show_count'));
       await tester.tap(byLogId('add_printer.plate_show_count'));
       await tester.pump();
-      expectSave(_body(policy: null, capacity: 10, showCount: false));
+      expectPrinterSave(
+        server,
+        _body(policy: null, capacity: 10, showCount: false),
+      );
       await save(tester);
 
       expect(log.statuses, [200, 200]);
@@ -264,7 +251,7 @@ void main() {
       );
 
       await tester.enterText(capacityField(), '');
-      expectSave(_body(policy: null, capacity: null));
+      expectPrinterSave(server, _body(policy: null, capacity: null));
       await save(tester);
 
       expect(log.statuses, [200, 200]);
@@ -278,7 +265,7 @@ void main() {
       // missing, so an unrelated save must not carry it (what the web does too).
       await pump(tester, _printer(capacity: 10, remaining: 4));
 
-      expectSave(_body(policy: null));
+      expectPrinterSave(server, _body(policy: null));
       await save(tester);
 
       expect(log.statuses, [200, 200]);
@@ -294,7 +281,7 @@ void main() {
       await tester.ensureVisible(byLogId('add_printer.plate_show_count'));
       await tester.tap(byLogId('add_printer.plate_show_count'));
       await tester.pump();
-      expectSave(_body(policy: null, showCount: false));
+      expectPrinterSave(server, _body(policy: null, showCount: false));
       await save(tester);
 
       expect(log.statuses, [200, 200]);
@@ -305,7 +292,7 @@ void main() {
       await pump(tester, _printer(capacity: 10, remaining: 4));
 
       await tester.enterText(capacityField(), '0');
-      expectSave(_body(policy: null, capacity: null));
+      expectPrinterSave(server, _body(policy: null, capacity: null));
       await save(tester);
 
       expect(log.statuses, [200, 200]);

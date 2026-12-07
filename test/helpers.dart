@@ -953,6 +953,18 @@ final inertDashboardPollOverrides = [
   aiDetectionOverride(),
 ];
 
+/// Everything a printer card reads besides its status, kept off the network. A
+/// test that needs one of them real layers its own over this (`layerOverrides`).
+final inertPrinterCardOverrides = <Override>[
+  inertFirmwareOverride,
+  inertTotalPrintHoursOverride,
+  inertChamberMaxOverride,
+  ...inertCompactAmsOverrides,
+  inertFilamentNamesOverride,
+  ...inertHistorySupportOverrides,
+  ...inertDashboardPollOverrides,
+];
+
 /// An [Archive] row for a test that does not care what it says: a finished print
 /// with no media. Name only what the test is about.
 Archive testArchive({
