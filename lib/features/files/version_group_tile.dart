@@ -20,6 +20,95 @@ import 'tag_sheets.dart';
       : t.subCardBorder,
 );
 
+/// The square a card starts with: [file]'s thumbnail, or while selecting
+/// ([ticked] is not null) how many of its [tickable] files are picked.
+class FileCardLead extends StatelessWidget {
+  const FileCardLead(this.file, {super.key, this.ticked, this.tickable = 1});
+
+  final LibraryFile file;
+  final int? ticked;
+  final int tickable;
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = ticked;
+    if (picked == null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(DashRadius.lg),
+        child: LibraryThumbnail(
+          fileId: file.id,
+          hasThumbnail: file.thumbnailPath != null,
+          size: DashSize.d56,
+        ),
+      );
+    }
+    final t = DashTokens.of(context);
+    return SizedBox(
+      width: DashSize.d56,
+      height: DashSize.d56,
+      child: Icon(
+        picked == 0
+            ? Icons.circle_outlined
+            : picked == tickable
+            ? Icons.check_circle
+            : Icons.remove_circle,
+        color: picked == 0 ? t.textTertiary : t.accentGreenInk,
+      ),
+    );
+  }
+}
+
+/// A card's name over its line of facts.
+class FileCardTitle extends StatelessWidget {
+  const FileCardTitle(this.name, {required this.facts, super.key});
+
+  final String name;
+  final List<String> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: t.titleSm,
+        ),
+        const SizedBox(height: DashSpace.xs),
+        Text(
+          facts.join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: t.monoLabel,
+        ),
+      ],
+    );
+  }
+}
+
+/// A card's tags, capped so a file tagged a dozen times keeps the card's height;
+/// the full set is in its action sheet.
+class FileTagRow extends StatelessWidget {
+  const FileTagRow(this.names, {super.key});
+
+  final Iterable<String> names;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final name in names.take(3)) ...[
+        Flexible(child: TagChip(name)),
+        const SizedBox(width: DashSpace.xs),
+      ],
+      if (names.length > 3) TagChip('+${names.length - 3}'),
+    ],
+  );
+}
+
 /// The versions of one file, sliced for different printers, as one card that
 /// opens in place (#3628). Content follows the web's `VariantGroupListRow`.
 class VersionGroupTile extends StatelessWidget {
@@ -153,62 +242,29 @@ class VersionGroupTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          selectionMode
-              ? SizedBox(
-                  width: DashSize.d56,
-                  height: DashSize.d56,
-                  child: Icon(
-                    ticked == 0
-                        ? Icons.circle_outlined
-                        : ticked == tickable
-                        ? Icons.check_circle
-                        : Icons.remove_circle,
-                    color: ticked == 0 ? t.textTertiary : t.accentGreenInk,
-                  ),
-                )
-              : ClipRRect(
-                  borderRadius: BorderRadius.circular(DashRadius.lg),
-                  child: LibraryThumbnail(
-                    fileId: row.lead.id,
-                    hasThumbnail: row.lead.thumbnailPath != null,
-                    size: DashSize.d56,
-                  ),
-                ),
+          FileCardLead(
+            row.lead,
+            ticked: selectionMode ? ticked : null,
+            tickable: tickable,
+          ),
           const SizedBox(width: DashSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                FileCardTitle(
                   row.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.titleSm,
-                ),
-                const SizedBox(height: DashSpace.xs),
-                Text(
-                  [
+                  facts: [
                     ?folderLabel,
                     types.length == 1 ? types.single : l10n.fmVersionsMixed,
                     formatBytes(row.members.map((f) => f.fileSize).sum),
                     if (owners.length == 1) owners.single,
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.monoLabel,
+                  ],
                 ),
                 if (tags.isNotEmpty) ...[
                   const SizedBox(height: DashSpace.xs),
-                  Row(
-                    children: [
-                      for (final tag in tags.take(3)) ...[
-                        Flexible(child: TagChip(tag)),
-                        const SizedBox(width: DashSpace.xs),
-                      ],
-                      if (tags.length > 3) TagChip('+${tags.length - 3}'),
-                    ],
-                  ),
+                  FileTagRow(tags),
                 ],
               ],
             ),

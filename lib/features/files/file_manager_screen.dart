@@ -1874,44 +1874,17 @@ class _FileTile extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  selectionMode
-                      ? SizedBox(
-                          width: DashSize.d56,
-                          height: DashSize.d56,
-                          child: Icon(
-                            selected
-                                ? Icons.check_circle
-                                : Icons.circle_outlined,
-                            color: selected ? t.accentGreenInk : t.textTertiary,
-                          ),
-                        )
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(DashRadius.lg),
-                          child: LibraryThumbnail(
-                            fileId: file.id,
-                            hasThumbnail: file.thumbnailPath != null,
-                            size: DashSize.d56,
-                          ),
-                        ),
+                  FileCardLead(
+                    file,
+                    ticked: selectionMode ? (selected ? 1 : 0) : null,
+                  ),
                   const SizedBox(width: DashSpace.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          file.displayName,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.titleSm,
-                        ),
-                        const SizedBox(height: DashSpace.xs),
-                        Text(
-                          meta.join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t.monoLabel,
-                        ),
+                        FileCardTitle(file.displayName, facts: meta),
                         // Marks a file that is one of several alternatives, so
                         // the grouping is visible without opening the sheet.
                         if (file.hasVariants) ...[
@@ -1942,18 +1915,7 @@ class _FileTile extends StatelessWidget {
                         ],
                         if (file.tags.isNotEmpty) ...[
                           const SizedBox(height: DashSpace.xs),
-                          // Capped so a file tagged a dozen times keeps the
-                          // tile's height; the full set is in its action sheet.
-                          Row(
-                            children: [
-                              for (final tag in file.tags.take(3)) ...[
-                                Flexible(child: TagChip(tag.name)),
-                                const SizedBox(width: DashSpace.xs),
-                              ],
-                              if (file.tags.length > 3)
-                                TagChip('+${file.tags.length - 3}'),
-                            ],
-                          ),
+                          FileTagRow([for (final tag in file.tags) tag.name]),
                         ],
                       ],
                     ),
