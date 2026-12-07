@@ -3367,6 +3367,42 @@ class DemoBackend {
       slicedForModel: 'P1S',
       waitingReason: kModelGateWaitReason,
     ),
+    // One job offered in two versions (#671), each in its own colour: what the
+    // card spells out per model.
+    _queueItem(
+      id: 109,
+      printerId: null,
+      position: 9,
+      name: 'Cable clip (all versions)',
+      status: 'pending',
+      timeSec: 1500,
+      grams: 9.8,
+      type: 'PLA',
+      color: '#E8B923',
+      createdDaysAgo: 0,
+      variants: const [
+        {
+          'library_file_id': 3,
+          'filename': 'Server rack – plate 14.gcode.3mf',
+          'target_model': 'P1S',
+          'position': 0,
+          'plate_id': null,
+          'filament_overrides': [
+            {'slot_id': 1, 'type': 'PLA', 'color': '#E8B923'},
+          ],
+        },
+        {
+          'library_file_id': 5,
+          'filename': 'Gridfinity bin 2×1×9.gcode.3mf',
+          'target_model': 'X1C',
+          'position': 1,
+          'plate_id': null,
+          'filament_overrides': [
+            {'slot_id': 1, 'type': 'PETG', 'color': '#2D7FF9'},
+          ],
+        },
+      ],
+    ),
   ];
 
   /// Demo filaments "loaded on other printers of the model" — options for the
@@ -3551,6 +3587,8 @@ class DemoBackend {
               'clears_plate': body['clears_plate'] is bool
                   ? body['clears_plate']
                   : f['clears_plate'] == true,
+              'plate_id': null,
+              'filament_overrides': null,
             },
         ],
         batchId: batch?['id'] as int?,
