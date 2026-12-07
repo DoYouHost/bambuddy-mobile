@@ -104,6 +104,14 @@ class PrintersRepository {
     return body == null ? null : PrinterStatus.fromJson(body);
   });
 
+  /// Whether `camera:view_own` lets this account watch [printerId] now.
+  Future<bool> cameraAccess(int printerId) => guard(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      Endpoints.cameraAccess(printerId),
+    );
+    return res.data?['allowed'] == true;
+  });
+
   /// What the inventory knows of [printerId]'s slots
   /// ([Endpoints.printerInventoryRemain]), by global tray id: grams left on
   /// each bound spool that is loaded, and the bound spool's name and colour

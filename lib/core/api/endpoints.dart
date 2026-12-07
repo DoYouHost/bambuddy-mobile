@@ -159,6 +159,11 @@ abstract final class Endpoints {
   static String cameraSnapshot(int printerId) =>
       '$apiPrefix/printers/$printerId/camera/snapshot';
 
+  /// `{allowed}`: whether the camera may be opened now (#3854). Asked only for
+  /// an account on `camera:view_own`, so only of a server that has the route.
+  static String cameraAccess(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/access';
+
   // --- Printer storage / file manager ---
   // Browse the printer's own storage (SD/eMMC) over the server's FTP bridge.
   // All require the `PRINTERS_FILES` permission. `path` is a query parameter.

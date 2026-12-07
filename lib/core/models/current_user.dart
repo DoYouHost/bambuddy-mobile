@@ -181,6 +181,13 @@ abstract final class Permissions {
   /// `can_control_printer` scope covers it.
   static const printersClearPlate = 'printers:clear_plate';
 
+  /// Watching any print's camera. An API key holds it with `can_read_status`.
+  static const cameraView = 'camera:view';
+
+  /// Watching the camera only while the printer runs a queue job of one's own
+  /// (#3854). No API key can hold it, and no older server knows it.
+  static const cameraViewOwn = 'camera:view_own';
+
   /// Writing the server's shared configuration (`PUT /settings/`). Reading it
   /// needs `settings:read`, which every session already has — it rides on an
   /// API key's `can_read_status` scope — so only the write is ever gated.
