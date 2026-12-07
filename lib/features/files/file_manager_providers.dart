@@ -12,6 +12,29 @@ import '../../providers.dart';
 /// File list sort keys (client-side — endpoint doesn't sort).
 enum FileSort { dateDesc, dateAsc, nameAsc, nameDesc, sizeDesc, sizeAsc }
 
+/// One entry of the listing: a plain file, or the versions of a group folded
+/// into one (#3628), as the web's `groupLibraryRows` does it.
+class LibraryRow {
+  const LibraryRow(this.members);
+
+  /// In version order. One for a plain file.
+  final List<LibraryFile> members;
+
+  bool get isGroup => members.length > 1;
+
+  /// The first version stands for its group: picture, size and name.
+  LibraryFile get lead => members.first;
+
+  String get name =>
+      (isGroup ? lead.variantGroupName : null) ?? lead.displayName;
+
+  /// A group's newest version, so a new slice brings it up a date sort.
+  DateTime? get createdAt => members
+      .map((f) => f.createdAt)
+      .nonNulls
+      .fold(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+}
+
 /// File manager state: folder tree (flat), current folder, files in it,
 /// plus filters/sorting and selection (bulk) mode.
 class FileManagerState {
@@ -158,26 +181,61 @@ class FileManagerState {
 
   /// Available file types (for filter) — from current source.
   List<String> get availableTypes {
-    final set = <String>{for (final f in _source) f.fileType.toLowerCase()};
+    final set = <String>{
+      for (final f in _source)
+        if (!f.variantElsewhere) f.fileType.toLowerCase(),
+    };
     final list = set.toList()..sort();
     return list;
   }
 
-  /// Files after search, type filter, and sorting applied.
-  List<LibraryFile> get visibleFiles {
-    final q = query.trim().toLowerCase();
-    final filtered = _source.where((f) {
-      if (typeFilter != null && f.fileType.toLowerCase() != typeFilter) {
-        return false;
-      }
-      if (q.isEmpty) return true;
-      return f.filename.toLowerCase().contains(q) ||
-          (f.printName?.toLowerCase().contains(q) ?? false);
-    }).toList();
+  bool _matches(LibraryFile f, String q) {
+    if (f.variantElsewhere) return false;
+    if (typeFilter != null && f.fileType.toLowerCase() != typeFilter) {
+      return false;
+    }
+    if (q.isEmpty) return true;
+    return f.filename.toLowerCase().contains(q) ||
+        (f.printName?.toLowerCase().contains(q) ?? false);
+  }
 
-    int byName(LibraryFile a, LibraryFile b) =>
-        compareIgnoringCase(a.displayName, b.displayName);
-    int byDate(LibraryFile a, LibraryFile b) {
+  /// Rows after search, type filter and sorting. A group is listed when one of
+  /// its own files here passes, and keeps all its versions whatever the filter
+  /// says of the others.
+  List<LibraryRow> get visibleRows {
+    final q = query.trim().toLowerCase();
+    final groups = <int, List<LibraryFile>>{};
+    for (final f in _source) {
+      if (f.variantGroupId case final id? when f.variantPosition != null) {
+        (groups[id] ??= []).add(f);
+      }
+    }
+    for (final versions in groups.values) {
+      versions.sort((a, b) {
+        final byPosition = a.variantPosition!.compareTo(b.variantPosition!);
+        return byPosition != 0 ? byPosition : a.id.compareTo(b.id);
+      });
+    }
+
+    final listed = <int>{};
+    final rows = <LibraryRow>[];
+    for (final f in _source) {
+      if (!_matches(f, q)) continue;
+      final versions = f.variantPosition == null
+          ? null
+          : groups[f.variantGroupId];
+      if (versions == null || versions.length < 2) {
+        rows.add(LibraryRow([f]));
+      } else if (listed.add(f.variantGroupId!)) {
+        rows.add(LibraryRow(versions));
+      }
+    }
+
+    int byName(LibraryRow a, LibraryRow b) =>
+        compareIgnoringCase(a.name, b.name);
+    int bySize(LibraryRow a, LibraryRow b) =>
+        a.lead.fileSize.compareTo(b.lead.fileSize);
+    int byDate(LibraryRow a, LibraryRow b) {
       final da = a.createdAt, db = b.createdAt;
       if (da == null && db == null) return 0;
       if (da == null) return 1;
@@ -185,18 +243,25 @@ class FileManagerState {
       return da.compareTo(db);
     }
 
-    filtered.sort(
+    rows.sort(
       (a, b) => switch (sort) {
         FileSort.nameAsc => byName(a, b),
         FileSort.nameDesc => byName(b, a),
-        FileSort.sizeAsc => a.fileSize.compareTo(b.fileSize),
-        FileSort.sizeDesc => b.fileSize.compareTo(a.fileSize),
+        FileSort.sizeAsc => bySize(a, b),
+        FileSort.sizeDesc => bySize(b, a),
         FileSort.dateAsc => byDate(a, b),
         FileSort.dateDesc => byDate(b, a),
       },
     );
-    return filtered;
+    return rows;
   }
+
+  /// The files of [visibleRows] that are here, for a list without grouping.
+  List<LibraryFile> get visibleFiles => [
+    for (final row in visibleRows)
+      for (final f in row.members)
+        if (_matches(f, query.trim().toLowerCase())) f,
+  ];
 }
 
 final fileManagerProvider =

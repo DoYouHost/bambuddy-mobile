@@ -184,7 +184,10 @@ void main() {
 
     await repo.listFilesByTags([1, 2]);
 
-    expect(sent.last.uri.query, 'tag_ids=1&tag_ids=2');
+    expect(
+      sent.last.uri.query,
+      'tag_ids=1&tag_ids=2&with_variant_members=true',
+    );
   });
 
   test('listFiles: no tags in the response → empty list, not null', () async {

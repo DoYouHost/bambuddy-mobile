@@ -80,12 +80,17 @@ class LibraryRepository {
     clearsPlateCapability.observeKey(first, 'clears_plate');
   }
 
+  /// Adds the group's versions from other folders and what the group is called
+  /// (#3628). An older server ignores the parameter.
+  static const _versions = {'with_variant_members': true};
+
   /// GET /library/files — files in folder [folderId] (null = root).
   /// Defensive parsing: unparseable entries are skipped.
   Future<List<LibraryFile>> listFiles({int? folderId}) async {
     final query = <String, dynamic>{
       'folder_id': folderId,
       'include_root': folderId == null,
+      ..._versions,
     }..removeWhere((_, v) => v == null);
     final body = await guard(() async {
       final res = await _dio.get<List<dynamic>>(
@@ -104,7 +109,7 @@ class LibraryRepository {
     final body = await guard(() async {
       final res = await _dio.get<List<dynamic>>(
         Endpoints.libraryFiles,
-        queryParameters: {'include_root': false},
+        queryParameters: {'include_root': false, ..._versions},
       );
       return res.data ?? const [];
     });
@@ -123,7 +128,7 @@ class LibraryRepository {
     final body = await guard(() async {
       final res = await _dio.get<List<dynamic>>(
         Endpoints.libraryFiles,
-        queryParameters: {'tag_ids': tagIds},
+        queryParameters: {'tag_ids': tagIds, ..._versions},
       );
       return res.data ?? const [];
     });

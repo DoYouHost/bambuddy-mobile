@@ -32,6 +32,11 @@ class LibraryFile {
     this.variantGroupId,
     this.clearsPlate = false,
     this.variantCount = 0,
+    this.variantGroupName,
+    this.variantPosition,
+    this.variantGroupEditable,
+    this.variantElsewhere = false,
+    this.folderName,
     this.externalUrl,
     this.hasNotes = false,
     this.photoCount = 0,
@@ -106,6 +111,27 @@ class LibraryFile {
   /// [LibraryRepository] tells the two generations apart.
   @JsonKey(defaultValue: 0)
   final int variantCount;
+
+  // The five below come only to a listing that asked `with_variant_members`
+  // (#3628), and only from a server that knows the question.
+
+  /// The group's name; null where the caller may not read it.
+  final String? variantGroupName;
+
+  /// Place among the versions. Null for a file in no group, and from an older
+  /// server, which is why only a file that has one is folded into its group.
+  final int? variantPosition;
+
+  /// False where the server would refuse to ungroup or to take a version out.
+  final bool? variantGroupEditable;
+
+  /// Listed only because its group is: the file itself is in another folder or
+  /// outside the tag filter, so it is no row, selection or type of its own.
+  @JsonKey(defaultValue: false)
+  final bool variantElsewhere;
+
+  /// The folder of a [variantElsewhere] file.
+  final String? folderName;
 
   /// The user's link for this file (#3077) — a design page, a shop. Only
   /// `http`/`https` is accepted by the server's `FileUpdate`.
