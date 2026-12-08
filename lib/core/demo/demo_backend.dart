@@ -24,6 +24,7 @@ import 'demo_result.dart';
 import 'demo_label_templates.dart';
 import 'demo_labels.dart';
 import 'demo_finance.dart';
+import 'demo_groups.dart';
 import 'demo_manyfold.dart';
 import 'demo_nfc.dart';
 
@@ -800,6 +801,9 @@ class DemoBackend {
       case 'users':
         return demoOk(DemoFinance.users);
 
+      case 'groups':
+        return _groups.route(m, s, body);
+
       case 'finance':
         return _finance.route(m, s.skip(1).toList(), q, body);
 
@@ -811,6 +815,8 @@ class DemoBackend {
 
   /// Saved custom label sheets: two to start with, and state.
   final _labelTemplates = DemoLabelTemplates();
+
+  final _groups = DemoGroups();
 
   /// Billing: the cost centers, their members and the ledger.
   final _finance = DemoFinance();

@@ -5,13 +5,16 @@ import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/api_key.dart';
+import 'package:bambuddy_mobile/core/models/group_write.dart';
 import 'package:bambuddy_mobile/data/account_repository.dart';
+import 'package:bambuddy_mobile/data/groups_repository.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// A group's filament rules (#3522): the app predicts what `POST /queue/`
 /// refuses, so each case asks the server and the app's own rule the same.
@@ -148,6 +151,72 @@ void main() {
           );
         }
       }
+    });
+
+    test('what the group screens send is what the server stores', () async {
+      final repo = GroupsRepository(admin);
+      final create = recordedWrites('group_filaments_create');
+      final name = 'contract-rules-${DateTime.now().microsecondsSinceEpoch}';
+
+      final created = (await replayWrites(admin, [
+        for (final w in create)
+          (
+            method: w.method,
+            path: w.path,
+            body: {...w.body! as Map<String, dynamic>, 'name': name},
+            query: w.query,
+          ),
+      ])).single;
+      expect(created.statusCode, 201, reason: '${created.data}');
+      final id = (created.data as Map)['id'] as int;
+      addTearDown(() => admin.delete<dynamic>(Endpoints.groupById(id)));
+
+      await repo.list();
+      final served = repo.filamentRulesCapability.observedAnswer!;
+      var stored = (await repo.get(id)).filamentAccess;
+      if (!served) {
+        expect(stored, isNull);
+        return markTestSkipped('no filament rules here');
+      }
+      expect(stored!.toJson(), {
+        'restrict_filaments': true,
+        'filament_rule_mode': 'block',
+        'filament_rules': [
+          {'match': 'material', 'value': 'ABS'},
+        ],
+      });
+
+      final update = (await replayWrites(
+        admin,
+        recordedWrites('group_filaments_update'),
+        item: id,
+      )).single;
+      expect(update.statusCode, 200, reason: '${update.data}');
+      stored = (await repo.get(id)).filamentAccess;
+      expect(stored!.mode, 'allow');
+      expect(stored.rules.single.value, 'PETG');
+    });
+
+    test('administrators cannot be limited', () async {
+      final repo = GroupsRepository(admin);
+      final admins = (await repo.list()).firstWhere(
+        (g) => g.isSystem && g.name == 'Administrators',
+      );
+      if (admins.filamentAccess == null) {
+        return markTestSkipped('no filament rules here');
+      }
+
+      await expectLater(
+        repo.update(
+          admins.id,
+          const GroupUpdateInput(
+            filamentAccess: GroupFilamentAccess(limited: true),
+          ),
+        ),
+        throwsA(
+          isA<AppApiException>().having((e) => e.statusCode, 'status', 400),
+        ),
+      );
     });
 
     test('a key answers with its owner\'s rules', () async {

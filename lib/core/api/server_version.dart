@@ -155,6 +155,10 @@ enum ServerFeature {
   /// history and its clear. An older server drops it from a write without a word.
   queueLabel,
 
+  /// `restrict_filaments`, `filament_rule_mode` and `filament_rules` on a
+  /// group. An older server drops them from a write without a word.
+  groupFilamentRules,
+
   /// The nozzle a slice is cut for: `nozzle_volume_type` and `filament_map` on a
   /// slice request and on a pipeline. All dropped without a word by an older
   /// server.
@@ -295,6 +299,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.sliceNozzles: (1, 3, 3, 0),
     ServerFeature.queueTodo: (1, 3, 3, 0),
     ServerFeature.queueLabel: (1, 3, 3, 0),
+    ServerFeature.groupFilamentRules: (1, 3, 3, 0),
     ServerFeature.projectFileStatus: (1, 3, 3, 0),
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),

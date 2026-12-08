@@ -12060,4 +12060,74 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mappingStatusBlocked => 'Bloqueado';
+
+  @override
+  String get groupFilamentsTitle => 'Acceso a filamentos';
+
+  @override
+  String get groupFilamentsAdmins =>
+      'Los administradores siempre pueden usar todos los filamentos.';
+
+  @override
+  String get groupFilamentsLimit => 'Limitar filamentos';
+
+  @override
+  String get groupFilamentsOpen =>
+      'Sin límite: los miembros pueden imprimir con cualquier filamento.';
+
+  @override
+  String get groupFilamentsBlockMode => 'Bloquear estos filamentos';
+
+  @override
+  String get groupFilamentsAllowMode => 'Permitir solo estos filamentos';
+
+  @override
+  String get groupFilamentsMaterial => 'Tipo de material';
+
+  @override
+  String get groupFilamentsId => 'ID de filamento';
+
+  @override
+  String get groupFilamentsValue => 'Valor de la regla';
+
+  @override
+  String get groupFilamentsMaterialExample => 'p. ej. PETG';
+
+  @override
+  String get groupFilamentsIdExample => 'p. ej. GFG03';
+
+  @override
+  String get groupFilamentsAddRule => 'Añadir regla';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return 'Quitar $value';
+  }
+
+  @override
+  String get groupFilamentsNoRules => 'Aún no hay reglas.';
+
+  @override
+  String get groupFilamentsEmptyAllow =>
+      'Sin reglas, una lista de permitidos bloquea todos los filamentos.';
+
+  @override
+  String get groupFilamentsHint =>
+      'Un tipo de material coincide por su nombre (PETG no coincide con PETG-CF); PA-CF, PA12-CF y PAHT-CF cuentan como un solo material, como los trata la impresora. Un ID de filamento es el ID del preajuste del laminador, p. ej. GFG03 para Bambu PETG Matte. Un miembro puede usar un filamento si alguno de sus grupos limitados lo permite.';
+
+  @override
+  String get groupFilamentsSummaryOpen => 'Sin límite';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return 'Bloquea: $values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return 'Solo: $values';
+  }
+
+  @override
+  String get groupFilamentsDone => 'Listo';
 }

@@ -11895,4 +11895,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mappingStatusBlocked => 'Blocked';
+
+  @override
+  String get groupFilamentsTitle => 'Filament access';
+
+  @override
+  String get groupFilamentsAdmins =>
+      'Administrators can always use every filament.';
+
+  @override
+  String get groupFilamentsLimit => 'Limit filaments';
+
+  @override
+  String get groupFilamentsOpen =>
+      'Not limited: members may print with any filament.';
+
+  @override
+  String get groupFilamentsBlockMode => 'Block these filaments';
+
+  @override
+  String get groupFilamentsAllowMode => 'Allow only these filaments';
+
+  @override
+  String get groupFilamentsMaterial => 'Material type';
+
+  @override
+  String get groupFilamentsId => 'Filament ID';
+
+  @override
+  String get groupFilamentsValue => 'Rule value';
+
+  @override
+  String get groupFilamentsMaterialExample => 'e.g. PETG';
+
+  @override
+  String get groupFilamentsIdExample => 'e.g. GFG03';
+
+  @override
+  String get groupFilamentsAddRule => 'Add rule';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return 'Remove $value';
+  }
+
+  @override
+  String get groupFilamentsNoRules => 'No rules yet.';
+
+  @override
+  String get groupFilamentsEmptyAllow =>
+      'With no rules, an allow list blocks every filament.';
+
+  @override
+  String get groupFilamentsHint =>
+      'A material type matches by its name (PETG does not match PETG-CF); PA-CF, PA12-CF and PAHT-CF count as one material, as the printer treats them. A filament ID is the slicer preset ID, e.g. GFG03 for Bambu PETG Matte. A member may use a filament if any of their limited groups allows it.';
+
+  @override
+  String get groupFilamentsSummaryOpen => 'Not limited';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return 'Blocks: $values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return 'Only: $values';
+  }
+
+  @override
+  String get groupFilamentsDone => 'Done';
 }

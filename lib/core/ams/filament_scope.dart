@@ -117,3 +117,50 @@ List<String> blockedFilaments(
   }
   return [...names];
 }
+
+/// A group's own filament setting, as `GroupResponse` serves it and the create
+/// and update bodies take it.
+@immutable
+class GroupFilamentAccess {
+  const GroupFilamentAccess({
+    this.limited = false,
+    this.mode = 'block',
+    this.rules = const [],
+  });
+
+  /// Null for a server without filament rules: no `restrict_filaments` key.
+  static GroupFilamentAccess? from(Map<String, dynamic> json) =>
+      json['restrict_filaments'] is bool
+      ? GroupFilamentAccess(
+          limited: json['restrict_filaments'] == true,
+          mode: toStringOrNull(json['filament_rule_mode']) ?? 'block',
+          rules: parseJsonList(json['filament_rules'], FilamentRule.fromJson),
+        )
+      : null;
+
+  final bool limited;
+  final String mode;
+  final List<FilamentRule> rules;
+
+  Map<String, dynamic> toJson() => {
+    'restrict_filaments': limited,
+    'filament_rule_mode': mode,
+    'filament_rules': [for (final r in rules) r.toJson()],
+  };
+}
+
+/// `withFilamentRule`: [rules] with one more, trimmed, a material upper-cased,
+/// never twice. The same list when there is nothing to add.
+List<FilamentRule> withFilamentRule(
+  List<FilamentRule> rules,
+  String match,
+  String value,
+) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) return rules;
+  final stored = match == 'material' ? trimmed.toUpperCase() : trimmed;
+  final known = rules.any(
+    (r) => r.match == match && r.value.toUpperCase() == stored.toUpperCase(),
+  );
+  return known ? rules : [...rules, FilamentRule(match, stored)];
+}

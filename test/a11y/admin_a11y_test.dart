@@ -1,5 +1,7 @@
-import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/features/admin/group_filament_access_screen.dart';
+import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/api_key.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/group_summary.dart';
@@ -240,6 +242,35 @@ void _groups() {
       await settle(tester);
     },
     shows: find.text(pl.groupsAddMemberTitle(_household.name)),
+  );
+
+  // The warning of an empty allow list, and the chips of a filled one (#3522).
+  a11ySurface(
+    'group filament rules, allow list with none',
+    demo: false,
+    overrides: _adminOverrides(),
+    home: () => const GroupFilamentAccessScreen(
+      initial: GroupFilamentAccess(limited: true, mode: 'allow'),
+      groupId: 7,
+    ),
+    shows: find.text(pl.groupFilamentsEmptyAllow),
+  );
+
+  a11ySurface(
+    'group filament rules, two rules',
+    demo: false,
+    overrides: _adminOverrides(),
+    home: () => const GroupFilamentAccessScreen(
+      initial: GroupFilamentAccess(
+        limited: true,
+        rules: [
+          FilamentRule('material', 'ABS'),
+          FilamentRule('filament_id', 'GFG00'),
+        ],
+      ),
+      groupId: 7,
+    ),
+    shows: find.byTooltip(pl.groupFilamentsRemoveRule('ABS')),
   );
 
   a11ySurface(
@@ -538,6 +569,11 @@ class _Users implements UsersRepository {
 }
 
 class _Groups implements GroupsRepository {
+  @override
+  late final filamentRulesCapability = ObservedCapability.unversioned(
+    whenUnknown: false,
+  );
+
   _Groups([this._groups = const [_administrators, _household]]);
 
   final List<GroupSummary> _groups;

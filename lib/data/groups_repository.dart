@@ -1,8 +1,12 @@
+import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
 
 import '../core/api/api_exceptions.dart';
 import '../core/api/dio_json.dart';
 import '../core/api/endpoints.dart';
+import '../core/api/observed_capability.dart';
+import '../core/api/server_version.dart';
+import '../core/api/server_version_service.dart';
 import '../core/models/group_summary.dart';
 import '../core/models/group_write.dart';
 import '../core/models/permission_catalog.dart';
@@ -14,13 +18,25 @@ import '../core/models/permission_catalog.dart';
 /// on top of `groups:update`
 /// (`backend/app/api/routes/groups.py::delete_group`).
 class GroupsRepository {
-  GroupsRepository(this._dio);
+  GroupsRepository(this._dio, [this._serverVersion]);
 
   final Dio _dio;
+  final ServerVersionService? _serverVersion;
+
+  /// Whether a group can be limited to some filaments (#3522). Every group row
+  /// has `restrict_filaments` from the feature on, and an older server drops
+  /// the keys from a write without a word, so unknown → hidden.
+  late final filamentRulesCapability = ObservedCapability(
+    ServerFeature.groupFilamentRules,
+    _serverVersion,
+  );
 
   /// GET /groups/ — every group, by name (`groups.py::list_permissions`).
   Future<List<GroupSummary>> list() => guard(() async {
-    return _dio.getList(Endpoints.groups, GroupSummary.fromJson);
+    final res = await _dio.get<List<dynamic>>(Endpoints.groups);
+    final rows = res.data ?? const [];
+    filamentRulesCapability.observeKey(rows.firstOrNull, 'restrict_filaments');
+    return parseJsonList(rows, GroupSummary.fromJson);
   });
 
   /// GET /groups/{id} — the group with its member list.

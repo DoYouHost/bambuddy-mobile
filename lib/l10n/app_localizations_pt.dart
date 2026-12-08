@@ -12019,6 +12019,76 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get mappingStatusBlocked => 'Bloqueado';
+
+  @override
+  String get groupFilamentsTitle => 'Acesso aos filamentos';
+
+  @override
+  String get groupFilamentsAdmins =>
+      'Os administradores podem sempre usar todos os filamentos.';
+
+  @override
+  String get groupFilamentsLimit => 'Limitar filamentos';
+
+  @override
+  String get groupFilamentsOpen =>
+      'Sem limite: os membros podem imprimir com qualquer filamento.';
+
+  @override
+  String get groupFilamentsBlockMode => 'Bloquear estes filamentos';
+
+  @override
+  String get groupFilamentsAllowMode => 'Permitir apenas estes filamentos';
+
+  @override
+  String get groupFilamentsMaterial => 'Tipo de material';
+
+  @override
+  String get groupFilamentsId => 'ID do filamento';
+
+  @override
+  String get groupFilamentsValue => 'Valor da regra';
+
+  @override
+  String get groupFilamentsMaterialExample => 'ex.: PETG';
+
+  @override
+  String get groupFilamentsIdExample => 'ex.: GFG03';
+
+  @override
+  String get groupFilamentsAddRule => 'Adicionar regra';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return 'Remover $value';
+  }
+
+  @override
+  String get groupFilamentsNoRules => 'Ainda sem regras.';
+
+  @override
+  String get groupFilamentsEmptyAllow =>
+      'Sem regras, uma lista de permitidos bloqueia todos os filamentos.';
+
+  @override
+  String get groupFilamentsHint =>
+      'Um tipo de material corresponde pelo nome (PETG não corresponde a PETG-CF); PA-CF, PA12-CF e PAHT-CF contam como um só material, como a impressora os trata. Um ID de filamento é o ID da predefinição do slicer, ex.: GFG03 para Bambu PETG Matte. Um membro pode usar um filamento se algum dos seus grupos limitados o permitir.';
+
+  @override
+  String get groupFilamentsSummaryOpen => 'Sem limite';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return 'Bloqueia: $values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return 'Apenas: $values';
+  }
+
+  @override
+  String get groupFilamentsDone => 'Concluído';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24047,4 +24117,74 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get mappingStatusBlocked => 'Bloqueado';
+
+  @override
+  String get groupFilamentsTitle => 'Acesso aos filamentos';
+
+  @override
+  String get groupFilamentsAdmins =>
+      'Administradores sempre podem usar todos os filamentos.';
+
+  @override
+  String get groupFilamentsLimit => 'Limitar filamentos';
+
+  @override
+  String get groupFilamentsOpen =>
+      'Sem limite: os membros podem imprimir com qualquer filamento.';
+
+  @override
+  String get groupFilamentsBlockMode => 'Bloquear estes filamentos';
+
+  @override
+  String get groupFilamentsAllowMode => 'Permitir apenas estes filamentos';
+
+  @override
+  String get groupFilamentsMaterial => 'Tipo de material';
+
+  @override
+  String get groupFilamentsId => 'ID do filamento';
+
+  @override
+  String get groupFilamentsValue => 'Valor da regra';
+
+  @override
+  String get groupFilamentsMaterialExample => 'ex.: PETG';
+
+  @override
+  String get groupFilamentsIdExample => 'ex.: GFG03';
+
+  @override
+  String get groupFilamentsAddRule => 'Adicionar regra';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return 'Remover $value';
+  }
+
+  @override
+  String get groupFilamentsNoRules => 'Nenhuma regra ainda.';
+
+  @override
+  String get groupFilamentsEmptyAllow =>
+      'Sem regras, uma lista de permitidos bloqueia todos os filamentos.';
+
+  @override
+  String get groupFilamentsHint =>
+      'Um tipo de material corresponde pelo nome (PETG não corresponde a PETG-CF); PA-CF, PA12-CF e PAHT-CF contam como um só material, como a impressora os trata. Um ID de filamento é o ID da predefinição do fatiador, ex.: GFG03 para Bambu PETG Matte. Um membro pode usar um filamento se qualquer um dos seus grupos limitados permitir.';
+
+  @override
+  String get groupFilamentsSummaryOpen => 'Sem limite';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return 'Bloqueia: $values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return 'Apenas: $values';
+  }
+
+  @override
+  String get groupFilamentsDone => 'Concluído';
 }

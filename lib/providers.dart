@@ -768,7 +768,16 @@ final usersRepositoryProvider = Provider<UsersRepository>(
 
 /// The groups on the server (`GET /groups/`).
 final groupsRepositoryProvider = Provider<GroupsRepository>(
-  (ref) => GroupsRepository(ref.watch(apiClientProvider).dio),
+  (ref) => GroupsRepository(
+    ref.watch(apiClientProvider).dio,
+    ref.watch(serverVersionServiceProvider),
+  ),
+);
+
+/// Whether a group can be limited to some filaments (#3522). See
+/// `GroupsRepository.filamentRulesCapability`.
+final groupFilamentRulesProvider = capabilityGate(
+  (ref) => ref.watch(groupsRepositoryProvider).filamentRulesCapability,
 );
 
 final apiKeysRepositoryProvider = Provider<ApiKeysRepository>(

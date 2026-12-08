@@ -1,3 +1,6 @@
+import 'package:bambuddy_mobile/data/groups_repository.dart';
+import 'package:bambuddy_mobile/core/models/group_write.dart';
+import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
 import 'package:bambuddy_mobile/core/models/maintenance.dart';
 import 'package:bambuddy_mobile/core/models/printer_capabilities.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
@@ -3889,5 +3892,27 @@ void main() {
         ),
       );
     });
+  });
+
+  test('the demo shows a group limited to some filaments (#3522)', () async {
+    final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+      ..httpClientAdapter = DemoHttpClientAdapter(
+        DemoBackend.fresh().handle,
+        latency: Duration.zero,
+      );
+    final repo = GroupsRepository(own);
+
+    final students = (await repo.list()).firstWhere(
+      (g) => g.name == 'Students',
+    );
+    expect(repo.filamentRulesCapability.observedAnswer, isTrue);
+    expect(students.filamentAccess!.limited, isTrue);
+    expect((await repo.permissions()).all, isNotEmpty);
+
+    await repo.update(
+      students.id,
+      const GroupUpdateInput(filamentAccess: GroupFilamentAccess()),
+    );
+    expect((await repo.get(students.id)).filamentAccess!.limited, isFalse);
   });
 }

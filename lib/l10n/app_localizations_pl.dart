@@ -12117,4 +12117,74 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mappingStatusBlocked => 'Zablokowane';
+
+  @override
+  String get groupFilamentsTitle => 'Dostęp do filamentów';
+
+  @override
+  String get groupFilamentsAdmins =>
+      'Administratorzy zawsze mogą używać wszystkich filamentów.';
+
+  @override
+  String get groupFilamentsLimit => 'Ogranicz filamenty';
+
+  @override
+  String get groupFilamentsOpen =>
+      'Bez ograniczeń: członkowie mogą drukować dowolnym filamentem.';
+
+  @override
+  String get groupFilamentsBlockMode => 'Blokuj te filamenty';
+
+  @override
+  String get groupFilamentsAllowMode => 'Zezwalaj tylko na te filamenty';
+
+  @override
+  String get groupFilamentsMaterial => 'Typ materiału';
+
+  @override
+  String get groupFilamentsId => 'ID filamentu';
+
+  @override
+  String get groupFilamentsValue => 'Wartość reguły';
+
+  @override
+  String get groupFilamentsMaterialExample => 'np. PETG';
+
+  @override
+  String get groupFilamentsIdExample => 'np. GFG03';
+
+  @override
+  String get groupFilamentsAddRule => 'Dodaj regułę';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return 'Usuń $value';
+  }
+
+  @override
+  String get groupFilamentsNoRules => 'Brak reguł.';
+
+  @override
+  String get groupFilamentsEmptyAllow =>
+      'Bez reguł lista dozwolonych blokuje wszystkie filamenty.';
+
+  @override
+  String get groupFilamentsHint =>
+      'Typ materiału jest dopasowywany po nazwie (PETG nie pasuje do PETG-CF); PA-CF, PA12-CF i PAHT-CF liczą się jako jeden materiał, tak jak traktuje je drukarka. ID filamentu to ID profilu slicera, np. GFG03 dla Bambu PETG Matte. Członek może używać filamentu, jeśli zezwala na to którakolwiek z jego ograniczonych grup.';
+
+  @override
+  String get groupFilamentsSummaryOpen => 'Bez ograniczeń';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return 'Blokuje: $values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return 'Tylko: $values';
+  }
+
+  @override
+  String get groupFilamentsDone => 'Gotowe';
 }

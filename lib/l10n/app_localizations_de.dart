@@ -12016,4 +12016,74 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get mappingStatusBlocked => 'Gesperrt';
+
+  @override
+  String get groupFilamentsTitle => 'Filamentzugriff';
+
+  @override
+  String get groupFilamentsAdmins =>
+      'Administratoren können immer alle Filamente verwenden.';
+
+  @override
+  String get groupFilamentsLimit => 'Filamente einschränken';
+
+  @override
+  String get groupFilamentsOpen =>
+      'Nicht eingeschränkt: Mitglieder können mit jedem Filament drucken.';
+
+  @override
+  String get groupFilamentsBlockMode => 'Diese Filamente sperren';
+
+  @override
+  String get groupFilamentsAllowMode => 'Nur diese Filamente erlauben';
+
+  @override
+  String get groupFilamentsMaterial => 'Materialtyp';
+
+  @override
+  String get groupFilamentsId => 'Filament-ID';
+
+  @override
+  String get groupFilamentsValue => 'Regelwert';
+
+  @override
+  String get groupFilamentsMaterialExample => 'z. B. PETG';
+
+  @override
+  String get groupFilamentsIdExample => 'z. B. GFG03';
+
+  @override
+  String get groupFilamentsAddRule => 'Regel hinzufügen';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return '$value entfernen';
+  }
+
+  @override
+  String get groupFilamentsNoRules => 'Noch keine Regeln.';
+
+  @override
+  String get groupFilamentsEmptyAllow =>
+      'Ohne Regeln sperrt eine Erlaubnisliste jedes Filament.';
+
+  @override
+  String get groupFilamentsHint =>
+      'Ein Materialtyp passt über seinen Namen (PETG passt nicht zu PETG-CF); PA-CF, PA12-CF und PAHT-CF zählen als ein Material, so wie der Drucker sie behandelt. Eine Filament-ID ist die ID des Slicer-Presets, z. B. GFG03 für Bambu PETG Matte. Ein Mitglied darf ein Filament verwenden, wenn eine seiner eingeschränkten Gruppen es erlaubt.';
+
+  @override
+  String get groupFilamentsSummaryOpen => 'Nicht eingeschränkt';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return 'Sperrt: $values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return 'Nur: $values';
+  }
+
+  @override
+  String get groupFilamentsDone => 'Fertig';
 }

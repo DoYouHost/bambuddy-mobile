@@ -855,6 +855,19 @@ answers outright what a version can only suggest. Landed on the 1.3.3b1 dailies 
 and is refused with a 403 whose sentence names it; switching it off, and an edit that sends
 the value a job already has, take nothing (`server-contract-traps.md`).
 
+### groupFilamentRules — 1.3.3 (server #3522, commit 33ecb151)
+
+`restrict_filaments`, `filament_rule_mode` and `filament_rules` on a group, and
+`filament_policies` on `/auth/me`.
+
+- **An older server:** drops the three keys from a create or an update without a
+  word, so an editor offered there would save nothing.
+- **How it is observed:** `restrict_filaments` on a row of `GET /groups/`. The
+  print side needs no gate: an older `/auth/me` has no `filament_policies`, which
+  reads as "every filament".
+- **Server enforcement:** `POST /queue/` answers 403 naming the filament; the
+  scheduler holds a job created any other way.
+
 ### queueLabel — 1.3.3 (server #3847, commit 93e9174d)
 
 The user's own label on a queue job (an order number), `?label=` on

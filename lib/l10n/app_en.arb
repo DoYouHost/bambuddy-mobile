@@ -8996,5 +8996,46 @@
       }
     }
   },
-  "mappingStatusBlocked": "Blocked"
+  "mappingStatusBlocked": "Blocked",
+  "groupFilamentsTitle": "Filament access",
+  "groupFilamentsAdmins": "Administrators can always use every filament.",
+  "groupFilamentsLimit": "Limit filaments",
+  "groupFilamentsOpen": "Not limited: members may print with any filament.",
+  "groupFilamentsBlockMode": "Block these filaments",
+  "groupFilamentsAllowMode": "Allow only these filaments",
+  "groupFilamentsMaterial": "Material type",
+  "groupFilamentsId": "Filament ID",
+  "groupFilamentsValue": "Rule value",
+  "groupFilamentsMaterialExample": "e.g. PETG",
+  "groupFilamentsIdExample": "e.g. GFG03",
+  "groupFilamentsAddRule": "Add rule",
+  "groupFilamentsRemoveRule": "Remove {value}",
+  "@groupFilamentsRemoveRule": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFilamentsNoRules": "No rules yet.",
+  "groupFilamentsEmptyAllow": "With no rules, an allow list blocks every filament.",
+  "groupFilamentsHint": "A material type matches by its name (PETG does not match PETG-CF); PA-CF, PA12-CF and PAHT-CF count as one material, as the printer treats them. A filament ID is the slicer preset ID, e.g. GFG03 for Bambu PETG Matte. A member may use a filament if any of their limited groups allows it.",
+  "groupFilamentsSummaryOpen": "Not limited",
+  "groupFilamentsSummaryBlock": "Blocks: {values}",
+  "@groupFilamentsSummaryBlock": {
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFilamentsSummaryAllow": "Only: {values}",
+  "@groupFilamentsSummaryAllow": {
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFilamentsDone": "Done"
 }

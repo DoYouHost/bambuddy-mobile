@@ -19573,6 +19573,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blocked'**
   String get mappingStatusBlocked;
+
+  /// No description provided for @groupFilamentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament access'**
+  String get groupFilamentsTitle;
+
+  /// No description provided for @groupFilamentsAdmins.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators can always use every filament.'**
+  String get groupFilamentsAdmins;
+
+  /// No description provided for @groupFilamentsLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit filaments'**
+  String get groupFilamentsLimit;
+
+  /// No description provided for @groupFilamentsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Not limited: members may print with any filament.'**
+  String get groupFilamentsOpen;
+
+  /// No description provided for @groupFilamentsBlockMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Block these filaments'**
+  String get groupFilamentsBlockMode;
+
+  /// No description provided for @groupFilamentsAllowMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow only these filaments'**
+  String get groupFilamentsAllowMode;
+
+  /// No description provided for @groupFilamentsMaterial.
+  ///
+  /// In en, this message translates to:
+  /// **'Material type'**
+  String get groupFilamentsMaterial;
+
+  /// No description provided for @groupFilamentsId.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament ID'**
+  String get groupFilamentsId;
+
+  /// No description provided for @groupFilamentsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule value'**
+  String get groupFilamentsValue;
+
+  /// No description provided for @groupFilamentsMaterialExample.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. PETG'**
+  String get groupFilamentsMaterialExample;
+
+  /// No description provided for @groupFilamentsIdExample.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. GFG03'**
+  String get groupFilamentsIdExample;
+
+  /// No description provided for @groupFilamentsAddRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Add rule'**
+  String get groupFilamentsAddRule;
+
+  /// No description provided for @groupFilamentsRemoveRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {value}'**
+  String groupFilamentsRemoveRule(String value);
+
+  /// No description provided for @groupFilamentsNoRules.
+  ///
+  /// In en, this message translates to:
+  /// **'No rules yet.'**
+  String get groupFilamentsNoRules;
+
+  /// No description provided for @groupFilamentsEmptyAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'With no rules, an allow list blocks every filament.'**
+  String get groupFilamentsEmptyAllow;
+
+  /// No description provided for @groupFilamentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A material type matches by its name (PETG does not match PETG-CF); PA-CF, PA12-CF and PAHT-CF count as one material, as the printer treats them. A filament ID is the slicer preset ID, e.g. GFG03 for Bambu PETG Matte. A member may use a filament if any of their limited groups allows it.'**
+  String get groupFilamentsHint;
+
+  /// No description provided for @groupFilamentsSummaryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Not limited'**
+  String get groupFilamentsSummaryOpen;
+
+  /// No description provided for @groupFilamentsSummaryBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks: {values}'**
+  String groupFilamentsSummaryBlock(String values);
+
+  /// No description provided for @groupFilamentsSummaryAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Only: {values}'**
+  String groupFilamentsSummaryAllow(String values);
+
+  /// No description provided for @groupFilamentsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get groupFilamentsDone;
 }
 
 class _AppLocalizationsDelegate

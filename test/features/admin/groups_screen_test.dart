@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/group_summary.dart';
 import 'package:bambuddy_mobile/core/models/group_write.dart';
@@ -48,6 +49,11 @@ const _administrators = GroupSummary(
 /// Records what was asked of the server; reading is served from the fixtures
 /// above.
 class _FakeGroups implements GroupsRepository {
+  @override
+  late final filamentRulesCapability = ObservedCapability.unversioned(
+    whenUnknown: false,
+  );
+
   (int, int)? added;
   (int, int)? removed;
   GroupCreateInput? created;

@@ -11377,4 +11377,71 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mappingStatusBlocked => '不可用';
+
+  @override
+  String get groupFilamentsTitle => '耗材访问';
+
+  @override
+  String get groupFilamentsAdmins => '管理员始终可以使用所有耗材。';
+
+  @override
+  String get groupFilamentsLimit => '限制耗材';
+
+  @override
+  String get groupFilamentsOpen => '不受限：成员可以使用任何耗材打印。';
+
+  @override
+  String get groupFilamentsBlockMode => '禁用这些耗材';
+
+  @override
+  String get groupFilamentsAllowMode => '仅允许这些耗材';
+
+  @override
+  String get groupFilamentsMaterial => '材料类型';
+
+  @override
+  String get groupFilamentsId => '耗材 ID';
+
+  @override
+  String get groupFilamentsValue => '规则值';
+
+  @override
+  String get groupFilamentsMaterialExample => '例如 PETG';
+
+  @override
+  String get groupFilamentsIdExample => '例如 GFG03';
+
+  @override
+  String get groupFilamentsAddRule => '添加规则';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return '移除 $value';
+  }
+
+  @override
+  String get groupFilamentsNoRules => '暂无规则。';
+
+  @override
+  String get groupFilamentsEmptyAllow => '没有规则时，允许列表会禁用所有耗材。';
+
+  @override
+  String get groupFilamentsHint =>
+      '材料类型按名称匹配（PETG 不匹配 PETG-CF）；PA-CF、PA12-CF 和 PAHT-CF 与打印机一样视为同一种材料。耗材 ID 是切片预设的 ID，例如 Bambu PETG Matte 为 GFG03。只要成员所在的任一受限组允许，该成员即可使用该耗材。';
+
+  @override
+  String get groupFilamentsSummaryOpen => '不受限';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return '禁用：$values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return '仅限：$values';
+  }
+
+  @override
+  String get groupFilamentsDone => '完成';
 }
