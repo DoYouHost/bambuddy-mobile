@@ -1119,31 +1119,25 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// Separate from [_requirements] because that one flattens the records down to
   /// what the override rows need, and the rack picker needs the filament-group
   /// table only the parsed form carries.
-  List<FilamentRequirement> _parsedRequirements() {
+  ///
+  /// [watch] false on the save path and in callbacks, as in [_snippetModels].
+  List<FilamentRequirement> _parsedRequirements({bool watch = true}) {
     final it = widget.item;
     if (it.archiveId != null) {
-      return ref
-              .watch(
-                printRequirementsProvider((
-                  isArchive: true,
-                  id: it.archiveId!,
-                  plate: _plateId ?? 1,
-                )),
-              )
-              .value ??
-          const [];
+      final p = printRequirementsProvider((
+        isArchive: true,
+        id: it.archiveId!,
+        plate: _plateId ?? 1,
+      ));
+      return (watch ? ref.watch(p) : ref.read(p)).value ?? const [];
     }
     if (it.libraryFileId != null) {
-      return ref
-              .watch(
-                printRequirementsProvider((
-                  isArchive: false,
-                  id: it.libraryFileId!,
-                  plate: _plateId ?? 1,
-                )),
-              )
-              .value ??
-          const [];
+      final p = printRequirementsProvider((
+        isArchive: false,
+        id: it.libraryFileId!,
+        plate: _plateId ?? 1,
+      ));
+      return (watch ? ref.watch(p) : ref.read(p)).value ?? const [];
     }
     return const [];
   }
@@ -1152,9 +1146,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// requirements (archive/library source); falls back to the item's own
   /// comma-separated `filament_type`/`filament_color` when there is no source
   /// yet (e.g. a queued reprint whose archive is created only at print start).
-  List<({int slotId, String type, String color})> _requirements() {
+  List<({int slotId, String type, String color})> _requirements({
+    bool watch = true,
+  }) {
     final it = widget.item;
-    final reqs = _parsedRequirements();
+    final reqs = _parsedRequirements(watch: watch);
     if (reqs.isNotEmpty) {
       return [
         for (final r in reqs)
@@ -1496,7 +1492,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   List<Map<String, dynamic>>? _buildFilamentOverrides() {
     final catalog = ref.readColorNames();
     final entries = <Map<String, dynamic>>[];
-    for (final r in _requirements()) {
+    for (final r in _requirements(watch: false)) {
       final ov = _overrides[r.slotId];
       final force = _forceColorMatch[r.slotId] ?? false;
       if (ov == null && !force) continue;
@@ -1548,9 +1544,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       // A variant the file itself does not name was a pick, and this slot has
       // none any more: unlike the web, which would go on asking for it. With no
       // parsed file to compare, it is kept.
-      final file = _parsedRequirements()
-          .where((r) => r.slotId == slotId)
-          .firstOrNull;
+      final file = _parsedRequirements(
+        watch: false,
+      ).where((r) => r.slotId == slotId).firstOrNull;
       return idx is String &&
               idx.isNotEmpty &&
               same &&
@@ -1883,6 +1879,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     try {
       _logGcodeInjection();
       _sentMapping = _modelMode || !pickedTarget ? null : await _matchMapping();
+      // Left while the mapping was being matched: nothing to read the form from.
+      if (!mounted) return;
 
       final result = await ref
           .read(queueProvider.notifier)
@@ -1929,7 +1927,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     if (widget._isCreate || previous != null) {
       _overrides.clear();
       // A slot of unknown type has no box to untick once its pick is gone.
-      for (final r in _requirements()) {
+      for (final r in _requirements(watch: false)) {
         if (r.type.isEmpty) _forceColorMatch.remove(r.slotId);
       }
       // A tick the user set stays, as on the web: slot ids belong to the file,

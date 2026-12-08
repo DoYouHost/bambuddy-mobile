@@ -123,6 +123,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
   MaintenanceMonitor? _maintenance;
   Timer? _maintenanceTimer;
   Timer? _filamentWaitTimer;
+  FilamentWaitMonitor? _filamentWait;
 
   /// How many minutes before a slicer pause the monitor warns: the server's
   /// `pause_warning_minutes`, read at start and again every
@@ -689,7 +690,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     if (!notifPrefs.isOn(NotifEvent.filamentWait) || api == null) return;
 
     final settings = SettingsRepository(prefs);
-    final monitor = FilamentWaitMonitor(
+    final monitor = _filamentWait = FilamentWaitMonitor(
       notify,
       repo: QueueRepository(api.dio),
       prefs: notifPrefs,
@@ -855,6 +856,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     _publishWidgets = null;
     _maintenanceTimer?.cancel();
     _filamentWaitTimer?.cancel();
+    _filamentWait?.stop();
     _pauseLeadTimer?.cancel();
     _lowStockTimer?.cancel();
     _lowStockFeed?.stop();

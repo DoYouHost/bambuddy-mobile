@@ -64,7 +64,11 @@ void main() {
     persisted = {};
   });
 
-  FilamentWaitMonitor monitor({bool noStockOnly = false, bool on = true}) {
+  FilamentWaitMonitor monitor({
+    bool noStockOnly = false,
+    bool on = true,
+    Future<void> Function(Set<String>)? save,
+  }) {
     return FilamentWaitMonitor(
       notifications,
       repo: QueueRepository(testDio()..httpClientAdapter = server),
@@ -73,7 +77,7 @@ void main() {
         filamentWaitNoStockOnly: noStockOnly,
       ),
       initialNotified: persisted,
-      persist: (keys) async => persisted = {...keys},
+      persist: save ?? (keys) async => persisted = {...keys},
       l10n: () => en,
     );
   }
@@ -313,6 +317,43 @@ void main() {
     await expectLater(monitor().check(), throwsStateError);
 
     expect(persisted, contains('5:load'));
+  });
+
+  test('stopped while the server answers, it says and saves nothing', () async {
+    final m = monitor();
+
+    final look = m.check();
+    m.stop();
+    await look;
+
+    expect(said(), isEmpty);
+    expect(persisted, isEmpty);
+  });
+
+  test('a save that fails is tried again at the next look', () async {
+    var failing = true;
+    final m = monitor(
+      save: (keys) async {
+        if (failing) throw StateError('disk');
+        persisted = {...keys};
+      },
+    );
+    await expectLater(m.check(), throwsStateError);
+    failing = false;
+
+    await m.check();
+
+    expect(said(), hasLength(1));
+    expect(persisted, {'5:load'});
+  });
+
+  test('a job out of stock takes one place, and stays quiet after', () async {
+    final m = monitor();
+    await m.check();
+    answer = todo([filament(noStock: true)]);
+    await m.check();
+
+    expect(persisted, {'5:stock'});
   });
 
   test('only so many jobs are remembered, the oldest first to go', () async {

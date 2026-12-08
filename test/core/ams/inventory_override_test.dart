@@ -253,6 +253,53 @@ void main() {
       expect(choices.loaded, [red]);
     });
 
+    // One printer reports the name and another does not, under one code.
+    test('a picked variant lands on the row that names it', () {
+      const nameless = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        trayInfoIdx: 'GFA00',
+      );
+      const basic = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+        trayInfoIdx: 'GFA00',
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [nameless, basic],
+        inventory: const [],
+        pick: const OverridePick(type: 'PLA', color: '#FF0000', idx: 'GFA00'),
+      );
+
+      expect(choices.selected, loadedValue(basic));
+    });
+
+    test('of two listings of one spool, the one with its code is kept', () {
+      const bare = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+      );
+      const coded = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+        trayInfoIdx: 'GFA00',
+        extruderId: 1,
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [bare, coded],
+        inventory: const [],
+      );
+
+      expect(choices.loaded, [coded]);
+    });
+
     test('demand adds the slots of one entry, over every copy', () {
       final demand = inventoryDemand(
         inventory: const [blue],

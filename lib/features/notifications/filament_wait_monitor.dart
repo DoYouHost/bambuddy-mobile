@@ -38,10 +38,17 @@ class FilamentWaitMonitor {
   final QueueRepository _repo;
   final NotificationPrefs _prefs;
 
-  /// `<job id>:load` and `<job id>:stock`.
+  /// `<job id>:load` or `<job id>:stock`, one per job; the second covers the
+  /// first.
   final Set<String> _notified;
   final Future<void> Function(Set<String>)? persist;
   final AppLocalizations Function() _l10n;
+
+  bool _stopped = false;
+
+  /// For the service going away: a look still on its way must say and save
+  /// nothing, or the next service, already started, says it again.
+  void stop() => _stopped = true;
 
   Future<void> check() async {
     if (!_prefs.isOn(NotifEvent.filamentWait)) return;
@@ -57,6 +64,7 @@ class FilamentWaitMonitor {
       );
       return;
     }
+    if (_stopped) return;
 
     // Every way each job could go ahead: a model job has one entry for each set
     // of printers that miss the fewest filaments.
@@ -76,6 +84,8 @@ class FilamentWaitMonitor {
     // One alert for each thing to do, naming every job that waits for it.
     final l = _l10n();
     final alerts = <(TodoGroup, _Say, String), List<TodoJob>>{};
+    // Taken over only once saved, so a failed save is tried again.
+    final next = {..._notified};
     for (final MapEntry(key: id, value: entries) in ways.entries) {
       final loadable = [
         for (final e in entries)
@@ -84,20 +94,24 @@ class FilamentWaitMonitor {
       // Out of stock only when no way is left that a spool on the shelf opens.
       final stuck = loadable.isEmpty;
       if (!stuck && _prefs.filamentWaitNoStockOnly) continue;
-      if (_notified.contains('$id:${stuck ? 'stock' : 'load'}')) continue;
-      _notified.add('$id:load');
-      if (stuck) _notified.add('$id:stock');
+      if (next.contains('$id:stock')) continue;
+      if (!stuck && next.contains('$id:load')) continue;
+      next.remove('$id:load');
+      next.add('$id:${stuck ? 'stock' : 'load'}');
       final (group, job) = jobs[id]!;
       final (say, detail) = _describe(l, group, stuck ? entries : loadable);
       alerts.putIfAbsent((group, say, detail), () => []).add(job);
     }
     if (alerts.isEmpty) return;
-    while (_notified.length > _remembered) {
-      _notified.remove(_notified.first);
+    while (next.length > _remembered) {
+      next.remove(next.first);
     }
     // Saved before posting: the service can be stopped between the two, and a
     // lost alert beats one said again on every start.
-    await persist?.call(_notified);
+    await persist?.call(next);
+    _notified
+      ..clear()
+      ..addAll(next);
     for (final MapEntry(key: (group, say, detail), value: waiting)
         in alerts.entries) {
       await _alert(l, group, say, detail, waiting);

@@ -115,7 +115,12 @@ SlotChoices slotChoices({
   final rows = <String, AvailableFilament>{};
   for (final f in available) {
     if (slotType.isEmpty || filamentTypesCompatible(f.type, slotType)) {
-      rows.putIfAbsent(loadedValue(f), () => f);
+      // The one that carries the variant stands for the row.
+      final kept = rows[loadedValue(f)];
+      if (kept == null ||
+          loadedVariant(kept).isEmpty && loadedVariant(f).isNotEmpty) {
+        rows[loadedValue(f)] = f;
+      }
     }
   }
   final loaded = rows.values.toList();
@@ -156,7 +161,14 @@ AvailableFilament? _loadedRow(
   OverridePick pick,
 ) {
   if (pick.idx.isNotEmpty) {
-    return findStoredMatch(loaded, (f) => f.key, pick.key);
+    // The row that would send this variant first: a nameless one may carry the
+    // same code.
+    return findStoredMatch(
+          loaded,
+          (f) => (type: f.type, color: f.color, idx: loadedVariant(f)),
+          pick.key,
+        ) ??
+        findStoredMatch(loaded, (f) => f.key, pick.key);
   }
   final same = [
     for (final f in loaded)
