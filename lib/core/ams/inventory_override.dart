@@ -208,11 +208,7 @@ Map<String, double> inventoryDemand({
     final entry =
         findStoredMatch(inventory, (f) => f.key, pick.key) ??
         inventory
-            .where(
-              (f) =>
-                  f.trayInfoIdx.isEmpty &&
-                  sameFilament(f.key, pick.key, exactVariant: false),
-            )
+            .where((f) => sameFilament(f.key, pick.key, exactVariant: false))
             .firstOrNull;
     if (entry == null) continue;
     final key = stockedValue(entry.key);
