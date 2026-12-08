@@ -122,6 +122,7 @@ SlotChoices slotChoices({
   // One row per option: a dual-nozzle model lists a filament once per nozzle,
   // and a slot that names no nozzle sees both.
   final rows = <String, AvailableFilament>{};
+  final codes = <String, Set<String>>{};
   for (final f in listed) {
     // The one that carries the variant stands for the row.
     final kept = rows[loadedValue(f)];
@@ -129,8 +130,22 @@ SlotChoices slotChoices({
         loadedVariant(kept).isEmpty && loadedVariant(f).isNotEmpty) {
       rows[loadedValue(f)] = f;
     }
+    if (loadedVariant(f).isNotEmpty) {
+      (codes[loadedValue(f)] ??= {}).add(loadedVariant(f));
+    }
   }
-  final loaded = rows.values.toList();
+  // A row standing for two codes asks for neither, like a nameless one.
+  final loaded = [
+    for (final MapEntry(key: value, value: f) in rows.entries)
+      (codes[value]?.length ?? 0) > 1
+          ? AvailableFilament(
+              type: f.type,
+              color: f.color,
+              traySubBrands: f.traySubBrands,
+              extruderId: f.extruderId,
+            )
+          : f,
+  ];
   String spot(String type, String color) =>
       '${canonicalFilamentType(type)}|${normalizeColorForCompare(color)}';
   final taken = {for (final f in loaded) spot(f.type, f.color)};

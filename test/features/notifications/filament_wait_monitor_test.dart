@@ -356,6 +356,62 @@ void main() {
     expect(persisted, {'5:stock'});
   });
 
+  test('a job still waiting is not pushed out by newer ones', () async {
+    persisted = {'1:stock', for (var i = 100; i < 299; i++) '$i:load'};
+    answer = todo([filament()], jobs: [1, 5]);
+
+    await monitor().check();
+
+    expect(persisted, hasLength(200));
+    expect(persisted, containsAll(['1:stock', '5:load']));
+    expect(persisted, isNot(contains('100:load')));
+    expect(
+      said().single.$2,
+      en.notifFilamentWaitLoadBody('Benchy 5', 'X1C', 'PLA Brown'),
+    );
+  });
+
+  test('a look still out is not joined by a second', () async {
+    final m = monitor();
+
+    await Future.wait([m.check(), m.check()]);
+
+    expect(server.requests, hasLength(1));
+    expect(said(), hasLength(1));
+  });
+
+  test('running out replaces the alert, another job gets its own', () async {
+    final m = monitor();
+    await m.check();
+    answer = todo([filament(noStock: true)]);
+    await m.check();
+    answer = todo([filament(noStock: true)], jobs: [6]);
+    await m.check();
+
+    final ids = notifications.postedIds;
+    expect(ids[1], ids[0]);
+    expect(ids[2], isNot(ids[0]));
+  });
+
+  test('among alternatives, everything to buy is marked or none is', () async {
+    answer = either([
+      [filament(color: 'Red', noStock: true), filament(color: 'Blue')],
+      [filament(color: 'Green', noStock: true)],
+    ]);
+
+    await monitor().check();
+
+    final none = en.queueTodoNoStock;
+    expect(
+      said().single.$2,
+      en.notifFilamentWaitNoStockBody(
+        'Benchy 5',
+        'X1C',
+        'PLA Red ($none), PLA Blue ${en.queueTodoOr} PLA Green ($none)',
+      ),
+    );
+  });
+
   test('only so many jobs are remembered, the oldest first to go', () async {
     persisted = {for (var i = 100; i < 300; i++) '$i:load'};
 

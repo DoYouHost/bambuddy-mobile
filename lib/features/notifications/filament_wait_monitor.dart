@@ -13,8 +13,8 @@ import '../queue/queue_todo_text.dart';
 const int _filamentWaitAlertBase = 20 * alertBandWidth;
 
 /// How many alerted jobs are remembered.
-// shortcut: an unbounded queue could outgrow it and hear of an old job again;
-// raise it if anyone keeps that many waiting.
+// shortcut: a job away from the list while this many others are alerted, or more
+// than this many waiting at once, is heard of again; raise it if that happens.
 const int _remembered = 200;
 
 /// Says in the foreground-service isolate that a queued job waits for filament
@@ -45,13 +45,24 @@ class FilamentWaitMonitor {
   final AppLocalizations Function() _l10n;
 
   bool _stopped = false;
+  bool _checking = false;
 
-  /// For the service going away: a look still on its way must say and save
-  /// nothing, or the next service, already started, says it again.
+  /// For the service going away: a look still waiting for the server must say
+  /// and save nothing, or the next service, already started, says it again.
   void stop() => _stopped = true;
 
+  /// One look at a time: a request held up by Doze can outlast the next tick.
   Future<void> check() async {
-    if (!_prefs.isOn(NotifEvent.filamentWait)) return;
+    if (_checking || !_prefs.isOn(NotifEvent.filamentWait)) return;
+    _checking = true;
+    try {
+      await _look();
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> _look() async {
     final QueueTodo todo;
     try {
       // Empty from a server without the list, or for a session refused it.
@@ -103,6 +114,12 @@ class FilamentWaitMonitor {
       alerts.putIfAbsent((group, say, detail), () => []).add(job);
     }
     if (alerts.isEmpty) return;
+    // Still waiting is not old: those go to the back before the oldest go.
+    for (final id in ways.keys) {
+      for (final key in ['$id:load', '$id:stock']) {
+        if (next.remove(key)) next.add(key);
+      }
+    }
     while (next.length > _remembered) {
       next.remove(next.first);
     }
@@ -129,16 +146,16 @@ class FilamentWaitMonitor {
         : entries.every((e) => e.shortOnly)
         ? _Say.short
         : _Say.load;
-    String named(TodoEntry entry, TodoFilament f) => switch (say) {
+    // Some of what is named only needs loading, so what to buy is marked.
+    final mixed = entries.any((e) => e.filaments.any((f) => !f.noStock));
+    String named(TodoFilament f) => switch (say) {
       _Say.short => todoFilamentText(l, f, printerModel: group.printerModel),
-      // Beside one that only needs loading, the one to buy is marked.
-      _Say.noStock when f.noStock && !entry.filaments.every((o) => o.noStock) =>
+      _Say.noStock when mixed && f.noStock =>
         '${f.label} (${l.queueTodoNoStock})',
       _ => f.label,
     };
     final options = {
-      for (final e in entries)
-        [for (final f in e.filaments) named(e, f)].join(', '),
+      for (final e in entries) e.filaments.map(named).join(', '),
     };
     return (say, options.join(' ${l.queueTodoOr} '));
   }
@@ -162,9 +179,15 @@ class FilamentWaitMonitor {
       event: NotifEvent.filamentWait,
       // A model's group is no one printer.
       printerId: group.printerId ?? 0,
+      // By the jobs, not the words: "out of stock" replaces the "load it" said
+      // before, and two jobs of one name keep an alert each.
       id:
           _filamentWaitAlertBase +
-          stableDigest('${group.printerId}|$body') % alertBandWidth,
+          stableDigest(
+                '${group.printerId}|${group.printerName}|'
+                '${[for (final j in jobs) j.id].join(',')}',
+              ) %
+              alertBandWidth,
       title: say == _Say.noStock
           ? l.notifFilamentOutOfStockTitle
           : l.notifEvtFilamentWait,

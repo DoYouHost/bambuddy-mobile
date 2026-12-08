@@ -1506,7 +1506,17 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   List<Map<String, dynamic>>? _buildFilamentOverrides() {
     final catalog = ref.readColorNames();
     final entries = <Map<String, dynamic>>[];
-    for (final r in _requirements(watch: false)) {
+    final rows = _requirements(watch: false);
+    final slots = [
+      ...rows,
+      // With the file not read, the rows are guessed from the job's summary: a
+      // pick on a slot they miss is still the job's, and the web sends it too.
+      if (_parsedRequirements(watch: false).isEmpty)
+        for (final MapEntry(key: slot, value: ov) in _overrides.entries)
+          if (!rows.any((r) => r.slotId == slot))
+            (slotId: slot, type: ov.type, color: ov.color),
+    ];
+    for (final r in slots) {
       final ov = _overrides[r.slotId];
       final force = _forceColorMatch[r.slotId] ?? false;
       if (ov == null && !force) continue;

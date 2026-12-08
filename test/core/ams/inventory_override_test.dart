@@ -390,6 +390,36 @@ void main() {
       expect(demand(const [blue]), isEmpty);
     });
 
+    test('a row standing for two codes asks for neither', () {
+      const basic = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+        trayInfoIdx: 'GFA00',
+      );
+      const own = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+        trayInfoIdx: 'P4d64437',
+        extruderId: 1,
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [basic, own],
+        inventory: const [],
+        pick: const OverridePick(
+          type: 'PLA',
+          color: '#FF0000',
+          idx: 'P4d64437',
+        ),
+      );
+
+      expect(loadedVariant(choices.loaded.single), '');
+      expect(choices.selected, loadedValue(basic));
+    });
+
     test('demand adds the slots of one entry, over every copy', () {
       final demand = inventoryDemand(
         inventory: const [blue],

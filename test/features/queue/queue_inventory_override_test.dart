@@ -826,4 +826,29 @@ void main() {
 
     expect(sentRequests.where((r) => r.method == 'PATCH'), hasLength(1));
   });
+
+  // The job's summary names no slot 2, so the guessed rows miss it.
+  testWidgets('a file that cannot be read keeps the stored override', (
+    tester,
+  ) async {
+    final file = Completer<void>()..complete();
+    await open(
+      tester,
+      file: file,
+      fileFails: true,
+      item: stored(const {
+        'slot_id': 2,
+        'color': '#FFFFFF',
+        'tray_info_idx': 'GFA00',
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    final sent = await send(tester, edit: true);
+
+    expect(sent['slot_id'], 2);
+    expect(sent['color'], '#FFFFFF');
+    expect(sent['tray_info_idx'], 'GFA00');
+    expect(sent['force_color_match'], isTrue);
+  });
 }
