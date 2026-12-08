@@ -138,8 +138,9 @@ void main() {
           if (file != null)
             printRequirementsProvider.overrideWith((ref, arg) async {
               await file.future;
-              if (fileFails)
+              if (fileFails) {
                 throw const ApiException(AppErrorCode.serverUnreachable);
+              }
               return [
                 FilamentRequirement(
                   slotId: 2,
