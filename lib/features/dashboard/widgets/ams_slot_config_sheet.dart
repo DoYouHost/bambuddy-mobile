@@ -123,7 +123,12 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// printer filter, and turning that off has to give it another chance.
   bool _preselected = false;
 
-  /// The user has chosen a preset themselves, which nothing may overwrite.
+  /// What it found is the preset the server remembers. A stand-in matched by
+  /// filament id may still give way to that one, and to nothing else.
+  bool _remembered = false;
+
+  /// The user has chosen a preset or a calibration, which nothing may
+  /// overwrite.
   bool _userPicked = false;
 
   /// [SlotPreset.presetId] the server remembers for this slot, once it answers.
@@ -315,7 +320,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// the write with a row the user cannot see is how a slot gets configured with
   /// a preset nobody chose.
   void _preselectFrom(List<AmsFilamentPreset> visible) {
-    if (_preselected || _userPicked || _savedLoading || visible.isEmpty) {
+    if (_remembered || _userPicked || _savedLoading || visible.isEmpty) {
       return;
     }
 
@@ -332,23 +337,19 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
           _picked = preset;
           _currentPresetId = preset.pickerId;
           _preselected = true;
+          _remembered = true;
           return;
         }
         break;
       }
     }
 
-    if (loaded == null || loaded.isEmpty) return;
+    if (_preselected || loaded == null || loaded.isEmpty) return;
     for (final preset in visible) {
       if (_filamentIdOf(preset) == loaded) {
         _picked = preset;
         _currentPresetId = preset.pickerId;
-        // Not final while the remembered preset is filtered out: turning the
-        // filter off must still be able to find it.
-        _preselected =
-            mapped == null ||
-            mapped.isEmpty ||
-            visible.any((p) => p.pickerId == mapped);
+        _preselected = true;
         return;
       }
     }
@@ -440,8 +441,9 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       _kProfile = _defaultKProfile(choices);
       _kProfileCleared = false;
       // A decision made about the previous filament says nothing about this
-      // one, so the question reopens with it.
-      _kProfileAnswered = _kProfile != null;
+      // one, so the question reopens with it. A picker with profiles to offer
+      // has put it, and what it shows is what goes out.
+      _kProfileAnswered = choices.any;
     }
     return choices;
   }
@@ -579,6 +581,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
         _kProfile = choices?.byOptionId(value);
         _kProfileAnswered = true;
         _kProfileCleared = value == '';
+        _userPicked = true;
       }),
       entries: [
         entry('', l10n.amsSlotConfigKProfileDefault(k.format(_defaultK))),

@@ -1191,6 +1191,78 @@ void main() {
       expect(repo.written!.toQuery(), containsPair('k_value', 0));
     });
 
+    testWidgets('a "Default" on show is what goes out', (tester) async {
+      // The slot\'s index is not in the table, so nothing is armed: sending it
+      // anyway would write something other than what the field says.
+      final repo = _FakeRepo()..profiles = const [forPetg];
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+          currentCaliIdx: 7,
+          currentK: 0.025,
+        ),
+      );
+
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, -1);
+      expect(repo.written!.toQuery(), isNot(contains('clear_k_profile')));
+    });
+
+    testWidgets('searching does not swap the preset the sheet stands on', (
+      tester,
+    ) async {
+      // The remembered preset is gone, so a cloud one stands in by filament id.
+      // A search that hides it must not hand the write to the next match.
+      final repo = _FakeRepo()
+        ..cloudPresets = const [
+          AmsFilamentPreset(
+            source: AmsPresetSource.cloud,
+            id: 'GFSL99_01',
+            name: 'Cloud PLA',
+          ),
+        ]
+        ..saved = const SlotPreset(
+          amsId: 0,
+          trayId: 2,
+          presetId: 'local_99',
+          presetName: 'gone',
+        );
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+        ),
+      );
+
+      await tester.enterText(
+        find.descendant(
+          of: byLogId('ams_slot_config.search'),
+          matching: find.byType(EditableText),
+        ),
+        'Generic',
+      );
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.settingId, 'GFSL99_01');
+    });
+
     testWidgets('every calibration the printer holds stays reachable', (
       tester,
     ) async {
