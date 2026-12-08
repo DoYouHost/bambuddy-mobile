@@ -371,6 +371,38 @@ void main() {
       );
     });
 
+    test(
+      'answers the filament the slot was given, if the server says',
+      () async {
+        final configuration = SlotConfiguration.forPreset(
+          preset: const AmsFilamentPreset(
+            source: AmsPresetSource.builtin,
+            id: 'GFL99',
+            name: 'Generic PLA',
+          ),
+          colourHex: 'FFFFFF',
+          nozzleDiameter: '0.4',
+        );
+        Future<String?> answered(Object body) {
+          adapter.onPost(
+            '/api/v1/printers/1/slots/0/0/configure',
+            (s) => s.reply(200, body),
+            queryParameters: configuration.toQuery(),
+          );
+          return repo.configureSlot(
+            1,
+            amsId: 0,
+            trayId: 0,
+            configuration: configuration,
+          );
+        }
+
+        expect(await answered({'tray_info_idx': 'P4d64437'}), 'P4d64437');
+        expect(await answered({'success': true}), isNull);
+        expect(await answered('OK'), isNull);
+      },
+    );
+
     test('reset posts to the tray route', () async {
       adapter.onPost(
         '/api/v1/printers/1/ams/0/tray/3/reset',

@@ -1105,6 +1105,7 @@ class AmsTray with ValueEquality {
     this.remain,
     this.trayInfoIdx,
     this.caliIdx,
+    this.k,
     this.tagUid,
     this.trayUuid,
     this.state,
@@ -1141,6 +1142,10 @@ class AmsTray with ValueEquality {
   /// force is the one preselected.
   @JsonKey(fromJson: toIntOrNull)
   final int? caliIdx;
+
+  /// Pressure advance the slot prints with, as the server resolves it.
+  @JsonKey(fromJson: toDoubleOrNull)
+  final double? k;
 
   /// RFID identifiers of the physical spool in the slot. The server sends both
   /// as null when the firmware reports an unwritten tag (empty or all-zero
@@ -1202,6 +1207,7 @@ class AmsTray with ValueEquality {
     remain,
     trayInfoIdx,
     caliIdx,
+    k,
     tagUid,
     trayUuid,
     state,

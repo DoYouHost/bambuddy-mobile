@@ -4648,7 +4648,13 @@ void main() {
           'ams_type': 6,
           'tray': [
             for (var i = 0; i < 9; i++)
-              {'id': i, 'tray_type': i == 3 ? 'ASA' : '', 'remain': -1},
+              {
+                'id': i,
+                'tray_type': i == 3 ? 'ASA' : '',
+                'remain': -1,
+                if (i == 3) 'cali_idx': 4,
+                if (i == 3) 'k': 0.025,
+              },
           ],
         },
       ];
@@ -4696,6 +4702,8 @@ void main() {
         find.byType(AmsSlotConfigSheet),
       );
       expect(sheet.target.trayId, 3);
+      expect(sheet.target.currentCaliIdx, 4);
+      expect(sheet.target.currentK, 0.025);
       expect(sheet.target.nozzleDiameter, '0.6');
       expect(sheet.target.nozzleFlow, NozzleFlow.highFlow);
       expect(sheet.target.rackHotend!.position, 3);
@@ -9171,12 +9179,15 @@ class _SlotPresetRepo implements AmsSlotConfigRepository {
   Future<ColorCatalog> colorCatalog() async => ColorCatalog.empty;
 
   @override
-  Future<void> configureSlot(
+  Future<String?> configureSlot(
     int printerId, {
     required int amsId,
     required int trayId,
     required SlotConfiguration configuration,
-  }) async => written = configuration;
+  }) async {
+    written = configuration;
+    return null;
+  }
 
   @override
   Future<void> saveSlotPreset(

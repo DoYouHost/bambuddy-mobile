@@ -46,6 +46,7 @@ class AmsSlotTarget {
     this.currentFilamentId,
     this.currentColour,
     this.currentCaliIdx,
+    this.currentK,
     this.extruderId,
   });
 
@@ -80,6 +81,9 @@ class AmsSlotTarget {
   /// `cali_idx` the slot is printing with — the calibration profile to
   /// preselect, so reopening the sheet does not offer to drop it.
   final int? currentCaliIdx;
+
+  /// Pressure advance that goes with [currentCaliIdx].
+  final double? currentK;
 
   /// Which nozzle this slot feeds on a dual-extruder printer, null on a single
   /// one. Only tells apart the duplicate calibration rows such a printer
@@ -152,6 +156,9 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// load, or held nothing for this nozzle — and the slot keeps whatever
   /// calibration it already has instead of being reset to the printer default.
   bool _kProfileAnswered = false;
+
+  /// "Default" was picked by hand, so the spool's stored profile goes too.
+  bool _kProfileCleared = false;
 
   @override
   void initState() {
@@ -431,6 +438,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     if (_kProfileFor != forPreset) {
       _kProfileFor = forPreset;
       _kProfile = _defaultKProfile(choices);
+      _kProfileCleared = false;
       // A decision made about the previous filament says nothing about this
       // one, so the question reopens with it.
       _kProfileAnswered = _kProfile != null;
@@ -570,6 +578,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       onSelected: (value) => setState(() {
         _kProfile = choices?.byOptionId(value);
         _kProfileAnswered = true;
+        _kProfileCleared = value == '';
       }),
       entries: [
         entry('', l10n.amsSlotConfigKProfileDefault(k.format(_defaultK))),
@@ -941,6 +950,8 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       // costs a recalibration to get back.
       keepCaliIdx: _kProfileAnswered ? null : target.currentCaliIdx,
       slotFilamentId: target.currentFilamentId,
+      keepK: target.currentK,
+      clearKProfile: _kProfileCleared,
     );
 
     SlotConfigOutcome? result;

@@ -83,6 +83,7 @@ AmsTray _$AmsTrayFromJson(Map<String, dynamic> json) => AmsTray(
   remain: toIntOrNull(json['remain']),
   trayInfoIdx: json['tray_info_idx'] as String?,
   caliIdx: toIntOrNull(json['cali_idx']),
+  k: toDoubleOrNull(json['k']),
   tagUid: json['tag_uid'] as String?,
   trayUuid: json['tray_uuid'] as String?,
   state: toIntOrNull(json['state']),

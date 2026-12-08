@@ -300,6 +300,37 @@ void main() {
       expect(written().caliIdx, 4);
     });
 
+    test('its value travels only with a kept index', () {
+      SlotConfiguration kept({int? index, bool clear = false}) =>
+          SlotConfiguration.forPreset(
+            preset: const AmsFilamentPreset(
+              source: AmsPresetSource.builtin,
+              id: 'GFL99',
+              name: 'Generic PLA',
+            ),
+            colourHex: 'FFFFFF',
+            nozzleDiameter: '0.4',
+            keepCaliIdx: index,
+            keepK: 0.03,
+            clearKProfile: clear,
+          );
+
+      expect(kept(index: 4).kValue, 0.03);
+      // On -1 a value would be written to the printer as a manual K.
+      expect(kept().kValue, 0);
+      expect(kept(index: 0).kValue, 0);
+      expect(kept(index: -1).kValue, 0);
+      // The flag means nothing beside a selected profile.
+      expect(
+        kept(index: 4, clear: true).toQuery(),
+        isNot(contains('clear_k_profile')),
+      );
+      expect(
+        kept(clear: true).toQuery(),
+        containsPair('clear_k_profile', true),
+      );
+    });
+
     test('goes with another filament', () {
       expect(written(slotFilamentId: 'GFG99').caliIdx, -1);
     });

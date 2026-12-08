@@ -933,6 +933,7 @@ _SlotRef _amsSlotRef({
     trayInfoIdx: tray.trayInfoIdx,
     trayColour: tray.trayColor,
     caliIdx: tray.caliIdx,
+    k: tray.k,
     nozzleDiameter: status.nozzleDiameterFor(amsId, slot),
     nozzleFlow: status.nozzleFlowFor(amsId, slot),
     rackHotend: status.rackHotendForSlot(amsId, slot),
@@ -988,6 +989,7 @@ _SlotRef _externalSlotRef({
     trayInfoIdx: spool.trayInfoIdx,
     trayColour: spool.trayColor,
     caliIdx: spool.caliIdx,
+    k: spool.k,
     nozzleDiameter: status.nozzleDiameterFor(externalHolderUnit, side),
     nozzleFlow: status.nozzleFlowFor(externalHolderUnit, side),
     rackHotend: status.rackHotendForSlot(externalHolderUnit, side),
@@ -2738,6 +2740,7 @@ class _SlotRef {
     this.trayInfoIdx,
     this.trayColour,
     this.caliIdx,
+    this.k,
     this.nozzleDiameter,
     this.nozzleFlow,
     this.rackHotend,
@@ -2815,6 +2818,7 @@ class _SlotRef {
   /// Calibration profile the slot is printing with, so the sheet reopens on it
   /// rather than offering to drop the printer back to its default K.
   final int? caliIdx;
+  final double? k;
 
   /// Diameter of the nozzle this slot feeds, or null when the printer has not
   /// reported its nozzles.
@@ -2856,6 +2860,7 @@ class _SlotRef {
     currentFilamentId: trayInfoIdx,
     currentColour: trayColour,
     currentCaliIdx: caliIdx,
+    currentK: k,
     extruderId: extruderId,
   );
 }

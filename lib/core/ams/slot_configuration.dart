@@ -25,6 +25,7 @@ class SlotConfiguration {
     this.kProfileFilamentId = '',
     this.kProfileSettingId = '',
     this.kValue = 0,
+    this.clearKProfile = false,
   });
 
   /// Derive the configuration for [preset].
@@ -51,6 +52,8 @@ class SlotConfiguration {
     KProfile? kProfile,
     int? keepCaliIdx,
     String? slotFilamentId,
+    double? keepK,
+    bool clearKProfile = false,
   }) {
     final parsed = parsePresetName(preset.name);
     final material = _materialOf(preset, parsed);
@@ -72,7 +75,7 @@ class SlotConfiguration {
         slotFilamentId == null ||
         slotFilamentId.isEmpty ||
         trayInfoIdx == filamentIdFromSettingId(slotFilamentId);
-    final kept = sameFilament ? keepCaliIdx : null;
+    final kept = sameFilament && (keepCaliIdx ?? 0) > 0 ? keepCaliIdx : null;
 
     return SlotConfiguration(
       trayInfoIdx: trayInfoIdx,
@@ -93,7 +96,7 @@ class SlotConfiguration {
       // server applies that directly when no profile is selected.
       caliIdx: switch (kProfile?.slotId) {
         final int slot when slot > 0 => slot,
-        null => (kept != null && kept > 0) ? kept : -1,
+        null => kept ?? -1,
         _ => -1,
       },
       // The profile's own filament context, not the preset's: the server
@@ -101,7 +104,10 @@ class SlotConfiguration {
       // printer drops a `cali_idx` that belongs to a different filament id.
       kProfileFilamentId: kProfile?.filamentId ?? '',
       kProfileSettingId: kProfile?.settingId ?? '',
-      kValue: kProfile?.k ?? 0,
+      // The server writes this into the slot spool's stored profile whenever an
+      // index is selected, so a kept index travels with its own value.
+      kValue: kProfile?.k ?? (kept == null ? 0 : keepK ?? 0),
+      clearKProfile: clearKProfile,
     );
   }
 
@@ -136,9 +142,14 @@ class SlotConfiguration {
   final String kProfileFilamentId;
   final String kProfileSettingId;
 
-  /// Pressure advance. Only read when no stored profile was selected
-  /// ([caliIdx] `-1`), where the printer is given the value directly.
+  /// Pressure advance. With no stored profile selected ([caliIdx] `-1`) the
+  /// printer is given the value directly; otherwise the server only records it
+  /// with the slot's spool.
   final double kValue;
+
+  /// Drops that spool's stored profile for this nozzle (server #3857). A plain
+  /// `-1` keeps it: it is also what a sheet that read no profiles sends.
+  final bool clearKProfile;
 
   Map<String, dynamic> toQuery() => <String, dynamic>{
     'tray_info_idx': trayInfoIdx,
@@ -148,6 +159,7 @@ class SlotConfiguration {
     'nozzle_temp_min': nozzleTempMin,
     'nozzle_temp_max': nozzleTempMax,
     'cali_idx': caliIdx,
+    if (clearKProfile && caliIdx < 0) 'clear_k_profile': true,
     'nozzle_diameter': nozzleDiameter,
     'setting_id': settingId,
     'kprofile_filament_id': kProfileFilamentId,

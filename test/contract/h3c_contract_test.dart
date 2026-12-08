@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:bambuddy_mobile/core/ams/filament_mapping.dart';
 import 'package:bambuddy_mobile/core/ams/k_profile_match.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
+import 'package:bambuddy_mobile/core/ams/slot_configuration.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
+import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/k_profile.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -533,6 +535,69 @@ void main() {
           return;
         }
         expect(read.nozzlePos, 19);
+      },
+    );
+
+    test(
+      'a kept calibration keeps the stored value of the slot\'s spool',
+      () async {
+        final source = NativeInventorySource(dio);
+        final spool = await source.createSpool(
+          SpoolDraft(
+            material: 'PLA',
+            brand: 'H3C keep ${DateTime.now().millisecondsSinceEpoch}',
+            labelWeight: 1000,
+          ),
+        );
+        final quiet = Options(validateStatus: (_) => true);
+        addTearDown(() async {
+          await dio.delete<dynamic>(
+            Endpoints.inventoryAssignment(printerId, 32, 1),
+            options: quiet,
+          );
+          await dio.delete<dynamic>(
+            Endpoints.inventorySpool(spool.id),
+            options: quiet,
+          );
+        });
+        await source.assignSpool(
+          SpoolAssignmentDraft(
+            spoolId: spool.id,
+            printerId: printerId,
+            amsId: 32,
+            trayId: 1,
+          ),
+        );
+
+        // As the sheet sends it when it could not read the printer's table.
+        final given = await AmsSlotConfigRepository(dio).configureSlot(
+          printerId,
+          amsId: 32,
+          trayId: 1,
+          configuration: SlotConfiguration.forPreset(
+            preset: const AmsFilamentPreset(
+              source: AmsPresetSource.builtin,
+              id: 'GFL99',
+              name: 'Generic PLA',
+            ),
+            colourHex: 'FFFFFF',
+            nozzleDiameter: '0.4',
+            keepCaliIdx: 4,
+            keepK: 0.025,
+            slotFilamentId: 'GFL99',
+          ),
+        );
+        // Null from a server that answers without it.
+        expect(given, anyOf('GFL99', isNull));
+
+        final stored = (await source.fetchSpools())
+            .singleWhere((s) => s.id == spool.id)
+            .kProfiles;
+        if (stored.isEmpty) {
+          markTestSkipped('server does not record the choice with the spool');
+          return;
+        }
+        expect(stored.single.kValue, 0.025);
       },
     );
   });

@@ -233,15 +233,21 @@ class AmsSlotConfigRepository {
 
   /// Write a filament configuration into a slot. Ids are local to the unit;
   /// the external spool is unit 255, slot 0 (Ext-L) or 1 (Ext-R).
-  Future<void> configureSlot(
+  /// Returns the filament id the slot was given: a calibration from another
+  /// filament moves the slot to it (server #3216). Null from an older server.
+  Future<String?> configureSlot(
     int printerId, {
     required int amsId,
     required int trayId,
     required SlotConfiguration configuration,
-  }) => _post(
-    Endpoints.amsSlotConfigure(printerId, amsId, trayId),
-    query: configuration.toQuery(),
-  );
+  }) => guard(() async {
+    final answer = await _dio.post<dynamic>(
+      Endpoints.amsSlotConfigure(printerId, amsId, trayId),
+      queryParameters: configuration.toQuery(),
+    );
+    final body = answer.data;
+    return body is Map ? toStringOrNull(body['tray_info_idx']) : null;
+  });
 
   /// Clear a slot's filament configuration. Also drops the saved mapping
   /// server-side, so [slotPreset] answers null afterwards.

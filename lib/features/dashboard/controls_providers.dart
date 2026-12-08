@@ -499,7 +499,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
     var name = canName ? SlotNameOutcome.saved : SlotNameOutcome.unavailable;
 
     final outcome = await _run(id, ControlAction.ams, () async {
-      await _slotConfig.configureSlot(
+      final given = await _slotConfig.configureSlot(
         id,
         amsId: amsId,
         trayId: trayId,
@@ -513,7 +513,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
           trayId: trayId,
           preset: preset,
           presetName: configuration.traySubBrands,
-          trayInfoIdx: configuration.trayInfoIdx,
+          trayInfoIdx: given ?? configuration.trayInfoIdx,
         );
       } on AppApiException {
         name = SlotNameOutcome.refused;
