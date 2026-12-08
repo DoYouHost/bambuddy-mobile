@@ -175,6 +175,7 @@ abstract final class Permissions {
   /// Saving, renaming and deleting a label template, among the rest of the
   /// inventory writes. `backend/app/core/permissions.py::Permission`
   static const inventoryUpdate = 'inventory:update';
+  static const projectsUpdate = 'projects:update';
 
   /// Reading the spools. An API key holds it with `can_read_status`.
   static const inventoryRead = 'inventory:read';

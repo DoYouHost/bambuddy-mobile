@@ -35,7 +35,7 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
   @override
   void initState() {
     super.initState();
-    _length.text = _mm(
+    _length.text = rollLengthText(
       ref.read(labelPrintPrefsProvider).rollLength ?? rollDefaultLengthMm,
     );
   }
@@ -45,9 +45,6 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
     _length.dispose();
     super.dispose();
   }
-
-  static String _mm(double value) =>
-      value == value.roundToDouble() ? '${value.round()}' : '$value';
 
   LabelStock get stock => widget.stock;
   SpoolLabelTemplate get template => stock.template;
@@ -130,7 +127,23 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
               ),
               children: [
                 Text(l10n.labelOptionsTitle, style: t.titleLg),
-                if (isRoll) ..._rollFields(context, l10n, prefs, tape, update),
+                if (isRoll) ...[
+                  const SizedBox(height: DashSpace.lg),
+                  RollFields(
+                    area: 'label_options',
+                    tape: tape,
+                    length: _length,
+                    onTape: (v) => update(prefs.copyWith(rollTape: v)),
+                    onLength: (text) {
+                      // Kept once it is a length the server takes.
+                      final value = parseRollLength(text);
+                      setState(() {});
+                      if (value != null) {
+                        update(prefs.copyWith(rollLength: value));
+                      }
+                    },
+                  ),
+                ],
                 if (canChoose) ...[
                   const SizedBox(height: DashSpace.lg),
                   Row(
@@ -340,59 +353,6 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
         ),
       ),
     );
-  }
-
-  /// The tape, and how long each label is cut; die-cut labels have their own.
-  List<Widget> _rollFields(
-    BuildContext context,
-    AppLocalizations l10n,
-    LabelPrintPrefs prefs,
-    String tape,
-    ValueChanged<LabelPrintPrefs> update,
-  ) {
-    final t = DashTokens.of(context);
-    final fixed = LabelTape.of(tape)?.lengthMm;
-    return [
-      const SizedBox(height: DashSpace.lg),
-      _ChipRow<String>(
-        id: 'label_options.tape',
-        label: l10n.labelRollMedia,
-        options: {for (final item in labelTapes) item.id: item.label},
-        value: tape,
-        onChanged: (v) => update(prefs.copyWith(rollTape: v)),
-      ),
-      const SizedBox(height: DashSpace.md),
-      if (fixed != null)
-        TextFormField(
-          key: ValueKey(tape),
-          initialValue: '$fixed',
-          enabled: false,
-          style: t.bodyStrong,
-          decoration: dashFieldDecoration(t, labelText: l10n.labelRollLength),
-        ).tagged('label_options.length_fixed')
-      else
-        TextField(
-          controller: _length,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: t.bodyStrong,
-          decoration: dashFieldDecoration(t, labelText: l10n.labelRollLength)
-              .copyWith(
-                errorMaxLines: 3,
-                errorText: parseRollLength(_length.text) == null
-                    ? l10n.labelRollLengthInvalid(
-                        rollMinLengthMm.round(),
-                        rollMaxLengthMm.round(),
-                      )
-                    : null,
-              ),
-          onChanged: (text) {
-            // Kept once it is a length the server takes.
-            final value = parseRollLength(text);
-            setState(() {});
-            if (value != null) update(prefs.copyWith(rollLength: value));
-          },
-        ).tagged('label_options.length'),
-    ];
   }
 
   /// The print server's own job options: copies, and where the cutter fires.

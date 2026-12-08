@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/format/datetime_format.dart';
+import '../../core/models/current_user.dart' show Permissions;
 import '../../core/models/project.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -19,6 +20,7 @@ import 'project_common.dart';
 import 'project_cover_image.dart';
 import 'project_detail_sections.dart';
 import 'project_form_screen.dart';
+import 'project_label_sheet.dart';
 import 'projects_providers.dart';
 import '../common/web_link.dart';
 
@@ -636,9 +638,19 @@ class _OverflowMenu extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    // Offered with a label printer set up on the server, to whoever may use up
+    // its tape.
+    final printsLabels =
+        (ref.watch(serverLabelPrinterProvider)?.configured ?? false) &&
+        ref.watch(permissionProvider(Permissions.projectsUpdate));
     return PopupMenuButton<String>(
       onSelected: (v) async {
         switch (v) {
+          case 'label':
+            await dashSurfaceSheet<void>(
+              context,
+              builder: (_) => ProjectLabelSheet(projectId: project.id),
+            );
           case 'export':
             await _export(context, ref);
           case 'cover':
@@ -652,6 +664,11 @@ class _OverflowMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (_) => [
+        if (printsLabels)
+          PopupMenuItem(
+            value: 'label',
+            child: logTag('project.print_label', Text(l10n.projectLabelAction)),
+          ),
         PopupMenuItem(
           value: 'export',
           child: logTag('project.export', Text(l10n.projectMenuExport)),
