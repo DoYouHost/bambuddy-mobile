@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/spool_label.dart';
@@ -56,6 +58,9 @@ void main() {
     void Function(DioAdapter server)? routes,
     double scale = 1,
     LabelPrintPrefs prefs = const LabelPrintPrefs(),
+    bool fieldsGate = true,
+    bool fieldsPending = false,
+    Future<Map<String, dynamic>>? flagsAnswer,
   }) async {
     tester.view.physicalSize = const Size(411, 2600);
     tester.view.devicePixelRatio = 1;
@@ -79,10 +84,14 @@ void main() {
         serverLabelPrinterRepositoryProvider.overrideWithValue(
           ServerLabelPrinterRepository(dio),
         ),
-        serverUiFlagsProvider.overrideWith((ref) async => flags),
+        serverLabelFlagsProvider.overrideWith(
+          (ref) => flagsAnswer ?? Future.value(flags),
+        ),
         labelPrinterUrlProvider.overrideWith(_NoUrl.new),
         labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
-        labelFieldsProvider.overrideWithValue(const AsyncData(true)),
+        labelFieldsProvider.overrideWithValue(
+          fieldsPending ? const AsyncLoading() : AsyncData(fieldsGate),
+        ),
         labelStartingPositionProvider.overrideWithValue(const AsyncData(false)),
         labelTemplatesSupportedProvider.overrideWithValue(
           const AsyncData(false),
@@ -143,6 +152,36 @@ void main() {
     );
     s.onGet(Endpoints.labelPrintJob('j1'), (r) => r.reply(200, job));
   }
+
+  testWidgets('Print does nothing while the options are still on their way', (
+    tester,
+  ) async {
+    await pump(tester, fieldsPending: true);
+    await openRoll(tester);
+
+    await tester.tap(find.text('${pl.inventoryLabelsPrint} (2)'));
+    await settle(tester);
+
+    expect(byLogId('labels.roll'), findsNothing);
+  });
+
+  testWidgets('the label list waits for the flags and opens once', (
+    tester,
+  ) async {
+    final flags = Completer<Map<String, dynamic>>();
+    await pump(tester, flagsAnswer: flags.future);
+    await openTemplates(tester);
+    expect(byLogId('labels.roll'), findsNothing);
+    await tester.tap(
+      find.textContaining(pl.inventoryLabelsPrint).last,
+      warnIfMissed: false,
+    );
+
+    flags.complete(_holds62);
+    await settle(tester);
+
+    expect(byLogId('labels.roll'), findsOneWidget);
+  });
 
   testWidgets('prints on the server and says when it is done', (tester) async {
     await pump(
@@ -209,6 +248,41 @@ void main() {
       findsOneWidget,
     );
     expect(byLogId('labels.print'), findsOneWidget);
+  });
+
+  testWidgets('lines the sheet does not show are not sent', (tester) async {
+    await pump(
+      tester,
+      fieldsGate: false,
+      routes: (s) => jobAnswers(s, {'state': 'done', 'printed': 2, 'total': 2}),
+    );
+    await openRoll(tester);
+    await print(tester);
+    await settle(tester);
+
+    expect(
+      (writesOf(log.requests).single.body! as Map).keys,
+      isNot(contains('fields')),
+    );
+  });
+
+  testWidgets('an answer that is no job is said in the app\'s words', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      routes: (s) => s.onPost(
+        Endpoints.inventoryLabelsPrint,
+        (r) => r.reply(200, {'page': 'sign in'}),
+        data: Matchers.any,
+      ),
+    );
+    await openRoll(tester);
+    await print(tester);
+    await settle(tester);
+
+    expect(find.textContaining('job_id'), findsNothing);
+    expect(find.text(pl.errMalformedResponse), findsOneWidget);
   });
 
   testWidgets('another tape than the printer holds cannot be printed', (

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/server_label_printer.dart';
+import '../../data/server_label_printer_repository.dart' show serverSaid;
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -81,7 +82,9 @@ class _FormState extends ConsumerState<_Form> {
     super.didUpdateWidget(old);
     // Settings read again (pulled, or changed elsewhere): an untouched form
     // follows, an edited one keeps what was typed.
-    if (_draft.changesFrom(old.saved).isEmpty) {
+    if (_draft.changesFrom(old.saved).isEmpty ||
+        // Saved: the server's spelling (a trimmed address) replaces the typed.
+        _draft.changesFrom(widget.saved).isEmpty) {
       _draft = widget.saved;
       _host.text = widget.saved.host;
     }
@@ -104,6 +107,7 @@ class _FormState extends ConsumerState<_Form> {
     final messenger = ScaffoldMessenger.of(context);
     final asked = _edit;
     bool current() => mounted && asked == _edit;
+    final settings = ref.read(serverSettingsRepositoryProvider);
     setState(() {
       _testing = true;
       _note = null;
@@ -116,7 +120,7 @@ class _FormState extends ConsumerState<_Form> {
       setState(() => _note = _describe(l10n, result));
     } on ApiException catch (e) {
       // The server's sentence says what the printer answered, or did not.
-      final detail = e.detail;
+      final detail = serverSaid(e);
       showApiFailure(
         current() ? messenger : null,
         e,
@@ -128,6 +132,10 @@ class _FormState extends ConsumerState<_Form> {
         setState(() => _note = (text: detail, failed: true));
       }
     } on AppApiException catch (e) {
+      // The route outranks `/auth/me`: a refusal locks the form.
+      if (e.code == AppErrorCode.forbidden) {
+        settings.writableCapability.observeRefusal();
+      }
       showApiFailure(
         current() ? messenger : null,
         e,
@@ -167,17 +175,20 @@ class _FormState extends ConsumerState<_Form> {
     final repository = ref.read(serverSettingsRepositoryProvider);
     final container = ProviderScope.containerOf(context, listen: false);
     final changes = _draft.changesFrom(widget.saved);
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      // What an earlier test said is not about what is being saved.
+      _note = null;
+    });
     try {
       settings.adopt(await repository.updateSaying(changes));
       // Whether printing is offered anywhere comes from the flags.
-      container.invalidate(serverUiFlagsProvider);
+      container.invalidate(serverLabelFlagsProvider);
       if (mounted) messenger.snack(l10n.serverLabelPrinterSaved);
     } on AppApiException catch (e) {
       // A 422 names what is wrong with the address.
-      final detail =
-          e is ApiException && (e.statusCode == 400 || e.statusCode == 422)
-          ? e.detail
+      final detail = e.statusCode == 400 || e.statusCode == 422
+          ? serverSaid(e)
           : null;
       showApiFailure(
         mounted ? messenger : null,

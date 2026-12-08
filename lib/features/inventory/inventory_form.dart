@@ -676,11 +676,12 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   }
 
   /// Whether "Print label after saving" is offered: a new spool, a label
-  /// printer set up on the server, and the right to use up its tape.
-  bool _offersLabelPrint(ServerLabelPrinter? server) =>
+  /// printer set up on the server, and the right to use up its tape. For
+  /// `build`.
+  bool _offersLabelPrint() =>
       !_isEdit &&
-      (server?.configured ?? false) &&
-      ref.read(permissionProvider(Permissions.inventoryUpdate));
+      ref.watch(permissionProvider(Permissions.inventoryUpdate)) &&
+      (ref.watch(serverLabelPrinterProvider)?.configured ?? false);
 
   /// What prints the new spools' labels once they exist, or null when nothing
   /// should. Holds what it needs: the form is gone by then.
@@ -690,36 +691,57 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     AppLocalizations l10n,
   )?
   _labelPrinterAfterSave() {
-    final server = ref.read(serverLabelPrinterProvider);
-    // Asked first: nothing about labels is read where none can be printed.
-    if (!_offersLabelPrint(server)) return null;
+    // Asked in this order: nothing about labels is read where none can be
+    // printed.
+    if (_isEdit || !ref.read(permissionProvider(Permissions.inventoryUpdate))) {
+      return null;
+    }
+    final read = ref.read(serverLabelFlagsProvider);
+    final flagsNow = read.value;
+    // Flags that failed, or that already name no printer, settle it.
+    if (read.hasError ||
+        flagsNow != null &&
+            !(serverLabelPrinterFrom(flagsNow)?.configured ?? false)) {
+      return null;
+    }
     final prefs = ref.read(labelPrintPrefsProvider);
     if (!prefs.printAfterSave) return null;
-    // The printer's own tape, cut as the labels sheet last did on that tape.
-    final tape = rollTapeFor(null, server);
-    final length =
-        LabelTape.of(tape)?.lengthMm?.toDouble() ??
-        (prefs.rollTape == null || prefs.rollTape == tape
-            ? prefs.rollLength
-            : null) ??
-        rollDefaultLengthMm;
+    // Taken before the save: a server changed while it is out must not be
+    // handed this one's spool ids.
+    final settings = ref.read(serverSettingsRepositoryProvider);
     final repo = ref.read(inventoryRepositoryProvider);
     final printer = ref.read(serverLabelPrinterRepositoryProvider);
-    return (ids, messenger, l10n) => printLabelsAfterSave(
-      spoolIds: ids,
-      lengthMm: length,
-      queue: (chunk) => repo.printLabels(
-        SpoolLabelRequest(
-          spoolIds: chunk,
-          template: SpoolLabelTemplate.roll,
-          roll: RollSpec(tape, length),
-          fields: prefs.fieldsFor(SpoolLabelTemplate.roll),
+    return (ids, messenger, l10n) async {
+      // A save can be quicker than the flags (a copy is filled in already), so
+      // they are then asked for again rather than taken as "no printer".
+      final server = serverLabelPrinterFrom(
+        flagsNow ?? await settings.fetchUiFlags(),
+      );
+      if (server == null || !server.configured) return;
+      // The printer's own tape, cut as the labels sheet last did on that tape.
+      final tape = rollTapeFor(null, server);
+      final length =
+          LabelTape.of(tape)?.lengthMm?.toDouble() ??
+          (prefs.rollTape == null || prefs.rollTape == tape
+              ? prefs.rollLength
+              : null) ??
+          rollDefaultLengthMm;
+      await printLabelsAfterSave(
+        spoolIds: ids,
+        lengthMm: length,
+        queue: (chunk) => repo.printLabels(
+          SpoolLabelRequest(
+            spoolIds: chunk,
+            template: SpoolLabelTemplate.roll,
+            roll: RollSpec(tape, length),
+            fields: prefs.fieldsFor(SpoolLabelTemplate.roll),
+          ),
         ),
-      ),
-      printer: printer,
-      messenger: messenger,
-      l10n: l10n,
-    );
+        printer: printer,
+        messenger: messenger,
+        l10n: l10n,
+      );
+    };
   }
 
   /// One of the writes that follow the spool's own, and whether the form may
@@ -775,6 +797,10 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     final subtypes = ref.watch(subtypeOptionsProvider);
     final locations = ref.watch(locationOptionsProvider);
     final cores = ref.watch(coreWeightsProvider).value ?? const [];
+    // Read here, not in the sheet's builder.
+    final offersLabelPrint = _offersLabelPrint();
+    final printsLabel =
+        offersLabelPrint && ref.watch(labelPrintPrefsProvider).printAfterSave;
     // Per-model presets: only asked for on a server that has the routes, and
     // only for a spool that exists — a new one has no rows to read.
     final overridesGate = ref.watch(presetOverridesSupportedProvider);
@@ -882,10 +908,10 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
             ),
 
             // --- FILAMENT ---
-            if (_offersLabelPrint(ref.watch(serverLabelPrinterProvider)))
+            if (offersLabelPrint)
               _CheckRow(
                 id: 'spool_form.print_label',
-                value: ref.watch(labelPrintPrefsProvider).printAfterSave,
+                value: printsLabel,
                 onChanged: (on) => ref
                     .read(labelPrintPrefsProvider.notifier)
                     .set(

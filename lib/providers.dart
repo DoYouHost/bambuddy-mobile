@@ -1298,9 +1298,18 @@ final serverUiFlagsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref.watch(serverSettingsRepositoryProvider).fetchUiFlags(),
 );
 
+/// The UI flags as the label screens read them: a read of their own, because
+/// [serverUiFlagsProvider] stays alive for a session without `settings:read`
+/// (the low-stock threshold watches it), and a tape changed on the server would
+/// then never arrive.
+final serverLabelFlagsProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>(
+      (ref) => ref.watch(serverSettingsRepositoryProvider).fetchUiFlags(),
+    );
+
 /// The server's own label printer (#3612), null on a server without it.
 final serverLabelPrinterProvider = Provider.autoDispose<ServerLabelPrinter?>(
-  (ref) => serverLabelPrinterFrom(ref.watch(serverUiFlagsProvider).value),
+  (ref) => serverLabelPrinterFrom(ref.watch(serverLabelFlagsProvider).value),
 );
 
 final serverLabelPrinterRepositoryProvider =

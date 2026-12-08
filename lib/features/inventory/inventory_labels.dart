@@ -30,6 +30,10 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
   var _sort = _LabelSort.id;
   bool _busy = false;
 
+  /// From the tap on Print until its sheets are done: between them, while a
+  /// gate settles, the button is live and would start a second round.
+  bool _picking = false;
+
   @override
   void initState() {
     super.initState();
@@ -265,12 +269,22 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
             _LabelFooter(
               busy: _busy,
               count: _selected.length,
-              onPrint: _selected.isEmpty || _busy ? null : _pickTemplate,
+              onPrint: _selected.isEmpty || _busy ? null : _print,
             ),
           ],
         );
       },
     );
+  }
+
+  Future<void> _print() async {
+    if (_picking) return;
+    _picking = true;
+    try {
+      await _pickTemplate();
+    } finally {
+      _picking = false;
+    }
   }
 
   /// Step 2: pick the label stock, then render and hand off the PDF.
@@ -283,6 +297,14 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
       return;
     }
 
+    // Answered before the list opens, so the roll does not drop in under a
+    // finger. Best effort, like the read itself.
+    setState(() => _busy = true);
+    await ref
+        .read(serverLabelFlagsProvider.future)
+        .catchError((Object _) => const <String, dynamic>{});
+    if (!mounted) return;
+    setState(() => _busy = false);
     final stock = await dashSurfaceSheet<LabelStock>(
       context,
       builder: (_) => const _TemplateSheet(),
@@ -346,7 +368,8 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
                 spoolIds: ids,
                 template: template,
                 roll: choice.roll,
-                fields: chosenFields,
+                // Lines the sheet could not show are not sent.
+                fields: canChoose ? chosenFields : null,
               ),
             );
         if (mounted) Navigator.of(context).pop();
@@ -412,7 +435,7 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
       if (mounted) setState(() => _busy = false);
       // A refused server print says why in its own words.
       final detail = destination == LabelDestination.serverPrinter
-          ? (e is ApiException ? e.detail : null)
+          ? serverSaid(e)
           : null;
       // A server print was asked for: its refusal is said even if the sheet
       // is gone, as its outcome would be.
@@ -687,6 +710,8 @@ class _TemplateSheet extends ConsumerWidget {
     // saved ones out.
     final saved = ref.watch(labelTemplatesProvider).value ?? const [];
     final custom = ref.watch(labelTemplatesSupportedProvider).orFalse;
+    // Watched here, not in the list's builder.
+    final hasRoll = ref.watch(serverLabelPrinterProvider) != null;
     final canManage = ref.watch(
       permissionProvider(Permissions.inventoryUpdate),
     );
@@ -712,7 +737,7 @@ class _TemplateSheet extends ConsumerWidget {
             ),
           // A server with a label printer of its own knows the roll format,
           // set up or not: it also renders to a file.
-          if (ref.watch(serverLabelPrinterProvider) != null)
+          if (hasRoll)
             _StockCard(
               id: 'labels.roll',
               title: l10n.labelRollTemplate,

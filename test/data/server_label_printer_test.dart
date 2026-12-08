@@ -5,9 +5,12 @@ import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/server_label_printer.dart';
 import 'package:bambuddy_mobile/core/models/spool_label.dart';
 import 'package:bambuddy_mobile/data/server_label_printer_repository.dart';
+import 'package:bambuddy_mobile/data/server_settings_repository.dart';
+import 'package:bambuddy_mobile/providers.dart';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Answers each request with the next entry, repeating the last: a status and
@@ -67,6 +70,46 @@ LabelJobOutcome _follow(
 }
 
 void main() {
+  test('a tape changed on the server arrives though the shared flags are '
+      'still held', () async {
+    // Without `settings:read` the low-stock threshold keeps the shared flags
+    // alive for the whole session.
+    var tape = '62';
+    final container = ProviderContainer(
+      overrides: [
+        serverSettingsRepositoryProvider.overrideWithValue(
+          ServerSettingsRepository(
+            Dio()
+              ..httpClientAdapter = _Server([
+                (200, {'label_printer_configured': true}),
+              ]),
+          ),
+        ),
+        serverLabelFlagsProvider.overrideWith(
+          (ref) async => {
+            'label_printer_configured': true,
+            'label_printer_tape': tape,
+          },
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(serverUiFlagsProvider, (_, _) {});
+
+    Future<String?> held() async {
+      final screen = container.listen(serverLabelPrinterProvider, (_, _) {});
+      await container.read(serverLabelFlagsProvider.future);
+      final value = screen.read()?.tape;
+      screen.close();
+      await container.pump();
+      return value;
+    }
+
+    expect(await held(), '62');
+    tape = '29';
+    expect(await held(), '29');
+  });
+
   group('the flags', () {
     test('a server without the feature says nothing', () {
       expect(serverLabelPrinterFrom(null), isNull);

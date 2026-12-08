@@ -26,6 +26,11 @@ Future<T> _saying<T>(Future<T> Function() body) async {
   }
 }
 
+/// The server's own words in [e], or null where its `detail` is the app's note
+/// for the log (a malformed answer) or there is a translated message instead.
+String? serverSaid(AppApiException e) =>
+    e.code == AppErrorCode.badResponse ? e.detail : null;
+
 /// Posts a print to [path]; the server answers before anything is printed.
 Future<QueuedLabelJob> queueLabelPrint(
   Dio dio,

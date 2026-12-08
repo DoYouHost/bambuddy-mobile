@@ -83,7 +83,7 @@ void main() {
         serverLabelPrinterRepositoryProvider.overrideWithValue(
           ServerLabelPrinterRepository(dio),
         ),
-        serverUiFlagsProvider.overrideWith((ref) async => flags),
+        serverLabelFlagsProvider.overrideWith((ref) async => flags),
         labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
       ],
     );
@@ -204,6 +204,25 @@ void main() {
     expect(find.text(pl.labelJobError('Busy')), findsOneWidget);
   });
 
+  testWidgets('die-cut labels over the limit are not told to be shorter', (
+    tester,
+  ) async {
+    await openSheet(
+      tester,
+      flags: {'label_printer_configured': true, 'label_printer_tape': '29x90'},
+    );
+    for (var i = 1; i < 45; i++) {
+      await tester.tap(byLogId('project_label.copies_up'));
+      await tester.pump();
+    }
+
+    expect(
+      find.text(pl.labelServerPrintTooLongFixed(4050, 4000)),
+      findsOneWidget,
+    );
+    expect(canPrint(tester), isFalse);
+  });
+
   for (final scale in [1.0, 1.5, 2.0]) {
     testWidgets('lays out at $scale', (tester) async {
       await openSheet(tester, scale: scale);
@@ -234,7 +253,7 @@ void main() {
             ),
             fakeServerProfileOverride(),
             currentUserOverride(null),
-            serverUiFlagsProvider.overrideWith((ref) async => flags),
+            serverLabelFlagsProvider.overrideWith((ref) async => flags),
           ],
           child: plApp(const ProjectDetailScreen(projectId: 1)),
         ),

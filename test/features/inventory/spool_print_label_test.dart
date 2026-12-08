@@ -3,6 +3,7 @@ import 'package:bambuddy_mobile/core/settings/label_print_prefs.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/data/server_label_printer_repository.dart';
+import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/features/common/label_job_snacks.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
@@ -29,6 +30,16 @@ class _Prefs extends LabelPrintPrefsNotifier {
   Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
 }
 
+class _Switched extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void flip() => state = true;
+}
+
+/// The app pointed at another server.
+final _switched = NotifierProvider<_Switched, bool>(_Switched.new);
+
 const _holds62 = {'label_printer_configured': true, 'label_printer_tape': '62'};
 
 void main() {
@@ -45,6 +56,8 @@ void main() {
       'total': 1,
     },
     Duration? createDelay,
+    Duration? flagsDelay,
+    InventoryRepository? Function()? otherServer,
   }) async {
     tester.view.physicalSize = const Size(411, 6000);
     tester.view.devicePixelRatio = 1;
@@ -68,19 +81,33 @@ void main() {
       data: Matchers.any,
     );
     server.onGet(Endpoints.labelPrintJob('j1'), (r) => r.reply(200, job));
+    if (flagsDelay != null) {
+      server.onGet(
+        Endpoints.uiFlags,
+        (r) => r.reply(200, flags, delay: flagsDelay),
+      );
+    }
     await pumpPhone(
       tester,
       const InventoryScreen(),
       overrides: [
         fakeServerProfileOverride(),
         inventoryProvider.overrideWith(() => FixedInventory(InventoryState())),
-        inventoryRepositoryProvider.overrideWithValue(
-          InventoryRepository(NativeInventorySource(dio)),
+        inventoryRepositoryProvider.overrideWith(
+          (ref) =>
+              (ref.watch(_switched) ? otherServer?.call() : null) ??
+              InventoryRepository(NativeInventorySource(dio)),
         ),
         serverLabelPrinterRepositoryProvider.overrideWithValue(
           ServerLabelPrinterRepository(dio),
         ),
-        serverUiFlagsProvider.overrideWith((ref) async => flags),
+        // Slow flags come the real way, over the repository.
+        if (flagsDelay == null)
+          serverLabelFlagsProvider.overrideWith((ref) async => flags)
+        else
+          serverSettingsRepositoryProvider.overrideWithValue(
+            ServerSettingsRepository(dio),
+          ),
         labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
       ],
     );
@@ -222,6 +249,46 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
+    expect(
+      writesOf(log.requests).map((w) => w.path),
+      contains(Endpoints.inventoryLabelsPrint),
+    );
+  });
+
+  testWidgets('a save quicker than the flags still prints', (tester) async {
+    await pump(
+      tester,
+      prefs: const LabelPrintPrefs(printAfterSave: true),
+      flagsDelay: const Duration(seconds: 3),
+    );
+    expect(box, findsNothing, reason: 'the flags are still out');
+    await save(tester);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
+    expect(
+      writesOf(log.requests).map((w) => w.path),
+      contains(Endpoints.inventoryLabelsPrint),
+    );
+  });
+
+  testWidgets('a server changed while the save is out is not asked to print '
+      'the old one\'s spool', (tester) async {
+    final other = testDio();
+    mockServer(other);
+    final asked = captureRequests(other);
+    final container = await pump(
+      tester,
+      prefs: const LabelPrintPrefs(printAfterSave: true),
+      createDelay: const Duration(seconds: 2),
+      otherServer: () => InventoryRepository(NativeInventorySource(other)),
+    );
+    await save(tester);
+    container.read(_switched.notifier).flip();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    expect(writesOf(asked.requests), isEmpty);
     expect(
       writesOf(log.requests).map((w) => w.path),
       contains(Endpoints.inventoryLabelsPrint),

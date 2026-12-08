@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/server_label_printer_repository.dart';
@@ -6,6 +8,7 @@ import 'package:bambuddy_mobile/features/settings/server_label_printer_screen.da
 import 'package:bambuddy_mobile/features/settings/server_settings_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +50,7 @@ void main() {
     Widget screen = const ServerLabelPrinterScreen(),
     AuthMode authMode = AuthMode.none,
     double textScale = 1,
+    List<Override> extra = const [],
   }) async {
     usePhoneWindow(tester, dp: 2000);
     final dio = testDio();
@@ -66,6 +70,7 @@ void main() {
         serverLabelPrinterRepositoryProvider.overrideWithValue(
           ServerLabelPrinterRepository(dio),
         ),
+        ...extra,
       ],
     );
     await tester.pumpAndSettle();
@@ -253,6 +258,96 @@ void main() {
     notifier.adopt({...setUpPrinter, 'label_printer_host': 'other.local'});
     await tester.pumpAndSettle();
     expect(find.text('typed.local'), findsOneWidget);
+  });
+
+  testWidgets('a refused test print locks the form', (tester) async {
+    await pump(
+      tester,
+      authMode: AuthMode.jwt,
+      extra: [currentUserOverride(null)],
+      routes: (s) => s.onPost(
+        Endpoints.labelPrinterTest,
+        (r) => r.reply(403, {'detail': 'Forbidden'}),
+        data: Matchers.any,
+      ),
+    );
+    expect(find.text(pl.queueSettingsReadOnlyPermission), findsNothing);
+
+    await tap(tester, 'server_label_printer.test');
+
+    expect(find.text(pl.queueSettingsReadOnlyPermission), findsOneWidget);
+    expect(
+      enabled<OutlinedButton>(tester, 'server_label_printer.test'),
+      isFalse,
+    );
+  });
+
+  testWidgets('a test print refused after leaving still locks the form', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      authMode: AuthMode.jwt,
+      extra: [currentUserOverride(null)],
+      routes: (s) => s.onPost(
+        Endpoints.labelPrinterTest,
+        (r) => r.reply(403, {
+          'detail': 'Forbidden',
+        }, delay: const Duration(seconds: 2)),
+        data: Matchers.any,
+      ),
+    );
+    await tester.ensureVisible(byLogId('server_label_printer.test'));
+    await tester.tap(byLogId('server_label_printer.test'));
+    await tester.pump();
+    final navigator = Navigator.of(
+      tester.element(find.byType(ServerLabelPrinterScreen)),
+    );
+    Future<void> show(Widget page) async {
+      unawaited(
+        navigator.pushReplacement(MaterialPageRoute(builder: (_) => page)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show(const Scaffold());
+    await tester.pump(const Duration(seconds: 3));
+    await show(const ServerLabelPrinterScreen());
+
+    expect(find.text(pl.queueSettingsReadOnlyPermission), findsOneWidget);
+  });
+
+  testWidgets('saving clears what a failed test said', (tester) async {
+    await pump(
+      tester,
+      routes: (s) => s
+        ..onPost(
+          Endpoints.labelPrinterTest,
+          (r) => r.reply(502, {'detail': 'Label printer not reachable'}),
+          data: Matchers.any,
+        )
+        ..onPut(
+          Endpoints.appSettingsUpdate,
+          (r) => r.reply(200, {
+            ...setUpPrinter,
+            'label_printer_host': 'off.local',
+          }),
+          data: Matchers.any,
+        ),
+    );
+    await tester.enterText(field('server_label_printer.host'), ' off.local ');
+    await tester.pumpAndSettle();
+    await tap(tester, 'server_label_printer.test');
+    expect(find.text('Label printer not reachable'), findsWidgets);
+    // The snack goes by itself.
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    await tap(tester, 'server_label_printer.save');
+
+    expect(find.text('Label printer not reachable'), findsNothing);
+    // As the server stored it.
+    expect(find.text('off.local'), findsOneWidget);
   });
 
   testWidgets('leaving while the save is out still saves', (tester) async {

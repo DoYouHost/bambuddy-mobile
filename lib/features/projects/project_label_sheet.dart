@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/server_label_printer.dart';
 import '../../core/settings/label_print_prefs.dart';
+import '../../data/server_label_printer_repository.dart' show serverSaid;
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -97,7 +98,7 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
       );
     } on AppApiException catch (e) {
       if (mounted) setState(() => _printing = false);
-      final detail = e is ApiException ? e.detail : null;
+      final detail = serverSaid(e);
       showApiFailure(
         messenger.mounted ? messenger : null,
         e,
@@ -203,7 +204,9 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
               liveRegion: wrongTape || tooLong,
               child: Text(
                 tooLong
-                    ? l10n.labelServerPrintTooLong(
+                    ? (LabelTape.of(tape)!.isDieCut
+                          ? l10n.labelServerPrintTooLongFixed
+                          : l10n.labelServerPrintTooLong)(
                         (_copies * roll.lengthMm).ceil(),
                         maxServerPrintTapeMm,
                       )

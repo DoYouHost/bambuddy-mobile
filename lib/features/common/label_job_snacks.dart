@@ -63,7 +63,7 @@ Future<void> printLabelsAfterSave({
         action: 'spool_form.print_label',
         shown: messenger.mounted,
       );
-      problem = (e is ApiException ? e.detail : null) ?? e.localized(l10n);
+      problem = serverSaid(e) ?? e.localized(l10n);
     }
     if (problem != null) break;
   }
