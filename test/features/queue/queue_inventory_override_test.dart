@@ -46,6 +46,9 @@ class _Printers extends PrintersRepository {
 
   int asked = 0;
 
+  /// How long the printer takes to say what it holds.
+  Duration statusDelay = Duration.zero;
+
   @override
   Future<List<InventoryFilament>> fetchInventoryFilaments() async {
     asked++;
@@ -56,16 +59,18 @@ class _Printers extends PrintersRepository {
   Future<List<Printer>> fetchPrinters() async => const [];
 
   @override
-  Future<PrinterStatus?> fetchStatus(int printerId) async =>
-      const PrinterStatus(
-        id: 1,
-        ams: [
-          AmsUnit(
-            id: 0,
-            trays: [AmsTray(id: 0, trayType: 'PLA', trayColor: 'FF0000FF')],
-          ),
-        ],
-      );
+  Future<PrinterStatus?> fetchStatus(int printerId) async {
+    await Future<void>.delayed(statusDelay);
+    return const PrinterStatus(
+      id: 1,
+      ams: [
+        AmsUnit(
+          id: 0,
+          trays: [AmsTray(id: 0, trayType: 'PLA', trayColor: 'FF0000FF')],
+        ),
+      ],
+    );
+  }
 
   @override
   Future<SlotInventory> fetchInventoryRemain(int printerId) async =>
@@ -95,6 +100,7 @@ void main() {
     String slotColor = '#FF0000',
     Completer<void>? file,
     bool fileFails = false,
+    Completer<void>? flags,
     List<AvailableFilament> loaded = const [
       AvailableFilament(
         type: 'PLA',
@@ -128,9 +134,10 @@ void main() {
         ],
         availableFilaments: loaded,
         extra: [
-          serverUiFlagsProvider.overrideWith(
-            (ref) async => {'filament_override_inventory': offered},
-          ),
+          serverUiFlagsProvider.overrideWith((ref) async {
+            await flags?.future;
+            return {'filament_override_inventory': offered};
+          }),
           printersRepositoryProvider.overrideWithValue(printers),
           // The server that has a copies stepper.
           batchListingProvider.overrideWithValue(const AsyncData(true)),
@@ -155,7 +162,7 @@ void main() {
       ),
     );
     // A file still being read keeps a spinner turning, which never settles.
-    if (file != null) {
+    if (file != null || flags != null) {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       return;
@@ -753,5 +760,70 @@ void main() {
 
     final sent = (capturedBody!['filament_overrides'] as List<dynamic>).single;
     expect((sent as Map<String, dynamic>)['slot_id'], 2);
+  });
+
+  // For one printer the override list is not on screen, so nothing but the save
+  // itself keeps the file's parse alive.
+  for (final late in [true, false]) {
+    testWidgets('a save for one printer keeps the file\'s slots, late: $late', (
+      tester,
+    ) async {
+      final file = Completer<void>();
+      if (!late) file.complete();
+      await open(
+        tester,
+        file: file,
+        item: QueueItem.fromJson({
+          'id': 5,
+          'position': 1,
+          'status': 'pending',
+          'archive_id': 77,
+          'printer_id': 1,
+          'filament_overrides': [
+            {'slot_id': 2, 'type': 'PLA', 'color': '#FFFFFF'},
+          ],
+        }),
+      );
+
+      printers.statusDelay = const Duration(milliseconds: 500);
+      await tester.tap(find.widgetWithText(FilledButton, pl.queueEditSave));
+      await tester.pump();
+      if (late) file.complete();
+      // Frames pass while the printer answers.
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.pumpAndSettle();
+
+      final sent = capturedBody!['filament_overrides'] as List<dynamic>?;
+      expect((sent?.single as Map<String, dynamic>?)?['slot_id'], 2);
+    });
+  }
+
+  // Rows shown first and the shelf added after would be a list that changes.
+  testWidgets('the spinner waits for the server to say if the shelf is on', (
+    tester,
+  ) async {
+    final flags = Completer<void>();
+    await open(tester, flags: flags, item: stored(const {'color': '#FFFFFF'}));
+    expect(find.byType(DashLoading), findsOneWidget);
+
+    flags.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DashLoading), findsNothing);
+  });
+
+  testWidgets('two taps on save before the screen redraws send once', (
+    tester,
+  ) async {
+    await open(tester, item: stored(const {'color': '#FFFFFF'}));
+    final save = find.widgetWithText(FilledButton, pl.queueEditSave);
+
+    await tester.tap(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(sentRequests.where((r) => r.method == 'PATCH'), hasLength(1));
   });
 }

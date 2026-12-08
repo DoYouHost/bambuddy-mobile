@@ -1213,6 +1213,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       if (key != null) ref.watch(printRequirementsProvider(key)),
       if (model.isNotEmpty)
         ref.watch(availableFilamentsProvider((model, _targetLocation ?? ''))),
+      // Whether the shelf is offered at all is the flags' to say.
+      ref.watch(serverUiFlagsProvider),
       if (ref.watch(inventoryColoursOnProvider))
         ref.watch(inventoryFilamentsProvider),
     ].any((a) => !a.hasValue && !a.hasError);
@@ -1869,6 +1871,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
 
   // --- Save ---
   Future<void> _submit() async {
+    // The button is disabled only from the next frame on.
+    if (_saving) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -1891,6 +1895,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     try {
       _logGcodeInjection();
       await _readFileForOverrides();
+      if (!mounted) return;
       _sentMapping = _modelMode || !pickedTarget ? null : await _matchMapping();
       // Left while the file was read or the mapping matched: nothing to read the form from.
       if (!mounted) return;
