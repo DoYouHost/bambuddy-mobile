@@ -110,7 +110,7 @@ void main() {
 
     test('a pick lands on the loaded row, then on the stock', () {
       final loaded = offer(const OverridePick(type: 'PLA', color: 'ff0000ff'));
-      expect(loaded.selected, 'PLA|#FF0000');
+      expect(loaded.selected, loadedValue(red));
       expect(loaded.saved, isNull);
 
       final stocked = offer(const OverridePick(type: 'PLA', color: '0000ff'));
@@ -154,6 +154,63 @@ void main() {
         ),
         {'PLA|0000ff|': 250},
       );
+    });
+
+    test('a loaded row asks for the variant only when its name says it', () {
+      const named = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Matte',
+        trayInfoIdx: 'GFA01',
+      );
+      const nameless = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        trayInfoIdx: 'GFL99',
+      );
+      const noCode = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Silk',
+      );
+
+      expect(loadedVariant(named), 'GFA01');
+      expect(loadedVariant(nameless), '');
+      expect(loadedVariant(noCode), '');
+    });
+
+    test('one filament on both nozzles is one row', () {
+      const left = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        extruderId: 1,
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [red, left],
+        inventory: const [],
+      );
+
+      expect(choices.loaded, [red]);
+    });
+
+    test('a pick without a variant prefers the nameless row of its colour', () {
+      const matte = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Matte',
+        trayInfoIdx: 'GFA01',
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [matte, red],
+        inventory: const [],
+        pick: const OverridePick(type: 'PLA', color: '#FF0000'),
+      );
+
+      expect(choices.selected, loadedValue(red));
     });
 
     test('demand adds the slots of one entry, over every copy', () {

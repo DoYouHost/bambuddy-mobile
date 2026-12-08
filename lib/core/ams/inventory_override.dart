@@ -46,30 +46,32 @@ class OverridePick {
     required this.color,
     this.idx = '',
     this.colorName,
-    this.fromInventory = false,
   });
 
   final String type;
   final String color;
 
-  /// The variant asked for; empty leaves it to a stored one, or to none for a
-  /// pick from the inventory.
+  /// The variant asked for; empty takes any.
   final String idx;
 
   /// The inventory entry's own colour name, or the one a stored override came
   /// with; null is named from the hex on save.
   final String? colorName;
 
-  /// Never sent: an inventory pick without a variant must not get a stored one
-  /// back on save.
-  final bool fromInventory;
-
   FilamentKey get key => (type: type, color: color, idx: idx);
 }
 
-/// The option values: a loaded row as `TYPE|COLOR`, the others with a variant
-/// part too, so one never reads as the other.
-String loadedValue(AvailableFilament f) => '${f.type}|${f.color}';
+/// The variant picking a loaded row asks for: only one its name says. A nameless
+/// row can stand for spools of several (the server lists them once, under the
+/// first one's code), so it asks for none. Unlike the web, which never sends one
+/// for a loaded row.
+String loadedVariant(AvailableFilament f) =>
+    (f.traySubBrands ?? '').isEmpty ? '' : f.trayInfoIdx ?? '';
+
+/// The option values. A loaded row is told apart by its name, so Basic and Matte
+/// of one colour are two options; the prefix keeps it from reading as stock.
+String loadedValue(AvailableFilament f) =>
+    'loaded|${f.type}|${f.color}|${f.traySubBrands ?? ''}';
 String stockedValue(FilamentKey k) => '${k.type}|${k.color}|${k.idx}';
 
 /// What one slot's picker lists, and which row its pick is.
@@ -108,10 +110,14 @@ SlotChoices slotChoices({
   required List<InventoryFilament> inventory,
   OverridePick? pick,
 }) {
-  final loaded = [
-    for (final f in available)
-      if (slotType.isEmpty || filamentTypesCompatible(f.type, slotType)) f,
-  ];
+  // One row per option: a dual-nozzle model lists a filament once per nozzle.
+  final rows = <String, AvailableFilament>{};
+  for (final f in available) {
+    if (slotType.isEmpty || filamentTypesCompatible(f.type, slotType)) {
+      rows.putIfAbsent(loadedValue(f), () => f);
+    }
+  }
+  final loaded = rows.values.toList();
   String spot(String type, String color) =>
       '${canonicalFilamentType(type)}|${normalizeColorForCompare(color)}';
   final taken = {for (final f in loaded) spot(f.type, f.color)};
@@ -124,12 +130,7 @@ SlotChoices slotChoices({
   ];
   if (pick == null) return SlotChoices(loaded: loaded, stocked: stocked);
 
-  final exact = pick.idx.isNotEmpty
-      ? null
-      : loaded
-            .where((f) => f.type == pick.type && f.color == pick.color)
-            .firstOrNull;
-  final onPrinter = exact ?? findStoredMatch(loaded, (f) => f.key, pick.key);
+  final onPrinter = _loadedRow(loaded, pick);
   if (onPrinter != null) {
     return SlotChoices(
       loaded: loaded,
@@ -145,6 +146,27 @@ SlotChoices slotChoices({
     selectedStock: entry,
     saved: entry == null ? pick : null,
   );
+}
+
+/// The loaded row [pick] is. One naming no variant is a nameless row, or the
+/// only row of its colour; among several named ones it is none of them.
+AvailableFilament? _loadedRow(
+  List<AvailableFilament> loaded,
+  OverridePick pick,
+) {
+  if (pick.idx.isNotEmpty) {
+    return findStoredMatch(loaded, (f) => f.key, pick.key);
+  }
+  final same = [
+    for (final f in loaded)
+      if (sameFilament(f.key, pick.key, exactVariant: false)) f,
+  ];
+  final nameless = same.where((f) => loadedVariant(f).isEmpty);
+  return nameless
+          .where((f) => f.type == pick.type && f.color == pick.color)
+          .firstOrNull ??
+      nameless.firstOrNull ??
+      (same.length == 1 ? same.single : null);
 }
 
 /// Grams the whole job takes from each inventory entry: every slot whose pick is

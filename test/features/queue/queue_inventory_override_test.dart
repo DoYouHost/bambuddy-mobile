@@ -85,6 +85,13 @@ void main() {
     double textScale = 1,
     bool anyFile = false,
     String slotType = 'PLA',
+    List<AvailableFilament> loaded = const [
+      AvailableFilament(
+        type: 'PLA',
+        color: '#FFFFFF',
+        traySubBrands: 'PLA Basic',
+      ),
+    ],
   }) async {
     usePhoneWindow(tester, dp: 3200);
     await tester.pumpWidget(
@@ -107,13 +114,7 @@ void main() {
             usedGrams: 100,
           ),
         ],
-        availableFilaments: const [
-          AvailableFilament(
-            type: 'PLA',
-            color: '#FFFFFF',
-            traySubBrands: 'PLA Basic',
-          ),
-        ],
+        availableFilaments: loaded,
         extra: [
           serverUiFlagsProvider.overrideWith(
             (ref) async => {'filament_override_inventory': offered},
@@ -424,5 +425,115 @@ void main() {
     expect(find.text('PLA (Granat)'), findsOneWidget);
     await openList(tester);
     expect(find.text(pl.queueOverrideGroupSaved.toUpperCase()), findsOneWidget);
+  });
+
+  // Two spools of one colour are two choices, and the job asks for the one
+  // picked. The web sends no variant for either.
+  const basic = AvailableFilament(
+    type: 'PLA',
+    color: '#123456',
+    traySubBrands: 'PLA Basic',
+    trayInfoIdx: 'GFA00',
+  );
+  const matte = AvailableFilament(
+    type: 'PLA',
+    color: '#123456',
+    traySubBrands: 'PLA Matte',
+    trayInfoIdx: 'GFA01',
+  );
+  const nameless = AvailableFilament(
+    type: 'PLA',
+    color: '#123456',
+    trayInfoIdx: 'GFL99',
+  );
+
+  /// The field's text, the list being closed.
+  Finder field(String label) => find.descendant(
+    of: byLogId('queue_edit.picker').first,
+    matching: find.textContaining(label),
+  );
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('the picked variant is the one shown and sent, at $scale', (
+      tester,
+    ) async {
+      await open(tester, loaded: const [basic, matte], textScale: scale);
+
+      await choose(tester, 'PLA Matte');
+
+      expect(field('PLA Matte'), findsOneWidget);
+      expect(field('PLA Basic'), findsNothing);
+      expect((await send(tester))['tray_info_idx'], 'GFA01');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a saved variant does not come back after another pick', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      loaded: const [basic, matte],
+      item: stored(const {'color': '#123456', 'tray_info_idx': 'GFA00'}),
+    );
+    expect(field('PLA Basic'), findsOneWidget);
+
+    await choose(tester, 'PLA Matte');
+
+    expect((await send(tester, edit: true))['tray_info_idx'], 'GFA01');
+  });
+
+  testWidgets('a nameless spool asks for no variant, not even the saved one', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      loaded: const [basic, nameless],
+      item: stored(const {'color': '#123456', 'tray_info_idx': 'GFA00'}),
+    );
+
+    await openList(tester);
+    // Its label starts with the type alone; the stock rows carry a subtype first.
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is Text && (w.data?.startsWith('PLA (') ?? false),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final sent = await send(tester, edit: true);
+    expect(sent['color'], '#123456');
+    expect(sent.containsKey('tray_info_idx'), isFalse);
+  });
+
+  testWidgets('a saved colour without a variant is neither of two variants', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      loaded: const [basic, matte],
+      item: stored(const {'color': '#123456'}),
+    );
+    expect(field('PLA Basic'), findsNothing);
+    expect(field('PLA Matte'), findsNothing);
+
+    final sent = await send(tester, edit: true);
+    expect(sent['color'], '#123456');
+    expect(sent.containsKey('tray_info_idx'), isFalse);
+  });
+
+  testWidgets('tapping the one loaded variant pins a saved colour to it', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      loaded: const [basic],
+      item: stored(const {'color': '#123456'}),
+    );
+    expect(field('PLA Basic'), findsOneWidget);
+
+    await choose(tester, 'PLA Basic (');
+
+    expect((await send(tester, edit: true))['tray_info_idx'], 'GFA00');
   });
 }

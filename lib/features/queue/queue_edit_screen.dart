@@ -1369,8 +1369,16 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     SlotChoices choices,
   ) {
     final slot = req.slotId;
-    // The saved row is the pick already.
-    if (value != null && value == choices.selected) return;
+    final row = choices.loaded
+        .where((f) => loadedValue(f) == value)
+        .firstOrNull;
+    // The row shown is the pick already. A stored one naming no variant is the
+    // exception: tapping a named row pins the job to it.
+    final pins =
+        row != null &&
+        loadedVariant(row).isNotEmpty &&
+        (_overrides[slot]?.idx.isEmpty ?? false);
+    if (value != null && value == choices.selected && !pins) return;
     void release() {
       if (_autoForced.remove(slot)) _forceColorMatch.remove(slot);
     }
@@ -1390,7 +1398,6 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         color: stock.color,
         idx: stock.trayInfoIdx,
         colorName: _ownColorName(stock),
-        fromInventory: true,
       );
       // Stock is about a colour, so the pick asks for that colour; a box the
       // user ticked stays theirs.
@@ -1400,8 +1407,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       }
       return;
     }
-    final loaded = choices.loaded.firstWhere((f) => loadedValue(f) == value);
-    _overrides[slot] = OverridePick(type: loaded.type, color: loaded.color);
+    _overrides[slot] = OverridePick(
+      type: row!.type,
+      color: row.color,
+      idx: loadedVariant(row),
+    );
     release();
   }
 
@@ -1502,22 +1512,23 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         // reasons, where a bare hex tells the reader nothing. An inventory pick
         // goes under the entry's own name, a stored one under what it came with.
         'color_name': ov?.colorName ?? colorNameForServer(catalog, color),
-        // A pick's own variant wins; an inventory pick without one must not get
-        // a stored one back (#3590).
-        if (ov != null && ov.idx.isNotEmpty)
-          'tray_info_idx': ov.idx
-        else if (ov == null || !ov.fromInventory)
-          ...?_storedVariant(r.slotId, type, color),
+        // A pick says its own variant, or none: it must not get a stored one
+        // back (#3590). Only a force-colour flag on its own keeps that.
+        if (ov == null)
+          ...?_storedVariant(r.slotId, type, color)
+        else if (ov.idx.isNotEmpty)
+          'tray_info_idx': ov.idx,
         'force_color_match': force,
       });
     }
     return entries.isEmpty ? null : entries;
   }
 
-  /// The web's `storedVariantFor`: a slot still asking for the filament its
-  /// stored override named keeps that override's `tray_info_idx` — the exact
-  /// variant a forced colour match is held to (`print_scheduler.py`). Any
-  /// change of type or colour drops it. Only an edit has stored overrides.
+  /// The web's `storedVariantFor`: a slot with no pick of its own, still asking
+  /// for the filament its stored override named, keeps that override's
+  /// `tray_info_idx` — the exact variant a forced colour match is held to
+  /// (`print_scheduler.py`). Any change of type or colour drops it. Only an edit
+  /// has stored overrides.
   Map<String, String>? _storedVariant(int slotId, String type, String color) {
     if (widget._isCreate) return null;
     String hex(Object? c) {
