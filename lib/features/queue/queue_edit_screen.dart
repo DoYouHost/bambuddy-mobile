@@ -107,11 +107,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   // Filament mapping (printer mode). Null = auto/unchanged.
   late List<int>? _amsMapping;
 
-  /// The slots of [_amsMapping] holding a tray the user chose, here or when the
-  /// job was saved — the rest were matched for them.
-  late final Set<int> _pickedSlots = widget._isCreate
-      ? {}
-      : {...manualPicksFrom(widget.item.amsMapping).keys};
+  /// The slots of [_amsMapping] holding a tray the user chose, here or in the
+  /// job the form was opened with — the rest were matched for them.
+  late final Set<int> _pickedSlots = {
+    ...manualPicksFrom(widget.item.amsMapping).keys,
+  };
 
   // Which plate of a multi-plate 3MF to print. Null on a single-plate file and
   // on every server that does not report one, and null is what the print
@@ -292,6 +292,13 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     _label.dispose();
     super.dispose();
   }
+
+  /// [_amsMapping] with only the chosen trays left in: where a new match starts
+  /// from, so a slot matched for the user follows the AMS as it changes.
+  List<int> get _pickedMapping => [
+    for (final (i, tray) in (_amsMapping ?? const <int>[]).indexed)
+      _pickedSlots.contains(i + 1) ? tray : -1,
+  ];
 
   bool get _showNozzleOffset => hasDualNozzle(widget.item.slicedForModel);
 
@@ -844,7 +851,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             id: source.$2,
             plate: _plateId ?? 1,
             printerId: printerId,
-            mapping: mappingKey(_amsMapping),
+            mapping: mappingKey(_pickedMapping),
           )),
         )
         .value;
@@ -1084,7 +1091,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                         ..addAll(slots),
                       confirmLabel: l10n.fmSave,
                       plateId: _plateId,
-                      startFrom: _amsMapping ?? const [],
+                      startFrom: _pickedMapping,
                       forceColorMatch: _forceColorMatch,
                       onForceColorMatch: (slotId, value) => setState(() {
                         _autoForced.remove(slotId);
@@ -1608,8 +1615,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     return entries.isEmpty ? null : entries;
   }
 
-  /// The tray the user chose for [slotId], unless the job was saved forcing
-  /// this slot on that very tray: it then keeps what it asks for, whatever the
+  /// The tray the user chose for [slotId], unless the job came forcing this
+  /// slot on that very tray: it then keeps what it asks for, whatever the
   /// tray has been reloaded with since.
   int? _chosenTray(int slotId) {
     final mapping = _amsMapping;
@@ -1624,7 +1631,6 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     final item = widget.item;
     final saved = item.amsMapping;
     final keptForced =
-        !widget._isCreate &&
         _printerId == item.printerId &&
         (_plateId ?? 1) == (item.plateId ?? 1) &&
         saved != null &&
@@ -2143,7 +2149,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         printers: ref.read(printersRepositoryProvider),
         printerId: printerId,
         policies: ref.read(filamentPoliciesProvider),
-        startFrom: _amsMapping ?? const [],
+        startFrom: _pickedMapping,
         preferLowestSetting: ref.read(preferLowestFilamentProvider).value,
         onLoaded: (loaded) => _sentTrays = loaded,
       );

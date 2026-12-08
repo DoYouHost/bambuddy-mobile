@@ -95,6 +95,7 @@ void main() {
     QueueItem? edit,
     int printer = 1,
     PlateList plates = PlateList.none,
+    Map<int, PrinterStatus> live = const {1: _status, 2: _secondStatus},
   }) async {
     await tester.pumpWidget(
       queueFormScreen(
@@ -110,7 +111,7 @@ void main() {
         schedule: QueueScheduleType.queue,
         printers: const [printerX2D, _second],
         requirements: _requirement,
-        live: const {1: _status, 2: _secondStatus},
+        live: live,
         plates: plates,
       ),
     );
@@ -288,5 +289,63 @@ void main() {
 
     expect(sent(), containsPair('color', '#FF0000'));
     expect(sent(), isNot(contains('tray_info_idx')));
+  });
+
+  testWidgets('a tray matched for the user follows the AMS until the save', (
+    tester,
+  ) async {
+    final live = {1: _status};
+    await pump(tester, live: live);
+    await openMapping(tester);
+    await confirm(tester);
+    // The red spool moves to the second tray before the job is added.
+    live[1] = const PrinterStatus(
+      id: 1,
+      ams: [
+        AmsUnit(
+          id: 0,
+          trays: [
+            AmsTray(id: 0, trayType: 'PLA', trayColor: '00FF00FF'),
+            AmsTray(id: 1, trayType: 'PLA', trayColor: 'FF0000FF'),
+          ],
+        ),
+      ],
+    );
+    await submitQueueForm(tester);
+
+    expect(capturedBody?['ams_mapping'], [1]);
+  });
+
+  testWidgets('a tray picked by hand stays where it was put', (tester) async {
+    final live = {1: _status};
+    await pump(tester, live: live);
+    await openMapping(tester);
+    await pickTray(tester, 1);
+    await confirm(tester);
+    // Reopened and confirmed again: still the picked one.
+    await openMapping(tester);
+    await confirm(tester);
+    await submitQueueForm(tester);
+
+    expect(capturedBody?['ams_mapping'], [1]);
+  });
+
+  testWidgets('a job queued again keeps its forced colour and its tray', (
+    tester,
+  ) async {
+    // A new job made from a stored one, as from the history.
+    await tester.pumpWidget(
+      queueFormScreen(
+        _stored(mapping: [0], forced: '#00FF00'),
+        schedule: QueueScheduleType.queue,
+        requirements: _requirement,
+        live: const {1: _status},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await submitQueueForm(tester);
+
+    expect(sent(), containsPair('color', '#00FF00'));
+    expect(capturedBody?['ams_mapping'], [0]);
   });
 }
