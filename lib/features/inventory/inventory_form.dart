@@ -540,9 +540,12 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       spoolId: spoolId,
       filamentId: threedfpId,
     );
+    // Settled before the first await, like the writers above.
+    final printLabels = _labelPrinterAfterSave();
     var threedfpFailed = false;
     try {
       final String message;
+      var newSpools = const <int>[];
       // Which spool the per-model presets belong to. Null for a restock, which
       // creates several and names none of them.
       final int? spoolId;
@@ -560,10 +563,12 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         // the PATCH the edit path would send, not another create.
         _lastWritten = await notifier.updateSpool(id, draft) ?? _lastWritten;
         spoolId = id;
+        newSpools = [id];
         message = l10n.inventorySpoolCreated;
       } else if (_quantity > 1) {
         final created = await notifier.bulkCreateSpools(draft, _quantity);
         spoolId = null;
+        newSpools = created.nonNulls.toList();
         message = l10n.inventorySpoolsCreated(created.length);
         // Every copy is the same product, so every copy gets the link. A
         // failure does not keep the sheet: a retry would restock again.
@@ -592,6 +597,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         _createdSpoolId = created?.id;
         _lastWritten = created;
         spoolId = created?.id;
+        newSpools = [?created?.id];
         message = l10n.inventorySpoolCreated;
       }
       final overrides = _overrides;
@@ -649,6 +655,10 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       if (!mounted) return;
       Navigator.of(context).pop();
       if (!defaultFailed && !threedfpFailed) messenger.snack(message);
+      // Runs on after the sheet: the spools are saved either way.
+      if (printLabels != null && newSpools.isNotEmpty) {
+        unawaited(printLabels(newSpools, messenger, l10n));
+      }
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       showApiFailure(
@@ -662,6 +672,53 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       if (mounted) setState(() => _saving = false);
       rethrow;
     }
+  }
+
+  /// Whether "Print label after saving" is offered: a new spool, a label
+  /// printer set up on the server, and the right to use up its tape.
+  bool _offersLabelPrint(ServerLabelPrinter? server) =>
+      !_isEdit &&
+      (server?.configured ?? false) &&
+      ref.read(permissionProvider(Permissions.inventoryUpdate));
+
+  /// What prints the new spools' labels once they exist, or null when nothing
+  /// should. Holds what it needs: the form is gone by then.
+  Future<void> Function(
+    List<int> ids,
+    ScaffoldMessengerState messenger,
+    AppLocalizations l10n,
+  )?
+  _labelPrinterAfterSave() {
+    final server = ref.read(serverLabelPrinterProvider);
+    // Asked first: nothing about labels is read where none can be printed.
+    if (!_offersLabelPrint(server)) return null;
+    final prefs = ref.read(labelPrintPrefsProvider);
+    if (!prefs.printAfterSave) return null;
+    // The printer's own tape, cut as the labels sheet last did on that tape.
+    final tape = rollTapeFor(null, server);
+    final length =
+        LabelTape.of(tape)?.lengthMm?.toDouble() ??
+        (prefs.rollTape == null || prefs.rollTape == tape
+            ? prefs.rollLength
+            : null) ??
+        rollDefaultLengthMm;
+    final repo = ref.read(inventoryRepositoryProvider);
+    final printer = ref.read(serverLabelPrinterRepositoryProvider);
+    return (ids, messenger, l10n) => printLabelsAfterSave(
+      spoolIds: ids,
+      lengthMm: length,
+      queue: (chunk) => repo.printLabels(
+        SpoolLabelRequest(
+          spoolIds: chunk,
+          template: SpoolLabelTemplate.roll,
+          roll: RollSpec(tape, length),
+          fields: prefs.fieldsFor(SpoolLabelTemplate.roll),
+        ),
+      ),
+      printer: printer,
+      messenger: messenger,
+      l10n: l10n,
+    );
   }
 
   /// One of the writes that follow the spool's own, and whether the form may
@@ -824,6 +881,20 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
             ),
 
             // --- FILAMENT ---
+            if (_offersLabelPrint(ref.watch(serverLabelPrinterProvider)))
+              _CheckRow(
+                id: 'spool_form.print_label',
+                value: ref.watch(labelPrintPrefsProvider).printAfterSave,
+                onChanged: (on) => ref
+                    .read(labelPrintPrefsProvider.notifier)
+                    .set(
+                      ref
+                          .read(labelPrintPrefsProvider)
+                          .copyWith(printAfterSave: on),
+                    ),
+                label: l10n.spoolPrintLabelAfterSave,
+                hint: l10n.spoolPrintLabelAfterSaveHint,
+              ),
             _FormSection(label: l10n.inventorySectionFilament),
             _slicerPresetField(l10n),
             if (ref.watch(inventoryBackendProvider).value ==
