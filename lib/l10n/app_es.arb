@@ -5293,5 +5293,15 @@
   "queueStockNone": "agotado en inventario",
   "queueStockNoneWarning": "No queda nada de este filamento en el inventario.",
   "queueStockNoneWaits": "El trabajo esperará hasta que se cargue.",
-  "queueStockShortWarning": "Este trabajo necesita {required} g de este filamento; en el inventario hay {remaining} g."
+  "queueStockShortWarning": "Este trabajo necesita {required} g de este filamento; en el inventario hay {remaining} g.",
+  "notifEvtFilamentWait": "Trabajo esperando filamento",
+  "notifEvtFilamentWaitDesc": "Un trabajo en cola necesita filamento: cargarlo o comprarlo",
+  "notifFilamentWaitWhen": "Aviso de filamento",
+  "notifFilamentWaitAlways": "Siempre",
+  "notifFilamentWaitNoStock": "Agotado",
+  "notifFilamentWaitNeedsSetting": "Solo se envía mientras «Mostrar colores del inventario» está activado.",
+  "notifFilamentOutOfStockTitle": "Filamento agotado",
+  "notifFilamentWaitLoadBody": "{jobs} ({printer}): carga {filament}",
+  "notifFilamentWaitNoStockBody": "{jobs} ({printer}) espera {filament}",
+  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}"
 }

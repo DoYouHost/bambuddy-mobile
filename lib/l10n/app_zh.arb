@@ -3275,5 +3275,15 @@
   "queueStockNone": "库存已用完",
   "queueStockNoneWarning": "库存中已没有该耗材。",
   "queueStockNoneWaits": "任务将等待其装载。",
-  "queueStockShortWarning": "此任务需要 {required} 克该耗材；库存中有 {remaining} 克。"
+  "queueStockShortWarning": "此任务需要 {required} 克该耗材；库存中有 {remaining} 克。",
+  "notifEvtFilamentWait": "任务等待耗材",
+  "notifEvtFilamentWaitDesc": "队列中的任务需要装载或购买耗材",
+  "notifFilamentWaitWhen": "耗材提醒",
+  "notifFilamentWaitAlways": "始终",
+  "notifFilamentWaitNoStock": "仅缺货时",
+  "notifFilamentWaitNeedsSetting": "仅在“显示库存颜色”开启时发送。",
+  "notifFilamentOutOfStockTitle": "耗材缺货",
+  "notifFilamentWaitLoadBody": "{jobs}（{printer}）：请装载 {filament}",
+  "notifFilamentWaitNoStockBody": "{jobs}（{printer}）正在等待 {filament}",
+  "notifFilamentWaitShortBody": "{jobs}（{printer}）：{detail}"
 }

@@ -4604,5 +4604,15 @@
   "queueStockNone": "brak w magazynie",
   "queueStockNoneWarning": "W magazynie nie ma już tego filamentu.",
   "queueStockNoneWaits": "Zadanie będzie czekać, aż zostanie załadowany.",
-  "queueStockShortWarning": "To zadanie wymaga {required} g tego filamentu; w magazynie jest {remaining} g."
+  "queueStockShortWarning": "To zadanie wymaga {required} g tego filamentu; w magazynie jest {remaining} g.",
+  "notifEvtFilamentWait": "Zadanie czeka na filament",
+  "notifEvtFilamentWaitDesc": "Zadanie w kolejce wymaga załadowania lub kupienia filamentu",
+  "notifFilamentWaitWhen": "Alert o filamencie",
+  "notifFilamentWaitAlways": "Zawsze",
+  "notifFilamentWaitNoStock": "Brak w magazynie",
+  "notifFilamentWaitNeedsSetting": "Wysyłane tylko wtedy, gdy „Pokaż kolory z magazynu” jest włączone.",
+  "notifFilamentOutOfStockTitle": "Brak filamentu w magazynie",
+  "notifFilamentWaitLoadBody": "{jobs} ({printer}): załaduj {filament}",
+  "notifFilamentWaitNoStockBody": "{jobs} ({printer}) czeka na {filament}",
+  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}"
 }

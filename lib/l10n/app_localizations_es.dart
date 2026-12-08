@@ -11997,4 +11997,54 @@ class AppLocalizationsEs extends AppLocalizations {
   String queueStockShortWarning(int required, int remaining) {
     return 'Este trabajo necesita $required g de este filamento; en el inventario hay $remaining g.';
   }
+
+  @override
+  String get notifEvtFilamentWait => 'Trabajo esperando filamento';
+
+  @override
+  String get notifEvtFilamentWaitDesc =>
+      'Un trabajo en cola necesita filamento: cargarlo o comprarlo';
+
+  @override
+  String get notifFilamentWaitWhen => 'Aviso de filamento';
+
+  @override
+  String get notifFilamentWaitAlways => 'Siempre';
+
+  @override
+  String get notifFilamentWaitNoStock => 'Agotado';
+
+  @override
+  String get notifFilamentWaitNeedsSetting =>
+      'Solo se envía mientras «Mostrar colores del inventario» está activado.';
+
+  @override
+  String get notifFilamentOutOfStockTitle => 'Filamento agotado';
+
+  @override
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer): carga $filament';
+  }
+
+  @override
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer) espera $filament';
+  }
+
+  @override
+  String notifFilamentWaitShortBody(
+    String jobs,
+    String printer,
+    String detail,
+  ) {
+    return '$jobs ($printer): $detail';
+  }
 }

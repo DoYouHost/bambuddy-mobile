@@ -11832,4 +11832,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String queueStockShortWarning(int required, int remaining) {
     return 'This job needs $required g of this filament; the inventory has $remaining g.';
   }
+
+  @override
+  String get notifEvtFilamentWait => 'Job waiting for filament';
+
+  @override
+  String get notifEvtFilamentWaitDesc =>
+      'A queued job needs filament loaded or bought';
+
+  @override
+  String get notifFilamentWaitWhen => 'Filament alert';
+
+  @override
+  String get notifFilamentWaitAlways => 'Always';
+
+  @override
+  String get notifFilamentWaitNoStock => 'None in stock';
+
+  @override
+  String get notifFilamentWaitNeedsSetting =>
+      'Only sent while “Show inventory colours” is on.';
+
+  @override
+  String get notifFilamentOutOfStockTitle => 'Filament out of stock';
+
+  @override
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer): load $filament';
+  }
+
+  @override
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer) is waiting for $filament';
+  }
+
+  @override
+  String notifFilamentWaitShortBody(
+    String jobs,
+    String printer,
+    String detail,
+  ) {
+    return '$jobs ($printer): $detail';
+  }
 }

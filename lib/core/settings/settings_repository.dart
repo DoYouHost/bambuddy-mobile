@@ -29,6 +29,7 @@ class SettingsRepository {
   static const _bgMonitoringKey = 'bg_monitoring_enabled';
   static const _notifPrefsKey = 'notification_prefs';
   static const _maintNotifiedKey = 'maintenance_notified_due_ids';
+  static const _filamentWaitNotifiedKey = 'filament_wait_notified';
   static const _maintDirtyKey = 'maintenance_dirty';
   static const _maintLogPrinterKey = 'maintenance_log_printer';
   static const _spoolScanNfcKey = 'spool_scan_nfc';
@@ -145,6 +146,7 @@ class SettingsRepository {
   /// wall's hidden printers), which a sign-out must not cost them.
   Future<void> _forgetServerState() async {
     await _prefs.remove(_maintNotifiedKey);
+    await _prefs.remove(_filamentWaitNotifiedKey);
     await _prefs.remove(finishAlertKey);
     await _prefs.remove(_maintLogPrinterKey);
   }
@@ -555,6 +557,20 @@ class SettingsRepository {
     await _prefs.setStringList(_maintNotifiedKey, [
       for (final id in ids) id.toString(),
     ]);
+  }
+
+  /// The queued jobs already alerted about waiting for filament, oldest first.
+  Set<String> loadNotifiedFilamentWaits() => {
+    ...?_prefs.getStringList(_filamentWaitNotifiedKey),
+  };
+
+  /// Refused for a server the app has left, like [saveNotifiedMaintenanceDueIds].
+  Future<void> saveNotifiedFilamentWaits(
+    Set<String> keys, {
+    required String serverUrl,
+  }) async {
+    if (loadProfile()?.baseUrl != serverUrl) return;
+    await _prefs.setStringList(_filamentWaitNotifiedKey, keys.toList());
   }
 
   /// Whether maintenance state changed outside the UI (action "Mark Done" from notification,

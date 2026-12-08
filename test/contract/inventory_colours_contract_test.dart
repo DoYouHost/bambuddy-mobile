@@ -2,14 +2,17 @@ import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/api_key.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
+import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
+import 'package:bambuddy_mobile/features/notifications/filament_wait_monitor.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers.dart' show RecordingNotifications, en;
 import 'contract_harness.dart';
 import 'sent_writes.dart';
 
@@ -26,6 +29,7 @@ void main() {
     final spools = <int>[];
     int? printerId;
     int? jobId;
+    int? waitingId;
 
     setUpAll(() async {
       dio = await authenticatedDio();
@@ -39,6 +43,9 @@ void main() {
       for (final remove in <Future<void> Function()>[
         () async {
           if (jobId case final id?) await QueueRepository(dio).delete(id);
+        },
+        () async {
+          if (waitingId case final id?) await QueueRepository(dio).delete(id);
         },
         for (final id in spools) () => inventory.deleteSpool(id),
         () async {
@@ -162,5 +169,69 @@ void main() {
         'force_color_match': true,
       });
     });
+
+    // The phone's alert, from the list the scheduler itself builds: a forced
+    // colour nobody has loaded, whose only spool is archived (the server calls
+    // nothing "none left" that the inventory never held).
+    test('a job waiting for a colour out of stock is announced', () async {
+      if (!served) return markTestSkipped('no inventory colours here');
+      final queue = QueueRepository(dio);
+      final used = await inventory.createSpool(
+        const SpoolDraft(
+          material: 'PLA',
+          colorName: 'Contract Blue',
+          rgba: '123ABCFF',
+          labelWeight: 1000,
+        ),
+      );
+      spools.add(used.id);
+      await inventory.archiveSpool(used.id);
+      final file = (await LibraryRepository(
+        dio,
+      ).listFiles()).firstWhere((f) => f.filename == 'contract-probe.3mf');
+      final answer = await dio.post<Map<String, dynamic>>(
+        Endpoints.queue,
+        data: {
+          'library_file_id': file.id,
+          'target_model': 'X1C',
+          'filament_overrides': [
+            {
+              'slot_id': 1,
+              'type': 'PLA',
+              'color': '#123ABC',
+              'color_name': 'Contract Blue',
+              'force_color_match': true,
+            },
+          ],
+        },
+      );
+      waitingId = answer.data!['id'] as int;
+
+      final notifications = RecordingNotifications();
+      final monitor = FilamentWaitMonitor(
+        notifications,
+        repo: queue,
+        prefs: const NotificationPrefs(
+          enabled: {NotifEvent.filamentWait},
+          filamentWaitNoStockOnly: true,
+        ),
+        l10n: () => en,
+      );
+      // The scheduler records the hold on its own pass.
+      for (var i = 0; i < 60 && notifications.alerts.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        await monitor.check();
+      }
+
+      expect(notifications.alerts, hasLength(1));
+      expect(
+        notifications.alerts.single['title'],
+        en.notifFilamentOutOfStockTitle,
+      );
+      expect(
+        notifications.alerts.single['body'],
+        contains('PLA Contract Blue'),
+      );
+    }, timeout: const Timeout(Duration(minutes: 3)));
   });
 }

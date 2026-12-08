@@ -199,6 +199,9 @@ class NotificationPrefsNotifier extends Notifier<NotificationPrefs> {
   Future<void> setFinishPhoto(bool on) =>
       _save(state.copyWith(finishPhoto: on));
 
+  Future<void> setFilamentWaitNoStockOnly(bool on) =>
+      _save(state.copyWith(filamentWaitNoStockOnly: on));
+
   Future<void> setBedCooledTemp(int value) =>
       _save(state.copyWith(bedCooledTemp: value));
 

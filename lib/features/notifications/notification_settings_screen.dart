@@ -1,3 +1,4 @@
+import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -40,6 +41,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
     final prefs = ref.watch(notificationPrefsProvider);
     final notifier = ref.read(notificationPrefsProvider.notifier);
     final serverHasLowStock = ref.watch(serverHasLowStockProvider);
+    final serverHasTodo = ref.watch(queueTodoSupportedProvider).orFalse;
 
     return DashBackground(
       child: Scaffold(
@@ -68,17 +70,18 @@ class NotificationSettingsScreen extends ConsumerWidget {
             SettingsCard(
               rows: [
                 for (final e in _eventRows(l10n))
-                  SettingsSwitchRow(
-                    tag: 'notification_settings.event',
-                    title: e.label,
-                    subtitle: e.description,
-                    // Reflect the per-event choice, but grey out while the master
-                    // switch is off — the events are silenced regardless.
-                    value: prefs.enabled.contains(e.event),
-                    onChanged: prefs.alertsEnabled
-                        ? (v) => notifier.setEvent(e.event, v)
-                        : null,
-                  ),
+                  if (e.event != NotifEvent.filamentWait || serverHasTodo)
+                    SettingsSwitchRow(
+                      tag: 'notification_settings.event',
+                      title: e.label,
+                      subtitle: e.description,
+                      // Reflect the per-event choice, but grey out while the master
+                      // switch is off — the events are silenced regardless.
+                      value: prefs.enabled.contains(e.event),
+                      onChanged: prefs.alertsEnabled
+                          ? (v) => notifier.setEvent(e.event, v)
+                          : null,
+                    ),
               ],
             ),
             const SizedBox(height: DashSpace.xl),
@@ -98,6 +101,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                       ? notifier.setFinishPhoto
                       : null,
                 ),
+                if (serverHasTodo) _FilamentWaitChoice(prefs: prefs),
               ],
             ),
             const SizedBox(height: DashSpace.xl),
@@ -200,6 +204,11 @@ class NotificationSettingsScreen extends ConsumerWidget {
       l.notifEvtPauseUpcomingDesc,
     ),
     _EventRow(
+      NotifEvent.filamentWait,
+      l.notifEvtFilamentWait,
+      l.notifEvtFilamentWaitDesc,
+    ),
+    _EventRow(
       NotifEvent.maintenanceDue,
       l.notifEvtMaintenance,
       l.notifEvtMaintenanceDesc,
@@ -220,6 +229,68 @@ class NotificationSettingsScreen extends ConsumerWidget {
       l.notifEvtEdgeSessionDesc,
     ),
   ];
+}
+
+/// Which waits for filament alert: every one, or only those the inventory has
+/// nothing left for.
+class _FilamentWaitChoice extends ConsumerWidget {
+  const _FilamentWaitChoice({required this.prefs});
+
+  final NotificationPrefs prefs;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final noStockOnly = prefs.filamentWaitNoStockOnly;
+    return Padding(
+      padding: const EdgeInsets.all(DashSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          dashCombo<bool>(
+            context,
+            id: 'notification_settings.filament_wait_when',
+            label: Text(l10n.notifFilamentWaitWhen),
+            enabled: prefs.isOn(NotifEvent.filamentWait),
+            initialSelection: noStockOnly,
+            onSelected: (v) {
+              if (v != null) {
+                ref
+                    .read(notificationPrefsProvider.notifier)
+                    .setFilamentWaitNoStockOnly(v);
+              }
+            },
+            entries: [
+              DropdownMenuEntry(
+                value: false,
+                label: l10n.notifFilamentWaitAlways,
+                labelWidget: logTag(
+                  'notification_settings.filament_wait_when.always',
+                  Text(l10n.notifFilamentWaitAlways),
+                ),
+              ),
+              DropdownMenuEntry(
+                value: true,
+                label: l10n.notifFilamentWaitNoStock,
+                labelWidget: logTag(
+                  'notification_settings.filament_wait_when.no_stock',
+                  Text(l10n.notifFilamentWaitNoStock),
+                ),
+              ),
+            ],
+          ),
+          // The server marks "none left" only while that setting is on.
+          if (noStockOnly) ...[
+            const SizedBox(height: DashSpace.xs),
+            Text(
+              l10n.notifFilamentWaitNeedsSetting,
+              style: DashTokens.of(context).label,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _EventRow {

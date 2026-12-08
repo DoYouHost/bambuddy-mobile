@@ -5293,5 +5293,15 @@
   "queueStockNone": "nichts mehr im Inventar",
   "queueStockNoneWarning": "Von diesem Filament ist nichts mehr im Inventar.",
   "queueStockNoneWaits": "Der Auftrag wartet, bis es geladen ist.",
-  "queueStockShortWarning": "Dieser Auftrag braucht {required} g dieses Filaments; im Inventar sind {remaining} g."
+  "queueStockShortWarning": "Dieser Auftrag braucht {required} g dieses Filaments; im Inventar sind {remaining} g.",
+  "notifEvtFilamentWait": "Auftrag wartet auf Filament",
+  "notifEvtFilamentWaitDesc": "Ein Auftrag in der Warteschlange braucht Filament: laden oder kaufen",
+  "notifFilamentWaitWhen": "Filament-Meldung",
+  "notifFilamentWaitAlways": "Immer",
+  "notifFilamentWaitNoStock": "Nicht auf Lager",
+  "notifFilamentWaitNeedsSetting": "Wird nur gesendet, solange „Inventarfarben anzeigen“ aktiv ist.",
+  "notifFilamentOutOfStockTitle": "Filament nicht auf Lager",
+  "notifFilamentWaitLoadBody": "{jobs} ({printer}): {filament} laden",
+  "notifFilamentWaitNoStockBody": "{jobs} ({printer}) wartet auf {filament}",
+  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}"
 }

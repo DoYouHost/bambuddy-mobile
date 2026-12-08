@@ -19487,6 +19487,74 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This job needs {required} g of this filament; the inventory has {remaining} g.'**
   String queueStockShortWarning(int required, int remaining);
+
+  /// No description provided for @notifEvtFilamentWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Job waiting for filament'**
+  String get notifEvtFilamentWait;
+
+  /// No description provided for @notifEvtFilamentWaitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A queued job needs filament loaded or bought'**
+  String get notifEvtFilamentWaitDesc;
+
+  /// No description provided for @notifFilamentWaitWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament alert'**
+  String get notifFilamentWaitWhen;
+
+  /// No description provided for @notifFilamentWaitAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get notifFilamentWaitAlways;
+
+  /// No description provided for @notifFilamentWaitNoStock.
+  ///
+  /// In en, this message translates to:
+  /// **'None in stock'**
+  String get notifFilamentWaitNoStock;
+
+  /// No description provided for @notifFilamentWaitNeedsSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Only sent while “Show inventory colours” is on.'**
+  String get notifFilamentWaitNeedsSetting;
+
+  /// No description provided for @notifFilamentOutOfStockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament out of stock'**
+  String get notifFilamentOutOfStockTitle;
+
+  /// No description provided for @notifFilamentWaitLoadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{jobs} ({printer}): load {filament}'**
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  );
+
+  /// No description provided for @notifFilamentWaitNoStockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{jobs} ({printer}) is waiting for {filament}'**
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  );
+
+  /// No description provided for @notifFilamentWaitShortBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{jobs} ({printer}): {detail}'**
+  String notifFilamentWaitShortBody(String jobs, String printer, String detail);
 }
 
 class _AppLocalizationsDelegate

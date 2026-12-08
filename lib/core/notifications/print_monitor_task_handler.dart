@@ -9,8 +9,10 @@ import 'package:watch_connectivity/watch_connectivity.dart';
 
 import 'package:app_util/app_util.dart';
 import '../../data/maintenance_repository.dart';
+import '../../data/queue_repository.dart';
 import '../../data/server_settings_repository.dart';
 import '../../features/dashboard/ws_providers.dart' show wsUrlFor;
+import '../../features/notifications/filament_wait_monitor.dart';
 import '../../features/notifications/maintenance_monitor.dart';
 import '../../features/notifications/print_monitor.dart';
 import 'low_stock_feed.dart';
@@ -61,6 +63,9 @@ import '../diagnostics/report_config.dart';
 /// How often to poll REST for maintenance status. Operating hours only accumulate
 /// during printing, so infrequent checks suffice and don't burden the server.
 const Duration _maintenanceCheckInterval = Duration(minutes: 30);
+
+/// The server announces no job that starts waiting, so the list is polled.
+const Duration _filamentWaitCheckInterval = Duration(minutes: 5);
 
 /// How often the pause warning lead time is read again, and the printer list
 /// checked for deletions. An administrator can change the first on the server
@@ -117,6 +122,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
   FgsNotificationService? _fgs;
   MaintenanceMonitor? _maintenance;
   Timer? _maintenanceTimer;
+  Timer? _filamentWaitTimer;
 
   /// How many minutes before a slicer pause the monitor warns: the server's
   /// `pause_warning_minutes`, read at start and again every
@@ -318,6 +324,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     // Set up before [PrintMonitor] to wire the `onPrintEnded` callback.
     _setUpMaintenance(api, notify, prefs, notifPrefs, profile.baseUrl);
     _setUpPauseLead(api);
+    _setUpFilamentWait(api, notify, prefs, notifPrefs, profile.baseUrl);
 
     // Fetched here only when a location is excluded; the 30-minute tick in
     // [_setUpPauseLead] fetches it as well, to find deleted printers.
@@ -672,6 +679,39 @@ class PrintMonitorTaskHandler extends TaskHandler {
     );
   }
 
+  void _setUpFilamentWait(
+    ApiClient? api,
+    NotificationService notify,
+    SharedPreferences prefs,
+    NotificationPrefs notifPrefs,
+    String serverUrl,
+  ) {
+    if (!notifPrefs.isOn(NotifEvent.filamentWait) || api == null) return;
+
+    final settings = SettingsRepository(prefs);
+    final monitor = FilamentWaitMonitor(
+      notify,
+      repo: QueueRepository(api.dio),
+      prefs: notifPrefs,
+      initialNotified: settings.loadNotifiedFilamentWaits(),
+      // Reloaded first: the app may have changed server in its own isolate.
+      persist: (keys) async => (await settings.reloaded())
+          .saveNotifiedFilamentWaits(keys, serverUrl: serverUrl),
+    );
+    Future<void> checkQuietly() => monitor.check().catchError((Object error) {
+      NotifProbe.suppressed(
+        NotifSkip.fetchFailed,
+        event: NotifEvent.filamentWait,
+        fields: {'cause': error.runtimeType.toString()},
+      );
+    });
+    unawaited(checkQuietly());
+    _filamentWaitTimer = Timer.periodic(
+      _filamentWaitCheckInterval,
+      (_) => unawaited(checkQuietly()),
+    );
+  }
+
   /// Fetches the current print cover image to a file for the widget
   /// (authenticated with the media credential, cached by `cover_url` in
   /// [WidgetCoverCache]). Returns null if unavailable.
@@ -814,6 +854,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     _publishWidgets = null;
     _maintenanceTimer?.cancel();
+    _filamentWaitTimer?.cancel();
     _pauseLeadTimer?.cancel();
     _lowStockTimer?.cancel();
     _lowStockFeed?.stop();

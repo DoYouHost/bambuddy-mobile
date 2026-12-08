@@ -11956,6 +11956,56 @@ class AppLocalizationsPt extends AppLocalizations {
   String queueStockShortWarning(int required, int remaining) {
     return 'Este trabalho precisa de $required g deste filamento; o inventário tem $remaining g.';
   }
+
+  @override
+  String get notifEvtFilamentWait => 'Trabalho à espera de filamento';
+
+  @override
+  String get notifEvtFilamentWaitDesc =>
+      'Um trabalho na fila precisa de filamento: carregar ou comprar';
+
+  @override
+  String get notifFilamentWaitWhen => 'Alerta de filamento';
+
+  @override
+  String get notifFilamentWaitAlways => 'Sempre';
+
+  @override
+  String get notifFilamentWaitNoStock => 'Esgotado';
+
+  @override
+  String get notifFilamentWaitNeedsSetting =>
+      'Enviado apenas enquanto «Mostrar cores do inventário» estiver ativado.';
+
+  @override
+  String get notifFilamentOutOfStockTitle => 'Filamento esgotado';
+
+  @override
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer): carregue $filament';
+  }
+
+  @override
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer) está à espera de $filament';
+  }
+
+  @override
+  String notifFilamentWaitShortBody(
+    String jobs,
+    String printer,
+    String detail,
+  ) {
+    return '$jobs ($printer): $detail';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -23920,5 +23970,55 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String queueStockShortWarning(int required, int remaining) {
     return 'Este trabalho precisa de $required g deste filamento; o inventário tem $remaining g.';
+  }
+
+  @override
+  String get notifEvtFilamentWait => 'Trabalho aguardando filamento';
+
+  @override
+  String get notifEvtFilamentWaitDesc =>
+      'Um trabalho na fila precisa de filamento: carregar ou comprar';
+
+  @override
+  String get notifFilamentWaitWhen => 'Alerta de filamento';
+
+  @override
+  String get notifFilamentWaitAlways => 'Sempre';
+
+  @override
+  String get notifFilamentWaitNoStock => 'Esgotado';
+
+  @override
+  String get notifFilamentWaitNeedsSetting =>
+      'Enviado somente enquanto “Mostrar cores do inventário” estiver ativado.';
+
+  @override
+  String get notifFilamentOutOfStockTitle => 'Filamento esgotado';
+
+  @override
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer): carregue $filament';
+  }
+
+  @override
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer) está aguardando $filament';
+  }
+
+  @override
+  String notifFilamentWaitShortBody(
+    String jobs,
+    String printer,
+    String detail,
+  ) {
+    return '$jobs ($printer): $detail';
   }
 }

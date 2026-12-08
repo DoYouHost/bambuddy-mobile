@@ -11316,4 +11316,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String queueStockShortWarning(int required, int remaining) {
     return '此任务需要 $required 克该耗材；库存中有 $remaining 克。';
   }
+
+  @override
+  String get notifEvtFilamentWait => '任务等待耗材';
+
+  @override
+  String get notifEvtFilamentWaitDesc => '队列中的任务需要装载或购买耗材';
+
+  @override
+  String get notifFilamentWaitWhen => '耗材提醒';
+
+  @override
+  String get notifFilamentWaitAlways => '始终';
+
+  @override
+  String get notifFilamentWaitNoStock => '仅缺货时';
+
+  @override
+  String get notifFilamentWaitNeedsSetting => '仅在“显示库存颜色”开启时发送。';
+
+  @override
+  String get notifFilamentOutOfStockTitle => '耗材缺货';
+
+  @override
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs（$printer）：请装载 $filament';
+  }
+
+  @override
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs（$printer）正在等待 $filament';
+  }
+
+  @override
+  String notifFilamentWaitShortBody(
+    String jobs,
+    String printer,
+    String detail,
+  ) {
+    return '$jobs（$printer）：$detail';
+  }
 }

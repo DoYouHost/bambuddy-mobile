@@ -8930,5 +8930,54 @@
         "type": "int"
       }
     }
+  },
+  "notifEvtFilamentWait": "Job waiting for filament",
+  "notifEvtFilamentWaitDesc": "A queued job needs filament loaded or bought",
+  "notifFilamentWaitWhen": "Filament alert",
+  "notifFilamentWaitAlways": "Always",
+  "notifFilamentWaitNoStock": "None in stock",
+  "notifFilamentWaitNeedsSetting": "Only sent while “Show inventory colours” is on.",
+  "notifFilamentOutOfStockTitle": "Filament out of stock",
+  "notifFilamentWaitLoadBody": "{jobs} ({printer}): load {filament}",
+  "@notifFilamentWaitLoadBody": {
+    "placeholders": {
+      "jobs": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      },
+      "filament": {
+        "type": "String"
+      }
+    }
+  },
+  "notifFilamentWaitNoStockBody": "{jobs} ({printer}) is waiting for {filament}",
+  "@notifFilamentWaitNoStockBody": {
+    "placeholders": {
+      "jobs": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      },
+      "filament": {
+        "type": "String"
+      }
+    }
+  },
+  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}",
+  "@notifFilamentWaitShortBody": {
+    "placeholders": {
+      "jobs": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
   }
 }

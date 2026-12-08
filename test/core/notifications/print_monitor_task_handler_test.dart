@@ -301,6 +301,25 @@ void main() {
       DemoBackend.printingPrinters = printingBefore;
     });
 
+    // The same wiring for the filament wait (#3590): the service asks the demo's
+    // to-do list on start, where a job waits for white PETG.
+    test('a job waiting for filament is announced on start', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'notification_prefs',
+        const NotificationPrefs(enabled: {NotifEvent.filamentWait}).encode(),
+      );
+
+      await handler!.onStart(DateTime.now(), TaskStarter.developer);
+
+      bool announced() => shown.any(
+        (c) =>
+            c.method == 'show' &&
+            '${(c.arguments as Map)['body']}'.contains('PETG White'),
+      );
+      await until(announced, what: 'the filament wait alert');
+    });
+
     test(
       'the feed is stopped with the service, so a late answer is dropped',
       () async {
