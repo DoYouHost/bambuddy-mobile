@@ -196,7 +196,10 @@ void main() {
     await tester.tap(byLogId('project_label.print'));
     await tester.pump();
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
-    await tester.pumpAndSettle(const Duration(seconds: 2));
+    // The sheet is gone before the server answers.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 3));
 
     expect(find.text(pl.labelJobError('Busy')), findsOneWidget);
   });

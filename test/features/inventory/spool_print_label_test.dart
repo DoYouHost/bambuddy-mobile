@@ -216,7 +216,10 @@ void main() {
     await tester.tap(byLogId('spool_form.save'));
     await tester.pump();
     tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-    await tester.pumpAndSettle(const Duration(seconds: 3));
+    // The sheet is gone before the server answers.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
     expect(
