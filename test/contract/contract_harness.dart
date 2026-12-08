@@ -95,6 +95,11 @@ String? get contractSpoolmanUrl =>
 String? get contractWledUrl =>
     Platform.environment['BAMBUDDY_CONTRACT_WLED_URL'];
 
+/// The address of `tool/ci/fake_brother_ql.py` as the server reaches it, for
+/// the server's own label printer.
+String? get contractBrotherQlIp =>
+    Platform.environment['BAMBUDDY_CONTRACT_BROTHER_QL'];
+
 /// Set where the server under test was started with `THREEDFP_BASE_URL` on
 /// `tool/ci/fake_threedfp.py`; without it a lookup would leave for the real
 /// service.

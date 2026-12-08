@@ -81,6 +81,7 @@ jobs:
           labelprinter="label-printer-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           wled="wled-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           threedfp="threedfp-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
+          brother="brother-ql-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           slicer="slicer-ci-${GITHUB_RUN_ID}-${{ matrix.tag }}"
           {
             echo "broker=$broker"
@@ -88,6 +89,7 @@ jobs:
             echo "labelprinter=$labelprinter"
             echo "wled=$wled"
             echo "threedfp=$threedfp"
+            echo "brother=$brother"
             echo "slicer=$slicer"
             echo "name=$server"
             echo "spoolman=$spoolman"
@@ -124,6 +126,12 @@ jobs:
               && apt-get install -y -qq --no-install-recommends poppler-utils git >/dev/null \
               && pip install -q 'git+https://github.com/DoYouHost/brother-ql-print-server@${LABEL_PRINTER_REF}' \
               && : > /tmp/lp0 && python -m label_printer"
+
+          # The Brother QL on the server's network that its label routes
+          # print on.
+          docker create --rm --name "$brother" python:3.13-slim python /fake_brother_ql.py >/dev/null
+          docker cp tool/ci/fake_brother_ql.py "$brother":/fake_brother_ql.py
+          docker start "$brother" >/dev/null
 
           docker create --rm --name "$wled" python:3.13-slim python /fake_wled.py >/dev/null
           docker cp tool/ci/fake_wled.py "$wled":/fake_wled.py
@@ -163,9 +171,11 @@ jobs:
           echo "broker_ip=$broker_ip" >> "$GITHUB_OUTPUT"
           spoolman_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$spoolman")"
           wled_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$wled")"
+          brother_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$brother")"
           {
             echo "spoolman_url=http://${spoolman_ip}:8000"
             echo "wled_url=http://${wled_ip}"
+            echo "brother_ip=${brother_ip}"
             echo "slicer_url=${slicer_url}"
             echo "base=http://${gateway}:8000"
             echo "labelprinter_url=http://${gateway}:8200"
@@ -258,6 +268,8 @@ jobs:
           BAMBUDDY_CONTRACT_SPOOLMAN_URL: ${{ steps.server.outputs.spoolman_url }}
           # tool/ci/fake_wled.py, on the bridge so the server can reach it.
           BAMBUDDY_CONTRACT_WLED_URL: ${{ steps.server.outputs.wled_url }}
+          # tool/ci/fake_brother_ql.py, the server's own label printer.
+          BAMBUDDY_CONTRACT_BROTHER_QL: ${{ steps.server.outputs.brother_ip }}
           # tool/ci/fake_threedfp.py stands behind the server's 3DFP routes.
           BAMBUDDY_CONTRACT_THREEDFP: "1"
           # tool/ci/fake_printer_ftp.py takes the files of dispatched jobs.
@@ -334,6 +346,7 @@ jobs:
           docker rm -f "${{ steps.server.outputs.broker }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.spoolman }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.wled }}" >/dev/null 2>&1 || true
+          docker rm -f "${{ steps.server.outputs.brother }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.threedfp }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.slicer }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.labelprinter }}" >/dev/null 2>&1 || true

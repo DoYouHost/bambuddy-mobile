@@ -26,13 +26,14 @@ ftp="$prefix-ftp"
 server="$prefix-server"
 wled="$prefix-wled"
 threedfp="$prefix-threedfp"
+brother="$prefix-brother-ql"
 spoolman="$prefix-spoolman"
 slicer="$prefix-slicer"
 envfile="$repo/build/contract-$tag.env"
 
 down() {
   # The FTP stand-in first: it lives in the broker's network.
-  docker rm -f "$ftp" "$broker" "$server" "$wled" "$threedfp" "$spoolman" "$slicer" >/dev/null 2>&1 || true
+  docker rm -f "$ftp" "$broker" "$server" "$wled" "$brother" "$threedfp" "$spoolman" "$slicer" >/dev/null 2>&1 || true
   rm -f "$envfile"
 }
 
@@ -72,6 +73,11 @@ up() {
   docker cp "$repo/tool/ci/fake_printer_ftp.py" "$ftp":/fake_printer_ftp.py
   docker cp "$certs" "$ftp":/certs
   docker start "$ftp" >/dev/null
+
+  # The Brother QL on the server's network that its label routes print on.
+  docker create --rm --name "$brother" python:3.13-slim python /fake_brother_ql.py >/dev/null
+  docker cp "$repo/tool/ci/fake_brother_ql.py" "$brother":/fake_brother_ql.py
+  docker start "$brother" >/dev/null
 
   docker create --rm --name "$wled" python:3.13-slim python /fake_wled.py >/dev/null
   docker cp "$repo/tool/ci/fake_wled.py" "$wled":/fake_wled.py
@@ -135,6 +141,7 @@ BAMBUDDY_CONTRACT_BROKER=$broker
 BAMBUDDY_CONTRACT_BROKER_IP=$broker_ip
 BAMBUDDY_CONTRACT_SPOOLMAN_URL=http://$(ip_of "$spoolman"):8000
 BAMBUDDY_CONTRACT_WLED_URL=http://$(ip_of "$wled")
+BAMBUDDY_CONTRACT_BROTHER_QL=$(ip_of "$brother")
 BAMBUDDY_CONTRACT_THREEDFP=1
 BAMBUDDY_CONTRACT_PRINTER_FTP=1
 BAMBUDDY_CONTRACT_EXTERNAL_ROOT=/srv/external

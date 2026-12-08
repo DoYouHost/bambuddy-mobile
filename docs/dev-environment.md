@@ -137,7 +137,9 @@ The traps that shaped them are written next to the code they bit:
 [contract-tests.yml](../.github/workflows/contract-tests.yml): a broker standing in
 for a printer with its [file storage](../tool/ci/fake_printer_ftp.py) at the same
 address, `ghcr.io/maziggy/bambuddy:<tag>` published on the docker bridge's
-gateway, the [fake WLED](../tool/ci/fake_wled.py), Spoolman and the Bambu Studio
+gateway, the [fake WLED](../tool/ci/fake_wled.py), a
+[fake Brother QL](../tool/ci/fake_brother_ql.py) the server prints labels on,
+Spoolman and the Bambu Studio
 sidecar (`ghcr.io/maziggy/bambu-studio-api`, 2 GB, the tag of the server's
 generation) as containers, all
 seeded, under names that carry your user so another session's stack survives. The

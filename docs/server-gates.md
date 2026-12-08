@@ -91,6 +91,17 @@ file with no `variant_position` is never folded.
 they are there; an older server sends neither and `POST /queue/{id}/start-now`
 is only reachable from the stage they describe.
 
+### Server label printer (#3612) — no version row
+
+Printing is offered from `GET /settings/ui-flags`: a server with the feature
+always names `label_printer_configured` there (true or false), an older one does
+not, and its absence hides the roll format, the print destination, the spool
+form's checkbox and the project label. Every user may read the flags; the
+printer's address is not in them. The settings screen goes by the
+`label_printer_*` keys of `GET /settings`, because a write to a server without
+them is dropped in silence. Printing needs `inventory:update` (spools) or
+`projects:update` (projects), the settings `settings:update`.
+
 ### 3D Filament Profiles (#2981) — no version row
 
 `ThreeDfpRepository.capability` is probed with `GET /threedfp/status`: 404 on an
