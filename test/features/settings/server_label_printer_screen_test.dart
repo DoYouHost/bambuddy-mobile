@@ -5,6 +5,7 @@ import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/features/settings/server_label_printer_screen.dart';
 import 'package:bambuddy_mobile/features/settings/server_settings_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -216,6 +217,42 @@ void main() {
     expect(find.text('That address is not allowed'), findsWidgets);
     expect(enabled<FilledButton>(tester, 'server_label_printer.save'), isTrue);
     expect(find.text('8.8.8.8'), findsOneWidget);
+  });
+
+  testWidgets('a 400 says what is wrong too', (tester) async {
+    await pump(
+      tester,
+      routes: (s) => s.onPut(
+        Endpoints.appSettingsUpdate,
+        (r) => r.reply(400, {'detail': 'The saved settings are not valid'}),
+        data: Matchers.any,
+      ),
+    );
+    await tester.enterText(field('server_label_printer.host'), 'a.local');
+    await tester.pumpAndSettle();
+    await tap(tester, 'server_label_printer.save');
+
+    expect(find.text('The saved settings are not valid'), findsWidgets);
+  });
+
+  testWidgets('settings read again reach an untouched form only', (
+    tester,
+  ) async {
+    await pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ServerLabelPrinterScreen)),
+    );
+    final notifier = container.read(serverSettingsProvider.notifier);
+
+    notifier.adopt({...setUpPrinter, 'label_printer_host': 'new.local'});
+    await tester.pumpAndSettle();
+    expect(find.text('new.local'), findsOneWidget);
+
+    await tester.enterText(field('server_label_printer.host'), 'typed.local');
+    await tester.pumpAndSettle();
+    notifier.adopt({...setUpPrinter, 'label_printer_host': 'other.local'});
+    await tester.pumpAndSettle();
+    expect(find.text('typed.local'), findsOneWidget);
   });
 
   testWidgets('leaving while the save is out still saves', (tester) async {

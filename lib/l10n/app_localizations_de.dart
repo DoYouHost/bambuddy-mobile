@@ -12257,4 +12257,14 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get labelServerPrintRollOnly =>
       'Der Drucker des Servers druckt nur das Format Rolle.';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm Etiketten überschreiten das Limit von $max mm je Druck. Weniger wählen.';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return 'Spulen gespeichert, aber die Etiketten wurden nicht gedruckt: $reason';
+  }
 }

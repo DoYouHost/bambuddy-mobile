@@ -294,6 +294,39 @@ void main() {
       expect(_follow(queued, wait: const Duration(hours: 1)).problem, isNull);
     });
 
+    test('a state this app does not know cannot run for ever', () {
+      expect(
+        _follow(
+          _Server([_job('cancelled')]),
+          wait: const Duration(minutes: 31),
+        ).problem,
+        LabelJobProblem.timedOut,
+      );
+    });
+
+    test('a sign-in refusal is not asked again, and is said', () {
+      final server = _Server([
+        (401, {'detail': 'Not authenticated'}),
+      ]);
+
+      final outcome = _follow(server);
+
+      expect(outcome.problem, LabelJobProblem.refused);
+      expect(outcome.error, isA<AuthException>());
+      expect(server.asked, hasLength(1));
+    });
+
+    test('an answer that is no job is a failure, not a crash', () {
+      expect(
+        _follow(
+          _Server([
+            (200, ['nope']),
+          ]),
+        ).problem,
+        LabelJobProblem.unreachable,
+      );
+    });
+
     test('printing for half an hour is given up on', () {
       expect(
         _follow(

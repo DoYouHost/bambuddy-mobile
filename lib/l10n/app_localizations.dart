@@ -19969,6 +19969,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server\'s printer takes the roll format only.'**
   String get labelServerPrintRollOnly;
+
+  /// No description provided for @labelServerPrintTooLongFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} mm of labels is over the {max} mm limit of one print. Pick fewer.'**
+  String labelServerPrintTooLongFixed(int total, int max);
+
+  /// No description provided for @spoolLabelsPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Spools saved, but the labels did not print: {reason}'**
+  String spoolLabelsPrintFailed(String reason);
 }
 
 class _AppLocalizationsDelegate

@@ -3354,5 +3354,7 @@
   "projectLabelNote": "备注",
   "projectLabelCopies": "标签数量",
   "projectLabelPrint": "用服务器打印机打印",
-  "labelServerPrintRollOnly": "服务器打印机只支持卷筒格式。"
+  "labelServerPrintRollOnly": "服务器打印机只支持卷筒格式。",
+  "labelServerPrintTooLongFixed": "{total} mm 标签超过单次打印上限 {max} mm。请少选一些。",
+  "spoolLabelsPrintFailed": "料盘已保存，但标签未打印：{reason}"
 }

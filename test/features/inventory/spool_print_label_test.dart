@@ -44,6 +44,7 @@ void main() {
       'printed': 1,
       'total': 1,
     },
+    Duration? createDelay,
   }) async {
     tester.view.physicalSize = const Size(411, 6000);
     tester.view.devicePixelRatio = 1;
@@ -53,7 +54,7 @@ void main() {
     log = captureRequests(dio);
     server.onPost(
       Endpoints.inventorySpools,
-      (r) => r.reply(200, {'id': 41, 'material': 'PLA'}),
+      (r) => r.reply(200, {'id': 41, 'material': 'PLA'}, delay: createDelay),
       data: Matchers.any,
     );
     server.onGet(
@@ -194,6 +195,33 @@ void main() {
     expect(
       find.text(pl.spoolLabelPrintPartial(100, 250, 'Out of tape')),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('closing the form while it saves still prints the label', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      prefs: const LabelPrintPrefs(printAfterSave: true),
+      createDelay: const Duration(seconds: 2),
+    );
+    await tester.enterText(
+      find.descendant(
+        of: byLogId('spool_form.material'),
+        matching: find.byType(TextField),
+      ),
+      'PLA',
+    );
+    await tester.tap(byLogId('spool_form.save'));
+    await tester.pump();
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+
+    expect(
+      writesOf(log.requests).map((w) => w.path),
+      contains(Endpoints.inventoryLabelsPrint),
     );
   });
 

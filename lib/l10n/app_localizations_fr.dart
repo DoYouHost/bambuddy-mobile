@@ -12390,4 +12390,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get labelServerPrintRollOnly =>
       'L\'imprimante du serveur n\'accepte que le format Rouleau.';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm d\'étiquettes dépassent la limite de $max mm par impression. Choisissez-en moins.';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return 'Bobines enregistrées, mais les étiquettes n\'ont pas été imprimées : $reason';
+  }
 }

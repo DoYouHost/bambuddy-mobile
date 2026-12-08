@@ -5372,5 +5372,7 @@
   "projectLabelNote": "Notiz",
   "projectLabelCopies": "Anzahl Etiketten",
   "projectLabelPrint": "Auf dem Drucker des Servers drucken",
-  "labelServerPrintRollOnly": "Der Drucker des Servers druckt nur das Format Rolle."
+  "labelServerPrintRollOnly": "Der Drucker des Servers druckt nur das Format Rolle.",
+  "labelServerPrintTooLongFixed": "{total} mm Etiketten überschreiten das Limit von {max} mm je Druck. Weniger wählen.",
+  "spoolLabelsPrintFailed": "Spulen gespeichert, aber die Etiketten wurden nicht gedruckt: {reason}"
 }

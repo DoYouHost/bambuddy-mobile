@@ -20,8 +20,12 @@ import '../../helpers.dart';
 
 /// A project's bag label on the server's printer (#3612).
 class _Prefs extends LabelPrintPrefsNotifier {
+  _Prefs([this.initial = const LabelPrintPrefs()]);
+
+  final LabelPrintPrefs initial;
+
   @override
-  LabelPrintPrefs build() => const LabelPrintPrefs();
+  LabelPrintPrefs build() => initial;
 
   @override
   Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
@@ -52,6 +56,7 @@ void main() {
     void Function(DioAdapter server)? routes,
     Map<String, dynamic> flags = _holds62,
     double scale = 1,
+    LabelPrintPrefs prefs = const LabelPrintPrefs(),
   }) async {
     usePhoneWindow(tester, dp: 1400);
     final dio = testDio();
@@ -79,7 +84,7 @@ void main() {
           ServerLabelPrinterRepository(dio),
         ),
         serverUiFlagsProvider.overrideWith((ref) async => flags),
-        labelPrintPrefsProvider.overrideWith(_Prefs.new),
+        labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
       ],
     );
     await tester.tap(find.text('open'));
@@ -164,6 +169,36 @@ void main() {
     );
     expect(find.text('bag 2 of 3'), findsOneWidget);
     expect(canPrint(tester), isTrue);
+  });
+
+  testWidgets('opens on the printer\'s tape, not the one last saved to file', (
+    tester,
+  ) async {
+    await openSheet(tester, prefs: const LabelPrintPrefs(rollTape: '50'));
+
+    expect(find.text(pl.labelServerPrintNote), findsOneWidget);
+    expect(canPrint(tester), isTrue);
+  });
+
+  testWidgets('a refusal that arrives after the sheet is closed is said', (
+    tester,
+  ) async {
+    await openSheet(
+      tester,
+      routes: (s) => s.onPost(
+        Endpoints.projectLabelsPrint,
+        (r) =>
+            r.reply(503, {'detail': 'Busy'}, delay: const Duration(seconds: 1)),
+        data: Matchers.any,
+      ),
+    );
+    await tester.ensureVisible(byLogId('project_label.print'));
+    await tester.tap(byLogId('project_label.print'));
+    await tester.pump();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
+
+    expect(find.text(pl.labelJobError('Busy')), findsOneWidget);
   });
 
   for (final scale in [1.0, 1.5, 2.0]) {

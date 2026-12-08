@@ -3305,5 +3305,7 @@
   "projectLabelNote": "Nota",
   "projectLabelCopies": "Número de etiquetas",
   "projectLabelPrint": "Imprimir na impressora do servidor",
-  "labelServerPrintRollOnly": "A impressora do servidor só aceita o formato Rolo."
+  "labelServerPrintRollOnly": "A impressora do servidor só aceita o formato Rolo.",
+  "labelServerPrintTooLongFixed": "{total} mm de etiquetas excedem o limite de {max} mm por impressão. Escolha menos.",
+  "spoolLabelsPrintFailed": "Bobinas guardadas, mas as etiquetas não foram impressas: {reason}"
 }

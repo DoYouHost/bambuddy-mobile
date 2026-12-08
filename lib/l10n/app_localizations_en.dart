@@ -12135,4 +12135,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get labelServerPrintRollOnly =>
       'The server\'s printer takes the roll format only.';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm of labels is over the $max mm limit of one print. Pick fewer.';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return 'Spools saved, but the labels did not print: $reason';
+  }
 }

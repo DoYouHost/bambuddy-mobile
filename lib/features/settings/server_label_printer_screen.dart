@@ -27,20 +27,28 @@ class ServerLabelPrinterScreen extends ConsumerWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: dashAppBar(context, title: l10n.labelPrinterTitle),
-        body: dashAsync(
-          context,
-          ref.watch(serverSettingsProvider),
-          onRetry: () => ref.invalidate(serverSettingsProvider),
-          data: (settings) {
-            final saved = ServerLabelPrinterSettings.fromSettings(settings);
-            // Writing a key the server does not know is dropped in silence.
-            return saved == null
-                ? EmptyStateView(
-                    message: l10n.queueSettingsUnavailable,
-                    icon: Icons.label_outline,
-                  )
-                : _Form(saved: saved);
+        // As on the queue settings: the settings are shared and read once, and
+        // a fresh repository forgets an old refusal.
+        body: RefreshIndicator(
+          onRefresh: () async {
+            ref.invalidate(serverSettingsRepositoryProvider);
+            await ref.read(serverSettingsProvider.notifier).refresh();
           },
+          child: dashAsync(
+            context,
+            ref.watch(serverSettingsProvider),
+            onRetry: () => ref.invalidate(serverSettingsProvider),
+            data: (settings) {
+              final saved = ServerLabelPrinterSettings.fromSettings(settings);
+              // Writing a key the server does not know is dropped in silence.
+              return saved == null
+                  ? EmptyStateView(
+                      message: l10n.queueSettingsUnavailable,
+                      icon: Icons.label_outline,
+                    )
+                  : _Form(saved: saved);
+            },
+          ),
         ),
       ),
     );
@@ -67,6 +75,17 @@ class _FormState extends ConsumerState<_Form> {
 
   /// Moves on with every edit, so an answer about older values is dropped.
   int _edit = 0;
+
+  @override
+  void didUpdateWidget(_Form old) {
+    super.didUpdateWidget(old);
+    // Settings read again (pulled, or changed elsewhere): an untouched form
+    // follows, an edited one keeps what was typed.
+    if (_draft.changesFrom(old.saved).isEmpty) {
+      _draft = widget.saved;
+      _host.text = widget.saved.host;
+    }
+  }
 
   @override
   void dispose() {
@@ -156,7 +175,10 @@ class _FormState extends ConsumerState<_Form> {
       if (mounted) messenger.snack(l10n.serverLabelPrinterSaved);
     } on AppApiException catch (e) {
       // A 422 names what is wrong with the address.
-      final detail = e is ApiException && e.statusCode == 422 ? e.detail : null;
+      final detail =
+          e is ApiException && (e.statusCode == 400 || e.statusCode == 422)
+          ? e.detail
+          : null;
       showApiFailure(
         mounted ? messenger : null,
         e,
@@ -211,6 +233,8 @@ class _FormState extends ConsumerState<_Form> {
     );
 
     return ListView(
+      // Pulls even when the form fits the screen.
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: screenListPadding(context),
       children: [
         if (switch (lock) {

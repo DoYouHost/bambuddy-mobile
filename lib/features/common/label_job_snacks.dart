@@ -14,6 +14,8 @@ String labelJobReason(AppLocalizations l10n, LabelJobOutcome outcome) =>
       LabelJobProblem.unknown => l10n.labelJobUnknown,
       LabelJobProblem.timedOut => l10n.labelJobTimedOut,
       LabelJobProblem.unreachable => l10n.labelJobUnreachable,
+      LabelJobProblem.refused =>
+        outcome.error?.localized(l10n) ?? l10n.labelJobUnreachable,
       LabelJobProblem.failed || null => outcome.message ?? l10n.labelJobFailed,
     };
 
@@ -56,7 +58,11 @@ Future<void> printLabelsAfterSave({
       printed += outcome.printed;
       if (outcome.problem != null) problem = labelJobReason(l10n, outcome);
     } on AppApiException catch (e) {
-      recordActionFailure(e, action: 'spool_form.print_label', shown: true);
+      recordActionFailure(
+        e,
+        action: 'spool_form.print_label',
+        shown: messenger.mounted,
+      );
       problem = (e is ApiException ? e.detail : null) ?? e.localized(l10n);
     }
     if (problem != null) break;
@@ -67,6 +73,9 @@ Future<void> printLabelsAfterSave({
     final reason when printed > 0 => l10n.spoolLabelPrintPartial(
       printed,
       spoolIds.length,
+      reason,
+    ),
+    final reason when spoolIds.length > 1 => l10n.spoolLabelsPrintFailed(
       reason,
     ),
     final reason => l10n.spoolLabelPrintFailed(reason),

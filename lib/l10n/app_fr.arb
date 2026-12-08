@@ -5372,5 +5372,7 @@
   "projectLabelNote": "Note",
   "projectLabelCopies": "Nombre d'étiquettes",
   "projectLabelPrint": "Imprimer sur l'imprimante du serveur",
-  "labelServerPrintRollOnly": "L'imprimante du serveur n'accepte que le format Rouleau."
+  "labelServerPrintRollOnly": "L'imprimante du serveur n'accepte que le format Rouleau.",
+  "labelServerPrintTooLongFixed": "{total} mm d'étiquettes dépassent la limite de {max} mm par impression. Choisissez-en moins.",
+  "spoolLabelsPrintFailed": "Bobines enregistrées, mais les étiquettes n'ont pas été imprimées : {reason}"
 }

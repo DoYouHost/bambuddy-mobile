@@ -12260,6 +12260,16 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get labelServerPrintRollOnly =>
       'A impressora do servidor só aceita o formato Rolo.';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm de etiquetas excedem o limite de $max mm por impressão. Escolha menos.';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return 'Bobinas guardadas, mas as etiquetas não foram impressas: $reason';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24529,4 +24539,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get labelServerPrintRollOnly =>
       'A impressora do servidor só aceita o formato Rolo.';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm de etiquetas passam do limite de $max mm por impressão. Escolha menos.';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return 'Carretéis salvos, mas as etiquetas não foram impressas: $reason';
+  }
 }

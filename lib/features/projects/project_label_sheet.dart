@@ -48,6 +48,9 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
   int _copies = 1;
   bool _printing = false;
 
+  /// Picked here; until then the printer's own, since this sheet only prints.
+  String? _tape;
+
   @override
   void initState() {
     super.initState();
@@ -96,7 +99,7 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
       if (mounted) setState(() => _printing = false);
       final detail = e is ApiException ? e.detail : null;
       showApiFailure(
-        mounted ? messenger : null,
+        messenger.mounted ? messenger : null,
         e,
         l10n,
         action: 'project_label.print',
@@ -117,7 +120,7 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
     void update(LabelPrintPrefs next) =>
         ref.read(labelPrintPrefsProvider.notifier).set(next);
 
-    final tape = rollTapeFor(prefs.rollTape, server);
+    final tape = _tape ?? rollTapeFor(null, server);
     final roll = RollSpec.from(tape, _length.text);
     final quantity = parseBagQuantity(_quantity.text);
     final held = LabelTape.of(server?.tape);
@@ -187,7 +190,7 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
             area: 'project_label',
             tape: tape,
             length: _length,
-            onTape: (v) => update(prefs.copyWith(rollTape: v)),
+            onTape: (v) => setState(() => _tape = v),
             onLength: (text) {
               final value = parseRollLength(text);
               setState(() {});

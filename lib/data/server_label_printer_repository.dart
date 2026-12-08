@@ -47,7 +47,7 @@ Future<QueuedLabelJob> queueLabelPrint(
 
 /// How a followed print ended, [printed] labels out.
 class LabelJobOutcome {
-  const LabelJobOutcome(this.printed, {this.problem, this.message});
+  const LabelJobOutcome(this.printed, {this.problem, this.message, this.error});
 
   final int printed;
 
@@ -56,6 +56,9 @@ class LabelJobOutcome {
 
   /// The server's own sentence, for [LabelJobProblem.failed].
   final String? message;
+
+  /// What the server refused the question with, for [LabelJobProblem.refused].
+  final AppApiException? error;
 }
 
 enum LabelJobProblem {
@@ -70,6 +73,9 @@ enum LabelJobProblem {
 
   /// The server stopped answering while asked.
   unreachable,
+
+  /// The session may no longer ask about the job.
+  refused,
 }
 
 /// The server's own label printer (#3612): the test print and the print jobs.
@@ -94,10 +100,16 @@ class ServerLabelPrinterRepository {
       });
 
   Future<LabelPrintJob> job(String id) => guard(() async {
-    final res = await _dio.get<Map<String, dynamic>>(
-      Endpoints.labelPrintJob(id),
-    );
-    return LabelPrintJob.fromJson(res.data ?? const {});
+    final res = await _dio.get<dynamic>(Endpoints.labelPrintJob(id));
+    final data = res.data;
+    if (data is! Map<String, dynamic>) {
+      throw ApiException(
+        AppErrorCode.malformedResponse,
+        statusCode: res.statusCode,
+        detail: 'No job object',
+      );
+    }
+    return LabelPrintJob.fromJson(data);
   });
 
   Future<QueuedLabelJob> printProjectLabels(Map<String, dynamic> body) =>
@@ -132,6 +144,14 @@ class ServerLabelPrinterRepository {
           return LabelJobOutcome(printed, problem: LabelJobProblem.timedOut);
         }
       } on AppApiException catch (e) {
+        // A sign-in problem does not pass by asking again.
+        if (e is AuthException || e is EdgeAccessException) {
+          return LabelJobOutcome(
+            printed,
+            problem: LabelJobProblem.refused,
+            error: e,
+          );
+        }
         if (e is ApiException && e.statusCode == 404) {
           return LabelJobOutcome(printed, problem: LabelJobProblem.unknown);
         }

@@ -263,27 +263,43 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
                   id: 'label_options.destination',
                   label: l10n.labelSendToTitle,
                   options: {
-                    if (!png) LabelDestination.system: l10n.labelSendSystem,
+                    // With the server's printer chosen the format picker is
+                    // hidden, so a PNG choice must not hide these.
+                    if (!png || onServer)
+                      LabelDestination.system: l10n.labelSendSystem,
                     LabelDestination.share: l10n.labelSendShare,
                     LabelDestination.save: l10n.labelSendSave,
-                    if (!png && printerSet)
+                    if ((!png || onServer) && printerSet)
                       LabelDestination.labelPrinter: l10n.labelSendPrinter,
                     if (serverOffered)
                       LabelDestination.serverPrinter:
                           l10n.labelSendServerPrinter,
                   },
                   value: destination,
-                  onChanged: (v) => update(prefs.copyWith(destination: v)),
+                  onChanged: (v) => update(
+                    prefs.copyWith(
+                      destination: v,
+                      // Neither takes a PNG.
+                      format:
+                          v == LabelDestination.system ||
+                              v == LabelDestination.labelPrinter
+                          ? SpoolLabelFormat.pdf
+                          : null,
+                    ),
+                  ),
                 ),
                 if (onServer)
                   _serverNote(context, switch (cap) {
                     PrintCapProblem.tooMany => l10n.labelServerPrintTooMany(
                       maxServerPrintLabels,
                     ),
-                    PrintCapProblem.tooLong => l10n.labelServerPrintTooLong(
-                      (labelCount * roll!.lengthMm).ceil(),
-                      maxServerPrintTapeMm,
-                    ),
+                    PrintCapProblem.tooLong =>
+                      (LabelTape.of(tape)!.isDieCut
+                          ? l10n.labelServerPrintTooLongFixed
+                          : l10n.labelServerPrintTooLong)(
+                        (labelCount * roll!.lengthMm).ceil(),
+                        maxServerPrintTapeMm,
+                      ),
                     null when wrongTape => l10n.labelServerPrintWrongTape(
                       held.label,
                     ),

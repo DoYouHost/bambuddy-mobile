@@ -4683,5 +4683,7 @@
   "projectLabelNote": "Notatka",
   "projectLabelCopies": "Liczba etykiet",
   "projectLabelPrint": "Drukuj na drukarce serwera",
-  "labelServerPrintRollOnly": "Drukarka serwera drukuje tylko format Rolka."
+  "labelServerPrintRollOnly": "Drukarka serwera drukuje tylko format Rolka.",
+  "labelServerPrintTooLongFixed": "{total} mm etykiet przekracza limit {max} mm na jeden wydruk. Wybierz mniej.",
+  "spoolLabelsPrintFailed": "Szpule zapisane, ale etykiety się nie wydrukowały: {reason}"
 }

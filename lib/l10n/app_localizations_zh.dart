@@ -11606,4 +11606,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get labelServerPrintRollOnly => '服务器打印机只支持卷筒格式。';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm 标签超过单次打印上限 $max mm。请少选一些。';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return '料盘已保存，但标签未打印：$reason';
+  }
 }

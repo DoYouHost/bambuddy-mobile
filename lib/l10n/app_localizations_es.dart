@@ -12301,4 +12301,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get labelServerPrintRollOnly =>
       'La impresora del servidor solo admite el formato Rollo.';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm de etiquetas superan el límite de $max mm por impresión. Elige menos.';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return 'Bobinas guardadas, pero las etiquetas no se imprimieron: $reason';
+  }
 }

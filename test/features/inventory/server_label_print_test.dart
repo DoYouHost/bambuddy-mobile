@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
+import 'package:bambuddy_mobile/core/models/spool_label.dart';
 import 'package:bambuddy_mobile/core/settings/label_print_prefs.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
@@ -18,8 +19,12 @@ import '../../helpers.dart';
 
 /// Spool labels on the server's own printer (#3612), tap by tap.
 class _Prefs extends LabelPrintPrefsNotifier {
+  _Prefs([this.initial = const LabelPrintPrefs()]);
+
+  final LabelPrintPrefs initial;
+
   @override
-  LabelPrintPrefs build() => const LabelPrintPrefs();
+  LabelPrintPrefs build() => initial;
 
   @override
   Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
@@ -50,6 +55,7 @@ void main() {
     int spools = 2,
     void Function(DioAdapter server)? routes,
     double scale = 1,
+    LabelPrintPrefs prefs = const LabelPrintPrefs(),
   }) async {
     tester.view.physicalSize = const Size(411, 2600);
     tester.view.devicePixelRatio = 1;
@@ -75,7 +81,7 @@ void main() {
         ),
         serverUiFlagsProvider.overrideWith((ref) async => flags),
         labelPrinterUrlProvider.overrideWith(_NoUrl.new),
-        labelPrintPrefsProvider.overrideWith(_Prefs.new),
+        labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
         labelFieldsProvider.overrideWithValue(const AsyncData(true)),
         labelStartingPositionProvider.overrideWithValue(const AsyncData(false)),
         labelTemplatesSupportedProvider.overrideWithValue(
@@ -309,6 +315,46 @@ void main() {
 
     expect(byLogId('labels.roll'), findsNothing);
     expect(find.text(pl.inventoryLabelsBox62), findsOneWidget);
+  });
+
+  testWidgets('a PNG choice made earlier does not hide the other targets', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      prefs: const LabelPrintPrefs(format: SpoolLabelFormat.png),
+    );
+    await openRoll(tester);
+    await tester.tap(byLogId('label_options.destination'));
+    await settle(tester);
+    expect(find.text(pl.labelSendSystem), findsWidgets);
+
+    await tester.tap(find.text(pl.labelSendSystem).last);
+    await settle(tester);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(InventoryScreen)),
+    );
+    expect(
+      container.read(labelPrintPrefsProvider).format,
+      SpoolLabelFormat.pdf,
+    );
+  });
+
+  testWidgets('die-cut labels over the limit are not told to be shorter', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      spools: 45,
+      flags: {'label_printer_configured': true, 'label_printer_tape': '29x90'},
+    );
+    await openRoll(tester, spools: 45);
+
+    expect(
+      find.text(pl.labelServerPrintTooLongFixed(4050, 4000)),
+      findsOneWidget,
+    );
   });
 
   for (final scale in [1.0, 1.5, 2.0]) {

@@ -414,8 +414,13 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
       final detail = destination == LabelDestination.serverPrinter
           ? (e is ApiException ? e.detail : null)
           : null;
+      // A server print was asked for: its refusal is said even if the sheet
+      // is gone, as its outcome would be.
+      final tells = destination == LabelDestination.serverPrinter
+          ? messenger.mounted
+          : mounted;
       showApiFailure(
-        mounted ? messenger : null,
+        tells ? messenger : null,
         e,
         l10n,
         action: 'labels.print',

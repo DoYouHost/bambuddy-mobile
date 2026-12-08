@@ -1243,8 +1243,7 @@ abstract final class Endpoints {
   static const projectLabelsPrint = '$apiPrefix/projects/labels/print';
 
   /// `{id, state, total, printed, error}`, kept 15 minutes after it ends.
-  static String labelPrintJob(String id) =>
-      '$apiPrefix/labels/print-jobs/${Uri.encodeComponent(id)}';
+  static String labelPrintJob(String id) => '$apiPrefix/labels/print-jobs/$id';
 
   /// Prints a small label with the values sent, saved or not.
   /// `settings:update`.

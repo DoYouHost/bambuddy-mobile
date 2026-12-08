@@ -231,11 +231,12 @@ class LabelPrintJob {
     this.error,
   });
 
-  /// A state this app does not know reads as still queued: the follower's own
-  /// limit ends a job that never finishes.
+  /// A state this app does not know reads as printing, so that the follower's
+  /// time limit ends it; waiting in the queue has none.
   factory LabelPrintJob.fromJson(Map<String, dynamic> json) => LabelPrintJob(
     state:
-        LabelJobState.values.asNameMap()[json['state']] ?? LabelJobState.queued,
+        LabelJobState.values.asNameMap()[json['state']] ??
+        LabelJobState.printing,
     printed: toIntOrNull(json['printed']) ?? 0,
     total: toIntOrNull(json['total']) ?? 0,
     error: toStringOrNull(json['error']),
