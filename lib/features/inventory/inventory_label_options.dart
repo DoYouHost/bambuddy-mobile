@@ -63,7 +63,8 @@ class _LabelOptionsSheet extends ConsumerWidget {
       ),
     );
 
-    // Two columns in the web picker's order; an odd one out sits left.
+    // Two columns in the web picker's order, an odd one out sits left; one
+    // where a half-width column would split a word.
     const all = SpoolLabelField.values;
     final half = (all.length / 2).ceil();
 
@@ -102,27 +103,38 @@ class _LabelOptionsSheet extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final column in [
-                        all.sublist(0, half),
-                        all.sublist(half),
-                      ])
-                        Expanded(
-                          child: Column(
-                            children: [
-                              for (final field in column)
-                                _CheckRow(
-                                  id: 'label_options.field',
-                                  value: fields.contains(field),
-                                  onChanged: (on) => toggle(field, on),
-                                  label: _labelFieldName(l10n, field),
-                                ),
-                            ],
-                          ),
-                        ),
-                    ],
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      // What a half-width column leaves beside the checkbox.
+                      final two = _wordsFit(
+                        context,
+                        [for (final f in all) _labelFieldName(l10n, f)],
+                        t.body,
+                        constraints.maxWidth / 2 - DashIcon.md - DashSpace.md,
+                      );
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final column
+                              in two
+                                  ? [all.sublist(0, half), all.sublist(half)]
+                                  : [all])
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  for (final field in column)
+                                    _CheckRow(
+                                      id: 'label_options.field',
+                                      value: fields.contains(field),
+                                      onChanged: (on) => toggle(field, on),
+                                      label: _labelFieldName(l10n, field),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ],
                 _CheckRow(
@@ -334,3 +346,28 @@ String _labelFieldName(AppLocalizations l10n, SpoolLabelField field) =>
       SpoolLabelField.qr => l10n.labelFieldQr,
       SpoolLabelField.spoolId => l10n.labelFieldSpoolId,
     };
+
+/// Whether every word of [labels] fits [width] on one line: a wrapped label
+/// then breaks between words, never inside one.
+bool _wordsFit(
+  BuildContext context,
+  Iterable<String> labels,
+  TextStyle style,
+  double width,
+) {
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  final base = DefaultTextStyle.of(context).style.merge(style);
+  final fits = labels.expand((label) => label.split(RegExp(r'\s+'))).every((
+    word,
+  ) {
+    painter
+      ..text = TextSpan(text: word, style: base)
+      ..layout();
+    return painter.width <= width;
+  });
+  painter.dispose();
+  return fits;
+}
