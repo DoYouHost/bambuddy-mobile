@@ -12227,4 +12227,163 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get nozzleFlowE3dHigh => 'E3D haut débit';
+
+  @override
+  String get serverLabelPrinterSubtitle =>
+      'Brother QL sur le réseau du serveur, pour tous';
+
+  @override
+  String get serverLabelPrinterType => 'Type d\'imprimante';
+
+  @override
+  String get serverLabelPrinterOff => 'Désactivée';
+
+  @override
+  String get serverLabelPrinterBrotherQl => 'Brother QL (réseau)';
+
+  @override
+  String get serverLabelPrinterAddress => 'Adresse';
+
+  @override
+  String get serverLabelPrinterModel => 'Modèle d\'imprimante';
+
+  @override
+  String get serverLabelPrinterTape => 'Ruban installé';
+
+  @override
+  String get serverLabelPrinterTest => 'Impression de test';
+
+  @override
+  String get serverLabelPrinterTestSent => 'Étiquette de test envoyée.';
+
+  @override
+  String serverLabelPrinterTestAnswered(int width, String media) {
+    return 'Étiquette de test envoyée. L\'imprimante a répondu : ruban $media de $width mm';
+  }
+
+  @override
+  String serverLabelPrinterTestErrors(String errors) {
+    return 'L\'imprimante signale : $errors';
+  }
+
+  @override
+  String get serverLabelPrinterSaved => 'Imprimante d\'étiquettes enregistrée';
+
+  @override
+  String get labelRollTemplate => 'Rouleau (ruban d\'imprimante d\'étiquettes)';
+
+  @override
+  String get labelRollTemplateHint =>
+      'Ruban continu coupé à la longueur choisie.';
+
+  @override
+  String get labelRollMedia => 'Taille du support';
+
+  @override
+  String get labelRollLength => 'Longueur (mm)';
+
+  @override
+  String labelRollLengthInvalid(int min, int max) {
+    return 'Saisissez une longueur de $min à $max mm.';
+  }
+
+  @override
+  String get labelSendServerPrinter => 'Imprimante du serveur';
+
+  @override
+  String get labelServerPrintNote =>
+      'Imprimé en noir et blanc sur l\'imprimante d\'étiquettes.';
+
+  @override
+  String get labelServerPrintMono =>
+      'Toujours en noir et blanc sur l\'imprimante d\'étiquettes.';
+
+  @override
+  String labelServerPrintWrongTape(String media) {
+    return 'L\'imprimante d\'étiquettes contient du ruban $media.';
+  }
+
+  @override
+  String labelServerPrintTooMany(int max) {
+    return '$max étiquettes au maximum à la fois. Choisissez moins de bobines.';
+  }
+
+  @override
+  String labelServerPrintTooLong(int total, int max) {
+    return '$total mm de ruban dépassent la limite de $max mm par impression. Choisissez moins d\'étiquettes ou plus courtes.';
+  }
+
+  @override
+  String labelJobPrinting(int count) {
+    return 'Impression des étiquettes : $count…';
+  }
+
+  @override
+  String labelJobPrinted(int count) {
+    return 'Étiquettes imprimées : $count';
+  }
+
+  @override
+  String labelJobError(String reason) {
+    return 'Impression impossible : $reason';
+  }
+
+  @override
+  String get labelJobFailed => 'Les étiquettes n\'ont pas été imprimées.';
+
+  @override
+  String get labelJobUnknown =>
+      'Le serveur ne connaît plus cette impression. Vérifiez si les étiquettes sont sorties.';
+
+  @override
+  String get labelJobTimedOut =>
+      'Toujours en cours d\'impression au bout de 30 minutes. Vérifiez l\'imprimante d\'étiquettes.';
+
+  @override
+  String get labelJobUnreachable =>
+      'Le serveur ne répond plus. Vérifiez si les étiquettes sont sorties.';
+
+  @override
+  String get spoolPrintLabelAfterSave =>
+      'Imprimer l\'étiquette après l\'enregistrement';
+
+  @override
+  String get spoolPrintLabelAfterSaveHint =>
+      'Sur l\'imprimante d\'étiquettes du serveur';
+
+  @override
+  String spoolLabelPrintFailed(String reason) {
+    return 'Bobine enregistrée, mais l\'étiquette n\'a pas été imprimée : $reason';
+  }
+
+  @override
+  String spoolLabelPrintPartial(int printed, int total, String reason) {
+    return 'Bobines enregistrées, mais l\'impression s\'est arrêtée après $printed étiquettes sur $total : $reason';
+  }
+
+  @override
+  String get projectLabelAction => 'Imprimer une étiquette';
+
+  @override
+  String get projectLabelTitle => 'Étiquette du projet';
+
+  @override
+  String get projectLabelQuantity => 'Quantité dans le sachet';
+
+  @override
+  String get projectLabelQuantityHint => 'Laissez vide pour ne pas l\'imprimer';
+
+  @override
+  String projectLabelQuantityInvalid(int max) {
+    return 'Saisissez un nombre entier de 1 à $max.';
+  }
+
+  @override
+  String get projectLabelNote => 'Note';
+
+  @override
+  String get projectLabelCopies => 'Nombre d\'étiquettes';
+
+  @override
+  String get projectLabelPrint => 'Imprimer sur l\'imprimante du serveur';
 }

@@ -11974,4 +11974,161 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nozzleFlowE3dHigh => 'E3D High Flow';
+
+  @override
+  String get serverLabelPrinterSubtitle =>
+      'Brother QL on the server\'s network, for everyone';
+
+  @override
+  String get serverLabelPrinterType => 'Printer type';
+
+  @override
+  String get serverLabelPrinterOff => 'Off';
+
+  @override
+  String get serverLabelPrinterBrotherQl => 'Brother QL (network)';
+
+  @override
+  String get serverLabelPrinterAddress => 'Address';
+
+  @override
+  String get serverLabelPrinterModel => 'Printer model';
+
+  @override
+  String get serverLabelPrinterTape => 'Loaded tape';
+
+  @override
+  String get serverLabelPrinterTest => 'Test print';
+
+  @override
+  String get serverLabelPrinterTestSent => 'Test label sent.';
+
+  @override
+  String serverLabelPrinterTestAnswered(int width, String media) {
+    return 'Test label sent. Printer answered: $width mm $media tape';
+  }
+
+  @override
+  String serverLabelPrinterTestErrors(String errors) {
+    return 'Printer reports: $errors';
+  }
+
+  @override
+  String get serverLabelPrinterSaved => 'Label printer saved';
+
+  @override
+  String get labelRollTemplate => 'Roll (label printer tape)';
+
+  @override
+  String get labelRollTemplateHint =>
+      'Continuous tape cut to the length you choose.';
+
+  @override
+  String get labelRollMedia => 'Media size';
+
+  @override
+  String get labelRollLength => 'Length (mm)';
+
+  @override
+  String labelRollLengthInvalid(int min, int max) {
+    return 'Enter a length from $min to $max mm.';
+  }
+
+  @override
+  String get labelSendServerPrinter => 'Server\'s printer';
+
+  @override
+  String get labelServerPrintNote =>
+      'Printed in black and white on the label printer.';
+
+  @override
+  String get labelServerPrintMono =>
+      'Always black and white on the label printer.';
+
+  @override
+  String labelServerPrintWrongTape(String media) {
+    return 'The label printer holds $media tape.';
+  }
+
+  @override
+  String labelServerPrintTooMany(int max) {
+    return 'At most $max labels at once. Pick fewer spools.';
+  }
+
+  @override
+  String labelServerPrintTooLong(int total, int max) {
+    return '$total mm of tape is over the $max mm limit of one print. Pick fewer or shorter labels.';
+  }
+
+  @override
+  String labelJobPrinting(int count) {
+    return 'Printing labels: $count…';
+  }
+
+  @override
+  String labelJobPrinted(int count) {
+    return 'Labels printed: $count';
+  }
+
+  @override
+  String labelJobError(String reason) {
+    return 'Could not print: $reason';
+  }
+
+  @override
+  String get labelJobFailed => 'The labels were not printed.';
+
+  @override
+  String get labelJobUnknown =>
+      'The server no longer knows this print. Check whether the labels came out.';
+
+  @override
+  String get labelJobTimedOut =>
+      'Still printing after 30 minutes. Check the label printer.';
+
+  @override
+  String get labelJobUnreachable =>
+      'The server stopped answering. Check whether the labels came out.';
+
+  @override
+  String get spoolPrintLabelAfterSave => 'Print label after saving';
+
+  @override
+  String get spoolPrintLabelAfterSaveHint => 'On the server\'s label printer';
+
+  @override
+  String spoolLabelPrintFailed(String reason) {
+    return 'Spool saved, but the label did not print: $reason';
+  }
+
+  @override
+  String spoolLabelPrintPartial(int printed, int total, String reason) {
+    return 'Spools saved, but printing stopped after $printed of $total labels: $reason';
+  }
+
+  @override
+  String get projectLabelAction => 'Print label';
+
+  @override
+  String get projectLabelTitle => 'Project label';
+
+  @override
+  String get projectLabelQuantity => 'Quantity in the bag';
+
+  @override
+  String get projectLabelQuantityHint => 'Leave empty to print none';
+
+  @override
+  String projectLabelQuantityInvalid(int max) {
+    return 'Enter a whole number from 1 to $max.';
+  }
+
+  @override
+  String get projectLabelNote => 'Note';
+
+  @override
+  String get projectLabelCopies => 'Number of labels';
+
+  @override
+  String get projectLabelPrint => 'Print on the server\'s printer';
 }

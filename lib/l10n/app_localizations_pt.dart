@@ -12098,6 +12098,164 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get nozzleFlowE3dHigh => 'E3D alto fluxo';
+
+  @override
+  String get serverLabelPrinterSubtitle =>
+      'Brother QL na rede do servidor, para todos';
+
+  @override
+  String get serverLabelPrinterType => 'Tipo de impressora';
+
+  @override
+  String get serverLabelPrinterOff => 'Desativada';
+
+  @override
+  String get serverLabelPrinterBrotherQl => 'Brother QL (rede)';
+
+  @override
+  String get serverLabelPrinterAddress => 'Endereço';
+
+  @override
+  String get serverLabelPrinterModel => 'Modelo da impressora';
+
+  @override
+  String get serverLabelPrinterTape => 'Fita carregada';
+
+  @override
+  String get serverLabelPrinterTest => 'Impressão de teste';
+
+  @override
+  String get serverLabelPrinterTestSent => 'Etiqueta de teste enviada.';
+
+  @override
+  String serverLabelPrinterTestAnswered(int width, String media) {
+    return 'Etiqueta de teste enviada. A impressora respondeu: fita $media de $width mm';
+  }
+
+  @override
+  String serverLabelPrinterTestErrors(String errors) {
+    return 'A impressora comunica: $errors';
+  }
+
+  @override
+  String get serverLabelPrinterSaved => 'Impressora de etiquetas guardada';
+
+  @override
+  String get labelRollTemplate => 'Rolo (fita da impressora de etiquetas)';
+
+  @override
+  String get labelRollTemplateHint =>
+      'Fita contínua cortada no comprimento escolhido.';
+
+  @override
+  String get labelRollMedia => 'Tamanho do suporte';
+
+  @override
+  String get labelRollLength => 'Comprimento (mm)';
+
+  @override
+  String labelRollLengthInvalid(int min, int max) {
+    return 'Introduza um comprimento de $min a $max mm.';
+  }
+
+  @override
+  String get labelSendServerPrinter => 'Impressora do servidor';
+
+  @override
+  String get labelServerPrintNote =>
+      'Impresso a preto e branco na impressora de etiquetas.';
+
+  @override
+  String get labelServerPrintMono =>
+      'Na impressora de etiquetas é sempre a preto e branco.';
+
+  @override
+  String labelServerPrintWrongTape(String media) {
+    return 'A impressora de etiquetas tem fita de $media.';
+  }
+
+  @override
+  String labelServerPrintTooMany(int max) {
+    return 'No máximo $max etiquetas de cada vez. Escolha menos bobinas.';
+  }
+
+  @override
+  String labelServerPrintTooLong(int total, int max) {
+    return '$total mm de fita excedem o limite de $max mm por impressão. Escolha menos etiquetas ou mais curtas.';
+  }
+
+  @override
+  String labelJobPrinting(int count) {
+    return 'A imprimir etiquetas: $count…';
+  }
+
+  @override
+  String labelJobPrinted(int count) {
+    return 'Etiquetas impressas: $count';
+  }
+
+  @override
+  String labelJobError(String reason) {
+    return 'Não foi possível imprimir: $reason';
+  }
+
+  @override
+  String get labelJobFailed => 'As etiquetas não foram impressas.';
+
+  @override
+  String get labelJobUnknown =>
+      'O servidor já não conhece esta impressão. Verifique se as etiquetas saíram.';
+
+  @override
+  String get labelJobTimedOut =>
+      'Ainda a imprimir passados 30 minutos. Verifique a impressora de etiquetas.';
+
+  @override
+  String get labelJobUnreachable =>
+      'O servidor deixou de responder. Verifique se as etiquetas saíram.';
+
+  @override
+  String get spoolPrintLabelAfterSave => 'Imprimir etiqueta depois de guardar';
+
+  @override
+  String get spoolPrintLabelAfterSaveHint =>
+      'Na impressora de etiquetas do servidor';
+
+  @override
+  String spoolLabelPrintFailed(String reason) {
+    return 'Bobina guardada, mas a etiqueta não foi impressa: $reason';
+  }
+
+  @override
+  String spoolLabelPrintPartial(int printed, int total, String reason) {
+    return 'Bobinas guardadas, mas a impressão parou após $printed de $total etiquetas: $reason';
+  }
+
+  @override
+  String get projectLabelAction => 'Imprimir etiqueta';
+
+  @override
+  String get projectLabelTitle => 'Etiqueta do projeto';
+
+  @override
+  String get projectLabelQuantity => 'Quantidade no saco';
+
+  @override
+  String get projectLabelQuantityHint => 'Deixe vazio para não imprimir';
+
+  @override
+  String projectLabelQuantityInvalid(int max) {
+    return 'Introduza um número inteiro de 1 a $max.';
+  }
+
+  @override
+  String get projectLabelNote => 'Nota';
+
+  @override
+  String get projectLabelCopies => 'Número de etiquetas';
+
+  @override
+  String get projectLabelPrint => 'Imprimir na impressora do servidor';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24205,4 +24363,162 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nozzleFlowE3dHigh => 'E3D alto fluxo';
+
+  @override
+  String get serverLabelPrinterSubtitle =>
+      'Brother QL na rede do servidor, para todos';
+
+  @override
+  String get serverLabelPrinterType => 'Tipo de impressora';
+
+  @override
+  String get serverLabelPrinterOff => 'Desativada';
+
+  @override
+  String get serverLabelPrinterBrotherQl => 'Brother QL (rede)';
+
+  @override
+  String get serverLabelPrinterAddress => 'Endereço';
+
+  @override
+  String get serverLabelPrinterModel => 'Modelo da impressora';
+
+  @override
+  String get serverLabelPrinterTape => 'Fita carregada';
+
+  @override
+  String get serverLabelPrinterTest => 'Impressão de teste';
+
+  @override
+  String get serverLabelPrinterTestSent => 'Etiqueta de teste enviada.';
+
+  @override
+  String serverLabelPrinterTestAnswered(int width, String media) {
+    return 'Etiqueta de teste enviada. A impressora respondeu: fita $media de $width mm';
+  }
+
+  @override
+  String serverLabelPrinterTestErrors(String errors) {
+    return 'A impressora informa: $errors';
+  }
+
+  @override
+  String get serverLabelPrinterSaved => 'Impressora de etiquetas salva';
+
+  @override
+  String get labelRollTemplate => 'Rolo (fita da impressora de etiquetas)';
+
+  @override
+  String get labelRollTemplateHint =>
+      'Fita contínua cortada no comprimento escolhido.';
+
+  @override
+  String get labelRollMedia => 'Tamanho da mídia';
+
+  @override
+  String get labelRollLength => 'Comprimento (mm)';
+
+  @override
+  String labelRollLengthInvalid(int min, int max) {
+    return 'Informe um comprimento de $min a $max mm.';
+  }
+
+  @override
+  String get labelSendServerPrinter => 'Impressora do servidor';
+
+  @override
+  String get labelServerPrintNote =>
+      'Impresso em preto e branco na impressora de etiquetas.';
+
+  @override
+  String get labelServerPrintMono =>
+      'Na impressora de etiquetas é sempre em preto e branco.';
+
+  @override
+  String labelServerPrintWrongTape(String media) {
+    return 'A impressora de etiquetas tem fita de $media.';
+  }
+
+  @override
+  String labelServerPrintTooMany(int max) {
+    return 'No máximo $max etiquetas por vez. Escolha menos carretéis.';
+  }
+
+  @override
+  String labelServerPrintTooLong(int total, int max) {
+    return '$total mm de fita passam do limite de $max mm por impressão. Escolha menos etiquetas ou mais curtas.';
+  }
+
+  @override
+  String labelJobPrinting(int count) {
+    return 'Imprimindo etiquetas: $count…';
+  }
+
+  @override
+  String labelJobPrinted(int count) {
+    return 'Etiquetas impressas: $count';
+  }
+
+  @override
+  String labelJobError(String reason) {
+    return 'Não foi possível imprimir: $reason';
+  }
+
+  @override
+  String get labelJobFailed => 'As etiquetas não foram impressas.';
+
+  @override
+  String get labelJobUnknown =>
+      'O servidor não conhece mais esta impressão. Verifique se as etiquetas saíram.';
+
+  @override
+  String get labelJobTimedOut =>
+      'Ainda imprimindo após 30 minutos. Verifique a impressora de etiquetas.';
+
+  @override
+  String get labelJobUnreachable =>
+      'O servidor parou de responder. Verifique se as etiquetas saíram.';
+
+  @override
+  String get spoolPrintLabelAfterSave => 'Imprimir etiqueta após salvar';
+
+  @override
+  String get spoolPrintLabelAfterSaveHint =>
+      'Na impressora de etiquetas do servidor';
+
+  @override
+  String spoolLabelPrintFailed(String reason) {
+    return 'Carretel salvo, mas a etiqueta não foi impressa: $reason';
+  }
+
+  @override
+  String spoolLabelPrintPartial(int printed, int total, String reason) {
+    return 'Carretéis salvos, mas a impressão parou após $printed de $total etiquetas: $reason';
+  }
+
+  @override
+  String get projectLabelAction => 'Imprimir etiqueta';
+
+  @override
+  String get projectLabelTitle => 'Etiqueta do projeto';
+
+  @override
+  String get projectLabelQuantity => 'Quantidade no saco';
+
+  @override
+  String get projectLabelQuantityHint => 'Deixe vazio para não imprimir';
+
+  @override
+  String projectLabelQuantityInvalid(int max) {
+    return 'Informe um número inteiro de 1 a $max.';
+  }
+
+  @override
+  String get projectLabelNote => 'Nota';
+
+  @override
+  String get projectLabelCopies => 'Número de etiquetas';
+
+  @override
+  String get projectLabelPrint => 'Imprimir na impressora do servidor';
 }

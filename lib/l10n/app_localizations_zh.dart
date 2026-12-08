@@ -11453,4 +11453,154 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get nozzleFlowE3dHigh => 'E3D 高流量';
+
+  @override
+  String get serverLabelPrinterSubtitle => '服务器网络中的 Brother QL，所有人共用';
+
+  @override
+  String get serverLabelPrinterType => '打印机类型';
+
+  @override
+  String get serverLabelPrinterOff => '关闭';
+
+  @override
+  String get serverLabelPrinterBrotherQl => 'Brother QL（网络）';
+
+  @override
+  String get serverLabelPrinterAddress => '地址';
+
+  @override
+  String get serverLabelPrinterModel => '打印机型号';
+
+  @override
+  String get serverLabelPrinterTape => '已装入的标签带';
+
+  @override
+  String get serverLabelPrinterTest => '测试打印';
+
+  @override
+  String get serverLabelPrinterTestSent => '测试标签已发送。';
+
+  @override
+  String serverLabelPrinterTestAnswered(int width, String media) {
+    return '测试标签已发送。打印机应答：$width mm $media 标签带';
+  }
+
+  @override
+  String serverLabelPrinterTestErrors(String errors) {
+    return '打印机报告：$errors';
+  }
+
+  @override
+  String get serverLabelPrinterSaved => '标签打印机已保存';
+
+  @override
+  String get labelRollTemplate => '卷筒（标签打印机标签带）';
+
+  @override
+  String get labelRollTemplateHint => '按所选长度裁切的连续标签带。';
+
+  @override
+  String get labelRollMedia => '介质尺寸';
+
+  @override
+  String get labelRollLength => '长度（mm）';
+
+  @override
+  String labelRollLengthInvalid(int min, int max) {
+    return '请输入 $min 到 $max mm 之间的长度。';
+  }
+
+  @override
+  String get labelSendServerPrinter => '服务器打印机';
+
+  @override
+  String get labelServerPrintNote => '将在标签打印机上以黑白打印。';
+
+  @override
+  String get labelServerPrintMono => '标签打印机始终以黑白打印。';
+
+  @override
+  String labelServerPrintWrongTape(String media) {
+    return '标签打印机装的是 $media 标签带。';
+  }
+
+  @override
+  String labelServerPrintTooMany(int max) {
+    return '一次最多打印 $max 张标签。请少选一些料盘。';
+  }
+
+  @override
+  String labelServerPrintTooLong(int total, int max) {
+    return '$total mm 标签带超过单次打印上限 $max mm。请减少标签数量或缩短长度。';
+  }
+
+  @override
+  String labelJobPrinting(int count) {
+    return '正在打印标签：$count…';
+  }
+
+  @override
+  String labelJobPrinted(int count) {
+    return '已打印标签：$count';
+  }
+
+  @override
+  String labelJobError(String reason) {
+    return '无法打印：$reason';
+  }
+
+  @override
+  String get labelJobFailed => '标签未打印。';
+
+  @override
+  String get labelJobUnknown => '服务器已无此打印任务。请检查标签是否已打出。';
+
+  @override
+  String get labelJobTimedOut => '30 分钟后仍在打印。请检查标签打印机。';
+
+  @override
+  String get labelJobUnreachable => '服务器不再响应。请检查标签是否已打出。';
+
+  @override
+  String get spoolPrintLabelAfterSave => '保存后打印标签';
+
+  @override
+  String get spoolPrintLabelAfterSaveHint => '使用服务器的标签打印机';
+
+  @override
+  String spoolLabelPrintFailed(String reason) {
+    return '料盘已保存，但标签未打印：$reason';
+  }
+
+  @override
+  String spoolLabelPrintPartial(int printed, int total, String reason) {
+    return '料盘已保存，但打印在第 $printed/$total 张后停止：$reason';
+  }
+
+  @override
+  String get projectLabelAction => '打印标签';
+
+  @override
+  String get projectLabelTitle => '项目标签';
+
+  @override
+  String get projectLabelQuantity => '袋中数量';
+
+  @override
+  String get projectLabelQuantityHint => '留空则不打印数量';
+
+  @override
+  String projectLabelQuantityInvalid(int max) {
+    return '请输入 1 到 $max 之间的整数。';
+  }
+
+  @override
+  String get projectLabelNote => '备注';
+
+  @override
+  String get projectLabelCopies => '标签数量';
+
+  @override
+  String get projectLabelPrint => '用服务器打印机打印';
 }

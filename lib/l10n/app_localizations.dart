@@ -19711,6 +19711,258 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'E3D High Flow'**
   String get nozzleFlowE3dHigh;
+
+  /// No description provided for @serverLabelPrinterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Brother QL on the server\'s network, for everyone'**
+  String get serverLabelPrinterSubtitle;
+
+  /// No description provided for @serverLabelPrinterType.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer type'**
+  String get serverLabelPrinterType;
+
+  /// No description provided for @serverLabelPrinterOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get serverLabelPrinterOff;
+
+  /// No description provided for @serverLabelPrinterBrotherQl.
+  ///
+  /// In en, this message translates to:
+  /// **'Brother QL (network)'**
+  String get serverLabelPrinterBrotherQl;
+
+  /// No description provided for @serverLabelPrinterAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get serverLabelPrinterAddress;
+
+  /// No description provided for @serverLabelPrinterModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer model'**
+  String get serverLabelPrinterModel;
+
+  /// No description provided for @serverLabelPrinterTape.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded tape'**
+  String get serverLabelPrinterTape;
+
+  /// No description provided for @serverLabelPrinterTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test print'**
+  String get serverLabelPrinterTest;
+
+  /// No description provided for @serverLabelPrinterTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test label sent.'**
+  String get serverLabelPrinterTestSent;
+
+  /// No description provided for @serverLabelPrinterTestAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Test label sent. Printer answered: {width} mm {media} tape'**
+  String serverLabelPrinterTestAnswered(int width, String media);
+
+  /// No description provided for @serverLabelPrinterTestErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer reports: {errors}'**
+  String serverLabelPrinterTestErrors(String errors);
+
+  /// No description provided for @serverLabelPrinterSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Label printer saved'**
+  String get serverLabelPrinterSaved;
+
+  /// No description provided for @labelRollTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll (label printer tape)'**
+  String get labelRollTemplate;
+
+  /// No description provided for @labelRollTemplateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous tape cut to the length you choose.'**
+  String get labelRollTemplateHint;
+
+  /// No description provided for @labelRollMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Media size'**
+  String get labelRollMedia;
+
+  /// No description provided for @labelRollLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length (mm)'**
+  String get labelRollLength;
+
+  /// No description provided for @labelRollLengthInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a length from {min} to {max} mm.'**
+  String labelRollLengthInvalid(int min, int max);
+
+  /// No description provided for @labelSendServerPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Server\'s printer'**
+  String get labelSendServerPrinter;
+
+  /// No description provided for @labelServerPrintNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed in black and white on the label printer.'**
+  String get labelServerPrintNote;
+
+  /// No description provided for @labelServerPrintMono.
+  ///
+  /// In en, this message translates to:
+  /// **'Always black and white on the label printer.'**
+  String get labelServerPrintMono;
+
+  /// No description provided for @labelServerPrintWrongTape.
+  ///
+  /// In en, this message translates to:
+  /// **'The label printer holds {media} tape.'**
+  String labelServerPrintWrongTape(String media);
+
+  /// No description provided for @labelServerPrintTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {max} labels at once. Pick fewer spools.'**
+  String labelServerPrintTooMany(int max);
+
+  /// No description provided for @labelServerPrintTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} mm of tape is over the {max} mm limit of one print. Pick fewer or shorter labels.'**
+  String labelServerPrintTooLong(int total, int max);
+
+  /// No description provided for @labelJobPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing labels: {count}…'**
+  String labelJobPrinting(int count);
+
+  /// No description provided for @labelJobPrinted.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels printed: {count}'**
+  String labelJobPrinted(int count);
+
+  /// No description provided for @labelJobError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not print: {reason}'**
+  String labelJobError(String reason);
+
+  /// No description provided for @labelJobFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The labels were not printed.'**
+  String get labelJobFailed;
+
+  /// No description provided for @labelJobUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The server no longer knows this print. Check whether the labels came out.'**
+  String get labelJobUnknown;
+
+  /// No description provided for @labelJobTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Still printing after 30 minutes. Check the label printer.'**
+  String get labelJobTimedOut;
+
+  /// No description provided for @labelJobUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The server stopped answering. Check whether the labels came out.'**
+  String get labelJobUnreachable;
+
+  /// No description provided for @spoolPrintLabelAfterSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Print label after saving'**
+  String get spoolPrintLabelAfterSave;
+
+  /// No description provided for @spoolPrintLabelAfterSaveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On the server\'s label printer'**
+  String get spoolPrintLabelAfterSaveHint;
+
+  /// No description provided for @spoolLabelPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Spool saved, but the label did not print: {reason}'**
+  String spoolLabelPrintFailed(String reason);
+
+  /// No description provided for @spoolLabelPrintPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Spools saved, but printing stopped after {printed} of {total} labels: {reason}'**
+  String spoolLabelPrintPartial(int printed, int total, String reason);
+
+  /// No description provided for @projectLabelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Print label'**
+  String get projectLabelAction;
+
+  /// No description provided for @projectLabelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Project label'**
+  String get projectLabelTitle;
+
+  /// No description provided for @projectLabelQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity in the bag'**
+  String get projectLabelQuantity;
+
+  /// No description provided for @projectLabelQuantityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to print none'**
+  String get projectLabelQuantityHint;
+
+  /// No description provided for @projectLabelQuantityInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number from 1 to {max}.'**
+  String projectLabelQuantityInvalid(int max);
+
+  /// No description provided for @projectLabelNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get projectLabelNote;
+
+  /// No description provided for @projectLabelCopies.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of labels'**
+  String get projectLabelCopies;
+
+  /// No description provided for @projectLabelPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print on the server\'s printer'**
+  String get projectLabelPrint;
 }
 
 class _AppLocalizationsDelegate

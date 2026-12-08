@@ -12196,4 +12196,161 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get nozzleFlowE3dHigh => 'E3D wysoki przepływ';
+
+  @override
+  String get serverLabelPrinterSubtitle =>
+      'Brother QL w sieci serwera, dla wszystkich';
+
+  @override
+  String get serverLabelPrinterType => 'Typ drukarki';
+
+  @override
+  String get serverLabelPrinterOff => 'Wyłączona';
+
+  @override
+  String get serverLabelPrinterBrotherQl => 'Brother QL (sieć)';
+
+  @override
+  String get serverLabelPrinterAddress => 'Adres';
+
+  @override
+  String get serverLabelPrinterModel => 'Model drukarki';
+
+  @override
+  String get serverLabelPrinterTape => 'Założona taśma';
+
+  @override
+  String get serverLabelPrinterTest => 'Wydruk testowy';
+
+  @override
+  String get serverLabelPrinterTestSent => 'Wysłano etykietę testową.';
+
+  @override
+  String serverLabelPrinterTestAnswered(int width, String media) {
+    return 'Wysłano etykietę testową. Drukarka odpowiedziała: taśma $media $width mm';
+  }
+
+  @override
+  String serverLabelPrinterTestErrors(String errors) {
+    return 'Drukarka zgłasza: $errors';
+  }
+
+  @override
+  String get serverLabelPrinterSaved => 'Zapisano drukarkę etykiet';
+
+  @override
+  String get labelRollTemplate => 'Rolka (taśma drukarki etykiet)';
+
+  @override
+  String get labelRollTemplateHint =>
+      'Taśma ciągła przycięta do wybranej długości.';
+
+  @override
+  String get labelRollMedia => 'Rozmiar nośnika';
+
+  @override
+  String get labelRollLength => 'Długość (mm)';
+
+  @override
+  String labelRollLengthInvalid(int min, int max) {
+    return 'Podaj długość od $min do $max mm.';
+  }
+
+  @override
+  String get labelSendServerPrinter => 'Drukarka serwera';
+
+  @override
+  String get labelServerPrintNote =>
+      'Drukowane w czerni i bieli na drukarce etykiet.';
+
+  @override
+  String get labelServerPrintMono =>
+      'Na drukarce etykiet zawsze w czerni i bieli.';
+
+  @override
+  String labelServerPrintWrongTape(String media) {
+    return 'Drukarka etykiet ma taśmę $media.';
+  }
+
+  @override
+  String labelServerPrintTooMany(int max) {
+    return 'Jednorazowo najwyżej $max etykiet. Wybierz mniej szpul.';
+  }
+
+  @override
+  String labelServerPrintTooLong(int total, int max) {
+    return '$total mm taśmy przekracza limit $max mm na jeden wydruk. Wybierz mniej etykiet lub krótsze.';
+  }
+
+  @override
+  String labelJobPrinting(int count) {
+    return 'Drukowanie etykiet: $count…';
+  }
+
+  @override
+  String labelJobPrinted(int count) {
+    return 'Wydrukowano etykiety: $count';
+  }
+
+  @override
+  String labelJobError(String reason) {
+    return 'Nie udało się wydrukować: $reason';
+  }
+
+  @override
+  String get labelJobFailed => 'Etykiety nie zostały wydrukowane.';
+
+  @override
+  String get labelJobUnknown =>
+      'Serwer nie zna już tego wydruku. Sprawdź, czy etykiety wyszły.';
+
+  @override
+  String get labelJobTimedOut =>
+      'Po 30 minutach wciąż drukuje. Sprawdź drukarkę etykiet.';
+
+  @override
+  String get labelJobUnreachable =>
+      'Serwer przestał odpowiadać. Sprawdź, czy etykiety wyszły.';
+
+  @override
+  String get spoolPrintLabelAfterSave => 'Drukuj etykietę po zapisaniu';
+
+  @override
+  String get spoolPrintLabelAfterSaveHint => 'Na drukarce etykiet serwera';
+
+  @override
+  String spoolLabelPrintFailed(String reason) {
+    return 'Szpula zapisana, ale etykieta się nie wydrukowała: $reason';
+  }
+
+  @override
+  String spoolLabelPrintPartial(int printed, int total, String reason) {
+    return 'Szpule zapisane, ale druk stanął po $printed z $total etykiet: $reason';
+  }
+
+  @override
+  String get projectLabelAction => 'Drukuj etykietę';
+
+  @override
+  String get projectLabelTitle => 'Etykieta projektu';
+
+  @override
+  String get projectLabelQuantity => 'Ilość w torebce';
+
+  @override
+  String get projectLabelQuantityHint => 'Puste, aby nie drukować ilości';
+
+  @override
+  String projectLabelQuantityInvalid(int max) {
+    return 'Wpisz liczbę całkowitą od 1 do $max.';
+  }
+
+  @override
+  String get projectLabelNote => 'Notatka';
+
+  @override
+  String get projectLabelCopies => 'Liczba etykiet';
+
+  @override
+  String get projectLabelPrint => 'Drukuj na drukarce serwera';
 }

@@ -30,6 +30,7 @@ void main() {
     'Home Assistant',
     'Administrators',
     'Bambu PETG', // spool name in the supplier fixtures
+    'Wydruk testowy', // print name in the timelapse fixture
     // Fragments asserted ABSENT, where the whole message is not the point.
     'Aktywne błędy',
     'płyta główna',

@@ -9040,5 +9040,146 @@
   "groupFilamentsDone": "Done",
   "nozzleFlowTpuHigh": "TPU High Flow",
   "nozzleFlowTpu285": "TPU 2.85 mm",
-  "nozzleFlowE3dHigh": "E3D High Flow"
+  "nozzleFlowE3dHigh": "E3D High Flow",
+  "serverLabelPrinterSubtitle": "Brother QL on the server's network, for everyone",
+  "serverLabelPrinterType": "Printer type",
+  "serverLabelPrinterOff": "Off",
+  "serverLabelPrinterBrotherQl": "Brother QL (network)",
+  "serverLabelPrinterAddress": "Address",
+  "serverLabelPrinterModel": "Printer model",
+  "serverLabelPrinterTape": "Loaded tape",
+  "serverLabelPrinterTest": "Test print",
+  "serverLabelPrinterTestSent": "Test label sent.",
+  "serverLabelPrinterTestAnswered": "Test label sent. Printer answered: {width} mm {media} tape",
+  "@serverLabelPrinterTestAnswered": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "media": {
+        "type": "String"
+      }
+    }
+  },
+  "serverLabelPrinterTestErrors": "Printer reports: {errors}",
+  "@serverLabelPrinterTestErrors": {
+    "placeholders": {
+      "errors": {
+        "type": "String"
+      }
+    }
+  },
+  "serverLabelPrinterSaved": "Label printer saved",
+  "labelRollTemplate": "Roll (label printer tape)",
+  "labelRollTemplateHint": "Continuous tape cut to the length you choose.",
+  "labelRollMedia": "Media size",
+  "labelRollLength": "Length (mm)",
+  "labelRollLengthInvalid": "Enter a length from {min} to {max} mm.",
+  "@labelRollLengthInvalid": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "labelSendServerPrinter": "Server's printer",
+  "labelServerPrintNote": "Printed in black and white on the label printer.",
+  "labelServerPrintMono": "Always black and white on the label printer.",
+  "labelServerPrintWrongTape": "The label printer holds {media} tape.",
+  "@labelServerPrintWrongTape": {
+    "placeholders": {
+      "media": {
+        "type": "String"
+      }
+    }
+  },
+  "labelServerPrintTooMany": "At most {max} labels at once. Pick fewer spools.",
+  "@labelServerPrintTooMany": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "labelServerPrintTooLong": "{total} mm of tape is over the {max} mm limit of one print. Pick fewer or shorter labels.",
+  "@labelServerPrintTooLong": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "labelJobPrinting": "Printing labels: {count}…",
+  "@labelJobPrinting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelJobPrinted": "Labels printed: {count}",
+  "@labelJobPrinted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelJobError": "Could not print: {reason}",
+  "@labelJobError": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "labelJobFailed": "The labels were not printed.",
+  "labelJobUnknown": "The server no longer knows this print. Check whether the labels came out.",
+  "labelJobTimedOut": "Still printing after 30 minutes. Check the label printer.",
+  "labelJobUnreachable": "The server stopped answering. Check whether the labels came out.",
+  "spoolPrintLabelAfterSave": "Print label after saving",
+  "spoolPrintLabelAfterSaveHint": "On the server's label printer",
+  "spoolLabelPrintFailed": "Spool saved, but the label did not print: {reason}",
+  "@spoolLabelPrintFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "spoolLabelPrintPartial": "Spools saved, but printing stopped after {printed} of {total} labels: {reason}",
+  "@spoolLabelPrintPartial": {
+    "placeholders": {
+      "printed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "projectLabelAction": "Print label",
+  "projectLabelTitle": "Project label",
+  "projectLabelQuantity": "Quantity in the bag",
+  "projectLabelQuantityHint": "Leave empty to print none",
+  "projectLabelQuantityInvalid": "Enter a whole number from 1 to {max}.",
+  "@projectLabelQuantityInvalid": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "projectLabelNote": "Note",
+  "projectLabelCopies": "Number of labels",
+  "projectLabelPrint": "Print on the server's printer"
 }

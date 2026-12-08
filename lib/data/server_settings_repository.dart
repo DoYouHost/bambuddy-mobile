@@ -1,6 +1,7 @@
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
 
+import '../core/api/api_exceptions.dart';
 import '../core/api/endpoints.dart';
 import '../core/api/observed_capability.dart';
 
@@ -41,12 +42,35 @@ class ServerSettingsRepository {
   /// Partial write: the body is dumped `exclude_unset=True`, so keys not named
   /// keep their rows. Answers the settings the server holds afterwards.
   Future<Map<String, dynamic>> update(Map<String, dynamic> changes) =>
-      writableCapability.watching(() async {
-        final res = await _dio.put<Map<String, dynamic>>(
-          Endpoints.appSettingsUpdate,
-          data: changes,
-        );
-        final data = res.data;
-        return data == null ? const <String, dynamic>{} : asJsonRecord(data);
+      writableCapability.watching(() => _put(changes));
+
+  /// [update] keeping a 400 or 422's sentence, for a value the server judges.
+  Future<Map<String, dynamic>> updateSaying(
+    Map<String, dynamic> changes,
+  ) async {
+    DioException? refused;
+    try {
+      return await writableCapability.watching(() async {
+        try {
+          return await _put(changes);
+        } on DioException catch (e) {
+          refused = e;
+          rethrow;
+        }
       });
+    } on AppApiException {
+      final raw = refused;
+      if (raw != null) throw mapDioExceptionKeepingDetail(raw);
+      rethrow;
+    }
+  }
+
+  Future<Map<String, dynamic>> _put(Map<String, dynamic> changes) async {
+    final res = await _dio.put<Map<String, dynamic>>(
+      Endpoints.appSettingsUpdate,
+      data: changes,
+    );
+    final data = res.data;
+    return data == null ? const <String, dynamic>{} : asJsonRecord(data);
+  }
 }

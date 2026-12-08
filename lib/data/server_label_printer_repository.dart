@@ -6,12 +6,32 @@ import '../core/api/api_exceptions.dart';
 import '../core/api/endpoints.dart';
 import '../core/models/server_label_printer.dart';
 
+/// [guard] that keeps the server's sentence whatever the status: these routes
+/// answer 400, 409, 502, 503 and 504 with what is wrong at the label printer,
+/// and nothing else carries it.
+Future<T> _saying<T>(Future<T> Function() body) async {
+  try {
+    return await body();
+  } on DioException catch (e) {
+    final mapped = mapDioException(e);
+    final detail = serverDetailOf(e.response?.data);
+    if (mapped is! ApiException || detail == null) throw mapped;
+    throw ApiException(
+      mapped.code,
+      statusCode: mapped.statusCode,
+      detail: detail,
+      method: mapped.method,
+      path: mapped.path,
+    );
+  }
+}
+
 /// Posts a print to [path]; the server answers before anything is printed.
 Future<QueuedLabelJob> queueLabelPrint(
   Dio dio,
   String path,
   Map<String, dynamic> body,
-) => guard(() async {
+) => _saying(() async {
   final res = await dio.post<dynamic>(path, data: body);
   final data = res.data;
   final id = data is Map ? toStringOrNull(data['job_id']) : null;
@@ -63,7 +83,7 @@ class ServerLabelPrinterRepository {
   static const _failuresInARow = 5;
 
   Future<LabelPrinterTestResult> test(ServerLabelPrinterSettings values) =>
-      guard(() async {
+      _saying(() async {
         final res = await _dio.post<dynamic>(
           Endpoints.labelPrinterTest,
           data: values.toTestJson(),
