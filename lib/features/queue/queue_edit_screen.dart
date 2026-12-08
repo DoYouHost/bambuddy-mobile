@@ -257,12 +257,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// What the job needs that the user may not print with (#3522), judged on
   /// the overrides it would be sent with. Nothing while the file is unread:
   /// the server judges that itself.
-  List<String> _blockedFilaments({bool watch = true}) {
-    final policies = watch
-        ? ref.watch(filamentPoliciesProvider)
-        : ref.read(filamentPoliciesProvider);
+  List<String> _blockedFilaments() {
+    final policies = ref.watch(filamentPoliciesProvider);
     if (policies == null || widget.item.isCrossModel) return const [];
-    final requirements = _parsedRequirements(watch: watch);
+    final requirements = _parsedRequirements();
     if (requirements.isEmpty) return const [];
     return blockedFilaments(
       requirements,
@@ -1070,7 +1068,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                       item: widget.item,
                       printerId: printerId,
                       printerName: _selectedPrinterName(printerId),
-                      blocked: _blockedFilaments(watch: false),
+                      sentOverrides: _buildPrinterOverrides,
                       confirmLabel: l10n.fmSave,
                       plateId: _plateId,
                       startFrom: _amsMapping ?? const [],

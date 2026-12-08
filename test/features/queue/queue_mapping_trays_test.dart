@@ -262,6 +262,74 @@ void main() {
     expect(find.text(pl.filamentBlockedFile('PLA')), findsOneWidget);
   });
 
+  testWidgets('a type whose only spool is blocked reads blocked, not missing', (
+    tester,
+  ) async {
+    // The file names no preset, so nothing of its own is refused.
+    await open(
+      tester,
+      status: const PrinterStatus(
+        id: 1,
+        ams: [
+          AmsUnit(
+            id: 0,
+            trays: [
+              AmsTray(
+                id: 0,
+                trayType: 'PLA',
+                trayColor: 'FF0000FF',
+                trayInfoIdx: 'GFA01',
+              ),
+            ],
+          ),
+        ],
+      ),
+      policies: noRedTray,
+    );
+
+    expect(find.text(pl.mappingStatusBlocked), findsOneWidget);
+    expect(find.text(pl.mappingStatusTypeNotFound), findsNothing);
+    expect(find.text(reason), findsOneWidget);
+  });
+
+  testWidgets('a blocked spool on the other nozzle is not the reason', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      status: const PrinterStatus(
+        id: 1,
+        amsExtruderMap: {0: 1},
+        ams: [
+          AmsUnit(
+            id: 0,
+            trays: [
+              AmsTray(
+                id: 0,
+                trayType: 'PLA',
+                trayColor: 'FF0000FF',
+                trayInfoIdx: 'GFA01',
+              ),
+            ],
+          ),
+        ],
+      ),
+      requirements: const [
+        FilamentRequirement(
+          slotId: 1,
+          type: 'PLA',
+          color: '#FF0000',
+          nozzleId: 0,
+        ),
+      ],
+      policies: noRedTray,
+    );
+
+    expect(find.text(reason), findsNothing);
+    expect(find.text(pl.mappingTypeNotLoaded), findsOneWidget);
+    expect(find.text(pl.mappingStatusTypeNotFound), findsOneWidget);
+  });
+
   testWidgets('a stored mapping is where it starts', (tester) async {
     // The web seeds its manual picks from the queue item's mapping.
     await open(tester, stored: [1]);

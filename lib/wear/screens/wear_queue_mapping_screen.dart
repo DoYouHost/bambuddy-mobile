@@ -184,7 +184,13 @@ class _MappingBodyState extends ConsumerState<_MappingBody> {
       data.item.filamentOverrides,
       data.policies,
     );
-    final (summary, ink) = blocked.isNotEmpty
+    final (summary, ink) =
+        blocked.isNotEmpty ||
+            // "Type not found" over a row that says blocked would be untrue.
+            comparison.any(
+              (c) =>
+                  c.loaded == null && blockedTrayFor(c, loaded, status) != null,
+            )
         ? (l10n.mappingStatusBlocked, wearFaultText)
         : comparison.any((c) => c.status == FilamentMatch.mismatch)
         ? (l10n.mappingStatusTypeNotFound, wearFaultText)
@@ -293,7 +299,7 @@ class _MappingBodyState extends ConsumerState<_MappingBody> {
       ),
       (name: pick == null ? null : options.colorOf(pick), hex: pick?.color),
     );
-    final refused = blockedTrayFor(c, loaded);
+    final refused = blockedTrayFor(c, loaded, data.status);
     final warning = refused != null
         ? (blockedSlotText(l10n, refused), wearFaultText)
         : switch (c.status) {

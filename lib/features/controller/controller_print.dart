@@ -487,7 +487,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
             child: FilamentBlockedNote(blocked),
           );
     Widget row(int i) => _FilamentRow(
-      refused: blockedTrayFor(comparison[i], loaded),
+      refused: blockedTrayFor(comparison[i], loaded, status.value),
       comparison: comparison[i],
       catalog: catalog,
       status: status.value,

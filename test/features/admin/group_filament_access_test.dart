@@ -36,15 +36,32 @@ Map<String, dynamic> _row(
   },
 };
 
+class _Admin extends CurrentUserNotifier {
+  _Admin(this.onRefresh);
+
+  final void Function() onRefresh;
+
+  @override
+  Future<CurrentUser?> build() async =>
+      const CurrentUser(id: 1, username: 'admin', isAdmin: true);
+
+  @override
+  Future<void> refresh() async => onRefresh();
+}
+
 void main() {
   late RequestLog sent;
   late GroupsRepository repo;
+  late int identityReads;
+
+  setUp(() => identityReads = 0);
 
   /// The server, with [rules] false for one without the setting.
   Future<void> server(
     WidgetTester tester, {
     bool rules = true,
     int patchStatus = 200,
+    Duration? patchDelay,
   }) async {
     final dio = testDio();
     sent = captureRequests(dio);
@@ -76,6 +93,7 @@ void main() {
                   ],
                 }
               : {'detail': 'Refused by the server'},
+          delay: patchDelay,
         ),
         data: Matchers.any,
       );
@@ -94,9 +112,7 @@ void main() {
         retry: neverRetry,
         overrides: [
           groupsRepositoryProvider.overrideWithValue(repo),
-          currentUserOverride(
-            const CurrentUser(id: 1, username: 'admin', isAdmin: true),
-          ),
+          currentUserProvider.overrideWith(() => _Admin(() => identityReads++)),
           fakeServerProfileOverride(authMode: AuthMode.jwt),
           usersListOverride(const []),
         ],
@@ -234,9 +250,32 @@ void main() {
 
     expect(find.byType(GroupFilamentAccessScreen), findsOneWidget);
     expect(find.textContaining('Refused by the server'), findsOneWidget);
+    // Nothing changed, so who we are is not asked again.
+    expect(identityReads, 0);
     // Unlocked: a second try reaches the server.
     await save(tester);
     expect(writes(), hasLength(2));
+  });
+
+  testWidgets('Back waits for the write, so the form gets what was saved', (
+    tester,
+  ) async {
+    await server(tester, patchDelay: const Duration(seconds: 1));
+    await pump(tester, existing: students());
+    await openRules(tester);
+    await tap(tester, find.text(pl.groupFilamentsLimit));
+    await tester.tap(byLogId('group_filaments.save'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(GroupFilamentAccessScreen), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupFilamentAccessScreen), findsNothing);
+    expect(find.text(pl.groupFilamentsSummaryAllow('PETG')), findsOneWidget);
+    expect(identityReads, 1);
   });
 
   testWidgets('a double tap writes once', (tester) async {

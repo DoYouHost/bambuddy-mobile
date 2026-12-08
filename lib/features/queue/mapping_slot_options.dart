@@ -78,12 +78,20 @@ class SlotOptions {
 LoadedFilament? blockedTrayFor(
   FilamentComparison c,
   List<LoadedFilament> loaded,
+  PrinterStatus? status,
 ) {
   final pick = c.loaded;
   if (pick != null) return pick.blocked ? pick : null;
+  // A slot on the other nozzle would not print it under any rules.
+  final nozzle = (status?.filaSwitch?.installed ?? false)
+      ? null
+      : c.requirement.nozzleId;
   return loaded
       .where(
-        (f) => f.blocked && filamentTypesCompatible(f.type, c.requirement.type),
+        (f) =>
+            f.blocked &&
+            (nozzle == null || f.extruderId == nozzle) &&
+            filamentTypesCompatible(f.type, c.requirement.type),
       )
       .firstOrNull;
 }

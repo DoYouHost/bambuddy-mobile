@@ -340,7 +340,9 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       }
       // What a group grants is where a member's permissions come from — your own
       // included.
-      await ref.read(currentUserProvider.notifier).refresh();
+      if (result.isOk) {
+        await ref.read(currentUserProvider.notifier).refresh();
+      }
       ref.invalidate(usersListProvider);
       if (!mounted) return;
       setState(() => _saving = false);

@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/features/queue/queue_edit_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
@@ -257,6 +258,24 @@ void main() {
     expect(byLogId('queue_mapping.confirm'), findsOneWidget);
     expect(find.text(pl.mappingStatusBlocked), findsNothing);
     expect(find.text(_blockedLine), findsNothing);
+  });
+
+  testWidgets('a rule arriving while the sheet is open shows in it', (
+    tester,
+  ) async {
+    await pump(tester, policies: null);
+    await tester.ensureVisible(byLogId('queue_edit.mapping'));
+    await tester.pumpAndSettle();
+    await tester.tap(byLogId('queue_edit.mapping'));
+    await tester.pumpAndSettle();
+    expect(find.text(pl.mappingStatusBlocked), findsNothing);
+
+    ProviderScope.containerOf(
+      tester.element(byLogId('queue_mapping.confirm')),
+    ).read(currentUserProvider.notifier).adopt(_user(_blockBasic));
+    await tester.pumpAndSettle();
+
+    expect(find.text(pl.mappingStatusBlocked), findsOneWidget);
   });
 
   testWidgets('opening the form reads the rules again', (tester) async {

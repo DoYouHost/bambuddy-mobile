@@ -178,7 +178,7 @@ Future<List<int>?> showQueueMappingSheet(
   Map<int, int>? rackChoice,
   void Function(Map<int, int> choice)? onRackChoice,
   double? dialogScale,
-  List<String>? blocked,
+  List<Map<String, dynamic>>? Function()? sentOverrides,
 }) {
   _MappingSheet sheet(_) => _MappingSheet(
     item: item,
@@ -192,7 +192,7 @@ Future<List<int>?> showQueueMappingSheet(
     rackChoice: rackChoice,
     onRackChoice: onRackChoice,
     dialogScale: dialogScale,
-    blocked: blocked,
+    sentOverrides: sentOverrides,
   );
   return dialogScale == null
       ? dashSheet<List<int>>(context, builder: sheet)
@@ -212,12 +212,13 @@ class _MappingSheet extends ConsumerStatefulWidget {
     this.rackChoice,
     this.onRackChoice,
     this.dialogScale,
-    this.blocked,
+    this.sentOverrides,
   });
 
-  /// The filaments the caller's form finds blocked (#3522), judged on what it
-  /// would send; null judges the job as it is stored.
-  final List<String>? blocked;
+  /// The overrides the caller's form would send, for the filament rules to
+  /// judge (#3522); null judges the job as it is stored. Asked on every build,
+  /// as the rules and the file can still be arriving.
+  final List<Map<String, dynamic>>? Function()? sentOverrides;
   final QueueItem item;
   final int printerId;
   final String confirmLabel;
@@ -437,14 +438,19 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     // for two nozzles.
     final dualNozzle = comparison.any((c) => c.requirement.nozzleId != null);
     final rack = mappingRackOf(status, comparison, _rack);
-    final blocked =
-        widget.blocked ??
-        blockedFilaments(
-          [for (final c in comparison) c.requirement],
-          widget.item.filamentOverrides,
-          ref.watch(filamentPoliciesProvider),
-        );
-    final (summary, summaryInk) = blocked.isNotEmpty
+    final sent = widget.sentOverrides;
+    final blocked = blockedFilaments(
+      [for (final c in comparison) c.requirement],
+      sent == null ? widget.item.filamentOverrides : sent(),
+      ref.watch(filamentPoliciesProvider),
+    );
+    final (summary, summaryInk) =
+        blocked.isNotEmpty ||
+            // "Type not found" over a row that says blocked would be untrue.
+            comparison.any(
+              (c) =>
+                  c.loaded == null && blockedTrayFor(c, loaded, status) != null,
+            )
         ? (l10n.mappingStatusBlocked, t.dangerInk)
         : comparison.any((c) => c.status == FilamentMatch.mismatch)
         ? (l10n.mappingStatusTypeNotFound, t.dangerInk)
@@ -886,7 +892,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       (name: required, hex: hex),
       (name: pick == null ? null : options.colorOf(pick), hex: pick?.color),
     );
-    final refused = blockedTrayFor(c, loaded);
+    final refused = blockedTrayFor(c, loaded, options.status);
     // A blocked slot outranks the match: the server picks another for it, and
     // "not loaded" would be untrue.
     final warning = refused != null

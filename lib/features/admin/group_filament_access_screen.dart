@@ -101,43 +101,47 @@ class _GroupFilamentAccessScreenState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
-    return DashBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: dashAppBar(
-          context,
-          title: l10n.groupFilamentsTitle,
-          actions: [
-            dashSaveAction(
-              id: 'group_filaments.save',
-              label: widget.groupId == null
-                  ? l10n.groupFilamentsDone
-                  : l10n.usersSave,
-              busy: _saving,
-              onPressed: _submit,
-            ),
-          ],
-        ),
-        body: AbsorbPointer(
-          absorbing: _saving,
-          child: ListView(
-            padding: screenListPadding(context),
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.groupFilamentsLimit, style: t.bodyStrong),
-                value: _limited,
-                onChanged: (on) => setState(() {
-                  _limited = on;
-                  // The input goes with the switch: nothing unseen is saved.
-                  if (!on) _value.clear();
-                }),
-              ).tagged('group_filaments.limit'),
-              if (!_limited)
-                Text(l10n.groupFilamentsOpen, style: t.labelSoft)
-              else
-                ..._editor(l10n, t),
+    // Left mid-write, the group form would keep the old rules and save them back.
+    return PopScope(
+      canPop: !_saving,
+      child: DashBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: dashAppBar(
+            context,
+            title: l10n.groupFilamentsTitle,
+            actions: [
+              dashSaveAction(
+                id: 'group_filaments.save',
+                label: widget.groupId == null
+                    ? l10n.groupFilamentsDone
+                    : l10n.usersSave,
+                busy: _saving,
+                onPressed: _submit,
+              ),
             ],
+          ),
+          body: AbsorbPointer(
+            absorbing: _saving,
+            child: ListView(
+              padding: screenListPadding(context),
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.groupFilamentsLimit, style: t.bodyStrong),
+                  value: _limited,
+                  onChanged: (on) => setState(() {
+                    _limited = on;
+                    // The input goes with the switch: nothing unseen is saved.
+                    if (!on) _value.clear();
+                  }),
+                ).tagged('group_filaments.limit'),
+                if (!_limited)
+                  Text(l10n.groupFilamentsOpen, style: t.labelSoft)
+                else
+                  ..._editor(l10n, t),
+              ],
+            ),
           ),
         ),
       ),
@@ -297,7 +301,9 @@ class _GroupFilamentAccessScreenState
         ..invalidate(groupsListProvider)
         ..invalidate(groupDetailProvider(id));
       // The group may be one of the signed-in user's own.
-      await providers.read(currentUserProvider.notifier).refresh();
+      if (result.isOk) {
+        await providers.read(currentUserProvider.notifier).refresh();
+      }
       messenger.snack(userWriteText(l10n, result, l10n.groupsSaved));
       if (!mounted) return;
       setState(() => _saving = false);
