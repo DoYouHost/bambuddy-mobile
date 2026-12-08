@@ -9181,5 +9181,6 @@
   },
   "projectLabelNote": "Note",
   "projectLabelCopies": "Number of labels",
-  "projectLabelPrint": "Print on the server's printer"
+  "projectLabelPrint": "Print on the server's printer",
+  "labelServerPrintRollOnly": "The server's printer takes the roll format only."
 }

@@ -83,6 +83,8 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final visible = _visible;
+    // Held for the whole flow, so the sheets that follow open knowing it.
+    ref.watch(serverLabelPrinterProvider);
     final allVisibleChecked =
         visible.isNotEmpty && visible.every((s) => _selected.contains(s.id));
 
@@ -308,7 +310,7 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
 
     // Step 4: what goes on the label and where the file goes. Closed without
     // "Print" cancels, like the steps before it.
-    final destination = await dashSurfaceSheet<LabelDestination>(
+    final choice = await dashSurfaceSheet<_LabelChoice>(
       context,
       builder: (_) => _LabelOptionsSheet(
         stock: stock,
@@ -316,7 +318,8 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
         startingPosition: startingPosition,
       ),
     );
-    if (destination == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    final destination = choice.destination;
 
     final prefs = ref.read(labelPrintPrefsProvider);
     final png = canChoose && prefs.format == SpoolLabelFormat.png;
@@ -334,12 +337,34 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
 
     setState(() => _busy = true);
     try {
+      if (destination == LabelDestination.serverPrinter) {
+        final printer = ref.read(serverLabelPrinterRepositoryProvider);
+        final job = await ref
+            .read(inventoryRepositoryProvider)
+            .printLabels(
+              SpoolLabelRequest(
+                spoolIds: ids,
+                template: template,
+                roll: choice.roll,
+                fields: chosenFields,
+              ),
+            );
+        if (mounted) Navigator.of(context).pop();
+        await reportLabelJob(
+          printer: printer,
+          job: job,
+          messenger: messenger,
+          l10n: l10n,
+        );
+        return;
+      }
       final file = await ref
           .read(inventoryRepositoryProvider)
           .renderLabels(
             SpoolLabelRequest(
               spoolIds: ids,
               template: template,
+              roll: choice.roll,
               layout: stock.layout,
               monochrome: prefs.monochrome,
               startingPosition: startingPosition,
@@ -371,6 +396,9 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
           await Printing.sharePdf(bytes: file, filename: filename);
         case LabelDestination.share || LabelDestination.save:
           await _handOff(file, filename, kind, destination, messenger, l10n);
+        // Handled above: nothing is rendered for it here.
+        case LabelDestination.serverPrinter:
+          break;
         case LabelDestination.system:
           await Printing.layoutPdf(
             onLayout: (_) => file,
@@ -382,11 +410,16 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
       }
     } on AppApiException catch (e) {
       if (mounted) setState(() => _busy = false);
+      // A refused server print says why in its own words.
+      final detail = destination == LabelDestination.serverPrinter
+          ? (e is ApiException ? e.detail : null)
+          : null;
       showApiFailure(
         mounted ? messenger : null,
         e,
         l10n,
         action: 'labels.print',
+        message: detail == null ? null : l10n.labelJobError(detail),
       );
     } catch (e) {
       if (mounted) setState(() => _busy = false);
@@ -671,6 +704,17 @@ class _TemplateSheet extends ConsumerWidget {
               title: label,
               hint: hint,
               onTap: () => Navigator.of(context).pop(LabelStock(template)),
+            ),
+          // A server with a label printer of its own knows the roll format,
+          // set up or not: it also renders to a file.
+          if (ref.watch(serverLabelPrinterProvider) != null)
+            _StockCard(
+              id: 'labels.roll',
+              title: l10n.labelRollTemplate,
+              hint: l10n.labelRollTemplateHint,
+              onTap: () => Navigator.of(
+                context,
+              ).pop(const LabelStock(SpoolLabelTemplate.roll)),
             ),
           if (custom && saved.isNotEmpty) ...[
             Padding(
@@ -983,7 +1027,9 @@ class _CheckRow extends StatelessWidget {
   /// reports under one name.
   final String id;
   final bool value;
-  final ValueChanged<bool> onChanged;
+
+  /// Null shows the box as it is and takes no tap.
+  final ValueChanged<bool>? onChanged;
   final String label;
   final String? hint;
 
@@ -992,7 +1038,10 @@ class _CheckRow extends StatelessWidget {
     final t = DashTokens.of(context);
     return InkWell(
       borderRadius: BorderRadius.circular(DashRadius.md),
-      onTap: () => onChanged(!value),
+      onTap: switch (onChanged) {
+        final change? => () => change(!value),
+        null => null,
+      },
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
         child: Center(
@@ -1004,7 +1053,9 @@ class _CheckRow extends StatelessWidget {
                 Icon(
                   value ? Icons.check_box : Icons.check_box_outline_blank,
                   size: DashIcon.md,
-                  color: value ? t.accentGreenInk : t.textTertiary,
+                  color: value && onChanged != null
+                      ? t.accentGreenInk
+                      : t.textTertiary,
                 ),
                 const SizedBox(width: DashSpace.md),
                 Expanded(

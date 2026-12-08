@@ -19963,6 +19963,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Print on the server\'s printer'**
   String get projectLabelPrint;
+
+  /// No description provided for @labelServerPrintRollOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The server\'s printer takes the roll format only.'**
+  String get labelServerPrintRollOnly;
 }
 
 class _AppLocalizationsDelegate

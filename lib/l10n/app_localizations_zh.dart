@@ -11603,4 +11603,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get projectLabelPrint => '用服务器打印机打印';
+
+  @override
+  String get labelServerPrintRollOnly => '服务器打印机只支持卷筒格式。';
 }

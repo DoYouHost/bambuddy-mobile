@@ -7,7 +7,7 @@ part of 'inventory_screen.dart';
 /// showed, so what the caller does is what the user saw. The chosen lines are
 /// kept per [template] — a small label has room for less than
 /// a large one.
-class _LabelOptionsSheet extends ConsumerWidget {
+class _LabelOptionsSheet extends ConsumerStatefulWidget {
   const _LabelOptionsSheet({
     required this.stock,
     required this.labelCount,
@@ -21,10 +21,41 @@ class _LabelOptionsSheet extends ConsumerWidget {
   final int labelCount;
   final int startingPosition;
 
-  SpoolLabelTemplate get template => stock.template;
+  @override
+  ConsumerState<_LabelOptionsSheet> createState() => _LabelOptionsState();
+}
+
+/// What "Print" closes the options with: where the labels go, and the tape and
+/// length shown, for the roll format.
+typedef _LabelChoice = ({LabelDestination destination, RollSpec? roll});
+
+class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
+  final _length = TextEditingController();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    _length.text = _mm(
+      ref.read(labelPrintPrefsProvider).rollLength ?? rollDefaultLengthMm,
+    );
+  }
+
+  @override
+  void dispose() {
+    _length.dispose();
+    super.dispose();
+  }
+
+  static String _mm(double value) =>
+      value == value.roundToDouble() ? '${value.round()}' : '$value';
+
+  LabelStock get stock => widget.stock;
+  SpoolLabelTemplate get template => stock.template;
+  int get labelCount => widget.labelCount;
+  int get startingPosition => widget.startingPosition;
+
+  @override
+  Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final prefs = ref.watch(labelPrintPrefsProvider);
@@ -45,11 +76,26 @@ class _LabelOptionsSheet extends ConsumerWidget {
             dpi: prefs.dpi,
           )
         : null;
+    final isRoll = template == SpoolLabelTemplate.roll;
+    final server = ref.watch(serverLabelPrinterProvider);
+    final printsOnServer =
+        (server?.configured ?? false) &&
+        ref.watch(permissionProvider(Permissions.inventoryUpdate));
+    final serverOffered = isRoll && printsOnServer;
     final destination = prefs.resolveDestination(
       printerSet: printerSet,
       printerFits: printerFits,
       png: png,
+      serverOffered: serverOffered,
     );
+    final onServer = destination == LabelDestination.serverPrinter;
+    final tape = rollTapeFor(prefs.rollTape, server);
+    final roll = isRoll ? RollSpec.from(tape, _length.text) : null;
+    final held = LabelTape.of(server?.tape);
+    final wrongTape = onServer && held != null && held.id != tape;
+    final cap = onServer && roll != null
+        ? printCapProblem(labelCount, roll.lengthMm)
+        : null;
     void update(LabelPrintPrefs next) =>
         ref.read(labelPrintPrefsProvider.notifier).set(next);
 
@@ -84,6 +130,7 @@ class _LabelOptionsSheet extends ConsumerWidget {
               ),
               children: [
                 Text(l10n.labelOptionsTitle, style: t.titleLg),
+                if (isRoll) ..._rollFields(context, l10n, prefs, tape, update),
                 if (canChoose) ...[
                   const SizedBox(height: DashSpace.lg),
                   Row(
@@ -139,13 +186,18 @@ class _LabelOptionsSheet extends ConsumerWidget {
                 ],
                 _CheckRow(
                   id: 'label_options.monochrome',
-                  value: prefs.monochrome,
-                  onChanged: (v) => update(prefs.copyWith(monochrome: v)),
+                  value: onServer || prefs.monochrome,
+                  onChanged: onServer
+                      ? null
+                      : (v) => update(prefs.copyWith(monochrome: v)),
                   label: l10n.inventoryLabelsMonochrome,
-                  hint: l10n.inventoryLabelsMonochromeHint,
+                  hint: onServer
+                      ? l10n.labelServerPrintMono
+                      : l10n.inventoryLabelsMonochromeHint,
                 ),
                 const SizedBox(height: DashSpace.md),
-                if (canChoose) ...[
+                // The server renders what it prints: no file to choose.
+                if (canChoose && !onServer) ...[
                   _ChipRow(
                     id: 'label_options.format',
                     label: l10n.labelFormatTitle,
@@ -203,11 +255,30 @@ class _LabelOptionsSheet extends ConsumerWidget {
                     LabelDestination.save: l10n.labelSendSave,
                     if (!png && printerSet)
                       LabelDestination.labelPrinter: l10n.labelSendPrinter,
+                    if (serverOffered)
+                      LabelDestination.serverPrinter:
+                          l10n.labelSendServerPrinter,
                   },
                   value: destination,
                   onChanged: (v) => update(prefs.copyWith(destination: v)),
                 ),
-                if (!png && !printerSet) _SetUpLabelPrinterRow(),
+                if (onServer)
+                  _serverNote(context, switch (cap) {
+                    PrintCapProblem.tooMany => l10n.labelServerPrintTooMany(
+                      maxServerPrintLabels,
+                    ),
+                    PrintCapProblem.tooLong => l10n.labelServerPrintTooLong(
+                      (labelCount * roll!.lengthMm).ceil(),
+                      maxServerPrintTapeMm,
+                    ),
+                    null when wrongTape => l10n.labelServerPrintWrongTape(
+                      held.label,
+                    ),
+                    null => l10n.labelServerPrintNote,
+                  }, blocked: cap != null || wrongTape)
+                else if (!isRoll && printsOnServer)
+                  _serverNote(context, l10n.labelServerPrintRollOnly),
+                if (!png && !printerSet && !onServer) _SetUpLabelPrinterRow(),
                 if (destination == LabelDestination.labelPrinter)
                   ..._printerOptions(context, l10n, prefs, update),
               ],
@@ -226,12 +297,19 @@ class _LabelOptionsSheet extends ConsumerWidget {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: overCap != null
+                onPressed:
+                    overCap != null ||
+                        (isRoll && roll == null) ||
+                        cap != null ||
+                        wrongTape
                     ? null
-                    : () => Navigator.of(context).pop(destination),
+                    : () => Navigator.of(
+                        context,
+                      ).pop((destination: destination, roll: roll)),
                 icon: Icon(switch (destination) {
                   LabelDestination.system ||
-                  LabelDestination.labelPrinter => Icons.print_outlined,
+                  LabelDestination.labelPrinter ||
+                  LabelDestination.serverPrinter => Icons.print_outlined,
                   LabelDestination.share => Icons.ios_share,
                   LabelDestination.save => Icons.save_alt,
                 }, size: DashIcon.md),
@@ -242,6 +320,79 @@ class _LabelOptionsSheet extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  Widget _serverNote(
+    BuildContext context,
+    String text, {
+    bool blocked = false,
+  }) {
+    final t = DashTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: DashSpace.xs),
+      child: Semantics(
+        liveRegion: blocked,
+        child: Text(
+          text,
+          style: blocked
+              ? t.microSoft.legible.copyWith(color: t.dangerInk)
+              : t.microSoft.legible,
+        ),
+      ),
+    );
+  }
+
+  /// The tape, and how long each label is cut; die-cut labels have their own.
+  List<Widget> _rollFields(
+    BuildContext context,
+    AppLocalizations l10n,
+    LabelPrintPrefs prefs,
+    String tape,
+    ValueChanged<LabelPrintPrefs> update,
+  ) {
+    final t = DashTokens.of(context);
+    final fixed = LabelTape.of(tape)?.lengthMm;
+    return [
+      const SizedBox(height: DashSpace.lg),
+      _ChipRow<String>(
+        id: 'label_options.tape',
+        label: l10n.labelRollMedia,
+        options: {for (final item in labelTapes) item.id: item.label},
+        value: tape,
+        onChanged: (v) => update(prefs.copyWith(rollTape: v)),
+      ),
+      const SizedBox(height: DashSpace.md),
+      if (fixed != null)
+        TextFormField(
+          key: ValueKey(tape),
+          initialValue: '$fixed',
+          enabled: false,
+          style: t.bodyStrong,
+          decoration: dashFieldDecoration(t, labelText: l10n.labelRollLength),
+        ).tagged('label_options.length_fixed')
+      else
+        TextField(
+          controller: _length,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          style: t.bodyStrong,
+          decoration: dashFieldDecoration(t, labelText: l10n.labelRollLength)
+              .copyWith(
+                errorMaxLines: 3,
+                errorText: parseRollLength(_length.text) == null
+                    ? l10n.labelRollLengthInvalid(
+                        rollMinLengthMm.round(),
+                        rollMaxLengthMm.round(),
+                      )
+                    : null,
+              ),
+          onChanged: (text) {
+            // Kept once it is a length the server takes.
+            final value = parseRollLength(text);
+            setState(() {});
+            if (value != null) update(prefs.copyWith(rollLength: value));
+          },
+        ).tagged('label_options.length'),
+    ];
   }
 
   /// The print server's own job options: copies, and where the cutter fires.

@@ -4682,5 +4682,6 @@
   "projectLabelQuantityInvalid": "Wpisz liczbę całkowitą od 1 do {max}.",
   "projectLabelNote": "Notatka",
   "projectLabelCopies": "Liczba etykiet",
-  "projectLabelPrint": "Drukuj na drukarce serwera"
+  "projectLabelPrint": "Drukuj na drukarce serwera",
+  "labelServerPrintRollOnly": "Drukarka serwera drukuje tylko format Rolka."
 }

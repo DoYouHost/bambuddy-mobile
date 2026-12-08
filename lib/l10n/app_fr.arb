@@ -5371,5 +5371,6 @@
   "projectLabelQuantityInvalid": "Saisissez un nombre entier de 1 à {max}.",
   "projectLabelNote": "Note",
   "projectLabelCopies": "Nombre d'étiquettes",
-  "projectLabelPrint": "Imprimer sur l'imprimante du serveur"
+  "projectLabelPrint": "Imprimer sur l'imprimante du serveur",
+  "labelServerPrintRollOnly": "L'imprimante du serveur n'accepte que le format Rouleau."
 }

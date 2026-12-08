@@ -12256,6 +12256,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get projectLabelPrint => 'Imprimir na impressora do servidor';
+
+  @override
+  String get labelServerPrintRollOnly =>
+      'A impressora do servidor só aceita o formato Rolo.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24521,4 +24525,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get projectLabelPrint => 'Imprimir na impressora do servidor';
+
+  @override
+  String get labelServerPrintRollOnly =>
+      'A impressora do servidor só aceita o formato Rolo.';
 }

@@ -5371,5 +5371,6 @@
   "projectLabelQuantityInvalid": "Introduce un número entero de 1 a {max}.",
   "projectLabelNote": "Nota",
   "projectLabelCopies": "Número de etiquetas",
-  "projectLabelPrint": "Imprimir en la impresora del servidor"
+  "projectLabelPrint": "Imprimir en la impresora del servidor",
+  "labelServerPrintRollOnly": "La impresora del servidor solo admite el formato Rollo."
 }

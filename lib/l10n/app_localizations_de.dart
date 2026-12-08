@@ -12253,4 +12253,8 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get projectLabelPrint => 'Auf dem Drucker des Servers drucken';
+
+  @override
+  String get labelServerPrintRollOnly =>
+      'Der Drucker des Servers druckt nur das Format Rolle.';
 }

@@ -3353,5 +3353,6 @@
   "projectLabelQuantityInvalid": "请输入 1 到 {max} 之间的整数。",
   "projectLabelNote": "备注",
   "projectLabelCopies": "标签数量",
-  "projectLabelPrint": "用服务器打印机打印"
+  "projectLabelPrint": "用服务器打印机打印",
+  "labelServerPrintRollOnly": "服务器打印机只支持卷筒格式。"
 }

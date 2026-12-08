@@ -5371,5 +5371,6 @@
   "projectLabelQuantityInvalid": "Ganze Zahl von 1 bis {max} eingeben.",
   "projectLabelNote": "Notiz",
   "projectLabelCopies": "Anzahl Etiketten",
-  "projectLabelPrint": "Auf dem Drucker des Servers drucken"
+  "projectLabelPrint": "Auf dem Drucker des Servers drucken",
+  "labelServerPrintRollOnly": "Der Drucker des Servers druckt nur das Format Rolle."
 }

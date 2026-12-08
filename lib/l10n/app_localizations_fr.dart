@@ -12386,4 +12386,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get projectLabelPrint => 'Imprimer sur l\'imprimante du serveur';
+
+  @override
+  String get labelServerPrintRollOnly =>
+      'L\'imprimante du serveur n\'accepte que le format Rouleau.';
 }
