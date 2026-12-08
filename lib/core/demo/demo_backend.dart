@@ -16,6 +16,7 @@ import '../models/pipeline_run.dart';
 import '../models/print_run.dart';
 import '../models/queue_item.dart'
     show kModelGateWaitReason, kPreviousFailureGate;
+import '../models/server_label_printer.dart';
 import '../models/label_template.dart';
 import '../models/panda_breath.dart';
 import '../models/spool_label.dart';
@@ -783,7 +784,18 @@ class DemoBackend {
         // a partial body — so the demo has to merge rather than replace, or a
         // switch would take every other value on the screen down with it.
         if (m == 'PUT' || m == 'PATCH') _settingsWrites.addAll(body);
-        return demoOk({..._settings, ..._settingsWrites});
+        // The test print answers for the tape the form holds.
+        if (at(1, 'label-printer') && m == 'POST') {
+          final tape = LabelTape.of('${body['tape']}');
+          return demoOk({
+            'status': {
+              'media_width_mm': tape?.widthMm ?? int.tryParse(tape?.id ?? ''),
+              'media_type': tape?.isDieCut ?? false ? 'die-cut' : 'continuous',
+              'errors': const <String>[],
+            },
+          });
+        }
+        return demoOk(_servedSettings);
 
       case 'slice-jobs':
         return _sliceJobRoute(id(1));
@@ -809,6 +821,21 @@ class DemoBackend {
 
       case 'label-templates':
         return _labelTemplates.route(m, s, body);
+
+      // A demo print is over by the time it is asked about.
+      case 'labels':
+        final total = at(1, 'print-jobs') && s.length > 2
+            ? _printJobs[s[2]]
+            : null;
+        return total == null
+            ? demoNotFound()
+            : demoOk({
+                'id': s[2],
+                'state': 'done',
+                'total': total,
+                'printed': total,
+                'error': null,
+              });
     }
     return null;
   }
@@ -844,6 +871,44 @@ class DemoBackend {
       });
     }
     return demoRefuse(401, 'Incorrect username or password');
+  }
+
+  /// `GET /settings`: what was written over the fixture, and the one key the
+  /// server derives.
+  Map<String, dynamic> get _servedSettings {
+    final all = <String, dynamic>{..._settings, ..._settingsWrites};
+    all['label_printer_configured'] =
+        '${all['label_printer_type'] ?? ''}'.isNotEmpty &&
+        '${all['label_printer_host'] ?? ''}'.isNotEmpty;
+    return all;
+  }
+
+  final _printJobs = <String, int>{};
+
+  /// The server's own label printer (#3612): the refusals of `printer_for`,
+  /// then a job.
+  DemoResult _queueLabelPrint(int labels, Map<String, dynamic> body) {
+    final settings = _servedSettings;
+    if (settings['label_printer_configured'] != true) {
+      return demoRefuse(400, 'No label printer is set up');
+    }
+    final roll = body['roll'];
+    if (body['template'] != 'roll' || roll is! Map) {
+      return demoRefuse(
+        400,
+        'Choose the roll format to print on a label printer',
+      );
+    }
+    final held = '${settings['label_printer_tape']}';
+    if (roll['tape'] != held) {
+      return demoRefuse(400, 'The label printer is set up for $held mm tape');
+    }
+    if (labels < 1 || labels > maxServerPrintLabels) {
+      return demoRefuse(422, 'Print 1 to $maxServerPrintLabels labels');
+    }
+    final id = 'demo-${_printJobs.length + 1}';
+    _printJobs[id] = labels;
+    return demoOk({'job_id': id, 'total': labels});
   }
 
   /// What `PUT /settings/` has been asked to change this session. Kept apart
@@ -918,6 +983,12 @@ class DemoBackend {
     // Off the server's default of 20, so the spool list and the notification
     // settings row visibly read it. The Silk Gold spool (9.5% left) is below it.
     'low_stock_threshold': 15.0,
+    // A label printer on the server's network, so printing on it is offered
+    // (#3612). 62 mm, off the server's default of 50.
+    'label_printer_type': 'brother_ql',
+    'label_printer_host': '192.168.1.60',
+    'label_printer_model': 'QL-820NWB',
+    'label_printer_tape': '62',
   };
 
   Map<String, dynamic> get _demoUser => {
@@ -7856,6 +7927,26 @@ class DemoBackend {
       return demoRefuse(422, 'invalid sheet layout');
     }
 
+    // `roll_only_for_roll`.
+    final rawRoll = body['roll'];
+    if ((template == SpoolLabelTemplate.roll) != (rawRoll is Map)) {
+      return demoRefuse(
+        422,
+        'roll is required for template "roll" and not allowed otherwise',
+      );
+    }
+    final tape = rawRoll is Map ? LabelTape.of('${rawRoll['tape']}') : null;
+    final length = rawRoll is Map
+        ? (rawRoll['length_mm'] as num?)?.toDouble()
+        : null;
+    if (rawRoll != null &&
+        (tape == null ||
+            length == null ||
+            length < rollMinLengthMm ||
+            length > rollMaxLengthMm)) {
+      return demoRefuse(422, 'invalid roll');
+    }
+
     final capacity = layout?.capacity ?? template.sheetCapacity;
     final start = (body['starting_position'] as num?)?.toInt() ?? 1;
     if (start < 1 || start > (capacity ?? 1)) {
@@ -7901,6 +7992,13 @@ class DemoBackend {
           DemoLabelSpool.fromJson(_spools.firstWhere((x) => x['id'] == id)),
       ],
       template: template,
+      roll: tape == null || length == null
+          ? null
+          : (
+              widthMm: (tape.widthMm ?? int.parse(tape.id)).toDouble(),
+              lengthMm: tape.lengthMm?.toDouble() ?? length,
+            ),
+
       layout: layout,
       fields: fields,
       monochrome: body['monochrome'] == true,
@@ -7921,6 +8019,12 @@ class DemoBackend {
     if (s.length < 2) return demoNotFound();
     switch (s[1]) {
       case 'labels':
+        if (m == 'POST' && s.length == 3 && s[2] == 'print') {
+          return _queueLabelPrint(
+            (body['spool_ids'] as List? ?? const []).length,
+            body,
+          );
+        }
         return m == 'POST' && s.length == 2
             ? _renderLabels(body)
             : demoNotFound();
@@ -9613,6 +9717,12 @@ class DemoBackend {
     Map<String, String> q,
     Map<String, dynamic> body,
   ) {
+    if (m == 'POST' && s.length == 3 && s[1] == 'labels' && s[2] == 'print') {
+      return _queueLabelPrint(
+        (body['items'] as List? ?? const []).length,
+        body,
+      );
+    }
     if (s.length == 1) {
       if (m == 'GET') {
         var list = _projects;
