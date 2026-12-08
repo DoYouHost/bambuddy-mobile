@@ -541,14 +541,18 @@ void main() {
   });
 
   // The file is Basic in this colour and the job had picked Matte of it.
-  for (final (saved, sent) in [('GFA01', null), ('GFA00', 'GFA00')]) {
-    testWidgets('back to the original, saved $saved sends $sent', (
+  for (final (own, saved, sent) in [
+    ('GFA00', 'GFA01', null),
+    ('GFA00', 'GFA00', 'GFA00'),
+    (null, 'GFA01', null),
+  ]) {
+    testWidgets('back to the original of $own, saved $saved sends $sent', (
       tester,
     ) async {
       await open(
         tester,
         slotColor: '#123456',
-        slotVariant: 'GFA00',
+        slotVariant: own,
         loaded: const [basic, matte],
         item: stored({'color': '#123456', 'tray_info_idx': saved}),
       );
@@ -597,4 +601,17 @@ void main() {
       expect((await send(tester, edit: true))['tray_info_idx'], 'GFA00');
     },
   );
+
+  testWidgets('a re-tap of the shelf row shown leaves the box unticked', (
+    tester,
+  ) async {
+    await open(tester);
+    await choose(tester, _brownOption);
+    await tester.tap(box());
+    await tester.pumpAndSettle();
+
+    await choose(tester, _brownOption);
+
+    expect(ticked(tester), isFalse);
+  });
 }

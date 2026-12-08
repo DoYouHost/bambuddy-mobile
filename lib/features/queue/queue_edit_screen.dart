@@ -1546,17 +1546,15 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
           (o['type']?.toString() ?? '').toUpperCase() == type.toUpperCase() &&
           hex(o['color']) == hex(color);
       // A variant the file itself does not name was a pick, and this slot has
-      // none any more: unlike the web, which would go on asking for it.
-      final own =
-          _parsedRequirements()
-              .where((r) => r.slotId == slotId)
-              .firstOrNull
-              ?.trayInfoIdx ??
-          '';
+      // none any more: unlike the web, which would go on asking for it. With no
+      // parsed file to compare, it is kept.
+      final file = _parsedRequirements()
+          .where((r) => r.slotId == slotId)
+          .firstOrNull;
       return idx is String &&
               idx.isNotEmpty &&
               same &&
-              (own.isEmpty || idx == own)
+              (file == null || idx == file.trayInfoIdx)
           ? {'tray_info_idx': idx}
           : null;
     }
