@@ -11,6 +11,8 @@ import '../core/models/inventory_bulk.dart';
 import '../core/models/inventory_reference.dart';
 import '../core/models/spool_nozzle_range.dart';
 import '../core/models/spool_label.dart';
+import '../core/models/server_label_printer.dart';
+import 'server_label_printer_repository.dart';
 import '../core/models/spool_preset_override.dart';
 import '../core/format/system_clock_sync.dart';
 
@@ -188,6 +190,9 @@ abstract class SpoolInventorySource {
 
   /// Renders the labels [request] describes and returns the PDF bytes.
   Future<Uint8List> renderLabels(SpoolLabelRequest request);
+
+  /// Queues [request] on the server's own label printer (#3612).
+  Future<QueuedLabelJob> printLabels(SpoolLabelRequest request);
 
   /// One spool's per-printer-model preset overrides, and the replace that
   /// writes them back (server 1.2.6; see [SpoolPresetOverride]).
@@ -571,6 +576,14 @@ class NativeInventorySource implements SpoolInventorySource {
   Future<Uint8List> renderLabels(SpoolLabelRequest request) =>
       _postLabels(_dio, Endpoints.inventoryLabels, request);
 
+  @override
+  Future<QueuedLabelJob> printLabels(SpoolLabelRequest request) =>
+      queueLabelPrint(
+        _dio,
+        Endpoints.inventoryLabelsPrint,
+        request.toPrintJson(),
+      );
+
   /// Not on [SpoolInventorySource]: the aggregate reads the built-in spool
   /// table, which Spoolman leaves empty, so there is nothing to ask it.
   ///
@@ -835,6 +848,14 @@ class SpoolmanInventorySource implements SpoolInventorySource {
   @override
   Future<Uint8List> renderLabels(SpoolLabelRequest request) =>
       _postLabels(_dio, Endpoints.spoolmanLabels, request);
+
+  @override
+  Future<QueuedLabelJob> printLabels(SpoolLabelRequest request) =>
+      queueLabelPrint(
+        _dio,
+        Endpoints.spoolmanLabelsPrint,
+        request.toPrintJson(),
+      );
 
   @override
   Future<List<SpoolPresetOverride>> fetchPresetOverrides(int spoolId) =>

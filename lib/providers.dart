@@ -52,6 +52,7 @@ import 'core/models/inventory.dart'
 import 'core/models/printer.dart';
 import 'core/models/label_template.dart';
 import 'core/models/makerworld.dart';
+import 'core/models/server_label_printer.dart';
 import 'data/account_repository.dart';
 import 'data/ai_detection_repository.dart';
 import 'data/ams_history_repository.dart';
@@ -88,6 +89,7 @@ import 'data/projects_repository.dart';
 import 'data/batch_repository.dart';
 import 'data/queue_repository.dart';
 import 'data/scheduled_drying_repository.dart';
+import 'data/server_label_printer_repository.dart';
 import 'data/server_settings_repository.dart';
 import 'data/skip_objects_repository.dart';
 import 'data/slicer_repository.dart';
@@ -1295,6 +1297,16 @@ final serverSettingsProvider =
 final serverUiFlagsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref.watch(serverSettingsRepositoryProvider).fetchUiFlags(),
 );
+
+/// The server's own label printer (#3612), null on a server without it.
+final serverLabelPrinterProvider = Provider.autoDispose<ServerLabelPrinter?>(
+  (ref) => serverLabelPrinterFrom(ref.watch(serverUiFlagsProvider).value),
+);
+
+final serverLabelPrinterRepositoryProvider =
+    Provider<ServerLabelPrinterRepository>(
+      (ref) => ServerLabelPrinterRepository(ref.watch(apiClientProvider).dio),
+    );
 
 /// Whether the server enforces cost-center billing, which makes every queue
 /// create, edit and start need a `cost_center_id` (maziggy/bambuddy #3256),

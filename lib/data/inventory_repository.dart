@@ -7,6 +7,7 @@ import '../core/models/inventory.dart';
 import '../core/models/inventory_bulk.dart';
 import '../core/models/inventory_reference.dart';
 import '../core/models/spool_label.dart';
+import '../core/models/server_label_printer.dart';
 import '../core/models/spool_nozzle_range.dart';
 import '../core/models/spool_preset_override.dart';
 import 'inventory_source.dart';
@@ -185,6 +186,9 @@ class InventoryRepository {
 
   Future<Uint8List> renderLabels(SpoolLabelRequest request) =>
       _on((s) => s.renderLabels(request));
+
+  Future<QueuedLabelJob> printLabels(SpoolLabelRequest request) =>
+      _on((s) => s.printLabels(request));
 
   /// Stock and spend per material number; [from]/[to] are inclusive calendar
   /// days and narrow only the consumption and cost. Empty on Spoolman, whose

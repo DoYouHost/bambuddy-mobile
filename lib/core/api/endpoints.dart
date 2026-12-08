@@ -1237,6 +1237,19 @@ abstract final class Endpoints {
   /// 500 ids and 404s if any id is unknown.
   static const inventoryLabels = '$apiPrefix/inventory/labels';
 
+  /// The server's own label printer (#3612): `202 {job_id, total}`, then
+  /// [labelPrintJob]. `inventory:update`, as a print uses up tape.
+  static const inventoryLabelsPrint = '$inventoryLabels/print';
+  static const projectLabelsPrint = '$apiPrefix/projects/labels/print';
+
+  /// `{id, state, total, printed, error}`, kept 15 minutes after it ends.
+  static String labelPrintJob(String id) =>
+      '$apiPrefix/labels/print-jobs/${Uri.encodeComponent(id)}';
+
+  /// Prints a small label with the values sent, saved or not.
+  /// `settings:update`.
+  static const labelPrinterTest = '$apiPrefix/settings/label-printer/test';
+
   /// Saved custom label sheets (`LabelTemplateResponse[]`, server #3296) —
   /// `POST` here, `PUT`/`DELETE` on [labelTemplate]. One list for both
   /// inventory backends, and everyone on the install sees it.
@@ -1350,6 +1363,7 @@ abstract final class Endpoints {
   /// Spoolman counterpart of [inventoryLabels]. Note the path is NOT under
   /// `/spoolman/inventory/` — the label routes live at `/spoolman/labels`.
   static const spoolmanLabels = '$apiPrefix/spoolman/labels';
+  static const spoolmanLabelsPrint = '$spoolmanLabels/print';
 
   /// Spoolman counterpart of [inventorySpoolFilamentPresets]. Spoolman owns the
   /// spool, bambuddy owns the override rows, so they are stored locally and
