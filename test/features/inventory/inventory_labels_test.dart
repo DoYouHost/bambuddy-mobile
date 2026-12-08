@@ -1351,15 +1351,17 @@ void main() {
               expect(tops, hasLength(1), reason: '"${word[0]}" in "$text"');
             }
           }
-          // Normal text keeps the web's two columns.
+          // Normal text keeps the web's two columns. `Text` only: the
+          // checkbox icons are paragraphs with an edge of their own.
           if (scale == 1) {
-            expect(
-              {
-                for (final element in names.evaluate())
-                  tester.getTopLeft(find.byWidget(element.widget)).dx.round(),
-              }.length,
-              greaterThan(1),
+            final labels = find.descendant(
+              of: byLogId('label_options.field'),
+              matching: find.byType(Text),
             );
+            expect({
+              for (var i = 0; i < labels.evaluate().length; i++)
+                tester.getTopLeft(labels.at(i)).dx.round(),
+            }, hasLength(2));
           }
           expect(tester.takeException(), isNull);
         });
