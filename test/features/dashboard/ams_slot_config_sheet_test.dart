@@ -769,7 +769,7 @@ void main() {
     testWidgets('the slot keeps the calibration it is printing with', (
       tester,
     ) async {
-      // A profile bound to the slot need not agree with the preset's name;
+      // A profile bound to the slot need not agree with its own filament;
       // dropping it would write the printer back to its default K in silence.
       final repo = _FakeRepo()..profiles = const [calibrated, forPetg];
       await openSheet(
@@ -782,6 +782,7 @@ void main() {
           label: 'AMS-A · 3',
           printerModel: 'X1C',
           nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
           currentCaliIdx: 9,
         ),
       );
@@ -823,6 +824,75 @@ void main() {
 
       expect(find.text('eSUN PETG dry · K\u00A00,048'), findsOneWidget);
       expect(find.text('PLA basic · K\u00A00,035'), findsNothing);
+    });
+
+    testWidgets('a rack slot is written its own hotend\'s calibration', (
+      tester,
+    ) async {
+      // Same name and K on hotends 3 and 4: only the slot\'s own may arm.
+      final repo = _FakeRepo()
+        ..profiles = const [
+          KProfile(
+            slotId: 11,
+            name: 'PLA basic',
+            kValue: '0.035000',
+            filamentId: 'GFL99',
+            nozzlePos: 18,
+          ),
+          KProfile(
+            slotId: 12,
+            name: 'PLA basic',
+            kValue: '0.035000',
+            filamentId: 'GFL99',
+            nozzlePos: 19,
+          ),
+        ];
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 32,
+          trayId: 3,
+          label: 'AMS 3H · 4',
+          printerModel: 'H3C',
+          nozzleDiameter: '0.6',
+          rackHotend: 3,
+        ),
+      );
+
+      await tapVisible(tester, find.text('Generic PLA'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, 12);
+    });
+
+    testWidgets('another filament does not keep the slot\'s calibration', (
+      tester,
+    ) async {
+      // The slot holds PLA on profile 4; configuring PETG must not send it,
+      // or the server moves the slot back to PLA (bambuddy #3216).
+      final repo = _FakeRepo()..profiles = const [calibrated, forPetg];
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+          currentCaliIdx: 4,
+        ),
+      );
+      expect(find.text('PLA basic · K\u00A00,035'), findsOneWidget);
+
+      await tapVisible(tester, find.text('eSUN PETG'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, 9);
     });
 
     testWidgets('every calibration the printer holds stays reachable', (

@@ -1,13 +1,16 @@
-import 'package:bambuddy_mobile/data/inventory_source.dart';
-import 'package:bambuddy_mobile/core/models/inventory.dart';
-import 'package:bambuddy_mobile/core/api/endpoints.dart';
-import 'package:bambuddy_mobile/core/api/server_version.dart';
-import 'package:bambuddy_mobile/core/ams/filament_mapping.dart';
-import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
-import 'package:bambuddy_mobile/core/models/printer_status.dart';
-import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'dart:convert';
 
+import 'package:bambuddy_mobile/core/ams/filament_mapping.dart';
+import 'package:bambuddy_mobile/core/ams/k_profile_match.dart';
+import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
+import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/api/server_version.dart';
+import 'package:bambuddy_mobile/core/models/inventory.dart';
+import 'package:bambuddy_mobile/core/models/k_profile.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
+import 'package:bambuddy_mobile/data/ams_slot_config_repository.dart';
+import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -430,6 +433,63 @@ void main() {
       );
 
       expect(answer.statusCode, 409, reason: '${answer.data}');
+    });
+
+    test('a rack slot reads its own hotend, and the calibration table says '
+        'which hotend a profile is for', () async {
+      // Slot 8 feeds the `HT01` hotend (id 23), whatever the toolhead wears.
+      expect(status.rackHotendForSlot(32, 7)!.nozzle!.serialNumber, 'SN-23');
+      expect(status.nozzleFlowFor(32, 7), NozzleFlow.tpu285);
+
+      Map<String, Object?> entry(int index, int pos, String flow) => {
+        'cali_idx': index,
+        'filament_id': 'GFL99',
+        'name': 'PLA',
+        'k_value': '0.020000',
+        'nozzle_id': '$flow-0.4',
+        'nozzle_pos': pos,
+        'nozzle_sn': 'SN-$pos',
+      };
+
+      final repo = AmsSlotConfigRepository(dio);
+      late Future<List<KProfile>> read;
+      final request = await firstRequest(serial, () async {
+        read = repo.kProfiles(printerId, nozzleDiameter: '0.4');
+        // Awaited below, once the printer has answered.
+        read.ignore();
+      }, where: (print) => print['command'] == 'extrusion_cali_get');
+      await publishReport(serial, {
+        'command': 'extrusion_cali_get',
+        'sequence_id': request['sequence_id'],
+        'nozzle_diameter': '0.4',
+        'filaments': [
+          entry(1, 23, 'HT00'),
+          entry(2, 19, 'HS00'),
+          entry(3, 19, 'HT00'),
+        ],
+      });
+      final profiles = {for (final p in await read) p.slotId: p};
+
+      expect(profiles[1]!.flow, NozzleFlow.tpu285);
+      expect(profiles[2]!.flow, NozzleFlow.standard);
+
+      final servesPosition = profiles[1]!.nozzlePos != null;
+      final matching = matchKProfiles(
+        profiles: profiles.values.toList(),
+        presetFilamentId: 'GFL99',
+        presetName: 'Generic PLA',
+        fittedFlow: status.nozzleFlowFor(32, 7),
+        hotend: 8,
+      ).matching.map((p) => p.slotId);
+      if (!servesPosition) {
+        // A server before #3828: the flow still tells the nozzles apart, and
+        // the two same-named TPU rows fold into one.
+        expect(matching, [1]);
+        markTestSkipped('server predates rack K profiles (#3828)');
+        return;
+      }
+      expect(profiles[3]!.hotendNumber, 4);
+      expect(matching, [1]);
     });
   });
 }

@@ -252,6 +252,33 @@ bool? nozzleHighFlowStated(String? type) {
   return null;
 }
 
+/// A nozzle's flow type, by the two letters a calibration entry files it under
+/// (`HS00-0.4`).
+enum NozzleFlow {
+  standard('HS'),
+  highFlow('HH'),
+  tpuHighFlow('HU'),
+  tpu285('HT'),
+  e3dHighFlow('HB');
+
+  const NozzleFlow(this.code);
+
+  final String code;
+}
+
+/// `HH` and `HS` on their first two letters, the rest only as a whole code
+/// (`HT01`): the web's `normaliseFlow` (`utils/nozzleFlow.ts`).
+final _flowCode = RegExp(r'^(?:H[HS]|H[UTB](?=\d\d|$))');
+
+/// The flow in a nozzle id (`HH00-0.4`) or a nozzle type (`HT01`), null when it
+/// names none (`hardened_steel`, an X1C's empty id).
+NozzleFlow? nozzleFlowOf(String? raw) {
+  final code = _flowCode.stringMatch(raw?.trim().toUpperCase() ?? '');
+  return code == null
+      ? null
+      : NozzleFlow.values.firstWhere((f) => f.code == code);
+}
+
 /// The same answer from the slicer's spelling of the property (`High Flow` /
 /// `Standard`), which is the form a filament group states it in.
 bool? highFlowFromName(String? name) {

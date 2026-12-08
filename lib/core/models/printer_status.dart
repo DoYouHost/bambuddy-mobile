@@ -5,6 +5,7 @@ import 'package:json_annotation/json_annotation.dart';
 import '../ams/fts_routing.dart';
 import '../ams/slot_addressing.dart';
 import '../printers/model_registry.dart';
+import '../printers/nozzle_rack.dart';
 import 'next_pause.dart';
 import 'panda_breath.dart';
 import 'queue_preheat.dart';
@@ -314,6 +315,42 @@ class PrinterStatus {
     amsSwitchInlet: amsSwitchInlet,
   );
 
+  /// On a hotend rack (H3C, P3C), the hotend a slot feeds: rack AMS slot k and
+  /// external input 255 - k feed hotend k alone (`rackHotendForSlot`,
+  /// `utils/rackHotend.ts`). [position] is 0-based, [nozzle] null while the
+  /// printer lists none there. Null for every other slot and printer.
+  ({int position, NozzleRackSlot? nozzle})? rackHotendForSlot(
+    int amsId,
+    int trayId,
+  ) {
+    final layout = trayLayout;
+    final int position;
+    if (amsId == externalHolderUnit) {
+      if (!layout.rack) return null;
+      position = externalHotend(externalTrayId(trayId));
+    } else if (isRackAms(layout.amsTypeOf(amsId))) {
+      position = trayId;
+    } else {
+      return null;
+    }
+    final nozzle = nozzleRack?.firstWhereOrNull(
+      (n) => n.id == 16 + position || (n.id == 0 && n.addrId == position),
+    );
+    return (position: position, nozzle: nozzle);
+  }
+
+  /// The flow of the nozzle one AMS slot feeds, null when the printer has not
+  /// said. A rack slot answers for its own hotend only: the toolhead's nozzle
+  /// says nothing about another one.
+  NozzleFlow? nozzleFlowFor(int amsId, int trayId) {
+    final hotend = rackHotendForSlot(amsId, trayId);
+    if (hotend != null) return nozzleFlowOf(hotend.nozzle?.nozzleType);
+    final fitted = nozzles ?? const <NozzleInfo>[];
+    final own = fitted.elementAtOrNull(extruderForSlot(amsId, trayId) ?? 0);
+    return nozzleFlowOf(own?.nozzleType) ??
+        nozzleFlowOf(fitted.firstOrNull?.nozzleType);
+  }
+
   /// Diameter of the nozzle one AMS slot feeds, as the string the server and the
   /// printer both use (`0.4`). Null when the printer has not reported its
   /// nozzles, and null when it wears two different ones and nothing says which
@@ -324,6 +361,8 @@ class PrinterStatus {
   /// one is an empty stub, which is why the count proves nothing and the
   /// distinct *reported* diameters are what decide whether the side matters.
   String? nozzleDiameterFor(int amsId, int trayId) {
+    final rack = rackHotendForSlot(amsId, trayId)?.nozzle?.nozzleDiameter;
+    if (rack != null && rack.trim().isNotEmpty) return rack.trim();
     final fitted = nozzles ?? const <NozzleInfo>[];
     final reported = [for (final n in fitted) n.nozzleDiameter?.trim() ?? ''];
     final distinct = reported.where((d) => d.isNotEmpty).toSet();

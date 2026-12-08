@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/models/k_profile.dart';
+import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -80,6 +81,47 @@ void main() {
       );
 
       expect(pExtruder0.optionId, equals(pExtruder1.optionId));
+    });
+  });
+
+  group('the nozzle it was measured on', () {
+    KProfile parse(Map<String, dynamic> extra) =>
+        KProfile.fromJson({'slot_id': 1, 'name': 'PLA', ...extra});
+
+    test('reads the flow and the rack hotend', () {
+      final p = parse({'nozzle_id': 'HH00-0.4', 'nozzle_pos': 19});
+
+      expect(p.flow, NozzleFlow.highFlow);
+      expect(p.hotendNumber, 4);
+    });
+
+    test('an older server and an X1C send neither', () {
+      final p = parse({'nozzle_id': ''});
+
+      expect(p.flow, isNull);
+      expect(p.nozzlePos, isNull);
+      expect(p.hotendNumber, isNull);
+    });
+
+    test('a toolhead position or nonsense is no rack hotend', () {
+      for (final pos in [0, 1, 15, -1, 'x']) {
+        expect(parse({'nozzle_pos': pos}).hotendNumber, isNull, reason: '$pos');
+      }
+      expect(parse({'nozzle_pos': '16'}).hotendNumber, 1);
+    });
+
+    test('every flow code, and what only looks like one', () {
+      expect(nozzleFlowOf('HS00-0.4'), NozzleFlow.standard);
+      expect(nozzleFlowOf(' hh01 '), NozzleFlow.highFlow);
+      expect(nozzleFlowOf('HU00'), NozzleFlow.tpuHighFlow);
+      expect(nozzleFlowOf('HT01'), NozzleFlow.tpu285);
+      expect(nozzleFlowOf('HB00-0.6'), NozzleFlow.e3dHighFlow);
+      expect(nozzleFlowOf('HT'), NozzleFlow.tpu285);
+      // The web's rule: HH and HS on two letters, the rest as a whole code.
+      expect(nozzleFlowOf('HSX'), NozzleFlow.standard);
+      for (final raw in ['hardened_steel', 'HE01', 'HTX', 'HT1', '', null]) {
+        expect(nozzleFlowOf(raw), isNull, reason: '$raw');
+      }
     });
   });
 }

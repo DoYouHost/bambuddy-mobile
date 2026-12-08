@@ -15,6 +15,7 @@ import '../../../core/format/filament_colour.dart';
 import '../../../core/models/ams_filament_preset.dart';
 import '../../../core/models/inventory_reference.dart';
 import '../../../core/models/k_profile.dart';
+import '../../../core/printers/nozzle_rack.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
 import '../../../core/theme/dash_theme.dart';
@@ -39,6 +40,8 @@ class AmsSlotTarget {
     this.printerName,
     this.printerModel,
     this.nozzleDiameter,
+    this.nozzleFlow,
+    this.rackHotend,
     this.currentFilamentId,
     this.currentColour,
     this.currentCaliIdx,
@@ -59,6 +62,12 @@ class AmsSlotTarget {
   /// From the printer's own report; `0.4` when it has not said. The guess lives
   /// here rather than in the model, which answers null so the gap stays visible.
   final String? nozzleDiameter;
+
+  /// That nozzle's flow, null when the printer has not said.
+  final NozzleFlow? nozzleFlow;
+
+  /// On a hotend rack, the 0-based position of the hotend this slot feeds.
+  final int? rackHotend;
 
   /// `tray_info_idx` the slot currently holds — identifies the preset in force
   /// when no saved mapping exists.
@@ -380,12 +389,25 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// selection kept in step with it.
   KProfileChoices _kProfileChoices(List<KProfile> profiles) {
     final preset = _picked;
+    final filamentId = preset == null ? null : _filamentIdOf(preset);
+    final loaded = widget.target.currentFilamentId;
     final choices = matchKProfiles(
       profiles: profiles,
       presetName: preset?.name,
-      presetFilamentId: preset == null ? null : _filamentIdOf(preset),
+      presetFilamentId: filamentId,
       extruderId: widget.target.extruderId,
+      fittedFlow: widget.target.nozzleFlow,
+      hotend: switch (widget.target.rackHotend) {
+        final position? => position + 1,
+        null => null,
+      },
       activeCaliIdx: widget.target.currentCaliIdx,
+      // The preset the slot opened on, or any preset of the filament in it.
+      onSlotsOwnPreset:
+          preset?.pickerId == _currentPresetId ||
+          (filamentId != null &&
+              loaded != null &&
+              filamentId == filamentIdFromSettingId(loaded)),
     );
 
     // A profile calibrated for one filament means nothing for another, so

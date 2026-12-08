@@ -25,6 +25,7 @@ import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/pause_marker.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/models/scheduled_drying.dart';
 import 'package:bambuddy_mobile/core/models/smart_plug.dart';
 import 'package:bambuddy_mobile/core/notifications/hms_catalog.dart';
@@ -4609,6 +4610,79 @@ void main() {
       expect(sheet.target.trayId, 0, reason: 'Ext-L is tray 0');
       expect(sheet.target.extruderId, 1);
       expect(sheet.target.nozzleDiameter, '0.8');
+    });
+
+    testWidgets('a rack AMS slot is configured on its own hotend', (
+      tester,
+    ) async {
+      // The toolhead wears a 0.4; slot 4 feeds hotend 4, a 0.6 high flow. The
+      // size picks the calibration table and travels with the write (#3828).
+      final frame =
+          readFixture('ws_printer_status.json') as Map<String, dynamic>;
+      final data = Map<String, dynamic>.from(frame['data'] as Map);
+      data['id'] = frame['printer_id'];
+      data.remove('cover_url');
+      data['nozzles'] = const [
+        {'nozzle_diameter': '0.4', 'nozzle_type': 'HS01'},
+        {'nozzle_diameter': '0.4', 'nozzle_type': 'HS01'},
+      ];
+      data['ams'] = [
+        {
+          'id': 32,
+          'ams_type': 6,
+          'tray': [
+            for (var i = 0; i < 9; i++)
+              {'id': i, 'tray_type': i == 3 ? 'ASA' : '', 'remain': -1},
+          ],
+        },
+      ];
+      data['vt_tray'] = const <Object>[];
+      data['nozzle_rack'] = const [
+        {'id': 19, 'nozzle_diameter': '0.6', 'nozzle_type': 'HH01'},
+      ];
+
+      await tester.pumpWidget(
+        _scope(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: PrinterCard(
+                item: PrinterWithStatus(
+                  printer: const Printer(id: 1, name: 'H3C'),
+                  status: PrinterStatus.fromJson(data),
+                ),
+              ),
+            ),
+          ),
+          extra: [inventoryProvider.overrideWith(_emptyInventory)],
+        ),
+      );
+
+      await tester.ensureVisible(find.text(pl.detailsShow));
+      await tester.tap(find.text(pl.detailsShow));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final row = find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            (w.properties.identifier ?? '') == 'printer.ams_slot@ASA',
+      );
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.tap(find.text(pl.amsSlotConfigure));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final sheet = tester.widget<AmsSlotConfigSheet>(
+        find.byType(AmsSlotConfigSheet),
+      );
+      expect(sheet.target.trayId, 3);
+      expect(sheet.target.nozzleDiameter, '0.6');
+      expect(sheet.target.nozzleFlow, NozzleFlow.highFlow);
+      expect(sheet.target.rackHotend, 3);
     });
 
     testWidgets('a switch-bound AMS is configured on the nozzle it rests on', (

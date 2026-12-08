@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/features/dashboard/temp_readings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -1004,6 +1005,79 @@ void main() {
         isNull,
         reason: 'a unit on neither inlet stays unknown',
       );
+    });
+
+    group('on a hotend rack', () {
+      // The toolhead wears hotend 7 (0.4 standard); hotend 4 is 0.6 high flow.
+      PrinterStatus h3c({List<Map<String, Object>>? rack}) =>
+          PrinterStatus.fromJson({
+            'id': 1,
+            'nozzles': [
+              {'nozzle_diameter': '0.4', 'nozzle_type': 'HS01'},
+              {'nozzle_diameter': '0.4', 'nozzle_type': 'HS01'},
+            ],
+            'ams': [
+              {'id': 32, 'ams_type': 6, 'tray': <Object>[]},
+              {'id': 0, 'ams_type': 1, 'tray': <Object>[]},
+            ],
+            'nozzle_rack':
+                rack ??
+                [
+                  {'id': 19, 'nozzle_diameter': '0.6', 'nozzle_type': 'HH01'},
+                  {
+                    'id': 0,
+                    'addr_id': 6,
+                    'nozzle_diameter': '0.2',
+                    'nozzle_type': 'HT01',
+                  },
+                ],
+          });
+
+      test('a rack AMS slot reads its own hotend', () {
+        final status = h3c();
+
+        expect(status.rackHotendForSlot(32, 3)!.position, 3);
+        expect(status.nozzleDiameterFor(32, 3), '0.6');
+        expect(status.nozzleFlowFor(32, 3), NozzleFlow.highFlow);
+      });
+
+      test('the mounted hotend is found by its home position', () {
+        expect(h3c().nozzleDiameterFor(32, 6), '0.2');
+        expect(h3c().nozzleFlowFor(32, 6), NozzleFlow.tpu285);
+      });
+
+      test('an external input feeds hotend 255 - its id', () {
+        // Stored tray 6 is input 251, which feeds hotend 4 (position 4).
+        expect(h3c().rackHotendForSlot(255, 6)!.position, 4);
+        expect(h3c().rackHotendForSlot(255, 1)!.position, 0);
+        // Tray 5 is input 250, position 5.
+        expect(h3c().rackHotendForSlot(255, 5)!.position, 5);
+      });
+
+      test('an unlisted hotend has the toolhead size and no flow', () {
+        final status = h3c(rack: const []);
+
+        expect(status.nozzleDiameterFor(32, 3), '0.4');
+        expect(status.nozzleFlowFor(32, 3), isNull);
+      });
+
+      test('a regular AMS on the same printer is not a rack slot', () {
+        final status = h3c();
+
+        expect(status.rackHotendForSlot(0, 3), isNull);
+        expect(status.nozzleDiameterFor(0, 3), '0.4');
+        expect(status.nozzleFlowFor(0, 3), NozzleFlow.standard);
+      });
+
+      test('a printer without a rack has no rack hotend', () {
+        final status = withNozzles([
+          {'nozzle_diameter': '0.4', 'nozzle_type': 'stainless_steel'},
+        ]);
+
+        expect(status.rackHotendForSlot(0, 0), isNull);
+        expect(status.rackHotendForSlot(255, 0), isNull);
+        expect(status.nozzleFlowFor(0, 0), isNull);
+      });
     });
 
     test('answers null when the printer reported no nozzles', () {
