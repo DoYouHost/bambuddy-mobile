@@ -1403,6 +1403,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       if (_autoForced.remove(slot)) _forceColorMatch.remove(slot);
     }
 
+    // A box shown unticked and disabled must not turn out ticked by the pick.
+    if (req.type.isEmpty && !_overrides.containsKey(slot)) {
+      _forceColorMatch.remove(slot);
+      _autoForced.remove(slot);
+    }
+
     if (value == null) {
       _overrides.remove(slot);
       release();

@@ -851,4 +851,30 @@ void main() {
     expect(sent['tray_info_idx'], 'GFA00');
     expect(sent['force_color_match'], isTrue);
   });
+
+  // A stored tick on a slot whose type nobody knows sends nothing and shows
+  // unticked; picking a filament must not reveal it.
+  testWidgets('a tick that was not shown does not appear with a pick', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      item: QueueItem.fromJson({
+        'id': 5,
+        'position': 1,
+        'status': 'pending',
+        'target_model': 'X2D',
+        'filament_color': '#FF0000',
+        'filament_overrides': [
+          {'slot_id': 1, 'force_color_match': true},
+        ],
+      }),
+    );
+    expect(ticked(tester), isFalse);
+
+    await choose(tester, 'PLA Basic');
+
+    expect(ticked(tester), isFalse);
+    expect((await send(tester, edit: true))['force_color_match'], isFalse);
+  });
 }

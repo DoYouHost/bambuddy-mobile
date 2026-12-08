@@ -114,18 +114,14 @@ class FilamentWaitMonitor {
       alerts.putIfAbsent((group, say, detail), () => []).add(job);
     }
     // Still waiting is not old: those go to the back before the oldest go, on
-    // every look, as a later one may not list them (a busy printer).
+    // every look, as a later one may not list them (a busy printer). The new
+    // order is saved too, for the service that starts next.
     for (final id in ways.keys) {
       for (final key in ['$id:load', '$id:stock']) {
         if (next.remove(key)) next.add(key);
       }
     }
-    if (alerts.isEmpty) {
-      _notified
-        ..clear()
-        ..addAll(next);
-      return;
-    }
+    if (alerts.isEmpty && next.join(',') == _notified.join(',')) return;
     while (next.length > _remembered) {
       next.remove(next.first);
     }

@@ -442,6 +442,30 @@ void main() {
       expect(selected(loadedValue(red)), loadedValue(red));
     });
 
+    test('a tapped row that now carries another code is not the pick', () {
+      const other = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+        trayInfoIdx: 'P4d64437',
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [other],
+        inventory: const [],
+        pick: OverridePick(
+          type: 'PLA',
+          color: '#FF0000',
+          idx: 'GFA00',
+          row: loadedValue(other),
+        ),
+      );
+
+      expect(choices.selected, isNot(loadedValue(other)));
+      expect(choices.saved, isNotNull);
+    });
+
     test('a stored variant lands on the row that would send it', () {
       const two = AvailableFilament(
         type: 'PLA',

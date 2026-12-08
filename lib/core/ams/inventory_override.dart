@@ -163,8 +163,14 @@ SlotChoices slotChoices({
   ];
   if (pick == null) return SlotChoices(loaded: loaded, stocked: stocked);
 
+  // The tapped row, while it still asks for what the tap got: another location
+  // or printer can hold that name under another code.
   final onPrinter =
-      loaded.where((f) => loadedValue(f) == pick.row).firstOrNull ??
+      loaded
+          .where(
+            (f) => loadedValue(f) == pick.row && loadedVariant(f) == pick.idx,
+          )
+          .firstOrNull ??
       _loadedRow(loaded, listed, pick);
   if (onPrinter != null) {
     return SlotChoices(

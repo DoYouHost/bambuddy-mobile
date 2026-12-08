@@ -384,6 +384,26 @@ void main() {
     expect(persisted, isNot(contains('100:load')));
   });
 
+  test('the order a quiet look sets survives a restart', () async {
+    persisted = {'1:load', for (var i = 100; i < 299; i++) '$i:load'};
+    answer = todo([filament()], jobs: [1]);
+    await monitor().check();
+    // A new service, with job 1's printer now busy.
+    answer = todo([filament()]);
+    await monitor().check();
+
+    expect(persisted, contains('1:load'));
+  });
+
+  test('a look that changes nothing saves nothing', () async {
+    persisted = {'5:load'};
+    var saves = 0;
+
+    await monitor(save: (_) async => saves++).check();
+
+    expect(saves, 0);
+  });
+
   test('a look still out is not joined by a second', () async {
     final m = monitor();
 
