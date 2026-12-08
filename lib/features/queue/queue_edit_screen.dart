@@ -1210,6 +1210,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   .value ??
               const <AvailableFilament>[]);
     final reqs = _requirements();
+    final nozzles = {
+      for (final r in _parsedRequirements()) r.slotId: r.nozzleId,
+    };
     // Empty unless the server offers them, and while they load or are refused.
     final offered = ref.watch(inventoryColoursOnProvider);
     final inventory = offered
@@ -1249,6 +1252,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   available: available,
                   inventory: inventory,
                   pick: _overrides[r.slotId],
+                  nozzle: nozzles[r.slotId],
                 ),
                 offered: offered,
                 needed: (grams[r.slotId] ?? 0) * _costCopies,

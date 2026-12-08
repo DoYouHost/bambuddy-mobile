@@ -300,6 +300,49 @@ void main() {
       expect(choices.loaded, [coded]);
     });
 
+    // The web's filter: `extruder_id == null || extruder_id === nozzle_id`.
+    test('a slot printed by one nozzle sees only what feeds it', () {
+      const right = AvailableFilament(
+        type: 'PLA',
+        color: '#00FF00',
+        extruderId: 0,
+      );
+      const left = AvailableFilament(
+        type: 'PLA',
+        color: '#0000FF',
+        extruderId: 1,
+      );
+      List<AvailableFilament> offered(int? nozzle) => slotChoices(
+        slotType: 'PLA',
+        available: const [red, right, left],
+        inventory: const [],
+        nozzle: nozzle,
+      ).loaded;
+
+      expect(offered(0), [red, right]);
+      expect(offered(1), [red, left]);
+      expect(offered(null), [red, right, left]);
+    });
+
+    // As the web: what only the other nozzle holds is stock to this slot.
+    test('a colour on the other nozzle is offered from the shelf', () {
+      const left = AvailableFilament(
+        type: 'PLA',
+        color: '0000ff',
+        extruderId: 1,
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [left],
+        inventory: const [blue],
+        nozzle: 0,
+      );
+
+      expect(choices.loaded, isEmpty);
+      expect(choices.stocked, [blue]);
+    });
+
     test('demand adds the slots of one entry, over every copy', () {
       final demand = inventoryDemand(
         inventory: const [blue],

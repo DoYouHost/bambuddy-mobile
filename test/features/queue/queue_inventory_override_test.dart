@@ -86,6 +86,7 @@ void main() {
     bool anyFile = false,
     String slotType = 'PLA',
     String? slotVariant,
+    int? slotNozzle,
     String slotColor = '#FF0000',
     List<AvailableFilament> loaded = const [
       AvailableFilament(
@@ -114,6 +115,7 @@ void main() {
             type: slotType,
             color: slotColor,
             trayInfoIdx: slotVariant,
+            nozzleId: slotNozzle,
             usedGrams: 100,
           ),
         ],
@@ -613,5 +615,53 @@ void main() {
     await choose(tester, _brownOption);
 
     expect(ticked(tester), isFalse);
+  });
+
+  const onRight = AvailableFilament(
+    type: 'PLA',
+    color: '#00AA00',
+    traySubBrands: 'PLA Tough',
+    trayInfoIdx: 'GFA09',
+    extruderId: 0,
+  );
+  const onLeft = AvailableFilament(
+    type: 'PLA',
+    color: '#0000AA',
+    traySubBrands: 'PLA Silk',
+    trayInfoIdx: 'GFA05',
+    extruderId: 1,
+  );
+
+  for (final (nozzle, shown, hidden) in [
+    (0, 'PLA Tough', 'PLA Silk'),
+    (1, 'PLA Silk', 'PLA Tough'),
+  ]) {
+    testWidgets('the list of a slot on nozzle $nozzle offers $shown only', (
+      tester,
+    ) async {
+      await open(tester, slotNozzle: nozzle, loaded: const [onRight, onLeft]);
+
+      await openList(tester);
+
+      expect(find.textContaining(shown), findsOneWidget);
+      expect(find.textContaining(hidden), findsNothing);
+    });
+  }
+
+  testWidgets('a saved pick from the other nozzle is kept as saved', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      slotNozzle: 0,
+      loaded: const [onRight, onLeft],
+      item: stored(const {'color': '#0000AA', 'tray_info_idx': 'GFA05'}),
+    );
+    expect(field('PLA Silk'), findsNothing);
+
+    final sent = await send(tester, edit: true);
+
+    expect(sent['color'], '#0000AA');
+    expect(sent['tray_info_idx'], 'GFA05');
   });
 }

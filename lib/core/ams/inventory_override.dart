@@ -101,8 +101,9 @@ class SlotChoices {
   final OverridePick? saved;
 }
 
-/// The web's rows of `FilamentOverride`: loaded filaments of the slot's type,
-/// inventory entries of it that none of them already is (type and colour), and
+/// The web's rows of `FilamentOverride`: loaded filaments of the slot's type on
+/// the nozzle the file prints it with ([nozzle]; null takes either), inventory
+/// entries of it that none of them already is (type and colour), and
 /// where [pick] lands among them. Unlike the web, a slot of unknown type is
 /// offered every loaded filament (as this form always did), and no stock.
 SlotChoices slotChoices({
@@ -110,11 +111,16 @@ SlotChoices slotChoices({
   required List<AvailableFilament> available,
   required List<InventoryFilament> inventory,
   OverridePick? pick,
+  int? nozzle,
 }) {
-  // One row per option: a dual-nozzle model lists a filament once per nozzle.
+  // One row per option: a dual-nozzle model lists a filament once per nozzle,
+  // and a slot that names no nozzle sees both.
   final rows = <String, AvailableFilament>{};
   for (final f in available) {
-    if (slotType.isEmpty || filamentTypesCompatible(f.type, slotType)) {
+    final reached =
+        nozzle == null || f.extruderId == null || f.extruderId == nozzle;
+    if (reached &&
+        (slotType.isEmpty || filamentTypesCompatible(f.type, slotType))) {
       // The one that carries the variant stands for the row.
       final kept = rows[loadedValue(f)];
       if (kept == null ||
