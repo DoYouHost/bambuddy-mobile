@@ -85,6 +85,8 @@ void main() {
     double textScale = 1,
     bool anyFile = false,
     String slotType = 'PLA',
+    String? slotVariant,
+    String slotColor = '#FF0000',
     List<AvailableFilament> loaded = const [
       AvailableFilament(
         type: 'PLA',
@@ -110,7 +112,8 @@ void main() {
           FilamentRequirement(
             slotId: 1,
             type: slotType,
-            color: '#FF0000',
+            color: slotColor,
+            trayInfoIdx: slotVariant,
             usedGrams: 100,
           ),
         ],
@@ -536,4 +539,62 @@ void main() {
 
     expect((await send(tester, edit: true))['tray_info_idx'], 'GFA00');
   });
+
+  // The file is Basic in this colour and the job had picked Matte of it.
+  for (final (saved, sent) in [('GFA01', null), ('GFA00', 'GFA00')]) {
+    testWidgets('back to the original, saved $saved sends $sent', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        slotColor: '#123456',
+        slotVariant: 'GFA00',
+        loaded: const [basic, matte],
+        item: stored({'color': '#123456', 'tray_info_idx': saved}),
+      );
+
+      await openList(tester);
+      await tester.tap(find.textContaining(pl.queueEditOriginal).last);
+      await tester.pumpAndSettle();
+
+      final body = await send(tester, edit: true);
+      expect(body['tray_info_idx'], sent);
+      expect(body['force_color_match'], isTrue);
+    });
+  }
+
+  testWidgets('tapping a nameless row drops the variant saved for it', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      loaded: const [nameless],
+      item: stored(const {'color': '#123456', 'tray_info_idx': 'GFL99'}),
+    );
+
+    await openList(tester);
+    await tester.tap(
+      find
+          .byWidgetPredicate(
+            (w) => w is Text && (w.data?.startsWith('PLA (') ?? false),
+          )
+          .last,
+    );
+    await tester.pumpAndSettle();
+
+    final body = await send(tester, edit: true);
+    expect(body.containsKey('tray_info_idx'), isFalse);
+  });
+
+  testWidgets(
+    'tapping the shelf row shown pins a saved colour to its variant',
+    (tester) async {
+      await open(tester, item: stored(const {'color': '#8B4513'}));
+      expect(field(_brownOption), findsOneWidget);
+
+      await choose(tester, _brownOption);
+
+      expect((await send(tester, edit: true))['tray_info_idx'], 'GFA00');
+    },
+  );
 }

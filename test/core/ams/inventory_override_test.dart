@@ -213,6 +213,46 @@ void main() {
       expect(choices.selected, loadedValue(red));
     });
 
+    // Picking such a row sends no variant, so it must be the one shown after.
+    test('a named spool without a code stays the one picked', () {
+      const basic = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+        trayInfoIdx: 'GFA00',
+      );
+      const silk = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Silk',
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [basic, silk],
+        inventory: const [],
+        pick: const OverridePick(type: 'PLA', color: '#FF0000'),
+      );
+
+      expect(choices.selected, loadedValue(silk));
+    });
+
+    test('nozzles that spell one colour two ways give one row', () {
+      const other = AvailableFilament(
+        type: 'pla',
+        color: 'ff0000FF',
+        extruderId: 1,
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [red, other],
+        inventory: const [],
+      );
+
+      expect(choices.loaded, [red]);
+    });
+
     test('demand adds the slots of one entry, over every copy', () {
       final demand = inventoryDemand(
         inventory: const [blue],

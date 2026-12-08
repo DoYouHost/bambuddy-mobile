@@ -71,7 +71,8 @@ String loadedVariant(AvailableFilament f) =>
 /// The option values. A loaded row is told apart by its name, so Basic and Matte
 /// of one colour are two options; the prefix keeps it from reading as stock.
 String loadedValue(AvailableFilament f) =>
-    'loaded|${f.type}|${f.color}|${f.traySubBrands ?? ''}';
+    'loaded|${f.type.toUpperCase()}|${normalizeColorForCompare(f.color)}'
+    '|${(f.traySubBrands ?? '').toUpperCase()}';
 String stockedValue(FilamentKey k) => '${k.type}|${k.color}|${k.idx}';
 
 /// What one slot's picker lists, and which row its pick is.
@@ -148,8 +149,8 @@ SlotChoices slotChoices({
   );
 }
 
-/// The loaded row [pick] is. One naming no variant is a nameless row, or the
-/// only row of its colour; among several named ones it is none of them.
+/// The loaded row [pick] is. One naming no variant is a row that asks for none,
+/// or the only row of its colour; among several that name one it is none.
 AvailableFilament? _loadedRow(
   List<AvailableFilament> loaded,
   OverridePick pick,
@@ -163,7 +164,7 @@ AvailableFilament? _loadedRow(
   ];
   final nameless = same.where((f) => loadedVariant(f).isEmpty);
   return nameless
-          .where((f) => f.type == pick.type && f.color == pick.color)
+          .where((f) => f.type.toUpperCase() == pick.type.toUpperCase())
           .firstOrNull ??
       nameless.firstOrNull ??
       (same.length == 1 ? same.single : null);

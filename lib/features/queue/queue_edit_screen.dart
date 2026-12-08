@@ -1372,13 +1372,18 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     final row = choices.loaded
         .where((f) => loadedValue(f) == value)
         .firstOrNull;
-    // The row shown is the pick already. A stored one naming no variant is the
-    // exception: tapping a named row pins the job to it.
-    final pins =
-        row != null &&
-        loadedVariant(row).isNotEmpty &&
-        (_overrides[slot]?.idx.isEmpty ?? false);
-    if (value != null && value == choices.selected && !pins) return;
+    final stock = choices.stocked
+        .where((f) => stockedValue(f.key) == value)
+        .firstOrNull;
+    // The row shown is the pick already, unless it asks for another variant than
+    // the stored one does: tapping it then moves the job to the row's. Null is
+    // the saved row, which is the pick itself.
+    final variant = row != null ? loadedVariant(row) : stock?.trayInfoIdx;
+    if (value != null &&
+        value == choices.selected &&
+        (variant == null || variant == _overrides[slot]?.idx)) {
+      return;
+    }
     void release() {
       if (_autoForced.remove(slot)) _forceColorMatch.remove(slot);
     }
@@ -1389,9 +1394,6 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       if (req.type.isEmpty) _forceColorMatch.remove(slot);
       return;
     }
-    final stock = choices.stocked
-        .where((f) => stockedValue(f.key) == value)
-        .firstOrNull;
     if (stock != null) {
       _overrides[slot] = OverridePick(
         type: stock.type,
@@ -1543,7 +1545,18 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       final same =
           (o['type']?.toString() ?? '').toUpperCase() == type.toUpperCase() &&
           hex(o['color']) == hex(color);
-      return idx is String && idx.isNotEmpty && same
+      // A variant the file itself does not name was a pick, and this slot has
+      // none any more: unlike the web, which would go on asking for it.
+      final own =
+          _parsedRequirements()
+              .where((r) => r.slotId == slotId)
+              .firstOrNull
+              ?.trayInfoIdx ??
+          '';
+      return idx is String &&
+              idx.isNotEmpty &&
+              same &&
+              (own.isEmpty || idx == own)
           ? {'tray_info_idx': idx}
           : null;
     }
