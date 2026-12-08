@@ -5327,7 +5327,7 @@
   "groupFilamentsSummaryBlock": "Sperrt: {values}",
   "groupFilamentsSummaryAllow": "Nur: {values}",
   "groupFilamentsDone": "Fertig",
-  "nozzleFlowTpuHigh": "TPU Hoher Durchfluss",
+  "nozzleFlowTpuHigh": "TPU-Hochdurchfluss",
   "nozzleFlowTpu285": "TPU 2,85 mm",
-  "nozzleFlowE3dHigh": "E3D Hoher Durchfluss"
+  "nozzleFlowE3dHigh": "E3D-Hochdurchfluss"
 }
