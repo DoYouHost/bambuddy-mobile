@@ -4,6 +4,7 @@ import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/ams/filament_scope.dart';
 import '../../core/ams/color_names.dart';
 import '../../core/ams/filament_mapping.dart';
 import '../../core/models/filament_requirement.dart';
@@ -36,6 +37,7 @@ typedef WearMappingData = ({
   PrinterStatus? status,
   SlotInventory inventory,
   bool preferLowest,
+  List<FilamentPolicy>? policies,
   List<int>? slicerMapping,
   Map<String, String> filamentNames,
   ColorCatalog colors,
@@ -61,6 +63,7 @@ WearMappingData wearMappingFromJson(Map<String, dynamic> json) {
       remain is Map<String, dynamic> ? remain : null,
     ),
     preferLowest: json['preferLowest'] == true,
+    policies: FilamentPolicy.listFrom(json['filamentPolicies']),
     slicerMapping: slicer is List
         ? [for (final v in slicer) toIntOrNull(v) ?? -1]
         : null,
@@ -157,7 +160,7 @@ class _MappingBodyState extends ConsumerState<_MappingBody> {
   ) {
     final manual = _manual ??= manualPicksFrom(data.item.amsMapping);
     final status = data.status;
-    final loaded = buildLoadedFilaments(status);
+    final loaded = buildLoadedFilaments(status, policies: data.policies);
     final comparison = compareForPrinter(
       data.requirements,
       status,

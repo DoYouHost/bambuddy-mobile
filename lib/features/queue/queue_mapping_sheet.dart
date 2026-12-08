@@ -4,6 +4,7 @@ import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/ams/filament_scope.dart';
 import '../../core/ams/color_names.dart';
 import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/slot_addressing.dart';
@@ -95,13 +96,14 @@ final mappingArchiveProvider = FutureProvider.autoDispose.family<Archive?, int>(
 List<FilamentComparison> queueMappingComparison({
   required List<FilamentRequirement> requirements,
   required PrinterStatus? status,
+  required List<FilamentPolicy>? policies,
   List<int>? startFrom,
   Map<int, double>? remain,
   bool? preferLowestSetting,
 }) => compareForPrinter(
   requirements,
   status,
-  buildLoadedFilaments(status),
+  buildLoadedFilaments(status, policies: policies),
   manualPicksFrom(startFrom),
   remain,
   preferLowestSetting,
@@ -115,6 +117,7 @@ Future<List<int>?> queueMappingToSend({
   required List<FilamentRequirement> requirements,
   required PrintersRepository printers,
   required int printerId,
+  required List<FilamentPolicy>? policies,
   List<int>? startFrom,
   bool? preferLowestSetting,
 }) async {
@@ -122,7 +125,7 @@ Future<List<int>?> queueMappingToSend({
     printers.fetchStatus(printerId),
     printers.fetchInventoryRemain(printerId),
   ).wait;
-  final loaded = buildLoadedFilaments(status);
+  final loaded = buildLoadedFilaments(status, policies: policies);
   if (loaded.isEmpty) return null;
   return buildAmsMapping(
     compareForPrinter(
@@ -339,7 +342,10 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       );
     }
     final status = statusAsync.value;
-    final loaded = buildLoadedFilaments(status);
+    final loaded = buildLoadedFilaments(
+      status,
+      policies: ref.watch(filamentPoliciesProvider),
+    );
     final comparison = compareForPrinter(
       reqsAsync.value ?? const [],
       status,

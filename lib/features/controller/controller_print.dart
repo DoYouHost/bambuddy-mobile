@@ -460,6 +460,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     final comparison = queueMappingComparison(
       requirements: reqs.value ?? const [],
       status: status.value,
+      policies: ref.watch(filamentPoliciesProvider),
       startFrom: _manualMapping,
       remain: remain?.grams,
       preferLowestSetting: preferLowest,
@@ -768,6 +769,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     final comparison = queueMappingComparison(
       requirements: reqs ?? const [],
       status: ref.watch(mappingStatusProvider(_printer.id)).value,
+      policies: ref.watch(filamentPoliciesProvider),
       startFrom: _manualMapping,
     );
     final unmapped = comparison.where((c) => c.loaded == null).length;
@@ -1016,6 +1018,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
         ),
         printers: ref.read(printersRepositoryProvider),
         printerId: _printer.id,
+        policies: ref.read(filamentPoliciesProvider),
         startFrom: _manualMapping ?? const [],
         preferLowestSetting: ref.read(preferLowestFilamentProvider).value,
       );

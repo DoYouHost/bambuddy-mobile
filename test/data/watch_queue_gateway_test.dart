@@ -245,6 +245,41 @@ void main() {
     },
   );
 
+  // The watch matches slots itself, so it needs the rules (#3522).
+  test('the mapping answer carries the user\'s filament rules', () async {
+    Future<Map<String, dynamic>> mapping(Object? policies) async {
+      final (gateway, _) = _gateway({
+        'GET /api/v1/queue/4': _row(4),
+        'GET /api/v1/auth/me': {
+          ..._me(const []),
+          'filament_policies': policies,
+        },
+      });
+      return gateway.run(WearQueueOp.mapping, {'itemId': 4, 'printerId': 1});
+    }
+
+    expect((await mapping(null)).containsKey('filamentPolicies'), isFalse);
+    expect(
+      (await mapping([
+        {
+          'group': 'Students',
+          'mode': 'block',
+          'rules': [
+            {'match': 'material', 'value': 'PETG'},
+          ],
+        },
+      ]))['filamentPolicies'],
+      [
+        {
+          'mode': 'block',
+          'rules': [
+            {'match': 'material', 'value': 'PETG'},
+          ],
+        },
+      ],
+    );
+  });
+
   test(
     'clearing the history on a server with the route is one request',
     () async {

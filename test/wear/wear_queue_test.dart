@@ -473,6 +473,36 @@ void main() {
       await _leave(tester);
     });
 
+    testWidgets('a filament the user may not print with is left unmapped', (
+      tester,
+    ) async {
+      final transport = _transport(_list([_job(2)]))
+        ..queue[WearQueueOp.mapping] = {
+          ..._mapping(),
+          'filamentPolicies': [
+            {
+              'mode': 'block',
+              'rules': [
+                {'match': 'material', 'value': 'PLA'},
+              ],
+            },
+          ],
+        };
+      await _pump(tester, transport);
+      await _openJob(tester, 'job2');
+
+      await _tapOn(tester, find.text(pl.queueStart));
+      expect(find.text(pl.mappingStatusReady), findsNothing);
+      await _tapOn(tester, find.widgetWithText(FilledButton, pl.queueStart));
+
+      expect(_sent(transport).single[1], {
+        'itemId': 2,
+        'printerId': 7,
+        'mapping': [-1],
+      });
+      await _leave(tester);
+    });
+
     testWidgets('a job with no printer asks for one first', (tester) async {
       final transport = _transport(_list([_job(2, printerId: null)]));
       await _pump(tester, transport);

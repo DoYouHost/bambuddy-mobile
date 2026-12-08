@@ -2009,6 +2009,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         requirements: await ref.read(printRequirementsProvider(key).future),
         printers: ref.read(printersRepositoryProvider),
         printerId: printerId,
+        policies: ref.read(filamentPoliciesProvider),
         startFrom: _amsMapping ?? const [],
         preferLowestSetting: ref.read(preferLowestFilamentProvider).value,
       );

@@ -388,6 +388,9 @@ class WatchQueueGateway {
       'status': ?status,
       'remain': ?await _printers.fetchInventoryRemainBody(printerId),
       'preferLowest': settings.settingBool('prefer_lowest_filament'),
+      'filamentPolicies': ?(await _currentUser())?.filamentPolicies
+          ?.map((p) => p.toJson())
+          .toList(),
       'slicerMapping': ?await _slicerMapping(item.archiveId, printerId),
       'filamentNames': await _filamentNames({
         for (final r in requirements) ?r.trayInfoIdx,

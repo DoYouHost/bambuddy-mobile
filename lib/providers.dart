@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 
+import 'core/ams/filament_scope.dart';
 import 'core/demo/demo_nfc.dart';
 import 'core/nfc/nfc_reader.dart';
 import 'core/api/api_client.dart';
@@ -699,6 +700,12 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
     state = next;
   }
 }
+
+/// The signed-in user's filament rules (#3522); null is "every filament", which
+/// is also the answer for an unknown identity.
+final filamentPoliciesProvider = Provider<List<FilamentPolicy>?>(
+  (ref) => ref.watch(currentUserProvider).value?.filamentPolicies,
+);
 
 /// Whether the current user may do [permission] — see [Permissions] for the strings.
 /// **Answers `true` whenever the identity is unknown**: the server is the only

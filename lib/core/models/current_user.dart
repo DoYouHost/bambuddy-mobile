@@ -1,5 +1,6 @@
 import 'package:app_util/app_util.dart';
 
+import '../ams/filament_scope.dart';
 import 'json_utils.dart';
 
 /// One group the signed-in user belongs to (`GroupBrief` server-side:
@@ -33,6 +34,7 @@ class CurrentUser {
     this.groups = const [],
     this.permissions = const {},
     this.permissionsKnown = true,
+    this.filamentPolicies,
     this.createdAt,
   });
 
@@ -54,6 +56,7 @@ class CurrentUser {
     // answer 403. Only a response that omits the field entirely (or sends
     // something that isn't a list) leaves us without an answer.
     permissionsKnown: json['permissions'] is List,
+    filamentPolicies: FilamentPolicy.listFrom(json['filament_policies']),
     createdAt: dateTimeFromJson(json['created_at']),
   );
 
@@ -87,6 +90,10 @@ class CurrentUser {
   /// recognise — and then [can] answers yes to everything, leaving the server
   /// as the sole enforcer exactly as it is today.
   final bool permissionsKnown;
+
+  /// The rules of the user's filament-limited groups (#3522); null is "every
+  /// filament". An API key answers with its owner's.
+  final List<FilamentPolicy>? filamentPolicies;
 
   final DateTime? createdAt;
 

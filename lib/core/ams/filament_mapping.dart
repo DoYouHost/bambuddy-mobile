@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import '../models/filament_requirement.dart';
 import '../models/printer_status.dart';
 import 'slot_addressing.dart';
+import 'filament_scope.dart';
 
 /// One loaded slot (`LoadedFilament`).
 @immutable
@@ -32,6 +33,7 @@ class LoadedFilament {
     this.traySubBrands = '',
     this.extruderId,
     this.remain = -1,
+    this.blocked = false,
   });
 
   final String type;
@@ -54,10 +56,16 @@ class LoadedFilament {
 
   /// The AMS's own percent, -1 when unknown.
   final int remain;
+
+  /// The user's groups may not print with it (#3522): never picked by itself.
+  final bool blocked;
 }
 
 /// `buildLoadedFilaments`: every slot of [status] that reports a type.
-List<LoadedFilament> buildLoadedFilaments(PrinterStatus? status) {
+List<LoadedFilament> buildLoadedFilaments(
+  PrinterStatus? status, {
+  List<FilamentPolicy>? policies,
+}) {
   if (status == null) return const [];
   final extruderMap = status.amsExtruderMap;
   final externals = status.vtTray ?? const <AmsTray>[];
@@ -100,6 +108,7 @@ List<LoadedFilament> buildLoadedFilaments(PrinterStatus? status) {
           traySubBrands: tray.traySubBrands ?? '',
           extruderId: extruderMap?[amsId],
           remain: tray.remain ?? -1,
+          blocked: !filamentAllowed(policies, type, tray.trayInfoIdx),
         ),
       );
     }
@@ -122,6 +131,7 @@ List<LoadedFilament> buildLoadedFilaments(PrinterStatus? status) {
         traySubBrands: ext.traySubBrands ?? '',
         extruderId: hasDualNozzle ? 255 - id : null,
         remain: ext.remain ?? -1,
+        blocked: !filamentAllowed(policies, type, ext.trayInfoIdx),
       ),
     );
   }
@@ -447,9 +457,11 @@ List<FilamentComparison> buildFilamentComparison(
         }
 
         final reqIdx = req.trayInfoIdx ?? '';
+        // A blocked slot picked by hand is kept above, as on the web: the
+        // server picks again at dispatch.
         var available = [
           for (final f in loaded)
-            if (!used.contains(f.globalTrayId)) f,
+            if (!used.contains(f.globalTrayId) && !f.blocked) f,
         ];
         // A hard filter: a slot on the other nozzle fails the print. A
         // Filament Track Switch routes any slot to either nozzle.
