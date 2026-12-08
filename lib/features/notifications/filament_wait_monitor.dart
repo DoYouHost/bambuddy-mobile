@@ -58,85 +58,105 @@ class FilamentWaitMonitor {
       return;
     }
 
-    var alerted = false;
+    // Every way each job could go ahead: a model job has one entry for each set
+    // of printers that miss the fewest filaments.
+    final ways = <int, List<TodoEntry>>{};
+    final jobs = <int, (TodoGroup, TodoJob)>{};
     for (final group in todo.groups) {
       for (final entry in group.entries) {
         if (entry.kind != QueueTodoKind.loadFilament) continue;
-        final gone = [
-          for (final f in entry.filaments)
-            if (f.noStock) f,
-        ];
-        if (_prefs.filamentWaitNoStockOnly && gone.isEmpty) continue;
-        final what = gone.isEmpty ? 'load' : 'stock';
-        final fresh = [
-          for (final job in entry.jobs)
-            if (!_notified.contains('${job.id}:$what')) job,
-        ];
-        if (fresh.isEmpty || entry.filaments.isEmpty) continue;
-        for (final job in fresh) {
-          _notified.add('${job.id}:load');
-          if (gone.isNotEmpty) _notified.add('${job.id}:stock');
+        if (entry.filaments.isEmpty) continue;
+        for (final job in entry.jobs) {
+          ways.putIfAbsent(job.id, () => []).add(entry);
+          jobs[job.id] = (group, job);
         }
-        alerted = true;
-        await _alert(group, entry, gone, fresh);
       }
     }
-    if (!alerted) return;
+
+    // One alert for each thing to do, naming every job that waits for it.
+    final l = _l10n();
+    final alerts = <(TodoGroup, _Say, String), List<TodoJob>>{};
+    for (final MapEntry(key: id, value: entries) in ways.entries) {
+      final loadable = [
+        for (final e in entries)
+          if (!e.filaments.any((f) => f.noStock)) e,
+      ];
+      // Out of stock only when no way is left that a spool on the shelf opens.
+      final stuck = loadable.isEmpty;
+      if (!stuck && _prefs.filamentWaitNoStockOnly) continue;
+      if (_notified.contains('$id:${stuck ? 'stock' : 'load'}')) continue;
+      _notified.add('$id:load');
+      if (stuck) _notified.add('$id:stock');
+      final (group, job) = jobs[id]!;
+      final (say, detail) = _describe(l, group, stuck ? entries : loadable);
+      alerts.putIfAbsent((group, say, detail), () => []).add(job);
+    }
+    if (alerts.isEmpty) return;
     while (_notified.length > _remembered) {
       _notified.remove(_notified.first);
     }
+    // Saved before posting: the service can be stopped between the two, and a
+    // lost alert beats one said again on every start.
     await persist?.call(_notified);
+    for (final MapEntry(key: (group, say, detail), value: waiting)
+        in alerts.entries) {
+      await _alert(l, group, say, detail, waiting);
+    }
+  }
+
+  /// What the [entries] open to one job ask for.
+  (_Say, String) _describe(
+    AppLocalizations l,
+    TodoGroup group,
+    List<TodoEntry> entries,
+  ) {
+    final say = entries.every((e) => e.filaments.any((f) => f.noStock))
+        ? _Say.noStock
+        : entries.every((e) => e.shortOnly)
+        ? _Say.short
+        : _Say.load;
+    String named(TodoEntry entry, TodoFilament f) => switch (say) {
+      _Say.short => todoFilamentText(l, f, printerModel: group.printerModel),
+      // Beside one that only needs loading, the one to buy is marked.
+      _Say.noStock when f.noStock && !entry.filaments.every((o) => o.noStock) =>
+        '${f.label} (${l.queueTodoNoStock})',
+      _ => f.label,
+    };
+    final options = {
+      for (final e in entries)
+        [for (final f in e.filaments) named(e, f)].join(', '),
+    };
+    return (say, options.join(' ${l.queueTodoOr} '));
   }
 
   Future<void> _alert(
+    AppLocalizations l,
     TodoGroup group,
-    TodoEntry entry,
-    List<TodoFilament> gone,
+    _Say say,
+    String detail,
     List<TodoJob> jobs,
   ) async {
-    final l = _l10n();
     final names = jobs.length == 1
         ? jobs.first.name
         : '${jobs.first.name} +${jobs.length - 1}';
-    String labels(Iterable<TodoFilament> filaments) =>
-        filaments.map((f) => f.label).join(', ');
-    final String title;
-    final String body;
-    if (gone.isNotEmpty) {
-      title = l.notifFilamentOutOfStockTitle;
-      body = l.notifFilamentWaitNoStockBody(
-        names,
-        group.printerName,
-        labels(gone),
-      );
-    } else if (entry.shortOnly) {
-      title = l.notifEvtFilamentWait;
-      body = l.notifFilamentWaitShortBody(
-        names,
-        group.printerName,
-        [
-          for (final f in entry.filaments)
-            todoFilamentText(l, f, printerModel: group.printerModel),
-        ].join(', '),
-      );
-    } else {
-      title = l.notifEvtFilamentWait;
-      body = l.notifFilamentWaitLoadBody(
-        names,
-        group.printerName,
-        labels(entry.filaments.where((f) => !f.short)),
-      );
-    }
+    final body = switch (say) {
+      _Say.noStock => l.notifFilamentWaitNoStockBody,
+      _Say.short => l.notifFilamentWaitShortBody,
+      _Say.load => l.notifFilamentWaitLoadBody,
+    }(names, group.printerName, detail);
     await _notifications.showAlert(
       event: NotifEvent.filamentWait,
       // A model's group is no one printer.
       printerId: group.printerId ?? 0,
       id:
           _filamentWaitAlertBase +
-          stableDigest('${group.printerId}|${group.printerName}|$body') %
-              alertBandWidth,
-      title: title,
+          stableDigest('${group.printerId}|$body') % alertBandWidth,
+      title: say == _Say.noStock
+          ? l.notifFilamentOutOfStockTitle
+          : l.notifEvtFilamentWait,
       body: body,
     );
   }
 }
+
+enum _Say { load, short, noStock }

@@ -318,6 +318,16 @@ void main() {
             '${(c.arguments as Map)['body']}'.contains('PETG White'),
       );
       await until(announced, what: 'the filament wait alert');
+
+      // The service starts again on every trip to the background: what was said
+      // is remembered across that, so the job still waiting says nothing.
+      await handler!.onDestroy(DateTime.now(), false);
+      await pumpEventQueue();
+      shown.clear();
+      handler = PrintMonitorTaskHandler();
+      await handler!.onStart(DateTime.now(), TaskStarter.developer);
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      expect(announced(), isFalse);
     });
 
     test(

@@ -284,7 +284,11 @@ out of stock and goes through its notification providers, so a user with both ge
 - **Once per job** for "load it", once more if the inventory then runs out. A job is not
   forgotten when it leaves the list: the server drops a hold while its printers are busy.
   The last 200 are remembered, and a change of server forgets them all.
-- **One alert per to-do entry**, so a batch waiting together is one notification.
+- **One alert per thing to do**, so a batch waiting together is one notification. A model
+  job with several ways to go ahead names them all ("or"), and counts as out of stock only
+  when none of them can be opened by a spool on the shelf.
+- **Remembered before posted:** a service stopped in between loses an alert instead of
+  repeating it on every start.
 - A server without the route, or a session refused it, says nothing, and the switch is
   hidden for the former.
 

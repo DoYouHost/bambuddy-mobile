@@ -171,6 +171,112 @@ void main() {
     );
   });
 
+  /// One model job with a separate way for each of [ways], as the server lists
+  /// printers that miss equally few filaments.
+  Map<String, Object?> either(List<List<Map<String, Object?>>> ways) => {
+    'count': ways.length,
+    'groups': [
+      {
+        'printer_id': null,
+        'printer_name': 'X1C',
+        'entries': [
+          for (final filaments in ways)
+            {
+              'kind': 'load_filament',
+              'jobs': [
+                {'id': 5, 'name': 'Benchy 5'},
+              ],
+              'filaments': filaments,
+            },
+        ],
+      },
+    ],
+  };
+
+  test('two ways to go ahead are one alert naming both', () async {
+    answer = either([
+      [filament(color: 'Red')],
+      [filament(color: 'Blue')],
+    ]);
+
+    await monitor().check();
+
+    expect(
+      said().single.$2,
+      en.notifFilamentWaitLoadBody(
+        'Benchy 5',
+        'X1C',
+        'PLA Red ${en.queueTodoOr} PLA Blue',
+      ),
+    );
+  });
+
+  test('a way the shelf opens is not "out of stock"', () async {
+    answer = either([
+      [filament(color: 'Red', noStock: true)],
+      [filament(color: 'Blue')],
+    ]);
+
+    await monitor(noStockOnly: true).check();
+    expect(said(), isEmpty);
+
+    await monitor().check();
+    expect(said().single, (
+      en.notifEvtFilamentWait,
+      en.notifFilamentWaitLoadBody('Benchy 5', 'X1C', 'PLA Blue'),
+    ));
+  });
+
+  test('every way out of stock is, and names them all', () async {
+    answer = either([
+      [filament(color: 'Red', noStock: true)],
+      [filament(color: 'Blue', noStock: true)],
+    ]);
+
+    await monitor(noStockOnly: true).check();
+
+    expect(said().single, (
+      en.notifFilamentOutOfStockTitle,
+      en.notifFilamentWaitNoStockBody(
+        'Benchy 5',
+        'X1C',
+        'PLA Red ${en.queueTodoOr} PLA Blue',
+      ),
+    ));
+  });
+
+  test('one to buy beside one to load names both, marking which', () async {
+    answer = todo([
+      filament(color: 'Red', noStock: true),
+      filament(color: 'Blue'),
+    ]);
+
+    await monitor().check();
+
+    expect(
+      said().single.$2,
+      en.notifFilamentWaitNoStockBody(
+        'Benchy 5',
+        'X1C',
+        'PLA Red (${en.queueTodoNoStock}), PLA Blue',
+      ),
+    );
+  });
+
+  test('one to load beside a short spool names both', () async {
+    answer = todo([
+      filament(color: 'Red'),
+      filament(color: 'Blue', short: true),
+    ]);
+
+    await monitor().check();
+
+    expect(
+      said().single.$2,
+      en.notifFilamentWaitLoadBody('Benchy 5', 'X1C', 'PLA Red, PLA Blue'),
+    );
+  });
+
   test('what waits for something else is not about filament', () async {
     for (final kind in ['plate_clear', 'start_staged', 'something_new']) {
       answer = todo([filament()], kind: kind);
@@ -200,6 +306,14 @@ void main() {
       expect(persisted, {'9:load'});
     });
   }
+
+  test('a job is remembered even if posting it fails', () async {
+    notifications.failWith = StateError('no channel');
+
+    await expectLater(monitor().check(), throwsStateError);
+
+    expect(persisted, contains('5:load'));
+  });
 
   test('only so many jobs are remembered, the oldest first to go', () async {
     persisted = {for (var i = 100; i < 300; i++) '$i:load'};
