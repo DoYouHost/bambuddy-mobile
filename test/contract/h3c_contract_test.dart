@@ -491,5 +491,49 @@ void main() {
       expect(profiles[3]!.hotendNumber, 4);
       expect(matching, [1]);
     });
+
+    test(
+      'a spool calibration keeps the rack nozzle it was measured on',
+      () async {
+        final source = NativeInventorySource(dio);
+        final spool = await source.createSpool(
+          SpoolDraft(
+            material: 'PLA',
+            brand: 'H3C K ${DateTime.now().millisecondsSinceEpoch}',
+            labelWeight: 1000,
+          ),
+        );
+        addTearDown(
+          () => dio.delete<dynamic>(
+            Endpoints.inventorySpool(spool.id),
+            options: Options(validateStatus: (_) => true),
+          ),
+        );
+        // As the web's spool form files one; the app only reads them.
+        await dio.put<dynamic>(
+          Endpoints.inventorySpoolKProfiles(spool.id),
+          data: [
+            {
+              'printer_id': printerId,
+              'nozzle_diameter': '0.4',
+              'k_value': 0.02,
+              'cali_idx': 1,
+              'nozzle_pos': 19,
+            },
+          ],
+        );
+
+        final read = (await source.fetchSpools())
+            .singleWhere((s) => s.id == spool.id)
+            .kProfiles
+            .single;
+
+        if (read.nozzlePos == null) {
+          markTestSkipped('server predates rack K profiles (#3828)');
+          return;
+        }
+        expect(read.nozzlePos, 19);
+      },
+    );
   });
 }
