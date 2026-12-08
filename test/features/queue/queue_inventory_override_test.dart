@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/available_filament.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/inventory_filament.dart';
@@ -7,6 +10,8 @@ import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/orders/orders_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_edit_screen.dart';
+import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
+import 'package:dash_kit/dash_kit.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,6 +93,8 @@ void main() {
     String? slotVariant,
     int? slotNozzle,
     String slotColor = '#FF0000',
+    Completer<void>? file,
+    bool fileFails = false,
     List<AvailableFilament> loaded = const [
       AvailableFilament(
         type: 'PLA',
@@ -128,10 +135,30 @@ void main() {
           // The server that has a copies stepper.
           batchListingProvider.overrideWithValue(const AsyncData(true)),
           batchOrdersProvider.overrideWithValue(const AsyncData(false)),
+          if (file != null)
+            printRequirementsProvider.overrideWith((ref, arg) async {
+              await file.future;
+              if (fileFails)
+                throw const ApiException(AppErrorCode.serverUnreachable);
+              return [
+                FilamentRequirement(
+                  slotId: 2,
+                  type: 'PLA',
+                  color: '#FF0000',
+                  usedGrams: 100,
+                ),
+              ];
+            }),
         ],
         textScale: textScale,
       ),
     );
+    // A file still being read keeps a spinner turning, which never settles.
+    if (file != null) {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      return;
+    }
     await tester.pumpAndSettle();
     // "Any X2D": the override belongs to a job for any printer of the model.
     if (item == null) {
@@ -663,5 +690,67 @@ void main() {
 
     expect(sent['color'], '#0000AA');
     expect(sent['tray_info_idx'], 'GFA05');
+  });
+
+  // A list built from the job's strings would change once the file is read.
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('a spinner stands in until the file is read, at $scale', (
+      tester,
+    ) async {
+      final file = Completer<void>();
+      await open(
+        tester,
+        file: file,
+        textScale: scale,
+        item: stored(const {'slot_id': 2, 'color': '#FFFFFF'}),
+      );
+      expect(find.byType(DashLoading), findsOneWidget);
+      expect(byLogId('queue_edit.picker'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      file.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DashLoading), findsNothing);
+      expect(byLogId('queue_edit.picker'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a file that cannot be read does not spin for ever', (
+    tester,
+  ) async {
+    final file = Completer<void>();
+    await open(
+      tester,
+      file: file,
+      fileFails: true,
+      item: stored(const {'color': '#FFFFFF'}),
+    );
+
+    file.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DashLoading), findsNothing);
+  });
+
+  testWidgets('saving while the file is read waits for its slots', (
+    tester,
+  ) async {
+    final file = Completer<void>();
+    await open(
+      tester,
+      file: file,
+      item: stored(const {'slot_id': 2, 'color': '#FFFFFF'}),
+    );
+
+    await tester.tap(find.widgetWithText(FilledButton, pl.queueEditSave));
+    await tester.pump();
+    expect(sentRequests, isEmpty);
+
+    file.complete();
+    await tester.pumpAndSettle();
+
+    final sent = (capturedBody!['filament_overrides'] as List<dynamic>).single;
+    expect((sent as Map<String, dynamic>)['slot_id'], 2);
   });
 }

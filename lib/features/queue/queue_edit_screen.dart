@@ -23,6 +23,7 @@ import '../../core/models/printer_capabilities.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/settings/print_options.dart';
 import '../../core/printers/gcode_compat.dart';
+import '../../core/api/api_exceptions.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -1122,24 +1123,19 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   ///
   /// [watch] false on the save path and in callbacks, as in [_snippetModels].
   List<FilamentRequirement> _parsedRequirements({bool watch = true}) {
+    final key = _requirementsKey;
+    if (key == null) return const [];
+    final p = printRequirementsProvider(key);
+    return (watch ? ref.watch(p) : ref.read(p)).value ?? const [];
+  }
+
+  /// Which parse of the job's file the form reads; null for a job without one.
+  ({bool isArchive, int id, int plate})? get _requirementsKey {
     final it = widget.item;
-    if (it.archiveId != null) {
-      final p = printRequirementsProvider((
-        isArchive: true,
-        id: it.archiveId!,
-        plate: _plateId ?? 1,
-      ));
-      return (watch ? ref.watch(p) : ref.read(p)).value ?? const [];
-    }
-    if (it.libraryFileId != null) {
-      final p = printRequirementsProvider((
-        isArchive: false,
-        id: it.libraryFileId!,
-        plate: _plateId ?? 1,
-      ));
-      return (watch ? ref.watch(p) : ref.read(p)).value ?? const [];
-    }
-    return const [];
+    final id = it.archiveId ?? it.libraryFileId;
+    return id == null
+        ? null
+        : (isArchive: it.archiveId != null, id: id, plate: _plateId ?? 1);
   }
 
   /// Required filament slots for the queued file. Prefers the parsed 3MF
@@ -1210,6 +1206,16 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   .value ??
               const <AvailableFilament>[]);
     final reqs = _requirements();
+    // Until the file, the printers and the shelf have all answered, slots,
+    // nozzles and rows are guesses: a list about to change would mislead.
+    final key = _requirementsKey;
+    final reading = [
+      if (key != null) ref.watch(printRequirementsProvider(key)),
+      if (model.isNotEmpty)
+        ref.watch(availableFilamentsProvider((model, _targetLocation ?? ''))),
+      if (ref.watch(inventoryColoursOnProvider))
+        ref.watch(inventoryFilamentsProvider),
+    ].any((a) => !a.hasValue && !a.hasError);
     final nozzles = {
       for (final r in _parsedRequirements()) r.slotId: r.nozzleId,
     };
@@ -1236,7 +1242,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         children: [
           Text(l10n.queueEditFilamentOverrideDesc, style: t.labelSoft),
           const SizedBox(height: DashSpace.md),
-          if (reqs.isEmpty)
+          if (reading)
+            const DashLoading()
+          else if (reqs.isEmpty)
             Text(
               l10n.queueEditNoFilamentReqs,
               style: t.bodyPlain.copyWith(color: t.textTertiary),
@@ -1882,8 +1890,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     setState(() => _saving = true);
     try {
       _logGcodeInjection();
+      await _readFileForOverrides();
       _sentMapping = _modelMode || !pickedTarget ? null : await _matchMapping();
-      // Left while the mapping was being matched: nothing to read the form from.
+      // Left while the file was read or the mapping matched: nothing to read the form from.
       if (!mounted) return;
 
       final result = await ref
@@ -1914,6 +1923,20 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;
+    }
+  }
+
+  /// The overrides name the file's slots. Saved while the file is still being
+  /// read, they would be built from the job's summary strings instead.
+  Future<void> _readFileForOverrides() async {
+    final key = _requirementsKey;
+    if (key == null || (_overrides.isEmpty && _forceColorMatch.isEmpty)) return;
+    final file = ref.read(printRequirementsProvider(key));
+    if (file.hasValue || file.hasError) return;
+    try {
+      await ref.read(printRequirementsProvider(key).future);
+    } on AppApiException {
+      // As when it failed before the tap: the summary strings stand in.
     }
   }
 
@@ -1951,19 +1974,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// when the printer reports no loaded slot, which keeps the stored one.
   Future<List<int>?> _matchMapping() async {
     final printerId = _printerId;
-    final it = widget.item;
-    final source = it.archiveId ?? it.libraryFileId;
-    if (printerId == null || source == null) return null;
+    final key = _requirementsKey;
+    if (printerId == null || key == null) return null;
     try {
       return await queueMappingToSend(
         // The provider the form already watches, so this is no second fetch.
-        requirements: await ref.read(
-          printRequirementsProvider((
-            isArchive: it.archiveId != null,
-            id: source,
-            plate: _plateId ?? 1,
-          )).future,
-        ),
+        requirements: await ref.read(printRequirementsProvider(key).future),
         printers: ref.read(printersRepositoryProvider),
         printerId: printerId,
         startFrom: _amsMapping ?? const [],
