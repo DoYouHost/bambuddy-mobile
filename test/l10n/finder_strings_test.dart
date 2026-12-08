@@ -29,6 +29,7 @@ void main() {
     'Bambu Lab',
     'Home Assistant',
     'Administrators',
+    'Bambu PETG', // spool name in the supplier fixtures
     // Fragments asserted ABSENT, where the whole message is not the point.
     'Aktywne błędy',
     'płyta główna',
