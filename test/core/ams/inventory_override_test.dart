@@ -343,6 +343,53 @@ void main() {
       expect(choices.stocked, [blue]);
     });
 
+    test('a code on the listing the row does not stand for is found', () {
+      const first = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        trayInfoIdx: 'GFL99',
+      );
+      const second = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        trayInfoIdx: 'P4d64437',
+        extruderId: 1,
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [first, second],
+        inventory: const [],
+        pick: const OverridePick(
+          type: 'PLA',
+          color: '#FF0000',
+          idx: 'P4d64437',
+        ),
+      );
+
+      expect(choices.selected, loadedValue(first));
+      expect(choices.saved, isNull);
+    });
+
+    // One slot takes it from the shelf, another from the spool the other nozzle
+    // holds, which names its variant.
+    test('a picked variant counts against an entry that names none', () {
+      const plain = InventoryFilament(type: 'PLA', color: '0000ff');
+      Map<String, double> demand(List<InventoryFilament> inventory) =>
+          inventoryDemand(
+            inventory: inventory,
+            slots: const [(slotId: 1, grams: 60)],
+            picks: const {
+              1: OverridePick(type: 'PLA', color: '0000ff', idx: 'GFA01'),
+            },
+            copies: 1,
+          );
+
+      expect(demand(const [plain]), {'PLA|0000ff|': 60});
+      // Another variant's entry is not it.
+      expect(demand(const [blue]), isEmpty);
+    });
+
     test('demand adds the slots of one entry, over every copy', () {
       final demand = inventoryDemand(
         inventory: const [blue],

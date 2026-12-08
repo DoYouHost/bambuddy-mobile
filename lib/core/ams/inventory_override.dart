@@ -113,20 +113,21 @@ SlotChoices slotChoices({
   OverridePick? pick,
   int? nozzle,
 }) {
+  final listed = [
+    for (final f in available)
+      if ((nozzle == null || f.extruderId == null || f.extruderId == nozzle) &&
+          (slotType.isEmpty || filamentTypesCompatible(f.type, slotType)))
+        f,
+  ];
   // One row per option: a dual-nozzle model lists a filament once per nozzle,
   // and a slot that names no nozzle sees both.
   final rows = <String, AvailableFilament>{};
-  for (final f in available) {
-    final reached =
-        nozzle == null || f.extruderId == null || f.extruderId == nozzle;
-    if (reached &&
-        (slotType.isEmpty || filamentTypesCompatible(f.type, slotType))) {
-      // The one that carries the variant stands for the row.
-      final kept = rows[loadedValue(f)];
-      if (kept == null ||
-          loadedVariant(kept).isEmpty && loadedVariant(f).isNotEmpty) {
-        rows[loadedValue(f)] = f;
-      }
+  for (final f in listed) {
+    // The one that carries the variant stands for the row.
+    final kept = rows[loadedValue(f)];
+    if (kept == null ||
+        loadedVariant(kept).isEmpty && loadedVariant(f).isNotEmpty) {
+      rows[loadedValue(f)] = f;
     }
   }
   final loaded = rows.values.toList();
@@ -142,7 +143,7 @@ SlotChoices slotChoices({
   ];
   if (pick == null) return SlotChoices(loaded: loaded, stocked: stocked);
 
-  final onPrinter = _loadedRow(loaded, pick);
+  final onPrinter = _loadedRow(loaded, listed, pick);
   if (onPrinter != null) {
     return SlotChoices(
       loaded: loaded,
@@ -164,17 +165,19 @@ SlotChoices slotChoices({
 /// or the only row of its colour; among several that name one it is none.
 AvailableFilament? _loadedRow(
   List<AvailableFilament> loaded,
+  List<AvailableFilament> listed,
   OverridePick pick,
 ) {
   if (pick.idx.isNotEmpty) {
     // The row that would send this variant first: a nameless one may carry the
-    // same code.
+    // same code. Every listing counts, as a code can sit on the one its row
+    // does not stand for.
     return findStoredMatch(
-          loaded,
+          listed,
           (f) => (type: f.type, color: f.color, idx: loadedVariant(f)),
           pick.key,
         ) ??
-        findStoredMatch(loaded, (f) => f.key, pick.key);
+        findStoredMatch(listed, (f) => f.key, pick.key);
   }
   final same = [
     for (final f in loaded)
@@ -201,7 +204,16 @@ Map<String, double> inventoryDemand({
   for (final slot in slots) {
     final pick = picks[slot.slotId];
     if (pick == null) continue;
-    final entry = findStoredMatch(inventory, (f) => f.key, pick.key);
+    // A loaded spool names a variant the shelf may not have written down.
+    final entry =
+        findStoredMatch(inventory, (f) => f.key, pick.key) ??
+        inventory
+            .where(
+              (f) =>
+                  f.trayInfoIdx.isEmpty &&
+                  sameFilament(f.key, pick.key, exactVariant: false),
+            )
+            .firstOrNull;
     if (entry == null) continue;
     final key = stockedValue(entry.key);
     demand[key] = (demand[key] ?? 0) + slot.grams * copies;
