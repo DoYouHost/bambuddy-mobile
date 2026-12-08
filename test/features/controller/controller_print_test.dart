@@ -2184,10 +2184,6 @@ void main() {
 
   group('the mapping dialog', () {
     // A row carries its filament's material in the identifier.
-    Finder byLogIdStarting(String id) => find.byWidgetPredicate(
-      (w) => w is Semantics && (w.properties.identifier ?? '').startsWith(id),
-    );
-
     Future<void> openMapping(WidgetTester tester) async {
       await tester.tap(byLogId('controller.print.filament').first);
       await tester.pumpAndSettle();

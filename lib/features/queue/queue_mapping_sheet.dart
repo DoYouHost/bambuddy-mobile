@@ -121,12 +121,14 @@ Future<List<int>?> queueMappingToSend({
   required List<FilamentPolicy>? policies,
   List<int>? startFrom,
   bool? preferLowestSetting,
+  void Function(List<LoadedFilament> loaded)? onLoaded,
 }) async {
   final (status, remain) = await (
     printers.fetchStatus(printerId),
     printers.fetchInventoryRemain(printerId),
   ).wait;
   final loaded = buildLoadedFilaments(status, policies: policies);
+  onLoaded?.call(loaded);
   if (loaded.isEmpty) return null;
   return buildAmsMapping(
     compareForPrinter(
@@ -179,6 +181,8 @@ Future<List<int>?> showQueueMappingSheet(
   void Function(Map<int, int> choice)? onRackChoice,
   double? dialogScale,
   List<Map<String, dynamic>>? Function()? sentOverrides,
+  Set<int>? pickedSlots,
+  void Function(Set<int> slots)? onPickedSlots,
 }) {
   _MappingSheet sheet(_) => _MappingSheet(
     item: item,
@@ -193,6 +197,8 @@ Future<List<int>?> showQueueMappingSheet(
     onRackChoice: onRackChoice,
     dialogScale: dialogScale,
     sentOverrides: sentOverrides,
+    pickedSlots: pickedSlots,
+    onPickedSlots: onPickedSlots,
   );
   return dialogScale == null
       ? dashSheet<List<int>>(context, builder: sheet)
@@ -213,7 +219,15 @@ class _MappingSheet extends ConsumerStatefulWidget {
     this.onRackChoice,
     this.dialogScale,
     this.sentOverrides,
+    this.pickedSlots,
+    this.onPickedSlots,
   });
+
+  /// The slots whose tray the user chose, as against one matched for them, and
+  /// where they go back on confirm: only a chosen tray changes what a forced
+  /// colour asks for (#3445).
+  final Set<int>? pickedSlots;
+  final void Function(Set<int> slots)? onPickedSlots;
 
   /// The overrides the caller's form would send, for the filament rules to
   /// judge (#3522); null judges the job as it is stored. Asked on every build,
@@ -245,6 +259,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
   /// `slot_id` → global tray id the user picked, seeded from the stored
   /// mapping as the web's edit form is (`PrintModal/index.tsx`); every other
   /// slot is auto-matched.
+  late final Set<int> _picked = {...?widget.pickedSlots};
   late final Map<int, int> _manual = manualPicksFrom(
     widget.startFrom ?? widget.item.amsMapping,
   );
@@ -653,11 +668,13 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     setState(() {
       if (_fromSlicer.isNotEmpty) {
         _fromSlicer.forEach(_manual.remove);
+        _picked.removeAll(_fromSlicer);
         _fromSlicer = const [];
         return;
       }
       final applied = slicerPicks(slicer, comparison);
       _manual.addAll(applied);
+      _picked.addAll(applied.keys);
       _fromSlicer = [...applied.keys];
     });
   }
@@ -858,7 +875,10 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
   Widget _confirmButton(List<int> mapping) => FilledButton.icon(
     icon: const Icon(Icons.check),
     label: Text(widget.confirmLabel),
-    onPressed: () => Navigator.pop(context, mapping),
+    onPressed: () {
+      widget.onPickedSlots?.call(_picked);
+      Navigator.pop(context, mapping);
+    },
   ).tagged('queue_mapping.confirm');
 
   Widget _slotRow(
@@ -1084,8 +1104,10 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     setState(() {
       if (picked == auto) {
         _manual.remove(req.slotId);
+        _picked.remove(req.slotId);
       } else {
         _manual[req.slotId] = picked;
+        _picked.add(req.slotId);
       }
     });
   }

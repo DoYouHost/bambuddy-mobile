@@ -1189,3 +1189,8 @@ class StatusReadBack extends PrintersRepository {
   Future<PrinterStatus?> fetchStatus(int printerId) async =>
       _answers[reads++ < _answers.length ? reads - 1 : _answers.length - 1];
 }
+
+/// [byLogId] for an id with a suffix the data names, such as a material.
+Finder byLogIdStarting(String id) => find.byWidgetPredicate(
+  (w) => w is Semantics && (w.properties.identifier ?? '').startsWith(id),
+);

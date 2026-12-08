@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/ams/color_names.dart';
+import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/filament_scope.dart';
 import '../../core/ams/inventory_override.dart';
 import '../../core/ams/job_cost.dart';
@@ -105,6 +106,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
 
   // Filament mapping (printer mode). Null = auto/unchanged.
   late List<int>? _amsMapping;
+
+  /// The slots of [_amsMapping] holding a tray the user chose, here or when the
+  /// job was saved — the rest were matched for them.
+  late final Set<int> _pickedSlots = widget._isCreate
+      ? {}
+      : {...manualPicksFrom(widget.item.amsMapping).keys};
 
   // Which plate of a multi-plate 3MF to print. Null on a single-plate file and
   // on every server that does not report one, and null is what the print
@@ -573,6 +580,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         // A slot id names another spool on another printer; the web drops its
         // picks on a switch too (`PrintModal/index.tsx`).
         _amsMapping = null;
+        _pickedSlots.clear();
         _printerId = id;
       }),
       entries: [for (final p in printers) _printerEntry(l10n, t, p, sliced)],
@@ -1035,6 +1043,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       _plateId = picked;
       if (sameSlots) return;
       _amsMapping = null;
+      _pickedSlots.clear();
       _dropOverridesOnRetarget(plateChanged: true);
       // The pick names filament groups of the plate it was made for; another
       // plate's groups are another set, and a group id that survives means a
@@ -1069,6 +1078,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                       printerId: printerId,
                       printerName: _selectedPrinterName(printerId),
                       sentOverrides: _buildPrinterOverrides,
+                      pickedSlots: _pickedSlots,
+                      onPickedSlots: (slots) => _pickedSlots
+                        ..clear()
+                        ..addAll(slots),
                       confirmLabel: l10n.fmSave,
                       plateId: _plateId,
                       startFrom: _amsMapping ?? const [],
@@ -1550,25 +1563,84 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     return text == null ? null : InlineNote(text, urgent: true, announce: true);
   }
 
+  /// The web's `printerOverridesForPlate`: a job for one printer carries the
+  /// slots whose filament was changed (#3133) and the ones ticked "Force colour
+  /// match" (#3445) — the scheduler needs them if it maps again at dispatch.
+  ///
+  /// A ticked slot set to a tray the user chose asks for that tray's filament.
+  /// [trays] is what the printer has loaded as the job is saved; without it the
+  /// slots are described as the form shows them, as the web judges its rules.
+  List<Map<String, dynamic>>? _buildPrinterOverrides({
+    List<LoadedFilament>? trays,
+  }) {
+    final catalog = ref.readColorNames();
+    final fileRead = _parsedRequirements(watch: false).isNotEmpty;
+    final entries = <Map<String, dynamic>>[];
+    for (final o
+        in _buildFilamentOverrides() ?? const <Map<String, dynamic>>[]) {
+      final slot = o['slot_id'] as int;
+      final changed = _overrides.containsKey(slot);
+      final forced = o['force_color_match'] == true;
+      // A tick alone on a row only guessed from the job's summary stays behind.
+      if (!changed && !(forced && fileRead)) continue;
+      final tray = forced && trays != null ? _chosenTray(slot) : null;
+      if (tray == null) {
+        entries.add(o);
+        continue;
+      }
+      final filament = trays!.where((f) => f.globalTrayId == tray).firstOrNull;
+      // A chosen tray that cannot be read says nothing about the filament
+      // wanted: asking for the sliced one would hold the job against the pick.
+      if (filament == null) {
+        if (changed) entries.add({...o, 'force_color_match': false});
+        continue;
+      }
+      entries.add({
+        'slot_id': slot,
+        'type': filament.type,
+        'color': filament.color,
+        'color_name': colorNameForServer(catalog, filament.color),
+        if (filament.trayInfoIdx.isNotEmpty)
+          'tray_info_idx': filament.trayInfoIdx,
+        'force_color_match': true,
+      });
+    }
+    return entries.isEmpty ? null : entries;
+  }
+
+  /// The tray the user chose for [slotId], unless the job was saved forcing
+  /// this slot on that very tray: it then keeps what it asks for, whatever the
+  /// tray has been reloaded with since.
+  int? _chosenTray(int slotId) {
+    final mapping = _amsMapping;
+    if (!_pickedSlots.contains(slotId) ||
+        mapping == null ||
+        slotId < 1 ||
+        slotId > mapping.length) {
+      return null;
+    }
+    final tray = mapping[slotId - 1];
+    if (tray < 0) return null;
+    final item = widget.item;
+    final saved = item.amsMapping;
+    final keptForced =
+        !widget._isCreate &&
+        _printerId == item.printerId &&
+        (_plateId ?? 1) == (item.plateId ?? 1) &&
+        saved != null &&
+        slotId <= saved.length &&
+        saved[slotId - 1] == tray &&
+        (item.filamentOverrides ?? const []).any(
+          (o) => o['slot_id'] == slotId && o['force_color_match'] == true,
+        );
+    return keptForced ? null : tray;
+  }
+
   /// Build the `filament_overrides` payload (model mode). Mirrors the web rule:
   /// include a slot iff the user overrode it OR force-color-match is on; a
   /// force-only slot carries the ORIGINAL type/color. Returns null when empty
   /// (sent as an explicit clear). `color_name` has no catalogue on mobile, so
   /// the hex stands in — the backend uses it only for display messages.
-  /// The web's `printerOverridesForPlate`: a job for one printer carries only
-  /// the slots whose filament was changed (#3133) — the mapping was matched
-  /// against them, and the scheduler needs them if it maps again at
-  /// dispatch. A force-colour flag on its own stays behind, as the web's
-  /// does: printer mode never sent one.
-  List<Map<String, dynamic>>? _buildPrinterOverrides() {
-    final entries = [
-      for (final o
-          in _buildFilamentOverrides() ?? const <Map<String, dynamic>>[])
-        if (_overrides.containsKey(o['slot_id'])) o,
-    ];
-    return entries.isEmpty ? null : entries;
-  }
-
   List<Map<String, dynamic>>? _buildFilamentOverrides() {
     final catalog = ref.readColorNames();
     final entries = <Map<String, dynamic>>[];
@@ -1972,6 +2044,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       _logGcodeInjection();
       await _readFileForOverrides();
       if (!mounted) return;
+      _sentTrays = null;
       _sentMapping = _modelMode || !pickedTarget ? null : await _matchMapping();
       // Left while the file was read or the mapping matched: nothing to read the form from.
       if (!mounted) return;
@@ -2050,6 +2123,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// before; null is "send none".
   List<int>? _sentMapping;
 
+  /// What the printer had loaded when [_sentMapping] was matched; null for a
+  /// job that names no printer.
+  List<LoadedFilament>? _sentTrays;
+
   /// The mapping the web sends on save (`getMappingForPrinter`): matched
   /// afresh against the printer as it is now, from the form's own picks. None
   /// when the printer reports no loaded slot, which keeps the stored one.
@@ -2057,6 +2134,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     final printerId = _printerId;
     final key = _requirementsKey;
     if (printerId == null || key == null) return null;
+    // Unread until the printer answers.
+    _sentTrays = const [];
     try {
       return await queueMappingToSend(
         // The provider the form already watches, so this is no second fetch.
@@ -2066,6 +2145,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         policies: ref.read(filamentPoliciesProvider),
         startFrom: _amsMapping ?? const [],
         preferLowestSetting: ref.read(preferLowestFilamentProvider).value,
+        onLoaded: (loaded) => _sentTrays = loaded,
       );
     } on Object {
       // A lost session surfaces on the write itself; the mapping only rides
@@ -2238,7 +2318,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         ? kQueueUpdateUnset
         : _modelMode
         ? _buildFilamentOverrides()
-        : _buildPrinterOverrides(),
+        : _buildPrinterOverrides(trays: _sentTrays),
     scheduledTime: _scheduledTimeIso,
     requirePreviousSuccess: _requirePreviousSuccess,
     autoOffAfter: _autoOffAfter,
@@ -2307,7 +2387,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         targetLocation: _modelMode ? _targetLocation : null,
         filamentOverrides: _modelMode
             ? _buildFilamentOverrides()
-            : _buildPrinterOverrides(),
+            : _buildPrinterOverrides(trays: _sentTrays),
         amsMapping: _modelMode ? null : _sentMapping,
         scheduledTime: _scheduledTimeIso,
         requirePreviousSuccess: _requirePreviousSuccess,
