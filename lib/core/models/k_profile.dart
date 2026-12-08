@@ -73,17 +73,16 @@ class KProfile {
 
   /// Identity for the picker and for folding duplicates.
   ///
-  /// A multi-nozzle printer reports the same calibration once per nozzle, and
-  /// the two rows differ only in [slotId] and [extruderId] — so neither of
-  /// those can be the key. The filament id is in it where the web's key is not:
-  /// two calibrations for *different* filaments that happen to share a name and
-  /// a value are two profiles, and folding them makes the second unselectable.
-  /// The duplicate rows this is meant to fold agree on the id, so they still do.
-  /// Two rack hotends can share all three and are still two calibrations.
+  /// The web's `kProfileOptionValue` (extruder, rack hotend, name, K) with two
+  /// more: the filament id, because calibrations for different filaments can
+  /// share a name and a value, and the flow, because a Standard and a High Flow
+  /// one can too. Folding either pair makes the second unselectable.
   String get optionId => [
+    extruderId,
     name,
     kValue,
     filamentId,
-    if (hotendNumber case final n?) 'n$n',
+    flow?.code ?? '',
+    hotendNumber ?? '',
   ].join('|');
 }

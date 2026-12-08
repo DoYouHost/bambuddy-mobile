@@ -80,10 +80,8 @@ KProfileChoices matchKProfiles({
   );
 
   final claimed = {for (final p in matching) p.optionId};
-  final other = _dedupe(
-    profiles.where((p) => !claimed.contains(p.optionId)),
-    extruderId,
-  )..sort((a, b) => compareIgnoringCase(a.name, b.name));
+  final other = _dedupe(profiles.where((p) => !claimed.contains(p.optionId)))
+    ..sort((a, b) => compareIgnoringCase(a.name, b.name));
 
   return (matching: matching, other: other);
 }
@@ -137,7 +135,6 @@ List<KProfile> _matching({
 
   final result = _dedupe(
     matched.where((p) => onThisExtruder(p) && onThisNozzle(p)),
-    extruderId,
   );
 
   // The slot's own profile goes in front even when neither its name nor its
@@ -147,7 +144,10 @@ List<KProfile> _matching({
   if (onSlotsOwnPreset &&
       active != null &&
       !result.any((p) => p.slotId == active.slotId)) {
-    result.insert(0, active);
+    // A twin under another index would answer for it in the menu.
+    result
+      ..removeWhere((p) => p.optionId == active.optionId)
+      ..insert(0, active);
   }
   return result;
 }
@@ -196,18 +196,11 @@ bool _matchesName(
   );
 }
 
-/// Fold the duplicate rows a multi-nozzle printer reports for one calibration,
-/// preferring the copy belonging to the nozzle this slot feeds.
-List<KProfile> _dedupe(Iterable<KProfile> profiles, int? extruderId) {
+/// Fold the rows a printer reports twice for one calibration.
+List<KProfile> _dedupe(Iterable<KProfile> profiles) {
   final byOption = <String, KProfile>{};
   for (final profile in profiles) {
-    final existing = byOption[profile.optionId];
-    final betterNozzle =
-        existing != null &&
-        extruderId != null &&
-        profile.extruderId == extruderId &&
-        existing.extruderId != extruderId;
-    if (existing == null || betterNozzle) byOption[profile.optionId] = profile;
+    byOption.putIfAbsent(profile.optionId, () => profile);
   }
   return byOption.values.toList();
 }

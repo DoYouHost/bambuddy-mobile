@@ -389,12 +389,10 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// selection kept in step with it.
   KProfileChoices _kProfileChoices(List<KProfile> profiles) {
     final preset = _picked;
-    final filamentId = preset == null ? null : _filamentIdOf(preset);
-    final loaded = widget.target.currentFilamentId;
     final choices = matchKProfiles(
       profiles: profiles,
       presetName: preset?.name,
-      presetFilamentId: filamentId,
+      presetFilamentId: preset == null ? null : _filamentIdOf(preset),
       extruderId: widget.target.extruderId,
       fittedFlow: widget.target.nozzleFlow,
       hotend: switch (widget.target.rackHotend) {
@@ -402,12 +400,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
         null => null,
       },
       activeCaliIdx: widget.target.currentCaliIdx,
-      // The preset the slot opened on, or any preset of the filament in it.
-      onSlotsOwnPreset:
-          preset?.pickerId == _currentPresetId ||
-          (filamentId != null &&
-              loaded != null &&
-              filamentId == filamentIdFromSettingId(loaded)),
+      onSlotsOwnPreset: _isSlotsOwn(preset),
     );
 
     // A profile calibrated for one filament means nothing for another, so
@@ -422,6 +415,23 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     }
     return choices;
   }
+
+  /// The preset the slot opened on, or any preset of the filament in it.
+  bool _isSlotsOwn(AmsFilamentPreset? preset) {
+    if (preset?.pickerId == _currentPresetId) return true;
+    final id = preset == null ? null : _filamentIdOf(preset);
+    final loaded = widget.target.currentFilamentId;
+    return id != null &&
+        loaded != null &&
+        id == filamentIdFromSettingId(loaded);
+  }
+
+  /// The slot is known to hold something else than the picked preset, so its
+  /// calibration must not travel with the write.
+  bool get _changesFilament =>
+      (_currentPresetId != null ||
+          (widget.target.currentFilamentId?.isNotEmpty ?? false)) &&
+      !_isSlotsOwn(_picked);
 
   /// Which profile a freshly picked preset arms.
   ///
@@ -866,7 +876,9 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       // Only when the picker never got to put the question: writing the
       // default over a calibration nobody was shown throws away work that
       // costs a recalibration to get back.
-      keepCaliIdx: _kProfileAnswered ? null : target.currentCaliIdx,
+      keepCaliIdx: _kProfileAnswered || _changesFilament
+          ? null
+          : target.currentCaliIdx,
     );
 
     SlotConfigOutcome? result;

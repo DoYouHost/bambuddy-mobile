@@ -895,6 +895,56 @@ void main() {
       expect(repo.written!.caliIdx, 9);
     });
 
+    testWidgets('a new filament with no calibration goes out on the default', (
+      tester,
+    ) async {
+      // The field says "default", so the old filament's profile must not be
+      // what is sent.
+      final repo = _FakeRepo()..profiles = const [calibrated];
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+          currentCaliIdx: 4,
+        ),
+      );
+
+      await tapVisible(tester, find.text('eSUN PETG'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, -1);
+    });
+
+    testWidgets('nor with a table that could not be read', (tester) async {
+      final repo = _FakeRepo()..profilesError = Exception('nope');
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+          currentCaliIdx: 4,
+        ),
+      );
+
+      await tapVisible(tester, find.text('eSUN PETG'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, -1);
+    });
+
     testWidgets('every calibration the printer holds stays reachable', (
       tester,
     ) async {

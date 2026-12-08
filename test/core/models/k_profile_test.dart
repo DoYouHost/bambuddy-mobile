@@ -25,7 +25,7 @@ void main() {
       expect(profile.filamentId, 'GFL99');
       expect(profile.settingId, 'set-123');
       expect(profile.k, closeTo(0.02, 0.0001));
-      expect(profile.optionId, 'Bambu PLA Basic 0.4|0.020000|GFL99');
+      expect(profile.optionId, '1|Bambu PLA Basic 0.4|0.020000|GFL99||');
     });
 
     test('fromJson handles defaults for missing/null values', () {
@@ -41,7 +41,7 @@ void main() {
       expect(profile.filamentId, '');
       expect(profile.settingId, isNull);
       expect(profile.k, 0.0);
-      expect(profile.optionId, '|0|');
+      expect(profile.optionId, '0||0|||');
     });
 
     test(
@@ -64,7 +64,7 @@ void main() {
       },
     );
 
-    test('optionId folds duplicate profiles across extruders', () {
+    test('optionId keeps each extruder\'s calibration apart', () {
       const pExtruder0 = KProfile(
         slotId: 1,
         extruderId: 0,
@@ -80,7 +80,7 @@ void main() {
         filamentId: 'GFL99',
       );
 
-      expect(pExtruder0.optionId, equals(pExtruder1.optionId));
+      expect(pExtruder0.optionId, isNot(equals(pExtruder1.optionId)));
     });
   });
 

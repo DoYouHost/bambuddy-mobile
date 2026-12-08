@@ -269,8 +269,33 @@ void main() {
   });
 
   group('duplicates', () {
-    test('one row per calibration, taking the nozzle the slot feeds', () {
-      // A dual-nozzle printer reports the same calibration once per extruder.
+    test('one row per calibration, however often the printer lists it', () {
+      final choices = matchKProfiles(
+        profiles: [
+          profile('PLA basic', slotId: 1),
+          profile('PLA basic', slotId: 2),
+        ],
+        presetName: 'Generic PLA',
+      );
+
+      expect(choices.matching.single.slotId, 1);
+      expect(choices.other, isEmpty);
+    });
+
+    test('the slot\'s own index is the one row of a pair that stays', () {
+      final choices = matchKProfiles(
+        profiles: [
+          profile('PLA basic', slotId: 1),
+          profile('PLA basic', slotId: 2),
+        ],
+        presetName: 'Generic PLA',
+        activeCaliIdx: 2,
+      );
+
+      expect(choices.matching.single.slotId, 2);
+    });
+
+    test('each extruder\'s calibration is its own, as on the web', () {
       final choices = matchKProfiles(
         profiles: [
           profile('PLA basic', slotId: 1, extruderId: 0),
@@ -280,8 +305,27 @@ void main() {
         extruderId: 1,
       );
 
-      expect(choices.matching, hasLength(1));
-      expect(choices.matching.single.extruderId, 1);
+      expect(choices.matching.single.slotId, 2);
+      expect(choices.other.single.slotId, 1);
+      expect(choices.byOptionId(choices.other.single.optionId)!.slotId, 1);
+    });
+
+    test('two flows under one name stay two selectable rows', () {
+      // The slot prints with the Standard one on a High Flow nozzle.
+      final choices = matchKProfiles(
+        profiles: [
+          profile('PLA basic', slotId: 1, flow: NozzleFlow.standard),
+          profile('PLA basic', slotId: 2, flow: NozzleFlow.highFlow),
+        ],
+        presetName: 'Generic PLA',
+        fittedFlow: NozzleFlow.highFlow,
+        activeCaliIdx: 1,
+      );
+
+      expect([for (final p in choices.matching) p.slotId], [1, 2]);
+      for (final p in choices.matching) {
+        expect(choices.byOptionId(p.optionId)!.slotId, p.slotId);
+      }
     });
 
     test('same name, different K is two different profiles', () {
@@ -313,22 +357,6 @@ void main() {
         containsAll([1, 2]),
       );
     });
-
-    test('a matched profile does not turn up in the other group as well', () {
-      final choices = matchKProfiles(
-        profiles: [
-          profile('PLA basic', slotId: 1, extruderId: 0),
-          profile('PLA basic', slotId: 2, extruderId: 1),
-        ],
-        presetName: 'Generic PLA',
-      );
-
-      expect(
-        choices.other,
-        isEmpty,
-        reason: 'the duplicate row is the same calibration, not another one',
-      );
-    });
   });
 
   test('everything the printer holds stays selectable', () {
@@ -350,7 +378,7 @@ void main() {
         presetName: 'Generic PLA',
       );
 
-      expect(choices.byOptionId('PLA basic|0.020000|')?.slotId, 3);
+      expect(choices.byOptionId(choices.matching.single.optionId)?.slotId, 3);
       expect(choices.byOptionId(''), isNull, reason: 'the default');
       expect(choices.byOptionId('heading:other'), isNull);
     });
