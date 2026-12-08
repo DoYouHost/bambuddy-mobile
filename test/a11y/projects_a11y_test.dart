@@ -144,6 +144,16 @@ void main() {
   );
 
   a11ySurface(
+    'project label sheet',
+    home: () => const ProjectDetailScreen(projectId: 1),
+    arrange: (tester) async {
+      await a11yTap(tester, byLogId('project.overflow_menu'));
+      await a11yTap(tester, byLogId('project.print_label'));
+    },
+    shows: byLogId('project_label.print'),
+  );
+
+  a11ySurface(
     'project detail, completed',
     home: () => const ProjectDetailScreen(projectId: 2),
     shows: find.text(pl.projectStatusCompleted),

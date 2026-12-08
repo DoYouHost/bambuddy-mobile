@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/features/settings/cloud_account_screen.dart';
 import 'package:bambuddy_mobile/features/settings/threedfp_screen.dart';
 import 'package:bambuddy_mobile/features/settings/pause_warning_screen.dart';
 import 'package:bambuddy_mobile/features/settings/queue_settings_screen.dart';
+import 'package:bambuddy_mobile/features/settings/server_label_printer_screen.dart';
 import 'package:bambuddy_mobile/features/settings/server_settings_screen.dart';
 import 'package:bambuddy_mobile/features/settings/wled_settings_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -28,6 +29,7 @@ import 'a11y_harness.dart';
 void main() {
   _serverSettings();
   _queueSettings();
+  _serverLabelPrinter();
   _pauseWarning();
   _wled();
   _cloudAccount();
@@ -61,6 +63,20 @@ Map<String, dynamic> _queueBlock({bool preheat = true, bool keepWarm = true}) =>
       'confirm_outcome_external': false,
       'confirm_good_on_plate_clear': false,
     };
+
+void _serverLabelPrinter() {
+  a11ySurface(
+    'server label printer',
+    home: () => const ServerLabelPrinterScreen(),
+    shows: byLogId('server_label_printer.save'),
+  );
+  a11ySurface(
+    'server label printer, after a test print',
+    home: () => const ServerLabelPrinterScreen(),
+    arrange: (tester) => a11yTap(tester, byLogId('server_label_printer.test')),
+    shows: find.text(pl.serverLabelPrinterTestAnswered(62, 'continuous')),
+  );
+}
 
 void _queueSettings() {
   a11ySurface(

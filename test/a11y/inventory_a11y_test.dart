@@ -419,6 +419,18 @@ void main() {
     shows: byLogId('spool_labels.search'),
   );
 
+  // The demo server has a 62 mm label printer (#3612).
+  a11ySurface(
+    'inventory, roll label options',
+    home: () => const InventoryScreen(),
+    arrange: (tester) async {
+      await _openLabels(tester);
+      await a11yTap(tester, byLogId('labels.print'));
+      await a11yTap(tester, byLogId('labels.roll'));
+    },
+    shows: byLogId('label_options.print'),
+  );
+
   a11ySurface(
     'inventory, labels sheet with nothing picked',
     home: () => const InventoryScreen(),
