@@ -228,6 +228,7 @@ void main() {
         colourHex: 'FFFFFF',
         nozzleDiameter: '0.4',
         keepCaliIdx: 7,
+        keepK: 0.03,
       ).toQuery();
 
       expect(query['cali_idx'], 7);
@@ -290,6 +291,7 @@ void main() {
       colourHex: 'FFFFFF',
       nozzleDiameter: '0.4',
       keepCaliIdx: 4,
+      keepK: 0.02,
       slotFilamentId: slotFilamentId,
       cloudFilamentId: cloudFilamentId,
     );
@@ -298,6 +300,27 @@ void main() {
       expect(written(slotFilamentId: 'GFL99').caliIdx, 4);
       expect(written(slotFilamentId: '').caliIdx, 4);
       expect(written().caliIdx, 4);
+    });
+
+    test('goes when its value is unknown', () {
+      for (final k in [null, 0.0]) {
+        final config = SlotConfiguration.forPreset(
+          preset: const AmsFilamentPreset(
+            source: AmsPresetSource.builtin,
+            id: 'GFL99',
+            name: 'Generic PLA',
+          ),
+          colourHex: 'FFFFFF',
+          nozzleDiameter: '0.4',
+          keepCaliIdx: 4,
+          keepK: k,
+          slotFilamentId: 'GFL99',
+        );
+
+        expect(config.caliIdx, -1, reason: '$k');
+        expect(config.kValue, 0, reason: '$k');
+        expect(config.toQuery(), isNot(contains('clear_k_profile')));
+      }
     });
 
     test('its value travels only with a kept index', () {

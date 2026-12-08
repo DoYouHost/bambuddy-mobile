@@ -70,12 +70,16 @@ class SlotConfiguration {
             filamentIdFromSettingId(preset.id),
     };
     // A calibration is filed under one filament id: it is kept only while the
-    // slot's own id is what gets written, or the slot reports none.
+    // slot's own id is what gets written, or the slot reports none. And only
+    // with its value known: the server records that with the slot's spool, so
+    // an index sent without one stores 0 there.
     final sameFilament =
         slotFilamentId == null ||
         slotFilamentId.isEmpty ||
         trayInfoIdx == filamentIdFromSettingId(slotFilamentId);
-    final kept = sameFilament && (keepCaliIdx ?? 0) > 0 ? keepCaliIdx : null;
+    final kept = sameFilament && (keepCaliIdx ?? 0) > 0 && (keepK ?? 0) > 0
+        ? keepCaliIdx
+        : null;
 
     return SlotConfiguration(
       trayInfoIdx: trayInfoIdx,
@@ -104,9 +108,7 @@ class SlotConfiguration {
       // printer drops a `cali_idx` that belongs to a different filament id.
       kProfileFilamentId: kProfile?.filamentId ?? '',
       kProfileSettingId: kProfile?.settingId ?? '',
-      // The server writes this into the slot spool's stored profile whenever an
-      // index is selected, so a kept index travels with its own value.
-      kValue: kProfile?.k ?? (kept == null ? 0 : keepK ?? 0),
+      kValue: kProfile?.k ?? (kept == null ? 0 : keepK!),
       clearKProfile: clearKProfile,
     );
   }

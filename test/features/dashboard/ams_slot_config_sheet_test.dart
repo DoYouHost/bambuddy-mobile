@@ -753,6 +753,7 @@ void main() {
           printerModel: 'X1C',
           nozzleDiameter: '0.6',
           currentCaliIdx: 6,
+          currentK: 0.025,
         ),
       );
 
@@ -1119,6 +1120,7 @@ void main() {
           nozzleDiameter: '0.6',
           currentFilamentId: 'GFG99',
           currentCaliIdx: 4,
+          currentK: 0.025,
         ),
       );
       repo.savedAnswers!.complete();
@@ -1261,6 +1263,32 @@ void main() {
       await tapVisible(tester, find.text(pl.amsSlotConfigApply));
 
       expect(repo.written!.settingId, 'GFSL99_01');
+    });
+
+    testWidgets('an unread table and an unknown value send the default', (
+      tester,
+    ) async {
+      // Keeping the index would store 0 as the spool's K.
+      final repo = _FakeRepo()..profilesError = Exception('nope');
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentCaliIdx: 6,
+        ),
+      );
+
+      await tapVisible(tester, find.text('Generic PLA'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, -1);
+      expect(repo.written!.toQuery(), isNot(contains('clear_k_profile')));
     });
 
     testWidgets('every calibration the printer holds stays reachable', (
