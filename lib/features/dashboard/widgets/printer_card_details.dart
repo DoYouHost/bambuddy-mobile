@@ -935,7 +935,7 @@ _SlotRef _amsSlotRef({
     caliIdx: tray.caliIdx,
     nozzleDiameter: status.nozzleDiameterFor(amsId, slot),
     nozzleFlow: status.nozzleFlowFor(amsId, slot),
-    rackHotend: status.rackHotendForSlot(amsId, slot)?.position,
+    rackHotend: status.rackHotendForSlot(amsId, slot),
     printerModel: status.model,
     // The nozzle this unit's slots rest on, which on a Filament Track Switch
     // machine is known even when the unit has no side of its own.
@@ -990,7 +990,7 @@ _SlotRef _externalSlotRef({
     caliIdx: spool.caliIdx,
     nozzleDiameter: status.nozzleDiameterFor(externalHolderUnit, side),
     nozzleFlow: status.nozzleFlowFor(externalHolderUnit, side),
-    rackHotend: status.rackHotendForSlot(externalHolderUnit, side)?.position,
+    rackHotend: status.rackHotendForSlot(externalHolderUnit, side),
     printerModel: status.model,
     extruderId: extruder,
     tagBound: assigned.tagBinds(spool),
@@ -2820,7 +2820,7 @@ class _SlotRef {
   /// reported its nozzles.
   final String? nozzleDiameter;
   final NozzleFlow? nozzleFlow;
-  final int? rackHotend;
+  final RackHotend? rackHotend;
 
   /// Short model code, so the picker can hide presets meant for another
   /// printer.

@@ -9037,5 +9037,8 @@
       }
     }
   },
-  "groupFilamentsDone": "Done"
+  "groupFilamentsDone": "Done",
+  "nozzleFlowTpuHigh": "TPU High Flow",
+  "nozzleFlowTpu285": "TPU 2.85 mm",
+  "nozzleFlowE3dHigh": "E3D High Flow"
 }

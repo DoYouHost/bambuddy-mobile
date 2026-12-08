@@ -12089,6 +12089,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get groupFilamentsDone => 'Concluído';
+
+  @override
+  String get nozzleFlowTpuHigh => 'TPU alto fluxo';
+
+  @override
+  String get nozzleFlowTpu285 => 'TPU 2,85 mm';
+
+  @override
+  String get nozzleFlowE3dHigh => 'E3D alto fluxo';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24187,4 +24196,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get groupFilamentsDone => 'Concluído';
+
+  @override
+  String get nozzleFlowTpuHigh => 'TPU alto fluxo';
+
+  @override
+  String get nozzleFlowTpu285 => 'TPU 2,85 mm';
+
+  @override
+  String get nozzleFlowE3dHigh => 'E3D alto fluxo';
 }

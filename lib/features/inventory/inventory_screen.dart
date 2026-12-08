@@ -34,6 +34,7 @@ import '../../core/models/spool_nozzle_range.dart';
 import '../../core/models/spool_preset_override.dart';
 import '../../core/models/supplier.dart';
 import '../../core/models/threedfp.dart';
+import '../../core/printers/nozzle_rack.dart';
 import '../../core/settings/label_print_prefs.dart';
 import '../../core/slicer/preset_filters.dart';
 import '../../core/theme/dash_theme.dart';

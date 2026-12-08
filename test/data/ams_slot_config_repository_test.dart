@@ -446,7 +446,7 @@ void main() {
         '0.020000',
         reason: 'kept verbatim — it is half the identity key',
       );
-      expect(profiles.single.optionId, 'PLA basic|0.020000|GFL05');
+      expect(profiles.single.optionId, '1|PLA basic|0.020000|GFL05||');
     });
 
     test('a printer that is not connected surfaces its 400', () {

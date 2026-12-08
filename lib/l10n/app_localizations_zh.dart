@@ -11444,4 +11444,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get groupFilamentsDone => '完成';
+
+  @override
+  String get nozzleFlowTpuHigh => 'TPU 高流量';
+
+  @override
+  String get nozzleFlowTpu285 => 'TPU 2.85 毫米';
+
+  @override
+  String get nozzleFlowE3dHigh => 'E3D 高流量';
 }

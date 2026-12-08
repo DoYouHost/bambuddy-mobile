@@ -19693,6 +19693,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Done'**
   String get groupFilamentsDone;
+
+  /// No description provided for @nozzleFlowTpuHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'TPU High Flow'**
+  String get nozzleFlowTpuHigh;
+
+  /// No description provided for @nozzleFlowTpu285.
+  ///
+  /// In en, this message translates to:
+  /// **'TPU 2.85 mm'**
+  String get nozzleFlowTpu285;
+
+  /// No description provided for @nozzleFlowE3dHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'E3D High Flow'**
+  String get nozzleFlowE3dHigh;
 }
 
 class _AppLocalizationsDelegate

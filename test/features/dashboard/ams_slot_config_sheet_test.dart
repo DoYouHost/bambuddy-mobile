@@ -7,6 +7,8 @@ import 'package:bambuddy_mobile/core/format/filament_colour.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/core/models/inventory_reference.dart';
 import 'package:bambuddy_mobile/core/models/k_profile.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/ams_slot_config_repository.dart';
@@ -857,7 +859,7 @@ void main() {
           label: 'AMS 3H · 4',
           printerModel: 'H3C',
           nozzleDiameter: '0.6',
-          rackHotend: 3,
+          rackHotend: (position: 3, nozzle: null),
         ),
       );
 
@@ -945,6 +947,121 @@ void main() {
       expect(repo.written!.caliIdx, -1);
     });
 
+    const hotend3 = KProfile(
+      slotId: 11,
+      name: 'PLA basic',
+      kValue: '0.035000',
+      filamentId: 'GFL99',
+      flow: NozzleFlow.highFlow,
+      nozzlePos: 18,
+    );
+    const hotend4 = KProfile(
+      slotId: 12,
+      name: 'PLA basic',
+      kValue: '0.035000',
+      filamentId: 'GFL99',
+      flow: NozzleFlow.highFlow,
+      nozzlePos: 19,
+    );
+    const rackSlot = AmsSlotTarget(
+      printerId: 1,
+      amsId: 32,
+      trayId: 3,
+      label: 'AMS 3H · 4',
+      printerModel: 'H3C',
+      nozzleDiameter: '0.6',
+      nozzleFlow: NozzleFlow.highFlow,
+      rackHotend: (
+        position: 3,
+        nozzle: NozzleRackSlot(
+          id: 19,
+          nozzleDiameter: '0.6',
+          nozzleType: 'HH01',
+        ),
+      ),
+    );
+    final field = byLogId('ams_slot_config.k_profile');
+    String facts(String tail) => 'K\u00A00,035 · $tail';
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('a rack slot names its nozzle and each profile\'s, and the '
+          'one picked is written, at $scale', (tester) async {
+        final repo = _FakeRepo()..profiles = const [hotend3, hotend4];
+        await openSheet(tester, repo: repo, slot: rackSlot, scale: scale);
+        await tapVisible(tester, find.text('Generic PLA'));
+
+        expect(
+          find.text(
+            '${pl.tempNozzleNumbered('4')} · '
+            '${pl.nozzleDiameterValue('0.6')} HF',
+          ),
+          findsOneWidget,
+        );
+
+        await tapVisible(tester, field);
+        expect(find.text(pl.amsSlotConfigKProfileOther), findsWidgets);
+        expect(
+          find.text(facts('HF · ${pl.tempNozzleNumbered('4')}')),
+          findsWidgets,
+        );
+        // The other nozzle's twin is offered, told apart by its number.
+        await tester.tap(
+          find.text(facts('HF · ${pl.tempNozzleNumbered('3')}')).last,
+        );
+        await tester.pumpAndSettle();
+        await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+        expect(repo.written!.caliIdx, 11);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('an unlisted rack nozzle is named by its number alone', (
+      tester,
+    ) async {
+      await openSheet(
+        tester,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 32,
+          trayId: 3,
+          label: 'AMS 3H · 4',
+          printerModel: 'H3C',
+          nozzleDiameter: '0.4',
+          rackHotend: (position: 3, nozzle: null),
+        ),
+      );
+
+      // With nothing to pick, the line stands above the reason.
+      expect(
+        find.text(
+          '${pl.tempNozzleNumbered('4')}\n${pl.amsSlotConfigKProfileNone}',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a table of two extruders names the side of each profile', (
+      tester,
+    ) async {
+      final repo = _FakeRepo()
+        ..profiles = const [
+          KProfile(slotId: 1, name: 'PLA right', kValue: '0.035000'),
+          KProfile(
+            slotId: 2,
+            name: 'PLA left',
+            kValue: '0.035000',
+            extruderId: 1,
+          ),
+        ];
+      await openSheet(tester, repo: repo);
+      await tapVisible(tester, find.text('Generic PLA'));
+      await tapVisible(tester, field);
+
+      expect(find.text(facts(pl.sliceSideRight)), findsWidgets);
+      expect(find.text(facts(pl.sliceSideLeft)), findsWidgets);
+    });
+
     testWidgets('every calibration the printer holds stays reachable', (
       tester,
     ) async {
@@ -957,7 +1074,8 @@ void main() {
       await tapVisible(tester, find.text('PLA basic · K\u00A00,035'));
 
       expect(find.text(pl.amsSlotConfigKProfileOther), findsOneWidget);
-      expect(find.text('eSUN PETG dry · K\u00A00,048'), findsOneWidget);
+      expect(find.text('eSUN PETG dry'), findsWidgets);
+      expect(find.text('K\u00A00,048'), findsWidgets);
     });
   });
 

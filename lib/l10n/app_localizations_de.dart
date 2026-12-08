@@ -12086,4 +12086,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get groupFilamentsDone => 'Fertig';
+
+  @override
+  String get nozzleFlowTpuHigh => 'TPU Hoher Durchfluss';
+
+  @override
+  String get nozzleFlowTpu285 => 'TPU 2,85 mm';
+
+  @override
+  String get nozzleFlowE3dHigh => 'E3D Hoher Durchfluss';
 }

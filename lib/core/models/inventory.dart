@@ -906,6 +906,7 @@ class SpoolKProfile {
     this.name,
     this.kValue,
     this.nozzleDiameter,
+    this.nozzlePos,
   });
 
   factory SpoolKProfile.fromJson(Map<String, dynamic> json) => SpoolKProfile(
@@ -913,12 +914,16 @@ class SpoolKProfile {
     name: toStringOrNull(json['name']),
     kValue: toDoubleOrNull(json['k_value']),
     nozzleDiameter: toStringOrNull(json['nozzle_diameter']),
+    nozzlePos: toIntOrNull(json['nozzle_pos']),
   );
 
   final int id;
   final String? name;
   final double? kValue;
   final String? nozzleDiameter;
+
+  /// 16 + rack position on a hotend rack (server #3828), null elsewhere.
+  final int? nozzlePos;
 }
 
 /// What the server's `low_stock_threshold` setting amounts to: the schema's 20

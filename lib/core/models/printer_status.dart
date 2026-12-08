@@ -319,10 +319,7 @@ class PrinterStatus {
   /// external input 255 - k feed hotend k alone (`rackHotendForSlot`,
   /// `utils/rackHotend.ts`). [position] is 0-based, [nozzle] null while the
   /// printer lists none there. Null for every other slot and printer.
-  ({int position, NozzleRackSlot? nozzle})? rackHotendForSlot(
-    int amsId,
-    int trayId,
-  ) {
+  RackHotend? rackHotendForSlot(int amsId, int trayId) {
     final layout = trayLayout;
     final int position;
     if (amsId == externalHolderUnit) {
@@ -1234,6 +1231,9 @@ class NozzleInfo with ValueEquality {
   @override
   List<Object?> get props => [nozzleType, nozzleDiameter];
 }
+
+/// The hotend a slot feeds: its 0-based rack position, and the nozzle there.
+typedef RackHotend = ({int position, NozzleRackSlot? nozzle});
 
 /// One position of the H2C's six-nozzle tool-changer rack, from `nozzle_rack`.
 ///

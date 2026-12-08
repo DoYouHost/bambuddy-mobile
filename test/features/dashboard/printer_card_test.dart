@@ -3185,6 +3185,22 @@ void main() {
         });
       }
 
+      testWidgets('a TPU nozzle is named by its flow', (tester) async {
+        await pumpAt(
+          tester,
+          1.0,
+          realItem(
+            unit: dryer,
+            top: {
+              'nozzle_rack': figuredRack(extra: {'nozzle_type': 'HT01'}),
+            },
+          ),
+        );
+        await tapPosition(tester, 2);
+
+        expect(find.text(pl.nozzleFlowTpu285), findsOneWidget);
+      });
+
       for (final scale in [1.0, 2.0]) {
         testWidgets('every value sits against the right edge of its row, at '
             'text scale $scale', (tester) async {
@@ -4682,7 +4698,8 @@ void main() {
       expect(sheet.target.trayId, 3);
       expect(sheet.target.nozzleDiameter, '0.6');
       expect(sheet.target.nozzleFlow, NozzleFlow.highFlow);
-      expect(sheet.target.rackHotend, 3);
+      expect(sheet.target.rackHotend!.position, 3);
+      expect(sheet.target.rackHotend!.nozzle!.id, 19);
     });
 
     testWidgets('a switch-bound AMS is configured on the nozzle it rests on', (

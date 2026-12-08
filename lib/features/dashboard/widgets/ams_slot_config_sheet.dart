@@ -15,6 +15,7 @@ import '../../../core/format/filament_colour.dart';
 import '../../../core/models/ams_filament_preset.dart';
 import '../../../core/models/inventory_reference.dart';
 import '../../../core/models/k_profile.dart';
+import '../../../core/models/printer_status.dart';
 import '../../../core/printers/nozzle_rack.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
@@ -66,8 +67,8 @@ class AmsSlotTarget {
   /// That nozzle's flow, null when the printer has not said.
   final NozzleFlow? nozzleFlow;
 
-  /// On a hotend rack, the 0-based position of the hotend this slot feeds.
-  final int? rackHotend;
+  /// On a hotend rack, the hotend this slot feeds.
+  final RackHotend? rackHotend;
 
   /// `tray_info_idx` the slot currently holds — identifies the preset in force
   /// when no saved mapping exists.
@@ -251,7 +252,17 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
                     ),
                   ],
                   const SizedBox(height: DashSpace.md),
-                  _kProfileField(l10n, t, choices, failed: table?.failed),
+                  _kProfileField(
+                    l10n,
+                    t,
+                    choices,
+                    failed: table?.failed,
+                    // The web names a profile's side only where the table
+                    // spans both extruders.
+                    dual:
+                        {...?table?.profiles.map((p) => p.extruderId)}.length >
+                        1,
+                  ),
                   const SizedBox(height: DashSpace.lg),
                   Text(l10n.amsSlotFilament, style: theme.textTheme.labelLarge),
                   const SizedBox(height: DashSpace.sm),
@@ -396,7 +407,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       extruderId: widget.target.extruderId,
       fittedFlow: widget.target.nozzleFlow,
       hotend: switch (widget.target.rackHotend) {
-        final position? => position + 1,
+        final hotend? => hotend.position + 1,
         null => null,
       },
       activeCaliIdx: widget.target.currentCaliIdx,
@@ -466,11 +477,13 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     DashTokens t,
     KProfileChoices? choices, {
     required bool? failed,
+    required bool dual,
   }) {
     DropdownMenuEntry<String> entry(
       String value,
       String label, {
       bool enabled = true,
+      Widget? content,
     }) => DropdownMenuEntry(
       value: value,
       label: label,
@@ -485,7 +498,10 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       // The menu opens in a route of its own, so the field's own tag does
       // not reach it. The label is a user-chosen profile name and stays out
       // of the identifier.
-      labelWidget: logTag('ams_slot_config.k_profile.option', Text(label)),
+      labelWidget: logTag(
+        'ams_slot_config.k_profile.option',
+        content ?? Text(label),
+      ),
     );
 
     // Three decimals, the precision the slicer calibrates to, through the
@@ -497,26 +513,54 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
 
     final matching = choices?.matching ?? const <KProfile>[];
     final other = choices?.other ?? const <KProfile>[];
+    String factsOf(KProfile p) => [
+      l10n.amsSlotConfigKProfileValue(k.format(p.k)),
+      ?p.flow?.label,
+      if (p.hotendNumber case final n?)
+        l10n.tempNozzleNumbered('$n')
+      else if (dual)
+        p.extruderId == 1 ? l10n.sliceSideLeft : l10n.sliceSideRight,
+    ].join(' · ');
+    DropdownMenuEntry<String> profileEntry(KProfile p) => entry(
+      p.optionId,
+      labelFor(p),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(p.name),
+          Text(
+            factsOf(p),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: t.textSecondary),
+          ),
+        ],
+      ),
+    );
+
+    // Says why there is nothing to pick, which the field alone cannot: an
+    // unread table, a guessed nozzle and an uncalibrated printer all leave it
+    // on "default" and are three different problems.
+    final note = switch ((failed, matching.isEmpty && other.isEmpty)) {
+      (null, _) => null,
+      (true, _) => l10n.amsSlotConfigKProfileUnavailable,
+      // The guess drives a real query now — the calibration table is indexed
+      // by nozzle size — so a printer that never said which nozzle it wears
+      // may be answering about the wrong one. Also what the write sends.
+      _ when widget.target.nozzleDiameter == null =>
+        l10n.amsSlotConfigNozzleGuess(widget.target.effectiveNozzleDiameter),
+      (false, true) => l10n.amsSlotConfigKProfileNone,
+      (false, false) => null,
+    };
+    final helper = [?_hotendLine(l10n), ?note].join('\n');
 
     return dashCombo<String>(
       context,
       id: 'ams_slot_config.k_profile',
       initialSelection: _kProfile?.optionId ?? '',
       label: Text(l10n.amsSlotConfigKProfile),
-      // Says why there is nothing to pick, which the field alone cannot: an
-      // unread table, a guessed nozzle and an uncalibrated printer all leave it
-      // on "default" and are three different problems.
-      helperText: switch ((failed, matching.isEmpty && other.isEmpty)) {
-        (null, _) => null,
-        (true, _) => l10n.amsSlotConfigKProfileUnavailable,
-        // The guess drives a real query now — the calibration table is indexed
-        // by nozzle size — so a printer that never said which nozzle it wears
-        // may be answering about the wrong one. Also what the write sends.
-        _ when widget.target.nozzleDiameter == null =>
-          l10n.amsSlotConfigNozzleGuess(widget.target.effectiveNozzleDiameter),
-        (false, true) => l10n.amsSlotConfigKProfileNone,
-        (false, false) => null,
-      },
+      helperText: helper.isEmpty ? null : helper,
       enabled: matching.isNotEmpty || other.isNotEmpty,
       textStyle: t.body,
       onSelected: (value) => setState(() {
@@ -525,7 +569,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       }),
       entries: [
         entry('', l10n.amsSlotConfigKProfileDefault(k.format(_defaultK))),
-        for (final p in matching) entry(p.optionId, labelFor(p)),
+        for (final p in matching) profileEntry(p),
         if (other.isNotEmpty) ...[
           // A disabled row is the menu's only grouping device.
           entry(
@@ -533,10 +577,25 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
             l10n.amsSlotConfigKProfileOther,
             enabled: false,
           ),
-          for (final p in other) entry(p.optionId, labelFor(p)),
+          for (final p in other) profileEntry(p),
         ],
       ],
     );
+  }
+
+  /// "Nozzle 4 · 0.6 mm HF": which hotend a rack slot feeds, null elsewhere.
+  String? _hotendLine(AppLocalizations l10n) {
+    final hotend = widget.target.rackHotend;
+    if (hotend == null) return null;
+    final diameter = nozzleDiameterLabel(hotend.nozzle?.nozzleDiameter);
+    final size = [
+      if (diameter.isNotEmpty) l10n.nozzleDiameterValue(diameter),
+      ?widget.target.nozzleFlow?.label,
+    ].join(' ');
+    return [
+      l10n.tempNozzleNumbered('${hotend.position + 1}'),
+      if (size.isNotEmpty) size,
+    ].join(' · ');
   }
 
   /// What the picker shows for the current search and filter state, plus what

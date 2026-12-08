@@ -3259,5 +3259,8 @@
   "groupFilamentsSummaryOpen": "Sem limite",
   "groupFilamentsSummaryBlock": "Bloqueia: {values}",
   "groupFilamentsSummaryAllow": "Apenas: {values}",
-  "groupFilamentsDone": "Concluído"
+  "groupFilamentsDone": "Concluído",
+  "nozzleFlowTpuHigh": "TPU alto fluxo",
+  "nozzleFlowTpu285": "TPU 2,85 mm",
+  "nozzleFlowE3dHigh": "E3D alto fluxo"
 }

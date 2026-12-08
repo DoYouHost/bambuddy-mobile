@@ -588,7 +588,7 @@ class DemoBackend {
           });
         }
         if (at(2, 'kprofiles')) {
-          return demoOk(_kProfilesResponse(q['nozzle_diameter'] ?? '0.4'));
+          return demoOk(_kProfilesResponse(pid, q['nozzle_diameter'] ?? '0.4'));
         }
         if (at(2, 'slot-presets')) return _slotPresetRoute(m, pid, s, q);
         // `slots/{ams}/{tray}/configure` — ids are local to the unit.
@@ -2584,7 +2584,11 @@ class DemoBackend {
             // The toolhead's nozzle reports id 0 and its home in addr_id.
             'id': i == 6 ? 0 : 16 + i,
             'addr_id': i,
-            'nozzle_type': i == 7 ? 'HT01' : 'HS01',
+            'nozzle_type': switch (i) {
+              3 => 'HH01',
+              7 => 'HT01',
+              _ => 'HS01',
+            },
             'nozzle_diameter': i == 3 ? '0.6' : '0.4',
             'filament_color': colours[i] ?? '00000000',
             'filament_type': colours[i] == null ? '' : 'PLA',
@@ -2891,10 +2895,34 @@ class DemoBackend {
     },
   ];
 
-  Map<String, dynamic> _kProfilesResponse(String nozzleDiameter) => {
+  /// The H3C files each calibration under the rack hotend it was measured on
+  /// (`nozzle_pos` = 16 + position): hotends 1 and 2 share one name and K, and
+  /// hotend 4 is its 0.6 high flow.
+  static final _rackKProfiles = [
+    for (final (slot, pos, flow, diameter) in const [
+      (11, 16, 'HS00', '0.4'),
+      (12, 17, 'HS00', '0.4'),
+      (13, 19, 'HH00', '0.6'),
+    ])
+      {
+        'slot_id': slot,
+        'extruder_id': 0,
+        'nozzle_id': '$flow-$diameter',
+        'nozzle_diameter': diameter,
+        'filament_id': 'GFA00',
+        'name': 'Bambu PLA Basic',
+        'k_value': '0.020000',
+        'nozzle_pos': pos,
+      },
+  ];
+
+  Map<String, dynamic> _kProfilesResponse(
+    int printerId,
+    String nozzleDiameter,
+  ) => {
     'nozzle_diameter': nozzleDiameter,
     'profiles': [
-      for (final p in _kProfiles)
+      for (final p in printerId == 7 ? _rackKProfiles : _kProfiles)
         if (p['nozzle_diameter'] == nozzleDiameter) p,
     ],
   };
@@ -7090,6 +7118,7 @@ class DemoBackend {
       int? lowStockPct,
       double baseline = 0,
       String? tagUid,
+      List<Object> kProfiles = const [],
     }) => {
       'id': id++,
       'material': material,
@@ -7114,7 +7143,7 @@ class DemoBackend {
       'archived_at': archivedAt,
       'last_used': isoUtc(_daysAgo(id % 6)),
       'created_at': isoUtc(_daysAgo(30 + id)),
-      'k_profiles': const <Object>[],
+      'k_profiles': kProfiles,
       'suppliers': <Map<String, dynamic>>[],
       'material_number': null,
       'last_dried_at': null,
@@ -7132,6 +7161,19 @@ class DemoBackend {
         location: 'Shelf A',
         // What the demo's NFC reader holds to the phone (`demo_nfc.dart`).
         tagUid: demoNfcSpoolTag,
+        // Measured on the H3C's fourth hotend, so the details name it (#3828).
+        kProfiles: [
+          {
+            'id': 1,
+            'printer_id': 7,
+            'extruder': 0,
+            'nozzle_diameter': '0.6',
+            'nozzle_type': 'HH',
+            'nozzle_pos': 19,
+            'k_value': 0.022,
+            'name': 'Bambu PLA Basic',
+          },
+        ],
       ),
       spool(
         'PLA',

@@ -64,10 +64,7 @@ class KProfile {
   final int? nozzlePos;
 
   /// The rack hotend as the printer numbers it, from 1; null off the rack.
-  int? get hotendNumber {
-    final position = nozzlePos;
-    return position != null && position >= 16 ? position - 15 : null;
-  }
+  int? get hotendNumber => rackHotendNumber(nozzlePos);
 
   double get k => double.tryParse(kValue) ?? 0;
 

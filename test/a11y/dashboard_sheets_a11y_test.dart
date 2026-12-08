@@ -564,6 +564,17 @@ void main() {
     },
     shows: byLogId('ams_slot_config.apply'),
   );
+  // The H3C: the nozzle line under the field, and two-line profile rows.
+  _card(
+    'slot configuration, rack calibration menu',
+    demoId: 7,
+    arrange: (tester) async {
+      await openSlot(tester, 3);
+      await a11yTap(tester, byLogId('assign_spool.configure'));
+      await a11yTap(tester, byLogId('ams_slot_config.k_profile'));
+    },
+    shows: byLogId('ams_slot_config.k_profile.option'),
+  );
   _card(
     'slot configuration, colour dialog',
     status: _status(1, _idle),

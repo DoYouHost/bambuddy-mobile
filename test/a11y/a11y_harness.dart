@@ -395,9 +395,12 @@ Future<void> a11yMeetsAllWhileScrolling(
   int maxPages = 16,
 }) async {
   await a11yMeetsAll(tester, skipContrast: skipContrast);
-  final position = _mainList();
+  var position = _mainList();
   if (position == null) return;
   await _closeMenuOn(tester, position);
+  // The list picked may have been the menu's own, which closing took away.
+  position = _mainList();
+  if (position == null) return;
   // A tap on a target down the list leaves it scrolled; the pages above would
   // never be measured.
   if (position.pixels > 0) {

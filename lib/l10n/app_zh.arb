@@ -3308,5 +3308,8 @@
   "groupFilamentsSummaryOpen": "不受限",
   "groupFilamentsSummaryBlock": "禁用：{values}",
   "groupFilamentsSummaryAllow": "仅限：{values}",
-  "groupFilamentsDone": "完成"
+  "groupFilamentsDone": "完成",
+  "nozzleFlowTpuHigh": "TPU 高流量",
+  "nozzleFlowTpu285": "TPU 2.85 毫米",
+  "nozzleFlowE3dHigh": "E3D 高流量"
 }

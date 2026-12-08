@@ -578,10 +578,14 @@ class _SpoolDetailSheet extends ConsumerWidget {
                     FactRow(
                       icon: Icons.tune,
                       label: k.name ?? '—',
-                      value: l10n.inventoryKProfileLine(
-                        k.nozzleDiameter ?? '?',
-                        k.kValue?.toStringAsFixed(3) ?? '?',
-                      ),
+                      value: [
+                        l10n.inventoryKProfileLine(
+                          k.nozzleDiameter ?? '?',
+                          k.kValue?.toStringAsFixed(3) ?? '?',
+                        ),
+                        if (rackHotendNumber(k.nozzlePos) case final n?)
+                          l10n.tempNozzleNumbered('$n'),
+                      ].join(' · '),
                     ),
                 ],
               ),

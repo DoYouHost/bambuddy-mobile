@@ -1101,6 +1101,7 @@ final _fullSpool = Spool(
       name: 'Textured plate',
       kValue: 0.032,
       nozzleDiameter: '0.4',
+      nozzlePos: 19,
     ),
   ],
   suppliers: const [
