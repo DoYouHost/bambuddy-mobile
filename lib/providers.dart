@@ -686,11 +686,11 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
     state = AsyncData(user);
   }
 
-  /// Reads a filament-limited user's rules again (#3522): a print form acts on
-  /// them, and one lifted since the app started would keep Print disabled. A
+  /// Reads the signed-in user's filament rules again (#3522): a print form acts
+  /// on them, and one set or lifted since the app started would mislead it. A
   /// read that fails keeps the answer already held.
   Future<void> rereadFilamentRules() async {
-    if (state.value?.filamentPolicies == null) return;
+    if (state.value == null) return;
     final profile = ref.read(serverProfileProvider);
     try {
       final me = await ref.read(accountRepositoryProvider).me();

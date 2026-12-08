@@ -170,6 +170,13 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
   QueueItem get _source => widget.draft;
   bool get _isArchive => _source.archiveId != null;
 
+  @override
+  void initState() {
+    super.initState();
+    final user = ref.read(currentUserProvider.notifier);
+    Future.microtask(user.rereadFilamentRules);
+  }
+
   /// The archive's id or the library file's: every route below is keyed by it
   /// together with [_isArchive].
   int get _sourceId => _source.archiveId ?? _source.libraryFileId!;

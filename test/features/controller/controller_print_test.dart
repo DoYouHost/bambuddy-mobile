@@ -157,6 +157,18 @@ class _UnreadableQueue extends QueueNotifier {
   ) async => throw StateError('unreadable answer');
 }
 
+class _Rereading extends CurrentUserNotifier {
+  _Rereading(this.onReread);
+
+  final void Function() onReread;
+
+  @override
+  Future<CurrentUser?> build() async => null;
+
+  @override
+  Future<void> rereadFilamentRules() async => onReread();
+}
+
 void main() {
   setUp(setUpQueueForm);
 
@@ -320,6 +332,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('opening the print screen reads the rules again', (tester) async {
+    var reads = 0;
+    await pump(
+      tester,
+      extra: [
+        currentUserProvider.overrideWith(() => _Rereading(() => reads++)),
+      ],
+    );
+
+    expect(reads, 1);
+  });
 
   group('the screen', () {
     testWidgets('names the file and locks the printer in the bar', (

@@ -58,6 +58,7 @@ void main() {
     List<FilamentPolicy>? policies = _blockBasic,
     String? targetModel,
     List<FilamentRequirement> requirements = _petg,
+    List<AvailableFilament> loaded = _loaded,
     QueueEditMode mode = QueueEditMode.create,
     double textScale = 1,
   }) async {
@@ -74,7 +75,7 @@ void main() {
               }),
         mode: mode,
         requirements: requirements,
-        availableFilaments: _loaded,
+        availableFilaments: loaded,
         textScale: textScale,
         extra: [currentUserOverride(_user(policies))],
       ),
@@ -167,6 +168,96 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('two listings under one row are off only when both are', (
+    tester,
+  ) async {
+    const twins = [
+      AvailableFilament(
+        type: 'PETG',
+        color: '#0000FF',
+        traySubBrands: 'PETG HF',
+        trayInfoIdx: 'GFG02',
+      ),
+      AvailableFilament(
+        type: 'PETG',
+        color: '#0000FF',
+        traySubBrands: 'PETG HF',
+        trayInfoIdx: 'GFG98',
+      ),
+    ];
+    Future<void> openList(String blockedId, {String? alsoBlocked}) async {
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        targetModel: 'X2D',
+        mode: QueueEditMode.edit,
+        loaded: twins,
+        policies: [
+          FilamentPolicy(
+            mode: 'block',
+            rules: [
+              FilamentRule('filament_id', blockedId),
+              if (alsoBlocked != null) FilamentRule('filament_id', alsoBlocked),
+            ],
+          ),
+        ],
+      );
+      final field = find.text('${pl.queueEditOriginal}: PETG');
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+    }
+
+    MenuItemButton row() => tester.widget<MenuItemButton>(
+      find.ancestor(
+        of: find.text('PETG HF'),
+        matching: find.byType(MenuItemButton),
+      ),
+    );
+
+    await openList('GFG02');
+    expect(row().onPressed, isNotNull);
+
+    await openList('GFG02', alsoBlocked: 'GFG98');
+    expect(row().onPressed, isNull);
+  });
+
+  testWidgets('the mapping sheet judges what the form would send', (
+    tester,
+  ) async {
+    // A swap made for "Any X2D" survives the switch to one printer, and the
+    // job then needs nothing blocked.
+    await pump(tester, targetModel: 'X2D', mode: QueueEditMode.edit);
+    final field = find.text('${pl.queueEditOriginal}: PETG');
+    await tester.ensureVisible(field);
+    await tester.pumpAndSettle();
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PETG HF'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(pl.queueEditSpecificPrinter),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(find.text(pl.queueEditSpecificPrinter));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(pl.queueEditSpecificPrinter));
+    await tester.pumpAndSettle();
+    await openQueueFormPrinterSelect(tester);
+    await tester.tap(find.text(printerX2D.name).last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(byLogId('queue_edit.mapping'));
+    await tester.pumpAndSettle();
+    await tester.tap(byLogId('queue_edit.mapping'));
+    await tester.pumpAndSettle();
+
+    expect(byLogId('queue_mapping.confirm'), findsOneWidget);
+    expect(find.text(pl.mappingStatusBlocked), findsNothing);
+    expect(find.text(_blockedLine), findsNothing);
+  });
 
   testWidgets('opening the form reads the rules again', (tester) async {
     var reads = 0;

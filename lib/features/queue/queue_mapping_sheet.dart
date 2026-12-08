@@ -178,6 +178,7 @@ Future<List<int>?> showQueueMappingSheet(
   Map<int, int>? rackChoice,
   void Function(Map<int, int> choice)? onRackChoice,
   double? dialogScale,
+  List<String>? blocked,
 }) {
   _MappingSheet sheet(_) => _MappingSheet(
     item: item,
@@ -191,6 +192,7 @@ Future<List<int>?> showQueueMappingSheet(
     rackChoice: rackChoice,
     onRackChoice: onRackChoice,
     dialogScale: dialogScale,
+    blocked: blocked,
   );
   return dialogScale == null
       ? dashSheet<List<int>>(context, builder: sheet)
@@ -210,7 +212,12 @@ class _MappingSheet extends ConsumerStatefulWidget {
     this.rackChoice,
     this.onRackChoice,
     this.dialogScale,
+    this.blocked,
   });
+
+  /// The filaments the caller's form finds blocked (#3522), judged on what it
+  /// would send; null judges the job as it is stored.
+  final List<String>? blocked;
   final QueueItem item;
   final int printerId;
   final String confirmLabel;
@@ -430,11 +437,13 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     // for two nozzles.
     final dualNozzle = comparison.any((c) => c.requirement.nozzleId != null);
     final rack = mappingRackOf(status, comparison, _rack);
-    final blocked = blockedFilaments(
-      [for (final c in comparison) c.requirement],
-      widget.item.filamentOverrides,
-      ref.watch(filamentPoliciesProvider),
-    );
+    final blocked =
+        widget.blocked ??
+        blockedFilaments(
+          [for (final c in comparison) c.requirement],
+          widget.item.filamentOverrides,
+          ref.watch(filamentPoliciesProvider),
+        );
     final (summary, summaryInk) = blocked.isNotEmpty
         ? (l10n.mappingStatusBlocked, t.dangerInk)
         : comparison.any((c) => c.status == FilamentMatch.mismatch)

@@ -68,11 +68,11 @@ void main() {
     expect(c.read(currentUserProvider).hasError, isFalse);
   });
 
-  test('a user without limits costs no request', () async {
-    final (c, account) = await signedIn([_user(limited: false)]);
+  test('a limit set since the app started is picked up', () async {
+    final (c, _) = await signedIn([_user(limited: false), _user()]);
 
     await reread(c);
 
-    expect(account.reads, 1);
+    expect(c.read(filamentPoliciesProvider), isNotNull);
   });
 }

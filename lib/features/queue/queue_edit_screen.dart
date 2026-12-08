@@ -257,10 +257,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// What the job needs that the user may not print with (#3522), judged on
   /// the overrides it would be sent with. Nothing while the file is unread:
   /// the server judges that itself.
-  List<String> _blockedFilaments() {
-    final policies = ref.watch(filamentPoliciesProvider);
+  List<String> _blockedFilaments({bool watch = true}) {
+    final policies = watch
+        ? ref.watch(filamentPoliciesProvider)
+        : ref.read(filamentPoliciesProvider);
     if (policies == null || widget.item.isCrossModel) return const [];
-    final requirements = _parsedRequirements();
+    final requirements = _parsedRequirements(watch: watch);
     if (requirements.isEmpty) return const [];
     return blockedFilaments(
       requirements,
@@ -1068,6 +1070,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                       item: widget.item,
                       printerId: printerId,
                       printerName: _selectedPrinterName(printerId),
+                      blocked: _blockedFilaments(watch: false),
                       confirmLabel: l10n.fmSave,
                       plateId: _plateId,
                       startFrom: _amsMapping ?? const [],
@@ -1337,10 +1340,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     // A row can stand for several listings with different preset codes: it is
     // off only when every one of them is.
     String? loadedRefusal(AvailableFilament row) {
-      final listed = available.where((a) => loadedValue(a) == loadedValue(row));
-      return listed.every((a) => refused(a.type, a.trayInfoIdx) != null)
-          ? refused(row.type, row.trayInfoIdx)
-          : null;
+      final why = [
+        for (final a in available)
+          if (loadedValue(a) == loadedValue(row))
+            refused(a.type, a.trayInfoIdx),
+      ];
+      return why.contains(null) ? null : why.firstOrNull;
     }
 
     return Padding(
