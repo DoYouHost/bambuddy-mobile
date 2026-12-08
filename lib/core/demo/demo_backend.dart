@@ -2911,7 +2911,8 @@ class DemoBackend {
         'nozzle_diameter': diameter,
         'filament_id': 'GFA00',
         'name': 'Bambu PLA Basic',
-        'k_value': '0.020000',
+        // The 0.6's value is the one the first demo spool carries.
+        'k_value': diameter == '0.6' ? '0.022000' : '0.020000',
         'nozzle_pos': pos,
       },
   ];

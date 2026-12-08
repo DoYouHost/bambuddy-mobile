@@ -50,21 +50,32 @@ class SlotConfiguration {
     String? cloudFilamentId,
     KProfile? kProfile,
     int? keepCaliIdx,
+    String? slotFilamentId,
   }) {
     final parsed = parsePresetName(preset.name);
     final material = _materialOf(preset, parsed);
     final defaults = nozzleTemperaturesFor(material);
+    final trayInfoIdx = switch (preset.source) {
+      // A built-in entry *is* the filament id.
+      AmsPresetSource.builtin => preset.id,
+      // Imported presets have no Bambu id at all, so the closest generic is
+      // what lets the printer classify the material.
+      AmsPresetSource.local => genericFilamentId(material),
+      AmsPresetSource.cloud =>
+        cloudFilamentId ??
+            preset.filamentId ??
+            filamentIdFromSettingId(preset.id),
+    };
+    // A calibration is filed under one filament id: it is kept only while the
+    // slot's own id is what gets written, or the slot reports none.
+    final sameFilament =
+        slotFilamentId == null ||
+        slotFilamentId.isEmpty ||
+        trayInfoIdx == filamentIdFromSettingId(slotFilamentId);
+    final kept = sameFilament ? keepCaliIdx : null;
 
     return SlotConfiguration(
-      trayInfoIdx: switch (preset.source) {
-        // A built-in entry *is* the filament id.
-        AmsPresetSource.builtin => preset.id,
-        // Imported presets have no Bambu id at all, so the closest generic is
-        // what lets the printer classify the material.
-        AmsPresetSource.local => genericFilamentId(material),
-        AmsPresetSource.cloud =>
-          cloudFilamentId ?? filamentIdFromSettingId(preset.id),
-      },
+      trayInfoIdx: trayInfoIdx,
       trayType: material,
       traySubBrands: presetNameWithoutPrinter(preset.name),
       trayColour: '$colourHex$_opaque',
@@ -82,7 +93,7 @@ class SlotConfiguration {
       // server applies that directly when no profile is selected.
       caliIdx: switch (kProfile?.slotId) {
         final int slot when slot > 0 => slot,
-        null => (keepCaliIdx != null && keepCaliIdx > 0) ? keepCaliIdx : -1,
+        null => (kept != null && kept > 0) ? kept : -1,
         _ => -1,
       },
       // The profile's own filament context, not the preset's: the server

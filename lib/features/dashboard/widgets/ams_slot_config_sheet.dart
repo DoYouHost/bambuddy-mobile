@@ -125,6 +125,8 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// [SlotPreset.presetId] the server remembers for this slot, once it answers.
   String? _savedPresetId;
 
+  bool _savedLoading = true;
+
   /// What the slot was already set to when the sheet opened, if the picker
   /// could name it. Deliberately not `_picked`: it is fixed for the life of the
   /// sheet, so the row stays where it is while the user browses.
@@ -173,6 +175,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     final saved = ref.watch(slotPresetProvider(target.key));
 
     _savedPresetId = saved.value?.presetId;
+    _savedLoading = saved.isLoading;
 
     final view = sources.value == null ? null : _view(sources.requireValue);
 
@@ -305,7 +308,9 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// the write with a row the user cannot see is how a slot gets configured with
   /// a preset nobody chose.
   void _preselectFrom(List<AmsFilamentPreset> visible) {
-    if (_preselected || _userPicked || visible.isEmpty) return;
+    if (_preselected || _userPicked || _savedLoading || visible.isEmpty) {
+      return;
+    }
 
     final loaded = widget.target.currentFilamentId;
     final mapped = _savedPresetId;
@@ -331,7 +336,12 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       if (_filamentIdOf(preset) == loaded) {
         _picked = preset;
         _currentPresetId = preset.pickerId;
-        _preselected = true;
+        // Not final while the remembered preset is filtered out: turning the
+        // filter off must still be able to find it.
+        _preselected =
+            mapped == null ||
+            mapped.isEmpty ||
+            visible.any((p) => p.pickerId == mapped);
         return;
       }
     }
@@ -369,7 +379,8 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// The Bambu filament id behind a preset, or null when it has none — an
   /// imported preset carries no Bambu id at all.
   String? _filamentIdOf(AmsFilamentPreset preset) => switch (preset.source) {
-    AmsPresetSource.cloud => filamentIdFromSettingId(preset.id),
+    AmsPresetSource.cloud =>
+      preset.filamentId ?? filamentIdFromSettingId(preset.id),
     AmsPresetSource.builtin => preset.id,
     AmsPresetSource.local => null,
   };
@@ -436,13 +447,6 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
         loaded != null &&
         id == filamentIdFromSettingId(loaded);
   }
-
-  /// The slot is known to hold something else than the picked preset, so its
-  /// calibration must not travel with the write.
-  bool get _changesFilament =>
-      (_currentPresetId != null ||
-          (widget.target.currentFilamentId?.isNotEmpty ?? false)) &&
-      !_isSlotsOwn(_picked);
 
   /// Which profile a freshly picked preset arms.
   ///
@@ -935,9 +939,8 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       // Only when the picker never got to put the question: writing the
       // default over a calibration nobody was shown throws away work that
       // costs a recalibration to get back.
-      keepCaliIdx: _kProfileAnswered || _changesFilament
-          ? null
-          : target.currentCaliIdx,
+      keepCaliIdx: _kProfileAnswered ? null : target.currentCaliIdx,
+      slotFilamentId: target.currentFilamentId,
     );
 
     SlotConfigOutcome? result;

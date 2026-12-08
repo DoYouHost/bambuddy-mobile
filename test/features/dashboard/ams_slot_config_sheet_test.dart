@@ -95,7 +95,13 @@ class _FakeRepo implements AmsSlotConfigRepository {
     int printerId, {
     required int amsId,
     required int trayId,
-  }) async => saved;
+  }) async {
+    await savedAnswers?.future;
+    return saved;
+  }
+
+  /// Held to answer the remembered preset late.
+  Completer<void>? savedAnswers;
 
   @override
   Future<String?> cloudFilamentId(String settingId) async {
@@ -1060,6 +1066,52 @@ void main() {
 
       expect(find.text(facts(pl.sliceSideRight)), findsWidgets);
       expect(find.text(facts(pl.sliceSideLeft)), findsWidgets);
+    });
+
+    testWidgets('the remembered preset wins however late it arrives', (
+      tester,
+    ) async {
+      // An imported preset wrote GFG99, which a cloud preset also carries.
+      // Matched by that id first, the sheet armed the write with the wrong one.
+      final repo = _FakeRepo()
+        ..cloudPresets = const [
+          AmsFilamentPreset(
+            source: AmsPresetSource.cloud,
+            id: 'GFSG99_01',
+            name: 'Generic PETG cloud',
+          ),
+        ]
+        ..savedAnswers = Completer<void>()
+        ..saved = const SlotPreset(
+          amsId: 0,
+          trayId: 2,
+          presetId: 'local_7',
+          presetName: 'eSUN PETG',
+        )
+        ..profilesError = Exception('nope');
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFG99',
+          currentCaliIdx: 4,
+        ),
+      );
+      repo.savedAnswers!.complete();
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      // The imported preset has no setting id; the cloud one would send one.
+      expect(repo.written!.settingId, '');
+      expect(repo.written!.trayInfoIdx, 'GFG99');
+      expect(repo.written!.caliIdx, 4);
     });
 
     testWidgets('every calibration the printer holds stays reachable', (
