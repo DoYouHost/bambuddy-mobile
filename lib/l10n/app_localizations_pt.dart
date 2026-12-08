@@ -12006,6 +12006,19 @@ class AppLocalizationsPt extends AppLocalizations {
   ) {
     return '$jobs ($printer): $detail';
   }
+
+  @override
+  String filamentBlockedSlot(String filament) {
+    return 'O seu grupo não pode usar $filament';
+  }
+
+  @override
+  String filamentBlockedFile(String filaments) {
+    return 'Este ficheiro usa um filamento com o qual o seu grupo não pode imprimir: $filaments';
+  }
+
+  @override
+  String get mappingStatusBlocked => 'Bloqueado';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24021,4 +24034,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   ) {
     return '$jobs ($printer): $detail';
   }
+
+  @override
+  String filamentBlockedSlot(String filament) {
+    return 'Seu grupo não pode usar $filament';
+  }
+
+  @override
+  String filamentBlockedFile(String filaments) {
+    return 'Este arquivo usa um filamento com o qual seu grupo não pode imprimir: $filaments';
+  }
+
+  @override
+  String get mappingStatusBlocked => 'Bloqueado';
 }

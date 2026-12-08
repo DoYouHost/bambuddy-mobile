@@ -26,6 +26,44 @@ final queueLabelFormatter = TextInputFormatter.withFunction((_, next) {
   );
 });
 
+/// Why the job cannot be sent: it needs [filaments] the user's group may not
+/// print with (#3522).
+class FilamentBlockedNote extends StatelessWidget {
+  const FilamentBlockedNote(this.filaments, {super.key});
+
+  final List<String> filaments;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(DashSpace.md),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(DashRadius.md),
+          border: Border.all(color: t.dangerInk),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.block, size: DashIcon.md, color: t.dangerInk),
+            const SizedBox(width: DashSpace.sm),
+            Expanded(
+              child: Text(
+                l10n.filamentBlockedFile(filaments.join(', ')),
+                style: t.labelSoft.copyWith(color: t.dangerInk),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The job's own label, such as an order number (#3847).
 class QueueLabelField extends StatelessWidget {
   const QueueLabelField({

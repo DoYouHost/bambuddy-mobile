@@ -11364,4 +11364,17 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '$jobs（$printer）：$detail';
   }
+
+  @override
+  String filamentBlockedSlot(String filament) {
+    return '您的组无法使用 $filament';
+  }
+
+  @override
+  String filamentBlockedFile(String filaments) {
+    return '此文件使用了您的组无法用于打印的耗材：$filaments';
+  }
+
+  @override
+  String get mappingStatusBlocked => '不可用';
 }

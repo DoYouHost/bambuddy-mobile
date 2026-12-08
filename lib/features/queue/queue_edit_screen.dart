@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' show NumberFormat;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/ams/color_names.dart';
+import '../../core/ams/filament_scope.dart';
 import '../../core/ams/inventory_override.dart';
 import '../../core/ams/job_cost.dart';
 import '../../core/format/datetime_format.dart';
@@ -249,6 +250,33 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       if (o['force_color_match'] == true) _forceColorMatch[slot] = true;
     }
     _nozzleRackChoice.addAll(it.nozzleRackChoice ?? const {});
+    final user = ref.read(currentUserProvider.notifier);
+    Future.microtask(user.rereadFilamentRules);
+  }
+
+  /// What the job needs that the user may not print with (#3522), judged on
+  /// the overrides it would be sent with. Nothing while the file is unread:
+  /// the server judges that itself.
+  List<String> _blockedFilaments() {
+    final policies = ref.watch(filamentPoliciesProvider);
+    if (policies == null || widget.item.isCrossModel) return const [];
+    final requirements = _parsedRequirements();
+    if (requirements.isEmpty) return const [];
+    return blockedFilaments(
+      requirements,
+      _modelMode ? _buildFilamentOverrides() : _buildPrinterOverrides(),
+      policies,
+    );
+  }
+
+  Widget? _blockedNote() {
+    final blocked = _blockedFilaments();
+    return blocked.isEmpty
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: DashSpace.md),
+            child: FilamentBlockedNote(blocked),
+          );
   }
 
   @override
@@ -644,7 +672,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         _saving ||
             !_costCenterAllowsSubmit ||
             _printerUnjudged ||
-            _wrongPrinterModel(watch: true) != null
+            _wrongPrinterModel(watch: true) != null ||
+            _blockedFilaments().isNotEmpty
         ? null
         : _submit,
   );
@@ -1023,6 +1052,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ?_blockedNote(),
           InkWell(
             borderRadius: BorderRadius.circular(DashRadius.md),
             onTap: printerId == null
@@ -1247,6 +1277,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         children: [
           Text(l10n.queueEditFilamentOverrideDesc, style: t.labelSoft),
           const SizedBox(height: DashSpace.md),
+          ?_blockedNote(),
           if (reading)
             const DashLoading()
           else if (reqs.isEmpty)
@@ -1267,6 +1298,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   pick: _overrides[r.slotId],
                   nozzle: nozzles[r.slotId],
                 ),
+                available: available,
                 offered: offered,
                 needed: (grams[r.slotId] ?? 0) * _costCopies,
                 demand: demand,
@@ -1281,6 +1313,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     DashTokens t,
     ({int slotId, String type, String color}) req,
     SlotChoices choices, {
+    required List<AvailableFilament> available,
     required bool offered,
     required double needed,
     required Map<String, double> demand,
@@ -1296,6 +1329,20 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         colorDisplayName(l10n, names, hex, material: material);
     final stock = choices.selectedStock;
     final force = _forceColorMatch[req.slotId] ?? false;
+    final policies = ref.watch(filamentPoliciesProvider);
+    String? refused(String type, String? idx) =>
+        filamentAllowed(policies, type, idx)
+        ? null
+        : l10n.filamentBlockedSlot(filamentName(type, idx));
+    // A row can stand for several listings with different preset codes: it is
+    // off only when every one of them is.
+    String? loadedRefusal(AvailableFilament row) {
+      final listed = available.where((a) => loadedValue(a) == loadedValue(row));
+      return listed.every((a) => refused(a.type, a.trayInfoIdx) != null)
+          ? refused(row.type, row.trayInfoIdx)
+          : null;
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: DashSpace.md),
       child: Column(
@@ -1313,6 +1360,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                 group: null,
                 meta: null,
                 warns: false,
+                blocked: null,
               ),
               for (final f in choices.loaded)
                 (
@@ -1324,6 +1372,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   group: grouped ? l10n.queueOverrideGroupLoaded : null,
                   meta: null,
                   warns: false,
+                  blocked: loadedRefusal(f),
                 ),
               for (final f in choices.stocked)
                 (
@@ -1333,6 +1382,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   group: l10n.queueOverrideGroupInventory,
                   meta: _stockMeta(l10n, f),
                   warns: f.spoolCount <= 0,
+                  blocked: refused(f.type, f.trayInfoIdx),
                 ),
               if (saved != null)
                 (
@@ -1344,6 +1394,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   group: l10n.queueOverrideGroupSaved,
                   meta: null,
                   warns: false,
+                  blocked: null,
                 ),
             ],
             onChanged: (v) => setState(() => _pickOverride(req, v, choices)),
@@ -2402,6 +2453,7 @@ class _Dropdown<T> extends StatelessWidget {
       String? group,
       String? meta,
       bool warns,
+      String? blocked,
     })
   >
   items;
@@ -2453,6 +2505,7 @@ class _Dropdown<T> extends StatelessWidget {
                 () => onChanged(it.value),
                 meta: it.meta,
                 warns: it.warns,
+                blocked: it.blocked,
               ),
             ],
           ],
@@ -2477,9 +2530,12 @@ class _Dropdown<T> extends StatelessWidget {
     VoidCallback onTap, {
     String? meta,
     bool warns = false,
+    String? blocked,
   }) {
+    // Listed, not selectable, with the reason in the place of the stock line.
+    final detail = blocked ?? meta;
     return MenuItemButton(
-      onPressed: onTap,
+      onPressed: blocked == null ? onTap : null,
       leadingIcon: swatch != null
           ? ColorDot(
               color: swatch,
@@ -2501,7 +2557,7 @@ class _Dropdown<T> extends StatelessWidget {
           fontWeight: DashWeight.semibold,
         ),
       ),
-      child: meta == null
+      child: detail == null
           ? Text(label)
           : Padding(
               padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
@@ -2511,8 +2567,10 @@ class _Dropdown<T> extends StatelessWidget {
                 children: [
                   Text(label),
                   Text(
-                    meta,
-                    style: warns
+                    detail,
+                    style: blocked != null
+                        ? t.labelSoft.copyWith(color: t.dangerInk)
+                        : warns
                         ? t.labelSoft.copyWith(color: t.accentOrangeInk)
                         : t.labelSoft,
                   ),

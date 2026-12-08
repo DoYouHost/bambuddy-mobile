@@ -132,6 +132,66 @@ void main() {
     });
   });
 
+  group('what POST /queue/ would refuse', () {
+    const petg = FilamentRequirement(
+      slotId: 1,
+      type: 'PETG',
+      trayInfoIdx: 'GFG00',
+    );
+    final noPetg = [
+      _block([('material', 'PETG')]),
+    ];
+    List<String> refused([List<Map<String, dynamic>>? overrides]) =>
+        blockedFilaments(const [petg], overrides, noPetg);
+
+    test('names the file\'s filament as the server does, once', () {
+      expect(refused(), ['PETG (GFG00)']);
+      expect(blockedFilaments(const [petg, petg], null, noPetg), [
+        'PETG (GFG00)',
+      ]);
+      expect(filamentName(' ', 'GFG00'), 'GFG00');
+      expect(filamentName('PETG', null), 'PETG');
+    });
+
+    test('a swapped slot without a forced id is not judged', () {
+      expect(
+        refused([
+          {'slot_id': 1, 'type': 'PETG', 'tray_info_idx': 'GFG02'},
+        ]),
+        isEmpty,
+      );
+      expect(
+        refused([
+          {'slot_id': 1, 'type': 'PETG', 'force_color_match': true},
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('a forced id is judged as the override names it', () {
+      expect(
+        refused([
+          {
+            'slot_id': 1,
+            'type': 'PETG',
+            'tray_info_idx': 'GFG02',
+            'force_color_match': true,
+          },
+        ]),
+        ['PETG (GFG02)'],
+      );
+    });
+
+    test('an override of another slot changes nothing', () {
+      expect(
+        refused([
+          {'slot_id': 2, 'type': 'PLA'},
+        ]),
+        ['PETG (GFG00)'],
+      );
+    });
+  });
+
   group('the tray matcher', () {
     const status = PrinterStatus(
       id: 1,

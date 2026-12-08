@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
+import 'package:bambuddy_mobile/core/models/available_filament.dart';
 import 'package:bambuddy_mobile/core/models/cost_center.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -830,6 +833,69 @@ Future<void> main() async {
       await tester.pumpAndSettle();
     },
     shows: byLogId('queue_mapping.rack_position_1'),
+  );
+
+  // --- A group's filament rules (#3522) ---
+
+  final limited = [
+    currentUserOverride(
+      const CurrentUser(
+        id: 5,
+        username: 'u',
+        isAdmin: false,
+        filamentPolicies: [
+          FilamentPolicy(
+            mode: 'block',
+            rules: [FilamentRule('filament_id', 'GFG00')],
+          ),
+        ],
+      ),
+    ),
+  ];
+  a11ySurface(
+    'print form, blocked filament in the list',
+    demo: false,
+    overrides: layerOverrides(
+      [noServerProfileOverride],
+      [
+        ...queueFormOverrides(
+          requirements: const [
+            FilamentRequirement(
+              slotId: 1,
+              type: 'PETG',
+              color: '#FF0000',
+              trayInfoIdx: 'GFG00',
+            ),
+          ],
+          availableFilaments: const [
+            AvailableFilament(
+              type: 'PETG',
+              color: '#FF0000',
+              traySubBrands: 'PETG Basic',
+              trayInfoIdx: 'GFG00',
+            ),
+          ],
+        ),
+        ...limited,
+      ],
+    ),
+    home: () => QueueEditScreen(
+      item: QueueItem.fromJson({
+        'id': 5,
+        'position': 0,
+        'status': 'pending',
+        'archive_id': 77,
+        'target_model': 'X2D',
+      }),
+    ),
+    arrange: (tester) async {
+      final field = find.text('${pl.queueEditOriginal}: PETG');
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+    },
+    shows: find.text(pl.filamentBlockedSlot('PETG (GFG00)')),
   );
 }
 

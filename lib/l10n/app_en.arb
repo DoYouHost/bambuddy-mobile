@@ -8979,5 +8979,22 @@
         "type": "String"
       }
     }
-  }
+  },
+  "filamentBlockedSlot": "Your group can't use {filament}",
+  "@filamentBlockedSlot": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      }
+    }
+  },
+  "filamentBlockedFile": "This file uses a filament your group can't print with: {filaments}",
+  "@filamentBlockedFile": {
+    "placeholders": {
+      "filaments": {
+        "type": "String"
+      }
+    }
+  },
+  "mappingStatusBlocked": "Blocked"
 }

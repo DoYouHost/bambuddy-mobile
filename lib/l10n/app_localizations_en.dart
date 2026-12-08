@@ -11882,4 +11882,17 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return '$jobs ($printer): $detail';
   }
+
+  @override
+  String filamentBlockedSlot(String filament) {
+    return 'Your group can\'t use $filament';
+  }
+
+  @override
+  String filamentBlockedFile(String filaments) {
+    return 'This file uses a filament your group can\'t print with: $filaments';
+  }
+
+  @override
+  String get mappingStatusBlocked => 'Blocked';
 }

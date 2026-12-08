@@ -24,6 +24,7 @@ import '../common/color_catalog.dart';
 import '../controller/scale_to_fit.dart';
 import '../inventory/inventory_providers.dart';
 import '../slicer/slice_providers.dart';
+import 'queue_form_parts.dart';
 import 'mapping_slot_options.dart';
 
 export 'mapping_slot_options.dart' show rackNozzleLabel;
@@ -429,10 +430,14 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     // for two nozzles.
     final dualNozzle = comparison.any((c) => c.requirement.nozzleId != null);
     final rack = mappingRackOf(status, comparison, _rack);
-    final (
-      summary,
-      summaryInk,
-    ) = comparison.any((c) => c.status == FilamentMatch.mismatch)
+    final blocked = blockedFilaments(
+      [for (final c in comparison) c.requirement],
+      widget.item.filamentOverrides,
+      ref.watch(filamentPoliciesProvider),
+    );
+    final (summary, summaryInk) = blocked.isNotEmpty
+        ? (l10n.mappingStatusBlocked, t.dangerInk)
+        : comparison.any((c) => c.status == FilamentMatch.mismatch)
         ? (l10n.mappingStatusTypeNotFound, t.dangerInk)
         : comparison.any((c) => c.status == FilamentMatch.typeOnly)
         ? (l10n.mappingStatusColorMismatch, t.warningInk)
@@ -460,6 +465,11 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
           ),
         ],
       ),
+      if (blocked.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: DashSpace.sm),
+          child: FilamentBlockedNote(blocked),
+        ),
       _actions(comparison),
       if (sameSwitchInlet(comparison, options.inletOf) case final inlet?)
         Padding(
@@ -867,14 +877,19 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       (name: required, hex: hex),
       (name: pick == null ? null : options.colorOf(pick), hex: pick?.color),
     );
-    final warning = switch (c.status) {
-      FilamentMatch.match => null,
-      FilamentMatch.typeOnly => (
-        l10n.mappingSameTypeOtherColor(requiredLabel, loadedLabel),
-        t.warningInk,
-      ),
-      FilamentMatch.mismatch => (l10n.mappingTypeNotLoaded, t.dangerInk),
-    };
+    final refused = blockedTrayFor(c, loaded);
+    // A blocked slot outranks the match: the server picks another for it, and
+    // "not loaded" would be untrue.
+    final warning = refused != null
+        ? (blockedSlotText(l10n, refused), t.dangerInk)
+        : switch (c.status) {
+            FilamentMatch.match => null,
+            FilamentMatch.typeOnly => (
+              l10n.mappingSameTypeOtherColor(requiredLabel, loadedLabel),
+              t.warningInk,
+            ),
+            FilamentMatch.mismatch => (l10n.mappingTypeNotLoaded, t.dangerInk),
+          };
     final nozzle = !dualNozzle
         ? null
         : switch (req.nozzleId) {
@@ -1014,24 +1029,32 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
                   ).tagged('queue_mapping.tray_auto'),
                   for (final f in loaded)
                     ListTile(
+                      enabled: !f.blocked,
                       leading: _swatch(theme, f.color, 28),
                       title: Text(options.labelOf(f)),
-                      subtitle: Text(
-                        [
-                          // What the web's mapping shows: the built-in
-                          // inventory's spool for the slot, in grams, and no
-                          // percent (`FilamentMapping.tsx`,
-                          // trayRemainingWeightMap).
-                          if (spoolOf(f) case final spool?)
-                            _l10n.inventoryRemaining(
-                              spool.remainingWeight.toStringAsFixed(0),
+                      subtitle: f.blocked
+                          ? Text(
+                              blockedSlotText(_l10n, f),
+                              style: TextStyle(
+                                color: DashTokens.of(context).dangerInk,
+                              ),
+                            )
+                          : Text(
+                              [
+                                // What the web's mapping shows: the built-in
+                                // inventory's spool for the slot, in grams, and no
+                                // percent (`FilamentMapping.tsx`,
+                                // trayRemainingWeightMap).
+                                if (spoolOf(f) case final spool?)
+                                  _l10n.inventoryRemaining(
+                                    spool.remainingWeight.toStringAsFixed(0),
+                                  ),
+                                ?options.inletBadge(f),
+                                if (wanted.isNotEmpty &&
+                                    normalizeColorForCompare(f.color) == wanted)
+                                  _l10n.mappingExactColor,
+                              ].join(' · '),
                             ),
-                          ?options.inletBadge(f),
-                          if (wanted.isNotEmpty &&
-                              normalizeColorForCompare(f.color) == wanted)
-                            _l10n.mappingExactColor,
-                        ].join(' · '),
-                      ),
                       trailing: current?.globalTrayId == f.globalTrayId
                           ? Icon(Icons.check, color: theme.colorScheme.primary)
                           : null,

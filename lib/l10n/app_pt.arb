@@ -3236,5 +3236,8 @@
   "notifFilamentOutOfStockTitle": "Filamento esgotado",
   "notifFilamentWaitLoadBody": "{jobs} ({printer}): carregue {filament}",
   "notifFilamentWaitNoStockBody": "{jobs} ({printer}) está à espera de {filament}",
-  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}"
+  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}",
+  "filamentBlockedSlot": "O seu grupo não pode usar {filament}",
+  "filamentBlockedFile": "Este ficheiro usa um filamento com o qual o seu grupo não pode imprimir: {filaments}",
+  "mappingStatusBlocked": "Bloqueado"
 }

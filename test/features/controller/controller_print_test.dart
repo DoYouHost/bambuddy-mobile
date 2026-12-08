@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/ams/color_names.dart';
+import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
 import 'package:bambuddy_mobile/core/ams/job_cost.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/core/models/cost_center.dart';
@@ -289,6 +290,36 @@ void main() {
       matching: find.byType(FilledButton),
     ),
   );
+
+  for (final textScale in const [1.0, 2.0]) {
+    testWidgets('a blocked filament is named and cannot be printed, at '
+        '${(textScale * 100).round()} % text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(
+        tester,
+        extra: [
+          currentUserOverride(
+            const CurrentUser(
+              id: 5,
+              username: 'u',
+              isAdmin: true,
+              filamentPolicies: [
+                FilamentPolicy(
+                  mode: 'block',
+                  rules: [FilamentRule('material', 'PETG')],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+
+      expect(find.text(pl.filamentBlockedFile('PETG')), findsOneWidget);
+      expect(submitButton(tester).onPressed, isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   group('the screen', () {
     testWidgets('names the file and locks the printer in the bar', (

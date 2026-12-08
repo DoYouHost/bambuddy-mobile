@@ -179,10 +179,14 @@ class _MappingBodyState extends ConsumerState<_MappingBody> {
     final picks = data.item.nozzleRackChoice ?? const <int, int>{};
     final rack = mappingRackOf(status, comparison, picks);
     final dualNozzle = comparison.any((c) => c.requirement.nozzleId != null);
-    final (
-      summary,
-      ink,
-    ) = comparison.any((c) => c.status == FilamentMatch.mismatch)
+    final blocked = blockedFilaments(
+      data.requirements,
+      data.item.filamentOverrides,
+      data.policies,
+    );
+    final (summary, ink) = blocked.isNotEmpty
+        ? (l10n.mappingStatusBlocked, wearFaultText)
+        : comparison.any((c) => c.status == FilamentMatch.mismatch)
         ? (l10n.mappingStatusTypeNotFound, wearFaultText)
         : comparison.any((c) => c.status == FilamentMatch.typeOnly)
         ? (l10n.mappingStatusColorMismatch, Colors.amber)
@@ -211,6 +215,13 @@ class _MappingBodyState extends ConsumerState<_MappingBody> {
         else ...[
           wearBodyLine(summary, color: ink),
           const SizedBox(height: WearSpace.inGroup),
+          if (blocked.isNotEmpty) ...[
+            wearBodyLine(
+              l10n.filamentBlockedFile(blocked.join(', ')),
+              color: wearFaultText,
+            ),
+            const SizedBox(height: WearSpace.inGroup),
+          ],
           if (inlet != null) ...[
             wearBodyLine(l10n.mappingFtsSameInlet(inlet), color: Colors.amber),
             const SizedBox(height: WearSpace.inGroup),
@@ -282,14 +293,20 @@ class _MappingBodyState extends ConsumerState<_MappingBody> {
       ),
       (name: pick == null ? null : options.colorOf(pick), hex: pick?.color),
     );
-    final warning = switch (c.status) {
-      FilamentMatch.match => null,
-      FilamentMatch.typeOnly => (
-        l10n.mappingSameTypeOtherColor(needs, uses),
-        Colors.amber,
-      ),
-      FilamentMatch.mismatch => (l10n.mappingTypeNotLoaded, wearFaultText),
-    };
+    final refused = blockedTrayFor(c, loaded);
+    final warning = refused != null
+        ? (blockedSlotText(l10n, refused), wearFaultText)
+        : switch (c.status) {
+            FilamentMatch.match => null,
+            FilamentMatch.typeOnly => (
+              l10n.mappingSameTypeOtherColor(needs, uses),
+              Colors.amber,
+            ),
+            FilamentMatch.mismatch => (
+              l10n.mappingTypeNotLoaded,
+              wearFaultText,
+            ),
+          };
     final group = req.groupId == null ? null : rack?.groups[req.groupId];
     final nozzle = switch (group) {
       RackGroup(onRack: true) => null,
@@ -491,6 +508,13 @@ class _SlotPicker extends StatelessWidget {
                   ].join(' · '),
                   style: wearButtonSecondaryLabel.copyWith(color: wearMuted),
                 ),
+                if (f.blocked)
+                  Text(
+                    blockedSlotText(l10n, f),
+                    style: wearButtonSecondaryLabel.copyWith(
+                      color: wearFaultText,
+                    ),
+                  ),
                 if (wanted.isNotEmpty &&
                     normalizeColorForCompare(f.color) == wanted)
                   Text(
@@ -501,7 +525,9 @@ class _SlotPicker extends StatelessWidget {
                   ),
               ],
               border: f.globalTrayId == current ? scheme.primary : null,
-              onTap: () => Navigator.of(context).pop(f.globalTrayId),
+              onTap: f.blocked
+                  ? null
+                  : () => Navigator.of(context).pop(f.globalTrayId),
             ),
           ],
         ],

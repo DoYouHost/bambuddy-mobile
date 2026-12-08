@@ -3285,5 +3285,8 @@
   "notifFilamentOutOfStockTitle": "耗材缺货",
   "notifFilamentWaitLoadBody": "{jobs}（{printer}）：请装载 {filament}",
   "notifFilamentWaitNoStockBody": "{jobs}（{printer}）正在等待 {filament}",
-  "notifFilamentWaitShortBody": "{jobs}（{printer}）：{detail}"
+  "notifFilamentWaitShortBody": "{jobs}（{printer}）：{detail}",
+  "filamentBlockedSlot": "您的组无法使用 {filament}",
+  "filamentBlockedFile": "此文件使用了您的组无法用于打印的耗材：{filaments}",
+  "mappingStatusBlocked": "不可用"
 }

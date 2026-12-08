@@ -2,8 +2,11 @@
 /// phone's sheet and the watch's screen.
 library;
 
+import 'package:collection/collection.dart';
+
 import '../../core/ams/color_names.dart';
 import '../../core/ams/filament_mapping.dart';
+import '../../core/ams/filament_scope.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/printers/nozzle_rack.dart';
@@ -69,6 +72,24 @@ class SlotOptions {
     };
   }
 }
+
+/// The loaded slot that only the user's rules keep [c] off (#3522): the one
+/// picked for it, or, with none picked, one holding the right type.
+LoadedFilament? blockedTrayFor(
+  FilamentComparison c,
+  List<LoadedFilament> loaded,
+) {
+  final pick = c.loaded;
+  if (pick != null) return pick.blocked ? pick : null;
+  return loaded
+      .where(
+        (f) => f.blocked && filamentTypesCompatible(f.type, c.requirement.type),
+      )
+      .firstOrNull;
+}
+
+String blockedSlotText(AppLocalizations l10n, LoadedFilament f) =>
+    l10n.filamentBlockedSlot(filamentName(f.type, f.trayInfoIdx));
 
 /// `ftsInletForAms`: the inlet an AMS is plumbed into, when a Filament Track
 /// Switch is fitted.

@@ -493,6 +493,15 @@ void main() {
 
       await _tapOn(tester, find.text(pl.queueStart));
       expect(find.text(pl.mappingStatusReady), findsNothing);
+      expect(find.text(pl.mappingStatusBlocked), findsOneWidget);
+      expect(find.text(pl.filamentBlockedFile('PLA')), findsOneWidget);
+      // The slot says why, and the picker will not take it.
+      final reason = find.text(pl.filamentBlockedSlot('PLA'));
+      await _tapOn(tester, find.textContaining(pl.mappingNeedsShort));
+      await _tapOn(tester, reason);
+      expect(find.text(pl.mappingAuto), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await _tapOn(tester, find.widgetWithText(FilledButton, pl.queueStart));
 
       expect(_sent(transport).single[1], {

@@ -19555,6 +19555,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{jobs} ({printer}): {detail}'**
   String notifFilamentWaitShortBody(String jobs, String printer, String detail);
+
+  /// No description provided for @filamentBlockedSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Your group can\'t use {filament}'**
+  String filamentBlockedSlot(String filament);
+
+  /// No description provided for @filamentBlockedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'This file uses a filament your group can\'t print with: {filaments}'**
+  String filamentBlockedFile(String filaments);
+
+  /// No description provided for @mappingStatusBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get mappingStatusBlocked;
 }
 
 class _AppLocalizationsDelegate

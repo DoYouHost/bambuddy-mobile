@@ -877,6 +877,9 @@ class _FixedCurrentUser extends CurrentUserNotifier {
 
   @override
   Future<void> refresh() async {}
+
+  @override
+  Future<void> rereadFilamentRules() async {}
 }
 
 /// The user list a screen renders, with nothing behind it.

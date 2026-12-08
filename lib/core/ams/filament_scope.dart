@@ -6,6 +6,7 @@ library;
 import 'package:app_util/app_util.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/filament_requirement.dart';
 import 'filament_mapping.dart';
 
 /// A material type (`match: material`) or a slicer filament id
@@ -73,4 +74,46 @@ bool filamentAllowed(
     });
     return policy.mode == 'allow' ? hit : !hit;
   });
+}
+
+/// `describe_filament`: `TYPE (ID)`, `TYPE` or `ID`, so the app and the
+/// server's 403 name a filament alike.
+String filamentName(String? type, String? filamentId) {
+  final kind = (type ?? '').trim();
+  final id = (filamentId ?? '').trim();
+  if (kind.isEmpty) return id;
+  return id.isEmpty ? kind : '$kind ($id)';
+}
+
+/// The filaments of a file `POST /queue/` would refuse, each named once.
+/// [overrides] is the payload the job is sent with (`judged_requirements`): an
+/// overridden slot is judged as its override names it, with a filament id only
+/// for a forced colour, and one left without an id is not judged at all.
+List<String> blockedFilaments(
+  List<FilamentRequirement> requirements,
+  List<Map<String, dynamic>>? overrides,
+  List<FilamentPolicy>? policies,
+) {
+  if (policies == null) return const [];
+  final bySlot = {
+    for (final o in overrides ?? const <Map<String, dynamic>>[])
+      o['slot_id']: o,
+  };
+  final names = <String>{};
+  for (final req in requirements) {
+    final override = bySlot[req.slotId];
+    var type = req.type;
+    var id = req.trayInfoIdx;
+    if (override != null) {
+      id = override['force_color_match'] == true
+          ? toStringOrNull(override['tray_info_idx'])?.trim()
+          : null;
+      if (id == null || id.isEmpty) continue;
+      type = toStringOrNull(override['type']);
+    }
+    if (!filamentAllowed(policies, type, id)) {
+      names.add(filamentName(type, id));
+    }
+  }
+  return [...names];
 }

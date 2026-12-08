@@ -4614,5 +4614,8 @@
   "notifFilamentOutOfStockTitle": "Brak filamentu w magazynie",
   "notifFilamentWaitLoadBody": "{jobs} ({printer}): załaduj {filament}",
   "notifFilamentWaitNoStockBody": "{jobs} ({printer}) czeka na {filament}",
-  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}"
+  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}",
+  "filamentBlockedSlot": "Twoja grupa nie może używać {filament}",
+  "filamentBlockedFile": "Ten plik używa filamentu, którym Twoja grupa nie może drukować: {filaments}",
+  "mappingStatusBlocked": "Zablokowane"
 }

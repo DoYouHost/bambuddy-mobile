@@ -208,6 +208,60 @@ void main() {
     expect(answer, [1]);
   });
 
+  const noRedTray = [
+    FilamentPolicy(
+      mode: 'block',
+      rules: [FilamentRule('filament_id', 'GFA01')],
+    ),
+  ];
+  const oneBlocked = PrinterStatus(
+    id: 1,
+    ams: [
+      AmsUnit(
+        id: 0,
+        trays: [
+          AmsTray(
+            id: 0,
+            trayType: 'PLA',
+            trayColor: 'FF0000FF',
+            trayInfoIdx: 'GFA01',
+          ),
+          AmsTray(id: 1, trayType: 'PLA', trayColor: 'FF0000FF'),
+        ],
+      ),
+    ],
+  );
+  final reason = pl.filamentBlockedSlot('PLA (GFA01)');
+
+  testWidgets('the picker lists a blocked slot with the reason and will not '
+      'take it', (tester) async {
+    await open(tester, status: oneBlocked, policies: noRedTray);
+    await tester.tap(find.text('PLA').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text(reason), findsOneWidget);
+    await tester.tap(find.text(reason));
+    await tester.pumpAndSettle();
+    // Still open: nothing was picked.
+    expect(byLogId('queue_mapping.tray_auto'), findsOneWidget);
+  });
+
+  testWidgets('with only blocked slots the row says why, not that nothing is '
+      'loaded', (tester) async {
+    await open(
+      tester,
+      status: oneBlocked,
+      policies: const [
+        FilamentPolicy(mode: 'block', rules: [FilamentRule('material', 'PLA')]),
+      ],
+    );
+
+    expect(find.text(pl.mappingTypeNotLoaded), findsNothing);
+    expect(find.text(reason), findsOneWidget);
+    expect(find.text(pl.mappingStatusBlocked), findsOneWidget);
+    expect(find.text(pl.filamentBlockedFile('PLA')), findsOneWidget);
+  });
+
   testWidgets('a stored mapping is where it starts', (tester) async {
     // The web seeds its manual picks from the queue item's mapping.
     await open(tester, stored: [1]);
