@@ -46,6 +46,7 @@ class OverridePick {
     required this.color,
     this.idx = '',
     this.colorName,
+    this.row,
   });
 
   final String type;
@@ -57,6 +58,10 @@ class OverridePick {
   /// The inventory entry's own colour name, or the one a stored override came
   /// with; null is named from the hex on save.
   final String? colorName;
+
+  /// The [loadedValue] of the row tapped in this form. Two rows can ask for the
+  /// same thing, so the payload alone cannot say which one was meant.
+  final String? row;
 
   FilamentKey get key => (type: type, color: color, idx: idx);
 }
@@ -158,7 +163,9 @@ SlotChoices slotChoices({
   ];
   if (pick == null) return SlotChoices(loaded: loaded, stocked: stocked);
 
-  final onPrinter = _loadedRow(loaded, listed, pick);
+  final onPrinter =
+      loaded.where((f) => loadedValue(f) == pick.row).firstOrNull ??
+      _loadedRow(loaded, listed, pick);
   if (onPrinter != null) {
     return SlotChoices(
       loaded: loaded,
@@ -176,8 +183,8 @@ SlotChoices slotChoices({
   );
 }
 
-/// The loaded row [pick] is. One naming no variant is a row that asks for none,
-/// or the only row of its colour; among several that name one it is none.
+/// The loaded row a stored [pick] is. One naming no variant is a nameless row,
+/// or the only row of its colour; among several named ones it is none.
 AvailableFilament? _loadedRow(
   List<AvailableFilament> loaded,
   List<AvailableFilament> listed,
@@ -187,18 +194,17 @@ AvailableFilament? _loadedRow(
     // The row that would send this variant first: a nameless one may carry the
     // same code. Every listing counts, as a code can sit on the one its row
     // does not stand for.
-    return findStoredMatch(
-          listed,
-          (f) => (type: f.type, color: f.color, idx: loadedVariant(f)),
-          pick.key,
-        ) ??
+    FilamentKey asked(AvailableFilament f) =>
+        (type: f.type, color: f.color, idx: loadedVariant(f));
+    return findStoredMatch(loaded, asked, pick.key) ??
+        findStoredMatch(listed, asked, pick.key) ??
         findStoredMatch(listed, (f) => f.key, pick.key);
   }
   final same = [
     for (final f in loaded)
       if (sameFilament(f.key, pick.key, exactVariant: false)) f,
   ];
-  final nameless = same.where((f) => loadedVariant(f).isEmpty);
+  final nameless = same.where((f) => (f.traySubBrands ?? '').isEmpty);
   return nameless
           .where((f) => f.type.toUpperCase() == pick.type.toUpperCase())
           .firstOrNull ??

@@ -23,7 +23,7 @@ void main() {
     'has_gcode': true,
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {int? plateId = 1}) async {
     await tester.pumpWidget(
       queueFormScreen(
         QueueItem.fromJson({
@@ -32,7 +32,7 @@ void main() {
           'status': 'pending',
           'archive_id': 77,
           'target_model': 'X2D',
-          'plate_id': 1,
+          'plate_id': plateId,
           'filament_overrides': [
             {
               'slot_id': 1,
@@ -79,5 +79,24 @@ void main() {
     expect(sent.single, containsPair('type', 'PLA'));
     expect(sent.single, containsPair('color', '#FF0000'));
     expect(sent.single, containsPair('force_color_match', true));
+  });
+
+  testWidgets('choosing plate 1 when none was picked changes nothing', (
+    tester,
+  ) async {
+    await pump(tester, plateId: null);
+    await tester.scrollUntilVisible(
+      find.text(pl.queueEditPlateSelected(1)),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text(pl.queueEditPlateSelected(1)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(pl.queueEditPlateNamed(1, 'Plate 1')).last);
+    await tester.pumpAndSettle();
+    await submitQueueForm(tester);
+
+    final sent = capturedBody?['filament_overrides'] as List<dynamic>;
+    expect(sent.single, containsPair('type', 'PETG'));
   });
 }

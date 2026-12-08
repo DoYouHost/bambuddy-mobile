@@ -113,12 +113,18 @@ class FilamentWaitMonitor {
       final (say, detail) = _describe(l, group, stuck ? entries : loadable);
       alerts.putIfAbsent((group, say, detail), () => []).add(job);
     }
-    if (alerts.isEmpty) return;
-    // Still waiting is not old: those go to the back before the oldest go.
+    // Still waiting is not old: those go to the back before the oldest go, on
+    // every look, as a later one may not list them (a busy printer).
     for (final id in ways.keys) {
       for (final key in ['$id:load', '$id:stock']) {
         if (next.remove(key)) next.add(key);
       }
+    }
+    if (alerts.isEmpty) {
+      _notified
+        ..clear()
+        ..addAll(next);
+      return;
     }
     while (next.length > _remembered) {
       next.remove(next.first);

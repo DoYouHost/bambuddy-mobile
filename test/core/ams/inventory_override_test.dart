@@ -231,7 +231,11 @@ void main() {
         slotType: 'PLA',
         available: const [basic, silk],
         inventory: const [],
-        pick: const OverridePick(type: 'PLA', color: '#FF0000'),
+        pick: OverridePick(
+          type: 'PLA',
+          color: '#FF0000',
+          row: loadedValue(silk),
+        ),
       );
 
       expect(choices.selected, loadedValue(silk));
@@ -418,6 +422,59 @@ void main() {
 
       expect(loadedVariant(choices.loaded.single), '');
       expect(choices.selected, loadedValue(basic));
+    });
+
+    // Both ask for no variant, so only the row remembered tells them apart.
+    test('the tapped row stays the selected one, whatever else asks alike', () {
+      const basic = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+      );
+      String? selected(String row) => slotChoices(
+        slotType: 'PLA',
+        available: const [basic, red],
+        inventory: const [],
+        pick: OverridePick(type: 'PLA', color: '#FF0000', row: row),
+      ).selected;
+
+      expect(selected(loadedValue(basic)), loadedValue(basic));
+      expect(selected(loadedValue(red)), loadedValue(red));
+    });
+
+    test('a stored variant lands on the row that would send it', () {
+      const two = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+        trayInfoIdx: 'GFA00',
+      );
+      const same = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Basic',
+        trayInfoIdx: 'P4d64437',
+        extruderId: 1,
+      );
+      const custom = AvailableFilament(
+        type: 'PLA',
+        color: '#FF0000',
+        traySubBrands: 'PLA Custom',
+        trayInfoIdx: 'P4d64437',
+      );
+
+      final choices = slotChoices(
+        slotType: 'PLA',
+        available: const [two, same, custom],
+        inventory: const [],
+        pick: const OverridePick(
+          type: 'PLA',
+          color: '#FF0000',
+          idx: 'P4d64437',
+        ),
+      );
+
+      expect(choices.selected, loadedValue(custom));
     });
 
     test('demand adds the slots of one entry, over every copy', () {

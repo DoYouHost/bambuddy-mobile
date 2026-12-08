@@ -1000,8 +1000,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       selected: _plateId,
     );
     if (picked == null || picked == _plateId || !mounted) return;
+    // No plate picked yet is plate 1: choosing it changes no slot.
+    final sameSlots = picked == (_plateId ?? 1);
     setState(() {
       _plateId = picked;
+      if (sameSlots) return;
       _amsMapping = null;
       _dropOverridesOnRetarget(plateChanged: true);
       // The pick names filament groups of the plate it was made for; another
@@ -1349,7 +1352,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             id: 'queue_edit.force_color_match',
             icon: Icons.palette_outlined,
             label: l10n.queueEditForceColorMatch,
-            value: force,
+            // A box that cannot be unticked does not show as ticked: a slot of
+            // unknown type sends nothing without a pick.
+            value: force && !(req.type.isEmpty && override == null),
             onChanged: (req.type.isEmpty && override == null)
                 ? null
                 : (v) => setState(() {
@@ -1423,6 +1428,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       type: row!.type,
       color: row.color,
       idx: loadedVariant(row),
+      row: value,
     );
     release();
   }

@@ -371,6 +371,19 @@ void main() {
     );
   });
 
+  test('a job seen on a quiet look is not pushed out on a later one', () async {
+    persisted = {'1:load', for (var i = 100; i < 299; i++) '$i:load'};
+    final m = monitor();
+    answer = todo([filament()], jobs: [1]);
+    await m.check();
+    // Its printer is busy, so the list leaves it out while another job alerts.
+    answer = todo([filament()]);
+    await m.check();
+
+    expect(persisted, contains('1:load'));
+    expect(persisted, isNot(contains('100:load')));
+  });
+
   test('a look still out is not joined by a second', () async {
     final m = monitor();
 
