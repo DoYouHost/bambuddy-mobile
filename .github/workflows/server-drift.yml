@@ -188,11 +188,15 @@ jobs:
           done
 
           # A standing line may leave the list only through the report's Struck off
-          # (see the skill); the triage once dropped #3112 silently.
+          # (see the skill); the triage once dropped #3112 silently. A line is kept
+          # while its subject (everything before the first " — ") survives: the
+          # triage keeps extending the description of a standing item with newer
+          # facts, which is not a loss.
           struck="$(awk '/^#+ /{on = /^#+ Struck off/} on' "$report")"
           lost=0
           while IFS= read -r line; do
-            grep -qxF -- "$line" "$items" && continue
+            # ENVIRON, not -v: awk would interpret backslashes in the subject.
+            SUBJECT="${line%% — *}" awk '$0 == ENVIRON["SUBJECT"] || index($0, ENVIRON["SUBJECT"] " — ") == 1 { found = 1 } END { exit !found }' "$items" && continue
             grep -qF -- "${line#- \[ \] }" <<<"$struck" && continue
             echo "::error::Dropped without a Struck off entry: $line"
             lost=1
