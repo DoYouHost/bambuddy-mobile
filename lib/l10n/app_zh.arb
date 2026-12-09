@@ -3356,5 +3356,14 @@
   "projectLabelPrint": "用服务器打印机打印",
   "labelServerPrintRollOnly": "服务器打印机只支持卷筒格式。",
   "labelServerPrintTooLongFixed": "{total} mm 标签超过单次打印上限 {max} mm。请少选一些。",
-  "spoolLabelsPrintFailed": "料盘已保存，但标签未打印：{reason}"
+  "spoolLabelsPrintFailed": "料盘已保存，但标签未打印：{reason}",
+  "newsTitle": "DoYouHost news",
+  "newsDesc": "关于应用的公告，从 news.doyouhost.dev 获取。关闭后，应用不会连接该服务器。",
+  "newsTurnOff": "关闭 DoYouHost news",
+  "newsOffNote": "DoYouHost news 已关闭。",
+  "newsTurnOn": "开启",
+  "newsLoadFailed": "无法加载这篇文章",
+  "newsVideoFailed": "无法下载视频",
+  "newsDownloading": "{received} / {total}",
+  "newsPostGone": "这篇文章已不可用。"
 }

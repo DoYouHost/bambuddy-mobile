@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/theme/appearance_providers.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
+import 'package:bambuddy_mobile/features/news/news_providers.dart';
 import 'package:bambuddy_mobile/features/settings/demo_printers_provider.dart';
 import 'package:bambuddy_mobile/features/settings/app_settings_screen.dart';
 import 'package:bambuddy_mobile/features/wall/wall_providers.dart';
@@ -84,6 +85,59 @@ void main() {
     expect(
       container.read(settingsRepositoryProvider).loadPrinterCardsCollapsed(),
       isTrue,
+    );
+  });
+
+  testWidgets(
+    'the news switch starts on, saves what it is set to, and is named for the log',
+    (tester) async {
+      final container = await pumpScreen(tester);
+      Switch newsSwitch() => tester.widget<Switch>(
+        find.descendant(
+          of: byLogId('app_settings.news'),
+          matching: find.byType(Switch),
+        ),
+      );
+
+      expect(find.text(pl.newsTitle), findsOneWidget);
+      expect(find.text(pl.newsDesc), findsOneWidget);
+      expect(newsSwitch().value, isTrue);
+
+      await tester.ensureVisible(find.text(pl.newsTitle));
+      await tester.tap(find.text(pl.newsTitle));
+      await tester.pumpAndSettle();
+      expect(newsSwitch().value, isFalse);
+      expect(container.read(newsEnabledProvider), isFalse);
+      expect(
+        container.read(settingsRepositoryProvider).loadNewsEnabled(),
+        isFalse,
+      );
+
+      await tester.tap(find.text(pl.newsTitle));
+      await tester.pumpAndSettle();
+      expect(newsSwitch().value, isTrue);
+      expect(
+        container.read(settingsRepositoryProvider).loadNewsEnabled(),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('the news switch is the setting the inbox menu changes', (
+    tester,
+  ) async {
+    final container = await pumpScreen(tester, stored: {'news_enabled': false});
+    expect(container.read(newsEnabledProvider), isFalse);
+    expect(
+      tester
+          .widget<Switch>(
+            find.descendant(
+              of: byLogId('app_settings.news'),
+              matching: find.byType(Switch),
+            ),
+          )
+          .value,
+      isFalse,
     );
   });
 

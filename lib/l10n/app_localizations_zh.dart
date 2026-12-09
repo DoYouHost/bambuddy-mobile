@@ -11616,4 +11616,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String spoolLabelsPrintFailed(String reason) {
     return '料盘已保存，但标签未打印：$reason';
   }
+
+  @override
+  String get newsTitle => 'DoYouHost news';
+
+  @override
+  String get newsDesc => '关于应用的公告，从 news.doyouhost.dev 获取。关闭后，应用不会连接该服务器。';
+
+  @override
+  String get newsTurnOff => '关闭 DoYouHost news';
+
+  @override
+  String get newsOffNote => 'DoYouHost news 已关闭。';
+
+  @override
+  String get newsTurnOn => '开启';
+
+  @override
+  String get newsLoadFailed => '无法加载这篇文章';
+
+  @override
+  String get newsVideoFailed => '无法下载视频';
+
+  @override
+  String newsDownloading(String received, String total) {
+    return '$received / $total';
+  }
+
+  @override
+  String get newsPostGone => '这篇文章已不可用。';
 }

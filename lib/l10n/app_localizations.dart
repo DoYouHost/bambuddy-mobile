@@ -19981,6 +19981,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Spools saved, but the labels did not print: {reason}'**
   String spoolLabelsPrintFailed(String reason);
+
+  /// No description provided for @newsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DoYouHost news'**
+  String get newsTitle;
+
+  /// No description provided for @newsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Announcements about the app, fetched from news.doyouhost.dev. Off: the app does not contact that server.'**
+  String get newsDesc;
+
+  /// No description provided for @newsTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off DoYouHost news'**
+  String get newsTurnOff;
+
+  /// No description provided for @newsOffNote.
+  ///
+  /// In en, this message translates to:
+  /// **'DoYouHost news is off.'**
+  String get newsOffNote;
+
+  /// No description provided for @newsTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get newsTurnOn;
+
+  /// No description provided for @newsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this post'**
+  String get newsLoadFailed;
+
+  /// No description provided for @newsVideoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the video'**
+  String get newsVideoFailed;
+
+  /// No description provided for @newsDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'{received} of {total}'**
+  String newsDownloading(String received, String total);
+
+  /// No description provided for @newsPostGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This post is no longer available.'**
+  String get newsPostGone;
 }
 
 class _AppLocalizationsDelegate

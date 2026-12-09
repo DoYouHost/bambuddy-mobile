@@ -9201,5 +9201,24 @@
         "type": "String"
       }
     }
-  }
+  },
+  "newsTitle": "DoYouHost news",
+  "newsDesc": "Announcements about the app, fetched from news.doyouhost.dev. Off: the app does not contact that server.",
+  "newsTurnOff": "Turn off DoYouHost news",
+  "newsOffNote": "DoYouHost news is off.",
+  "newsTurnOn": "Turn on",
+  "newsLoadFailed": "Could not load this post",
+  "newsVideoFailed": "Could not download the video",
+  "newsDownloading": "{received} of {total}",
+  "@newsDownloading": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "newsPostGone": "This post is no longer available."
 }

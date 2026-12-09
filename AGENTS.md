@@ -283,6 +283,12 @@ do not stay silent because it was not part of the task.
   chosen on the phone, why the grounds belong to the brand, what is deliberately not
   themed. **Read it before touching `lib/core/theme/`, `lib/wear/wear_colours.dart`
   or the appearance settings.**
+- [docs/news-feed.md](docs/news-feed.md) — the app's own announcements from
+  news.doyouhost.dev: the one inbox with the server's, the switch and what off means,
+  the keys (main and spare), targeting by version and window, unread, what leaves the
+  phone, the demo, how it is released and what is not done. **Read it before touching
+  `lib/features/news/`, `lib/core/news/` or the news paragraphs of the privacy
+  policy.**
 - [docs/screens.md](docs/screens.md) — decisions behind the dashboard printer
   status and smart plugs, maintenance, statistics, two-factor login and printer
   locations.

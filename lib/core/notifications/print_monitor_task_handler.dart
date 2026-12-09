@@ -57,6 +57,8 @@ import '../widget/multi_widget_publisher.dart';
 import '../widget/widget_cover_cache.dart';
 import 'notification_service.dart';
 import '../demo/demo_backend.dart';
+import '../news/news_background_refresh.dart';
+import '../news/news_client_factory.dart';
 import '../diagnostics/diagnostics_wiring.dart';
 import '../diagnostics/report_config.dart';
 
@@ -131,6 +133,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
   var _pauseLeadMinutes = QueueSetting.pauseWarningMinutes.serverDefault;
   Timer? _pauseLeadTimer;
   Timer? _lowStockTimer;
+  NewsBackgroundRefresh? _news;
   LowStockFeed? _lowStockFeed;
 
   /// The service's feed, for the teardown test.
@@ -326,6 +329,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     _setUpMaintenance(api, notify, prefs, notifPrefs, profile.baseUrl);
     _setUpPauseLead(api);
     _setUpFilamentWait(api, notify, prefs, notifPrefs, profile.baseUrl);
+    if (!profile.isDemo) _setUpNews();
 
     // Fetched here only when a location is excluded; the 30-minute tick in
     // [_setUpPauseLead] fetches it as well, to find deleted printers.
@@ -562,6 +566,23 @@ class PrintMonitorTaskHandler extends TaskHandler {
       if (_statuses.values.any((s) => s.isPrinting)) look();
     });
     look();
+  }
+
+  /// The hourly look at the DoYouHost news feed; the switch is read again on every
+  /// tick, because the user turns it off from the UI isolate.
+  void _setUpNews() {
+    _news = NewsBackgroundRefresh(
+      enabled: () async => (await SettingsRepository(
+        await SharedPreferences.getInstance(),
+      ).reloaded()).loadNewsEnabled(),
+      openClient: openNewsClient,
+      onFailure: (error) => _recording?.store.add(
+        LogSource.fgs,
+        'news_refresh_failed',
+        lvl: LogLevel.error,
+        fields: {'type': error.runtimeType.toString()},
+      ),
+    )..start();
   }
 
   /// Starts proactive JWT refresh in the background isolate (JWT mode only).
@@ -859,6 +880,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     _filamentWait?.stop();
     _pauseLeadTimer?.cancel();
     _lowStockTimer?.cancel();
+    _news?.stop();
     _lowStockFeed?.stop();
     _tokenRefresher?.stop();
     _monitor?.dispose();

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_report_ui/app_report_ui.dart';
 import 'features/announcements/announcements_screen.dart';
+import 'features/news/news_screens.dart';
 import 'features/links/external_links_screen.dart';
 import 'features/about/about_screen.dart';
 import 'features/admin/admin_screen.dart';
@@ -231,6 +232,19 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/announcements',
         builder: (_, _) => const AnnouncementsScreen(),
+      ),
+      // A post of the DoYouHost news channel, and a video of it.
+      GoRoute(
+        path: '$newsPostRoute/:id',
+        builder: (_, state) =>
+            NewsPostScreen(id: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: '$newsPostRoute/:id/video',
+        builder: (_, state) => NewsVideoScreen(
+          id: state.pathParameters['id'] ?? '',
+          path: state.uri.queryParameters['path'] ?? '',
+        ),
       ),
 
       // The server's sidebar links — full screen outside shell (pushed from drawer).

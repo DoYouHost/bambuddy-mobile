@@ -3307,5 +3307,14 @@
   "projectLabelPrint": "Imprimir na impressora do servidor",
   "labelServerPrintRollOnly": "A impressora do servidor só aceita o formato Rolo.",
   "labelServerPrintTooLongFixed": "{total} mm de etiquetas excedem o limite de {max} mm por impressão. Escolha menos.",
-  "spoolLabelsPrintFailed": "Bobinas guardadas, mas as etiquetas não foram impressas: {reason}"
+  "spoolLabelsPrintFailed": "Bobinas guardadas, mas as etiquetas não foram impressas: {reason}",
+  "newsTitle": "DoYouHost news",
+  "newsDesc": "Anúncios sobre a aplicação, obtidos de news.doyouhost.dev. Desativado: a aplicação não contacta esse servidor.",
+  "newsTurnOff": "Desativar DoYouHost news",
+  "newsOffNote": "DoYouHost news está desativado.",
+  "newsTurnOn": "Ativar",
+  "newsLoadFailed": "Não foi possível carregar esta publicação",
+  "newsVideoFailed": "Não foi possível transferir o vídeo",
+  "newsDownloading": "{received} de {total}",
+  "newsPostGone": "Esta publicação já não está disponível."
 }

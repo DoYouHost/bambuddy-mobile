@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../news/news_providers.dart';
 import '../../core/demo/demo_backend.dart';
 import '../../core/settings/appearance_prefs.dart';
 import '../../core/theme/app_brand.dart';
@@ -171,6 +172,19 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
         subtitle: l10n.appSettingsNotificationsSubtitle,
         onTap: () => context.push('/settings/notifications'),
         id: 'app_settings.notifications',
+      ),
+      const SizedBox(height: DashSpace.xl),
+      SettingsSectionHeader(l10n.announcementsTitle),
+      SettingsCard(
+        rows: [
+          SettingsSwitchRow(
+            tag: 'app_settings.news',
+            title: l10n.newsTitle,
+            subtitle: l10n.newsDesc,
+            value: ref.watch(newsEnabledProvider),
+            onChanged: ref.read(newsEnabledProvider.notifier).set,
+          ),
+        ],
       ),
       const SizedBox(height: DashSpace.xl),
       SettingsSectionHeader(l10n.alarmHeader),

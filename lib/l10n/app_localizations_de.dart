@@ -12267,4 +12267,34 @@ class AppLocalizationsDe extends AppLocalizations {
   String spoolLabelsPrintFailed(String reason) {
     return 'Spulen gespeichert, aber die Etiketten wurden nicht gedruckt: $reason';
   }
+
+  @override
+  String get newsTitle => 'DoYouHost news';
+
+  @override
+  String get newsDesc =>
+      'Ankündigungen zur App, die von news.doyouhost.dev geladen werden. Aus: Die App kontaktiert diesen Server nicht.';
+
+  @override
+  String get newsTurnOff => 'DoYouHost news ausschalten';
+
+  @override
+  String get newsOffNote => 'DoYouHost news ist aus.';
+
+  @override
+  String get newsTurnOn => 'Einschalten';
+
+  @override
+  String get newsLoadFailed => 'Dieser Beitrag konnte nicht geladen werden';
+
+  @override
+  String get newsVideoFailed => 'Das Video konnte nicht heruntergeladen werden';
+
+  @override
+  String newsDownloading(String received, String total) {
+    return '$received von $total';
+  }
+
+  @override
+  String get newsPostGone => 'Dieser Beitrag ist nicht mehr verfügbar.';
 }

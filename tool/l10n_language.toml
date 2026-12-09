@@ -144,6 +144,11 @@ ignored_rules = [
 
 # Words a dictionary hit on says nothing about, matched case-insensitively.
 known_words = [
+  # The channel's own name, "DoYouHost news", and its host, news.doyouhost.dev:
+  # a brand and an address, kept untranslated in every language.
+  "doyouhost",
+  "news",
+  "dev",
   # Product names, materials and protocol names are in neither dictionary.
   "Bambu", "Bambuddy", "MakerWorld", "Spoolman", "SpoolBuddy",
   "PLA", "PETG", "ABS", "ASA", "TPU", "PVA", "PA", "PC", "PET",

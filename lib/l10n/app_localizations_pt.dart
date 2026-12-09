@@ -12270,6 +12270,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String spoolLabelsPrintFailed(String reason) {
     return 'Bobinas guardadas, mas as etiquetas não foram impressas: $reason';
   }
+
+  @override
+  String get newsTitle => 'DoYouHost news';
+
+  @override
+  String get newsDesc =>
+      'Anúncios sobre a aplicação, obtidos de news.doyouhost.dev. Desativado: a aplicação não contacta esse servidor.';
+
+  @override
+  String get newsTurnOff => 'Desativar DoYouHost news';
+
+  @override
+  String get newsOffNote => 'DoYouHost news está desativado.';
+
+  @override
+  String get newsTurnOn => 'Ativar';
+
+  @override
+  String get newsLoadFailed => 'Não foi possível carregar esta publicação';
+
+  @override
+  String get newsVideoFailed => 'Não foi possível transferir o vídeo';
+
+  @override
+  String newsDownloading(String received, String total) {
+    return '$received de $total';
+  }
+
+  @override
+  String get newsPostGone => 'Esta publicação já não está disponível.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24549,4 +24579,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String spoolLabelsPrintFailed(String reason) {
     return 'Carretéis salvos, mas as etiquetas não foram impressas: $reason';
   }
+
+  @override
+  String get newsTitle => 'DoYouHost news';
+
+  @override
+  String get newsDesc =>
+      'Avisos sobre o app, obtidos de news.doyouhost.dev. Desativado: o app não se conecta a esse servidor.';
+
+  @override
+  String get newsTurnOff => 'Desativar DoYouHost news';
+
+  @override
+  String get newsOffNote => 'DoYouHost news está desativado.';
+
+  @override
+  String get newsTurnOn => 'Ativar';
+
+  @override
+  String get newsLoadFailed => 'Não foi possível carregar esta publicação';
+
+  @override
+  String get newsVideoFailed => 'Não foi possível baixar o vídeo';
+
+  @override
+  String newsDownloading(String received, String total) {
+    return '$received de $total';
+  }
+
+  @override
+  String get newsPostGone => 'Esta publicação não está mais disponível.';
 }

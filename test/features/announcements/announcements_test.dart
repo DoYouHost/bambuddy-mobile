@@ -1,4 +1,7 @@
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/features/news/news_providers.dart';
+import '../news/news_harness.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bambuddy_mobile/data/announcements_repository.dart';
 import 'package:bambuddy_mobile/features/announcements/announcements_screen.dart';
 import 'package:bambuddy_mobile/features/announcements/announcements_widgets.dart';
@@ -18,6 +21,7 @@ void main() {
   late DioAdapter server;
   late RequestLog log;
   late List<Override> overrides;
+  late SharedPreferences prefs;
 
   Map<String, dynamic> row(
     String id,
@@ -44,13 +48,18 @@ void main() {
       );
 
   List<Override> overridesFor(AuthMode authMode) => [
+    sharedPreferencesProvider.overrideWithValue(prefs),
+    // The news channel has nothing to say here, and no host to ask.
+    newsClientProvider.overrideWith((ref) async => silentNewsClient()),
     fakeServerProfileOverride(authMode: authMode),
     announcementsRepositoryProvider.overrideWithValue(
       AnnouncementsRepository(dio),
     ),
   ];
 
-  setUp(() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
     dio = testDio();
     server = mockServer(dio);
     log = captureRequests(dio);

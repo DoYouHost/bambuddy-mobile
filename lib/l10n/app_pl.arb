@@ -4685,5 +4685,14 @@
   "projectLabelPrint": "Drukuj na drukarce serwera",
   "labelServerPrintRollOnly": "Drukarka serwera drukuje tylko format Rolka.",
   "labelServerPrintTooLongFixed": "{total} mm etykiet przekracza limit {max} mm na jeden wydruk. Wybierz mniej.",
-  "spoolLabelsPrintFailed": "Szpule zapisane, ale etykiety się nie wydrukowały: {reason}"
+  "spoolLabelsPrintFailed": "Szpule zapisane, ale etykiety się nie wydrukowały: {reason}",
+  "newsTitle": "DoYouHost news",
+  "newsDesc": "Ogłoszenia o aplikacji, pobierane z news.doyouhost.dev. Wyłączone: aplikacja nie łączy się z tym serwerem.",
+  "newsTurnOff": "Wyłącz DoYouHost news",
+  "newsOffNote": "DoYouHost news jest wyłączone.",
+  "newsTurnOn": "Włącz",
+  "newsLoadFailed": "Nie udało się wczytać tego wpisu",
+  "newsVideoFailed": "Nie udało się pobrać wideo",
+  "newsDownloading": "{received} z {total}",
+  "newsPostGone": "Ten wpis nie jest już dostępny."
 }

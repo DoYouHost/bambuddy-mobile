@@ -5374,5 +5374,14 @@
   "projectLabelPrint": "Auf dem Drucker des Servers drucken",
   "labelServerPrintRollOnly": "Der Drucker des Servers druckt nur das Format Rolle.",
   "labelServerPrintTooLongFixed": "{total} mm Etiketten überschreiten das Limit von {max} mm je Druck. Weniger wählen.",
-  "spoolLabelsPrintFailed": "Spulen gespeichert, aber die Etiketten wurden nicht gedruckt: {reason}"
+  "spoolLabelsPrintFailed": "Spulen gespeichert, aber die Etiketten wurden nicht gedruckt: {reason}",
+  "newsTitle": "DoYouHost news",
+  "newsDesc": "Ankündigungen zur App, die von news.doyouhost.dev geladen werden. Aus: Die App kontaktiert diesen Server nicht.",
+  "newsTurnOff": "DoYouHost news ausschalten",
+  "newsOffNote": "DoYouHost news ist aus.",
+  "newsTurnOn": "Einschalten",
+  "newsLoadFailed": "Dieser Beitrag konnte nicht geladen werden",
+  "newsVideoFailed": "Das Video konnte nicht heruntergeladen werden",
+  "newsDownloading": "{received} von {total}",
+  "newsPostGone": "Dieser Beitrag ist nicht mehr verfügbar."
 }
