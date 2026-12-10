@@ -35,7 +35,9 @@ the app has its own notification path; Printbuddy's self-update routes.
 - **Multi-provider printers.** `PrinterCreate.provider` ∈ `bambu, klipper, mainsail,
   fluidd, prusalink, prusaconnect, elegoo_sdcp, octoprint`
   (`printer_providers/factory.py::SUPPORTED_PROVIDERS`). Non-Bambu printers have no
-  AMS, no HMS, no airduct; they add `api_url`, `auth_token`, `provider_options`,
+  HMS and no airduct, and usually no AMS — but a Snapmaker U1 on Moonraker reports its
+  feeders as `AMSTray` entries with extra fields (`schemas/printer.py:490-503`), so
+  "has AMS" must come from the payload, not from the provider. They add `api_url`, `auth_token`, `provider_options`,
   `power_watts`, `reconnect_interval_seconds`. `serial_number` / `access_code` are
   *not* required for them (a create without them got past validation and failed only
   on the connection test, `printer_connection_failed`).
@@ -131,8 +133,9 @@ present; a heuristic, stage 2 replaces it with probes):
 - **Absent**: printLogCostEnergy, wled, queueDuplicate, clearsPlate, sliceNozzles,
   queueLabel, groupFilamentRules, projectFileStatus, maintenanceLog, ams3hUnloadAll,
   queueTodo. The table already hides these (all thresholds are 1.2.6+), so the risk
-  here is only a *future* Printbuddy release that gains one of them under a number
-  the table does not know — observation covers it.
+  here is a *future* Printbuddy release that gains one of them: a hidden control never
+  calls its route, so no latch can observe it (§4.2). The drift check and the weekly job
+  are what catch that, not observation.
 - **Needs a behaviour probe, not a schema read**: labelStartingPosition, labelFields,
   amsHtLoad, maintenanceCountedIntervals, and every "taken and ignored" gate (the
   silent-drop kind in `docs/server-gates.md`) — a schema lists a field a handler may
@@ -156,7 +159,11 @@ latches that already outrank any table.
   `queue_preheat`, `panda_breath`; adds `provider`, `api_url`, `provider_options`,
   `power_watts`, `custom_image_filename`, and in status `tool_slots`, `position`,
   `z_offset`, `connection_details`, `chamber_heater_supported`,
-  `chamber_light_supported`, `chamber_temp_max`.
+  `chamber_light_supported`, `chamber_temp_max`. `chamber_heater_supported` is the
+  *provider-detected* flag (Moonraker objects, default `false`); Bambu's active-heater
+  flag is the separate `supports_chamber_heater`, which both servers send and the app
+  already reads (`printer_status.dart`). `chamber_light_supported` is nullable: `null` =
+  "the provider does not say", not `false` (Printbuddy `schemas/printer.py:680-683`, `:769-770`; Bambuddy `schemas/printer.py:756`).
 - Queue: no `clears_plate`, `label`, `preheat_note`, `slicer_ams_mapping`; adds
   `plan_item_id`, `print_platform_type`, `project_id`, `project_name`.
   `/queue/history` carries `limit`/`offset`.
@@ -209,21 +216,27 @@ The repo name is the wrong tool for A: it is `GITHUB_REPO`, the string the serve
 update check uses, chosen by whoever forks it. It says nothing about whether the
 endpoints behave; allow-listing names means every fork is "unsupported" until someone
 edits the app, and a renamed fork or a mirror breaks. It is acceptable for B, because a
-wrong profile is corrected by the observation latches (§4.2).
+wrong profile only costs features, and the drift check (§4.2) is what keeps the
+profiles right.
 
 **A — acceptance by structure, not by name.** The probe order stays (`/updates/version`
 first, then `/auth/status`, then the `/printers` fallback); the *predicate* changes:
-- `/updates/version`: a 200 JSON **object** with a non-empty string `version`. `repo` is
-  neither required nor trusted. (The catch-all `{"error":"Frontend not built"}`, an HTML
-  page, a proxy's JSON error and another service all fail it, as before.)
+- `/updates/version`: a 200 JSON **object** with a non-empty string `version` **and a
+  non-empty string `repo`** — the *key* is required, its *value* is not trusted. Every
+  server this app accepts today already sends both (the current check reads `repo`), so
+  no connected install is newly refused. Requiring `repo` keeps the guard of the
+  401/403 shortcut below as strong as it is now for the realistic false positives: a
+  generic `{"version": "1.0.0"}` from an unrelated service or a proxy's JSON does not
+  pass. (The catch-all `{"error":"Frontend not built"}`, an HTML page and a proxy's JSON
+  error fail it, as before.)
 - `/auth/status`: an object whose `auth_enabled` is a bool (today any Map passes —
   this is a tightening; it must be run against the oldest image we still support before
   it ships).
 - the 401/403 shortcut of `_probeViaPrinters` keeps its rule: only trusted after the
   version route answered.
-Open point for review: whether a non-Bambuddy service that happens to serve both routes
-is a realistic false positive. It is not in practice, and the app only ever talks to an
-address the user typed.
+What this still admits that the allow-list refused: a service that serves a string
+`version` *and* a string `repo` on that exact route, which only a Bambuddy fork does.
+The app only ever talks to an address the user typed.
 
 **B — profile selection.**
 
@@ -234,20 +247,44 @@ enum ServerFlavor { bambuddy, printbuddy, other }
 ```
 
 - `flavor` from the repo name after the slash, case-insensitive: `bambuddy`/`bambusy` →
-  bambuddy, `printbuddy` → printbuddy, anything else or no `repo` → **`other`**.
+  bambuddy, `printbuddy` → printbuddy, any other name → **`other`**.
 - `other` is a server that passed A but is a fork this build has never measured. Its
-  version number is **not trusted** (Printbuddy proves why): the version table answers
-  no, the silent-drop gates stay hidden, and the capabilities that an observation can
-  settle (404/403 latches, field present in a payload) still work. That is the
-  conservative contract every generation accepts; a user on an unknown fork gets less,
-  never something broken.
+  version number is **not trusted** (Printbuddy proves why), so the table answers
+  *unknown* — not "no" — and each gate takes its own `whenUnknown`, exactly as it does
+  today when the version read failed: silent-drop gates stay hidden, a gate with a probe
+  probes, a gate that observes a payload field observes it. A gate without a probe whose
+  `whenUnknown` is `false` stays hidden for good, because a hidden control never calls
+  its route; that is today's behaviour for an unreadable version, and it is the
+  conservative contract. A user on an unknown fork gets less, never something broken.
+- **No flavor is observed ⇒ none is written.** `/updates/version` answering 404 (builds
+  before 2025-12-01, which are all Bambuddy), 401/403 (a gated proxy) or failing leaves
+  the persisted flavor as it is, and `absent ⇒ bambuddy` applies only to a profile that
+  was never given one. A known flavor is replaced only by another *observed* one.
+  On a **fresh connect**: a 404 on the version route means a build before 2025-12-01,
+  which is Bambuddy, and `bambuddy` is written; a 401/403 (a gated proxy) or a failure
+  writes nothing, the effective flavor is `bambuddy` until the first authenticated read
+  of `/updates/version` after login, and if that says `printbuddy` the flip drops the
+  latches once. That one-time flip is accepted behaviour (and tested), not a bug.
 - Copy: `notBambuddy` keeps its wire code (log history) and its text changes to "not a
   Bambuddy-compatible server".
 - `ServerProfile` gains `flavor` (nullable, **absent ⇒ bambuddy**, so a profile written
   by 1.0.0 reads back unchanged; `fromJson` ignores a missing or unknown value).
   Persisted so the first frame after a cold start knows its table before the network
   answers; refreshed on every successful read, because a server replaced behind the
-  same URL must not keep the old profile.
+  same URL must not keep the old profile. **A flavor that changes under an unchanged
+  URL drops every latch exactly as "Change server" does** (the repositories rebuild when
+  `apiClientProvider` changes; the flavor must reach them, or a latch filled under the
+  old flavor outlives the swap). Test: a same-URL flip with no tap on "Change server".
+  **But the flip must be a real one.** `apiClientProvider` watches the whole
+  `serverProfileProvider` (`providers.dart:617-618`) and `ServerProfile` has value
+  equality, so adding `flavor` to it would rebuild the client, every repository and the
+  WebSocket on the first launch after the upgrade, when a stored `null` is rewritten to
+  `bambuddy`. So: the profile exposes an *effective* flavor (`flavor ?? bambuddy`) and
+  `apiClientProvider` selects `(baseUrl, authMode, effectiveFlavor)`. The effective value
+  is `bambuddy` before and after the rewrite, so the first launch rebuilds nothing, and a
+  real flip rebuilds the client and every repository through the one mechanism that
+  already exists. No second provider that each latch-holding repository would have to
+  remember to watch. Test: `null → bambuddy` on upgrade rebuilds nothing.
 - `ServerVersionService` returns the identity; `cached` / `cachedRaw` stay as accessors
   so the ~40 call sites do not move in the first PR.
 - Consumers: `serverVersionLabelProvider`, the bug-report header (`session_facts.dart`)
@@ -262,12 +299,21 @@ flavor (`ServerVersion.tryParse(raw, flavor:)`, default bambuddy), and
 
 - `Bambuddy`: today's `introducedIn`, untouched (no behaviour change for the installed
   base — a hard requirement, tested by the existing `server_version_test.dart`).
-- `other` (an accepted fork nobody measured): no table — `supports` answers no for every
-  feature, observation still works (§4.1).
+- `other` (an accepted fork nobody measured): **`ServerVersionService.current()` returns
+  `null`** for it (`rawVersion` and `displayVersion` stay on `ServerIdentity` for the
+  About screen, the log and the usage counts). Every gate already treats a `null` version
+  as unknown through `(await version.current())?.supports(feature) ?? whenUnknown`
+  (`observed_capability.dart`), so the gate falls back to its own `whenUnknown` and probe
+  (§4.1) with **no signature change**: `ServerVersion.supports` stays `bool`, and no
+  caller can compare an untrusted fork's number by accident. `ServerVersion` therefore
+  exists only for `bambuddy` and `printbuddy`.
 - `Printbuddy`: a second table in **Printbuddy's own numbering**, filled from the
   measurement in stage 2, each row citing the Printbuddy commit / changelog line that
   introduced it. A feature Printbuddy does not have maps to `never`; one it has had
-  since the 0.2.x line maps to `(0,0,0,0)`.
+  since the 0.2.x line maps to `(0,0,0,0)`. **Be clear about what that costs:** a `never`
+  feature is hidden, so its route is never called and no latch can ever see Printbuddy
+  gain it later. Only the drift check and the weekly job (§9.1) close that gap; the
+  observation order protects a feature a screen still calls, not one the table hides.
 - The ordering of gates stays (`docs/server-gates.md`): refusal → observation → table.
   The latches (`ObservedCapability`, `capabilityGate`) do not change shape — they take
   the flavor's table through `ServerVersionService`. No `FutureProvider<bool>`
@@ -293,13 +339,18 @@ tests. That is correct while every printer is a Bambu and wrong for a Klipper bo
 whose `model` is free text.
 
 New: `PrinterProvider { bambu, klipper, mainsail, fluidd, prusalink, prusaconnect,
-elegoo, octoprint }` parsed from `Printer.provider` (absent ⇒ bambu; **unknown value ⇒
+elegooSdcp, octoprint }` (wire value `elegoo_sdcp`, mapped explicitly) parsed from `Printer.provider` (absent ⇒ bambu; **unknown value ⇒
 `unknown`, not a crash**), and
 
 ```
 PrinterTraits traitsOf(Printer, PrinterStatus?)   // pure, one place
-  hasAms, hasHms, hasAirduct, dualNozzle, hasChamberHeater (from the status flag the
-  server now sends), hasChamberLight, cameraKind, filesStorage (ftp | http | none),
+  hasAms (from the payload: `ams_exists` / a non-empty `ams`, never from the provider —
+  a Snapmaker U1 reports feeders there), hasHms, hasAirduct, dualNozzle,
+  hasChamberHeater (`supports_chamber_heater || chamber_heater_supported`; while no
+  status is known, the Bambu model rule **only when `provider == bambu`**, else `false`),
+  hasChamberLight (`chamber_light_supported ?? (provider == bambu ? <Bambu model rule> :
+  false)` — `null` is not `false`, and a free-text model of a Klipper box is never looked
+  up in the Bambu registry), cameraKind, filesStorage (ftp | http | none),
   canCalibrate, canDry, canJog, canSendGcode, usesToolSlots (tool_slots vs ams),
   hasZOffset
 ```
@@ -317,7 +368,7 @@ Where the **server** already gates (e.g. `_require_send_gcode`, `_is_bambu_print
 
 1. Five readers of `/updates/version` → one `ServerIdentity`.
 2. `introducedIn` + two latch families + `serverGate` + the model registry → one
-   capabilities story: *flavor table → observation → refusal* for the server,
+   capabilities story: *refusal → observation → flavor table* for the server (the order of §4.2),
    *traits* for the printer. No new gate shape.
 3. `printer_create.dart` / `add_printer_screen.dart`: one request type with a provider
    discriminator and one field set per provider, instead of a Bambu-shaped form with
@@ -342,7 +393,7 @@ measures it. Evidence is the OpenAPI/GET diff of §3 unless named.
 | Connect, setup, login, 2FA, API key, `/auth/me` | same shapes | **adapt** identity (§4.1); `remember_me` is optional, unused |
 | Dashboard printer list, card, status | same + provider fields | **adapt** traits; status parse of `tool_slots`, `position`, `z_offset` |
 | Bambu printers on Printbuddy | same as Bambuddy | as is, once gated right |
-| Klipper/Mainsail/Fluidd | provider `klipper`… | **adapt** card (no AMS/HMS), controls (§6) |
+| Klipper/Mainsail/Fluidd | provider `klipper`… | **adapt** card (no HMS; AMS/feeders only if the payload has them), controls (§6) |
 | PrusaLink, Prusa Connect, Elegoo SDCP, OctoPrint | providers | **adapt**, **probe** (no sim for Prusa/Elegoo, §6) |
 | Add / edit printer, discovery | provider form; `/discovery/moonraker|octoprint` | **adapt** form, optional scan |
 | Camera (MJPEG/snapshot, token) | `/printers/{id}/camera/stream`, `camera/stream-tokens`; no `camera/access` | **probe** per provider; `camera/access` gate hides, fallback exists |
@@ -450,7 +501,14 @@ screen that needs no capability works.
 Tests: acceptance (valid fork under a third name, `repo` missing, `version` not a
 string, 200 HTML, the "Frontend not built" catch-all, a proxy's JSON 401 on the
 version route, 404 on the version route with `/auth/status` valid), identity parsing,
-a profile written by 1.0.0 reads back as bambuddy, a flavor flip on "Change server",
+a profile written by 1.0.0 reads back as bambuddy, a flavor flip on "Change server" and
+a same-URL flip without it (latches dropped), `/updates/version` 404 / 401 / failing
+leaves the persisted flavor unchanged, a stored `null` rewritten to `bambuddy` on the
+first launch rebuilds neither `apiClientProvider` nor a repository nor the socket, a
+fresh connect with a 404 version route writes `bambuddy` and with a 401/403 writes
+nothing, an `other` server yields a `null` version with its raw string kept, a service
+answering `{"version":"1.0.0"}` with no
+`repo` is refused (the 401/403 shortcut stays shut),
 a usage payload for each flavor, the log header for each flavor.
 
 ### Stage 2 — Capability tables (~2 days)
@@ -466,12 +524,20 @@ shows up, the absent ones stay hidden, no Bambuddy answer changed.
 `connection_details`, `chamber_*_supported`, `custom_image_filename`), regenerated
 `*.g.dart`. `AppSettings` and the other models of §3.3 tolerate both key sets.
 **Exit**: every fixture of every provider parses; dashboard lists a Klipper and an
-OctoPrint printer without AMS/HMS chrome, with temperatures, progress and state.
+OctoPrint printer without HMS chrome and without an empty AMS block, with temperatures,
+progress and state; a fixture of a Snapmaker U1 shows its feeders. Demo routes and seed
+for what the stage adds land **in the same PR** (AGENTS.md: the demo shows every
+feature, in the same branch).
 `PrinterStatus` is 1684 lines — touch it only through new fields, no rewrite.
 
 ### Stage 4 — Printer features per provider (~5 days, the big one)
 Add/edit form per provider (secret fields: `auth_token` is write-only and must never
-reach the log — AGENTS.md security); discovery scans; controls mirrored branch by
+reach the log — AGENTS.md security; `provider_options` is *not* secret: the server
+returns it to viewers and PrusaLink keeps its username and modes there, so it
+round-trips on `PATCH` and a test proves an edit that does not touch it does not wipe
+it; `api_url` may carry `user:pass@` userinfo that the server stores and returns
+unmasked, so the app redacts userinfo from every log line and never shows it in a
+title); discovery scans; controls mirrored branch by
 branch from `printers.py`; files (`files/upload`, `files/start`); camera per provider;
 print start/pause/stop; the dashboard card, dense card, controller and wall mode driven
 by traits. **Exit**: against the Klipper and OctoPrint rigs a user can add a printer,
@@ -503,8 +569,10 @@ own gate, demo data and tests:
 | Virtual-printer host | `/vp-host`, per-VP `api-key`, `protocol` | admin-only |
 
 ### Stage 7 — Demo, docs, copy, release (~2 days)
-`demo_backend.dart` flavor switch with a Printbuddy profile and a Klipper printer
-(AGENTS.md: the demo shows every feature); `docs/server-gates.md`,
+The demo work itself is **not** deferred to here — each stage PR carries its own demo
+routes and seed (stage 1 checks the demo's `/updates/version` identity so demo mode is
+not classed `other`; stages 3–4 add the Printbuddy profile and a Klipper printer). This
+stage only audits that every feature shows in the demo; `docs/server-gates.md`,
 `docs/server-contract-traps.md` (Printbuddy traps found above), `docs/providers.md` if a
 provider changes a permission gate, `docs/screens.md`; l10n through `just l10n-add` and
 `just l10n-check`/`l10n-glue` in all nine locales; `docs/play-compliance.md` row if
@@ -517,8 +585,8 @@ policy and `docs/usage-stats.md` are already done in stage 1.)
 |---|---|---|
 | Stored state of an earlier version | `ServerProfile.flavor` | new key optional, absent ⇒ bambuddy; test reads a 1.0.0 profile; no key removed |
 | Public contract older servers send | `ServerVersion`, `introducedIn` | Bambuddy table unchanged; flavor default bambuddy |
-| Widening what is accepted from the server | acceptance by structure instead of an allow-list of repo names (§4.1 A) accepts any server that serves the contract | **decided: yes** — structural predicate of §4.1 A (version object with a string `version`; `auth_enabled` bool) |
-| Credentials | printer `auth_token`, `provider_options` | write-only, never logged, never cached in a model that serialises; diagnostics redaction test |
+| Widening what is accepted from the server | acceptance by structure instead of an allow-list of repo names (§4.1 A) accepts any server that serves the contract | **decided: yes** — structural predicate of §4.1 A (version object with non-empty string `version` and `repo`; `auth_enabled` bool) |
+| Credentials | printer `auth_token`; userinfo inside `api_url` and the unmasked external camera URLs | `auth_token` write-only, never modelled, logged or serialised; userinfo redacted from logs and titles; diagnostics redaction test for both. `provider_options` is non-secret configuration (returned to viewers) and round-trips |
 | What leaves the phone | usage stats and the bug-report header carry the flavor | **decided: yes, both**; policy text, `docs/usage-stats.md` and Data Safety updated in stage 1 |
 | Permissions / manifest / FGS | none | none planned |
 | Do not rewrite a working solution | `printer_capabilities.dart`, model registry | absorbed behind `PrinterTraits`, not deleted |
