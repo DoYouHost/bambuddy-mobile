@@ -140,11 +140,13 @@ feature, since the form has to match what the release does. Checked against
   collection; sharing is a transfer to a third party.
 - **Optional is truthful** because every user is asked first and can turn it off; the
   form says not to call collection optional if it is required for any user.
-- **Not declared, and the one judgement call:** *Device or other IDs*. The app has no
-  identifier, and the server's daily "user" label is made from the connection and thrown
-  away with its salt after two days. Google says pseudonymous data must be disclosed, so
-  if a stricter reading is preferred, declare *Device or other IDs* too (collected, not
-  shared, optional, analytics).
+- **Not declared, decided by the developer on 2026-12-10:** *Device or other IDs*. The
+  app has no identifier that stays on the device, and the server's daily "user" label is
+  made from the connection and thrown away with its salt after two days. The one thing
+  that could be read as an identifier is the random session id the statistics library
+  sends (it changes after an hour without use). Google says pseudonymous data must be
+  disclosed, so if its review flags this, declare *Device or other IDs* too (collected,
+  not shared, optional, analytics).
 - **No type exists for** the Android version, the app version and the language that the
   statistics library adds; Google's page does not name them. The bug report already sends
   the same three.
