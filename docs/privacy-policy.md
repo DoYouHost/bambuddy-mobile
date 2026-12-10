@@ -1,6 +1,6 @@
 # Bambuddy mobile — Privacy Policy
 
-_Last updated: 8 November 2026_
+_Last updated: 10 December 2026_
 
 Bambuddy mobile is an unofficial, open-source Android companion app for a **self-hosted
 bambuddy server** that manages Bambu Lab 3D printers. It is **not affiliated with,
@@ -8,9 +8,19 @@ endorsed by, or connected to Bambu Lab.**
 
 This policy explains what data the app handles. In short: the app has **no analytics, no
 advertising and no account you create with the developer**, and everything it does while
-you use it stays between your device and the bambuddy server address **you** configure.
+you use it stays between your device and the bambuddy server address **you** configure,
+with two exceptions.
 
-There is one exception, and only you can trigger it: if you decide to report something
+The first is **DoYouHost news**: announcements about the app itself, published by the
+developer. The app asks a server of the developer's (`news.doyouhost.dev`) for a small
+signed file when you open it (and about once an hour while the background monitor for print alerts is running), the text and pictures of a post only when you open that
+post (the small picture on a card in the list is fetched when the list shows it),
+and a video only when you tap it. It sends no identifier, no account and nothing
+from your phone or your printers. It is **on by default and you can switch it off** in
+App settings or from the menu of the announcements screen; when it is off, the app never
+contacts that server. See [Who the app talks to](#who-the-app-talks-to).
+
+The second, and only you can trigger it: if you decide to report something
 from inside the app — a bug, a change or a feature you would like — what you write is
 published as a **public issue on GitHub**, together with a diagnostic log you have read
 through first when the report is a bug. Nothing is sent unless you choose that, and the
@@ -19,8 +29,23 @@ whole path is described under [Sending a report](#sending-a-report).
 ## Who the app talks to
 
 - **Your bambuddy server** — the self-hosted address you enter during setup. While you
-  use the app, this is the only server it talks to. There is no cloud backend, no
-  analytics service and no advertising SDK.
+  use the app, this is the only server it talks to, apart from the update check and the
+  DoYouHost news below. There is no cloud backend, no analytics service and no advertising
+  SDK.
+- **DoYouHost news (`news.doyouhost.dev`)** — a storage bucket and cache on Cloudflare
+  operated by the developer, from which the app reads announcements about itself. The app
+  makes ordinary HTTPS requests for files, naming itself only as `bambuddy-mobile` (no
+  version, no device, no identifier), when you open or return to the app, when you pull
+  the announcements list down, and about once an hour while the background monitor for print alerts is running. The server necessarily sees your **IP address**, the time
+  and which file was asked for, as any server does; Cloudflare processes that connection
+  metadata in delivering and protecting the request. The developer keeps no list of who
+  reads what, and there are no accounts. What comes back is checked against the
+  developer's signing keys before it is shown, is displayed as a page that cannot run a
+  script or load anything from the network, and a link in it opens in your browser only
+  for `github.com`, `bambuddy.cool`, `play.google.com` and `doyouhost.dev`. Switch it off
+  in App settings → Announcements, or from the menu of the announcements screen, and the
+  app does not contact this server at all. The watch app never contacts it.
+- **Google Play, for app updates** — a phone app installed from Google Play asks the Play Store on your device whether a newer version of the app exists, when it opens and when you return to it, using Google's Play In-App Updates library. If you tap Update, Google Play downloads and installs it. For this Google processes device metadata, the app version and the list of installed app modules, under the Google Play Terms of Service. The developer receives none of it. A build installed from GitHub never asks, and neither does the watch app.
 - **The report relay and GitHub** — contacted **only** when you open the report screen
   and choose to publish a report. The relay (`app-relay.morganmlg.com`) is a small
   Cloudflare Worker operated by the developer; it exists so that you can file a report
@@ -42,6 +67,9 @@ whole path is described under [Sending a report](#sending-a-report).
   through the app. Either is kept in the same Keystore-backed encrypted storage and is
   sent only to your own server's host.
 - **App settings and notification preferences**, stored in local app storage.
+- **DoYouHost news**, in local app storage: the last announcements file the app accepted,
+  the list of posts you have opened, and the videos you played, which sit in the app's
+  cache until the system or you clear it.
 - **A random installation identifier** — a UUID the app makes up for itself the first
   time you open the report form. It is not a device identifier and is not derived from
   one; its only job is to pace bug reports, so that whoever keeps sending them waits
@@ -83,7 +111,8 @@ minutes, or sooner if it reaches 20 MB.
 
 Such a log describes what the app did: screens you opened, controls you pressed, requests
 to your server and the status codes that came back, live-view connection events, what the
-background service decided about notifications, and crashes. It never contains your API
+background service decided about notifications, where the app was installed from and what
+Google Play answered about updates, and crashes. It never contains your API
 key, your password, or **any text you type into the app**. Your server address is reduced
 to its shape — whether it is http or https, a name or an IP, and the port — file, model
 and spool names are left out, and a control you press is recorded under an internal name
@@ -172,8 +201,8 @@ can to do that:
 
 ## Permissions and why they are used
 
-- **Internet / network state** — to reach the bambuddy server you configure, and the
-  report relay if you choose to send a report.
+- **Internet / network state** — to reach the bambuddy server you configure, the DoYouHost
+  news server, and the report relay if you choose to send a report.
 - **Wi-Fi multicast** — used **only** when you search for a label printer in Settings →
   Label printer: the app asks the local network, by mDNS, which label print servers are
   there. Nothing leaves your network. If you choose one, the spool labels you print are
@@ -185,7 +214,8 @@ can to do that:
   server.
 - **Notifications + foreground service (connected device)** — to keep a live connection
   to your server while a print is running and show print status and alerts. No data
-  leaves your device beyond the connection to your server.
+  leaves your device beyond the connection to your server and, while DoYouHost
+  news is on, its hourly check.
 - **Wake lock** — requested by the notification and background-work libraries the app
   uses. The app itself does not keep the device awake during a print.
 
