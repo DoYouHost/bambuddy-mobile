@@ -12300,6 +12300,86 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get newsPostGone => 'Esta publicação já não está disponível.';
+
+  @override
+  String get usageSectionTitle => 'Estatísticas de utilização';
+
+  @override
+  String get usageSwitchTitle => 'Estatísticas de utilização anónimas';
+
+  @override
+  String get usageSwitchDesc =>
+      'Uma vez por dia: que ecrãs e botões são utilizados. Sem nomes de impressoras, ficheiros ou palavras-passe. Desativado: nada é enviado.';
+
+  @override
+  String get usageDetailsTitle => 'O que é enviado';
+
+  @override
+  String get usageDetailsSubtitle => 'A lista e um exemplo';
+
+  @override
+  String get usagePromptTitle => 'Ajudar a melhorar a aplicação?';
+
+  @override
+  String get usagePromptBody =>
+      'Uma vez por dia enviamos um registo anónimo dos ecrãs e botões utilizados. Sem nomes de impressoras, ficheiros ou palavras-passe.';
+
+  @override
+  String get usagePromptDetails => 'O que é enviado exatamente';
+
+  @override
+  String get usagePromptAllow => 'Aceito';
+
+  @override
+  String get usagePromptDecline => 'Não, obrigado';
+
+  @override
+  String get usageSentHeader => 'Enviado';
+
+  @override
+  String get usageSentScreens => 'Ecrãs abertos';
+
+  @override
+  String get usageSentScreensEx => 'p. ex. Fila';
+
+  @override
+  String get usageSentTaps => 'Botões premidos';
+
+  @override
+  String get usageSentTapsEx => 'p. ex. Adicionar à fila';
+
+  @override
+  String get usageSentWrites => 'Gravações aceites pelo servidor';
+
+  @override
+  String get usageSentWritesEx => 'p. ex. Iniciar impressão';
+
+  @override
+  String get usageSentSystem => 'Versão da aplicação e do Android, idioma';
+
+  @override
+  String get usageSentNote =>
+      'Cada item no máximo uma vez por dia. Sem contagem nem hora.';
+
+  @override
+  String get usageExampleHeader => 'Exemplo: um dia';
+
+  @override
+  String get usageNotSentHeader => 'Não enviado';
+
+  @override
+  String get usageNotSentNames =>
+      'Nomes de impressoras, ficheiros e filamentos';
+
+  @override
+  String get usageNotSentSecrets =>
+      'Endereço do servidor, palavras-passe e chaves';
+
+  @override
+  String get usageNotSentDevice => 'Modelo do telemóvel';
+
+  @override
+  String get usageSentServer => 'Versão do servidor bambuddy, só números';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24609,4 +24689,82 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get newsPostGone => 'Esta publicação não está mais disponível.';
+
+  @override
+  String get usageSectionTitle => 'Estatísticas de uso';
+
+  @override
+  String get usageSwitchTitle => 'Estatísticas de uso anônimas';
+
+  @override
+  String get usageSwitchDesc =>
+      'Uma vez por dia: quais telas e botões são usados. Sem nomes de impressoras, arquivos ou senhas. Desativado: nada é enviado.';
+
+  @override
+  String get usageDetailsTitle => 'O que é enviado';
+
+  @override
+  String get usageDetailsSubtitle => 'A lista e um exemplo';
+
+  @override
+  String get usagePromptTitle => 'Ajudar a melhorar o app?';
+
+  @override
+  String get usagePromptBody =>
+      'Uma vez por dia enviamos um registro anônimo das telas e botões usados. Sem nomes de impressoras, arquivos ou senhas.';
+
+  @override
+  String get usagePromptDetails => 'O que exatamente é enviado';
+
+  @override
+  String get usagePromptAllow => 'Concordo';
+
+  @override
+  String get usagePromptDecline => 'Não, obrigado';
+
+  @override
+  String get usageSentHeader => 'Enviado';
+
+  @override
+  String get usageSentScreens => 'Telas abertas';
+
+  @override
+  String get usageSentScreensEx => 'p. ex. Fila';
+
+  @override
+  String get usageSentTaps => 'Botões pressionados';
+
+  @override
+  String get usageSentTapsEx => 'p. ex. Adicionar à fila';
+
+  @override
+  String get usageSentWrites => 'Gravações aceitas pelo servidor';
+
+  @override
+  String get usageSentWritesEx => 'p. ex. Iniciar impressão';
+
+  @override
+  String get usageSentSystem => 'Versão do app e do Android, idioma';
+
+  @override
+  String get usageSentNote =>
+      'Cada item no máximo uma vez por dia. Sem contagem nem horário.';
+
+  @override
+  String get usageExampleHeader => 'Exemplo: um dia';
+
+  @override
+  String get usageNotSentHeader => 'Não enviado';
+
+  @override
+  String get usageNotSentNames => 'Nomes de impressoras, arquivos e filamentos';
+
+  @override
+  String get usageNotSentSecrets => 'Endereço do servidor, senhas e chaves';
+
+  @override
+  String get usageNotSentDevice => 'Modelo do celular';
+
+  @override
+  String get usageSentServer => 'Versão do servidor bambuddy, só números';
 }

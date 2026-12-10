@@ -86,7 +86,7 @@ More in [docs/store-assets/screenshots](docs/store-assets/screenshots) (phone, 7
 
 ## Privacy
 
-The app talks **only** to the bambuddy server you configure. There is no analytics, no advertising and no cloud service. Credentials are stored in encrypted, Android Keystore-backed storage (`flutter_secure_storage`) and are only ever sent to your own server.
+The app talks **only** to the bambuddy server you configure. There is no advertising and no cloud service, and anonymous usage statistics are off until you agree to them. Credentials are stored in encrypted, Android Keystore-backed storage (`flutter_secure_storage`) and are only ever sent to your own server.
 
 ## Authentication
 

@@ -9220,5 +9220,30 @@
       }
     }
   },
-  "newsPostGone": "This post is no longer available."
+  "newsPostGone": "This post is no longer available.",
+  "usageSectionTitle": "Usage statistics",
+  "usageSwitchTitle": "Anonymous usage statistics",
+  "usageSwitchDesc": "Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.",
+  "usageDetailsTitle": "What is sent",
+  "usageDetailsSubtitle": "The list and an example",
+  "usagePromptTitle": "Help improve the app?",
+  "usagePromptBody": "Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.",
+  "usagePromptDetails": "What exactly is sent",
+  "usagePromptAllow": "I agree",
+  "usagePromptDecline": "No, thanks",
+  "usageSentHeader": "Sent",
+  "usageSentScreens": "Opened screens",
+  "usageSentScreensEx": "e.g., Queue",
+  "usageSentTaps": "Pressed buttons",
+  "usageSentTapsEx": "e.g., Add to queue",
+  "usageSentWrites": "Writes the server accepted",
+  "usageSentWritesEx": "e.g., Start print",
+  "usageSentSystem": "App and Android version, language",
+  "usageSentNote": "Each item at most once a day. No count and no time.",
+  "usageExampleHeader": "Example: one day",
+  "usageNotSentHeader": "Not sent",
+  "usageNotSentNames": "Names of printers, files and filaments",
+  "usageNotSentSecrets": "Server address, passwords and keys",
+  "usageNotSentDevice": "Phone model",
+  "usageSentServer": "Version of your bambuddy server, numbers only"
 }

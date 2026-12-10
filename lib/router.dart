@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_usage/app_usage.dart' show UsageRouteTracker;
 import 'package:app_report_ui/app_report_ui.dart';
+import 'core/usage/usage_providers.dart' show usageReporterProvider;
 import 'features/announcements/announcements_screen.dart';
 import 'features/news/news_screens.dart';
 import 'features/links/external_links_screen.dart';
@@ -105,10 +107,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     hasProfile: hasProfile,
   );
   probe.watch(router);
+  // Which screens are used, once the user has agreed; a no-op until then.
+  final usage = UsageRouteTracker(ref.watch(usageReporterProvider))
+    ..watch(router);
   // "Change server" (profile set→null→set) rebuilds a new GoRouter — dispose
   // the old one so its listeners don't leak.
   ref.onDispose(() {
     probe.unwatch();
+    usage.unwatch();
     router.dispose();
   });
   return router;

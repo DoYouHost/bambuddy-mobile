@@ -340,4 +340,13 @@ void main() {
       expect(old.supports(ServerFeature.processOverrides), isFalse);
     });
   });
+
+  test('tryParse never throws on a number past 64 bits', () {
+    // `\d+` has no ceiling and `int.parse` throws past one: a server that
+    // reports such a version must read as an unknown one.
+    expect(ServerVersion.tryParse('99999999999999999999.1.1'), isNull);
+    expect(ServerVersion.tryParse('1.99999999999999999999.1'), isNull);
+    expect(ServerVersion.tryParse('1.1.99999999999999999999'), isNull);
+    expect(ServerVersion.tryParse('1.2.5')?.patch, 5);
+  });
 }

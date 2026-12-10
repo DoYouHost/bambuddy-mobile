@@ -15,6 +15,8 @@ import 'core/notifications/alarm_ringer.dart';
 import 'core/notifications/hms_catalog.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/settings/settings_repository.dart';
+import 'core/usage/usage_providers.dart';
+import 'core/usage/usage_stats.dart';
 import 'core/watch/wear_relay_engine.dart';
 import 'core/app_context.dart';
 import 'core/notifications/edge_session_alert.dart';
@@ -41,6 +43,8 @@ Future<void> main() async {
   DemoBackend.printingPrinters = SettingsRepository(
     prefs,
   ).loadDemoPrintingCount();
+  // The consent as the user left it, before any screen or request can be counted.
+  final usage = await UsageStats.open(prefs);
   final notifications = LocalNotificationService();
   await notifications.init();
   // Told when Cloudflare stops accepting the browser session; the foreground
@@ -95,6 +99,7 @@ Future<void> main() async {
         initialClientCertProvider.overrideWithValue(clientCert),
         initialEdgeAccessProvider.overrideWithValue(edgeAccess),
         notificationServiceProvider.overrideWithValue(notifications),
+        usageReporterProvider.overrideWithValue(usage),
         reportBindingsOverride,
       ],
       child: const BambuddyApp(),

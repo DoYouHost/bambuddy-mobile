@@ -289,6 +289,11 @@ do not stay silent because it was not part of the task.
   phone, the demo, how it is released and what is not done. **Read it before touching
   `lib/features/news/`, `lib/core/news/` or the news paragraphs of the privacy
   policy.**
+- [docs/usage-stats.md](docs/usage-stats.md) — the opt-in, anonymous usage counts: what
+  leaves the phone (screens, accepted writes, named taps, once a day, as a set), the
+  wiring and its traps (a second isolate, the semantics tree, demo, withdrawing consent),
+  the build defines, and what is not done yet. **Read it before touching
+  `lib/core/usage/`, the tap probe or anything that sends data off the phone.**
 - [docs/screens.md](docs/screens.md) — decisions behind the dashboard printer
   status and smart plugs, maintenance, statistics, two-factor login and printer
   locations.

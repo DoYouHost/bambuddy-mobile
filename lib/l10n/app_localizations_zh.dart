@@ -11645,4 +11645,79 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get newsPostGone => '这篇文章已不可用。';
+
+  @override
+  String get usageSectionTitle => '使用统计';
+
+  @override
+  String get usageSwitchTitle => '匿名使用统计';
+
+  @override
+  String get usageSwitchDesc => '每天一次：使用了哪些界面和按钮。不含打印机名称、文件或密码。关闭后不会发送任何内容。';
+
+  @override
+  String get usageDetailsTitle => '发送的内容';
+
+  @override
+  String get usageDetailsSubtitle => '清单和示例';
+
+  @override
+  String get usagePromptTitle => '帮助改进应用？';
+
+  @override
+  String get usagePromptBody => '我们每天发送一次匿名记录，说明使用了哪些界面和按钮。不含打印机名称、文件或密码。';
+
+  @override
+  String get usagePromptDetails => '具体发送哪些内容';
+
+  @override
+  String get usagePromptAllow => '同意';
+
+  @override
+  String get usagePromptDecline => '不用了';
+
+  @override
+  String get usageSentHeader => '发送';
+
+  @override
+  String get usageSentScreens => '打开过的界面';
+
+  @override
+  String get usageSentScreensEx => '例如：队列';
+
+  @override
+  String get usageSentTaps => '按下过的按钮';
+
+  @override
+  String get usageSentTapsEx => '例如：添加到队列';
+
+  @override
+  String get usageSentWrites => '服务器接受的写入操作';
+
+  @override
+  String get usageSentWritesEx => '例如：开始打印';
+
+  @override
+  String get usageSentSystem => '应用和 Android 版本、语言';
+
+  @override
+  String get usageSentNote => '每项每天最多发送一次，不含次数和时间。';
+
+  @override
+  String get usageExampleHeader => '示例：一天';
+
+  @override
+  String get usageNotSentHeader => '不发送';
+
+  @override
+  String get usageNotSentNames => '打印机、文件和耗材的名称';
+
+  @override
+  String get usageNotSentSecrets => '服务器地址、密码和密钥';
+
+  @override
+  String get usageNotSentDevice => '手机型号';
+
+  @override
+  String get usageSentServer => 'bambuddy 服务器版本，仅数字';
 }

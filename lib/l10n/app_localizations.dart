@@ -20035,6 +20035,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This post is no longer available.'**
   String get newsPostGone;
+
+  /// No description provided for @usageSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage statistics'**
+  String get usageSectionTitle;
+
+  /// No description provided for @usageSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous usage statistics'**
+  String get usageSwitchTitle;
+
+  /// No description provided for @usageSwitchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.'**
+  String get usageSwitchDesc;
+
+  /// No description provided for @usageDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What is sent'**
+  String get usageDetailsTitle;
+
+  /// No description provided for @usageDetailsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The list and an example'**
+  String get usageDetailsSubtitle;
+
+  /// No description provided for @usagePromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Help improve the app?'**
+  String get usagePromptTitle;
+
+  /// No description provided for @usagePromptBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.'**
+  String get usagePromptBody;
+
+  /// No description provided for @usagePromptDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'What exactly is sent'**
+  String get usagePromptDetails;
+
+  /// No description provided for @usagePromptAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'I agree'**
+  String get usagePromptAllow;
+
+  /// No description provided for @usagePromptDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'No, thanks'**
+  String get usagePromptDecline;
+
+  /// No description provided for @usageSentHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get usageSentHeader;
+
+  /// No description provided for @usageSentScreens.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened screens'**
+  String get usageSentScreens;
+
+  /// No description provided for @usageSentScreensEx.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Queue'**
+  String get usageSentScreensEx;
+
+  /// No description provided for @usageSentTaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressed buttons'**
+  String get usageSentTaps;
+
+  /// No description provided for @usageSentTapsEx.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Add to queue'**
+  String get usageSentTapsEx;
+
+  /// No description provided for @usageSentWrites.
+  ///
+  /// In en, this message translates to:
+  /// **'Writes the server accepted'**
+  String get usageSentWrites;
+
+  /// No description provided for @usageSentWritesEx.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Start print'**
+  String get usageSentWritesEx;
+
+  /// No description provided for @usageSentSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'App and Android version, language'**
+  String get usageSentSystem;
+
+  /// No description provided for @usageSentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Each item at most once a day. No count and no time.'**
+  String get usageSentNote;
+
+  /// No description provided for @usageExampleHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: one day'**
+  String get usageExampleHeader;
+
+  /// No description provided for @usageNotSentHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get usageNotSentHeader;
+
+  /// No description provided for @usageNotSentNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Names of printers, files and filaments'**
+  String get usageNotSentNames;
+
+  /// No description provided for @usageNotSentSecrets.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address, passwords and keys'**
+  String get usageNotSentSecrets;
+
+  /// No description provided for @usageNotSentDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone model'**
+  String get usageNotSentDevice;
+
+  /// No description provided for @usageSentServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Version of your bambuddy server, numbers only'**
+  String get usageSentServer;
 }
 
 class _AppLocalizationsDelegate

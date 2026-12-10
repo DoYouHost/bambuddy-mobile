@@ -80,6 +80,16 @@ dependencies:
       url: https://github.com/DoYouHost/app-shared.git
       ref: v0.15.0
       path: packages/app_news_ui
+  # Opt-in, anonymous usage counts sent to a self-hosted Aptabase. Not released
+  # yet: v0.16.0 is the tag that will carry it together with `onTap` on
+  # `InteractionProbe`, and every ref above moves to it with that release (see
+  # dependency-upgrades.md). Until then `pub get` only works against a local
+  # checkout, through a git-excluded `pubspec_overrides.yaml`.
+  app_usage:
+    git:
+      url: https://github.com/DoYouHost/app-shared.git
+      ref: v0.16.0
+      path: packages/app_usage
   clock: ^1.1.2
   collection: ^1.19.0
   # SHA-256 of the demo's news files, so the real digest check runs on them.

@@ -16,6 +16,7 @@ import 'core/models/current_user.dart';
 import 'core/theme/appearance_providers.dart';
 import 'core/watch/watch_push.dart';
 import 'core/theme/dash_theme.dart';
+import 'core/usage/usage_providers.dart';
 import 'features/archive/outcome_sheet.dart';
 import 'features/dashboard/background_handover.dart';
 import 'features/dashboard/controls_providers.dart';
@@ -76,6 +77,9 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
     // Stops a service left over from the last launch, then takes the watch
     // relay and the finish-photo hunt, and follows pause and resume from here.
     ref.read(backgroundHandoverProvider).start();
+    // Starts the tap probe and the day's flush if the user agreed to usage
+    // statistics; does nothing otherwise.
+    ref.read(usageControllerProvider);
   }
 
   @override

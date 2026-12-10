@@ -230,11 +230,18 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     final m = _pattern.firstMatch(cleaned);
     if (m == null) return null;
 
+    // `\d+` has no ceiling, and `int.parse` throws past 64 bits: a number that
+    // size is not a version this build knows, so it reads as one it does not.
+    final major = int.tryParse(m.group(1)!);
+    final minor = int.tryParse(m.group(2)!);
+    final patch = int.tryParse(m.group(3)!);
+    if (major == null || minor == null || patch == null) return null;
+
     return ServerVersion(
       raw: raw,
-      major: int.parse(m.group(1)!),
-      minor: int.parse(m.group(2)!),
-      patch: int.parse(m.group(3)!),
+      major: major,
+      minor: minor,
+      patch: patch,
       micro: int.tryParse(m.group(4) ?? '') ?? 0,
       // Matches the server: any letter left after the daily suffix is stripped
       // marks a prerelease, so `1.2.6b1` counts and a bare `1.2.6` does not.

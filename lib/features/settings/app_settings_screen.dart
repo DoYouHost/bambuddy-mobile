@@ -1,14 +1,17 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_usage/app_usage.dart' show UsageConsent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../news/news_providers.dart';
+import '../usage/usage_details_screen.dart';
 import '../../core/demo/demo_backend.dart';
 import '../../core/settings/appearance_prefs.dart';
 import '../../core/theme/app_brand.dart';
 import '../../core/theme/appearance_providers.dart';
 import '../../core/theme/dash_theme.dart';
+import '../../core/usage/usage_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../dashboard/card_collapse_providers.dart';
@@ -186,6 +189,34 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           ),
         ],
       ),
+      // Only a build that has somewhere to send to; see docs/usage-stats.md.
+      if (ref.watch(usageAvailableProvider)) ...[
+        const SizedBox(height: DashSpace.xl),
+        SettingsSectionHeader(l10n.usageSectionTitle),
+        SettingsCard(
+          rows: [
+            SettingsSwitchRow(
+              tag: 'app_settings.usage_stats',
+              title: l10n.usageSwitchTitle,
+              subtitle: l10n.usageSwitchDesc,
+              value: ref.watch(usageControllerProvider) == UsageConsent.granted,
+              onChanged: (on) => ref
+                  .read(usageControllerProvider.notifier)
+                  .setConsent(on ? UsageConsent.granted : UsageConsent.denied),
+            ),
+          ],
+        ),
+        const SizedBox(height: DashSpace.sm),
+        SettingsEntryTile(
+          icon: Icons.list_alt_rounded,
+          title: l10n.usageDetailsTitle,
+          subtitle: l10n.usageDetailsSubtitle,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const UsageDetailsScreen()),
+          ),
+          id: 'app_settings.usage_details',
+        ),
+      ],
       const SizedBox(height: DashSpace.xl),
       SettingsSectionHeader(l10n.alarmHeader),
       SettingsEntryTile(

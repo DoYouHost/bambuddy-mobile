@@ -12430,4 +12430,85 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get newsPostGone => 'Cette publication n\'est plus disponible.';
+
+  @override
+  String get usageSectionTitle => 'Statistiques d\'utilisation';
+
+  @override
+  String get usageSwitchTitle => 'Statistiques d\'utilisation anonymes';
+
+  @override
+  String get usageSwitchDesc =>
+      'Une fois par jour : quels écrans et boutons sont utilisés. Sans noms d\'imprimantes, fichiers ni mots de passe. Désactivé : rien n\'est envoyé.';
+
+  @override
+  String get usageDetailsTitle => 'Ce qui est envoyé';
+
+  @override
+  String get usageDetailsSubtitle => 'La liste et un exemple';
+
+  @override
+  String get usagePromptTitle => 'Aider à améliorer l\'application ?';
+
+  @override
+  String get usagePromptBody =>
+      'Une fois par jour, nous envoyons une liste anonyme des écrans et boutons utilisés. Sans noms d\'imprimantes, fichiers ni mots de passe.';
+
+  @override
+  String get usagePromptDetails => 'Ce qui est envoyé exactement';
+
+  @override
+  String get usagePromptAllow => 'J\'accepte';
+
+  @override
+  String get usagePromptDecline => 'Non, merci';
+
+  @override
+  String get usageSentHeader => 'Envoyé';
+
+  @override
+  String get usageSentScreens => 'Écrans ouverts';
+
+  @override
+  String get usageSentScreensEx => 'p. ex. File d\'attente';
+
+  @override
+  String get usageSentTaps => 'Boutons appuyés';
+
+  @override
+  String get usageSentTapsEx => 'p. ex. Ajouter à la file';
+
+  @override
+  String get usageSentWrites => 'Écritures acceptées par le serveur';
+
+  @override
+  String get usageSentWritesEx => 'p. ex. Lancer l\'impression';
+
+  @override
+  String get usageSentSystem =>
+      'Version de l\'application et d\'Android, langue';
+
+  @override
+  String get usageSentNote =>
+      'Chaque élément au plus une fois par jour. Sans nombre ni heure.';
+
+  @override
+  String get usageExampleHeader => 'Exemple : une journée';
+
+  @override
+  String get usageNotSentHeader => 'Non envoyé';
+
+  @override
+  String get usageNotSentNames =>
+      'Noms d\'imprimantes, de fichiers et de filaments';
+
+  @override
+  String get usageNotSentSecrets => 'Adresse du serveur, mots de passe et clés';
+
+  @override
+  String get usageNotSentDevice => 'Modèle du téléphone';
+
+  @override
+  String get usageSentServer =>
+      'Version du serveur bambuddy, chiffres seulement';
 }
