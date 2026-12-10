@@ -3384,11 +3384,12 @@
   "usageSentWrites": "服务器接受的写入操作",
   "usageSentWritesEx": "例如：开始打印",
   "usageSentSystem": "应用和 Android 版本、语言",
-  "usageSentNote": "每项每天最多发送一次，不含次数和时间。",
+  "usageSentNote": "每天最多一次，不含次数和使用时间。",
   "usageExampleHeader": "示例：一天",
   "usageNotSentHeader": "不发送",
   "usageNotSentNames": "打印机、文件和耗材的名称",
   "usageNotSentSecrets": "服务器地址、密码和密钥",
   "usageNotSentDevice": "手机型号",
-  "usageSentServer": "bambuddy 服务器版本，仅数字"
+  "usageSentServer": "bambuddy 服务器版本，仅数字",
+  "usageServerNote": "使用开源软件 Aptabase 统计，数据保存在开发者自己的服务器上。"
 }

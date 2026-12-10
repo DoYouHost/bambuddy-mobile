@@ -306,6 +306,22 @@ void main() {
     });
   });
 
+  testWidgets('the details name the software that counts it', (tester) async {
+    useLogicalWindow(tester, const Size(390, 844));
+    await pumpPushed(
+      tester,
+      const UsageDetailsScreen(),
+      overrides: [noServerProfileOverride],
+    );
+
+    final note = find.text(pl.usageServerNote);
+    await tester.scrollUntilVisible(note, 200);
+    expect(note, findsOneWidget);
+    for (final l in [pl, en]) {
+      expect(l.usageServerNote, contains('Aptabase'));
+    }
+  });
+
   test('every line of the details has a translation', () {
     for (final l in [pl, en]) {
       for (final s in [
@@ -314,6 +330,7 @@ void main() {
         l.usageNotSentNames,
         l.usageNotSentSecrets,
         l.usageNotSentDevice,
+        l.usageServerNote,
         l.usageExampleHeader,
       ]) {
         expect(s, isNotEmpty);

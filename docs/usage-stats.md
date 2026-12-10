@@ -46,6 +46,26 @@ Ids carry no user data by construction, three ways:
 
 Traps:
 
+- **A path is reported below the base URL, and file names are values.** A user may
+  serve the server under a prefix (`https://host/my-printers`); it has the shape of a
+  route word and would travel in every `action:` id, so the tracker cuts the base URL's
+  path first. `usageValueWords` names the route words after which the next segment is a
+  value however it looks (`attachments`: a file name with no dot and no capital is
+  shaped like a route word). A new route that carries a name in its path goes on that
+  list.
+- **The ledger checks the shape of each kind**, not only the alphabet: `server:` must be
+  dotted numbers, `action:` must be `METHOD:/…`, `screen:` starts with `/`, `tap:` is not
+  empty. A hostname fits the flat alphabet and would otherwise have passed.
+- **One flush at a time, and consent is checked after every send.** A launch and a resume
+  can both ask; withdrawing during a flush stops the rest, waits for the send under way,
+  and only then empties the SDK's queue. What the screen shows is what the reporter holds
+  after the answer, not what the last tap asked for.
+- **A build with no server reads nothing.** `UsageStats.open` returns an inert reporter
+  when the build defines neither key, so a "granted" stored by another build is neither
+  loaded nor recorded into.
+- **The SDK stamps the send time, and a session id.** The policy says so: the time is the
+  moment a finished day is handed over, not the time of use, and days sent together after
+  an offline spell share a session and a label.
 - **The server version is read only after consent**, and only its numbers are sent
   (`usage_server.dart`): never the string the server reported, which may be anything a
   self-built server says. A resume re-notes it, because the version provider speaks only
@@ -74,7 +94,11 @@ Traps:
 
 ## Build
 
-`--dart-define=USAGE_APP_KEY=A-SH-…` and `--dart-define=USAGE_HOST=https://…`. Both
+`--dart-define=USAGE_APP_KEY=A-SH-…` and `--dart-define=USAGE_HOST=https://…`. The
+`_build` recipe of the justfile passes both (`usage_app_key`, `usage_host`) to every
+release build: they are public, every install carries them, so they are not a secret. The
+server itself (Aptabase on an Oracle VM behind a Cloudflare Tunnel) is described in the
+infra repository `doyouhost.dev`. Both
 absent, `UsageConfig.isConfigured` is false: the controller does nothing and the
 settings switch must not be shown.
 
@@ -144,9 +168,9 @@ review, so it is the maintainer's click.
 ## What is not done
 
 - **The policy is done** (`privacy-policy.md` and its published copy `site/privacy.html`,
-  with the landing page and the README line); what it says about retention (up to five
-  years, the software's default) and about the region or city is the developer's to
-  confirm.
+  with the landing page and the README line); what it says about the region or city is
+  the developer's to confirm. Retention (up to five years) is Aptabase's hardcoded
+  default (`EventRow.cs`, no setting), kept on purpose.
 - **The Console's Data safety form and the store listing**, by hand: the table above.
 - **The shared release.** `pubspec.yaml` names `app_usage` at `v0.16.0`, which does
   not exist yet, and `InteractionProbe.onTap` is in `app_diagnostics` of the same
@@ -154,7 +178,6 @@ review, so it is the maintainer's click.
   ([dependency-upgrades.md](dependency-upgrades.md)). Until then `pub get` works only
   through a git-excluded `pubspec_overrides.yaml`, and `pubspec.lock` must not be
   committed from such a run.
-- **The build defines** (`USAGE_APP_KEY`, `USAGE_HOST`) in the release builds.
 - **Sheets and dialogs** have no route pattern and are seen only as the taps inside
   them.
 - **The rendered accessibility suite** (`test/a11y/`) does not cover the question or

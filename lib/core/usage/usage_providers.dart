@@ -60,8 +60,11 @@ class UsageController extends Notifier<UsageConsent> {
   Future<void> setConsent(UsageConsent value) async {
     if (!ref.read(usageAvailableProvider)) return;
     await _reporter.setConsent(value);
-    state = value;
-    if (value == UsageConsent.granted) {
+    // What the reporter holds after the await, not what this call asked for: a
+    // switch flipped twice quickly lets the first answer finish after the second,
+    // and the screen has to show the answer that stands.
+    state = _reporter.consent;
+    if (state == UsageConsent.granted) {
       _start();
     } else {
       _stopRecording();
@@ -97,10 +100,13 @@ class UsageController extends Notifier<UsageConsent> {
   }
 
   void _noteServer(AsyncValue<ServerVersion?> value) {
-    final version = usageServerVersion(value.value);
-    if (version == null) return;
-    _serverId = UsageServerTracker.idOf(version);
-    UsageServerTracker(_reporter).note(version);
+    // Nothing stands for a demo or a server that did not answer: an id left over
+    // from the last server would be counted for the next one at midnight.
+    final version = _reporter.isPaused()
+        ? null
+        : usageServerVersion(value.value);
+    _serverId = version == null ? null : UsageServerTracker.idOf(version);
+    if (version != null) UsageServerTracker(_reporter).note(version);
   }
 
   /// A resume may be the first moment of a new day, which has not seen the

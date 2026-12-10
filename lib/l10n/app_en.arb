@@ -9239,11 +9239,12 @@
   "usageSentWrites": "Writes the server accepted",
   "usageSentWritesEx": "e.g., Start print",
   "usageSentSystem": "App and Android version, language",
-  "usageSentNote": "Each item at most once a day. No count and no time.",
+  "usageSentNote": "Once a day at most, with no count or time of use.",
   "usageExampleHeader": "Example: one day",
   "usageNotSentHeader": "Not sent",
   "usageNotSentNames": "Names of printers, files and filaments",
   "usageNotSentSecrets": "Server address, passwords and keys",
   "usageNotSentDevice": "Phone model",
-  "usageSentServer": "Version of your bambuddy server, numbers only"
+  "usageSentServer": "Version of your bambuddy server, numbers only",
+  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server."
 }

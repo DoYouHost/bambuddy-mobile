@@ -12359,7 +12359,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get usageSentNote =>
-      'Cada item no máximo uma vez por dia. Sem contagem nem hora.';
+      'No máximo uma vez por dia, sem contagem nem hora de uso.';
 
   @override
   String get usageExampleHeader => 'Exemplo: um dia';
@@ -12380,6 +12380,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get usageSentServer => 'Versão do servidor bambuddy, só números';
+
+  @override
+  String get usageServerNote =>
+      'Contado com o Aptabase, software de código aberto, no servidor do próprio programador.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24748,7 +24752,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get usageSentNote =>
-      'Cada item no máximo uma vez por dia. Sem contagem nem horário.';
+      'No máximo uma vez por dia, sem contagem nem horário de uso.';
 
   @override
   String get usageExampleHeader => 'Exemplo: um dia';
@@ -24767,4 +24771,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get usageSentServer => 'Versão do servidor bambuddy, só números';
+
+  @override
+  String get usageServerNote =>
+      'Contado com o Aptabase, software de código aberto, no servidor do próprio desenvolvedor.';
 }

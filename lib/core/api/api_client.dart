@@ -41,7 +41,13 @@ Dio createBareDio() {
   // Only where `main` ran: another isolate has no reporter and counts nothing.
   final usage = UsageStats.reporter;
   if (usage != null) {
-    dio.interceptors.add(UsageActionTracker(usage, ignore: usageIgnoredPaths));
+    dio.interceptors.add(
+      UsageActionTracker(
+        usage,
+        ignore: usageIgnoredPaths,
+        valueAfter: usageValueWords,
+      ),
+    );
   }
   return dio;
 }

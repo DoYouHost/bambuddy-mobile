@@ -5402,11 +5402,12 @@
   "usageSentWrites": "Vom Server akzeptierte Änderungen",
   "usageSentWritesEx": "z. B. Druck starten",
   "usageSentSystem": "App- und Android-Version, Sprache",
-  "usageSentNote": "Jeder Eintrag höchstens einmal pro Tag. Ohne Anzahl und Uhrzeit.",
+  "usageSentNote": "Höchstens einmal täglich, ohne Anzahl und Nutzungszeit.",
   "usageExampleHeader": "Beispiel: ein Tag",
   "usageNotSentHeader": "Nicht gesendet",
   "usageNotSentNames": "Namen von Druckern, Dateien und Filamenten",
   "usageNotSentSecrets": "Serveradresse, Passwörter und Schlüssel",
   "usageNotSentDevice": "Telefonmodell",
-  "usageSentServer": "Version des bambuddy-Servers, nur Zahlen"
+  "usageSentServer": "Version des bambuddy-Servers, nur Zahlen",
+  "usageServerNote": "Gezählt mit Aptabase, Open-Source-Software, auf dem eigenen Server des Entwicklers."
 }

@@ -4713,11 +4713,12 @@
   "usageSentWrites": "Zapisy przyjęte przez serwer",
   "usageSentWritesEx": "np. Start wydruku",
   "usageSentSystem": "Wersja aplikacji i Androida, język",
-  "usageSentNote": "Każda pozycja najwyżej raz dziennie. Bez liczby i godziny.",
+  "usageSentNote": "Najwyżej raz dziennie, bez liczby i godziny użycia.",
   "usageExampleHeader": "Przykład: jeden dzień",
   "usageNotSentHeader": "Nie wysyłamy",
   "usageNotSentNames": "Nazw drukarek, plików i filamentów",
   "usageNotSentSecrets": "Adresu serwera, haseł i kluczy",
   "usageNotSentDevice": "Modelu telefonu",
-  "usageSentServer": "Wersja serwera bambuddy, same liczby"
+  "usageSentServer": "Wersja serwera bambuddy, same liczby",
+  "usageServerNote": "Liczymy to w Aptabase, otwartym oprogramowaniu, na serwerze dewelopera."
 }

@@ -44,7 +44,12 @@ class UsageStats {
   static UsageReporter? reporter;
 
   /// Reads the stored consent, so the very first frame already knows it.
+  ///
+  /// A build with nowhere to send to reads nothing and records nothing: handing
+  /// back the stored "granted" would have the router and the HTTP client keep
+  /// filling the ledger for a switch that is not even shown.
   static Future<UsageReporter> open(SharedPreferences prefs) async {
+    if (!UsageConfig.isConfigured) return inert();
     final opened = UsageReporter(
       storage: _PrefsUsageStorage(SettingsRepository(prefs)),
       transport: UsageConfig.isConfigured
@@ -71,6 +76,11 @@ class _InertStorage implements UsageStorage {
   @override
   Future<void> write(String value) async {}
 }
+
+/// Route words after which the next path segment is a value. The project
+/// attachment route puts a file name in the path, and one with no dot and no
+/// capital has the shape of a route word.
+const Set<String> usageValueWords = {'attachments'};
 
 /// Writes that are not the user's doing: signing in, the stream and API tokens,
 /// key management.

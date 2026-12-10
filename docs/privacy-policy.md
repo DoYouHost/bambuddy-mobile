@@ -55,8 +55,10 @@ whole path is described under [Sending a report](#sending-a-report).
 - **Usage statistics server** — contacted **only if you have agreed** to usage statistics,
   and then at most about once a day (and when the app goes to the background with something
   waiting). It is an instance of the open-source analytics software
-  [Aptabase](https://github.com/aptabase/aptabase) run by the developer, and what it
-  receives is not passed on to anyone else. What is sent, and what the server does with it,
+  [Aptabase](https://github.com/aptabase/aptabase) run by the developer on a virtual
+  server of Oracle Cloud Infrastructure in Frankfurt (EU). The connection passes through
+  Cloudflare, which relays it and, like any such service, sees the IP address of the
+  connection. What the server receives is not passed on to anyone else. What is sent, and what the server does with it,
   is described under [Anonymous usage statistics](#anonymous-usage-statistics). The watch
   app never contacts it.
 - **Google Play, for app updates** — a phone app installed from Google Play asks the Play Store on your device whether a newer version of the app exists, when it opens and when you return to it, using Google's Play In-App Updates library. If you tap Update, Google Play downloads and installs it. For this Google processes device metadata, the app version and the list of installed app modules, under the Google Play Terms of Service. The developer receives none of it. A build installed from GitHub never asks, and neither does the watch app.
@@ -142,10 +144,12 @@ once each**:
   the developer can tell which server versions are still in use. Nothing else your server
   says about itself is sent.
 
-After the day is over the list is sent, sorted, **without how often, at what time or in
-what order**. With it go the properties the statistics software adds itself: the Android
-version, the app version and build number, your language setting (for example `en_US`),
-and whether the build is a debug build. **There is no device model, no advertising ID and
+After the day is over the list is sent, sorted, **without how often, at what time it was
+used or in what order**. With it go the properties the statistics software adds itself:
+**the time it is sent** (a day is sent after it is over, usually when the app is next
+opened, so this is not the time of use), a random **session id** that changes after an
+hour without use, the Android version, the app version and build number, your language
+setting (for example `en_US`), and whether the build is a debug build. **There is no device model, no advertising ID and
 no identifier that stays on your device.**
 
 Never in it: names of printers, files, filaments or projects; your server address;
@@ -153,12 +157,15 @@ passwords, keys or tokens; anything you type; the phone's model.
 
 ### What the server does with it
 
-- The server sees the **IP address** of the connection, like any server. It uses it to work
+- The server sees the **IP address** of the connection, like any server (Cloudflare passes
+  it on in a header, so the location can still be worked out). It uses it to work
   out a coarse location — the **country** and, where its location database has one, a
   region or a city — which is stored with the events. It also mixes the IP address and the
   app's user-agent string with a secret value that changes every day and keeps the result as
   a "user" label for that day; the secret is deleted after two days, so the labels of
-  different days cannot be linked to each other or back to you. **The IP address itself is
+  different days cannot be linked to each other or back to you. The one exception is days
+  that were sent together after the phone had been offline: they share a session id and a
+  label, so they can be seen to belong together. **The IP address itself is
   not written to the statistics database.**
 - Events are kept for **up to five years**, the statistics software's default, so that
   trends over time can be seen. They are not shared with anyone else.

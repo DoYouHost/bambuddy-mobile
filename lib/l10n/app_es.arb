@@ -5402,11 +5402,12 @@
   "usageSentWrites": "Cambios aceptados por el servidor",
   "usageSentWritesEx": "p. ej. Iniciar impresión",
   "usageSentSystem": "Versión de la app y de Android, idioma",
-  "usageSentNote": "Cada elemento como máximo una vez al día. Sin recuento ni hora.",
+  "usageSentNote": "Como máximo una vez al día, sin recuento ni hora de uso.",
   "usageExampleHeader": "Ejemplo: un día",
   "usageNotSentHeader": "No se envía",
   "usageNotSentNames": "Nombres de impresoras, archivos y filamentos",
   "usageNotSentSecrets": "Dirección del servidor, contraseñas y claves",
   "usageNotSentDevice": "Modelo del teléfono",
-  "usageSentServer": "Versión del servidor bambuddy, solo números"
+  "usageSentServer": "Versión del servidor bambuddy, solo números",
+  "usageServerNote": "Se cuenta con Aptabase, software de código abierto, en el servidor propio del desarrollador."
 }

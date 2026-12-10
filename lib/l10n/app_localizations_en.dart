@@ -12234,7 +12234,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get usageSentNote =>
-      'Each item at most once a day. No count and no time.';
+      'Once a day at most, with no count or time of use.';
 
   @override
   String get usageExampleHeader => 'Example: one day';
@@ -12253,4 +12253,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get usageSentServer => 'Version of your bambuddy server, numbers only';
+
+  @override
+  String get usageServerNote =>
+      'Counted with Aptabase, open-source software, on the developer\'s own server.';
 }

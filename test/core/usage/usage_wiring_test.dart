@@ -83,6 +83,36 @@ void main() {
       expect(await nextDay(), ['action:POST:/api/v1/queue/:id/start']);
     });
 
+    test(
+      'the prefix the server is served under never leaves the phone',
+      () async {
+        await reporter.setConsent(UsageConsent.granted);
+        final dio = await dioAnswering(200);
+        dio.options.baseUrl = 'https://home.example.com/my-printers';
+
+        await withClock(
+          Clock.fixed(monday),
+          () => dio.post('/api/v1/queue/7/start'),
+        );
+
+        expect(await nextDay(), ['action:POST:/api/v1/queue/:id/start']);
+      },
+    );
+
+    test('a file name in the path is a value, even in lowercase', () async {
+      await reporter.setConsent(UsageConsent.granted);
+      final dio = await dioAnswering(200);
+
+      await withClock(
+        Clock.fixed(monday),
+        () => dio.delete('/api/v1/projects/5/attachments/john_doe'),
+      );
+
+      expect(await nextDay(), [
+        'action:DELETE:/api/v1/projects/:id/attachments/:id',
+      ]);
+    });
+
     test('a read, a sign-in and a refused write are not', () async {
       await reporter.setConsent(UsageConsent.granted);
       final ok = await dioAnswering(200);
@@ -512,6 +542,84 @@ void main() {
       close();
     });
 
+    testWidgets(
+      'a switch flipped twice at once ends where the second flip was',
+      (tester) async {
+        build();
+        final controller = container.read(usageControllerProvider.notifier);
+        await withClock(Clock.fixed(monday), () => grant(tester));
+
+        final off = controller.setConsent(UsageConsent.denied);
+        final on = controller.setConsent(UsageConsent.granted);
+        await Future.wait([off, on]);
+
+        expect(reporter.consent, UsageConsent.granted);
+        expect(
+          container.read(usageControllerProvider),
+          UsageConsent.granted,
+          reason: 'what the screen shows is what the reporter holds',
+        );
+        close();
+      },
+    );
+
+    testWidgets('and the other way round', (tester) async {
+      build();
+      final controller = container.read(usageControllerProvider.notifier);
+
+      final on = controller.setConsent(UsageConsent.granted);
+      final off = controller.setConsent(UsageConsent.denied);
+      await Future.wait([on, off]);
+
+      expect(reporter.consent, UsageConsent.denied);
+      expect(container.read(usageControllerProvider), UsageConsent.denied);
+      close();
+    });
+
+    testWidgets('a demo version does not stand for the next server', (
+      tester,
+    ) async {
+      // In the demo, a version is read and counted for nobody. Leaving it for a
+      // server that says nothing must not leave that version standing.
+      reported = ServerVersion.tryParse('1.3.3b1');
+      final container = ProviderContainer(
+        retry: neverRetry,
+        overrides: [
+          usageReporterProvider.overrideWithValue(reporter),
+          usageAvailableProvider.overrideWithValue(true),
+          serverVersionProvider.overrideWith((ref) async {
+            ref.watch(serverProfileProvider);
+            return reported;
+          }),
+          serverProfileProvider.overrideWith(_SwitchableProfile.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      final profile =
+          container.read(serverProfileProvider.notifier) as _SwitchableProfile;
+      profile.swap(
+        ServerProfile(baseUrl: DemoConfig.baseUrl, authMode: AuthMode.none),
+      );
+      container.read(usageControllerProvider);
+      await withClock(Clock.fixed(monday), () async {
+        await container
+            .read(usageControllerProvider.notifier)
+            .setConsent(UsageConsent.granted);
+        await tester.pump();
+      });
+
+      reported = null;
+      profile.swap(
+        ServerProfile(baseUrl: fakeServerBaseUrl, authMode: AuthMode.none),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+      await withClock(Clock.fixed(tuesday), reporter.newDay);
+      await withClock(Clock.fixed(DateTime(2026, 12, 9, 9)), reporter.flush);
+
+      expect(transport.sent, isNot(contains('server:1.3.3')));
+      container.dispose();
+    });
+
     testWidgets('a demo has no server worth counting', (tester) async {
       build(demo: true);
       await withClock(Clock.fixed(monday), () => grant(tester));
@@ -552,4 +660,12 @@ void main() {
       close();
     });
   });
+}
+
+/// A server profile a test can swap while the controller is listening.
+class _SwitchableProfile extends ServerProfileNotifier {
+  @override
+  ServerProfile? build() => null;
+
+  void swap(ServerProfile? profile) => state = profile;
 }

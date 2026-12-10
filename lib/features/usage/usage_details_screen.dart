@@ -64,6 +64,15 @@ class UsageDetailsScreen extends ConsumerWidget {
                 _Item(l10n.usageNotSentDevice),
               ],
             ),
+            // Named outright, below the list of what is not sent, so a large
+            // text size never pushes that list off the first screen.
+            Padding(
+              padding: const EdgeInsets.only(top: DashSpace.sm),
+              child: Text(
+                l10n.usageServerNote,
+                style: t.labelSoft.copyWith(color: t.textSecondary),
+              ),
+            ),
             const SizedBox(height: DashSpace.xl),
             SettingsSectionHeader(l10n.usageExampleHeader),
             const _Example(),

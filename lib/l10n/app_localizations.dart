@@ -20147,7 +20147,7 @@ abstract class AppLocalizations {
   /// No description provided for @usageSentNote.
   ///
   /// In en, this message translates to:
-  /// **'Each item at most once a day. No count and no time.'**
+  /// **'Once a day at most, with no count or time of use.'**
   String get usageSentNote;
 
   /// No description provided for @usageExampleHeader.
@@ -20185,6 +20185,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Version of your bambuddy server, numbers only'**
   String get usageSentServer;
+
+  /// No description provided for @usageServerNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted with Aptabase, open-source software, on the developer\'s own server.'**
+  String get usageServerNote;
 }
 
 class _AppLocalizationsDelegate

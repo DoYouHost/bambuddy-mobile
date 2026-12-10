@@ -155,6 +155,8 @@ known_words = [
   "X1C", "X1E", "P1S", "P1P", "P2S", "H2C", "H2D", "H2S", "X2D",
   "AMS", "HMS", "FTP", "FTPS", "API", "QR", "JWT", "LDAP", "MQTT", "OIDC",
   "REST", "CIDR", "PDF", "BOM", "°C", "Wi-Fi", "G-code", "Orca", "Avery",
+  # The statistics software the usage screen names outright.
+  "Aptabase",
   # Units and file extensions as they appear mid-sentence: "6 h", ".gcode.3mf".
   "h", "gcode", "dpi",
   # Brands and licences the copy names outright, and the US paper size.

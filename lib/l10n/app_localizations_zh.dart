@@ -11701,7 +11701,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get usageSentSystem => '应用和 Android 版本、语言';
 
   @override
-  String get usageSentNote => '每项每天最多发送一次，不含次数和时间。';
+  String get usageSentNote => '每天最多一次，不含次数和使用时间。';
 
   @override
   String get usageExampleHeader => '示例：一天';
@@ -11720,4 +11720,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get usageSentServer => 'bambuddy 服务器版本，仅数字';
+
+  @override
+  String get usageServerNote => '使用开源软件 Aptabase 统计，数据保存在开发者自己的服务器上。';
 }

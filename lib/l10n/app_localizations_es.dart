@@ -12400,7 +12400,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get usageSentNote =>
-      'Cada elemento como máximo una vez al día. Sin recuento ni hora.';
+      'Como máximo una vez al día, sin recuento ni hora de uso.';
 
   @override
   String get usageExampleHeader => 'Ejemplo: un día';
@@ -12421,4 +12421,8 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get usageSentServer => 'Versión del servidor bambuddy, solo números';
+
+  @override
+  String get usageServerNote =>
+      'Se cuenta con Aptabase, software de código abierto, en el servidor propio del desarrollador.';
 }

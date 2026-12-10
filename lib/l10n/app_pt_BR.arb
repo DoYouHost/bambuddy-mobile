@@ -3335,11 +3335,12 @@
   "usageSentWrites": "Gravações aceitas pelo servidor",
   "usageSentWritesEx": "p. ex. Iniciar impressão",
   "usageSentSystem": "Versão do app e do Android, idioma",
-  "usageSentNote": "Cada item no máximo uma vez por dia. Sem contagem nem horário.",
+  "usageSentNote": "No máximo uma vez por dia, sem contagem nem horário de uso.",
   "usageExampleHeader": "Exemplo: um dia",
   "usageNotSentHeader": "Não enviado",
   "usageNotSentNames": "Nomes de impressoras, arquivos e filamentos",
   "usageNotSentSecrets": "Endereço do servidor, senhas e chaves",
   "usageNotSentDevice": "Modelo do celular",
-  "usageSentServer": "Versão do servidor bambuddy, só números"
+  "usageSentServer": "Versão do servidor bambuddy, só números",
+  "usageServerNote": "Contado com o Aptabase, software de código aberto, no servidor do próprio desenvolvedor."
 }
