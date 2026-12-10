@@ -620,6 +620,53 @@ void main() {
       container.dispose();
     });
 
+    testWidgets('a server that stops answering does not keep the old version', (
+      tester,
+    ) async {
+      // Riverpod hands the last good value to a provider that is loading or has
+      // failed: reading it would count the previous server's version for the next
+      // one, every day, for as long as the new one says nothing.
+      reported = ServerVersion.tryParse('1.3.3b1');
+      var answers = true;
+      final container = ProviderContainer(
+        retry: neverRetry,
+        overrides: [
+          usageReporterProvider.overrideWithValue(reporter),
+          usageAvailableProvider.overrideWithValue(true),
+          serverVersionProvider.overrideWith((ref) async {
+            ref.watch(serverProfileProvider);
+            if (!answers) throw StateError('no answer');
+            return reported;
+          }),
+          serverProfileProvider.overrideWith(_SwitchableProfile.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      final profile =
+          container.read(serverProfileProvider.notifier) as _SwitchableProfile;
+      profile.swap(
+        ServerProfile(baseUrl: fakeServerBaseUrl, authMode: AuthMode.none),
+      );
+      container.read(usageControllerProvider);
+      await withClock(Clock.fixed(monday), () async {
+        await container
+            .read(usageControllerProvider.notifier)
+            .setConsent(UsageConsent.granted);
+        await tester.pump();
+      });
+
+      answers = false;
+      profile.swap(
+        ServerProfile(baseUrl: 'http://other.test', authMode: AuthMode.none),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+      await withClock(Clock.fixed(tuesday), reporter.newDay);
+      await withClock(Clock.fixed(DateTime(2026, 12, 9, 9)), reporter.flush);
+
+      expect(transport.sent.where((id) => id == 'server:1.3.3'), hasLength(1));
+      container.dispose();
+    });
+
     testWidgets('a demo has no server worth counting', (tester) async {
       build(demo: true);
       await withClock(Clock.fixed(monday), () => grant(tester));

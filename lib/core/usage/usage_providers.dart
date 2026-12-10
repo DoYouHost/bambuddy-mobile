@@ -101,10 +101,15 @@ class UsageController extends Notifier<UsageConsent> {
 
   void _noteServer(AsyncValue<ServerVersion?> value) {
     // Nothing stands for a demo or a server that did not answer: an id left over
-    // from the last server would be counted for the next one at midnight.
+    // from the last server would be counted for the next one at midnight. While
+    // loading or after an error Riverpod still hands out the last good value, so
+    // only an answer is read.
     final version = _reporter.isPaused()
         ? null
-        : usageServerVersion(value.value);
+        : usageServerVersion(switch (value) {
+            AsyncData(:final value) => value,
+            _ => null,
+          });
     _serverId = version == null ? null : UsageServerTracker.idOf(version);
     if (version != null) UsageServerTracker(_reporter).note(version);
   }
