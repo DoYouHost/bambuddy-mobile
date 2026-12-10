@@ -77,6 +77,7 @@ typedef RackCardPosition = ({int position, NozzleRackSlot? slot, bool mounted});
 List<RackCardPosition>? rackCardPositions(
   List<NozzleRackSlot>? slots, {
   required bool rackPrinter,
+  int rackSize = maxRackSlotCount,
 }) {
   final all = slots ?? const <NozzleRackSlot>[];
   if (!all.any((s) => (s.id ?? -1) >= 2)) return null;
@@ -95,7 +96,7 @@ List<RackCardPosition>? rackCardPositions(
     return (position: index + 1, slot: carriage, mounted: carriage != null);
   }
 
-  final size = rackPrinter ? rackSlotCount : rackPositions.length;
+  final size = rackPrinter ? rackSize : rackPositions.length;
   return [for (var i = 0; i < size; i++) at(i)];
 }
 
@@ -199,17 +200,13 @@ String _colorKey(String? hex) {
 
 /// Whether the printer's own flow-type code names a high-flow nozzle, as the
 /// server's dispatch reads it (`slot_type.upper().startswith("HH")`): `HH…` yes,
-/// any other code no. Null when the printer states nothing, which is not the
-/// same as "standard" — [rackSlotFits] then skips the flow check rather than
-/// ruling the position out.
-///
-/// What a code *states* is [nozzleHighFlowStated]'s; this adds the server's rule
-/// that a code naming neither `HH` nor `HS` (`HT01`) counts as standard, because
-/// here the answer rules a pick in or out.
+/// any other code no (`HT01` counts as standard, because here the answer rules a
+/// pick in or out). Null when the printer states nothing, which is not the same
+/// as "standard": [rackSlotFits] then skips the flow check. What a code says to
+/// the user is [nozzleFlowOf]'s.
 bool? highFlowFromCode(String? code) {
   final value = code?.trim().toUpperCase() ?? '';
-  if (value.isEmpty) return null;
-  return nozzleHighFlowStated(value) ?? false;
+  return value.isEmpty ? null : value.startsWith('HH');
 }
 
 /// The nozzle's material, as the web's rack card names it
@@ -239,16 +236,39 @@ NozzleMaterial? nozzleMaterialOf(String? type) {
   return value.startsWith('H') ? NozzleMaterial.hardened : null;
 }
 
-/// The flow the code states, the way the web's card does: `HH…` high flow,
-/// `HS…` standard, anything else nothing. A code that names neither (`HT01`) is
-/// not called standard here, because this answer is shown to the user as a fact
-/// about the nozzle; [highFlowFromCode] builds on it and adds the server's
-/// "anything else is standard" for the queue pick.
-bool? nozzleHighFlowStated(String? type) {
-  final value = type ?? '';
-  if (value.startsWith('HH')) return true;
-  if (value.startsWith('HS')) return false;
-  return null;
+/// A nozzle's flow type, by the two letters a calibration entry files it under
+/// (`HS00-0.4`).
+enum NozzleFlow {
+  standard('HS', 'S'),
+  highFlow('HH', 'HF'),
+  tpuHighFlow('HU', 'TPU HF'),
+  tpu285('HT', 'TPU 2.85'),
+  e3dHighFlow('HB', 'E3D HF');
+
+  const NozzleFlow(this.code, this.label);
+
+  final String code;
+
+  /// The web's short mark beside a calibration profile, not translated.
+  final String label;
+}
+
+/// The rack hotend a K profile's `nozzle_pos` names (16 + rack position), as
+/// the printer numbers it from 1; null off the rack.
+int? rackHotendNumber(int? nozzlePos) =>
+    nozzlePos != null && nozzlePos >= 16 ? nozzlePos - 15 : null;
+
+/// `HH` and `HS` on their first two letters, the rest only as a whole code
+/// (`HT01`): the web's `normaliseFlow` (`utils/nozzleFlow.ts`).
+final _flowCode = RegExp(r'^(?:H[HS]|H[UTB](?=\d\d|$))');
+
+/// The flow in a nozzle id (`HH00-0.4`) or a nozzle type (`HT01`), null when it
+/// names none (`hardened_steel`, an X1C's empty id).
+NozzleFlow? nozzleFlowOf(String? raw) {
+  final code = _flowCode.stringMatch(raw?.trim().toUpperCase() ?? '');
+  return code == null
+      ? null
+      : NozzleFlow.values.firstWhere((f) => f.code == code);
 }
 
 /// The same answer from the slicer's spelling of the property (`High Flow` /

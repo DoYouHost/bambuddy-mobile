@@ -1,11 +1,14 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
 import '../../core/app_context.dart';
 import '../../core/models/printer.dart';
+import '../../core/models/printer_status.dart';
 import '../../core/models/queue_item.dart';
+import '../../core/printers/gcode_compat.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -15,6 +18,36 @@ import '../dashboard/ws_providers.dart';
 import 'queue_mapping_sheet.dart';
 import 'queue_providers.dart';
 import 'queue_removal.dart';
+
+/// Duplicates [items] and says how it went, in the web's three sentences: all
+/// copied, some left out, none copied. [onDone] runs after a success that made
+/// at least one copy, for a caller that clears its selection then. [logId] names the control.
+Future<void> duplicateQueueItems(
+  BuildContext context,
+  WidgetRef ref,
+  List<QueueItem> items,
+  AppLocalizations l10n, {
+  required String logId,
+  VoidCallback? onDone,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final notifier = ref.read(queueProvider.notifier);
+  if (notifier.duplicating) return;
+  final result = await notifier.duplicate(items, logId: logId);
+  if (!result.outcome.isOk) {
+    snackQueueOutcome(messenger, result.outcome, l10n);
+    return;
+  }
+  // A copy that made nothing leaves the picks: they may still be wanted.
+  if (result.added > 0) onDone?.call();
+  messenger.snack(
+    result.added == 0
+        ? l10n.queueDuplicateNone
+        : result.notCopied > 0
+        ? l10n.queueDuplicateSkipped(result.added, result.notCopied)
+        : l10n.queueDuplicateAdded(result.added),
+  );
+}
 
 /// Shared start flow for a queue item, used by the FAB and the ⋮ Start action:
 /// assign a printer if the item has none, then the filament-mapping screen
@@ -95,7 +128,12 @@ Future<void> _sendQueuedPrint(
   final claims = providers.read(startClaimsJobProvider(item.createdById));
   var printerId = item.printerId ?? onPrinter;
   if (printerId == null) {
-    final printer = await _pickQueuePrinter(context, ref, l10n);
+    final printer = await _pickQueuePrinter(
+      context,
+      ref,
+      l10n,
+      slicedFor: item.slicedForModel,
+    );
     if (printer == null || !context.mounted) return;
     printerId = printer.id;
   }
@@ -182,19 +220,57 @@ Future<bool> _awaitingPlateClear(
   ProviderContainer providers,
   int printerId,
 ) async {
-  final gateEnabled = await settledGate(providers, requirePlateClearProvider);
-  if (!gateEnabled) return false;
   final cached = providers.read(printerStatusesProvider)[printerId];
-  if (cached != null) {
-    return plateClearPending(cached, gateEnabled: () => gateEnabled);
-  }
+  final PrinterStatus? status;
   try {
-    final st = await providers
-        .read(printersRepositoryProvider)
-        .fetchStatus(printerId);
-    return plateClearPending(st, gateEnabled: () => gateEnabled);
+    status =
+        cached ??
+        await providers.read(printersRepositoryProvider).fetchStatus(printerId);
   } on AppApiException {
     return false;
+  }
+  // Nothing waits on a clean plate: no reason to ask for the policy. A frame the
+  // socket delivered during the fetch is newer than the fetched answer.
+  final current = providers.read(printerStatusesProvider)[printerId] ?? status;
+  if (current?.awaitingPlateClear != true) return false;
+  // The printer's own policy (#2860) outranks the app setting, as the server
+  // applies it (`plate_clear.applies`); an unreadable list means "follow it".
+  final printerOverride = await _plateClearOverride(providers, printerId);
+  final bool gateEnabled =
+      printerOverride ??
+      await settledGate<bool>(providers, requirePlateClearProvider);
+  if (!gateEnabled) return false;
+  // Both reads above were awaited: the plate may have been cleared on the
+  // dashboard or the web meanwhile, and a prompt for it would end in a 400. With
+  // no cached status nothing keeps the fetched one fresh, so it is asked again.
+  final PrinterStatus? latest;
+  try {
+    latest =
+        providers.read(printerStatusesProvider)[printerId] ??
+        (cached == null
+            ? await providers
+                  .read(printersRepositoryProvider)
+                  .fetchStatus(printerId)
+            : status);
+  } on AppApiException {
+    return false;
+  }
+  return plateClearPending(latest, gateEnabled: () => gateEnabled);
+}
+
+Future<bool?> _plateClearOverride(
+  ProviderContainer providers,
+  int printerId,
+) async {
+  try {
+    // Refreshed rather than read: the list is `autoDispose` and a screen that
+    // keeps it alive would hand back an override edited since.
+    final printers = await providers.refresh(printerListProvider.future);
+    return printers
+        .firstWhereOrNull((p) => p.id == printerId)
+        ?.requirePlateClear;
+  } on AppApiException {
+    return null;
   }
 }
 
@@ -203,8 +279,9 @@ Future<bool> _awaitingPlateClear(
 Future<Printer?> _pickQueuePrinter(
   BuildContext context,
   WidgetRef ref,
-  AppLocalizations l10n,
-) async {
+  AppLocalizations l10n, {
+  required String? slicedFor,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final List<PrinterCandidate> candidates;
   try {
@@ -235,6 +312,9 @@ Future<Printer?> _pickQueuePrinter(
           for (final c in candidates)
             _PrinterCandidateTile(
               candidate: c,
+              wrongGcode: isGcodeCompatible(slicedFor, c.printer.model)
+                  ? null
+                  : slicedFor,
               onTap: () => Navigator.pop(ctx, c.printer),
             ),
         ],
@@ -247,9 +327,16 @@ Future<Printer?> _pickQueuePrinter(
 /// icon if printer has smart plug assigned (bambuddy will wake it before start).
 /// No explanatory text.
 class _PrinterCandidateTile extends StatelessWidget {
-  const _PrinterCandidateTile({required this.candidate, required this.onTap});
+  const _PrinterCandidateTile({
+    required this.candidate,
+    required this.wrongGcode,
+    required this.onTap,
+  });
 
   final PrinterCandidate candidate;
+
+  /// The model the file was sliced for, when this printer cannot run it.
+  final String? wrongGcode;
   final VoidCallback onTap;
 
   @override
@@ -259,17 +346,28 @@ class _PrinterCandidateTile extends StatelessWidget {
     final t = DashTokens.of(context);
     final p = candidate.printer;
     final offline = !candidate.online;
+    final wrong = wrongGcode;
+    final off = offline || wrong != null;
 
     return ListTile(
+      enabled: wrong == null,
       leading: Icon(
-        offline ? Icons.print_disabled_outlined : Icons.print_outlined,
-        color: offline ? theme.disabledColor : null,
+        off ? Icons.print_disabled_outlined : Icons.print_outlined,
+        color: off ? theme.disabledColor : null,
       ),
       title: Text(p.name),
       subtitle: Text(
-        offline ? l10n.offline : l10n.online,
+        wrong != null
+            ? l10n.queuePrinterWrongGcode(wrong)
+            : offline
+            ? l10n.offline
+            : l10n.online,
         style: theme.textTheme.bodySmall?.copyWith(
-          color: offline ? theme.disabledColor : theme.colorScheme.primary,
+          color: wrong != null
+              ? t.dangerInk
+              : offline
+              ? theme.disabledColor
+              : theme.colorScheme.primary,
         ),
       ),
       trailing: candidate.hasPlug

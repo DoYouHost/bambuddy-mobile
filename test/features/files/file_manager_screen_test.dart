@@ -39,6 +39,7 @@ LibraryFile _file({
   String fileType = '3mf',
   bool isExternal = false,
   int variantCount = 0,
+  int? variantGroupId,
   int photoCount = 0,
   String? externalUrl,
   int? folderId,
@@ -51,6 +52,7 @@ LibraryFile _file({
   printCount: 0,
   isExternal: isExternal,
   variantCount: variantCount,
+  variantGroupId: variantGroupId,
   photoCount: photoCount,
   externalUrl: externalUrl,
 );
@@ -524,7 +526,7 @@ void main() {
       final dio = testDio();
       final (:repo, :log) = queueOn(dio);
       mockServer(dio).onGet(
-        '/api/v1/library/variant-groups/by-file/1',
+        '/api/v1/library/variant-groups/9',
         (s) => s.reply(200, {
           'id': 9,
           'name': 'Benchy',
@@ -544,7 +546,7 @@ void main() {
           ],
         }),
       );
-      final file = _file(variantCount: 2);
+      final file = _file(variantCount: 2, variantGroupId: 9);
       await pumpQueueing(
         tester,
         dio: dio,
@@ -566,6 +568,38 @@ void main() {
       final body = creates(log).single;
       expect(body['cost_center_id'], 5);
       expect(body['variants'], hasLength(2));
+    });
+
+    testWidgets('leaving while a file is being refused breaks nothing', (
+      tester,
+    ) async {
+      final dio = testDio();
+      final (:repo, :log) = queueOn(dio);
+      mockServer(dio).onPost(
+        '/api/v1/queue/',
+        (s) =>
+            s.reply(400, {'detail': 'nope'}, delay: const Duration(seconds: 2)),
+        data: Matchers.any,
+      );
+      await pumpQueueing(
+        tester,
+        dio: dio,
+        canTarget: false,
+        billing: true,
+        selected: const {1, 2},
+        queue: repo,
+        extra: [centersOverride],
+      );
+      await tester.tap(byLogId('files.add_to_queue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lab'));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('on a billing server the file sheet opens the print form', (
@@ -873,7 +907,7 @@ void main() {
       // three local-file actions, over a 56px thumbnail header. As a Column this
       // reported "RenderFlex overflowed by 35 pixels" and the last actions were
       // unreachable.
-      final file = _file(variantCount: 2);
+      final file = _file(variantCount: 2, variantGroupId: 9);
       await pump(tester, file: file);
       await openFileSheet(tester, file);
 
@@ -887,7 +921,7 @@ void main() {
     testWidgets('the last action is reachable by scrolling', (tester) async {
       // Not just "no exception": the point of the fix is that the actions past
       // the fold can actually be got at.
-      final file = _file(variantCount: 2);
+      final file = _file(variantCount: 2, variantGroupId: 9);
       await pump(tester, file: file);
       await openFileSheet(tester, file);
 
@@ -903,7 +937,7 @@ void main() {
 
     testWidgets('a short viewport does not overflow either', (tester) async {
       // Landscape-ish height, where even fewer rows stop fitting.
-      final file = _file(variantCount: 2);
+      final file = _file(variantCount: 2, variantGroupId: 9);
       await pump(tester, file: file, size: const Size(411, 520));
       await openFileSheet(tester, file);
       expect(tester.takeException(), isNull);

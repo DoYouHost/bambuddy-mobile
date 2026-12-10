@@ -1,5 +1,11 @@
+import 'package:bambuddy_mobile/data/groups_repository.dart';
+import 'package:bambuddy_mobile/core/models/group_write.dart';
+import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
+import 'package:bambuddy_mobile/core/models/maintenance.dart';
+import 'package:bambuddy_mobile/core/models/printer_capabilities.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_util/app_util.dart';
@@ -15,6 +21,8 @@ import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/demo/demo_ws.dart';
 import 'package:bambuddy_mobile/core/ams/slot_configuration.dart';
 import 'package:bambuddy_mobile/core/slicer/loaded_spool_match.dart';
+import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/models/printer_create.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/data/ams_history_repository.dart';
@@ -34,6 +42,7 @@ import 'package:bambuddy_mobile/data/firmware_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/core/models/location_sensor.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
+import 'package:bambuddy_mobile/data/threedfp_repository.dart';
 import 'package:bambuddy_mobile/data/location_sensors_repository.dart';
 import 'package:bambuddy_mobile/data/maintenance_repository.dart';
 import 'package:bambuddy_mobile/data/makerworld_repository.dart';
@@ -67,12 +76,18 @@ import 'package:bambuddy_mobile/core/models/calibration_option.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/inventory_bulk.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/core/models/queue_todo.dart';
 import 'package:bambuddy_mobile/core/models/wallet.dart';
 import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/queue/queue_filaments.dart';
 import 'package:bambuddy_mobile/core/ams/filament_mapping.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
+import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
+import 'package:bambuddy_mobile/data/watch_queue_gateway.dart';
+import 'package:bambuddy_mobile/wear/screens/wear_queue_mapping_screen.dart';
+import 'package:bambuddy_mobile/wear/wear_queue.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Contract test: every repository the app uses must parse DemoBackend's
@@ -85,7 +100,160 @@ void main() {
       latency: Duration.zero,
     );
 
+  test('the watch\'s queue screens have a list, a history and a mapping '
+      'with filaments to match', () async {
+    final gateway = WatchQueueGateway(
+      dio,
+      authMode: () => AuthMode.none,
+      // As the watch builds it.
+      serverVersion: ServerVersionService(dio),
+      demo: true,
+    );
+
+    final queue = WearQueue.fromJson(
+      await gateway.run(WearQueueOp.list, const {}),
+    );
+    final history = await gateway.run(WearQueueOp.history, {'limit': 20});
+    final job = queue.waiting.firstWhere(
+      (i) => i.archiveId != null || i.libraryFileId != null,
+    );
+    final mapping = wearMappingFromJson(
+      await gateway.run(WearQueueOp.mapping, {
+        'itemId': job.id,
+        'printerId': job.printerId ?? 1,
+      }),
+    );
+
+    expect(queue.waiting.length, greaterThan(1), reason: 'room to reorder');
+    expect(queue.startable, isNotEmpty);
+    expect(queue.mayDuplicate, isTrue);
+    expect(history['items'], isNotEmpty);
+    expect(mapping.requirements, isNotEmpty);
+    expect(buildLoadedFilaments(mapping.status), isNotEmpty);
+  });
+
+  test(
+    'the override has a shelf: colours with stock and one run out',
+    () async {
+      final flags = await ServerSettingsRepository(dio).fetchUiFlags();
+      final shelf = await PrintersRepository(dio).fetchInventoryFilaments();
+
+      expect(flags['filament_override_inventory'], isTrue);
+      expect(
+        shelf.where((f) => f.spoolCount > 0 && f.remainingGrams > 0),
+        isNotEmpty,
+      );
+      expect(shelf.where((f) => f.spoolCount == 0), isNotEmpty);
+      expect(shelf.every((f) => f.type.isNotEmpty), isTrue);
+    },
+  );
+
   group('printers', () {
+    test(
+      'the printers that heat their chamber say so, and the rest say no',
+      () async {
+        final all = await PrintersRepository(dio).fetchAll();
+
+        expect(
+          {for (final p in all) p.printer.id: p.status!.supportsChamberHeater},
+          {
+            // The X1C, P1S, P2S, X1C and P3C have no heater; the offline A1 mini
+            // reports nothing. The H2D (6) and the H3C (7) heat.
+            1: false, 2: false, 3: null, 4: false, //
+            5: false, 6: true, 7: true, 8: false,
+          },
+        );
+      },
+    );
+
+    group('plate changer and plate-clear policy', () {
+      Future<Map<String, Printer>> rows() async => {
+        for (final p in await PrintersRepository(dio).fetchPrinters())
+          p.name: p,
+      };
+
+      test(
+        'every printer serves the keys, so the editor offers the fields',
+        () async {
+          for (final p in (await rows()).values) {
+            expect(p.servesPlateChanger, isTrue, reason: p.name);
+            expect(p.servesRequirePlateClear, isTrue, reason: p.name);
+          }
+        },
+      );
+
+      test(
+        'three changers show seven of ten, the last plate and empty',
+        () async {
+          final all = await rows();
+
+          expect(all['A1 mini']!.platesLeft, 7);
+          expect(all['P1S']!.platesLeft, 1);
+          expect(all['P2S']!.platesLeft, 0);
+          expect(all['P2S']!.requirePlateClear, isFalse);
+          expect(all['X1 Carbon']!.plateCapacity, isNull);
+        },
+      );
+
+      test('a PATCH keeps the count as the server does', () async {
+        final repo = PrintersRepository(dio);
+        PrinterUpdate update(Printer p, {int? capacity}) => PrinterUpdate(
+          name: p.name,
+          ipAddress: p.ipAddress!,
+          autoArchive: true,
+          isActive: true,
+          location: p.location,
+          plateCapacity: capacity,
+          served: {PrinterKey.plateCapacity},
+        );
+        final mini = (await rows())['A1 mini']!;
+
+        // The same capacity again is not a refill.
+        expect(
+          (await repo.updatePrinter(
+            mini.id,
+            update(mini, capacity: 10),
+          )).platesRemaining,
+          7,
+        );
+        // Lowered, the count clamps; none clears it; a new one starts full.
+        expect(
+          (await repo.updatePrinter(
+            mini.id,
+            update(mini, capacity: 5),
+          )).platesRemaining,
+          5,
+        );
+        expect(
+          (await repo.updatePrinter(mini.id, update(mini))).platesRemaining,
+          isNull,
+        );
+        expect(
+          (await repo.updatePrinter(
+            mini.id,
+            update(mini, capacity: 10),
+          )).platesRemaining,
+          10,
+        );
+      });
+
+      test(
+        'refill resets to the capacity and refuses where there is none',
+        () async {
+          final commands = PrinterCommandsRepository(dio);
+          final all = await rows();
+
+          await commands.refillPlates(all['P2S']!.id);
+          expect((await rows())['P2S']!.platesLeft, 6);
+
+          await expectLater(
+            commands.refillPlates(all['X1 Carbon']!.id),
+            throwsA(isA<ApiException>()),
+          );
+        },
+      );
+    });
+
     test('the H3C shows the rack printer features', () async {
       final h3c = (await PrintersRepository(
         dio,
@@ -93,7 +261,7 @@ void main() {
       final unit = h3c.ams!.single;
       expect(unit.isAms3h, isTrue);
       expect(unit.hasDryer, isTrue);
-      expect(unit.trays, hasLength(rackSlotCount));
+      expect(unit.trays, hasLength(maxRackSlotCount));
       expect(h3c.trayLayout.rack, isTrue);
       expect(h3c.activeTray?.trayColor, 'F7D959FF');
       expect(h3c.vtTray, hasLength(9));
@@ -107,6 +275,27 @@ void main() {
       );
     });
 
+    test('the P3C shows its AMS 3P: seven slots, one in its hotend', () async {
+      final p3c = (await PrintersRepository(dio).fetchStatus(8))!;
+      final unit = p3c.ams!.single;
+      expect(unit.isAms3p, isTrue);
+      expect(unit.trays, hasLength(7));
+      expect(unit.takesSlotCommands, isTrue);
+      expect(unit.hasRackSlotInHotend, isTrue);
+      expect(p3c.activeTray?.trayColor, 'BB3D43FF');
+      expect(p3c.vtTray, hasLength(7));
+      expect(p3c.trayLayout.rackSlots, 7);
+      expect(
+        rackCardPositions(
+          p3c.nozzleRack,
+          rackPrinter: true,
+          rackSize: p3c.trayLayout.rackSlots,
+        )!.where((p) => p.mounted).single.position,
+        5,
+      );
+      expect(supportsAirduct(p3c.model), isTrue);
+    });
+
     test('the H3C rack nozzles report their own figures, one without a print '
         'time', () async {
       final h3c = (await PrintersRepository(
@@ -114,7 +303,7 @@ void main() {
       ).fetchAll()).firstWhere((p) => p.printer.id == 7).status!;
       final rack = h3c.nozzleRack!;
 
-      expect(rack, hasLength(rackSlotCount));
+      expect(rack, hasLength(maxRackSlotCount));
       expect(rack.every((n) => n.wear != null && n.stat != null), isTrue);
       expect(rack.every((n) => (n.serialNumber ?? '').isNotEmpty), isTrue);
       expect(rack.singleWhere((n) => n.stat == 1).id, 0);
@@ -143,7 +332,7 @@ void main() {
         expect(printers.every((p) => p.servesDispatchPriority), isTrue);
         expect(
           {for (final p in printers) p.id: p.dispatchPriority},
-          {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null},
+          {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null, 8: null},
         );
         expect(
           QueueSettings.fromSettings(
@@ -193,8 +382,9 @@ void main() {
       // Five, not four: the second X1C exists so a pipeline can target the X1C
       // *class* and have more than one candidate — see `_statusSecondX1c`.
       // And a sixth, the H2D, for the one thing none of them has: two nozzles.
-      // The seventh, the H3C, is the only rack printer (AMS 3H, nine inputs).
-      expect(all, hasLength(7));
+      // The seventh and eighth are the rack printers: the H3C (AMS 3H, nine
+      // inputs) and the P3C (AMS 3P, seven).
+      expect(all, hasLength(8));
       final dual = all.firstWhere((p) => p.printer.id == 6);
       expect(dual.printer.nozzleCount, 2);
       expect(dual.status!.temperatures, contains('nozzle_2'));
@@ -230,6 +420,115 @@ void main() {
       expect(list.where((a) => a.timeAccuracy != null), isNotEmpty);
       expect(list.where((a) => a.wearCost != null), isNotEmpty);
       expect(list.every((a) => a.createdByUsername != null), isTrue);
+    });
+
+    test('a print run more than once totals what its runs cost', () async {
+      final repo = ArchiveRepository(dio);
+      final drawer = (await repo.list()).firstWhere(
+        (a) => a.printName == 'Bag dispenser',
+      );
+      final runs = await repo.runs(drawer.id);
+
+      expect(runs.length, drawer.runCount);
+      expect(drawer.showsRunTotals, isTrue);
+      expect(
+        drawer.totalFilamentCost,
+        closeTo(runs.fold<double>(0, (sum, r) => sum + (r.cost ?? 0)), 0.005),
+      );
+      expect(drawer.totalFilamentCost, isNot(drawer.cost));
+    });
+
+    test(
+      'deleting prints of an archive brings its counts and totals along',
+      () async {
+        // Own backend: the deletion must not leak into the shared one.
+        final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+          ..httpClientAdapter = DemoHttpClientAdapter(
+            DemoBackend.fresh().handle,
+            latency: Duration.zero,
+          );
+        final repo = ArchiveRepository(own);
+        final log = PrintLogRepository(own);
+        Future<Archive> drawer() async => (await repo.list()).firstWhere(
+          (a) => a.printName == 'Bag dispenser',
+        );
+        final before = await drawer();
+        final runs = await repo.runs(before.id);
+
+        await log.deleteEntry(runs.first.id);
+        final two = await drawer();
+        expect(two.runCount, before.runCount - 1);
+        expect(two.showsRunTotals, isTrue);
+        expect(two.totalFilamentCost, lessThan(before.totalFilamentCost!));
+
+        for (final run in runs.skip(1)) {
+          await log.deleteEntry(run.id);
+        }
+        final none = await drawer();
+        expect(none.runCount, 0);
+        expect(none.showsRunTotals, isFalse);
+        expect(none.totalFilamentCost, isNull);
+        expect(none.totalCost, isNotNull, reason: 'its own figures come back');
+      },
+    );
+
+    test(
+      'Unload All is answered for the rack printers and refused for the rest',
+      () async {
+        final repo = PrinterCommandsRepository(dio);
+        final h3c = (await PrintersRepository(dio).fetchStatus(7))!;
+
+        expect(h3c.ams!.single.hasRackSlotInHotend, isTrue);
+        await repo.amsUnloadAll(7);
+        await repo.amsUnloadAll(8);
+        await expectLater(
+          repo.amsUnloadAll(1),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 400),
+          ),
+        );
+      },
+    );
+
+    test('duplicating queue jobs copies the queued and the printing, and '
+        'counts the rest', () async {
+      // Own backend: the copies must not leak into the shared one.
+      final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(
+          DemoBackend.fresh().handle,
+          latency: Duration.zero,
+        );
+      final queue = QueueRepository(own);
+      final pending = await queue.fetch(status: 'pending');
+      final printing = await queue.fetch(status: 'printing');
+      final done = await queue.fetchHistory();
+      expect(pending, isNotEmpty);
+      expect(printing, isNotEmpty);
+      expect(done, isNotEmpty);
+
+      final result = await queue.duplicate([
+        pending.first.id,
+        printing.first.id,
+        done.first.id,
+        999999,
+      ]);
+
+      expect(result.created, hasLength(2));
+      expect(result.skipped, 2);
+      final after = await queue.fetch(status: 'pending');
+      expect(after.length, pending.length + 2);
+      expect(
+        after.map((i) => i.id),
+        containsAll(result.created),
+        reason: 'the copies are queued, not running',
+      );
+      expect(
+        after
+            .where((i) => result.created.contains(i.id))
+            .every((i) => i.position > pending.first.position),
+        isTrue,
+        reason: 'at the end of the queue',
+      );
     });
 
     test('queue has pending items', () async {
@@ -788,6 +1087,7 @@ void main() {
       expect(found, isNotEmpty);
       final preview = await repo.purgePreview(olderThanDays: 5);
       expect(preview.count, greaterThan(0));
+      expect(preview.favoritesKept, 1);
     });
 
     test('plates: one demo print is multi-plate, the rest are not', () async {
@@ -944,7 +1244,17 @@ void main() {
       expect(result.merged, [group.survivor.id]);
       expect(result.skipped.single.reason, 'not_a_group');
       expect((await repo.list()).length, before - 1);
-      expect(await repo.runs(group.survivor.id), hasLength(2));
+      final runs = await repo.runs(group.survivor.id);
+      expect(runs, hasLength(2));
+      // The merged archive's totals are those of both prints, not the one the
+      // survivor had before.
+      final merged = (await repo.list()).firstWhere(
+        (a) => a.id == group.survivor.id,
+      );
+      expect(
+        merged.totalFilamentCost,
+        closeTo(runs.fold<double>(0, (sum, r) => sum + (r.cost ?? 0)), 0.005),
+      );
       expect(await repo.mergeCount(), 0);
     });
 
@@ -1337,13 +1647,143 @@ void main() {
     });
   });
 
+  group('maintenance log', () {
+    // Own backend: the resets and deletions must not leak into the shared one.
+    MaintenanceRepository fresh() => MaintenanceRepository(
+      Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(
+          DemoBackend.fresh().handle,
+          latency: Duration.zero,
+        ),
+    );
+
+    test(
+      'a printer\'s log is its resets, newest first, with who and when',
+      () async {
+        final repo = fresh();
+
+        final page = await repo.fetchLog(1);
+
+        expect(page.total, 3);
+        expect(page.items.map((e) => e.id), [4, 2, 1]);
+        expect(page.items.first.performedByUsername, DemoConfig.username);
+        expect(page.items.any((e) => e.notes != null), isTrue);
+      },
+    );
+
+    test(
+      'a reset enters the log with its comment and the printer\'s hours',
+      () async {
+        final repo = fresh();
+        final overview = await repo.fetchOverview();
+        final item = overview
+            .firstWhere((o) => o.printerId == 1)
+            .maintenanceItems
+            .first;
+        final before = (await repo.fetchLog(1)).total;
+
+        await repo.perform(item.id, notes: 'Done in the demo');
+
+        final page = await repo.fetchLog(1);
+        expect(page.total, before + 1);
+        expect(page.items.first.notes, 'Done in the demo');
+        expect(page.items.first.maintenanceTypeName, item.maintenanceTypeName);
+        expect(page.items.first.hoursAtMaintenance, greaterThan(0));
+      },
+    );
+
+    test('paging and an unknown printer', () async {
+      final repo = fresh();
+
+      expect((await repo.fetchLog(1, limit: 2)).items, hasLength(2));
+      expect((await repo.fetchLog(1, offset: 2)).items, hasLength(1));
+      final beyond = await repo.fetchLog(1, offset: 100);
+      expect(beyond.items, isEmpty);
+      expect(beyond.total, 3);
+      await expectLater(
+        repo.fetchLog(999),
+        throwsA(
+          isA<AppApiException>().having((e) => e.statusCode, 'status', 404),
+        ),
+      );
+    });
+
+    test('an entry goes, and the task\'s state stays', () async {
+      final repo = fresh();
+      final first = (await repo.fetchLog(1)).items.first;
+
+      await repo.deleteLogEntry(first.id);
+
+      expect(
+        (await repo.fetchLog(1)).items.map((e) => e.id),
+        isNot(contains(first.id)),
+      );
+      await expectLater(
+        repo.deleteLogEntry(first.id),
+        throwsA(
+          isA<AppApiException>().having((e) => e.statusCode, 'status', 404),
+        ),
+      );
+    });
+
+    test('a cleanup takes the older entries, of a printer or of all', () async {
+      final repo = fresh();
+
+      // Printer 1 has entries 20, 60 and 120 days old; 30 days keeps one.
+      expect(await repo.cleanUpLog(olderThanDays: 30, printerId: 1), 2);
+      expect((await repo.fetchLog(1)).total, 1);
+      // Printer 2 had 45 and 10 days: a fleet cleanup at 30 takes one more.
+      expect(await repo.cleanUpLog(olderThanDays: 30), 1);
+      expect((await repo.fetchLog(2)).total, 1);
+      expect(await repo.cleanUpLog(olderThanDays: 36500), 0);
+    });
+
+    test('the export is CSV with a byte order mark and a header', () async {
+      final file = await fresh().exportLog(printerId: 1);
+
+      expect(file.bytes.take(3), [0xEF, 0xBB, 0xBF]);
+      expect(
+        utf8.decode(file.bytes.skip(3).toList()),
+        startsWith('Performed at (UTC),Printer,Task,'),
+      );
+    });
+  });
+
   group('maintenance', () {
+    // `_get_printer_maintenance_internal` counts a task only `if enabled`.
+    test('a muted task counts neither as due nor as a warning', () async {
+      // Own backend: the mute must not leak into the shared one.
+      final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(DemoBackend.fresh().handle);
+      final repo = MaintenanceRepository(own);
+      Future<PrinterMaintenanceOverview> x1c() async =>
+          (await repo.fetchOverview()).firstWhere((o) => o.printerId == 1);
+      final before = await x1c();
+      final due = before.maintenanceItems.firstWhere((i) => i.isDue);
+
+      await repo.updateItem(due.id, enabled: false);
+
+      final after = await x1c();
+      expect(after.dueCount, before.dueCount - 1);
+      expect(after.warningCount, before.warningCount);
+      expect(
+        after.maintenanceItems.firstWhere((i) => i.id == due.id).enabled,
+        isFalse,
+      );
+
+      final warned = after.maintenanceItems.firstWhere(
+        (i) => i.isWarning && !i.isDue,
+      );
+      await repo.updateItem(warned.id, enabled: false);
+      expect((await x1c()).warningCount, after.warningCount - 1);
+    });
+
     test('overview, types, perform resets counters', () async {
       final repo = MaintenanceRepository(dio);
       final overview = await repo.fetchOverview();
       expect(
         overview,
-        hasLength(7),
+        hasLength(8),
         reason: 'one row per printer in the fleet',
       );
       final x1c = overview.firstWhere((o) => o.printerId == 1);
@@ -1370,6 +1810,43 @@ void main() {
     });
 
     final source = NativeInventorySource(dio);
+
+    test('assigning a spool answers all three ways the server does', () async {
+      final loaded = (await PrintersRepository(
+        dio,
+      ).fetchStatus(5))!.ams!.first.trays!.first;
+      expect(loaded.trayType, isNotNull, reason: 'the configured case');
+      final held = {
+        for (final a in await source.fetchAssignments())
+          (a.printerId, a.amsId, a.trayId),
+      };
+
+      // A4 on the X1 Carbon is the demo's empty slot; the A1 mini is offline.
+      for (final (printerId, trayId, outcome) in [
+        (5, 0, SlotConfigOutcome.configured),
+        (1, 3, SlotConfigOutcome.waitsForSpool),
+        (3, 3, SlotConfigOutcome.waitsForPrinter),
+      ]) {
+        // The demo is one instance across this file, so only a free slot is
+        // taken, and given back.
+        expect(held, isNot(contains((printerId, 0, trayId))));
+        final draft = SpoolAssignmentDraft(
+          spoolId: 7,
+          printerId: printerId,
+          amsId: 0,
+          trayId: trayId,
+        );
+        expect(await source.assignSpool(draft), outcome, reason: '$printerId');
+        await source.unassignSpool(printerId, 0, trayId);
+      }
+    });
+
+    test('the spool re-read before a job is on offer', () async {
+      final settings = QueueSettings.fromSettings(
+        await ServerSettingsRepository(dio).fetch(),
+      );
+      expect(settings.flag(QueueSetting.rereadSpools), isTrue);
+    });
 
     test('the printing job follows its backup spool', () async {
       final item = (await QueueRepository(
@@ -1726,8 +2203,10 @@ void main() {
     test('files, folders, stats, trash', () async {
       final repo = LibraryRepository(dio);
       final rootFiles = await repo.listFiles();
-      // The four un-sliced sources; every sliced output sits in a folder.
-      expect(rootFiles, hasLength(4));
+      // The four un-sliced sources, the one sliced file at the root, and its
+      // version listed from a folder.
+      expect(rootFiles, hasLength(6));
+      expect(rootFiles.where((f) => !f.variantElsewhere), hasLength(5));
       final all = await repo.listAllFiles();
       expect(all.length, greaterThanOrEqualTo(6));
       final folderFiles = await repo.listFiles(folderId: 1);
@@ -1737,6 +2216,26 @@ void main() {
       expect(stats.totalFiles, all.length);
       expect(await repo.listTrash(), isEmpty);
     });
+
+    test(
+      'queueing a file that clears its plate carries the flag over',
+      () async {
+        // The real route copies `clears_plate` off each file (library.py).
+        final flagged = (await LibraryRepository(
+          dio,
+        ).listAllFiles()).firstWhere((f) => f.clearsPlate);
+
+        await dio.post<dynamic>(
+          '/api/v1/library/files/add-to-queue',
+          data: {
+            'file_ids': [flagged.id],
+          },
+        );
+
+        final queue = await QueueRepository(dio).fetch();
+        expect(queue.last.clearsPlate, isTrue);
+      },
+    );
 
     test('a folder moves into another one and back to the root', () async {
       final repo = LibraryRepository(dio);
@@ -1898,10 +2397,10 @@ void main() {
       // REST poll, and the service isolate — which polls no statuses of its
       // own — never: the notification said "2 printing" while the dashboard
       // said three.
-      expect(DemoBackend.instance.printerIds, hasLength(7));
+      expect(DemoBackend.instance.printerIds, hasLength(8));
       expect(
         DemoBackend.instance.printerIds,
-        containsAll([1, 2, 3, 4, 5, 6, 7]),
+        containsAll([1, 2, 3, 4, 5, 6, 7, 8]),
       );
     });
 
@@ -2191,6 +2690,136 @@ void main() {
     });
   });
 
+  group('the to-do list (#3615)', () {
+    Future<QueueTodo> read() => QueueRepository(dio).fetchTodo();
+
+    Iterable<TodoEntry> entries(QueueTodo t) =>
+        t.groups.expand((g) => g.entries);
+
+    test('shows the kinds a person has to deal with', () async {
+      final todo = await read();
+      final kinds = entries(todo).map((e) => e.kind).toSet();
+
+      expect(
+        kinds,
+        containsAll([
+          QueueTodoKind.plateClear,
+          QueueTodoKind.sensorInterlock,
+          QueueTodoKind.loadFilament,
+          QueueTodoKind.startStaged,
+        ]),
+      );
+      expect(todo.count, entries(todo).length);
+      expect(todo.groups.any((g) => g.printerId == null), isTrue);
+    });
+
+    test('has a spool that is short and one that is out of stock', () async {
+      final filaments = entries(await read()).expand((e) => e.filaments);
+
+      expect(
+        filaments.where((f) => f.short && f.shortTrays.isNotEmpty),
+        isNotEmpty,
+      );
+      expect(filaments.where((f) => f.noStock), isNotEmpty);
+    });
+
+    test('a plate confirmed takes its entry away', () async {
+      final commands = PrinterCommandsRepository(dio);
+      expect(
+        entries(await read()).where((e) => e.kind == QueueTodoKind.plateClear),
+        isNotEmpty,
+      );
+
+      await commands.clearPlate(3);
+
+      expect(
+        entries(await read()).where((e) => e.kind == QueueTodoKind.plateClear),
+        isEmpty,
+      );
+    });
+
+    test('an empty plate changer with a job waiting is an entry, and a refill '
+        'takes it away', () async {
+      final repo = PrintersRepository(dio);
+      final commands = PrinterCommandsRepository(dio);
+      // Printer 3 has a job waiting; empty its changer by lowering the count.
+      final mini = (await repo.fetchPrinters()).firstWhere((p) => p.id == 3);
+      await dio.patch<dynamic>(
+        '/api/v1/printers/3',
+        data: {'plates_remaining': 0},
+      );
+      final empty = entries(
+        await read(),
+      ).where((e) => e.kind == QueueTodoKind.plateChangerEmpty).single;
+      expect(empty.plateCapacity, mini.plateCapacity);
+
+      await commands.refillPlates(3);
+
+      expect(
+        entries(
+          await read(),
+        ).where((e) => e.kind == QueueTodoKind.plateChangerEmpty),
+        isEmpty,
+      );
+    });
+  });
+
+  group('clears its own plate (#3576)', () {
+    test('the library, the queue and the archives carry the flag', () async {
+      final files = await LibraryRepository(dio).listFiles(folderId: 1);
+      final jobs = await QueueRepository(dio).fetch();
+
+      expect(files.where((f) => f.clearsPlate), isNotEmpty);
+      expect(files.where((f) => !f.clearsPlate), isNotEmpty);
+      expect(jobs.where((j) => j.clearsPlate), isNotEmpty);
+      expect(
+        (await ArchiveRepository(dio).list()).where((a) => a.clearsPlate),
+        isNotEmpty,
+      );
+    });
+
+    test('a file flag is written and read back', () async {
+      final library = LibraryRepository(dio);
+      final file = (await library.listFiles()).firstWhere(
+        (f) => !f.clearsPlate,
+      );
+
+      await library.setFileClearsPlate(file.id, clearsPlate: true);
+
+      expect(
+        (await library.listFiles())
+            .firstWhere((f) => f.id == file.id)
+            .clearsPlate,
+        isTrue,
+      );
+    });
+
+    test(
+      'an update and a bulk update change the job and its alternatives',
+      () async {
+        final queue = QueueRepository(dio);
+        final job = (await queue.fetch(
+          status: 'pending',
+        )).firstWhere((j) => !j.clearsPlate);
+
+        await queue.updateItem(job.id, clearsPlate: true);
+        expect(
+          (await queue.fetch()).firstWhere((j) => j.id == job.id).clearsPlate,
+          isTrue,
+        );
+
+        final result = await queue.bulkUpdate([
+          job.id,
+        ], const QueueBulkChanges(clearsPlate: false));
+        expect(result.updated, 1);
+        expect(
+          (await queue.fetch()).firstWhere((j) => j.id == job.id).clearsPlate,
+          isFalse,
+        );
+      },
+    );
+  });
+
   group('printer commands (mutate simulation — keep last)', () {
     final commands = PrinterCommandsRepository(dio);
     final printers = PrintersRepository(dio);
@@ -2216,6 +2845,40 @@ void main() {
     });
   });
 
+  test('the second X1C heats a queue job until Start now', () async {
+    final printers = PrintersRepository(dio);
+    final queue = QueueRepository(dio);
+    final preheat = (await printers.fetchStatus(5))!.queuePreheat!;
+    expect(preheat.soaking, isTrue);
+    expect(
+      (await queue.fetch(status: 'pending')).map((i) => i.id),
+      contains(preheat.queueItemId),
+    );
+
+    await queue.startNow(preheat.queueItemId);
+
+    expect((await printers.fetchStatus(5))!.queuePreheat, isNull);
+    await expectLater(
+      queue.startNow(preheat.queueItemId),
+      throwsA(isA<AppApiException>()),
+    );
+  });
+
+  test('3D Filament Profiles: a barcode, a pick and a link', () async {
+    final threedfp = ThreeDfpRepository(dio);
+    expect((await threedfp.status())!.connected, isTrue);
+    final found = await threedfp.lookup('4012345678901');
+    expect(found.map((f) => f.isSummary), [true, true]);
+    expect((await threedfp.filament(found.last.id)).stores, hasLength(2));
+    expect((await threedfp.lookup('101')).single.id, 101);
+
+    await threedfp.setSpoolLink(spoolman: false, spoolId: 2, filamentId: 102);
+    expect(
+      (await threedfp.spoolLink(spoolman: false, spoolId: 2))!.filamentId,
+      102,
+    );
+  });
+
   group('library variant groups', () {
     final library = LibraryRepository(dio);
 
@@ -2238,14 +2901,32 @@ void main() {
       expect(grouped.variantGroupId, group.id);
       expect(grouped.hasVariants, isTrue);
 
-      expect((await library.variantGroupForFile(p1s.id))?.id, group.id);
+      expect((await library.variantGroup(group.id))?.id, group.id);
 
       await library.deleteVariantGroup(group.id);
       final ungrouped = (await library.listAllFiles()).firstWhere(
         (f) => f.id == x1c.id,
       );
       expect(ungrouped.variantGroupId, isNull);
-      expect(await library.variantGroupForFile(p1s.id), isNull);
+      expect(await library.variantGroup(group.id), isNull);
+    });
+
+    test('the seeded group folds, with a version from a folder', () async {
+      final root = await library.listFiles();
+      final versions = root.where((f) => f.variantGroupId == 1).toList();
+
+      expect(versions.map((f) => f.variantElsewhere), [false, true]);
+      expect(versions.map((f) => f.variantPosition), [0, 1]);
+      expect(versions.last.folderName, 'Household');
+
+      // Not a file of this group.
+      await expectLater(
+        library.removeVariantGroupMember(1, 1),
+        throwsA(isA<AppApiException>()),
+      );
+      await library.removeVariantGroupMember(1, versions.last.id);
+      // One version is no choice, so the group goes with it.
+      expect(await library.variantGroup(1), isNull);
     });
 
     test('two files sliced for the same printer are refused', () async {
@@ -2782,7 +3463,7 @@ void main() {
 
       expect(byName['Workshop']!.printerCount, 5);
       expect(byName['Workshop']!.icon, 'wrench');
-      expect(byName['Office']!.printerCount, 2);
+      expect(byName['Office']!.printerCount, 3);
       expect(byName['Storage']!.printerCount, 0);
       expect(rows.map((l) => l.name), orderedEquals([...byName.keys]..sort()));
     });
@@ -2804,12 +3485,12 @@ void main() {
             icon: 'home',
           ),
         );
-        expect(renamed.printerCount, 2);
+        expect(renamed.printerCount, 3);
         expect(
           (await PrintersRepository(
             dio,
           ).fetchAll()).where((p) => p.printer.location == 'Front office'),
-          hasLength(2),
+          hasLength(3),
         );
 
         await repo.update(
@@ -3211,5 +3892,27 @@ void main() {
         ),
       );
     });
+  });
+
+  test('the demo shows a group limited to some filaments (#3522)', () async {
+    final own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+      ..httpClientAdapter = DemoHttpClientAdapter(
+        DemoBackend.fresh().handle,
+        latency: Duration.zero,
+      );
+    final repo = GroupsRepository(own);
+
+    final students = (await repo.list()).firstWhere(
+      (g) => g.name == 'Students',
+    );
+    expect(repo.filamentRulesCapability.observedAnswer, isTrue);
+    expect(students.filamentAccess!.limited, isTrue);
+    expect((await repo.permissions()).all, isNotEmpty);
+
+    await repo.update(
+      students.id,
+      const GroupUpdateInput(filamentAccess: GroupFilamentAccess()),
+    );
+    expect((await repo.get(students.id)).filamentAccess!.limited, isFalse);
   });
 }

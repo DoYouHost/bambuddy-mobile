@@ -234,6 +234,34 @@ void main() {
     shows: byLogId('pipeline.save_confirm'),
   );
 
+  // --- Nozzles ---
+
+  a11ySurface(
+    'nozzle sheet, single nozzle',
+    home: () => _sliceLauncher(_plain),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.nozzles'));
+    }),
+    shows: byLogId('slice.nozzle_flow'),
+  );
+
+  // The demo's H2D has a 0.6 on the right: picking it shows the warning on the
+  // sheet and, behind it, on the card.
+  a11ySurface(
+    'nozzle sheet, two nozzles and a wrong size',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, find.text(pl.slicePrinter));
+      await a11yTap(tester, find.text('H2D 0.4 nozzle'));
+      await a11yTap(tester, byLogId('slice.nozzles'));
+      await a11yTap(
+        tester,
+        find.widgetWithText(ChoiceChip, pl.sliceSideRight).first,
+      );
+    }),
+    shows: byLogId('slice.nozzle_side'),
+  );
+
   // --- Submitting ---
 
   a11ySurface(

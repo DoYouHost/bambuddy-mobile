@@ -1,21 +1,20 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
-import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/printers/bed_jog.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
-import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/features/camera/camera_pane.dart';
+import 'package:bambuddy_mobile/features/camera/camera_view.dart';
 import 'package:bambuddy_mobile/features/controller/controller_move.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
-import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
-import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import 'controller_harness.dart';
 
 const _phone = Size(844, 390);
 
@@ -41,40 +40,26 @@ void main() {
     String? model = 'X1C',
     BedJogConvention? convention,
     Size size = _phone,
+    bool camera = false,
   }) async {
-    useLogicalWindow(tester, size);
     commands = RecordingCommands();
-    SharedPreferences.setMockInitialValues({});
-    final sp = await SharedPreferences.getInstance();
-    await pumpPhone(
+    await pumpControllerPanel(
       tester,
-      const Scaffold(
-        body: Padding(
-          padding: EdgeInsets.all(16),
-          // Scaled as the screen scales its body.
-          child: ScaleToFit(child: ControllerMove(printerId: 1)),
-        ),
-      ),
+      scaledControllerBody(const ControllerMove(printerId: 1)),
+      status: status,
+      model: model,
+      size: size,
+      // The camera card changes the layout of the whole tab, so the tests of
+      // that layout run without it and the camera has a group of its own.
+      prefs: {
+        'controller_prefs': jsonEncode({'live_camera': camera}),
+      },
       overrides: [
-        sharedPreferencesProvider.overrideWithValue(sp),
-        noServerProfileOverride,
         printerCommandsRepositoryProvider.overrideWithValue(commands),
         if (convention != null)
           bedJogConventionProvider.overrideWith((ref) async => convention),
-        fixedDashboardOverride(
-          DashboardState(
-            printers: [
-              PrinterWithStatus(
-                printer: Printer(id: 1, name: 'P', model: model),
-                status: status,
-              ),
-            ],
-          ),
-        ),
-        inertStatusesOverride,
       ],
     );
-    await tester.pump();
   }
 
   Future<void> tap(WidgetTester tester, String id, {int index = 0}) async {
@@ -515,6 +500,201 @@ void main() {
         lessThan(200),
         reason: 'on one row',
       );
+    });
+  });
+
+  group('with the camera', () {
+    const jogs = [
+      'controller.jog_x_plus',
+      'controller.jog_y_minus',
+      'controller.jog_z_up',
+      'controller.jog_z_down',
+      'controller.jog_extrude',
+      'controller.jog_retract',
+      'controller.home',
+    ];
+
+    testWidgets('the picture is on the tab, and nothing on it scrolls', (
+      tester,
+    ) async {
+      await pump(tester, _status(), camera: true);
+
+      expect(find.byType(CameraPane), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ControllerMove),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('every jog is still a touch target at the design size', (
+      tester,
+    ) async {
+      // The design size exactly: the body's 800 x 360 plus the padding the
+      // harness puts round it.
+      await pump(tester, _status(), camera: true, size: const Size(832, 392));
+
+      for (final id in jogs) {
+        final size = tester.getRect(byLogId(id)).size;
+        expect(size.height, greaterThanOrEqualTo(44), reason: id);
+        expect(size.width, greaterThanOrEqualTo(44), reason: id);
+      }
+    });
+
+    testWidgets('on a wider screen the picture gives way, and the buttons '
+        'under it stay touch targets', (tester) async {
+      // 1000 x 392: a long phone. The column is wider and a 1.9:1 picture
+      // would be taller than the extruder card has room for.
+      await pump(
+        tester,
+        _status(twoNozzles: true, extruder: 0),
+        camera: true,
+        size: const Size(1000, 392),
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final id in [
+        'controller.jog_extrude',
+        'controller.jog_retract',
+        'controller.jog_nozzle',
+        'controller.length_preset',
+      ]) {
+        final size = tester.getRect(byLogId(id).first).size;
+        expect(size.height, greaterThanOrEqualTo(44), reason: id);
+      }
+    });
+
+    test(
+      'the picture is left out where the column has no room worth drawing',
+      () {
+        // The extruder card's least (186: padding and border 26, title 44, the
+        // choices 56, the buttons 44, three gaps of 8 less the one below) and the
+        // gap under the picture.
+        const least = 186.0 + 8;
+        expect(ControllerMove.cameraHeightCap(least + 55), isNull);
+        expect(ControllerMove.cameraHeightCap(least + 56), 56);
+        expect(ControllerMove.cameraHeightCap(0), isNull);
+      },
+    );
+
+    testWidgets('two nozzles at a text size just under the large one keep '
+        'their labels on one line, cut rather than wrapped', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.29;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await pump(
+        tester,
+        _status(twoNozzles: true, extruder: 0),
+        camera: true,
+        size: const Size(832, 392),
+      );
+
+      expect(tester.takeException(), isNull);
+      for (final choice in byLogId('controller.jog_nozzle').evaluate()) {
+        final label = find.descendant(
+          of: find.byWidget(choice.widget),
+          matching: find.byType(Text),
+        );
+        expect(tester.getSize(label).height, lessThan(40));
+        final text = tester.widget<Text>(label);
+        expect(text.maxLines, 1);
+        expect(text.overflow, TextOverflow.ellipsis);
+      }
+    });
+
+    testWidgets('the extruder sits under the picture, Extrude beside Retract', (
+      tester,
+    ) async {
+      await pump(tester, _status(), camera: true);
+
+      final picture = tester.getRect(find.byType(CameraPane));
+      final length = tester.getRect(byLogId('controller.length_preset').first);
+      final extrude = tester.getRect(byLogId('controller.jog_extrude'));
+      final retract = tester.getRect(byLogId('controller.jog_retract'));
+      final z = tester.getRect(byLogId('controller.jog_z_up'));
+      expect(length.top, greaterThan(picture.bottom));
+      expect(extrude.top, greaterThan(length.bottom));
+      expect(retract.top, closeTo(extrude.top, 0.5));
+      expect(retract.left, greaterThan(extrude.right));
+      expect(picture.left, greaterThan(z.right), reason: 'the axes come first');
+    });
+
+    testWidgets(
+      'on two nozzles the choice is in the card\'s title, and works',
+      (tester) async {
+        await pump(
+          tester,
+          _status(extruder: 0, twoNozzles: true),
+          camera: true,
+          // The design size exactly: the body's 800 x 360 plus the padding the
+          // harness puts round it.
+          size: const Size(832, 392),
+        );
+
+        final choice = tester.getRect(byLogId('controller.jog_nozzle').first);
+        final extrude = tester.getRect(byLogId('controller.jog_extrude'));
+        expect(choice.height, greaterThanOrEqualTo(44));
+        expect(choice.bottom, lessThan(extrude.top));
+
+        await tap(tester, 'controller.jog_nozzle', index: 0);
+        expect(commands.calls, contains('extruder:1:1'));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('extrude and retract still send the chosen length', (
+      tester,
+    ) async {
+      await pump(tester, _status(), camera: true);
+
+      await tap(tester, 'controller.length_preset', index: 2);
+      await tap(tester, 'controller.jog_extrude');
+      await tester.pump();
+      await tap(tester, 'controller.jog_retract');
+
+      expect(commands.calls.where((c) => c.startsWith('extruderJog')), [
+        'extruderJog:1:25.0',
+        'extruderJog:1:-25.0',
+      ]);
+    });
+
+    testWidgets('the "Live camera" setting off brings the old layout back', (
+      tester,
+    ) async {
+      await pump(tester, _status(), camera: false);
+
+      expect(find.byType(CameraPane), findsNothing);
+      final extrude = tester.getRect(byLogId('controller.jog_extrude'));
+      final retract = tester.getRect(byLogId('controller.jog_retract'));
+      expect(retract.top, greaterThan(extrude.bottom), reason: 'stacked');
+    });
+
+    testWidgets('a printer that does not answer has no picture to show', (
+      tester,
+    ) async {
+      await pump(tester, _status(connected: false), camera: true);
+
+      expect(find.byType(CameraPane), findsNothing);
+    });
+
+    testWidgets('at a large text size, where the tab scrolls, the picture '
+        'is left to the Overview', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      await pump(tester, _status(), camera: true);
+
+      expect(find.byType(CameraPane), findsNothing);
+    });
+
+    testWidgets('the picture opens the full-screen camera', (tester) async {
+      await pump(tester, _status(), camera: true);
+
+      await tester.tap(byLogId('camera.enlarge'));
+      await settle(tester);
+
+      expect(find.byType(CameraView), findsOneWidget);
     });
   });
 

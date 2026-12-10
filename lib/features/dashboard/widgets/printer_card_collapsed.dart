@@ -15,12 +15,17 @@ class _CollapsedCard extends ConsumerWidget {
   const _CollapsedCard({
     required this.name,
     required this.status,
+    required this.printer,
     required this.offline,
     required this.onExpand,
   });
 
   final String name;
   final PrinterStatus? status;
+
+  /// Whose card this is: its plate-clear policy (#2860) and its plate changer
+  /// (#3575) both change what the first line shows.
+  final Printer printer;
 
   /// The debounced reading the full card collapses on (`PrinterCard._offline`),
   /// so both looks agree on when a printer counts as gone.
@@ -35,6 +40,7 @@ class _CollapsedCard extends ConsumerWidget {
     final status = this.status;
     final connected = status?.connected ?? false;
     final printing = !offline && (status?.isPrinting ?? false);
+    final preheat = offline ? null : status?.shownPreheat;
     final progress = status?.progress;
     final showPercent =
         printing && progress != null && status!.preparingStage == null;
@@ -43,6 +49,10 @@ class _CollapsedCard extends ConsumerWidget {
       tokens: t,
       child: _HeaderLine(
         leading: _leadIcon(context, ref, t, l10n),
+        // The slot is the changer's even while a fault or a waiting plate holds
+        // the glyph, so the name does not move when one comes and goes.
+        leadingWidth: _PlateChangerGlyph.leadingWidth(printer),
+        leadingGap: _PlateChangerGlyph.leadingGap(printer),
         name: name,
         afterName: showPercent ? '${status.progressPercent}%' : null,
         belowName: printing
@@ -53,10 +63,24 @@ class _CollapsedCard extends ConsumerWidget {
                   height: DashStroke.regular,
                 ),
               )
+            : preheat != null
+            ? Padding(
+                padding: const EdgeInsets.only(top: DashSpace.xs),
+                child: PreheatClock(
+                  preheat: preheat,
+                  builder: (context, now) => PreheatBar(
+                    preheat: preheat,
+                    temperatures: status!.temperatures,
+                    height: DashStroke.regular,
+                    now: now,
+                  ),
+                ),
+              )
             : null,
         status: _StateChip(
           label: offline ? l10n.statusOffline : _stateChipLabel(l10n, status),
           offline: offline || !connected,
+          heating: preheat != null,
         ),
         toggle: onExpand == null
             ? null
@@ -87,7 +111,12 @@ class _CollapsedCard extends ConsumerWidget {
         ),
       );
     }
-    if (plateClearOffer(ref, status) != ControlOffer.hidden) {
+    if (plateClearOffer(
+          ref,
+          status,
+          printerOverride: printer.requirePlateClear,
+        ) !=
+        ControlOffer.hidden) {
       return Tooltip(
         message: l10n.plateClearBadge,
         child: _IconSquare(
@@ -97,9 +126,15 @@ class _CollapsedCard extends ConsumerWidget {
         ),
       );
     }
-    return _IconSquare(
-      tokens: t,
-      offline: offline || !(status?.connected ?? false),
+    // A fault and a plate waiting each take the glyph for something that needs
+    // doing now; the plate changer's count is on the glyph in every other case
+    // and on the expanded card in these.
+    return _PlateChangerGlyph(
+      printer: printer,
+      child: _IconSquare(
+        tokens: t,
+        offline: offline || !(status?.connected ?? false),
+      ),
     );
   }
 }

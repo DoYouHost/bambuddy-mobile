@@ -1,5 +1,6 @@
 import 'package:app_util/app_util.dart';
 
+import '../ams/filament_scope.dart';
 import 'json_utils.dart';
 
 /// One group the signed-in user belongs to (`GroupBrief` server-side:
@@ -33,6 +34,7 @@ class CurrentUser {
     this.groups = const [],
     this.permissions = const {},
     this.permissionsKnown = true,
+    this.filamentPolicies,
     this.createdAt,
   });
 
@@ -54,6 +56,7 @@ class CurrentUser {
     // answer 403. Only a response that omits the field entirely (or sends
     // something that isn't a list) leaves us without an answer.
     permissionsKnown: json['permissions'] is List,
+    filamentPolicies: FilamentPolicy.listFrom(json['filament_policies']),
     createdAt: dateTimeFromJson(json['created_at']),
   );
 
@@ -87,6 +90,10 @@ class CurrentUser {
   /// recognise — and then [can] answers yes to everything, leaving the server
   /// as the sole enforcer exactly as it is today.
   final bool permissionsKnown;
+
+  /// The rules of the user's filament-limited groups (#3522); null is "every
+  /// filament". An API key answers with its owner's.
+  final List<FilamentPolicy>? filamentPolicies;
 
   final DateTime? createdAt;
 
@@ -168,12 +175,29 @@ abstract final class Permissions {
   /// Saving, renaming and deleting a label template, among the rest of the
   /// inventory writes. `backend/app/core/permissions.py::Permission`
   static const inventoryUpdate = 'inventory:update';
+  static const projectsUpdate = 'projects:update';
+
+  /// Reading the spools. An API key holds it with `can_read_status`.
+  static const inventoryRead = 'inventory:read';
 
   /// Driving a printer: pause, stop, smart plugs. The bulk queue edit greys its
   /// "power off when done" row without it, as the web does — the route itself
   /// does not ask (`print_queue.py::bulk_update_queue_items`), so this is a
   /// courtesy to the user, not the server's rule.
   static const printersControl = 'printers:control';
+
+  /// Switching `clears_plate` on for a job, a file or an upload (#3576), the one
+  /// permission that also confirms a cleared plate. Switching it off, and an
+  /// edit that sends the value a row already has, ask for nothing. An API key's
+  /// `can_control_printer` scope covers it.
+  static const printersClearPlate = 'printers:clear_plate';
+
+  /// Watching any print's camera. An API key holds it with `can_read_status`.
+  static const cameraView = 'camera:view';
+
+  /// Watching the camera only while the printer runs a queue job of one's own
+  /// (#3854). No API key can hold it, and no older server knows it.
+  static const cameraViewOwn = 'camera:view_own';
 
   /// Writing the server's shared configuration (`PUT /settings/`). Reading it
   /// needs `settings:read`, which every session already has — it rides on an
@@ -222,6 +246,11 @@ abstract final class Permissions {
   /// Deleting anyone's archive. With [archivesUpdateAll] it is what merging
   /// duplicate archives takes (`archives.py::merge_archives`).
   static const archivesDeleteAll = 'archives:delete_all';
+
+  /// Cleaning up the maintenance log and deleting one of its entries; reading
+  /// and exporting it need no more than the key's `can_read_status`. An API key's
+  /// `can_manage_maintenance` is what maps to it.
+  static const maintenanceDelete = 'maintenance:delete';
 
   /// Queueing an archive again — reprint and add to queue alike — on top of
   /// [queueCreate]: reprint-all for any print, reprint-own for the caller's own

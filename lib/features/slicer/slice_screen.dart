@@ -27,10 +27,12 @@ import '../common/dash_async.dart';
 import '../dashboard/ams_slot_config_providers.dart'
     show printerModelRegistryProvider;
 import '../../core/models/slicer_pipeline.dart';
+import '../../core/slicer/slice_nozzles.dart';
 import '../pipelines/pipeline_presets.dart';
 import '../pipelines/pipeline_slice_bar.dart';
 import 'process_settings_screen.dart';
 import 'slice_filament_colours.dart';
+import 'slice_nozzle_card.dart';
 import 'slice_preset_sheet.dart';
 import '../queue/queue_plate_sheet.dart' show plateLabel, showQueuePlateSheet;
 import 'slice_providers.dart';
@@ -39,12 +41,19 @@ import '../../l10n/server_refusal.dart';
 /// What gets sliced — an archive or a library file. Both use the same
 /// `SliceRequest`; only the enqueue endpoint differs.
 class SliceTarget {
-  const SliceTarget.archive(this.id, this.name) : isArchive = true;
-  const SliceTarget.libraryFile(this.id, this.name) : isArchive = false;
+  const SliceTarget.archive(this.id, this.name, {this.printerId})
+    : isArchive = true;
+  const SliceTarget.libraryFile(this.id, this.name)
+    : isArchive = false,
+      printerId = null;
 
   final int id;
   final String name;
   final bool isArchive;
+
+  /// The printer an archive was printed on: a re-slice is for it, so its
+  /// nozzles alone give the defaults.
+  final int? printerId;
 }
 
 /// Opens the slice form for [target]. Returns true if a slice completed
@@ -115,6 +124,14 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// sentinel). The rows then cover every project slot, all of them in use.
   bool _allPlates = false;
 
+  /// Nozzle picks (#3136, #3814): the flow per extruder, null while the form
+  /// follows the printer, and the side per filament row, absent for Auto.
+  List<String>? _pickedFlows;
+  final Map<int, int> _sides = {};
+
+  /// The nozzle choice as the last build saw it; null where there is none.
+  SliceNozzles? _nozzles;
+
   /// The two filters (#3172), remembered on this device.
   late bool _onlyOnline = ref
       .read(settingsRepositoryProvider)
@@ -167,7 +184,9 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     // time to decode — asked now, both answer during the presets spinner.
     final processSettings = ref.watch(processSettingsAvailableProvider).orFalse;
     final layoutOptions = ref.watch(sliceLayoutOptionsProvider).orFalse;
-    final loadedPrinters = ref.watch(loadedSpoolsProvider).value;
+    final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
+    final loadedAsync = ref.watch(loadedSpoolsProvider);
+    final loadedPrinters = loadedAsync.value;
     final facets =
         ref.watch(ownedSpoolFacetsProvider).value ??
         (materials: const <String>{}, brands: const <String>{});
@@ -234,10 +253,9 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             // compatibility is enforced server-side at slice time.
             // Spools count only on printers of the selected profile's model:
             // an A1's AMS says nothing about what an X1C job can start on.
-            final spoolPrinters = printersOfModel(
-              online,
-              printerPresetModel(_printer?.name, registry),
-            );
+            final profileName = printerProfileName(_printer);
+            final profileModel = printerPresetModel(profileName, registry);
+            final spoolPrinters = printersOfModel(online, profileModel);
             final nameIndex = buildFilamentNameIndex(presets.filaments);
             final loadedKeys = matchedFilamentKeys(
               spoolPrinters,
@@ -286,6 +304,37 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             final canUseEmbedded = embedded.matchesPrinter(_printer?.name);
             final asDesigned = _useEmbedded && canUseEmbedded;
 
+            // The file's own settings keep its own flow and sides. Not before the
+            // printers and the plate's filaments are known: the sheet is built
+            // from this build's reading of them.
+            final nozzlesPending =
+                reqsPending || (loadedAsync.isLoading && !loadedAsync.hasValue);
+            SliceNozzles? nozzlesNow() =>
+                !nozzleChoice || asDesigned || nozzlesPending
+                ? null
+                : SliceNozzles.of(
+                    model: profileModel,
+                    diameter:
+                        profileNozzleDiameter(_printer?.name) ??
+                        profileNozzleDiameter(profileName),
+                    printers: widget.target.printerId == null
+                        ? spoolPrinters
+                        : [
+                            for (final p in spoolPrinters)
+                              if (p.id == widget.target.printerId) p,
+                          ],
+                    usedSlots: [
+                      for (var i = 0; i < slotCount; i++)
+                        if (!(discriminated &&
+                            i < reqs.length &&
+                            !reqs[i].usedInPlate))
+                          i,
+                    ],
+                    sides: _sides,
+                    pickedFlows: _pickedFlows,
+                  );
+            _nozzles = nozzlesNow();
+
             // Watched rather than read so the count settles once the sidecar
             // answers; the same family key the settings screen uses, so opening
             // it costs no second request.
@@ -316,6 +365,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                         process: _process,
                         filaments: _filaments,
                         bedType: _bedType,
+                        filamentMap: _nozzles?.requestMap(slotCount),
                         busy: _submitting,
                         onApply: (p) => setState(
                           () => _applyPipeline(p, presets, slotCount),
@@ -377,6 +427,20 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                               style: theme.textTheme.bodySmall,
                             ),
                           ).tagged('slice.as_designed'),
+                        ),
+                      if (_nozzles case final nozzles?)
+                        SliceNozzleCard(
+                          nozzles: nozzles,
+                          onTap: () => showSliceNozzleSheet(
+                            context,
+                            view: () => nozzlesNow()!,
+                            filamentName: (slot) =>
+                                _filaments[slot]?.name ?? l10n.sliceFilament,
+                            onFlows: (flows) =>
+                                setState(() => _pickedFlows = flows),
+                            onSide: (slot, side) =>
+                                setState(() => _sides[slot] = side),
+                          ),
                         ),
                       _slotTile(
                         label: l10n.sliceProcess,
@@ -579,10 +643,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                                 ownedMaterials: facets.materials,
                                 ownedBrands: facets.brands,
                                 registry: registry,
-                                printerModel: printerPresetModel(
-                                  _printer?.name,
-                                  registry,
-                                ),
+                                printerModel: profileModel,
                                 needsMaterial: i < reqs.length
                                     ? reqs[i].type
                                     : null,
@@ -731,6 +792,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     _resizeFilaments(slotCount);
     for (var i = 0; i < _filaments.length; i++) {
       if (i >= pipeline.filamentPresets.length) continue;
+      // The pipeline's side comes with its filament, Auto where it names none.
+      _sides[i] = pipeline.filamentMap?.elementAtOrNull(i) ?? autoSideChoice;
       _explicitFilaments.add(i);
       _spoolOrigins[i] = null;
       _filaments[i] = resolvePresetRef(
@@ -886,7 +949,11 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             value: _allPlates,
             onChanged: _submitting
                 ? null
-                : (v) => setState(() => _allPlates = v),
+                : (v) => setState(() {
+                    _allPlates = v;
+                    // The rows become another set of filaments.
+                    _sides.clear();
+                  }),
             secondary: const Icon(Icons.layers_clear_outlined),
             title: Text(
               l10n.sliceAllPlates(plates.plates.length),
@@ -915,6 +982,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final schema = ref.read(processSchemaProvider).value?.schema;
     setState(() {
       _plate = picked;
+      _sides.clear();
       _filaments = List.filled(_filaments.length, null);
       _spoolOrigins = List.filled(_filaments.length, null);
       _explicitFilaments.clear();
@@ -1253,6 +1321,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // that also hides which servers actually honoured it.
       if (_autoOrient) 'auto_orient': true,
       if (_autoArrange) 'auto_arrange': true,
+      if (_nozzles?.requestFlows case final flows? when !asDesigned)
+        'nozzle_volume_type': flows,
+      if (_nozzles?.requestMap(refs.length) case final map? when !asDesigned)
+        'filament_map': map,
       // What each slot actually prints in, so the output records the spool's
       // colour rather than the slicer's compiled-in green (server #2977). No
       // version gate, unlike the switches above: this is derived from the

@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import '../models/filament_requirement.dart';
 import '../models/printer_status.dart';
 import 'slot_addressing.dart';
+import 'filament_scope.dart';
 
 /// One loaded slot (`LoadedFilament`).
 @immutable
@@ -32,6 +33,7 @@ class LoadedFilament {
     this.traySubBrands = '',
     this.extruderId,
     this.remain = -1,
+    this.blocked = false,
   });
 
   final String type;
@@ -54,10 +56,16 @@ class LoadedFilament {
 
   /// The AMS's own percent, -1 when unknown.
   final int remain;
+
+  /// The user's groups may not print with it (#3522): never picked by itself.
+  final bool blocked;
 }
 
 /// `buildLoadedFilaments`: every slot of [status] that reports a type.
-List<LoadedFilament> buildLoadedFilaments(PrinterStatus? status) {
+List<LoadedFilament> buildLoadedFilaments(
+  PrinterStatus? status, {
+  List<FilamentPolicy>? policies,
+}) {
   if (status == null) return const [];
   final extruderMap = status.amsExtruderMap;
   final externals = status.vtTray ?? const <AmsTray>[];
@@ -100,6 +108,7 @@ List<LoadedFilament> buildLoadedFilaments(PrinterStatus? status) {
           traySubBrands: tray.traySubBrands ?? '',
           extruderId: extruderMap?[amsId],
           remain: tray.remain ?? -1,
+          blocked: !filamentAllowed(policies, type, tray.trayInfoIdx),
         ),
       );
     }
@@ -122,6 +131,7 @@ List<LoadedFilament> buildLoadedFilaments(PrinterStatus? status) {
         traySubBrands: ext.traySubBrands ?? '',
         extruderId: hasDualNozzle ? 255 - id : null,
         remain: ext.remain ?? -1,
+        blocked: !filamentAllowed(policies, type, ext.trayInfoIdx),
       ),
     );
   }
@@ -176,14 +186,15 @@ final _equivalence = {
     for (final t in group) t.toUpperCase(): group.first.toUpperCase(),
 };
 
-String _canonicalFilamentType(String? type) {
+/// `canonicalFilamentType`: equivalent types as the first of their group.
+String canonicalFilamentType(String? type) {
   if (type == null || type.isEmpty) return '';
   final upper = type.toUpperCase();
   return _equivalence[upper] ?? upper;
 }
 
 bool filamentTypesCompatible(String? a, String? b) =>
-    _canonicalFilamentType(a) == _canonicalFilamentType(b);
+    canonicalFilamentType(a) == canonicalFilamentType(b);
 
 /// `colorsAreSimilar`: every RGB channel within [threshold].
 bool colorsAreSimilar(String? a, String? b, {int threshold = 40}) {
@@ -446,9 +457,11 @@ List<FilamentComparison> buildFilamentComparison(
         }
 
         final reqIdx = req.trayInfoIdx ?? '';
+        // A blocked slot picked by hand is kept above, as on the web: the
+        // server picks again at dispatch.
         var available = [
           for (final f in loaded)
-            if (!used.contains(f.globalTrayId)) f,
+            if (!used.contains(f.globalTrayId) && !f.blocked) f,
         ];
         // A hard filter: a slot on the other nozzle fails the print. A
         // Filament Track Switch routes any slot to either nozzle.
@@ -551,4 +564,68 @@ List<int>? buildAmsMapping(List<FilamentComparison> comparisons) {
     if (slotId > 0) mapping[slotId - 1] = c.loaded?.globalTrayId ?? -1;
   }
   return mapping;
+}
+
+/// Manual picks from a stored mapping, as the web's edit form seeds them
+/// (`PrintModal/index.tsx`): `slot_id` → global tray id, `-1` left to the
+/// match.
+Map<int, int> manualPicksFrom(List<int>? mapping) => {
+  for (final (i, global) in (mapping ?? const <int>[]).indexed)
+    if (global != -1) i + 1: global,
+};
+
+/// [buildFilamentComparison] against what [status] has loaded, with the
+/// printer's own settings applied.
+List<FilamentComparison> compareForPrinter(
+  List<FilamentRequirement> requirements,
+  PrinterStatus? status,
+  List<LoadedFilament> loaded,
+  Map<int, int> manual,
+  Map<int, double>? remain,
+  bool? preferLowestSetting,
+) => buildFilamentComparison(
+  requirements,
+  loaded,
+  manual,
+  preferLowest: effectivePreferLowest(
+    preferLowestSetting,
+    status?.amsFilamentBackup,
+  ),
+  inventoryByTrayId: remain,
+  ftsActive: status?.filaSwitch?.installed ?? false,
+);
+
+/// `toggleArchiveMapping`, switched on: every filament the slicer resolved to a
+/// slot (`>= 0`) takes that slot as a manual pick. Answers the picks made, by
+/// `slot_id`, so that switching off takes back exactly those.
+Map<int, int> slicerPicks(
+  List<int> slicer,
+  List<FilamentComparison> comparison,
+) => {
+  for (final c in comparison)
+    if (c.requirement.slotId > 0 &&
+        c.requirement.slotId <= slicer.length &&
+        slicer[c.requirement.slotId - 1] >= 0)
+      c.requirement.slotId: slicer[c.requirement.slotId - 1],
+};
+
+/// `sameInletWarning`: the one Filament Track Switch inlet every filament of
+/// the print comes through, when it is one — then every change in the job is
+/// the slow kind, retracted all the way back to its AMS. Null with no switch
+/// (no inlets), with an external spool or an unmatched filament in the mix,
+/// or with fewer than two filaments.
+String? sameSwitchInlet(
+  List<FilamentComparison> comparison,
+  String? Function(int amsId) inletOf,
+) {
+  final inlets = <String>{};
+  for (final c in comparison) {
+    final pick = c.loaded;
+    if (pick == null || pick.isExternal) return null;
+    final inlet = inletOf(pick.amsId);
+    if (inlet == null) return null;
+    inlets.add(inlet);
+  }
+  if (comparison.length < 2 || inlets.length != 1) return null;
+  return inlets.single;
 }

@@ -5,26 +5,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
-import '../../core/format/duration_format.dart';
+import 'package:app_util/app_util.dart';
 import '../../core/models/queue_item.dart';
+import '../../providers.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/dash_async.dart';
-import '../gcode/gcode_viewer_route.dart';
-import '../dashboard/ws_providers.dart';
 import '../orders/orders_providers.dart';
 import 'queue_actions.dart';
 import 'queue_bulk_edit_screen.dart';
-import 'color_substitution_chip.dart';
-import 'queue_edit_screen.dart';
-import 'queue_filament_chips.dart';
+import 'queue_card.dart';
 import 'queue_history.dart';
-import 'queue_item_view.dart';
-import 'queue_mapping_sheet.dart';
 import 'queue_providers.dart';
 import 'queue_removal.dart';
 import 'queue_resume_banner.dart';
 import 'queue_selection.dart';
+import 'queue_todo_view.dart';
 import '../tour/tour_beacon.dart';
 
 /// Print queue screen (M5): drag-to-reorder, swipe-to-delete with confirmation,
@@ -42,7 +38,7 @@ class QueueScreen extends ConsumerStatefulWidget {
 }
 
 class _QueueScreenState extends ConsumerState<QueueScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   /// Auto-refresh frequency in foreground. Less frequent than Dashboard's roster
   /// (5s) — queue changes slower and fetch is heavier.
   static const _refreshInterval = Duration(seconds: 10);
@@ -50,11 +46,83 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   Timer? _timer;
   late final AppLifecycleListener _lifecycle;
 
-  /// The queue and its history, the web's first and History tabs.
-  late final TabController _tabs = TabController(length: 2, vsync: this)
-    ..addListener(_tabSettled);
+  /// The label filter's text, held here so the field keeps it while the To do
+  /// tab hides the field.
+  final _labelText = TextEditingController();
+
+  /// The queue and its history, the web's first and History tabs, and the To do
+  /// tab (#3615) on a server that has it: three or two, so the controller is made
+  /// again when the server's answer changes ([_syncTabs]).
+  late TabController _tabs = _makeTabs(2, 0);
+  bool _todoTab = false;
   int _shownTab = 0;
   bool get _onHistory => _tabs.index == 1;
+  bool get _onQueue => _tabs.index == 0;
+
+  TabController _makeTabs(int length, int index) => TabController(
+    length: length,
+    vsync: this,
+    initialIndex: index.clamp(0, length - 1),
+  )..addListener(_tabSettled);
+
+  /// Controllers the bar has let go of and that wait for the frame to end: the
+  /// bar that listened to one is rebuilt with the new one in this very frame.
+  /// [dispose] takes what is left, so none outlives the screen.
+  final _retired = <TabController>{};
+
+  /// Gives the bar the tabs the server has.
+  void _syncTabs({required bool todo}) {
+    if (todo == _todoTab) return;
+    final old = _tabs;
+    final shown = _shownTab;
+    _todoTab = todo;
+    _tabs = _makeTabs(todo ? 3 : 2, old.index);
+    _shownTab = _tabs.index;
+    old.removeListener(_tabSettled);
+    _retired.add(old);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_retired.remove(old)) old.dispose();
+      // The index was clamped (the To do tab went while it was shown): the tab it
+      // landed on is news, as when a tab is tapped.
+      if (mounted && _visible && _tabs.index != shown) {
+        unawaited(_refreshShown());
+      }
+    });
+  }
+
+  /// Whether the labels fit the bar as Material lays three tabs out, a third of
+  /// the width each less the label padding. When they do not (a large text size,
+  /// a long translation) the bar scrolls: tabs of their own width, which is
+  /// never narrower than what they say. Two tabs never need it.
+  bool _tabsFit(BuildContext context, AppLocalizations l10n, int todoCount) {
+    final theme = Theme.of(context);
+    final style =
+        theme.tabBarTheme.labelStyle ??
+        theme.textTheme.titleSmall ??
+        const TextStyle();
+    final room =
+        MediaQuery.sizeOf(context).width / 3 - kTabLabelPadding.horizontal;
+    double width(String s) => textWidth(context, s, style);
+    // The count is a dense pill: its own text, the padding and the 1 dp outline.
+    final todo =
+        width(l10n.queueTodoTab) +
+        (todoCount > 0
+            ? DashSpace.sm +
+                  textWidth(
+                    context,
+                    '$todoCount',
+                    DashTokens.of(context).micro,
+                  ) +
+                  2 * DashSpace.sm +
+                  2 * DashStroke.hairline
+            : 0);
+    const slack = 10.0;
+    return [
+      width(l10n.navQueue),
+      width(l10n.queueHistory),
+      todo,
+    ].every((w) => w + slack <= room);
+  }
 
   /// A tab just brought into view shows what is there now rather than waiting
   /// for the next tick: only the tab on screen is polled, so the other one has
@@ -129,7 +197,12 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   void dispose() {
     _stopTimer();
     _lifecycle.dispose();
+    _labelText.dispose();
     _tabs.dispose();
+    for (final retired in _retired) {
+      retired.dispose();
+    }
+    _retired.clear();
     super.dispose();
   }
 
@@ -138,10 +211,18 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     final async = ref.watch(queueProvider);
+    // The server's own answer, settled by the route itself the first time it is
+    // asked; a server that has none keeps the two tabs it always had.
+    _syncTabs(todo: ref.watch(queueTodoSupportedProvider).orFalse);
+    final todoCount = _todoTab
+        ? ref.watch(queueTodoProvider).value?.count ?? 0
+        : 0;
 
     // Pending prints (excluding currently printing) — "start next" button
     // visibility depends on their presence.
-    final items = async.value ?? const <QueueItem>[];
+    final all = async.value ?? const <QueueItem>[];
+    final filter = ref.watch(queueLabelFilterProvider);
+    final items = _matching(all, filter);
     final queued = [
       for (final i in items)
         if (i.statusKind != QueueItemStatusKind.printing) i,
@@ -149,7 +230,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final firstQueued = queued.isEmpty ? null : queued.first;
     final selection = ref.watch(queueSelectionProvider);
     // The selection belongs to the queue tab: the history has nothing to pick.
-    final selecting = selection.isNotEmpty && !_onHistory;
+    final selecting = selection.isNotEmpty && _onQueue;
 
     return DashBackground(
       child: Scaffold(
@@ -171,13 +252,39 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
               : null,
           bottom: TabBar(
             controller: _tabs,
+            isScrollable: _todoTab && !_tabsFit(context, l10n, todoCount),
+            tabAlignment: _todoTab && !_tabsFit(context, l10n, todoCount)
+                ? TabAlignment.start
+                : TabAlignment.fill,
             tabs: [
               Tab(
                 text: l10n.navQueue,
-              ).tagged('queue.tab_queue', selected: !_onHistory),
+              ).tagged('queue.tab_queue', selected: _onQueue),
               Tab(
                 text: l10n.queueHistory,
               ).tagged('queue.tab_history', selected: _onHistory),
+              if (_todoTab)
+                Tab(
+                  child: Semantics(
+                    label: l10n.queueTodoTabLabel(todoCount),
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l10n.queueTodoTab),
+                        if (todoCount > 0) ...[
+                          const SizedBox(width: DashSpace.sm),
+                          DashPill(
+                            label: '$todoCount',
+                            accent: t.warning,
+                            accentInk: t.warningInk,
+                            dense: true,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ).tagged('queue.tab_todo', selected: _tabs.index == 2),
             ],
           ),
           actions: [
@@ -194,21 +301,32 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                       ]),
                 ),
               ),
-              logTag(
-                'queue.bulk_edit',
-                IconButton(
-                  icon: const Icon(Icons.edit_note),
-                  tooltip: l10n.queueBulkEdit,
-                  onPressed: () => _bulkEdit(selection),
+              if (ref.watch(mayDuplicateQueueProvider) &&
+                  items.any((i) => selection.contains(i.id) && i.canDuplicate))
+                logTag(
+                  'queue.bulk_duplicate',
+                  IconButton(
+                    icon: const Icon(Icons.content_copy_outlined),
+                    tooltip: l10n.queueDuplicate,
+                    onPressed: () => _bulkDuplicate(selection),
+                  ),
                 ),
-              ),
+              if (ref.watch(mayBulkEditQueueProvider))
+                logTag(
+                  'queue.bulk_edit',
+                  IconButton(
+                    icon: const Icon(Icons.edit_note),
+                    tooltip: l10n.queueBulkEdit,
+                    onPressed: () => _bulkEdit(selection),
+                  ),
+                ),
             ] else if (ref.watch(batchListingProvider).orFalse)
               IconButton(
                 tooltip: l10n.ordersTitle,
                 icon: const Icon(Icons.inventory_2_outlined),
                 onPressed: () => context.push('/orders'),
               ).tagged('queue.orders'),
-            if (queued.isNotEmpty && !_onHistory && !selecting)
+            if (queued.isNotEmpty && _onQueue && !selecting)
               Padding(
                 padding: const EdgeInsets.only(right: DashSpace.lg),
                 child: Center(
@@ -223,7 +341,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
         ),
         floatingActionButton:
             firstQueued == null ||
-                _onHistory ||
+                !_onQueue ||
                 selecting ||
                 !ref.watch(
                   mayStartQueueItemProvider((
@@ -244,38 +362,68 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
               ),
         body: RefreshWhenShown(
           onRefresh: _refreshShown,
-          child: TabBarView(
-            controller: _tabs,
+          child: Column(
             children: [
-              dashAsync(
-                context,
-                async,
-                onRetry: () => ref.read(queueProvider.notifier).refresh(),
-                data: (items) => RefreshIndicator(
-                  onRefresh: () => ref.read(queueProvider.notifier).refresh(),
-                  child: items.isEmpty
-                      // Nothing to scroll, so the banners sit above the message.
-                      ? Column(
-                          children: [
-                            const QueueResumeBanners(),
-                            Expanded(
-                              child: EmptyStateView(
-                                message: l10n.queueEmpty,
-                                icon: Icons.playlist_add_check,
-                              ),
-                            ),
-                          ],
-                        )
-                      : _QueueList(items: items),
+              // Over the queue and its history, which it narrows; the To do tab
+              // is not a list of jobs to narrow.
+              if ((_onQueue || _onHistory) &&
+                  ref.watch(queueLabelProvider).orFalse)
+                DashSearchBarBody(
+                  child: DashSearchField(
+                    id: 'queue.label_filter',
+                    controller: _labelText,
+                    hintText: l10n.queueLabelFilterHint,
+                    onChanged: ref.read(queueLabelQueryProvider.notifier).set,
+                  ),
+                ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabs,
+                  children: [
+                    dashAsync(
+                      context,
+                      async,
+                      onRetry: () => ref.read(queueProvider.notifier).refresh(),
+                      data: (all) => RefreshIndicator(
+                        onRefresh: () =>
+                            ref.read(queueProvider.notifier).refresh(),
+                        child: items.isEmpty
+                            // Nothing to scroll, so the banners sit above the message.
+                            ? Column(
+                                children: [
+                                  const QueueResumeBanners(),
+                                  Expanded(
+                                    child: EmptyStateView(
+                                      message: all.isEmpty
+                                          ? l10n.queueEmpty
+                                          : l10n.noSearchResults(filter),
+                                      icon: Icons.playlist_add_check,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : _QueueList(items: items, filter: filter),
+                      ),
+                    ),
+                    const QueueHistoryView(),
+                    if (_todoTab) const QueueTodoView(),
+                  ],
                 ),
               ),
-              const QueueHistoryView(),
             ],
           ),
         ),
       ),
     );
   }
+
+  static List<QueueItem> _matching(List<QueueItem> items, String filter) =>
+      filter.isEmpty
+      ? items
+      : [
+          for (final i in items)
+            if (queueLabelMatches(i.label, filter)) i,
+        ];
 
   /// Opens the bulk edit for what is picked, in the queue's order. The picks
   /// are dropped only once something was applied: a refused edit keeps them, so
@@ -291,6 +439,26 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     if (applied && mounted) ref.read(queueSelectionProvider.notifier).clear();
   }
 
+  /// Copies what is picked, in the queue's order, and drops the picks once the
+  /// copies are made: the web clears its selection the same way.
+  Future<void> _bulkDuplicate(Set<int> picked) {
+    final items = ref.read(queueProvider).value ?? const <QueueItem>[];
+    return duplicateQueueItems(
+      context,
+      ref,
+      [
+        for (final i in items)
+          if (picked.contains(i.id)) i,
+      ],
+      AppLocalizations.of(context),
+      logId: 'queue.bulk_duplicate',
+      // The request outlives the screen when the user leaves meanwhile.
+      onDone: () {
+        if (mounted) ref.read(queueSelectionProvider.notifier).clear();
+      },
+    );
+  }
+
   /// FAB "start next" — delegates to the shared start flow (assign a printer if
   /// the item has none, then filament mapping, then start).
   Future<void> _startNext(
@@ -302,9 +470,11 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 }
 
 class _QueueList extends ConsumerWidget {
-  const _QueueList({required this.items});
+  const _QueueList({required this.items, required this.filter});
 
+  /// What the label filter lets through.
   final List<QueueItem> items;
+  final String filter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -334,7 +504,7 @@ class _QueueList extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const QueueResumeBanners(),
-            for (final it in pinned) _QueueCard(item: it, pinned: true),
+            for (final it in pinned) QueueCard(item: it, pinned: true),
           ],
         ),
       ),
@@ -349,554 +519,19 @@ class _QueueList extends ConsumerWidget {
         final messenger = ScaffoldMessenger.of(context);
         final result = await ref
             .read(queueProvider.notifier)
-            .reorder(oldIndex + offset, newIndex + offset);
+            .reorder(
+              oldIndex + offset,
+              newIndex + offset,
+              shown: filter.isEmpty
+                  ? null
+                  : (item) => queueLabelMatches(item.label, filter),
+            );
         snackQueueOutcome(messenger, result, l10n);
       },
-      itemBuilder: (context, i) => _QueueCard(
+      itemBuilder: (context, i) => QueueCard(
         key: ValueKey(reorderable[i].id),
         item: reorderable[i],
         dragIndex: i,
-      ),
-    );
-  }
-}
-
-/// The text scale from which the card stacks the name above the picture.
-const _stackedFromTextScale = 1.5;
-
-/// The drag handle's slot: as wide as a touch target.
-const _handleWidth = DashSize.d48;
-
-class _QueueCard extends ConsumerWidget {
-  const _QueueCard({
-    super.key,
-    required this.item,
-    this.pinned = false,
-    this.dragIndex,
-  });
-
-  final QueueItem item;
-
-  /// Printing item: pinned on top, highlighted, non-reorderable, no swipe-to-delete
-  /// (not wrapped in Dismissible).
-  final bool pinned;
-
-  /// Index in reorderable list; when provided, show the explicit drag handle
-  /// left of the picture (`ReorderableDragStartListener`). Null for pinned items.
-  final int? dragIndex;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
-    final idx = dragIndex;
-    final selectable = queueItemSelectable(item);
-    final selected = ref.watch(
-      queueSelectionProvider.select((s) => s.contains(item.id)),
-    );
-    final selecting = ref.watch(
-      queueSelectionProvider.select((s) => s.isNotEmpty),
-    );
-    // Long press starts a selection (the archive's gesture), a tap extends it.
-    // Outside selection mode the card has no tap, as before.
-    final selectionNotifier = ref.read(queueSelectionProvider.notifier);
-    final mayPick = selectable && ref.watch(mayBulkEditQueueProvider);
-
-    final card = logTag(
-      'queue.card',
-      GestureDetector(
-        onLongPress: mayPick && !selecting
-            ? () => selectionNotifier.toggle(item.id)
-            : null,
-        onTap: mayPick && selecting
-            ? () => selectionNotifier.toggle(item.id)
-            : null,
-        child: Container(
-          margin: const EdgeInsets.symmetric(
-            horizontal: DashSpace.gutter,
-            vertical: DashSpace.xs,
-          ),
-          padding: const EdgeInsets.all(DashSpace.lg),
-          decoration: BoxDecoration(
-            gradient: selected ? null : t.cardGradient,
-            color: selected
-                ? t.accentGreen.withValues(alpha: DashAlpha.wash)
-                : null,
-            borderRadius: BorderRadius.circular(DashRadius.xl),
-            // The printing card wears a green-tinted border; only a pick is filled.
-            border: Border.all(
-              color: selected
-                  ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
-                  : pinned
-                  ? t.accentGreen.withValues(alpha: DashAlpha.soft)
-                  : t.cardBorder,
-            ),
-          ),
-          child: Builder(
-            builder: (context) {
-              // From 150% text the name of a reorderable card would get under
-              // 140 dp beside the handle, the picture and the menu and break in
-              // the middle of words; it takes a row of its own, next to the
-              // menu, instead.
-              final stacked =
-                  MediaQuery.textScalerOf(context).scale(DashFontSize.lead) /
-                      DashFontSize.lead >=
-                  _stackedFromTextScale;
-              // A selection takes the handle away and the picture, now a tick,
-              // moves to the card's edge. The handle's width goes to the far end
-              // of the row instead, so the name and the status line keep their
-              // width and the cards do not reflow under the finger.
-              final spare = idx != null && selecting;
-              final handle = <Widget>[
-                if (idx != null && !selecting)
-                  logTag(
-                    'queue.reorder',
-                    ReorderableDragStartListener(
-                      index: idx,
-                      // Opaque, as tall as the picture: without the colour the
-                      // listener answers only on the 24 dp glyph.
-                      child: ColoredBox(
-                        color: Colors.transparent,
-                        child: SizedBox(
-                          width: _handleWidth,
-                          height: DashSize.d56,
-                          child: Center(
-                            child: Icon(
-                              Icons.drag_indicator,
-                              size: DashIcon.lg,
-                              // Fixed: a glyph that grew with the text would
-                              // fill the slot and crowd the picture.
-                              applyTextScaling: false,
-                              color: t.textTertiary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ).tourTarget('queue.reorder.${item.id}'),
-              ];
-              // A tick in place of the picture, as the archive marks a pick.
-              final picture = selected
-                  ? Container(
-                      width: DashSize.d56,
-                      height: DashSize.d56,
-                      decoration: BoxDecoration(
-                        color: t.accentGreen.withValues(alpha: DashAlpha.wash),
-                        borderRadius: BorderRadius.circular(DashRadius.lg),
-                      ),
-                      child: Icon(
-                        Icons.check,
-                        size: DashIcon.lg,
-                        // The box is 56 dp whatever the text size.
-                        applyTextScaling: false,
-                        color: t.accentGreenInk,
-                      ),
-                    )
-                  : ClipRRect(
-                      borderRadius: BorderRadius.circular(DashRadius.lg),
-                      child: QueueThumbnail(item: item, size: DashSize.d56),
-                    );
-              final name = Text(
-                item.displayName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: t.titleMd,
-              );
-              // The menu's removal and the swipe both act on one item, and a
-              // selection is about several: they wait until it is over. Its
-              // slot stays, or the name reflows and the card shrinks.
-              final menu = selecting
-                  ? const SizedBox.square(dimension: DashSize.d48)
-                  : _QueueActions(item: item);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (stacked) ...[
-                    Row(
-                      children: [
-                        Expanded(child: name),
-                        menu,
-                      ],
-                    ),
-                    const SizedBox(height: DashSpace.sm),
-                    Row(
-                      children: [
-                        ...handle,
-                        picture,
-                        const SizedBox(width: DashSpace.md),
-                        Expanded(child: _StatusLine(item: item)),
-                        if (spare) const SizedBox(width: _handleWidth),
-                      ],
-                    ),
-                  ] else ...[
-                    Row(
-                      children: [
-                        ...handle,
-                        picture,
-                        const SizedBox(width: DashSpace.md),
-                        Expanded(child: name),
-                        menu,
-                        if (spare) const SizedBox(width: _handleWidth),
-                      ],
-                    ),
-                    const SizedBox(height: DashSpace.sm),
-                    _StatusLine(item: item),
-                  ],
-                  QueueFilamentChips(
-                    item: item,
-                    // Left out when there is nothing to show: a zero-size child
-                    // that lands on a new run still costs a `runSpacing`.
-                    leading: [
-                      if (item.colorSubstitutions.isNotEmpty)
-                        ColorSubstitutionChip(item: item),
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-      // Said only where a pick is possible, so a reader does not announce every
-      // other card as "not selected".
-      selected: selecting && mayPick ? selected : null,
-    );
-
-    // Printing: no Dismissible — can't swipe-delete (and outside ReorderableListView,
-    // so non-reorderable).
-    if (pinned) return card;
-
-    return Dismissible(
-      key: ValueKey('dismiss_${item.id}'),
-      // No swipe while picking: it would delete one of several. Switched off
-      // rather than unwrapped, so entering a selection does not rebuild the card.
-      direction: selecting
-          ? DismissDirection.none
-          : DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: DashSpace.xl),
-        margin: const EdgeInsets.symmetric(
-          horizontal: DashSpace.gutter,
-          vertical: DashSpace.xs,
-        ),
-        decoration: BoxDecoration(
-          color: t.danger.withValues(alpha: DashAlpha.wash),
-          borderRadius: BorderRadius.circular(DashRadius.xl),
-        ),
-        child: Icon(Icons.delete_outline, color: t.dangerInk),
-      ),
-      // Dialog here only; actual delete in onDismissed (notifier removes from state) —
-      // else Dismissible conflicts with list rebuild.
-      confirmDismiss: (_) {
-        ref.read(tourBeaconProvider)?.signal('queue.swipe_delete');
-        return confirmDialog(
-          context,
-          id: 'queue.swipe_delete_confirm',
-          title: l10n.queueDeleteTitle,
-          message: l10n.queueDeleteBody,
-          confirmLabel: l10n.queueDeleteConfirm,
-        );
-      },
-      onDismissed: (_) async {
-        final messenger = ScaffoldMessenger.of(context);
-        final result = await ref.read(queueProvider.notifier).delete(item.id);
-        // The swipe hits `DELETE`, which refuses a row that started printing
-        // between the list being drawn and the finger arriving.
-        snackQueueOutcome(messenger, result, l10n);
-      },
-      child: card,
-    ).tagged('queue.swipe_delete').tourTarget('queue.swipe_delete.${item.id}');
-  }
-}
-
-/// The line under the name: the status, the web's Staged badge and the printer
-/// and time.
-class _StatusLine extends ConsumerWidget {
-  const _StatusLine({required this.item});
-
-  final QueueItem item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
-    final parts = <String>[
-      if (item.printerName != null) item.printerName!,
-      // A cross-model item (server #671) has no printer yet and never will
-      // until dispatch picks one, so without this the row would say nothing
-      // about where it can run. Naming the candidates beats a bare "Any model":
-      // the whole point is that the user chose this specific set.
-      if (item.isCrossModel) queueTargetLabel(l10n, item),
-      if (item.printTimeSeconds != null) _eta(l10n, item.printTimeSeconds!),
-      // Which order or grouping the run belongs to — the only link from a
-      // queue row to its order's progress.
-      if (item.batchName != null) l10n.queueInBatch(item.batchName!),
-      // Says the print will land in the exact trays the slicer picked, rather
-      // than trays the scheduler works out from the file's type and colour.
-      // Server ≥ 1.2.5.2; false everywhere else, so the marker just never
-      // appears.
-      if (item.archiveHasSlicerAmsMapping) l10n.queueAmsFromSlicer,
-    ];
-    return Wrap(
-      spacing: DashSpace.xs,
-      runSpacing: DashSpace.xs,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        _StatusChip(item: item),
-        // The web's Staged badge, which says who starts the job to a user
-        // held for review (#1620).
-        if (item.manualStart)
-          _Chip(
-            label: queueStagedLabel(
-              l10n,
-              awaitingReview: ref.watch(awaitingReviewProvider),
-            ),
-            accent: t.textTertiary,
-          ),
-        if (parts.isNotEmpty)
-          Text(
-            parts.join(' · '),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: t.monoLabel,
-          ),
-      ],
-    );
-  }
-
-  String _eta(AppLocalizations l10n, int seconds) {
-    final minutes = seconds ~/ 60;
-    return formatMinutes(l10n, minutes);
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.item});
-
-  final QueueItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
-    final (label, accent) = queueStatusLabel(l10n, t, item);
-    return _Chip(label: label, accent: accent);
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.accent});
-
-  final String label;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    // Pending/unknown statuses get a subtle neutral pill instead of a
-    // colored one — there's nothing actionable to draw the eye to.
-    final neutral = accent == t.textTertiary;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DashSpace.sm,
-        vertical: DashSpace.xs,
-      ),
-      decoration: BoxDecoration(
-        color: neutral ? t.subCard : accent.withValues(alpha: DashAlpha.wash),
-        borderRadius: BorderRadius.circular(DashRadius.xl),
-        border: Border.all(
-          color: neutral
-              ? t.subCardBorder
-              : accent.withValues(alpha: DashAlpha.outline),
-        ),
-      ),
-      child: Text(label, style: t.pillText(accent)),
-    );
-  }
-}
-
-class _QueueActions extends ConsumerWidget {
-  const _QueueActions({required this.item});
-
-  final QueueItem item;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
-    // Printing item doesn't make sense to "start"; any active item can cancel.
-    final canStart =
-        item.statusKind == QueueItemStatusKind.pending ||
-        item.statusKind == QueueItemStatusKind.scheduled;
-    final mayStart =
-        canStart &&
-        ref.watch(
-          mayStartQueueItemProvider((
-            createdById: item.createdById,
-            printerId: item.printerId,
-          )),
-        );
-    // Which route takes this item out of the queue, and how to word it. The
-    // printer's own state only separates "stop the print" from "remove the
-    // leftover row": a printer that failed is not printing anything to abort,
-    // which is exactly what the item that raised #35 looked like.
-    final printerId = item.printerId;
-    final removal = queueRemovalFor(
-      item.statusKind,
-      printerBusy:
-          printerId != null &&
-          ref.watch(
-                printerStatusesProvider.select((m) => m[printerId]?.isPrinting),
-              ) ==
-              true,
-    );
-    final canPreview = item.archiveId != null || item.libraryFileId != null;
-    // Filament mapping needs a printer (for its AMS) and a source file.
-    final canMap = canPreview && item.printerId != null;
-
-    return logTag(
-      'queue.actions',
-      PopupMenuButton<String>(
-        icon: Icon(
-          Icons.more_vert,
-          // Grown with the text it took 64 dp of the card's width.
-          applyTextScaling: false,
-          color: t.textSecondary,
-        ),
-        onSelected: (value) async {
-          if (value == 'preview') {
-            _previewGcode(context);
-            return;
-          }
-          if (value == 'edit') {
-            await openQueueEdit(context, item);
-            return;
-          }
-          // Start: shared flow (assign printer if none → mapping → start).
-          if (value == 'start') {
-            await startQueueItem(context, ref, item, l10n);
-            return;
-          }
-          final messenger = ScaffoldMessenger.of(context);
-          final notifier = ref.read(queueProvider.notifier);
-
-          // Standalone mapping (save without starting) — needs a known printer.
-          if (value == 'ams' && printerId != null) {
-            final mapping = await showQueueMappingSheet(
-              context,
-              item: item,
-              printerId: printerId,
-              confirmLabel: l10n.fmSave,
-            );
-            // Empty: the printer reported nothing to map to, and the web sends
-            // no mapping then — saving [] would clear the stored one.
-            if (mapping == null || mapping.isEmpty) return;
-            final r = await notifier.saveMapping(item.id, mapping);
-            snackQueueOutcome(messenger, r, l10n, ok: l10n.mappingSaved);
-            return;
-          }
-
-          if (value != 'remove') return;
-          await removeFromQueue(
-            context,
-            notifier,
-            messenger,
-            l10n,
-            item: item,
-            removal: removal,
-          );
-        },
-        itemBuilder: (_) => [
-          if (mayStart)
-            PopupMenuItem(
-              value: 'start',
-              child: logTag(
-                'queue.action.start',
-                ListTile(
-                  leading: const Icon(Icons.play_arrow),
-                  title: Text(l10n.queueStart),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ),
-          // Only pending/scheduled items are editable server-side.
-          if (canStart)
-            PopupMenuItem(
-              value: 'edit',
-              child: logTag(
-                'queue.action.edit',
-                ListTile(
-                  leading: const Icon(Icons.edit_outlined),
-                  title: Text(l10n.queueEdit),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ),
-          if (canPreview)
-            PopupMenuItem(
-              value: 'preview',
-              child: logTag(
-                'queue.action.preview',
-                ListTile(
-                  leading: const Icon(Icons.view_in_ar_outlined),
-                  title: Text(l10n.gcodeViewerOpen),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ),
-          if (canMap)
-            PopupMenuItem(
-              value: 'ams',
-              child: logTag(
-                'queue.action.mapping',
-                ListTile(
-                  leading: const Icon(Icons.bento_outlined),
-                  title: Text(l10n.queueFilamentMapping),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ),
-          PopupMenuItem(
-            value: 'remove',
-            // The id stays `queue.action.cancel` across all four removals: it
-            // is a wire value, and renaming it would decorrelate every log
-            // recorded before this screen learned the other three routes.
-            child: logTag(
-              'queue.action.cancel',
-              ListTile(
-                leading: Icon(switch (removal) {
-                  QueueRemoval.cancel ||
-                  QueueRemoval.stopPrint => Icons.stop_circle_outlined,
-                  QueueRemoval.stopAbandoned ||
-                  QueueRemoval.delete => Icons.delete_outline,
-                }),
-                title: Text(switch (removal) {
-                  QueueRemoval.cancel => l10n.queueCancel,
-                  QueueRemoval.stopPrint => l10n.queueStop,
-                  QueueRemoval.stopAbandoned ||
-                  QueueRemoval.delete => l10n.queueRemove,
-                }),
-                contentPadding: EdgeInsets.zero,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Opens fullscreen G-code preview for item source (archive or library file).
-  ///
-  /// The item's plate goes with it, so a multi-plate job previews the plate it
-  /// will actually print.
-  void _previewGcode(BuildContext context) {
-    context.push(
-      gcodeViewerRoute(
-        archiveId: item.archiveId,
-        libraryFileId: item.libraryFileId,
-        plate: item.plateId,
-        title: item.archiveName ?? item.libraryFileName,
       ),
     );
   }

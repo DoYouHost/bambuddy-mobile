@@ -28,6 +28,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -1265,6 +1266,7 @@ void main() {
       String stock = '62x29',
       String templateLabel = '',
       bool infoNeverArrives = false,
+      double scale = 1,
     }) async {
       rendering = _RenderingRepository();
       await pumpPhone(
@@ -1298,6 +1300,7 @@ void main() {
           if (printer != null)
             labelPrinterRepositoryProvider.overrideWithValue(printer),
         ],
+        builder: textScaled(scale),
       );
       await settle(tester);
       await tester.tap(find.byTooltip(pl.inventoryLabelsPrintAll));
@@ -1311,6 +1314,58 @@ void main() {
       return ProviderScope.containerOf(
         tester.element(find.byType(InventoryScreen)),
       );
+    }
+
+    for (final width in [360.0, 411.0]) {
+      for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+        testWidgets('no line name breaks inside a word at $width dp, text '
+            '$scale', (tester) async {
+          // Tall enough for every line to be built.
+          tester.view.physicalSize = Size(width, 2600);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await openOptions(tester, fieldsGate: true, scale: scale);
+
+          final names = find.descendant(
+            of: byLogId('label_options.field'),
+            matching: find.byType(RichText),
+          );
+          expect(names, findsAtLeastNWidgets(12));
+          for (final element in names.evaluate()) {
+            final paragraph = element.renderObject! as RenderParagraph;
+            final text = paragraph.text.toPlainText();
+            // Icons are text too, one private-use glyph each.
+            for (final word in RegExp(
+              r'\p{L}+',
+              unicode: true,
+            ).allMatches(text)) {
+              final tops = paragraph
+                  .getBoxesForSelection(
+                    TextSelection(
+                      baseOffset: word.start,
+                      extentOffset: word.end,
+                    ),
+                  )
+                  .map((box) => box.top.round())
+                  .toSet();
+              expect(tops, hasLength(1), reason: '"${word[0]}" in "$text"');
+            }
+          }
+          // Normal text keeps the web's two columns. `Text` only: the
+          // checkbox icons are paragraphs with an edge of their own.
+          if (scale == 1) {
+            final labels = find.descendant(
+              of: byLogId('label_options.field'),
+              matching: find.byType(Text),
+            );
+            expect({
+              for (var i = 0; i < labels.evaluate().length; i++)
+                tester.getTopLeft(labels.at(i)).dx.round(),
+            }, hasLength(2));
+          }
+          expect(tester.takeException(), isNull);
+        });
+      }
     }
 
     testWidgets('without a server the row leads to its setup', (tester) async {

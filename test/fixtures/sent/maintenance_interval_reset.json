@@ -1,0 +1,10 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/maintenance/items/1",
+    "body": {
+      "custom_interval_hours": null,
+      "custom_interval_type": null
+    }
+  }
+]

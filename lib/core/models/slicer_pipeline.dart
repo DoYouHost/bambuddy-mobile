@@ -84,6 +84,7 @@ class SlicerPipeline {
     required this.filamentPresets,
     this.description,
     this.bedType,
+    this.filamentMap,
     this.targetKind = PipelineTargetKind.fallback,
     this.targetPrinterId,
     this.targetModelClass,
@@ -104,6 +105,10 @@ class SlicerPipeline {
       PresetRef.fromJson,
     ),
     bedType: json['bed_type'] as String?,
+    filamentMap: switch (json['filament_map']) {
+      final List<dynamic> sides => [for (final s in sides) toInt(s)],
+      _ => null,
+    },
     targetKind: PipelineTargetKind.parse(json['target_kind'] as String?),
     targetPrinterId: toIntOrNull(json['target_printer_id']),
     targetModelClass: json['target_model_class'] as String?,
@@ -137,6 +142,10 @@ class SlicerPipeline {
   /// Null inherits the process preset's own plate.
   final String? bedType;
 
+  /// The nozzle side per [filamentPresets] entry, 0 for the server's pick; null
+  /// picks every one (#3814, dual-nozzle printers).
+  final List<int>? filamentMap;
+
   final PipelineTargetKind targetKind;
   final int? targetPrinterId;
 
@@ -167,5 +176,6 @@ class SlicerPipeline {
     'process_preset': processPreset.toJson(),
     'filament_presets': [for (final f in filamentPresets) f.toJson()],
     if (bedType != null) 'bed_type': bedType,
+    if (filamentMap != null) 'filament_map': filamentMap,
   };
 }

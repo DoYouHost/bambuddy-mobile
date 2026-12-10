@@ -1,0 +1,12 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/settings/label-printer/test",
+    "body": {
+      "type": "brother_ql",
+      "host": "192.168.1.77",
+      "model": "QL-820NWB",
+      "tape": "62"
+    }
+  }
+]

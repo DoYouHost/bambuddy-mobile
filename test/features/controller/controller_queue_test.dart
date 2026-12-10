@@ -8,6 +8,7 @@ import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
@@ -153,6 +154,9 @@ void main() {
         overrides: [
           queueProvider.overrideWith(() => queue),
           requirePlateClearProvider.overrideWithValue(const AsyncData(false)),
+          // The dashboard has already told the app this printer's plate is
+          // clean; the start reads that before it asks anything of the server.
+          printerStatusesProvider.overrideWith(_CleanPlateStatuses.new),
           // The mapping step with nothing to map: one confirm button.
           printRequirementsProvider.overrideWith((ref, key) async => const []),
           mappingStatusProvider.overrideWith((ref, printerId) async => null),
@@ -550,4 +554,14 @@ class _SlowQueue extends FakeQueue {
     state = const AsyncLoading<List<QueueItem>>();
     return Completer<void>().future;
   }
+}
+
+class _CleanPlateStatuses extends PrinterStatusesNotifier {
+  @override
+  Map<int, PrinterStatus> build() => const {
+    controllerTestPrinterId: PrinterStatus(
+      id: controllerTestPrinterId,
+      connected: true,
+    ),
+  };
 }

@@ -1,5 +1,7 @@
 import 'package:app_util/app_util.dart';
 
+import '../ams/filament_scope.dart';
+
 /// A group as `GET /groups/` sends it
 /// (`backend/app/schemas/group.py::GroupResponse`) — the list and the
 /// membership picker in the account form.
@@ -11,6 +13,7 @@ class GroupSummary {
     this.permissions = const [],
     this.isSystem = false,
     this.userCount = 0,
+    this.filamentAccess,
   });
 
   factory GroupSummary.fromJson(Map<String, dynamic> json) => GroupSummary(
@@ -22,6 +25,7 @@ class GroupSummary {
     // to change what they grant.
     isSystem: json['is_system'] == true,
     userCount: toInt(json['user_count']),
+    filamentAccess: GroupFilamentAccess.from(json),
   );
 
   final int id;
@@ -30,6 +34,10 @@ class GroupSummary {
   final List<String> permissions;
   final bool isSystem;
   final int userCount;
+
+  /// Which filaments members may print with (#3522); null on a server without
+  /// the setting.
+  final GroupFilamentAccess? filamentAccess;
 }
 
 /// One member of a group (`UserBrief`,
@@ -64,6 +72,7 @@ class GroupDetail extends GroupSummary {
     super.permissions,
     super.isSystem,
     super.userCount,
+    super.filamentAccess,
     this.members = const [],
   });
 
@@ -76,6 +85,7 @@ class GroupDetail extends GroupSummary {
       permissions: summary.permissions,
       isSystem: summary.isSystem,
       userCount: summary.userCount,
+      filamentAccess: summary.filamentAccess,
       members: parseJsonList(json['users'], GroupMember.fromJson),
     );
   }

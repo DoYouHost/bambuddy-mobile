@@ -1,4 +1,5 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_usage/app_usage.dart' show UsageActionTracker;
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
 
@@ -7,6 +8,7 @@ import '../auth/credentials_store.dart';
 import '../demo/demo_backend.dart';
 import '../diagnostics/report_config.dart';
 import '../settings/server_profile.dart';
+import '../usage/usage_stats.dart';
 import 'api_exceptions.dart';
 import 'edge_access_probe.dart';
 
@@ -21,20 +23,33 @@ Dio createBareDio() {
   // Does not touch [ServerReachability]: a notification button tapped with the
   // app open builds clients here too, and that is no new server. The profile
   // notifier forgets it when the server changes.
-  return Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 8),
-        receiveTimeout: const Duration(seconds: 15),
-        sendTimeout: const Duration(seconds: 15),
+  final dio =
+      Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 8),
+            receiveTimeout: const Duration(seconds: 15),
+            sendTimeout: const Duration(seconds: 15),
+          ),
+        )
+        ..interceptors.add(HttpProbe(config: bambuddyHttpProbe))
+        // After the probe, so the log keeps the whole exchange, and on the bare Dio
+        // so the login and the auth probe answer for reachability too.
+        ..interceptors.add(ReachabilityProbe(ServerReachability.instance))
+        // After the probes, so an answer that is a Cloudflare sign-in page is still
+        // logged and still counts as the server being reachable.
+        ..interceptors.add(EdgeAccessProbe());
+  // Only where `main` ran: another isolate has no reporter and counts nothing.
+  final usage = UsageStats.reporter;
+  if (usage != null) {
+    dio.interceptors.add(
+      UsageActionTracker(
+        usage,
+        ignore: usageIgnoredPaths,
+        valueAfter: usageValueWords,
       ),
-    )
-    ..interceptors.add(HttpProbe(config: bambuddyHttpProbe))
-    // After the probe, so the log keeps the whole exchange, and on the bare Dio
-    // so the login and the auth probe answer for reachability too.
-    ..interceptors.add(ReachabilityProbe(ServerReachability.instance))
-    // After the probes, so an answer that is a Cloudflare sign-in page is still
-    // logged and still counts as the server being reachable.
-    ..interceptors.add(EdgeAccessProbe());
+    );
+  }
+  return dio;
 }
 
 /// Authenticated HTTP client for a single [ServerProfile].

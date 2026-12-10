@@ -25,6 +25,83 @@ void main() {
     sent = captureRequests(dio);
   });
 
+  group('what the assign answer says about the slot', () {
+    for (final (name, body, outcome) in [
+      (
+        'an offline printer, which the server also flags pending',
+        {'configured': false, 'pending_config': true, 'printer_offline': true},
+        SlotConfigOutcome.waitsForPrinter,
+      ),
+      (
+        'an empty slot',
+        {'pending_config': true, 'printer_offline': false},
+        SlotConfigOutcome.waitsForSpool,
+      ),
+      (
+        'a configured slot',
+        {'configured': true, 'pending_config': false},
+        SlotConfigOutcome.configured,
+      ),
+      ('a server that says neither', {'id': 7}, SlotConfigOutcome.configured),
+      (
+        'flags that are not booleans',
+        {'pending_config': 'yes', 'printer_offline': 1},
+        SlotConfigOutcome.configured,
+      ),
+    ]) {
+      test('$name reads as ${outcome.name} on both backends', () async {
+        const draft = SpoolAssignmentDraft(
+          spoolId: 12,
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+        );
+        for (final path in [
+          '/api/v1/inventory/assignments',
+          '/api/v1/spoolman/inventory/slot-assignments',
+        ]) {
+          adapter.onPost(path, (s) => s.reply(200, body), data: Matchers.any);
+        }
+
+        expect(await NativeInventorySource(dio).assignSpool(draft), outcome);
+        expect(await SpoolmanInventorySource(dio).assignSpool(draft), outcome);
+      });
+    }
+
+    // The write has landed by then: an answer the app cannot read must not turn
+    // it into a failure.
+    for (final (name, body) in <(String, Object?)>[
+      ('no body', null),
+      ('a bare true', true),
+      ('a bare string', 'ok'),
+      ('a list', <Object>[]),
+    ]) {
+      test('$name reads as configured on both backends', () async {
+        const draft = SpoolAssignmentDraft(
+          spoolId: 12,
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+        );
+        for (final path in [
+          '/api/v1/inventory/assignments',
+          '/api/v1/spoolman/inventory/slot-assignments',
+        ]) {
+          adapter.onPost(path, (s) => s.reply(200, body), data: Matchers.any);
+        }
+
+        expect(
+          await NativeInventorySource(dio).assignSpool(draft),
+          SlotConfigOutcome.configured,
+        );
+        expect(
+          await SpoolmanInventorySource(dio).assignSpool(draft),
+          SlotConfigOutcome.configured,
+        );
+      });
+    }
+  });
+
   group('native backend', () {
     test('assign posts the slot triple under spool_id', () async {
       adapter.onPost(

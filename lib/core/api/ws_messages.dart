@@ -45,6 +45,15 @@ class WsPrintConfirmRequest extends WsMessage {
   final String? printName;
 }
 
+/// A printer's plate changer count moved (#3575): a print spent a plate, or the
+/// count was reset or its capacity edited. Only a trigger: the values live in the
+/// printer's row, which the roster re-read brings, so a missing or odd payload
+/// still does its job.
+class WsPlatesChanged extends WsMessage {
+  const WsPlatesChanged(this.printerId);
+  final int printerId;
+}
+
 /// What the server announces when billing goes wrong on a printer.
 enum BillingAlertKind {
   /// The kill switch stopped a print nobody was authorised to start
@@ -193,6 +202,10 @@ WsMessage? parseWsMessage(String raw) {
         decoded['filename']?.toString(),
         archiveId: toIntOrNull(decoded['archive_id']),
       );
+    case 'printer_plates_changed':
+      final printerId = toIntOrNull(decoded['printer_id']);
+      if (printerId == null) return WsUnknown(type);
+      return WsPlatesChanged(printerId);
     case 'inventory_changed':
     case 'spool_assignment_changed':
     // A print's consumption: the server sends this instead of `inventory_changed`

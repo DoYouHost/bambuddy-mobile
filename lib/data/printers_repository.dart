@@ -8,6 +8,7 @@ import '../core/api/observed_capability.dart';
 import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
 import '../core/models/available_filament.dart';
+import '../core/models/inventory_filament.dart';
 import '../core/models/printer.dart';
 import '../core/models/printer_create.dart';
 import '../core/models/printer_diagnostic.dart';
@@ -104,19 +105,33 @@ class PrintersRepository {
     return body == null ? null : PrinterStatus.fromJson(body);
   });
 
+  /// Whether `camera:view_own` lets this account watch [printerId] now.
+  Future<bool> cameraAccess(int printerId) => guard(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      Endpoints.cameraAccess(printerId),
+    );
+    return res.data?['allowed'] == true;
+  });
+
   /// What the inventory knows of [printerId]'s slots
   /// ([Endpoints.printerInventoryRemain]), by global tray id: grams left on
   /// each bound spool that is loaded, and the bound spool's name and colour
   /// for every binding (`slot_materials`). Empty on any failure short of a
   /// lost session, a 403 included — it only orders and names slots, as the
   /// web's query.
-  Future<SlotInventory> fetchInventoryRemain(int printerId) async {
-    final body = await guardOrNullAllowingForbidden(() async {
-      final res = await _dio.get<Map<String, dynamic>>(
-        Endpoints.printerInventoryRemain(printerId),
-      );
-      return res.data;
-    });
+  Future<SlotInventory> fetchInventoryRemain(int printerId) async =>
+      slotInventoryFrom(await fetchInventoryRemainBody(printerId));
+
+  /// The body [fetchInventoryRemain] parses, null where it has nothing to say.
+  Future<Map<String, dynamic>?> fetchInventoryRemainBody(int printerId) =>
+      guardOrNullAllowingForbidden(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          Endpoints.printerInventoryRemain(printerId),
+        );
+        return res.data;
+      });
+
+  static SlotInventory slotInventoryFrom(Map<String, dynamic>? body) {
     final grams = <int, double>{};
     if (body?['inventory_remain_g'] case final Map<String, dynamic> raw) {
       for (final MapEntry(:key, :value) in raw.entries) {
@@ -161,6 +176,15 @@ class PrintersRepository {
       },
     );
     return AvailableFilament.parseList(res.data ?? const []);
+  });
+
+  /// The inventory's colours for a filament override. Asked only where the
+  /// server switched them on, so only of a server that has the route.
+  Future<List<InventoryFilament>> fetchInventoryFilaments() => guard(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      Endpoints.printersInventoryFilaments,
+    );
+    return parseJsonList(res.data?['filaments'], InventoryFilament.fromJson);
   });
 
   /// Add a printer (`POST /printers/`). The server verifies the MQTT connection

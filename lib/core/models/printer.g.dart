@@ -18,6 +18,10 @@ Printer _$PrinterFromJson(Map<String, dynamic> json) => Printer(
   autoArchive: json['auto_archive'] as bool?,
   wearCostPerHour: (json['wear_cost_per_hour'] as num?)?.toDouble(),
   dispatchPriority: (json['dispatch_priority'] as num?)?.toInt(),
+  requirePlateClear: json['require_plate_clear'] as bool?,
+  plateCapacity: (json['plate_capacity'] as num?)?.toInt(),
+  platesRemaining: (json['plates_remaining'] as num?)?.toInt(),
+  plateChangerShowCount: json['plate_changer_show_count'] as bool? ?? true,
   servedKeys:
       (_keysOf(json, 'served_keys') as List<dynamic>?)
           ?.map((e) => e as String)

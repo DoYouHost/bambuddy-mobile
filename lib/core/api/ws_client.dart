@@ -196,6 +196,7 @@ class WsClient {
   final _announcements = _Feed<WsAnnouncementsChanged>();
   final _confirm = _Feed<WsPrintConfirmRequest>();
   final _billing = _Feed<WsBillingAlert>();
+  final _plates = _Feed<WsPlatesChanged>();
   late final List<_Feed<WsMessage>> _feeds = [
     _status,
     _plate,
@@ -206,6 +207,7 @@ class WsClient {
     _announcements,
     _confirm,
     _billing,
+    _plates,
   ];
 
   WsConnection? _conn;
@@ -256,6 +258,9 @@ class WsClient {
 
   /// A print the kill switch stopped, or one that could not be charged.
   Stream<WsBillingAlert> get billingAlerts => _billing.stream;
+
+  /// A plate changer's count moved.
+  Stream<WsPlatesChanged> get platesChanges => _plates.stream;
 
   /// Idempotent. After [suspend] the way back is [resume].
   void start() {

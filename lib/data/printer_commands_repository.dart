@@ -29,6 +29,13 @@ class PrinterCommandsRepository {
     _serverVersion,
   );
 
+  /// Whether the server has the Unload All route of an AMS 3H. Never observed:
+  /// the app sends nothing until this says yes.
+  late final ams3hUnloadAllCapability = ObservedCapability(
+    ServerFeature.ams3hUnloadAll,
+    _serverVersion,
+  );
+
   Future<void> pause(int printerId) => _post(Endpoints.printPause(printerId));
 
   Future<void> resume(int printerId) => _post(Endpoints.printResume(printerId));
@@ -44,6 +51,11 @@ class PrinterCommandsRepository {
   /// the text tells them apart (`isOfflinePlateClearRefusal`).
   Future<void> clearPlate(int printerId) =>
       _post(Endpoints.printerClearPlate(printerId), keepDetail: true);
+
+  /// The plate changer was refilled and its bin emptied: the count goes back to
+  /// the capacity, which releases every job the queue was holding (#3575).
+  Future<void> refillPlates(int printerId) =>
+      _post(Endpoints.printerRefillPlates(printerId));
 
   /// Chamber light: `on=true|false`.
   Future<void> setChamberLight(int printerId, {required bool on}) =>
@@ -289,6 +301,11 @@ class PrinterCommandsRepository {
     return _post(Endpoints.amsUnload(printerId), query: {'tray_id': ?trayId});
   }
 
+  /// Unload every loaded slot of the printer's AMS 3H, one after another. The
+  /// printer then asks for the filament to be pulled out by hand.
+  Future<void> amsUnloadAll(int printerId) =>
+      _post(Endpoints.amsUnloadAll(printerId));
+
   /// Re-read the RFID tag of one AMS slot. Ids are local to the unit.
   Future<void> refreshAmsSlot(
     int printerId, {
@@ -325,23 +342,24 @@ int? amsLoadTrayId({
   // load a different spool with nothing on the way flagging it.
   if (isExternalHolder(amsId) && trayId != 0 && trayId != 1) return null;
   final global = globalTrayId(amsId: amsId, trayId: trayId);
-  // 28..36 only from the AMS 3H: a unit 7 lands there too, and the server
-  // refuses an AMS 3H id on a printer without one (`_refuse_foreign_ams3h_tray`).
-  if (_isAms3hTrayId(global) && amsId != ams3hUnit) return null;
+  // A rack AMS's ids only from that unit: a unit 7 lands on 28..31 too, and
+  // the server refuses a rack id on a printer without the unit
+  // (`_refuse_foreign_rack_tray`).
+  final rackUnit = rackUnitOfTray(global);
+  if (rackUnit != null && amsId != rackUnit) return null;
   if (isAmsHtId(global)) return amsHt ? global : null;
   return _isLoadableTrayId(global) ? global : null;
 }
 
 /// Mirrors the server's own validation (`printers.py` `ams_load`): AMS slots
-/// 0..15, the A2L AMS-Lite's normalised 24..27, the AMS 3H's 28..36 (#3442; an
-/// older server answers 400, and it never knew an H3C's AMS 3H anyway), an
-/// AMS-HT's 128..135 (from 1.3.0) and the two external ids.
+/// 0..15, the A2L AMS-Lite's normalised 24..27, the AMS 3H's 28..36 (#3442) and
+/// the AMS 3P's 37..43 (#3737; an older server answers 400, so a caller offers
+/// an AMS 3P load only where [AmsUnit.takesSlotCommands]), an AMS-HT's
+/// 128..135 (from 1.3.0) and the two external ids.
 bool _isLoadableTrayId(int trayId) =>
     (trayId >= 0 && trayId <= 15) ||
     (trayId >= 24 && trayId <= 27) ||
-    _isAms3hTrayId(trayId) ||
+    rackUnitOfTray(trayId) != null ||
     isAmsHtId(trayId) ||
     trayId == 254 ||
     trayId == 255;
-
-bool _isAms3hTrayId(int trayId) => trayId >= 28 && trayId <= 36;

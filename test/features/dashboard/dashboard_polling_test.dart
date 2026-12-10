@@ -48,6 +48,44 @@ void main() {
     return container;
   }
 
+  test('a plate changer frame re-reads the roster at once', () {
+    // The count is a column of the printer row and the socket never carries
+    // that row, so the frame can only say the roster is stale.
+    fakeAsync((async) {
+      final container = makeContainer();
+      addTearDown(container.dispose);
+      async.flushMicrotasks();
+      final before = repo.polls;
+
+      container.read(platesChangedProvider.notifier).bump();
+      async.flushMicrotasks();
+
+      expect(repo.polls, before + 1);
+    });
+  });
+
+  test('a plate changer frame in the background leaves the roster alone', () {
+    // A refill answered after the app went to the background: the service has
+    // the feed then, and the UI isolate polling beside it feeds
+    // `printerStatusesProvider` twice.
+    fakeAsync((async) {
+      final container = makeContainer();
+      addTearDown(container.dispose);
+      async.flushMicrotasks();
+      final notifier = container.read(dashboardProvider.notifier)
+        ..pausePolling();
+      final before = repo.polls;
+
+      container.read(platesChangedProvider.notifier).bump();
+      async.flushMicrotasks();
+      expect(repo.polls, before);
+
+      notifier.resumePolling();
+      async.flushMicrotasks();
+      expect(repo.polls, before + 1);
+    });
+  });
+
   test('a dropped socket switches the polling to the fallback rate', () {
     // The behaviour the pause must not break: without a socket, REST is the
     // only source of truth, so it speeds up and pulls at once.

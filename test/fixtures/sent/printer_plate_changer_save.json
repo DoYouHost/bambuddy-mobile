@@ -1,0 +1,18 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/printers/1",
+    "body": {
+      "name": "X1 Carbon",
+      "ip_address": "192.168.4.21",
+      "auto_archive": true,
+      "is_active": true,
+      "model": "X1C",
+      "location": "Workshop",
+      "wear_cost_per_hour": 0.25,
+      "require_plate_clear": null,
+      "plate_capacity": 10,
+      "plate_changer_show_count": false
+    }
+  }
+]

@@ -1,10 +1,14 @@
+import 'package:app_usage/app_usage.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
+import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/appearance_prefs.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/theme/appearance_providers.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
+import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
+import 'package:bambuddy_mobile/features/news/news_providers.dart';
 import 'package:bambuddy_mobile/features/settings/demo_printers_provider.dart';
 import 'package:bambuddy_mobile/features/settings/app_settings_screen.dart';
 import 'package:bambuddy_mobile/features/wall/wall_providers.dart';
@@ -16,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/usage/usage_fakes.dart';
 import '../../helpers.dart';
 
 void main() {
@@ -27,7 +32,7 @@ void main() {
     // Tall enough for the whole list: a ListView builds only what is on
     // screen, and the appearance card pushed the last rows below a phone's
     // fold.
-    useLogicalWindow(tester, const Size(411, 2000));
+    useLogicalWindow(tester, const Size(411, 2600));
     SharedPreferences.setMockInitialValues(stored);
     final prefs = await SharedPreferences.getInstance();
     final router = GoRouter(
@@ -87,6 +92,79 @@ void main() {
   });
 
   testWidgets(
+    'the news switch starts on, saves what it is set to, and is named for the log',
+    (tester) async {
+      final container = await pumpScreen(tester);
+      Switch newsSwitch() => tester.widget<Switch>(
+        find.descendant(
+          of: byLogId('app_settings.news'),
+          matching: find.byType(Switch),
+        ),
+      );
+
+      expect(find.text(pl.newsTitle), findsOneWidget);
+      expect(find.text(pl.newsDesc), findsOneWidget);
+      expect(newsSwitch().value, isTrue);
+
+      await tester.ensureVisible(find.text(pl.newsTitle));
+      await tester.tap(find.text(pl.newsTitle));
+      await tester.pumpAndSettle();
+      expect(newsSwitch().value, isFalse);
+      expect(container.read(newsEnabledProvider), isFalse);
+      expect(
+        container.read(settingsRepositoryProvider).loadNewsEnabled(),
+        isFalse,
+      );
+
+      await tester.tap(find.text(pl.newsTitle));
+      await tester.pumpAndSettle();
+      expect(newsSwitch().value, isTrue);
+      expect(
+        container.read(settingsRepositoryProvider).loadNewsEnabled(),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('the news switch is the setting the inbox menu changes', (
+    tester,
+  ) async {
+    final container = await pumpScreen(tester, stored: {'news_enabled': false});
+    expect(container.read(newsEnabledProvider), isFalse);
+    expect(
+      tester
+          .widget<Switch>(
+            find.descendant(
+              of: byLogId('app_settings.news'),
+              matching: find.byType(Switch),
+            ),
+          )
+          .value,
+      isFalse,
+    );
+  });
+
+  testWidgets('the AMS view starts on the list and saves what it is set to', (
+    tester,
+  ) async {
+    final container = await pumpScreen(tester);
+
+    expect(container.read(amsViewProvider), AmsView.list);
+
+    await tester.ensureVisible(byLogId('app_settings.ams_view.short'));
+    await tester.tap(byLogId('app_settings.ams_view.short'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(amsViewProvider), AmsView.short);
+    expect(
+      container.read(settingsRepositoryProvider).loadAmsView(),
+      AmsView.short,
+    );
+    // The collapse setting beside it is a separate key and stays off.
+    expect(container.read(printerCardsCollapsedByDefaultProvider), isFalse);
+  });
+
+  testWidgets(
     'the wall keep-awake switch starts on and saves what it is set to',
     (tester) async {
       final container = await pumpScreen(tester);
@@ -138,6 +216,9 @@ void main() {
         'app_settings.accent',
         'app_settings.theme_mode',
         'app_settings.collapse_printer_cards',
+        'app_settings.ams_view.list',
+        'app_settings.ams_view.tiles',
+        'app_settings.ams_view.short',
         'app_settings.wall_keep_awake',
         'app_settings.notifications',
         'app_settings.alarm',
@@ -363,6 +444,107 @@ void main() {
 
       expect(find.text(pl.labelPrinterIntro), findsOneWidget);
       expect(byLogId('app_settings.accent'), findsNothing);
+    });
+  });
+
+  group('usage statistics', () {
+    late FakeUsageStorage storage;
+    late UsageReporter reporter;
+
+    setUp(() async {
+      storage = FakeUsageStorage();
+      reporter = UsageReporter(
+        storage: storage,
+        transport: FakeUsageTransport(),
+      );
+      await reporter.load();
+    });
+
+    Future<ProviderContainer> pumpWithUsage(
+      WidgetTester tester, {
+      bool available = true,
+    }) => pumpScreen(
+      tester,
+      extra: [
+        usageReporterProvider.overrideWithValue(reporter),
+        usageAvailableProvider.overrideWithValue(available),
+        serverVersionProvider.overrideWith((ref) async => null),
+      ],
+    );
+
+    Switch usageSwitch(WidgetTester tester) => tester.widget<Switch>(
+      find.descendant(
+        of: byLogId('app_settings.usage_stats'),
+        matching: find.byType(Switch),
+      ),
+    );
+
+    /// The screen holds the tap probe's semantics handle while consent is
+    /// granted; the framework refuses a test that ends with it alive.
+    Future<void> closeScreen(WidgetTester tester) =>
+        tester.pumpWidget(const SizedBox());
+
+    testWidgets('a build with nowhere to send to does not offer the switch', (
+      tester,
+    ) async {
+      await pumpWithUsage(tester, available: false);
+
+      expect(find.text(pl.usageSwitchTitle), findsNothing);
+      expect(find.text(pl.usageDetailsTitle), findsNothing);
+    });
+
+    testWidgets('starts off, and the user can turn it on and off again', (
+      tester,
+    ) async {
+      final container = await pumpWithUsage(tester);
+      await tester.ensureVisible(find.text(pl.usageSwitchTitle));
+
+      expect(find.text(pl.usageSwitchDesc), findsOneWidget);
+      expect(usageSwitch(tester).value, isFalse);
+      expect(reporter.consent, UsageConsent.unknown);
+
+      await tester.tap(find.text(pl.usageSwitchTitle));
+      await tester.pumpAndSettle();
+      expect(usageSwitch(tester).value, isTrue);
+      expect(container.read(usageControllerProvider), UsageConsent.granted);
+      expect(storage.value, contains('"consent":"granted"'));
+
+      await tester.tap(find.text(pl.usageSwitchTitle));
+      await tester.pumpAndSettle();
+      expect(usageSwitch(tester).value, isFalse);
+      expect(
+        reporter.consent,
+        UsageConsent.denied,
+        reason: 'off is an answer, so the question is not asked again',
+      );
+      await closeScreen(tester);
+    });
+
+    testWidgets('shows what the user agreed to in an earlier launch', (
+      tester,
+    ) async {
+      await reporter.setConsent(UsageConsent.granted);
+      await pumpWithUsage(tester);
+      await tester.ensureVisible(find.text(pl.usageSwitchTitle));
+
+      expect(usageSwitch(tester).value, isTrue);
+      await closeScreen(tester);
+    });
+
+    testWidgets('the row beneath opens what is sent, and back returns', (
+      tester,
+    ) async {
+      await pumpWithUsage(tester);
+      await tester.ensureVisible(find.text(pl.usageDetailsTitle));
+
+      await tester.tap(find.text(pl.usageDetailsTitle));
+      await tester.pumpAndSettle();
+      expect(find.text(pl.usageNotSentHeader.toUpperCase()), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(pl.usageSwitchTitle), findsOneWidget);
+      await closeScreen(tester);
     });
   });
 }

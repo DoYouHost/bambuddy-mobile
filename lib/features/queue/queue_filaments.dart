@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/slot_addressing.dart';
 import '../../core/models/plate_list.dart';
@@ -64,21 +66,42 @@ List<QueueFilament> resolveQueueFilaments(
     );
   }
 
-  QueueFilament planned(int slotId, String type, String color, String? name) =>
-      (
-        slotId: slotId,
-        type: type,
-        color: color,
-        colorName: name,
-        slotLabel: null,
-        emptySlot: false,
-      );
+  final intended = plannedQueueFilaments(
+    item.plateId,
+    item.filamentOverrides,
+    plates,
+  );
+  if (intended != null) return [for (final f in intended) resolveSlot(f)];
+  final colour = item.filamentColor;
+  if (colour != null && colour.isNotEmpty) {
+    return [resolveSlot(_planned(1, item.filamentType ?? '', colour, null))];
+  }
+  return const [];
+}
 
-  final plate = item.plateId != null
-      ? plates.where((p) => p.index == item.plateId).firstOrNull
+QueueFilament _planned(int slotId, String type, String color, String? name) => (
+  slotId: slotId,
+  type: type,
+  color: color,
+  colorName: name,
+  slotLabel: null,
+  emptySlot: false,
+);
+
+/// `plannedQueueFilaments`: the filaments a plate of a sliced file is set to
+/// use, each with the queue's override for its slot. Before the plate list
+/// arrives (or with none) the overrides alone; null when neither says anything.
+/// A null [plateId] is the first plate.
+List<QueueFilament>? plannedQueueFilaments(
+  int? plateId,
+  List<Map<String, dynamic>>? queueOverrides,
+  List<PlateInfo> plates,
+) {
+  final plate = plateId != null
+      ? plates.where((p) => p.index == plateId).firstOrNull
       : plates.firstOrNull;
   final overrides = {
-    for (final o in item.filamentOverrides ?? const <Map<String, dynamic>>[])
+    for (final o in queueOverrides ?? const <Map<String, dynamic>>[])
       if (o['slot_id'] is int) o['slot_id'] as int: o,
   };
   String? text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
@@ -87,34 +110,97 @@ List<QueueFilament> resolveQueueFilaments(
     return [
       for (final f in plate.filaments)
         if (f.usedInPlate && f.usedGrams > 0)
-          resolveSlot(
-            planned(
-              f.slotId,
-              text(overrides[f.slotId]?['type']) ?? f.type,
-              text(overrides[f.slotId]?['color']) ?? f.color,
-              text(overrides[f.slotId]?['color_name']),
-            ),
+          _planned(
+            f.slotId,
+            text(overrides[f.slotId]?['type']) ?? f.type,
+            text(overrides[f.slotId]?['color']) ?? f.color,
+            text(overrides[f.slotId]?['color_name']),
           ),
     ];
   }
-  if (overrides.isNotEmpty) {
-    return [
-      for (final o in overrides.values)
-        resolveSlot(
-          planned(
-            o['slot_id'] as int,
-            text(o['type']) ?? '',
-            text(o['color']) ?? '',
-            text(o['color_name']),
-          ),
-        ),
-    ];
+  if (overrides.isEmpty) return null;
+  return [
+    for (final o in overrides.values)
+      _planned(
+        o['slot_id'] as int,
+        text(o['type']) ?? '',
+        text(o['color']) ?? '',
+        text(o['color_name']),
+      ),
+  ];
+}
+
+/// The name a queue row gives plate [plateId] (`plateLabelOf`): none for a file
+/// of one plate or a job that names none; [plateNumber] for an unnamed one.
+String? plateLabelOf(
+  PlateList? file,
+  int? plateId,
+  String Function(int index) plateNumber,
+) {
+  if (file == null || plateId == null || !file.isMultiPlate) return null;
+  final name = file.plates
+      .where((p) => p.index == plateId)
+      .firstOrNull
+      ?.name
+      ?.trim();
+  return name == null || name.isEmpty ? plateNumber(plateId) : name;
+}
+
+/// What one alternative of a cross-model job prints (#3846).
+typedef VariantPlan = ({
+  String model,
+  String? plate,
+  List<QueueFilament> filaments,
+});
+
+/// The alternatives of [item] still to be chosen between, each with the plate
+/// and filaments it would print, or empty where there is nothing of the kind to
+/// show: one file's own job, a job already given a printer, or a server that
+/// does not say which plate a candidate prints. [platesOf] answers null while a
+/// file's plates load; [plateNumber] names a plate the file left unnamed.
+List<VariantPlan> variantPlans(
+  QueueItem item,
+  PlateList? Function(int libraryFileId) platesOf,
+  String Function(int index) plateNumber,
+) {
+  if (item.printerId != null || !item.variants.every((v) => v.plateReported)) {
+    return const [];
   }
-  final colour = item.filamentColor;
-  if (colour != null && colour.isNotEmpty) {
-    return [resolveSlot(planned(1, item.filamentType ?? '', colour, null))];
+  return [
+    for (final v in item.variants)
+      () {
+        final list = platesOf(v.libraryFileId);
+        return (
+          model: v.targetModel,
+          plate: plateLabelOf(list, v.plateId, plateNumber),
+          filaments:
+              plannedQueueFilaments(
+                v.plateId,
+                v.filamentOverrides,
+                list?.plates ?? const [],
+              ) ??
+              const <QueueFilament>[],
+        );
+      }(),
+  ];
+}
+
+/// Whether every alternative prints the same plate in the same filaments, so one
+/// description says it for all of them (`plansAgree`): by slot, material and
+/// colour, whatever their case and alpha.
+bool variantPlansAgree(List<VariantPlan> plans) {
+  String hex(String colour) {
+    final raw = colour.replaceFirst('#', '').toUpperCase();
+    return raw.length > 6 ? raw.substring(0, 6) : raw;
   }
-  return const [];
+
+  // Encoded, so no plate name can pass for a filament or for no plate.
+  String key(VariantPlan plan) => jsonEncode([
+    plan.plate,
+    for (final f in plan.filaments)
+      [f.slotId, f.type.toUpperCase(), hex(f.color)],
+  ]);
+  return plans.every((plan) => key(plan) == key(plans.first));
 }
 
 /// `backupTrays`: the backup tray each mapped tray handed over to during the

@@ -16,11 +16,13 @@ import 'core/models/current_user.dart';
 import 'core/theme/appearance_providers.dart';
 import 'core/watch/watch_push.dart';
 import 'core/theme/dash_theme.dart';
+import 'core/usage/usage_providers.dart';
 import 'features/archive/outcome_sheet.dart';
 import 'features/dashboard/background_handover.dart';
 import 'features/dashboard/controls_providers.dart';
 import 'features/dashboard/providers.dart';
 import 'features/inventory/inventory_screen.dart' show scanSpoolFlow;
+import 'features/makerworld/makerworld_browser.dart';
 import 'features/tour/tour_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'l10n/error_messages.dart';
@@ -36,6 +38,7 @@ class BambuddyApp extends ConsumerStatefulWidget {
 
 class _BambuddyAppState extends ConsumerState<BambuddyApp> {
   StreamSubscription<Uri?>? _widgetClickSub;
+  late final MakerWorldBrowser _makerWorld;
   StreamSubscription<HmsStopRequest>? _hmsStopSub;
   StreamSubscription<int>? _outcomeSub;
   // Guard against multiple scanner triggers from one widget tap (cold start may
@@ -66,16 +69,22 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
       _onOutcomePrompt(archiveId);
     });
     unawaited(_onNotificationLaunch());
+    _makerWorld = ref.read(makerWorldBrowserProvider)
+      ..listen(_onMakerWorldPage);
     // Hand the current profile to a paired Wear OS watch on launch so it can
     // configure itself without the user typing anything. No-ops without a watch.
     _pushToWatch();
     // Stops a service left over from the last launch, then takes the watch
     // relay and the finish-photo hunt, and follows pause and resume from here.
     ref.read(backgroundHandoverProvider).start();
+    // Starts the tap probe and the day's flush if the user agreed to usage
+    // statistics; does nothing otherwise.
+    ref.read(usageControllerProvider);
   }
 
   @override
   void dispose() {
+    _makerWorld.stopListening();
     _widgetClickSub?.cancel();
     _hmsStopSub?.cancel();
     _outcomeSub?.cancel();
@@ -196,6 +205,19 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
         .map((p) => p.printer.name)
         .firstOrNull;
     return match ?? '#$printerId';
+  }
+
+  /// "Import to Bambuddy" in the MakerWorld browser tab.
+  void _onMakerWorldPage(String address) {
+    if (!mounted || ref.read(serverProfileProvider) == null) return;
+    ref.read(makerWorldPickedProvider.notifier).picked(address);
+    // Post-frame, as a tap that restarted the app gets here before the router.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) showModelSources(ref.read(routerProvider));
+      })
+      // The tap arrives with no frame scheduled to run the callback after.
+      ..ensureVisualUpdate();
   }
 
   void _onWidgetUri(Uri? uri) {

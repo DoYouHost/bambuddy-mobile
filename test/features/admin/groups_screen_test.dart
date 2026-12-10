@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/group_summary.dart';
 import 'package:bambuddy_mobile/core/models/group_write.dart';
@@ -48,6 +49,11 @@ const _administrators = GroupSummary(
 /// Records what was asked of the server; reading is served from the fixtures
 /// above.
 class _FakeGroups implements GroupsRepository {
+  @override
+  late final filamentRulesCapability = ObservedCapability.unversioned(
+    whenUnknown: false,
+  );
+
   (int, int)? added;
   (int, int)? removed;
   GroupCreateInput? created;
@@ -98,6 +104,23 @@ class _UnreadableGroups extends _FakeGroups {
       throw StateError('unreadable answer');
 }
 
+/// A server with the camera category of #3854.
+class _CameraGroups extends _FakeGroups {
+  @override
+  Future<PermissionCatalog> permissions() async => const PermissionCatalog(
+    categories: [
+      PermissionCategory(
+        name: 'Camera',
+        permissions: [
+          PermissionInfo(value: 'camera:view', label: 'View Camera'),
+          PermissionInfo(value: 'camera:view_own', label: 'View Own Prints'),
+        ],
+      ),
+    ],
+    all: ['camera:view', 'camera:view_own'],
+  );
+}
+
 /// A catalog with one everyday category and one that belongs behind the fold.
 const _catalog = PermissionCatalog(
   categories: [
@@ -120,6 +143,7 @@ Widget _app(
   Widget child, {
   required _FakeGroups repo,
   CurrentUser? signedInAs,
+  double textScale = 1,
 }) => ProviderScope(
   retry: neverRetry,
   overrides: [
@@ -132,7 +156,7 @@ Widget _app(
       CurrentUser(id: 9, username: 'nowy', isAdmin: false),
     ]),
   ],
-  child: plApp(child),
+  child: plApp(child, builder: textScaled(textScale)),
 );
 
 void main() {
@@ -264,6 +288,40 @@ void main() {
   });
 
   group('the permission editor', () {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('explains the own-prints camera permission at $scale', (
+        tester,
+      ) async {
+        usePhoneWindow(tester, dp: 2400);
+        await tester.pumpWidget(
+          _app(
+            const GroupFormScreen(),
+            repo: _CameraGroups(),
+            signedInAs: _admin,
+            textScale: scale,
+          ),
+        );
+        await tester.pumpAndSettle();
+        // The camera category is not an everyday one, so it may be folded away.
+        if (find.text('Camera').evaluate().isEmpty) {
+          await tester.tap(find.text(pl.groupsAdvancedPermissions));
+          await tester.pumpAndSettle();
+        }
+        await tester.ensureVisible(find.text('Camera'));
+        await tester.tap(find.text('Camera'));
+        await tester.pumpAndSettle();
+
+        // Once, under view_own and not under camera:view.
+        final hint = find.text(pl.groupCameraViewOwnHint);
+        expect(hint, findsOneWidget);
+        expect(
+          MediaQuery.textScalerOf(tester.element(hint)).scale(10),
+          10 * scale,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('shows the everyday categories and folds the rest away', (
       tester,
     ) async {

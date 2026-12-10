@@ -16,4 +16,5 @@ LibraryFileDetail _$LibraryFileDetailFromJson(Map<String, dynamic> json) =>
               ?.map((e) => e as String)
               .toList() ??
           [],
+      clearsPlate: json['clears_plate'] as bool? ?? false,
     );

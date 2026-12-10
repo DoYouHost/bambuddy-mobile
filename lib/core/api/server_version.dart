@@ -132,6 +132,50 @@ enum ServerFeature {
   /// presets switched by printer state. `PrinterUpdate` takes and ignores the
   /// field below it; the routes 404.
   wled,
+
+  /// `POST /printers/{id}/ams/unload-all`: every loaded AMS 3H slot of an H3C
+  /// at once, as its touchscreen's Unload All. An older server answers 404.
+  ams3hUnloadAll,
+
+  /// `POST /queue/duplicate`: another copy of queued or printing jobs at the end
+  /// of the queue. An older server answers 404 or 405.
+  queueDuplicate,
+
+  /// `clears_plate` on a queue job, a library file and an archive: the job skips
+  /// the plate-clear confirmation after it. `PrintQueueItemCreate`, the update and
+  /// the bulk update take an unknown field and drop it without a word, so the
+  /// switch must be hidden on an older server, not just left unsent.
+  clearsPlate,
+
+  /// Queued, printing, failed and rejected counts on a project's
+  /// `file-progress`. An older server sends the finished count alone.
+  projectFileStatus,
+
+  /// `label` on a queue job, such as an order number, and `?label=` on the queue
+  /// history and its clear. An older server drops it from a write without a word.
+  queueLabel,
+
+  /// `restrict_filaments`, `filament_rule_mode` and `filament_rules` on a
+  /// group. An older server drops them from a write without a word.
+  groupFilamentRules,
+
+  /// The nozzle a slice is cut for: `nozzle_volume_type` and `filament_map` on a
+  /// slice request and on a pipeline. All dropped without a word by an older
+  /// server.
+  sliceNozzles,
+
+  /// `GET /queue/todo`: what the queue waits on, by printer. An older server
+  /// answers 422: `todo` is read as a job id.
+  queueTodo,
+
+  /// `GET /maintenance/printers/{id}/log` and its export, cleanup and delete
+  /// routes: a log of every reset, with who, when and a comment. An older server
+  /// answers 404 or 405.
+  maintenanceLog,
+
+  /// `prints` and `grams` as a maintenance interval type. An older server
+  /// answers 422 to either.
+  maintenanceCountedIntervals,
 }
 
 /// A bambuddy server version, comparable across both numbering schemes the
@@ -186,11 +230,18 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     final m = _pattern.firstMatch(cleaned);
     if (m == null) return null;
 
+    // `\d+` has no ceiling, and `int.parse` throws past 64 bits: a number that
+    // size is not a version this build knows, so it reads as one it does not.
+    final major = int.tryParse(m.group(1)!);
+    final minor = int.tryParse(m.group(2)!);
+    final patch = int.tryParse(m.group(3)!);
+    if (major == null || minor == null || patch == null) return null;
+
     return ServerVersion(
       raw: raw,
-      major: int.parse(m.group(1)!),
-      minor: int.parse(m.group(2)!),
-      patch: int.parse(m.group(3)!),
+      major: major,
+      minor: minor,
+      patch: patch,
       micro: int.tryParse(m.group(4) ?? '') ?? 0,
       // Matches the server: any letter left after the daily suffix is stripped
       // marks a prerelease, so `1.2.6b1` counts and a bare `1.2.6` does not.
@@ -249,6 +300,16 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.archiveCalendar: (1, 3, 0, 0),
     ServerFeature.labelTemplates: (1, 3, 0, 0),
     ServerFeature.wled: (1, 3, 1, 0),
+    ServerFeature.ams3hUnloadAll: (1, 3, 3, 0),
+    ServerFeature.queueDuplicate: (1, 3, 3, 0),
+    ServerFeature.clearsPlate: (1, 3, 3, 0),
+    ServerFeature.sliceNozzles: (1, 3, 3, 0),
+    ServerFeature.queueTodo: (1, 3, 3, 0),
+    ServerFeature.queueLabel: (1, 3, 3, 0),
+    ServerFeature.groupFilamentRules: (1, 3, 3, 0),
+    ServerFeature.projectFileStatus: (1, 3, 3, 0),
+    ServerFeature.maintenanceLog: (1, 3, 2, 0),
+    ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
   };
 
   /// Whether this server is at or past the release that introduced [feature].

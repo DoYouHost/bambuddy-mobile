@@ -113,6 +113,25 @@ class LoadedSpoolUnit {
   final List<LoadedSpoolTray> trays;
 }
 
+/// A fitted nozzle (server #3136).
+class LoadedSpoolNozzle {
+  const LoadedSpoolNozzle({required this.extruderId, this.diameter, this.flow});
+
+  factory LoadedSpoolNozzle.fromJson(Map<String, dynamic> json) =>
+      LoadedSpoolNozzle(
+        extruderId: toInt(json['extruder_id']),
+        diameter: toStringOrNull(json['diameter']),
+        flow: toStringOrNull(json['flow']),
+      );
+
+  /// MQTT extruder id: 0 right or only, 1 left on a dual-nozzle printer.
+  final int extruderId;
+  final String? diameter;
+
+  /// `Standard` or `High Flow`; null where the printer does not say.
+  final String? flow;
+}
+
 class LoadedSpoolPrinter {
   const LoadedSpoolPrinter({
     required this.id,
@@ -121,6 +140,9 @@ class LoadedSpoolPrinter {
     this.ams = const [],
     this.external = const [],
     this.externalHolders = 0,
+    this.nozzles = const [],
+    this.rack = const [],
+    this.reportsRack = false,
   });
 
   factory LoadedSpoolPrinter.fromJson(Map<String, dynamic> json) =>
@@ -131,6 +153,9 @@ class LoadedSpoolPrinter {
         ams: parseJsonList(json['ams'], LoadedSpoolUnit.fromJson),
         external: parseJsonList(json['external'], LoadedSpoolTray.fromJson),
         externalHolders: toInt(json['external_holders']),
+        nozzles: parseJsonList(json['nozzles'], LoadedSpoolNozzle.fromJson),
+        rack: parseJsonList(json['rack'], LoadedSpoolNozzle.fromJson),
+        reportsRack: json.containsKey('rack'),
       );
 
   final int id;
@@ -146,4 +171,14 @@ class LoadedSpoolPrinter {
   /// How many holders the printer has, loaded or not — two on a dual-nozzle
   /// printer, whose holders are then named left and right.
   final int externalHolders;
+
+  final List<LoadedSpoolNozzle> nozzles;
+
+  /// A nozzle rack's nozzles (H2C), the carriage's and each docked one, all
+  /// extruder 0. Empty elsewhere.
+  final List<LoadedSpoolNozzle> rack;
+
+  /// The row carried `rack`, empty or not: the server knows the nozzle side of
+  /// a slice (#3814).
+  final bool reportsRack;
 }

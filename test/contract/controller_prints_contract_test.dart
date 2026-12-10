@@ -108,18 +108,12 @@ void main() {
               )).data!['id']
               as int;
       addTearDown(() => archives.delete(archiveId, purgeStats: true));
-      final h2d =
-          (await dio.post<Map<String, dynamic>>(
-                Endpoints.printers,
-                data: {
-                  'name': 'Contract H2D',
-                  'serial_number': '0948AD000000003',
-                  'ip_address': contractBrokerIp,
-                  'access_code': '12345678',
-                  'model': 'H2D',
-                },
-              )).data!['id']
-              as int;
+      final h2d = await createBrokerPrinter(
+        dio,
+        name: 'Contract H2D',
+        serial: '0948AD000000003',
+        model: 'H2D',
+      );
       addTearDown(() => dio.delete<dynamic>(Endpoints.printer(h2d)));
 
       var sent = recordedWrites('controller_reprint_archive');

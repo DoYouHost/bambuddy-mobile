@@ -54,6 +54,9 @@ is the map and the decisions.
 | `detachFrom`, the handles of a flow that outlives its widget | [app_context.dart](../lib/core/app_context.dart), see [riverpod-traps.md](riverpod-traps.md) §6 |
 | `taggedPayload` / `parseTaggedPayload`: a notification payload is `<kind>:<fields>:<serverTag>`, the tag appended in one place so a new kind cannot forget it (HMS, maintenance and outcome use it; what a field means stays with each parser, and maintenance still reads the bare list older builds wrote) | [background_api.dart](../lib/core/notifications/background_api.dart) |
 | `_Feed<T>` in the WebSocket client: one broadcast stream per kind of frame, offered each frame in order. A new kind is a field, a `_feeds` entry and a getter, and `ws_client_test` has one frame per kind | [ws_client.dart](../lib/core/api/ws_client.dart) |
+| `printerModels`, `printerModelOf`, `mapModelCode`: one row per printer model with its codes and traits (airduct, enclosure fan, two nozzles, bed slinger, rack AMS). A new model is a new row. The chamber heater is not one of them: the status says it (`supports_chamber_heater`), as the web reads it. A code matches as written, a name also without spaces and dashes. The add form's series list stays its own, held to the table by a test | [model_registry.dart](../lib/core/printers/model_registry.dart) |
+| `_idleReport(id)` in the demo: what every connected, idle printer reports; a machine spreads it and writes what is its own | [demo_backend.dart](../lib/core/demo/demo_backend.dart) |
+| `createBrokerPrinter`, `reportUntil`, `replayToPrinter`: a contract test's own printer on the stand-in broker, its report published until the status shows it, and a recorded write replayed with the command the printer got | [contract_harness.dart](../test/contract/contract_harness.dart) |
 | `TimerFactory`, the injectable timer | [offline_debounce.dart](../lib/core/printers/offline_debounce.dart) |
 | `startQueueItem`, `removeFromQueue`: a job's Start and Remove, from the queue screen and the controller alike | [queue_actions.dart](../lib/features/queue/queue_actions.dart) |
 | `QueueThumbnail`, `queueStatusLabel`, `queueStagedLabel`, `queueTargetLabel`; `pollQueue` (in `queue_providers.dart`) for a screen that shows the queue outside its tab | [queue_item_view.dart](../lib/features/queue/queue_item_view.dart) |
@@ -66,6 +69,9 @@ is the map and the decisions.
 | `buttonAt`, `useLogicalWindow`, `mockImmersiveChannels`, `landscapeRedmi` / `landscapePixel`; `FakeQueue`; `FakeArchives`; `pumpControllerScreen` | [test/helpers.dart](../test/helpers.dart), [queue_fakes.dart](../test/features/queue/queue_fakes.dart), [archive_fakes.dart](../test/features/archive/archive_fakes.dart), [controller_harness.dart](../test/features/controller/controller_harness.dart) |
 | `writesOf` / `expectSentAsRecorded` / `replayWrites`: a screen's writes recorded by its widget test and replayed by a contract test, the live id swapped for the first all-digit path segment | [test/contract/sent_writes.dart](../test/contract/sent_writes.dart) |
 | `inertDashboardPollOverrides`: the dashboard's polls silenced, for any test that puts a printing card on screen | [test/helpers.dart](../test/helpers.dart) |
+| `FileCardLead`, `FileCardTitle`, `FileTagRow`, `fileCardColors`: a library card's thumbnail or tick, name over facts, and capped tags, for a file and for a group of versions | [version_group_tile.dart](../lib/features/files/version_group_tile.dart) |
+| `jsonReply`, `heldReply`: a `ScriptedAdapter` step's JSON answer, at once or when the test says; `inertPrinterCardOverrides`: the printer card's side reads (not the profile, media auth or inventory backend) | [test/helpers.dart](../test/helpers.dart) |
+| `mockActiveQueue`, `expectPrinterSave`: the queue screen's two opening reads; the edit-printer form's check and save | [queue_fakes.dart](../test/features/queue/queue_fakes.dart), [edit_printer_expect.dart](../test/features/dashboard/edit_printer_expect.dart) |
 | `textScaled(scale)`: the `builder:` for a run at 150 % or 200 % text, for `plApp` and `pumpPhone` | [test/helpers.dart](../test/helpers.dart) |
 | `mintContractApiKey`, `apiKeyClient`, `contractApiKeyDio`: a contract test's API key, waited for until committed and deleted with the test; `firstRequest`: what the server published to the stand-in printer | [test/contract/contract_harness.dart](../test/contract/contract_harness.dart) |
 
@@ -103,6 +109,10 @@ is the map and the decisions.
 
 ## Deliberately not unified
 
+- **The two maintenance screen tests' `ProviderScope`s** (2026-11-30). They share four
+  overrides (repository, preferences, profile, user); the log screen adds its own
+  overview, gate and leave-the-screen switch. A helper would be about as long as what
+  it saves in two places.
 - **A switch row widget for the light row and the Panda Breath row.** Same box
   (that is `tintBox(radius: xl)`), but the light row toggles on a tap of the whole
   row, the Panda row opens a sheet and toggles only on its switch, which is its
@@ -124,6 +134,18 @@ is the map and the decisions.
   card's sheets; `queue_bulk_edit_screen.dart` still dims with `Opacity` and
   `IgnorePointer` at 0.5, a different opacity, and is the maintainer's call.
 
+- **A table of the edit-printer form's optional fields.** Each row differs in what
+  it builds: a text field whose keyboard action depends on the next one, a select,
+  a group with a switch and a button. A table of `(key, builder)` would only move
+  the four `servesX` getters.
+- **"The button drops under the copy"** has one one-button user, the plate changer
+  banner; `ButtonPair` measures two buttons.
+- **A search field that owns its debouncer.** It would save three lines at five
+  sites and drop a pending keystroke whenever the field leaves the tree.
+- **The slice screen tests' overrides.** The two lists share their providers and
+  almost none of their values: the screen test passes its own for nearly every one,
+  so a shared base would be replaced entry by entry.
+
 Each of these was measured; the merge either changes pixels or behaviour, or costs
 more than the lines it saves.
 
@@ -139,9 +161,9 @@ more than the lines it saves.
   gets a solid 1.5 px border where `DashPill` has a 0.4-alpha one, upper-case, and an
   ellipsis that carries the header's layout. Four parameters for two users, and
   `DashPill` lives in `dash_ui`, so it would also be a package release. Likewise
-  `ProjectStatusChip` and the queue's `_Chip`: a flag for two users, and
-  `DashPill(dense: true)` has other padding, alpha and font, so moving a status
-  pill over changes pixels.
+  `ProjectStatusChip` (the queue row had a second one, `_Chip`, until its status became a
+  word in the grey line): `DashPill(dense: true)` has other padding, alpha and font, so
+  moving a status pill over changes pixels.
 - **The online and offline printer-card headers** are two layouts of the same
   extracted widgets, not two copies of logic.
 - **The three printer pickers** are three different UIs.

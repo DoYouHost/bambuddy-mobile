@@ -3682,13 +3682,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String maintenanceDueIn(int hours) {
-    return '$hours 小时后到期';
+  String maintenanceDueIn(String duration) {
+    return '$duration后到期';
   }
 
   @override
-  String maintenanceOverdueBy(int hours) {
-    return '已逾期 $hours 小时';
+  String maintenanceOverdueBy(String duration) {
+    return '已逾期 $duration';
   }
 
   @override
@@ -4366,25 +4366,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fmNotesSaved => '备注已保存';
 
   @override
-  String get fmGroupAsVariants => '按备选方案分组';
+  String get fmGroupAsVariants => '归为版本组';
 
   @override
   String get fmQueueAsVariants => '作为一个任务加入队列';
 
   @override
-  String get fmUngroupVariants => '取消备选分组';
+  String get fmUngroupVariants => '取消分组';
 
   @override
   String fmVariantsGrouped(int count) {
-    return '$count 个文件已作为备选方案分组';
+    return '已将 $count 个文件归为版本组';
   }
 
   @override
-  String get fmVariantsUngrouped => '已取消备选分组';
+  String get fmVariantsUngrouped => '已取消版本分组';
 
   @override
   String fmVariantsMemberCount(int count) {
-    return '$count 个备选';
+    return '$count 个版本';
   }
 
   @override
@@ -4789,9 +4789,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mfErrFailed => 'Manyfold 返回了错误。';
-
-  @override
-  String get mwIntro => '粘贴 MakerWorld 模型链接，即可直接从 Bambuddy 导入并打印。';
 
   @override
   String get mwUrlHint =>
@@ -9445,7 +9442,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get announcementsReadMore => '阅读全文';
 
   @override
-  String get announcementsSource => '来自 Bambuddy 维护团队，从 GitHub 获取。';
+  String get announcementsSource => 'Bambuddy 的条目来自其维护团队，从 GitHub 获取。';
 
   @override
   String get announcementLevelInfo => '信息';
@@ -10311,4 +10308,1419 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get edgeTokenBanner => 'Cloudflare 拒绝了服务令牌';
+
+  @override
+  String get amsUnloadAll => '全部卸载';
+
+  @override
+  String get amsUnloadAllTitle => '卸载所有槽位？';
+
+  @override
+  String amsUnloadAllMessage(String unit) {
+    return '打印机会依次卸载 $unit 中所有已装载的槽位。打印机提示时，请手动将耗材从 $unit 中拉出，因此请留在打印机旁。';
+  }
+
+  @override
+  String amsUnloadAllStarted(String unit) {
+    return '正在卸载所有已装载的槽位。打印机提示时，请手动将耗材从 $unit 中拉出。';
+  }
+
+  @override
+  String get amsUnloadAllNoneLoaded => '没有槽位的耗材在热端中';
+
+  @override
+  String queueDuplicateAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已将 $count 份副本添加到队列末尾',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String queueDuplicateSkipped(int count, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已添加 $count 份副本',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped 项无法复制',
+    );
+    return '$_temp0；$_temp1';
+  }
+
+  @override
+  String get queueDuplicateNone => '这些都无法复制';
+
+  @override
+  String get queueDuplicate => '复制';
+
+  @override
+  String get maintenanceLog => '维护日志';
+
+  @override
+  String maintenanceLogTitle(String printer) {
+    return '日志 · $printer';
+  }
+
+  @override
+  String get maintenanceLogEmpty => '这台打印机尚无维护记录';
+
+  @override
+  String maintenanceLogLoadMore(int shown, int total) {
+    return '加载更多 · $shown/$total';
+  }
+
+  @override
+  String maintenanceLogHours(int hours) {
+    return '$hours 小时';
+  }
+
+  @override
+  String get maintenanceLogExportPrinter => '导出 CSV（此打印机）';
+
+  @override
+  String get maintenanceLogExportAll => '导出 CSV（所有打印机）';
+
+  @override
+  String get maintenanceLogCleanUpPrinter => '清理（此打印机）…';
+
+  @override
+  String get maintenanceLogCleanUpAll => '清理（所有打印机）…';
+
+  @override
+  String maintenanceLogSaved(String name) {
+    return '日志已保存：$name';
+  }
+
+  @override
+  String get maintenanceLogCleanUpTitle => '删除旧记录？';
+
+  @override
+  String maintenanceLogCleanUpMessage(String printer) {
+    return '将永久删除 $printer 中早于所选时间的记录。最近一天的记录始终保留，各任务的计数器不会改变。如需备份，请先导出日志。';
+  }
+
+  @override
+  String get maintenanceLogCleanUpMessageAll =>
+      '将永久删除你可见的所有打印机中早于所选时间的记录。最近一天的记录始终保留，各任务的计数器不会改变。如需备份，请先导出日志。';
+
+  @override
+  String maintenanceLogAge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days 天',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceLogCleanedUp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已删除 $count 条记录',
+      zero: '没有删除任何记录',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceLogDeleteEntryTitle => '删除这条日志记录？';
+
+  @override
+  String maintenanceLogDeleteEntryMessage(String task, String date) {
+    return '「$task」（$date）将从日志中永久删除。任务最近一次重置保持不变：删除记录不会撤销它。';
+  }
+
+  @override
+  String get maintenanceLogEntryDeleted => '记录已删除';
+
+  @override
+  String get maintenanceLogDelete => '删除';
+
+  @override
+  String get maintenanceLogYear => '1 年';
+
+  @override
+  String get spoolScanTitle => '扫描料盘';
+
+  @override
+  String get spoolScanModeCamera => '相机';
+
+  @override
+  String get spoolScanModeNfc => 'NFC';
+
+  @override
+  String get spoolScanNfcHint => '将料盘靠近手机背面';
+
+  @override
+  String get spoolScanNfcHelp => '标签在 NFC 天线处读取，通常靠近摄像头。';
+
+  @override
+  String get spoolScanNfcOff => 'NFC 已关闭';
+
+  @override
+  String get spoolScanNfcOffHelp => '请在系统设置中开启后再扫描标签。';
+
+  @override
+  String get spoolScanNfcOpenSettings => '打开设置';
+
+  @override
+  String get spoolScanTagUnknown => '没有料盘使用此标签';
+
+  @override
+  String spoolScanTagUnknownHelp(String tag) {
+    return '标签 $tag 未与耗材中的任何料盘关联。请先在 SpoolBuddy 中关联，然后重试。';
+  }
+
+  @override
+  String spoolScanOpening(String name) {
+    return '正在打开 $name';
+  }
+
+  @override
+  String get maintenanceLogPrinter => '打印机';
+
+  @override
+  String get externalSpoolShort => '外';
+
+  @override
+  String get announcementsSourceMobile => '移动应用';
+
+  @override
+  String get appUpdateTitle => '应用有新版本可用';
+
+  @override
+  String get appUpdateBody => '可从 Google Play 获取。';
+
+  @override
+  String get appUpdateDownloading => '正在下载…';
+
+  @override
+  String get appUpdateButton => '更新';
+
+  @override
+  String get appUpdateReady => '更新已下载';
+
+  @override
+  String get appUpdateRestart => '重启';
+
+  @override
+  String get mwBrowse => '浏览 MakerWorld';
+
+  @override
+  String get mwOrPaste => '或粘贴模型链接';
+
+  @override
+  String get mwImportToBambuddy => '导入到 Bambuddy';
+
+  @override
+  String get mwSelectedOnMakerworld => '在 MakerWorld 上选择';
+
+  @override
+  String get mwNotAModel => '请先打开模型页面';
+
+  @override
+  String get mappingAuto => '自动';
+
+  @override
+  String get mappingNeedsShort => '需要：';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return '料槽 $slot 中没有耗材。请将料盘放入料槽，设置其耗材后再次进料。';
+  }
+
+  @override
+  String get maintenanceIntervalPrints => '打印次数';
+
+  @override
+  String get maintenanceIntervalGrams => '耗材 (g)';
+
+  @override
+  String maintenanceEveryPrints(int count) {
+    return '每 $count 次打印';
+  }
+
+  @override
+  String maintenanceEveryWeight(String weight) {
+    return '每 $weight';
+  }
+
+  @override
+  String maintenanceDurationPrints(int count) {
+    return '$count 次打印';
+  }
+
+  @override
+  String maintenanceDurationDays(int count) {
+    return '$count 天';
+  }
+
+  @override
+  String maintenanceDurationWeeks(int count) {
+    return '$count 周';
+  }
+
+  @override
+  String maintenanceDurationMonths(int count) {
+    return '$count 个月';
+  }
+
+  @override
+  String get maintenanceDueToday => '今天到期';
+
+  @override
+  String get maintenanceOverdueNow => '已逾期';
+
+  @override
+  String maintenanceTimeLeft(String duration) {
+    return '剩余 $duration';
+  }
+
+  @override
+  String get maintenanceDisabled => '已禁用';
+
+  @override
+  String archivePurgeFavoritesKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '保留 $count 个收藏',
+      one: '保留 1 个收藏',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter => '已分配。打印机重新上线后将配置该槽位。';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool => '已分配。插入料盘后将配置槽位。';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle => '作业前读取新料盘';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc => '读取打印期间装入 AMS 的料盘。打印机最多等待 2 分钟。';
+
+  @override
+  String get printerCardLayoutTitle => '打印机卡片布局';
+
+  @override
+  String get printerCardLayoutPreview => '带有一台打印机和一个 AMS 的打印机屏幕';
+
+  @override
+  String get printerCardLayoutStandard => '标准';
+
+  @override
+  String get printerCardLayoutStandardDesc => '控件带文字说明。耗材在“详情”里。';
+
+  @override
+  String get printerCardLayoutDense => '紧凑';
+
+  @override
+  String get printerCardLayoutDenseDesc => '状态显示在打印机图标上，工具排成一行，耗材始终可见。';
+
+  @override
+  String get ctrlFans => '风扇';
+
+  @override
+  String get amsViewTitle => 'AMS 耗材视图';
+
+  @override
+  String get amsViewHint => '每张打印机卡片上耗材槽的显示方式。';
+
+  @override
+  String get amsViewList => '详细列表';
+
+  @override
+  String get amsViewListDesc => '每个槽位一行，含耗材名称。';
+
+  @override
+  String get amsViewTiles => '磁贴';
+
+  @override
+  String get amsViewTilesDesc => '颜色、材质、名称和余量。';
+
+  @override
+  String get amsViewShort => '短磁贴';
+
+  @override
+  String get amsViewShortDesc => '颜色、材质和余量，无名称。';
+
+  @override
+  String get amsQuickLook => '详细耗材列表';
+
+  @override
+  String get editPrinterPlateClear => '确认打印板已清空';
+
+  @override
+  String get editPrinterPlateClearFollowOn => '跟随设置（开）';
+
+  @override
+  String get editPrinterPlateClearFollowOff => '跟随设置（关）';
+
+  @override
+  String get editPrinterPlateClearOn => '开';
+
+  @override
+  String get editPrinterPlateClearOff => '关';
+
+  @override
+  String get editPrinterPlateClearHelp => '覆盖此打印机的服务器设置。带自动换板器的打印机适合选择关。';
+
+  @override
+  String get editPrinterPlateCapacity => '换板器容量';
+
+  @override
+  String get editPrinterPlateCapacityHelp => '换板器可放多少块板。没有换板器时留空。';
+
+  @override
+  String get editPrinterPlateCapacityInvalid => '请输入 1 到 999 之间的整数';
+
+  @override
+  String get editPrinterPlateShowCount => '在卡片上显示数量';
+
+  @override
+  String get editPrinterPlateShowCountHelp => '空的换板器始终会显示。';
+
+  @override
+  String get plateRefillAction => '已补充';
+
+  @override
+  String get plateRefillTitle => '补充换板器？';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return '将 $printer 的数量重置为 $capacity。此打印机队列中的任务会继续。';
+  }
+
+  @override
+  String get plateRefilledSnack => '换板器已补充';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return '最后一块板 · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return '换板器已空 · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return '换板器：剩余 $remaining/$capacity。点按以补充。';
+  }
+
+  @override
+  String get queueOptClearsPlate => '自行清空打印板';
+
+  @override
+  String get queueClearsPlateSome => '部分打印机自行清空打印板';
+
+  @override
+  String get queueTodoTab => '待办';
+
+  @override
+  String queueTodoTabLabel(int count) {
+    return '待办：$count';
+  }
+
+  @override
+  String get queueTodoEmpty => '无事可做。队列不在等待任何人。';
+
+  @override
+  String get queueTodoPlateClear => '确认打印板已清空';
+
+  @override
+  String get queueTodoPlateChangerEmpty => '换板器已空';
+
+  @override
+  String get queueTodoLoadFilament => '装入耗材';
+
+  @override
+  String queueTodoLoadFilamentOn(String printers) {
+    return '在 $printers 上装入耗材';
+  }
+
+  @override
+  String get queueTodoReplaceSpool => '更换料盘';
+
+  @override
+  String queueTodoReplaceSpoolOn(String printers) {
+    return '在 $printers 上更换料盘';
+  }
+
+  @override
+  String get queueTodoOr => '或';
+
+  @override
+  String get queueTodoStartStaged => '启动已暂存的任务';
+
+  @override
+  String get queueTodoSensor => '被传感器阻止';
+
+  @override
+  String get queueTodoPowerOnFailed => '打印机未开机';
+
+  @override
+  String get queueTodoUnknown => '需要处理';
+
+  @override
+  String queueTodoJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个任务',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueTodoNoStock => '库存已用完';
+
+  @override
+  String queueTodoShortPlain(String filament) {
+    return '$filament 不足';
+  }
+
+  @override
+  String queueTodoShortIn(String filament, String slots) {
+    return '$slots 中的 $filament 不足';
+  }
+
+  @override
+  String queueTodoShortHas(String filament, String slots, int remaining) {
+    return '$filament 不足：$slots 仅剩 $remaining g';
+  }
+
+  @override
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  ) {
+    return '$filament 不足：$slots 仅剩 $remaining g，任务需要 $required g';
+  }
+
+  @override
+  String queuePrinterWrongGcode(String model) {
+    return '与 $model G-code 不兼容';
+  }
+
+  @override
+  String queuePrinterWrongGcodeNote(String sliced, String model) {
+    return '为 $sliced 切片，无法在 $model 上打印';
+  }
+
+  @override
+  String get wearPrinterOtherModel => '机型不符';
+
+  @override
+  String get inventoryFieldNozzleMin => '喷嘴最低';
+
+  @override
+  String get inventoryFieldNozzleMax => '最高';
+
+  @override
+  String get inventoryNozzleFromPreset => '来自预设';
+
+  @override
+  String get inventoryNozzleIncomplete => '请同时填写两个温度，或都留空';
+
+  @override
+  String get inventoryNozzleInvalid => '请输入 1–500 的整数，最低不得高于最高';
+
+  @override
+  String get sliceNozzle => '喷嘴';
+
+  @override
+  String get sliceNozzles => '喷嘴';
+
+  @override
+  String sliceNozzleAsFitted(String name) {
+    return '与 $name 一致';
+  }
+
+  @override
+  String get sliceNozzleFlowUnknown => '没有打印机报告流量';
+
+  @override
+  String get sliceNozzleFlowSection => '流量';
+
+  @override
+  String get sliceNozzleSideSection => '每种耗材的喷嘴侧';
+
+  @override
+  String get sliceSideLeft => '左';
+
+  @override
+  String get sliceSideRight => '右';
+
+  @override
+  String get sliceSideAuto => '自动';
+
+  @override
+  String sliceSideAutoTo(String side) {
+    return '自动：$side';
+  }
+
+  @override
+  String sliceNozzleMisfit(String printer, String size, String profile) {
+    return '$printer 该侧为 $size mm 喷嘴，而配置适用于 $profile mm';
+  }
+
+  @override
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  ) {
+    return '耗材 $n，$side：喷嘴 $size mm，配置 $profile mm';
+  }
+
+  @override
+  String get queueLabelField => '标签';
+
+  @override
+  String get queueLabelPlaceholder => '例如：#7652';
+
+  @override
+  String get queueLabelFilterHint => '按标签筛选';
+
+  @override
+  String get queueLabelSet => '设置为';
+
+  @override
+  String get queueLabelRemove => '移除';
+
+  @override
+  String queueLabelSemantic(String label) {
+    return '标签：$label';
+  }
+
+  @override
+  String queueHistoryClearLabelledMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '从历史中移除符合筛选条件的 $count 项？',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectFileDoneOfTarget(int done, int target) {
+    return '已完成 $done / $target';
+  }
+
+  @override
+  String projectFileDoneCount(int count) {
+    return '已完成：$count';
+  }
+
+  @override
+  String projectFilePrinting(int count) {
+    return '$count 个打印中';
+  }
+
+  @override
+  String projectFileQueued(int count) {
+    return '$count 个排队中';
+  }
+
+  @override
+  String projectFileFailed(int count) {
+    return '$count 个失败';
+  }
+
+  @override
+  String projectFileRejected(int count) {
+    return '$count 个报废';
+  }
+
+  @override
+  String projectPlannedSets(int count) {
+    return '计划 $count 套';
+  }
+
+  @override
+  String get projectFileFilterLabel => '打印状态';
+
+  @override
+  String get projectFileFilterAll => '全部';
+
+  @override
+  String get projectFileFilterNotStarted => '未开始';
+
+  @override
+  String get projectFileFilterQueued => '排队中';
+
+  @override
+  String get projectFileFilterPrinting => '打印中';
+
+  @override
+  String get projectFileFilterFailed => '失败';
+
+  @override
+  String get projectFileFilterDone => '已完成';
+
+  @override
+  String get projectFileFilterRemaining => '剩余';
+
+  @override
+  String projectFileFilterOption(String name, int count) {
+    return '$name（$count）';
+  }
+
+  @override
+  String get projectFileFilterNoMatch => '没有符合筛选条件的文件。';
+
+  @override
+  String get queueVersions => '版本';
+
+  @override
+  String get queueVersionsNote => '这些版本在任务加入队列时确定。如需更改，请取消后重新加入队列。';
+
+  @override
+  String get fmVersionsDeleteAll => '删除所有版本';
+
+  @override
+  String fmVersionsDeleteConfirm(int count, String name) {
+    return '这将删除“$name”的全部 $count 个版本。';
+  }
+
+  @override
+  String fmVersionsDeleteElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '其中 $count 个位于其他文件夹。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fmVersionsUngroupConfirm(int count, String name) {
+    return '“$name”的 $count 个版本将重新变为独立文件，不会删除任何文件。';
+  }
+
+  @override
+  String get fmVersionsRemove => '从组中移除';
+
+  @override
+  String get fmVersionsRemoved => '已从组中移除';
+
+  @override
+  String get fmVersionsLocked => '您没有更改此组的权限';
+
+  @override
+  String get fmVersionsDeleteDenied => '您无权删除每个版本';
+
+  @override
+  String fmVersionsInFolder(String folder) {
+    return '位于 $folder';
+  }
+
+  @override
+  String get fmVersionsInRoot => '位于库根目录';
+
+  @override
+  String get fmVersionsElsewhere => '位于其他文件夹';
+
+  @override
+  String get fmVersionsMixed => '混合';
+
+  @override
+  String get fmVersionsPartialTitle => '作为一个任务加入？';
+
+  @override
+  String fmVersionsPartialMessage(int selected, int total, String name) {
+    return '已选择“$name”$total 个版本中的 $selected 个。是否将全部 $total 个版本作为一个带备选打印机的任务加入？';
+  }
+
+  @override
+  String get fmVersionsAsOneJob => '作为一个任务';
+
+  @override
+  String get fmVersionsSelectedOnly => '仅所选';
+
+  @override
+  String get preheatHeating => '预热中';
+
+  @override
+  String get preheatSoaking => '热浸中';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return '剩余 $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return '热床 $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return '腔体 $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => '立即开始';
+
+  @override
+  String get preheatGone => '该任务已不在预热';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return '腔体达到 $reached/$target °C，仍将开始';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return '热床达到 $reached/$target °C，仍将开始';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return '预热 $minutes 分钟后腔体为 $reached/$target °C，仍已发送。';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return '预热 $minutes 分钟后热床为 $reached/$target °C，仍已发送。';
+  }
+
+  @override
+  String get threedfpDescription =>
+      '通过条形码查找耗材，并在料盘表单中查看商店价格和再次购买链接。每个用户连接自己的账户；免费账户每月可查找 100 次。';
+
+  @override
+  String get threedfpConnected => '已连接';
+
+  @override
+  String threedfpConnectedAs(String email) {
+    return '已连接为 $email';
+  }
+
+  @override
+  String get threedfpConnectedToast => '已连接到 3D Filament Profiles';
+
+  @override
+  String threedfpPlan(String plan) {
+    return '套餐：$plan';
+  }
+
+  @override
+  String get threedfpPlanFree => '免费';
+
+  @override
+  String get threedfpPlanApi => 'API 访问';
+
+  @override
+  String threedfpQuota(int remaining, int limit) {
+    return '本月剩余 $remaining / $limit 次请求';
+  }
+
+  @override
+  String get threedfpSyncNeedsApi => '料盘同步需要 3D Filament Profiles 的 API 访问权限。';
+
+  @override
+  String get threedfpUpgrade => '获取 API 访问权限';
+
+  @override
+  String get threedfpDisconnect => '断开连接';
+
+  @override
+  String get threedfpDisconnected => '已断开与 3D Filament Profiles 的连接';
+
+  @override
+  String get threedfpDeviceInstruction =>
+      '打开 3D Filament Profiles，确认其显示的是此代码，然后批准。批准后 Bambuddy 会立即连接。';
+
+  @override
+  String get threedfpDeviceOpen => '打开 3D Filament Profiles';
+
+  @override
+  String threedfpDeviceWaiting(String time) {
+    return '等待批准…（代码将在 $time 后过期）';
+  }
+
+  @override
+  String get threedfpStartFailed => '无法开始连接 3D Filament Profiles。';
+
+  @override
+  String get threedfpDenied => '连接在 3D Filament Profiles 上被拒绝。';
+
+  @override
+  String get threedfpExpired => '代码已过期。请点按“连接”重试。';
+
+  @override
+  String get threedfpPollFailed => '等待批准时连接中断。请重试。';
+
+  @override
+  String get threedfpAccountFailed => '无法从 3D Filament Profiles 加载账户信息。';
+
+  @override
+  String get threedfpDisconnectFailed => '无法断开与 3D Filament Profiles 的连接。';
+
+  @override
+  String get threedfpPlaceholder => '条形码、耗材 ID 或链接';
+
+  @override
+  String get threedfpLookup => '查找';
+
+  @override
+  String get threedfpPick => '有多个耗材匹配，请选择一个：';
+
+  @override
+  String get threedfpNoResults => '在 3D Filament Profiles 上未找到。';
+
+  @override
+  String get threedfpApplied => '已从 3D Filament Profiles 填写';
+
+  @override
+  String threedfpLinkedTo(int id) {
+    return '已关联 3D Filament Profiles 耗材 #$id';
+  }
+
+  @override
+  String get threedfpViewOn => '在 3D Filament Profiles 上查看';
+
+  @override
+  String get threedfpUnlink => '取消关联';
+
+  @override
+  String get threedfpReorder => '再次购买';
+
+  @override
+  String get threedfpNoStores => '暂无已知的商店价格。';
+
+  @override
+  String get threedfpDiscontinued => '已停产';
+
+  @override
+  String get threedfpInStock => '有货';
+
+  @override
+  String get threedfpOutOfStock => '缺货';
+
+  @override
+  String get threedfpLinkSaveFailed => '料盘已保存，但其 3D Filament Profiles 关联未保存。';
+
+  @override
+  String get threedfpErrorDisconnected =>
+      '3D Filament Profiles 不再接受此连接。请在设置中重新连接。';
+
+  @override
+  String get threedfpErrorNoAccess => '您的 3D Filament Profiles 套餐不包含此功能。';
+
+  @override
+  String get threedfpErrorRateLimited =>
+      '已达到 3D Filament Profiles 的请求上限，请稍后再试。';
+
+  @override
+  String get threedfpErrorBadQuery => '请输入条形码、耗材 ID 或耗材链接。';
+
+  @override
+  String get threedfpErrorFailed => '无法连接 3D Filament Profiles。';
+
+  @override
+  String get serverSettingsThreedfpSubtitle => '按条码查找耗材并查看价格';
+
+  @override
+  String get threedfpConnect => '连接';
+
+  @override
+  String get threedfpConnectHint => '在服务器设置中连接后即可查找料盘';
+
+  @override
+  String get threedfpFill => '通过条码、ID 或链接填写';
+
+  @override
+  String get threedfpScan => '扫描条码';
+
+  @override
+  String get threedfpScanHint => '将相机对准包装盒或料盘上的条码';
+
+  @override
+  String threedfpShops(int count) {
+    return '商店：$count';
+  }
+
+  @override
+  String get threedfpSearchAnother => '查找其他';
+
+  @override
+  String get threedfpTitle => '3D Filament Profiles';
+
+  @override
+  String get threedfpLinkReadFailed => '无法读取该料盘的链接。点按重试。';
+
+  @override
+  String get cameraNoPermission => '您没有查看摄像头的权限';
+
+  @override
+  String get cameraOwnPrintOnly => '仅当此打印机正在打印您加入队列的任务时才能查看摄像头';
+
+  @override
+  String get groupCameraViewOwnHint => '仅在打印机运行用户本人加入队列的打印时有效。';
+
+  @override
+  String get queueSettingsInventoryColoursTitle => '显示库存颜色';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      '当任务指向某型号的任意打印机时，提供未装载的库存颜色及其余量。';
+
+  @override
+  String get queueOverrideGroupLoaded => '当前已装载';
+
+  @override
+  String get queueOverrideGroupInventory => '库存中，未装载';
+
+  @override
+  String get queueOverrideGroupSaved => '随此任务保存';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 卷',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => '库存已用完';
+
+  @override
+  String get queueStockNoneWarning => '库存中已没有该耗材。';
+
+  @override
+  String get queueStockNoneWaits => '任务将等待其装载。';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return '此任务需要 $required 克该耗材；库存中有 $remaining 克。';
+  }
+
+  @override
+  String get notifEvtFilamentWait => '任务等待耗材';
+
+  @override
+  String get notifEvtFilamentWaitDesc => '队列中的任务需要装载或购买耗材';
+
+  @override
+  String get notifFilamentWaitWhen => '耗材提醒';
+
+  @override
+  String get notifFilamentWaitAlways => '始终';
+
+  @override
+  String get notifFilamentWaitNoStock => '仅缺货时';
+
+  @override
+  String get notifFilamentWaitNeedsSetting => '仅在“显示库存颜色”开启时发送。';
+
+  @override
+  String get notifFilamentOutOfStockTitle => '耗材缺货';
+
+  @override
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs（$printer）：请装载 $filament';
+  }
+
+  @override
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs（$printer）正在等待 $filament';
+  }
+
+  @override
+  String notifFilamentWaitShortBody(
+    String jobs,
+    String printer,
+    String detail,
+  ) {
+    return '$jobs（$printer）：$detail';
+  }
+
+  @override
+  String filamentBlockedSlot(String filament) {
+    return '您的组无法使用 $filament';
+  }
+
+  @override
+  String filamentBlockedFile(String filaments) {
+    return '此文件使用了您的组无法用于打印的耗材：$filaments';
+  }
+
+  @override
+  String get mappingStatusBlocked => '不可用';
+
+  @override
+  String get groupFilamentsTitle => '耗材访问';
+
+  @override
+  String get groupFilamentsAdmins => '管理员始终可以使用所有耗材。';
+
+  @override
+  String get groupFilamentsLimit => '限制耗材';
+
+  @override
+  String get groupFilamentsOpen => '不受限：成员可以使用任何耗材打印。';
+
+  @override
+  String get groupFilamentsBlockMode => '禁用这些耗材';
+
+  @override
+  String get groupFilamentsAllowMode => '仅允许这些耗材';
+
+  @override
+  String get groupFilamentsMaterial => '材料类型';
+
+  @override
+  String get groupFilamentsId => '耗材 ID';
+
+  @override
+  String get groupFilamentsValue => '规则值';
+
+  @override
+  String get groupFilamentsMaterialExample => '例如 PETG';
+
+  @override
+  String get groupFilamentsIdExample => '例如 GFG03';
+
+  @override
+  String get groupFilamentsAddRule => '添加规则';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return '移除 $value';
+  }
+
+  @override
+  String get groupFilamentsNoRules => '暂无规则。';
+
+  @override
+  String get groupFilamentsEmptyAllow => '没有规则时，允许列表会禁用所有耗材。';
+
+  @override
+  String get groupFilamentsHint =>
+      '材料类型按名称匹配（PETG 不匹配 PETG-CF）；PA-CF、PA12-CF 和 PAHT-CF 与打印机一样视为同一种材料。耗材 ID 是切片预设的 ID，例如 Bambu PETG Matte 为 GFG03。只要成员所在的任一受限组允许，该成员即可使用该耗材。';
+
+  @override
+  String get groupFilamentsSummaryOpen => '不受限';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return '禁用：$values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return '仅限：$values';
+  }
+
+  @override
+  String get groupFilamentsDone => '完成';
+
+  @override
+  String get nozzleFlowTpuHigh => 'TPU 高流量';
+
+  @override
+  String get nozzleFlowTpu285 => 'TPU 2.85 毫米';
+
+  @override
+  String get nozzleFlowE3dHigh => 'E3D 高流量';
+
+  @override
+  String get serverLabelPrinterSubtitle => '服务器网络中的 Brother QL，所有人共用';
+
+  @override
+  String get serverLabelPrinterType => '打印机类型';
+
+  @override
+  String get serverLabelPrinterOff => '关闭';
+
+  @override
+  String get serverLabelPrinterBrotherQl => 'Brother QL（网络）';
+
+  @override
+  String get serverLabelPrinterAddress => '地址';
+
+  @override
+  String get serverLabelPrinterModel => '打印机型号';
+
+  @override
+  String get serverLabelPrinterTape => '已装入的标签带';
+
+  @override
+  String get serverLabelPrinterTest => '测试打印';
+
+  @override
+  String get serverLabelPrinterTestSent => '测试标签已发送。';
+
+  @override
+  String serverLabelPrinterTestAnswered(int width, String media) {
+    return '测试标签已发送。打印机应答：$width mm $media 标签带';
+  }
+
+  @override
+  String serverLabelPrinterTestErrors(String errors) {
+    return '打印机报告：$errors';
+  }
+
+  @override
+  String get serverLabelPrinterSaved => '标签打印机已保存';
+
+  @override
+  String get labelRollTemplate => '卷筒（标签打印机标签带）';
+
+  @override
+  String get labelRollTemplateHint => '按所选长度裁切的连续标签带。';
+
+  @override
+  String get labelRollMedia => '介质尺寸';
+
+  @override
+  String get labelRollLength => '长度（mm）';
+
+  @override
+  String labelRollLengthInvalid(int min, int max) {
+    return '请输入 $min 到 $max mm 之间的长度。';
+  }
+
+  @override
+  String get labelSendServerPrinter => '服务器打印机';
+
+  @override
+  String get labelServerPrintNote => '将在标签打印机上以黑白打印。';
+
+  @override
+  String get labelServerPrintMono => '标签打印机始终以黑白打印。';
+
+  @override
+  String labelServerPrintWrongTape(String media) {
+    return '标签打印机装的是 $media 标签带。';
+  }
+
+  @override
+  String labelServerPrintTooMany(int max) {
+    return '一次最多打印 $max 张标签。请少选一些料盘。';
+  }
+
+  @override
+  String labelServerPrintTooLong(int total, int max) {
+    return '$total mm 标签带超过单次打印上限 $max mm。请减少标签数量或缩短长度。';
+  }
+
+  @override
+  String labelJobPrinting(int count) {
+    return '正在打印标签：$count…';
+  }
+
+  @override
+  String labelJobPrinted(int count) {
+    return '已打印标签：$count';
+  }
+
+  @override
+  String labelJobError(String reason) {
+    return '无法打印：$reason';
+  }
+
+  @override
+  String get labelJobFailed => '标签未打印。';
+
+  @override
+  String get labelJobUnknown => '服务器已无此打印任务。请检查标签是否已打出。';
+
+  @override
+  String get labelJobTimedOut => '30 分钟后仍在打印。请检查标签打印机。';
+
+  @override
+  String get labelJobUnreachable => '服务器不再响应。请检查标签是否已打出。';
+
+  @override
+  String get spoolPrintLabelAfterSave => '保存后打印标签';
+
+  @override
+  String get spoolPrintLabelAfterSaveHint => '使用服务器的标签打印机';
+
+  @override
+  String spoolLabelPrintFailed(String reason) {
+    return '料盘已保存，但标签未打印：$reason';
+  }
+
+  @override
+  String spoolLabelPrintPartial(int printed, int total, String reason) {
+    return '料盘已保存，但打印在第 $printed/$total 张后停止：$reason';
+  }
+
+  @override
+  String get projectLabelAction => '打印标签';
+
+  @override
+  String get projectLabelTitle => '项目标签';
+
+  @override
+  String get projectLabelQuantity => '袋中数量';
+
+  @override
+  String get projectLabelQuantityHint => '留空则不打印数量';
+
+  @override
+  String projectLabelQuantityInvalid(int max) {
+    return '请输入 1 到 $max 之间的整数。';
+  }
+
+  @override
+  String get projectLabelNote => '备注';
+
+  @override
+  String get projectLabelCopies => '标签数量';
+
+  @override
+  String get projectLabelPrint => '用服务器打印机打印';
+
+  @override
+  String get labelServerPrintRollOnly => '服务器打印机只支持卷筒格式。';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm 标签超过单次打印上限 $max mm。请少选一些。';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return '料盘已保存，但标签未打印：$reason';
+  }
+
+  @override
+  String get newsTitle => 'DoYouHost news';
+
+  @override
+  String get newsDesc => '关于应用的公告，从 news.doyouhost.dev 获取。关闭后，应用不会连接该服务器。';
+
+  @override
+  String get newsTurnOff => '关闭 DoYouHost news';
+
+  @override
+  String get newsOffNote => 'DoYouHost news 已关闭。';
+
+  @override
+  String get newsTurnOn => '开启';
+
+  @override
+  String get newsLoadFailed => '无法加载这篇文章';
+
+  @override
+  String get newsVideoFailed => '无法下载视频';
+
+  @override
+  String newsDownloading(String received, String total) {
+    return '$received / $total';
+  }
+
+  @override
+  String get newsPostGone => '这篇文章已不可用。';
+
+  @override
+  String get usageSectionTitle => '使用统计';
+
+  @override
+  String get usageSwitchTitle => '匿名使用统计';
+
+  @override
+  String get usageSwitchDesc => '每天一次：使用了哪些界面和按钮。不含打印机名称、文件或密码。关闭后不会发送任何内容。';
+
+  @override
+  String get usageDetailsTitle => '发送的内容';
+
+  @override
+  String get usageDetailsSubtitle => '清单和示例';
+
+  @override
+  String get usagePromptTitle => '帮助改进应用？';
+
+  @override
+  String get usagePromptBody => '我们每天发送一次匿名记录，说明使用了哪些界面和按钮。不含打印机名称、文件或密码。';
+
+  @override
+  String get usagePromptDetails => '具体发送哪些内容';
+
+  @override
+  String get usagePromptAllow => '同意';
+
+  @override
+  String get usagePromptDecline => '不用了';
+
+  @override
+  String get usageSentHeader => '发送';
+
+  @override
+  String get usageSentScreens => '打开过的界面';
+
+  @override
+  String get usageSentScreensEx => '例如：队列';
+
+  @override
+  String get usageSentTaps => '按下过的按钮';
+
+  @override
+  String get usageSentTapsEx => '例如：添加到队列';
+
+  @override
+  String get usageSentWrites => '服务器接受的写入操作';
+
+  @override
+  String get usageSentWritesEx => '例如：开始打印';
+
+  @override
+  String get usageSentSystem => '应用和 Android 版本、语言';
+
+  @override
+  String get usageSentNote => '每天最多一次，不含次数和使用时间。';
+
+  @override
+  String get usageExampleHeader => '示例：一天';
+
+  @override
+  String get usageNotSentHeader => '不发送';
+
+  @override
+  String get usageNotSentNames => '打印机、文件和耗材的名称';
+
+  @override
+  String get usageNotSentSecrets => '服务器地址、密码和密钥';
+
+  @override
+  String get usageNotSentDevice => '手机型号';
+
+  @override
+  String get usageSentServer => 'bambuddy 服务器版本，仅数字';
+
+  @override
+  String get usageServerNote => '使用开源软件 Aptabase 统计，数据保存在开发者自己的服务器上。';
 }

@@ -27,6 +27,7 @@ class PipelineSliceBar extends ConsumerStatefulWidget {
     required this.process,
     required this.filaments,
     required this.bedType,
+    required this.filamentMap,
     required this.onApply,
     required this.busy,
   });
@@ -35,6 +36,9 @@ class PipelineSliceBar extends ConsumerStatefulWidget {
   final SlicerPreset? process;
   final List<SlicerPreset?> filaments;
   final String? bedType;
+
+  /// The nozzle sides picked on the form, null while all are Auto.
+  final List<int>? filamentMap;
 
   /// Handed the picked pipeline; the form decides how to fold it into its slots.
   final void Function(SlicerPipeline) onApply;
@@ -137,7 +141,7 @@ class _PipelineSliceBarState extends ConsumerState<PipelineSliceBar> {
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
-    final name = await _askName(l10n);
+    final name = await _askName();
     if (name == null || !mounted) return;
 
     setState(() => _saving = true);
@@ -153,6 +157,7 @@ class _PipelineSliceBarState extends ConsumerState<PipelineSliceBar> {
               processPreset: refOf(widget.process!),
               filamentPresets: [for (final f in widget.filaments) refOf(f!)],
               bedType: widget.bedType,
+              filamentMap: widget.filamentMap,
             ),
           );
       ref.invalidate(pipelinesProvider);
@@ -170,59 +175,77 @@ class _PipelineSliceBarState extends ConsumerState<PipelineSliceBar> {
     }
   }
 
-  Future<String?> _askName(AppLocalizations l10n) async {
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        // Rebuilt on every keystroke so the confirm button tracks the field —
-        // the name is the one required part of the create body (min_length=1).
-        return StatefulBuilder(
-          builder: (ctx, setLocal) => AlertDialog(
-            title: Text(l10n.pipelineSaveAs),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  maxLength: 200,
-                  decoration: InputDecoration(labelText: l10n.pipelineNameHint),
-                  onChanged: (_) => setLocal(() {}),
-                  onSubmitted: (v) =>
-                      v.trim().isEmpty ? null : Navigator.pop(ctx, v.trim()),
-                ).tagged('pipeline.name_field'),
-                Text(
-                  l10n.pipelineSaveHint,
-                  style: Theme.of(ctx).textTheme.bodySmall,
-                ),
-              ],
-            ),
-            actions: [
-              logTag(
-                'pipeline.save_cancel',
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(l10n.cancel),
-                ),
-              ),
-              logTag(
-                'pipeline.save_confirm',
-                FilledButton(
-                  onPressed: controller.text.trim().isEmpty
-                      ? null
-                      : () => Navigator.pop(ctx, controller.text.trim()),
-                  child: Text(l10n.pipelineSaveConfirm),
-                ),
-              ),
-            ],
+  Future<String?> _askName() => showDialog<String>(
+    context: context,
+    builder: (_) => const _PipelineNameDialog(),
+  );
+}
+
+/// Owns its controller: one disposed right after `await showDialog` was still in
+/// use by the dialog's exit animation.
+class _PipelineNameDialog extends StatefulWidget {
+  const _PipelineNameDialog();
+
+  @override
+  State<_PipelineNameDialog> createState() => _PipelineNameDialogState();
+}
+
+class _PipelineNameDialogState extends State<_PipelineNameDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// The name is the one required part of the create body (`min_length=1`).
+  void _save() {
+    final name = _controller.text.trim();
+    if (name.isNotEmpty) Navigator.pop(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.pipelineSaveAs),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLength: 200,
+            decoration: InputDecoration(labelText: l10n.pipelineNameHint),
+            // The confirm button follows the field.
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) => _save(),
+          ).tagged('pipeline.name_field'),
+          Text(
+            l10n.pipelineSaveHint,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-        );
-      },
+        ],
+      ),
+      actions: [
+        logTag(
+          'pipeline.save_cancel',
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.cancel),
+          ),
+        ),
+        logTag(
+          'pipeline.save_confirm',
+          FilledButton(
+            onPressed: _controller.text.trim().isEmpty ? null : _save,
+            child: Text(l10n.pipelineSaveConfirm),
+          ),
+        ),
+      ],
     );
-    controller.dispose();
-    return name;
   }
 }
 

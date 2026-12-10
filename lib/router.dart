@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_usage/app_usage.dart' show UsageRouteTracker;
 import 'package:app_report_ui/app_report_ui.dart';
+import 'core/usage/usage_providers.dart' show usageReporterProvider;
 import 'features/announcements/announcements_screen.dart';
+import 'features/news/news_screens.dart';
 import 'features/links/external_links_screen.dart';
 import 'features/about/about_screen.dart';
 import 'features/admin/admin_screen.dart';
@@ -24,6 +27,7 @@ import 'features/files/trash_screen.dart';
 import 'features/gcode/gcode_viewer_route.dart';
 import 'features/gcode/gcode_viewer_screen.dart';
 import 'features/inventory/inventory_screen.dart';
+import 'features/maintenance/maintenance_log_screen.dart';
 import 'features/maintenance/maintenance_screen.dart';
 import 'features/maintenance/maintenance_settings.dart';
 import 'features/alarm/alarm_settings_screen.dart';
@@ -31,6 +35,7 @@ import 'features/notifications/notification_settings_screen.dart';
 import 'features/inventory/profile_defaults_screen.dart';
 import 'features/settings/pause_warning_screen.dart';
 import 'features/settings/queue_settings_screen.dart';
+import 'features/settings/server_label_printer_screen.dart';
 import 'features/label_printer/label_printer_screen.dart';
 import 'features/settings/app_settings_screen.dart';
 import 'features/settings/server_settings_screen.dart';
@@ -43,6 +48,7 @@ import 'features/print_log/print_log_screen.dart';
 import 'features/projects/projects_screen.dart';
 import 'features/projects/project_detail_screen.dart';
 import 'features/settings/cloud_account_screen.dart';
+import 'features/settings/threedfp_screen.dart';
 import 'features/queue/queue_screen.dart';
 import 'features/setup/setup_screen.dart';
 import 'features/shell/root_scaffold.dart';
@@ -101,10 +107,14 @@ final routerProvider = Provider<GoRouter>((ref) {
     hasProfile: hasProfile,
   );
   probe.watch(router);
+  // Which screens are used, once the user has agreed; a no-op until then.
+  final usage = UsageRouteTracker(ref.watch(usageReporterProvider))
+    ..watch(router);
   // "Change server" (profile set→null→set) rebuilds a new GoRouter — dispose
   // the old one so its listeners don't leak.
   ref.onDispose(() {
     probe.unwatch();
+    usage.unwatch();
     router.dispose();
   });
   return router;
@@ -186,6 +196,10 @@ GoRouter buildAppRouter({
         builder: (_, _) => const ProfileDefaultsScreen(),
       ),
       GoRoute(
+        path: '/settings/server-label-printer',
+        builder: (_, _) => const ServerLabelPrinterScreen(),
+      ),
+      GoRoute(
         path: '/settings/wled',
         builder: (_, _) => const WledSettingsScreen(),
       ),
@@ -193,6 +207,11 @@ GoRouter buildAppRouter({
       // Maintenance settings (types + per-printer overrides) — full screen
       // outside shell (pushed from the Maintenance status screen's gear, and
       // from the server settings hub).
+      // The log of maintenance resets, pushed from the Maintenance app bar.
+      GoRoute(
+        path: '/maintenance/log',
+        builder: (_, _) => const MaintenanceLogScreen(),
+      ),
       GoRoute(
         path: '/settings/maintenance',
         builder: (_, _) => const MaintenanceSettingsScreen(),
@@ -219,6 +238,19 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/announcements',
         builder: (_, _) => const AnnouncementsScreen(),
+      ),
+      // A post of the DoYouHost news channel, and a video of it.
+      GoRoute(
+        path: '$newsPostRoute/:id',
+        builder: (_, state) =>
+            NewsPostScreen(id: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: '$newsPostRoute/:id/video',
+        builder: (_, state) => NewsVideoScreen(
+          id: state.pathParameters['id'] ?? '',
+          path: state.uri.queryParameters['path'] ?? '',
+        ),
       ),
 
       // The server's sidebar links — full screen outside shell (pushed from drawer).
@@ -338,6 +370,11 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/settings/cloud',
         builder: (_, _) => const CloudAccountScreen(),
+      ),
+
+      GoRoute(
+        path: '/settings/threedfp',
+        builder: (_, _) => const ThreeDfpScreen(),
       ),
 
       // Administration hub — full screen outside shell (pushed from the

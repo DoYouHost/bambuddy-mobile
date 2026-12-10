@@ -26,17 +26,24 @@ class QueueSelectionNotifier extends Notifier<Set<int>> {
     // A picked item that starts printing, is removed or is cancelled elsewhere
     // leaves the selection: it could not be edited any more, and the count in
     // the bar would promise more than the edit can touch.
-    ref.listen(queueProvider, (_, next) {
-      final items = next.value;
-      if (items == null || state.isEmpty) return;
-      final live = {
-        for (final item in items)
-          if (queueItemSelectable(item)) item.id,
-      };
-      final kept = state.intersection(live);
-      if (kept.length != state.length) state = kept;
-    });
+    ref.listen(queueProvider, (_, _) => _prune());
+    // A filter that hides a picked job takes it out too, so a bulk action only
+    // reaches jobs on screen (#3847).
+    ref.listen(queueLabelFilterProvider, (_, _) => _prune());
     return const {};
+  }
+
+  void _prune() {
+    final items = ref.read(queueProvider).value;
+    if (items == null || state.isEmpty) return;
+    final filter = ref.read(queueLabelFilterProvider);
+    final live = {
+      for (final item in items)
+        if (queueItemSelectable(item) && queueLabelMatches(item.label, filter))
+          item.id,
+    };
+    final kept = state.intersection(live);
+    if (kept.length != state.length) state = kept;
   }
 
   void toggle(int id) =>

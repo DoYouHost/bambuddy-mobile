@@ -228,6 +228,7 @@ void main() {
         colourHex: 'FFFFFF',
         nozzleDiameter: '0.4',
         keepCaliIdx: 7,
+        keepK: 0.03,
       ).toQuery();
 
       expect(query['cali_idx'], 7);
@@ -271,6 +272,129 @@ void main() {
       expect(query['kprofile_filament_id'], '');
       expect(query['kprofile_setting_id'], '');
       expect(query['k_value'], 0);
+    });
+  });
+
+  group('the calibration kept from the slot', () {
+    SlotConfiguration written({
+      AmsFilamentPreset? preset,
+      String? slotFilamentId,
+      String? cloudFilamentId,
+    }) => SlotConfiguration.forPreset(
+      preset:
+          preset ??
+          const AmsFilamentPreset(
+            source: AmsPresetSource.builtin,
+            id: 'GFL99',
+            name: 'Generic PLA',
+          ),
+      colourHex: 'FFFFFF',
+      nozzleDiameter: '0.4',
+      keepCaliIdx: 4,
+      keepK: 0.02,
+      slotFilamentId: slotFilamentId,
+      cloudFilamentId: cloudFilamentId,
+    );
+
+    test('stays with the same filament, or an unreported one', () {
+      expect(written(slotFilamentId: 'GFL99').caliIdx, 4);
+      expect(written(slotFilamentId: '').caliIdx, 4);
+      expect(written().caliIdx, 4);
+    });
+
+    test('goes when its value is unknown', () {
+      for (final k in [null, 0.0]) {
+        final config = SlotConfiguration.forPreset(
+          preset: const AmsFilamentPreset(
+            source: AmsPresetSource.builtin,
+            id: 'GFL99',
+            name: 'Generic PLA',
+          ),
+          colourHex: 'FFFFFF',
+          nozzleDiameter: '0.4',
+          keepCaliIdx: 4,
+          keepK: k,
+          slotFilamentId: 'GFL99',
+        );
+
+        expect(config.caliIdx, -1, reason: '$k');
+        expect(config.kValue, 0, reason: '$k');
+        expect(config.toQuery(), isNot(contains('clear_k_profile')));
+      }
+    });
+
+    test('its value travels only with a kept index', () {
+      SlotConfiguration kept({int? index, bool clear = false}) =>
+          SlotConfiguration.forPreset(
+            preset: const AmsFilamentPreset(
+              source: AmsPresetSource.builtin,
+              id: 'GFL99',
+              name: 'Generic PLA',
+            ),
+            colourHex: 'FFFFFF',
+            nozzleDiameter: '0.4',
+            keepCaliIdx: index,
+            keepK: 0.03,
+            clearKProfile: clear,
+          );
+
+      expect(kept(index: 4).kValue, 0.03);
+      // On -1 a value would be written to the printer as a manual K.
+      expect(kept().kValue, 0);
+      expect(kept(index: 0).kValue, 0);
+      expect(kept(index: -1).kValue, 0);
+      // The flag means nothing beside a selected profile.
+      expect(
+        kept(index: 4, clear: true).toQuery(),
+        isNot(contains('clear_k_profile')),
+      );
+      expect(
+        kept(clear: true).toQuery(),
+        containsPair('clear_k_profile', true),
+      );
+    });
+
+    test('goes with another filament', () {
+      expect(written(slotFilamentId: 'GFG99').caliIdx, -1);
+    });
+
+    test('a user cloud preset is judged by the id it writes', () {
+      const own = AmsFilamentPreset(
+        source: AmsPresetSource.cloud,
+        id: 'PFUS9ac902733670a9_02',
+        name: 'My PLA',
+      );
+
+      expect(
+        written(
+          preset: own,
+          slotFilamentId: 'P285e239',
+          cloudFilamentId: 'P285e239',
+        ).caliIdx,
+        4,
+      );
+    });
+
+    test('a cloud preset brings its own filament id from the list', () {
+      AmsFilamentPreset listed(String settingId) =>
+          AmsFilamentPreset.fromCloudJson({
+            'setting_id': settingId,
+            'name': 'x',
+            'filament_id': 'P285e239',
+          });
+
+      expect(listed('PFUS9ac902733670a9_02').filamentId, 'P285e239');
+      expect(listed('GFSNLS03_04').filamentId, 'P285e239');
+      // A bare official id names two filaments; the rule reads it.
+      expect(listed('GFSA05').filamentId, isNull);
+      expect(
+        AmsFilamentPreset.fromCloudJson({'setting_id': 'a'}).filamentId,
+        isNull,
+      );
+      expect(
+        written(preset: listed('PFUS1_02'), slotFilamentId: 'P285e239').caliIdx,
+        4,
+      );
     });
   });
 }

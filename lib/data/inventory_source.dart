@@ -9,7 +9,10 @@ import '../core/api/endpoints.dart';
 import '../core/models/inventory.dart';
 import '../core/models/inventory_bulk.dart';
 import '../core/models/inventory_reference.dart';
+import '../core/models/spool_nozzle_range.dart';
 import '../core/models/spool_label.dart';
+import '../core/models/server_label_printer.dart';
+import 'server_label_printer_repository.dart';
 import '../core/models/spool_preset_override.dart';
 import '../core/format/system_clock_sync.dart';
 
@@ -113,7 +116,7 @@ abstract class SpoolInventorySource {
   Future<List<SpoolAssignment>> fetchAssignments({int? printerId});
 
   /// Assigns a spool to a slot (printer/AMS unit/tray).
-  Future<void> assignSpool(SpoolAssignmentDraft draft);
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft);
 
   /// Unassigns a spool from a slot.
   Future<void> unassignSpool(int printerId, int amsId, int trayId);
@@ -137,10 +140,11 @@ abstract class SpoolInventorySource {
   /// Creates a new spool; returns the created, normalized record.
   Future<Spool> createSpool(SpoolDraft draft);
 
-  /// Bulk-creates [quantity] identical spools ("restock"). Returns how many
-  /// were actually created (Spoolman may create fewer than requested and
-  /// report partial success — see [SpoolmanInventorySource.bulkCreateSpools]).
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity);
+  /// Bulk-creates [quantity] identical spools ("restock"). Returns one entry
+  /// per spool created, its id where the answer names one (Spoolman may create
+  /// fewer than requested and report partial success — see
+  /// [SpoolmanInventorySource.bulkCreateSpools]).
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity);
 
   /// Updates spool fields; returns the updated record.
   Future<Spool> updateSpool(int spoolId, SpoolDraft draft);
@@ -172,6 +176,10 @@ abstract class SpoolInventorySource {
   /// Degrade to empty lists — form allows manual entry.
   Future<List<CoreWeightEntry>> fetchCoreWeights();
   Future<List<ColorEntry>> fetchColors();
+
+  /// The nozzle range the preset [slicerFilament] carries, null when it states
+  /// none. Spoolman keeps one temperature on the filament, so it has no range.
+  Future<NozzleRange?> fetchPresetNozzleRange(String slicerFilament);
   Future<List<FilamentPreset>> fetchFilamentPresets();
 
   /// Storage-location catalog for the location picker, and for matching a
@@ -182,6 +190,9 @@ abstract class SpoolInventorySource {
 
   /// Renders the labels [request] describes and returns the PDF bytes.
   Future<Uint8List> renderLabels(SpoolLabelRequest request);
+
+  /// Queues [request] on the server's own label printer (#3612).
+  Future<QueuedLabelJob> printLabels(SpoolLabelRequest request);
 
   /// One spool's per-printer-model preset overrides, and the replace that
   /// writes them back (server 1.2.6; see [SpoolPresetOverride]).
@@ -393,12 +404,14 @@ class NativeInventorySource implements SpoolInventorySource {
   }
 
   @override
-  Future<void> assignSpool(SpoolAssignmentDraft draft) => guard(
-    () => _dio.post<dynamic>(
-      Endpoints.inventoryAssignments,
-      data: draft.toNativeJson(),
-    ),
-  );
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft) =>
+      guard(() async {
+        final res = await _dio.post<dynamic>(
+          Endpoints.inventoryAssignments,
+          data: draft.toNativeJson(),
+        );
+        return SlotConfigOutcome.fromAssignResponse(res.data);
+      });
 
   @override
   Future<void> unassignSpool(int printerId, int amsId, int trayId) => guard(
@@ -440,14 +453,14 @@ class NativeInventorySource implements SpoolInventorySource {
   });
 
   @override
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity) =>
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity) =>
       guard(() async {
         final res = await _dio.post<List<dynamic>>(
           Endpoints.inventorySpoolsBulk,
           data: {'spool': draft.toNativeJson(), 'quantity': quantity},
         );
         // Endpoint returns the list of created spools.
-        return res.data?.length ?? 0;
+        return _createdIds(res.data);
       });
 
   @override
@@ -535,6 +548,15 @@ class NativeInventorySource implements SpoolInventorySource {
   }
 
   @override
+  Future<NozzleRange?> fetchPresetNozzleRange(String slicerFilament) => guard(
+    () => _dio.getObject(Endpoints.inventoryPresetNozzleRange, (json) {
+      final min = toIntOrNull(json['nozzle_temp_min']);
+      final max = toIntOrNull(json['nozzle_temp_max']);
+      return min == null || max == null ? null : (min: min, max: max);
+    }, query: {'slicer_filament': slicerFilament}),
+  );
+
+  @override
   Future<List<FilamentPreset>> fetchFilamentPresets() async {
     return guard(
       () => _dio.getList(Endpoints.filamentCatalog, FilamentPreset.fromJson),
@@ -553,6 +575,14 @@ class NativeInventorySource implements SpoolInventorySource {
   @override
   Future<Uint8List> renderLabels(SpoolLabelRequest request) =>
       _postLabels(_dio, Endpoints.inventoryLabels, request);
+
+  @override
+  Future<QueuedLabelJob> printLabels(SpoolLabelRequest request) =>
+      queueLabelPrint(
+        _dio,
+        Endpoints.inventoryLabelsPrint,
+        request.toPrintJson(),
+      );
 
   /// Not on [SpoolInventorySource]: the aggregate reads the built-in spool
   /// table, which Spoolman leaves empty, so there is nothing to ask it.
@@ -636,18 +666,20 @@ class SpoolmanInventorySource implements SpoolInventorySource {
   }
 
   @override
-  Future<void> assignSpool(SpoolAssignmentDraft draft) => guard(
-    () => _dio.post<dynamic>(
-      Endpoints.spoolmanSlotAssignment,
-      data: {
-        'spoolman_spool_id': draft.spoolId,
-        'printer_id': draft.printerId,
-        'ams_id': draft.amsId,
-        'tray_id': draft.trayId,
-        if (draft.move) 'move': true,
-      },
-    ),
-  );
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft) =>
+      guard(() async {
+        final res = await _dio.post<dynamic>(
+          Endpoints.spoolmanSlotAssignment,
+          data: {
+            'spoolman_spool_id': draft.spoolId,
+            'printer_id': draft.printerId,
+            'ams_id': draft.amsId,
+            'tray_id': draft.trayId,
+            if (draft.move) 'move': true,
+          },
+        );
+        return SlotConfigOutcome.fromAssignResponse(res.data);
+      });
 
   /// The route is keyed on the spool, so the slot resolves to one first. An
   /// empty slot is not an error, the same way it is not on the native path.
@@ -703,7 +735,7 @@ class SpoolmanInventorySource implements SpoolInventorySource {
   });
 
   @override
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity) =>
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity) =>
       guard(() async {
         final res = await _dio.post<dynamic>(
           Endpoints.spoolmanSpoolsBulk,
@@ -712,11 +744,11 @@ class SpoolmanInventorySource implements SpoolInventorySource {
         // 200 → JSON list of created spools; 207 → partial success object
         // `{created: [...], requested_count, failed_count, failures}`.
         final data = res.data;
-        if (data is List) return data.length;
+        if (data is List) return _createdIds(data);
         if (data is Map && data['created'] is List) {
-          return (data['created'] as List).length;
+          return _createdIds(data['created'] as List);
         }
-        return 0;
+        return const [];
       });
 
   @override
@@ -802,6 +834,10 @@ class SpoolmanInventorySource implements SpoolInventorySource {
   Future<List<ColorEntry>> fetchColors() async => const [];
 
   @override
+  Future<NozzleRange?> fetchPresetNozzleRange(String slicerFilament) async =>
+      null;
+
+  @override
   Future<List<FilamentPreset>> fetchFilamentPresets() async => const [];
 
   // Location catalog is a native-backend feature; on Spoolman the picker falls
@@ -812,6 +848,14 @@ class SpoolmanInventorySource implements SpoolInventorySource {
   @override
   Future<Uint8List> renderLabels(SpoolLabelRequest request) =>
       _postLabels(_dio, Endpoints.spoolmanLabels, request);
+
+  @override
+  Future<QueuedLabelJob> printLabels(SpoolLabelRequest request) =>
+      queueLabelPrint(
+        _dio,
+        Endpoints.spoolmanLabelsPrint,
+        request.toPrintJson(),
+      );
 
   @override
   Future<List<SpoolPresetOverride>> fetchPresetOverrides(int spoolId) =>
@@ -830,3 +874,8 @@ class SpoolmanInventorySource implements SpoolInventorySource {
     overrides,
   );
 }
+
+List<int?> _createdIds(List<dynamic>? spools) => [
+  for (final spool in spools ?? const <dynamic>[])
+    spool is Map ? toIntOrNull(spool['id']) : null,
+];

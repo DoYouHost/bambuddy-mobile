@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/dash_theme.dart';
 import '../../core/models/queue_settings.dart';
+import '../../core/models/server_label_printer.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
@@ -73,6 +74,18 @@ class ServerSettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/settings/profile-defaults'),
                 id: 'server_settings.profile_defaults',
               ),
+            // The keys are the capability: a server before #3612 has none.
+            if (ServerLabelPrinterSettings.fromSettings(
+                  ref.watch(serverSettingsProvider).value ?? const {},
+                ) !=
+                null)
+              SettingsEntryTile(
+                icon: Icons.label_outline,
+                title: l10n.labelPrinterTitle,
+                subtitle: l10n.serverLabelPrinterSubtitle,
+                onTap: () => context.push('/settings/server-label-printer'),
+                id: 'server_settings.label_printer',
+              ),
             // `printers:update`, which no API key holds; a server that would
             // drop the mapping is never offered it.
             if (ref.watch(wledSupportedProvider).orFalse &&
@@ -83,6 +96,14 @@ class ServerSettingsScreen extends ConsumerWidget {
                 subtitle: l10n.serverSettingsWledSubtitle,
                 onTap: () => context.push('/settings/wled'),
                 id: 'server_settings.wled',
+              ),
+            if (ref.watch(threedfpProvider).orFalse)
+              SettingsEntryTile(
+                icon: Icons.manage_search,
+                title: l10n.threedfpTitle,
+                subtitle: l10n.serverSettingsThreedfpSubtitle,
+                onTap: () => context.push('/settings/threedfp'),
+                id: 'server_settings.threedfp',
               ),
             SettingsEntryTile(
               icon: Icons.cloud_outlined,

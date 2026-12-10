@@ -1,0 +1,18 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/queue/reorder",
+    "body": {
+      "items": [
+        {
+          "id": 81,
+          "position": 79
+        },
+        {
+          "id": 79,
+          "position": 81
+        }
+      ]
+    }
+  }
+]

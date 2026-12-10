@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app_util/app_util.dart';
 
@@ -11,6 +12,32 @@ import '../../providers.dart';
 
 /// File list sort keys (client-side — endpoint doesn't sort).
 enum FileSort { dateDesc, dateAsc, nameAsc, nameDesc, sizeDesc, sizeAsc }
+
+/// One entry of the listing: a plain file, or the versions of a group folded
+/// into one (#3628), as the web's `groupLibraryRows` does it.
+class LibraryRow {
+  const LibraryRow(this.members);
+
+  /// In version order. One for a plain file.
+  final List<LibraryFile> members;
+
+  bool get isGroup => members.length > 1;
+
+  /// The first version stands for its group: picture, size and name.
+  LibraryFile get lead => members.first;
+
+  String get name {
+    final group = isGroup ? lead.variantGroupName : null;
+    // A rename can leave the group's name empty.
+    return group == null || group.isEmpty ? lead.displayName : group;
+  }
+
+  /// A group's newest version, so a new slice brings it up a date sort.
+  DateTime? get createdAt => members
+      .map((f) => f.createdAt)
+      .nonNulls
+      .fold(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+}
 
 /// File manager state: folder tree (flat), current folder, files in it,
 /// plus filters/sorting and selection (bulk) mode.
@@ -158,26 +185,105 @@ class FileManagerState {
 
   /// Available file types (for filter) — from current source.
   List<String> get availableTypes {
-    final set = <String>{for (final f in _source) f.fileType.toLowerCase()};
+    final set = <String>{
+      for (final f in _source)
+        if (!f.variantElsewhere) f.fileType.toLowerCase(),
+    };
     final list = set.toList()..sort();
     return list;
   }
 
-  /// Files after search, type filter, and sorting applied.
+  bool _matches(LibraryFile f, String q) {
+    if (f.variantElsewhere) return false;
+    if (typeFilter != null && f.fileType.toLowerCase() != typeFilter) {
+      return false;
+    }
+    if (q.isEmpty) return true;
+    return f.filename.toLowerCase().contains(q) ||
+        (f.printName?.toLowerCase().contains(q) ?? false);
+  }
+
+  /// Rows after search, type filter and sorting. A group is listed when one of
+  /// its own files here passes, and keeps all its versions whatever the filter
+  /// says of the others.
+  List<LibraryRow> get visibleRows {
+    final q = query.trim().toLowerCase();
+    final groups = _versions;
+    final listed = <int>{};
+    final rows = <LibraryRow>[];
+    for (final f in _source) {
+      if (!_matches(f, q)) continue;
+      final versions = f.variantPosition == null
+          ? null
+          : groups[f.variantGroupId];
+      if (versions == null || versions.length < 2) {
+        rows.add(LibraryRow([f]));
+      } else if (listed.add(f.variantGroupId!)) {
+        rows.add(LibraryRow(versions));
+      }
+    }
+    return _sorted(rows);
+  }
+
+  /// The versions of each group in the listing, in version order. Empty from a
+  /// server that gives no places.
+  Map<int, List<LibraryFile>> get _versions {
+    final groups = <int, List<LibraryFile>>{};
+    for (final f in _source) {
+      if (f.variantGroupId case final id? when f.variantPosition != null) {
+        (groups[id] ??= []).add(f);
+      }
+    }
+    for (final versions in groups.values) {
+      versions.sort((a, b) {
+        final byPosition = a.variantPosition!.compareTo(b.variantPosition!);
+        return byPosition != 0 ? byPosition : a.id.compareTo(b.id);
+      });
+    }
+    return groups;
+  }
+
+  LibraryFile? fileById(int id) => _source.firstWhereOrNull((f) => f.id == id);
+
+  /// How the selection queues (#3628), as the web's `planBulkPrint`: a group
+  /// whose versions here are all ticked is one job, one ticked in part is asked
+  /// about. A group the search now hides counts too, its ticks being kept.
+  /// Both in the order ticked.
+  ({List<LibraryRow> whole, List<LibraryRow> partial}) get selectedGroups {
+    final order = selected.toList();
+    int tickedAt(LibraryRow row) =>
+        row.members.map((f) => order.indexOf(f.id)).where((i) => i >= 0).min;
+    final whole = <LibraryRow>[];
+    final partial = <LibraryRow>[];
+    for (final versions in _versions.values) {
+      if (versions.length < 2) continue;
+      final here = versions.where((f) => !f.variantElsewhere);
+      final ticked = here.where((f) => selected.contains(f.id)).length;
+      if (ticked == 0) continue;
+      (ticked == here.length ? whole : partial).add(LibraryRow(versions));
+    }
+    int byTick(LibraryRow a, LibraryRow b) =>
+        tickedAt(a).compareTo(tickedAt(b));
+    return (whole: whole..sort(byTick), partial: partial..sort(byTick));
+  }
+
+  /// The files here one by one, for a list that folds nothing (the
+  /// single-printer controller): each sorts as itself.
   List<LibraryFile> get visibleFiles {
     final q = query.trim().toLowerCase();
-    final filtered = _source.where((f) {
-      if (typeFilter != null && f.fileType.toLowerCase() != typeFilter) {
-        return false;
-      }
-      if (q.isEmpty) return true;
-      return f.filename.toLowerCase().contains(q) ||
-          (f.printName?.toLowerCase().contains(q) ?? false);
-    }).toList();
+    final matching = [
+      for (final f in _source)
+        if (_matches(f, q)) LibraryRow([f]),
+    ];
+    return [for (final row in _sorted(matching)) row.lead];
+  }
 
-    int byName(LibraryFile a, LibraryFile b) =>
-        compareIgnoringCase(a.displayName, b.displayName);
-    int byDate(LibraryFile a, LibraryFile b) {
+  List<LibraryRow> _sorted(List<LibraryRow> rows) {
+    int byName(LibraryRow a, LibraryRow b) =>
+        compareIgnoringCase(a.name, b.name);
+    int bySize(LibraryRow a, LibraryRow b) =>
+        a.lead.fileSize.compareTo(b.lead.fileSize);
+    int byDate(LibraryRow a, LibraryRow b) {
       final da = a.createdAt, db = b.createdAt;
       if (da == null && db == null) return 0;
       if (da == null) return 1;
@@ -185,17 +291,16 @@ class FileManagerState {
       return da.compareTo(db);
     }
 
-    filtered.sort(
+    return rows..sort(
       (a, b) => switch (sort) {
         FileSort.nameAsc => byName(a, b),
         FileSort.nameDesc => byName(b, a),
-        FileSort.sizeAsc => a.fileSize.compareTo(b.fileSize),
-        FileSort.sizeDesc => b.fileSize.compareTo(a.fileSize),
+        FileSort.sizeAsc => bySize(a, b),
+        FileSort.sizeDesc => bySize(b, a),
         FileSort.dateAsc => byDate(a, b),
         FileSort.dateDesc => byDate(b, a),
       },
     );
-    return filtered;
   }
 }
 
@@ -377,6 +482,22 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
   void toggleSelect(int fileId) => _update((s) {
     final next = {...s.selected};
     next.contains(fileId) ? next.remove(fileId) : next.add(fileId);
+    return s.copyWith(selected: next, selectionMode: next.isNotEmpty);
+  });
+
+  /// A group's tick: every version in this folder, or none when all are ticked.
+  void toggleGroup(LibraryRow row) => _update((s) {
+    final here = [
+      for (final f in row.members)
+        if (!f.variantElsewhere) f.id,
+    ];
+    final next = {...s.selected};
+    here.every(next.contains) ? next.removeAll(here) : next.addAll(here);
+    return s.copyWith(selected: next, selectionMode: next.isNotEmpty);
+  });
+
+  void deselect(Iterable<int> ids) => _update((s) {
+    final next = {...s.selected}..removeAll(ids);
     return s.copyWith(selected: next, selectionMode: next.isNotEmpty);
   });
 

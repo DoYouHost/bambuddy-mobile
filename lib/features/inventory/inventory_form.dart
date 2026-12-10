@@ -85,6 +85,15 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   DateTime? _lastDried;
   bool _lastDriedTouched = false;
 
+  /// Where the nozzle range in the two fields came from, and why a save of it
+  /// was refused.
+  var _nozzleSource = NozzleRangeSource.none;
+  NozzleRangeError? _nozzleError;
+
+  /// The sheet's list, to bring a refused field back on screen: Save is at the
+  /// bottom.
+  ScrollController? _scroll;
+
   /// Supplier assignments as they will be written. Seeded from the spool the
   /// form opened on — they ride on its row, so there is no read to fail.
   ///
@@ -97,6 +106,15 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   /// product, not necessarily the one being copied.
   late final List<_LinkDraft> _links;
   bool _linksDirty = false;
+
+  /// The 3D Filament Profiles filament of the spool (#2981): what it is linked
+  /// to as the server says it, until this form picks or unlinks one. A copy
+  /// keeps its source's link, which names the product.
+  int? _threedfpStored;
+  int? _threedfpPicked;
+  bool _threedfpTouched = false;
+
+  int? get _threedfpId => _threedfpTouched ? _threedfpPicked : _threedfpStored;
 
   /// The spool this sheet created, once it has created one.
   ///
@@ -165,7 +183,12 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       'lowStock': TextEditingController(text: n(s?.lowStockThresholdPct)),
       'location': TextEditingController(text: s?.storageLocation ?? ''),
       'note': TextEditingController(text: s?.note ?? ''),
+      'nozzleMin': TextEditingController(text: n(s?.nozzleTempMin)),
+      'nozzleMax': TextEditingController(text: n(s?.nozzleTempMax)),
     };
+    if (s?.nozzleTempMin != null || s?.nozzleTempMax != null) {
+      _nozzleSource = NozzleRangeSource.own;
+    }
     _coreWeightCatalogId = s?.coreWeightCatalogId;
     _lastDried = widget.existing?.lastDriedAt;
     _effectType = s?.effectType;
@@ -182,6 +205,66 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         _c[key]!.addListener(_scheduleResolve);
       }
     }
+  }
+
+  /// Fills the form from a catalogue filament and links the spool to it, as the
+  /// web's `applyThreedfp`. The preset only fills an empty field: for another
+  /// brand than Bambu Lab 3DFP gives the generic one, and a preset the user
+  /// chose says more.
+  void _applyThreeDfp(ThreeDfpFilament filament) {
+    final l10n = AppLocalizations.of(context);
+    final preset = filament.bambuFilamentId;
+    final fillPreset = preset != null && (_slicerFilament ?? '').isEmpty;
+    void put(String key, String? value) {
+      if (value != null) _c[key]!.text = value;
+    }
+
+    setState(() {
+      put('brand', filament.brand);
+      put('material', filament.material);
+      _c['subtype']!.text = filament.materialType ?? '';
+      put('colorName', filament.colorName);
+      if (filament.rgb case final rgb?) {
+        _c['rgba']!.text = '${rgb.substring(1).toUpperCase()}FF';
+        _c['extraColors']!.text = '';
+        _effectType = null;
+      }
+      if (filament.nominalWeight case final weight? when weight > 0) {
+        _c['labelWeight']!.text = '${weight.round()}';
+        _followLabel(_c['labelWeight']!.text);
+      }
+      if (filament.spoolWeight case final weight? when weight > 0) {
+        _c['coreWeight']!.text = '${weight.round()}';
+        _coreWeightCatalogId = null;
+      }
+      if (fillPreset) {
+        _slicerFilament = preset;
+        _slicerFilamentName = preset;
+        _slicerFromDefault = false;
+        unawaited(_fillNozzleRange());
+      }
+      if (filament.material != null) _materialMissing = false;
+      _threedfpPicked = filament.id;
+      _threedfpTouched = true;
+    });
+    ScaffoldMessenger.of(context).snack(l10n.threedfpApplied);
+    if (fillPreset) unawaited(_namePreset(preset));
+  }
+
+  /// The built-in list's name for a preset id, once it is read.
+  Future<void> _namePreset(String preset) async {
+    final String? name;
+    try {
+      name =
+          (await ref.read(amsSlotConfigRepositoryProvider).builtinFilaments())
+              .firstWhereOrNull((f) => f.id == preset)
+              ?.name;
+    } on AppApiException {
+      // The id stays as the name, as the web shows an id it does not know.
+      return;
+    }
+    if (!mounted || name == null || _slicerFilament != preset) return;
+    setState(() => _slicerFilamentName = name);
   }
 
   @override
@@ -203,6 +286,72 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   bool _showsMaterialNumber(WidgetRef ref) =>
       ref.read(materialNumberSupportedProvider).orFalse &&
       ref.read(inventoryBackendProvider).value == InventoryBackend.native;
+
+  /// Spoolman keeps one temperature on the filament, so it has no range.
+  bool _showsNozzleRange(WidgetRef ref) =>
+      ref.read(inventoryBackendProvider).value == InventoryBackend.native;
+
+  void _setNozzleRange(NozzleRange? range, NozzleRangeSource source) {
+    _c['nozzleMin']!.text = range == null ? '' : '${range.min}';
+    _c['nozzleMax']!.text = range == null ? '' : '${range.max}';
+    _nozzleSource = source;
+    _nozzleError = null;
+  }
+
+  /// Prefills the range from a preset chosen in this sheet (#3769), as the web:
+  /// the previous preset's range goes at once, a stored or typed one stays.
+  /// Opening a spool is not choosing its preset. Call inside a `setState`.
+  Future<void> _fillNozzleRange() async {
+    final preset = _slicerFilament;
+    if (_nozzleSource == NozzleRangeSource.preset) {
+      _setNozzleRange(null, NozzleRangeSource.none);
+    }
+    if (preset == null || preset.isEmpty) return;
+    final NozzleRange? range;
+    try {
+      range = await ref
+          .read(inventoryRepositoryProvider)
+          .fetchPresetNozzleRange(preset);
+    } on AppApiException {
+      // An older server has no such route; no range is not a failure.
+      return;
+    }
+    if (!mounted || range == null || preset != _slicerFilament) return;
+    if (_nozzleSource == NozzleRangeSource.own ||
+        _nozzleSource == NozzleRangeSource.typed) {
+      return;
+    }
+    setState(() => _setNozzleRange(range, NozzleRangeSource.preset));
+  }
+
+  /// What a save carries of the range, the web's `nozzleTempsPayload`: a range
+  /// merely loaded is left alone, except that a copy takes it; otherwise what
+  /// the fields hold. Empty fields clear what this spool has, which after a
+  /// failed follow-up write includes a preset's range sent a moment ago.
+  ({int? min, int? max, Set<String> clears}) _nozzleWrite() {
+    if (_nozzleSource == NozzleRangeSource.own) {
+      final copy = widget.copyOf;
+      return (
+        min: copy?.nozzleTempMin,
+        max: copy?.nozzleTempMax,
+        clears: const {},
+      );
+    }
+    final range = readNozzleRange(
+      _c['nozzleMin']!.text,
+      _c['nozzleMax']!.text,
+    ).range;
+    return (
+      min: range?.min,
+      max: range?.max,
+      clears: {
+        if (range == null && _writtenOver?.nozzleTempMin != null)
+          'nozzle_temp_min',
+        if (range == null && _writtenOver?.nozzleTempMax != null)
+          'nozzle_temp_max',
+      },
+    );
+  }
 
   /// Whether the form offers the drying date: only on a spool that exists (the
   /// web's `showLastDried={isEditing}`), and only where the server stores it —
@@ -288,6 +437,24 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       setState(() => _materialMissing = true);
     }
     if (!formOk || material.isEmpty) return;
+    final showsNozzle = _showsNozzleRange(ref);
+    if (showsNozzle &&
+        (_nozzleSource == NozzleRangeSource.typed ||
+            _nozzleSource == NozzleRangeSource.preset)) {
+      final error = readNozzleRange(
+        _c['nozzleMin']!.text,
+        _c['nozzleMax']!.text,
+      ).error;
+      if (error != null) {
+        setState(() => _nozzleError = error);
+        _scroll?.animateTo(
+          0,
+          duration: kThemeAnimationDuration,
+          curve: Curves.easeOut,
+        );
+        return;
+      }
+    }
 
     final l10n = AppLocalizations.of(context);
     final kept = _writtenOver;
@@ -308,6 +475,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       used = widget.existing!.weightUsed;
     }
     final writesDried = _showsLastDried(ref) && _lastDriedTouched;
+    final nozzle = showsNozzle ? _nozzleWrite() : null;
     final built = SpoolDraft(
       material: material,
       brand: _trim('brand'),
@@ -331,8 +499,13 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       slicerFilament: _slicerFilament,
       slicerFilamentName: _slicerFilamentName,
       note: _trim('note'),
+      nozzleTempMin: nozzle?.min,
+      nozzleTempMax: nozzle?.max,
       lastDriedAt: writesDried ? _lastDried : null,
-      clears: {if (writesDried && _lastDried == null) 'last_dried_at'},
+      clears: {
+        if (writesDried && _lastDried == null) 'last_dried_at',
+        ...?nozzle?.clears,
+      },
     );
     final before = _writtenOver;
     final draft = before == null
@@ -353,8 +526,26 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         ? ref.read(suppliersRepositoryProvider)
         : null;
     final writeDefault = _defaultWriter();
+    // Written when changed, and onto a copy, which carries its source's link.
+    // Nothing to remove from a spool just made.
+    final threedfpId = _threedfpId;
+    final writesThreeDfp =
+        (_threedfpTouched || (widget.copyOf != null && threedfpId != null)) &&
+        (_isEdit || threedfpId != null);
+    final threedfp = writesThreeDfp
+        ? ref.read(threedfpRepositoryProvider)
+        : null;
+    Future<void> linkSpool(int spoolId) async => threedfp!.setSpoolLink(
+      spoolman: await repo.backend() == InventoryBackend.spoolman,
+      spoolId: spoolId,
+      filamentId: threedfpId,
+    );
+    // Settled before the first await, like the writers above.
+    final printLabels = _labelPrinterAfterSave();
+    var threedfpFailed = false;
     try {
       final String message;
+      var newSpools = const <int>[];
       // Which spool the per-model presets belong to. Null for a restock, which
       // creates several and names none of them.
       final int? spoolId;
@@ -372,16 +563,41 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         // the PATCH the edit path would send, not another create.
         _lastWritten = await notifier.updateSpool(id, draft) ?? _lastWritten;
         spoolId = id;
+        newSpools = [id];
         message = l10n.inventorySpoolCreated;
       } else if (_quantity > 1) {
         final created = await notifier.bulkCreateSpools(draft, _quantity);
         spoolId = null;
-        message = l10n.inventorySpoolsCreated(created);
+        newSpools = created.nonNulls.toList();
+        message = l10n.inventorySpoolsCreated(created.length);
+        // Every copy is the same product, so every copy gets the link. A
+        // failure does not keep the sheet: a retry would restock again.
+        if (threedfp != null) {
+          AppApiException? refused;
+          for (final id in created.nonNulls) {
+            try {
+              await linkSpool(id);
+            } on AppApiException catch (e) {
+              refused ??= e;
+            }
+          }
+          if (refused != null) {
+            threedfpFailed = true;
+            showApiFailure(
+              mounted ? messenger : null,
+              refused,
+              l10n,
+              action: 'spool_form.save_threedfp',
+              message: l10n.threedfpLinkSaveFailed,
+            );
+          }
+        }
       } else {
         final created = await notifier.createSpool(draft);
         _createdSpoolId = created?.id;
         _lastWritten = created;
         spoolId = created?.id;
+        newSpools = [?created?.id];
         message = l10n.inventorySpoolCreated;
       }
       final overrides = _overrides;
@@ -409,6 +625,16 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         // The spool write reloaded the shelf before these landed.
         unawaited(notifier.refresh());
       }
+      if (spoolId case final id? when threedfp != null) {
+        final saved = await _followUpWrite(
+          () => linkSpool(id),
+          logId: 'spool_form.save_threedfp',
+          message: l10n.threedfpLinkSaveFailed,
+          l10n: l10n,
+          messenger: messenger,
+        );
+        if (!saved) return;
+      }
       var defaultFailed = false;
       if (writeDefault != null) {
         try {
@@ -426,9 +652,14 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
           );
         }
       }
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      if (!defaultFailed) messenger.snack(message);
+      if (mounted) {
+        Navigator.of(context).pop();
+        if (!defaultFailed && !threedfpFailed) messenger.snack(message);
+      }
+      // Runs on after the sheet: the spools are saved either way.
+      if (printLabels != null && newSpools.isNotEmpty) {
+        unawaited(printLabels(newSpools, messenger, l10n));
+      }
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       showApiFailure(
@@ -442,6 +673,75 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       if (mounted) setState(() => _saving = false);
       rethrow;
     }
+  }
+
+  /// Whether "Print label after saving" is offered: a new spool, a label
+  /// printer set up on the server, and the right to use up its tape. For
+  /// `build`.
+  bool _offersLabelPrint() =>
+      !_isEdit &&
+      ref.watch(permissionProvider(Permissions.inventoryUpdate)) &&
+      (ref.watch(serverLabelPrinterProvider)?.configured ?? false);
+
+  /// What prints the new spools' labels once they exist, or null when nothing
+  /// should. Holds what it needs: the form is gone by then.
+  Future<void> Function(
+    List<int> ids,
+    ScaffoldMessengerState messenger,
+    AppLocalizations l10n,
+  )?
+  _labelPrinterAfterSave() {
+    // Asked in this order: nothing about labels is read where none can be
+    // printed.
+    if (_isEdit || !ref.read(permissionProvider(Permissions.inventoryUpdate))) {
+      return null;
+    }
+    final read = ref.read(serverLabelFlagsProvider);
+    final flagsNow = read.value;
+    // Flags that failed, or that already name no printer, settle it.
+    if (read.hasError ||
+        flagsNow != null &&
+            !(serverLabelPrinterFrom(flagsNow)?.configured ?? false)) {
+      return null;
+    }
+    final prefs = ref.read(labelPrintPrefsProvider);
+    if (!prefs.printAfterSave) return null;
+    // Taken before the save: a server changed while it is out must not be
+    // handed this one's spool ids.
+    final settings = ref.read(serverSettingsRepositoryProvider);
+    final repo = ref.read(inventoryRepositoryProvider);
+    final printer = ref.read(serverLabelPrinterRepositoryProvider);
+    return (ids, messenger, l10n) async {
+      // A save can be quicker than the flags (a copy is filled in already), so
+      // they are then asked for again rather than taken as "no printer".
+      final server = serverLabelPrinterFrom(
+        flagsNow ?? await settings.fetchUiFlags(),
+      );
+      if (server == null || !server.configured) return;
+      // The printer's own tape, cut as the labels sheet last did on that tape.
+      final tape = rollTapeFor(null, server);
+      final length =
+          LabelTape.of(tape)?.lengthMm?.toDouble() ??
+          (prefs.rollTape == null || prefs.rollTape == tape
+              ? prefs.rollLength
+              : null) ??
+          rollDefaultLengthMm;
+      await printLabelsAfterSave(
+        spoolIds: ids,
+        lengthMm: length,
+        queue: (chunk) => repo.printLabels(
+          SpoolLabelRequest(
+            spoolIds: chunk,
+            template: SpoolLabelTemplate.roll,
+            roll: RollSpec(tape, length),
+            fields: prefs.fieldsFor(SpoolLabelTemplate.roll),
+          ),
+        ),
+        printer: printer,
+        messenger: messenger,
+        l10n: l10n,
+      );
+    };
   }
 
   /// One of the writes that follow the spool's own, and whether the form may
@@ -458,13 +758,20 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     required String logId,
     required AppLocalizations l10n,
     required ScaffoldMessengerState messenger,
+    String? message,
   }) async {
     try {
       await write();
       return true;
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
-      showApiFailure(mounted ? messenger : null, e, l10n, action: logId);
+      showApiFailure(
+        mounted ? messenger : null,
+        e,
+        l10n,
+        action: logId,
+        message: message,
+      );
       return false;
     }
   }
@@ -490,6 +797,10 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     final subtypes = ref.watch(subtypeOptionsProvider);
     final locations = ref.watch(locationOptionsProvider);
     final cores = ref.watch(coreWeightsProvider).value ?? const [];
+    // Read here, not in the sheet's builder.
+    final offersLabelPrint = _offersLabelPrint();
+    final printsLabel =
+        offersLabelPrint && ref.watch(labelPrintPrefsProvider).printAfterSave;
     // Per-model presets: only asked for on a server that has the routes, and
     // only for a spool that exists — a new one has no rows to read.
     final overridesGate = ref.watch(presetOverridesSupportedProvider);
@@ -511,15 +822,22 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     final showMaterialNumber = _showsMaterialNumber(ref);
     final suppliersGate = ref.watch(suppliersSupportedProvider);
     final showSuppliers = _showsSupplierLinks(suppliersGate.orFalse);
+    // A failed read leaves the link alone: nothing is written that was not
+    // picked or read. The row says it failed, since a copy would go without.
+    final threedfpLink = sourceId == null
+        ? null
+        : ref.watch(threedfpSpoolLinkProvider(sourceId));
+    _threedfpStored = threedfpLink?.value;
     final copyPresetsPending =
         widget.copyOf != null &&
-        _showsPresetOverrides(true) &&
-        (overridesGate.offer == ControlOffer.pending ||
-            (showOverrides && stored.isLoading) ||
-            // A copy saved before this answers would leave the source's
-            // suppliers to the server's inheritance, which may pick another
-            // spool's.
-            suppliersGate.offer == ControlOffer.pending);
+        ((threedfpLink?.isLoading ?? false) ||
+            _showsPresetOverrides(true) &&
+                (overridesGate.offer == ControlOffer.pending ||
+                    (showOverrides && stored.isLoading) ||
+                    // A copy saved before this answers would leave the source's
+                    // suppliers to the server's inheritance, which may pick
+                    // another spool's.
+                    suppliersGate.offer == ControlOffer.pending));
     final models = showOverrides
         ? ref.watch(printerModelsProvider).value ?? const <String>[]
         : const <String>[];
@@ -542,7 +860,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       builder: (context, controller) => Form(
         key: _formKey,
         child: ListView(
-          controller: controller,
+          controller: _scroll = controller,
           padding: EdgeInsets.fromLTRB(
             DashSpace.gutter,
             0,
@@ -577,9 +895,38 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
             ),
             const SizedBox(height: DashSpace.md),
 
+            _ThreeDfpRow(
+              filamentId: _threedfpId,
+              link: _threedfpTouched ? null : threedfpLink,
+              onRetry: () =>
+                  ref.invalidate(threedfpSpoolLinkProvider(sourceId!)),
+              onApply: _applyThreeDfp,
+              onUnlink: () => setState(() {
+                _threedfpPicked = null;
+                _threedfpTouched = true;
+              }),
+            ),
+
             // --- FILAMENT ---
+            if (offersLabelPrint)
+              _CheckRow(
+                id: 'spool_form.print_label',
+                value: printsLabel,
+                onChanged: (on) => ref
+                    .read(labelPrintPrefsProvider.notifier)
+                    .set(
+                      ref
+                          .read(labelPrintPrefsProvider)
+                          .copyWith(printAfterSave: on),
+                    ),
+                label: l10n.spoolPrintLabelAfterSave,
+                hint: l10n.spoolPrintLabelAfterSaveHint,
+              ),
             _FormSection(label: l10n.inventorySectionFilament),
             _slicerPresetField(l10n),
+            if (ref.watch(inventoryBackendProvider).value ==
+                InventoryBackend.native)
+              _nozzleRangeFields(l10n),
             _combo(
               'material',
               l10n.inventoryFieldMaterial,
@@ -922,7 +1269,80 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
           _slicerFilament = null;
           _slicerFilamentName = null;
           _slicerFromDefault = false;
+          unawaited(_fillNozzleRange());
         }),
+      ),
+    );
+  }
+
+  /// The spool's optional nozzle range, both ends or none. The line below says
+  /// the preset filled it, or why it cannot be saved.
+  Widget _nozzleRangeFields(AppLocalizations l10n) {
+    final t = DashTokens.of(context);
+    final error = switch (_nozzleError) {
+      NozzleRangeError.incomplete => l10n.inventoryNozzleIncomplete,
+      NozzleRangeError.invalid => l10n.inventoryNozzleInvalid,
+      null => null,
+    };
+    final note =
+        error ??
+        (_nozzleSource == NozzleRangeSource.preset
+            ? l10n.inventoryNozzleFromPreset
+            : null);
+    Widget field(String key, String label) => Expanded(
+      child: logTag(
+        _fieldTag(key),
+        TextField(
+          controller: _c[key],
+          style: t.body,
+          keyboardType: TextInputType.number,
+          onChanged: (_) => setState(() {
+            _nozzleSource = NozzleRangeSource.typed;
+            _nozzleError = null;
+          }),
+          // An empty error draws the red border; its words are the line below.
+          decoration:
+              dashDecoration(
+                t,
+                labelText: label,
+                suffixText: '°C',
+                errorText: error == null ? null : '',
+              ).copyWith(
+                errorStyle: const TextStyle(fontSize: 0, height: 0),
+                // Inside an empty half-width field the label is cut at 200% text.
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+              ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              field('nozzleMin', l10n.inventoryFieldNozzleMin),
+              const SizedBox(width: DashSpace.sm),
+              const Text('–'),
+              const SizedBox(width: DashSpace.sm),
+              field('nozzleMax', l10n.inventoryFieldNozzleMax),
+            ],
+          ),
+          if (note != null)
+            Semantics(
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.only(top: DashSpace.xs),
+                child: Text(
+                  note,
+                  style: t.labelSoft.copyWith(
+                    color: error != null ? t.dangerInk : t.accentGreenInk,
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -936,9 +1356,11 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
     );
     if (picked == null || !mounted) return;
     setState(() {
+      final changed = picked.id != _slicerFilament;
       _slicerFilament = picked.id;
       _slicerFilamentName = picked.name;
       _slicerFromDefault = false;
+      if (changed) unawaited(_fillNozzleRange());
       final mat = picked.filamentType?.trim();
       if (_c['material']!.text.trim().isEmpty &&
           mat != null &&
@@ -950,8 +1372,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
   }
 
   /// Whether the per-model preset section is offered: the server has to have
-  /// the routes, and a bulk "restock" has no spool to write them to —
-  /// `bulkCreateSpools` answers with a count, not with the rows it created.
+  /// the routes, and a bulk "restock" has no one spool to write them to.
   bool _showsPresetOverrides(bool supported) =>
       supported && (_isEdit || _quantity == 1);
 
@@ -1032,6 +1453,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       filled[row.key] = row;
     }
     _defaultOverrides = filled;
+    final presetBefore = _slicerFilament;
     final code = resolved?.slicerFilament ?? '';
     if (code.isNotEmpty &&
         ((_slicerFilament ?? '').isEmpty || _slicerFromDefault)) {
@@ -1043,6 +1465,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       _slicerFilamentName = null;
       _slicerFromDefault = false;
     }
+    if (_slicerFilament != presetBefore) unawaited(_fillNozzleRange());
     // Only what actually went into the form: a default whose preset lost to the
     // user's own pick filled nothing.
     _prefilledFrom = filled.isNotEmpty || _slicerFromDefault

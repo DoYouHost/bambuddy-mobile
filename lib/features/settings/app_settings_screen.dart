@@ -1,13 +1,17 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_usage/app_usage.dart' show UsageConsent;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../news/news_providers.dart';
+import '../usage/usage_details_screen.dart';
 import '../../core/demo/demo_backend.dart';
 import '../../core/settings/appearance_prefs.dart';
 import '../../core/theme/app_brand.dart';
 import '../../core/theme/appearance_providers.dart';
 import '../../core/theme/dash_theme.dart';
+import '../../core/usage/usage_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../dashboard/card_collapse_providers.dart';
@@ -16,6 +20,8 @@ import '../wall/wall_providers.dart';
 import '../label_printer/label_printer_screen.dart';
 import 'certificates_card.dart';
 import 'edge_access_tile.dart';
+import 'ams_view_picker.dart';
+import 'printer_card_layout_picker.dart';
 import 'demo_printers_provider.dart';
 import 'watch_settings.dart';
 
@@ -108,6 +114,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
       SettingsSectionHeader(l10n.navDashboard),
       SettingsCard(
         rows: [
+          const PrinterCardLayoutPicker(),
           SettingsSwitchRow(
             tag: 'app_settings.collapse_printer_cards',
             title: l10n.collapsePrinterCardsTitle,
@@ -117,6 +124,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
                 .read(printerCardsCollapsedByDefaultProvider.notifier)
                 .set,
           ),
+          const AmsViewPicker(),
         ],
       ),
       const SizedBox(height: DashSpace.xl),
@@ -168,6 +176,47 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
         onTap: () => context.push('/settings/notifications'),
         id: 'app_settings.notifications',
       ),
+      const SizedBox(height: DashSpace.xl),
+      SettingsSectionHeader(l10n.announcementsTitle),
+      SettingsCard(
+        rows: [
+          SettingsSwitchRow(
+            tag: 'app_settings.news',
+            title: l10n.newsTitle,
+            subtitle: l10n.newsDesc,
+            value: ref.watch(newsEnabledProvider),
+            onChanged: ref.read(newsEnabledProvider.notifier).set,
+          ),
+        ],
+      ),
+      // Only a build that has somewhere to send to; see docs/usage-stats.md.
+      if (ref.watch(usageAvailableProvider)) ...[
+        const SizedBox(height: DashSpace.xl),
+        SettingsSectionHeader(l10n.usageSectionTitle),
+        SettingsCard(
+          rows: [
+            SettingsSwitchRow(
+              tag: 'app_settings.usage_stats',
+              title: l10n.usageSwitchTitle,
+              subtitle: l10n.usageSwitchDesc,
+              value: ref.watch(usageControllerProvider) == UsageConsent.granted,
+              onChanged: (on) => ref
+                  .read(usageControllerProvider.notifier)
+                  .setConsent(on ? UsageConsent.granted : UsageConsent.denied),
+            ),
+          ],
+        ),
+        const SizedBox(height: DashSpace.sm),
+        SettingsEntryTile(
+          icon: Icons.list_alt_rounded,
+          title: l10n.usageDetailsTitle,
+          subtitle: l10n.usageDetailsSubtitle,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const UsageDetailsScreen()),
+          ),
+          id: 'app_settings.usage_details',
+        ),
+      ],
       const SizedBox(height: DashSpace.xl),
       SettingsSectionHeader(l10n.alarmHeader),
       SettingsEntryTile(

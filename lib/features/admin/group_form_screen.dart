@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../common/section_label.dart';
+import '../../core/ams/filament_scope.dart';
 import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/group_summary.dart';
 import '../../core/models/group_write.dart';
 import '../../core/models/permission_catalog.dart';
@@ -11,6 +13,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
+import 'group_filament_access_screen.dart';
 import 'groups_providers.dart';
 import 'user_messages.dart';
 import 'users_providers.dart';
@@ -45,6 +48,14 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
 
   bool _showAdvanced = false;
   bool _saving = false;
+
+  /// The filament setting as the group has it, or as it will be created with.
+  late GroupFilamentAccess _filaments =
+      widget.existing?.filamentAccess ?? const GroupFilamentAccess();
+
+  /// The one group the server never limits.
+  bool get _administrators =>
+      _locked && widget.existing?.name == 'Administrators';
 
   bool get _locked => widget.existing?.isSystem ?? false;
 
@@ -120,6 +131,10 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
                   ),
                   maxLines: 2,
                 ).tagged('group_form.description'),
+                if (ref.watch(groupFilamentRulesProvider).orFalse) ...[
+                  const SizedBox(height: DashSpace.md),
+                  _filamentRow(l10n, t),
+                ],
                 const SizedBox(height: DashSpace.xl),
                 dashAsync(
                   context,
@@ -136,6 +151,38 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
         ),
       ),
     );
+  }
+
+  /// The way into the filament setting, with what it currently says.
+  Widget _filamentRow(AppLocalizations l10n, DashTokens t) => Material(
+    color: t.groupCard,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(DashRadius.lg),
+      side: BorderSide(color: t.groupCardBorder),
+    ),
+    child: ListTile(
+      title: Text(l10n.groupFilamentsTitle, style: t.bodyStrong),
+      subtitle: Text(
+        _administrators
+            ? l10n.groupFilamentsAdmins
+            : groupFilamentsSummary(l10n, _filaments),
+        style: t.labelSoft,
+      ),
+      trailing: _administrators ? null : const Icon(Icons.chevron_right),
+      onTap: _administrators ? null : _openFilaments,
+    ),
+  ).tagged('group_form.filaments');
+
+  Future<void> _openFilaments() async {
+    final next = await Navigator.of(context).push(
+      MaterialPageRoute<GroupFilamentAccess>(
+        builder: (_) => GroupFilamentAccessScreen(
+          initial: _filaments,
+          groupId: widget.existing?.id,
+        ),
+      ),
+    );
+    if (next != null && mounted) setState(() => _filaments = next);
   }
 
   Widget _permissionEditor(PermissionCatalog catalog) {
@@ -251,6 +298,9 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
     final navigator = Navigator.of(context);
     final repo = ref.read(groupsRepositoryProvider);
     final existing = widget.existing;
+    final filaments = ref.read(groupFilamentRulesProvider).orFalse
+        ? _filaments
+        : null;
     setState(() => _saving = true);
     try {
       final name = _name.text.trim();
@@ -264,6 +314,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
               name: name,
               description: description.isEmpty ? null : description,
               permissions: permissions,
+              filamentAccess: filaments,
             ),
           );
           return;
@@ -289,7 +340,9 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       }
       // What a group grants is where a member's permissions come from — your own
       // included.
-      await ref.read(currentUserProvider.notifier).refresh();
+      if (result.isOk) {
+        await ref.read(currentUserProvider.notifier).refresh();
+      }
       ref.invalidate(usersListProvider);
       if (!mounted) return;
       setState(() => _saving = false);
@@ -396,7 +449,20 @@ class _CategoryTile extends StatelessWidget {
                     horizontal: DashSpace.xs,
                   ),
                   title: Text(p.label, style: t.body),
-                  subtitle: Text(p.value, style: t.monoMicro),
+                  subtitle: p.value == Permissions.cameraViewOwn
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(p.value, style: t.monoMicro),
+                            Text(
+                              AppLocalizations.of(
+                                context,
+                              ).groupCameraViewOwnHint,
+                              style: t.microSoft,
+                            ),
+                          ],
+                        )
+                      : Text(p.value, style: t.monoMicro),
                 ).tagged('group_form.permission'),
             ],
           ).tagged('group_form.category'),

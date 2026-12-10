@@ -12,15 +12,19 @@ import '../../core/format/duration_format.dart';
 import '../../core/format/relative_time.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/json_utils.dart';
+import '../../core/models/queue_access.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/queue_preheat_view.dart';
 import '../common/color_dot.dart';
 import '../common/dash_async.dart';
+import '../common/search_debouncer.dart';
 import 'color_substitution_chip.dart';
 import 'queue_edit_screen.dart';
 import 'queue_item_view.dart';
+import 'queue_providers.dart';
 import 'queue_removal.dart';
 
 /// The share of a row a time may take and still sit beside the name.
@@ -70,6 +74,8 @@ typedef QueueHistoryState = ({
   int total,
   bool serverOrdered,
   int limit,
+  // The label filter these rows were asked under: what clearing them sends.
+  String label,
 });
 
 final queueHistoryProvider =
@@ -83,12 +89,27 @@ final queueHistoryProvider =
 class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
   int _limit = QueueHistoryView.pageSize;
 
+  /// The label filter the history is asked under: what was typed once the typing
+  /// paused, so a refresh or "show more" meanwhile keeps the rows' own.
+  String _label = '';
+
   /// Bumped by every load, so an answer overtaken by a newer one is dropped.
   int _generation = 0;
 
   @override
   Future<QueueHistoryState> build() {
     ref.watch(queueRepositoryProvider);
+    // The server filters the history, so a new filter is a new first page, asked
+    // once the typing pauses, as on the web. The queue narrows at once.
+    final typing = SearchDebouncer(const Duration(milliseconds: 300));
+    ref.onDispose(typing.dispose);
+    ref.listen(
+      queueLabelFilterProvider,
+      (_, filter) => typing.run(filter, (typed) {
+        if (typed != _label) ref.invalidateSelf();
+      }),
+    );
+    _label = ref.read(queueLabelFilterProvider);
     _limit = QueueHistoryView.pageSize;
     _generation++;
     // A new order starts again from one page (#2682 on the web). Only the
@@ -135,6 +156,7 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
       total: s.total,
       serverOrdered: s.serverOrdered,
       limit: _limit,
+      label: s.label,
     );
   }
 
@@ -142,18 +164,21 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
     final order = ref.read(queueHistoryOrderProvider);
     // Taken before the await: the answer is for the page that was asked for.
     final limit = _limit;
+    final label = _label;
     final page = await ref
         .read(queueRepositoryProvider)
         .fetchHistoryPage(
           sortBy: order.by.name,
           reverse: order.ascending,
           limit: limit,
+          label: label,
         );
     return (
       items: page.items,
       total: page.total,
       serverOrdered: page.serverOrdered,
       limit: limit,
+      label: label,
     );
   }
 }
@@ -220,20 +245,6 @@ List<QueueHistoryRow> queueHistoryRows(List<QueueItem> sorted, int visible) {
   return rows;
 }
 
-/// `canModify(resource, action, createdById)` (web `AuthContext.tsx`): the
-/// `_all` permission, or the `_own` one on the user's own item. Unknown
-/// identity offers it and lets the server decide, as [permissionProvider] does.
-bool canModifyOwned(
-  CurrentUser? me, {
-  required String all,
-  required String own,
-  required int? createdById,
-}) {
-  if (me == null || me.can(all)) return true;
-  if (!me.can(own)) return false;
-  return createdById != null && createdById == me.id;
-}
-
 /// The History tab's body.
 class QueueHistoryView extends ConsumerStatefulWidget {
   const QueueHistoryView({super.key});
@@ -266,7 +277,9 @@ class _QueueHistoryViewState extends ConsumerState<QueueHistoryView> {
           return RefreshIndicator(
             onRefresh: refresh,
             child: EmptyStateView(
-              message: l10n.queueHistoryEmpty,
+              message: history.label.isEmpty
+                  ? l10n.queueHistoryEmpty
+                  : l10n.noSearchResults(history.label),
               icon: Icons.format_list_numbered,
             ),
           );
@@ -286,7 +299,11 @@ class _QueueHistoryViewState extends ConsumerState<QueueHistoryView> {
               DashSpace.xxl,
             ),
             children: [
-              _Header(items: sorted, total: history.total),
+              _Header(
+                items: sorted,
+                total: history.total,
+                label: history.label,
+              ),
               const SizedBox(height: DashSpace.md),
               for (final row in rows)
                 Padding(
@@ -330,12 +347,17 @@ class _QueueHistoryViewState extends ConsumerState<QueueHistoryView> {
 
 /// "History (12 items)", the order, and clearing it all.
 class _Header extends ConsumerWidget {
-  const _Header({required this.items, required this.total});
+  const _Header({
+    required this.items,
+    required this.total,
+    required this.label,
+  });
 
   /// What is loaded: the whole history from an older server, which then
   /// clears it row by row.
   final List<QueueItem> items;
   final int total;
+  final String label;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -390,7 +412,9 @@ class _Header extends ConsumerWidget {
       context,
       id: 'queue_history.clear_confirm',
       title: l10n.queueHistoryClearTitle,
-      message: l10n.queueHistoryClearMessage(total),
+      message: label.isEmpty
+          ? l10n.queueHistoryClearMessage(total)
+          : l10n.queueHistoryClearLabelledMessage(total),
       confirmLabel: l10n.queueHistoryClear,
       destructive: true,
     );
@@ -398,7 +422,7 @@ class _Header extends ConsumerWidget {
     try {
       final (:cleared, :kept) = await providers
           .read(queueRepositoryProvider)
-          .clearHistory(items);
+          .clearHistory(items, label: label);
       messenger.snack(
         kept > 0
             ? '${l10n.queueHistoryCleared(cleared)} '
@@ -503,6 +527,10 @@ Color? _swatchOf(String? raw) {
   if (RegExp(r'^0{6,8}$').hasMatch(hex)) return null;
   return colorFromHex(hex.substring(0, 6));
 }
+
+/// A re-queue is waiting for its source to be read. One at a time, whichever row it
+/// was: a tap on another row meanwhile would stack a second form.
+var _requeueLookup = false;
 
 /// `CompactHistoryRow`: status, thumbnail, name, when, re-queue and remove;
 /// below, the printer, the filament, how long it took and who queued it; and
@@ -627,7 +655,7 @@ class _HistoryRow extends ConsumerWidget {
                           : l10n.queueHistoryNoRequeue,
                       icon: Icon(Icons.refresh, color: t.accentGreenInk),
                       onPressed: canRequeue && hasSource
-                          ? () => _requeue(context)
+                          ? () => _requeue(context, ref)
                           : null,
                     ).tagged('queue_history.requeue'),
                     IconButton(
@@ -693,6 +721,17 @@ class _HistoryRow extends ConsumerWidget {
                 ],
               ),
             ),
+            if (item.preheatNote case final note?)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: _indent,
+                  top: DashSpace.xs,
+                ),
+                child: Text(
+                  preheatNoteText(l10n, note),
+                  style: meta.copyWith(color: t.warningInk),
+                ),
+              ),
             if (showError)
               Padding(
                 padding: const EdgeInsets.only(
@@ -724,15 +763,57 @@ class _HistoryRow extends ConsumerWidget {
   }
 
   /// The web opens its print dialog on the same file, starting afresh.
-  Future<void> _requeue(BuildContext context) => openQueueCreate(
-    context,
-    draft: QueueItem.draft(
-      archiveId: item.archiveId,
-      libraryFileId: item.archiveId == null ? item.libraryFileId : null,
-      name: item.displayName,
-      thumbnail: item.archiveThumbnail ?? item.libraryFileThumbnail,
-    ),
-  );
+  Future<void> _requeue(BuildContext context, WidgetRef ref) async {
+    // The source is read before the form opens, and until it does nothing on
+    // screen has changed: another tap would stack a second form. Once the form is
+    // up its route takes the taps, so the mark is only for the wait.
+    if (_requeueLookup) return;
+    _requeueLookup = true;
+    final bool clears;
+    try {
+      clears = await _sourceClearsPlate(ref);
+    } finally {
+      _requeueLookup = false;
+    }
+    // The row stays mounted under a dialog or a screen the user opened while the
+    // source was read (Delete, Clear history): the form would land on top of it.
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    await openQueueCreate(
+      context,
+      draft: QueueItem.draft(
+        archiveId: item.archiveId,
+        libraryFileId: item.archiveId == null ? item.libraryFileId : null,
+        name: item.displayName,
+        thumbnail: item.archiveThumbnail ?? item.libraryFileThumbnail,
+        clearsPlate: clears,
+      ),
+    );
+  }
+
+  /// The flag the file or archive has **now**, not what this old job ran with:
+  /// the server applies the source's own when the form sends none, so the switch's
+  /// first look, and the permission lock that follows from it, must be that
+  /// value (the web reads the details afresh too). False where the server does
+  /// not serve the flag, and where the source cannot be read: the form then shows
+  /// it off, and the server still decides.
+  Future<bool> _sourceClearsPlate(WidgetRef ref) async {
+    if (!ref.read(clearsPlateProvider).orFalse) return false;
+    final archiveId = item.archiveId;
+    final fileId = item.libraryFileId;
+    try {
+      if (archiveId != null) {
+        return (await ref.read(archiveRepositoryProvider).byId(archiveId))
+            .clearsPlate;
+      }
+      if (fileId != null) {
+        return (await ref.read(libraryRepositoryProvider).fileDetail(fileId))
+            .clearsPlate;
+      }
+    } on AppApiException {
+      return false;
+    }
+    return false;
+  }
 
   Future<void> _remove(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);

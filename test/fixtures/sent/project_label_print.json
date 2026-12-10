@@ -1,0 +1,26 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/labels/print",
+    "body": {
+      "template": "roll",
+      "roll": {
+        "tape": "62",
+        "length_mm": 40.0
+      },
+      "monochrome": true,
+      "items": [
+        {
+          "project_id": 7,
+          "quantity": 12,
+          "note": "Order 1042"
+        },
+        {
+          "project_id": 7,
+          "quantity": 12,
+          "note": "Order 1042"
+        }
+      ]
+    }
+  }
+]

@@ -49,6 +49,8 @@ QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
   requirePreviousSuccess: json['require_previous_success'] as bool? ?? false,
   autoOffAfter: json['auto_off_after'] as bool? ?? false,
   manualStart: json['manual_start'] as bool? ?? false,
+  cleanupLibraryAfterDispatch:
+      json['cleanup_library_after_dispatch'] as bool? ?? false,
   plateId: (json['plate_id'] as num?)?.toInt(),
   bedLevelling: json['bed_levelling'] == null
       ? CalibrationOption.auto
@@ -68,6 +70,9 @@ QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
       (json['preheat_chamber_target_override'] as num?)?.toInt(),
   gcodeInjection: json['gcode_injection'] as bool? ?? false,
   confirmOutcome: json['confirm_outcome'] as bool? ?? false,
+  clearsPlate: json['clears_plate'] as bool? ?? false,
+  label: json['label'] as String?,
+  preheatNote: preheatNoteFromJson(json['preheat_note']),
   nozzleMapping: (json['nozzle_mapping'] as List<dynamic>?)
       ?.map((e) => (e as num).toInt())
       .toList(),

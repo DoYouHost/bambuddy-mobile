@@ -21,8 +21,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_diagnostics"
-      ref: "v0.14.10"
-      resolved-ref: d77fd4ab067de357424fc27f6bc09024cdffd392
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.4.0"
@@ -30,26 +30,44 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/app_guards"
-      ref: "v0.14.10"
-      resolved-ref: d77fd4ab067de357424fc27f6bc09024cdffd392
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.3.0"
+  app_news_core:
+    dependency: "direct main"
+    description:
+      path: "packages/app_news_core"
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
+      url: "https://github.com/DoYouHost/app-shared.git"
+    source: git
+    version: "0.1.0"
+  app_news_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/app_news_ui"
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
+      url: "https://github.com/DoYouHost/app-shared.git"
+    source: git
+    version: "0.1.0"
   app_report_client:
     dependency: "direct main"
     description:
       path: "packages/app_report_client"
-      ref: "v0.14.10"
-      resolved-ref: d77fd4ab067de357424fc27f6bc09024cdffd392
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
-    version: "0.1.1"
+    version: "0.1.2"
   app_report_ui:
     dependency: "direct main"
     description:
       path: "packages/app_report_ui"
-      ref: "v0.14.10"
-      resolved-ref: d77fd4ab067de357424fc27f6bc09024cdffd392
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.2.0"
@@ -57,22 +75,48 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/app_test_kit"
-      ref: "v0.14.10"
-      resolved-ref: d77fd4ab067de357424fc27f6bc09024cdffd392
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.2.0"
+  app_update:
+    dependency: "direct main"
+    description:
+      path: "packages/app_update"
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
+      url: "https://github.com/DoYouHost/app-shared.git"
+    source: git
+    version: "0.1.1"
+  app_usage:
+    dependency: "direct main"
+    description:
+      path: "packages/app_usage"
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
+      url: "https://github.com/DoYouHost/app-shared.git"
+    source: git
+    version: "0.1.0"
   app_util:
     dependency: "direct main"
     description:
       path: "packages/app_util"
-      ref: "v0.14.10"
-      resolved-ref: d77fd4ab067de357424fc27f6bc09024cdffd392
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.3.0"
-  archive:
+  aptabase_flutter:
     dependency: transitive
+    description:
+      name: aptabase_flutter
+      sha256: bef8e216351a61b3769ffc642d84a59eca012134e6cc2c1b575441b1c987c1b6
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.0"
+  archive:
+    dependency: "direct dev"
     description:
       name: archive
       sha256: a96e8b390886ee8abb49b7bd3ac8df6f451c621619f52a26e815fdcf568959ff
@@ -248,7 +292,7 @@ packages:
     source: hosted
     version: "0.3.5+5"
   crypto:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: crypto
       sha256: c8ea0233063ba03258fbcf2ca4d6dadfefe14f02fab57702265467a19f27fadf
@@ -283,20 +327,20 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/dash_kit"
-      ref: "v0.14.10"
-      resolved-ref: d77fd4ab067de357424fc27f6bc09024cdffd392
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
-    version: "0.3.1"
+    version: "0.3.2"
   dash_ui:
     dependency: transitive
     description:
       path: "packages/dash_ui"
-      ref: "v0.14.10"
-      resolved-ref: d77fd4ab067de357424fc27f6bc09024cdffd392
+      ref: "v0.16.2"
+      resolved-ref: "388f5d50f9a3c0b27c91ead480de0ff6e96224be"
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
-    version: "0.7.0"
+    version: "0.7.2"
   dbus:
     dependency: transitive
     description:
@@ -791,6 +835,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.2"
+  in_app_update:
+    dependency: transitive
+    description:
+      name: in_app_update
+      sha256: c55b4da41baf34b440ba627843932aa6f1689b5c499cfac98aec156b3113d89e
+      url: "https://pub.dev"
+    source: hosted
+    version: "5.0.0"
   integration_test:
     dependency: "direct dev"
     description: flutter
@@ -1164,6 +1216,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.2"
+  pinenacl:
+    dependency: transitive
+    description:
+      name: pinenacl
+      sha256: "57e907beaacbc3c024a098910b6240758e899674de07d6949a67b52fd984cbdf"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.6.0"
   platform:
     dependency: transitive
     description:
@@ -1196,6 +1256,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.5.2"
+  pqcrypto:
+    dependency: transitive
+    description:
+      name: pqcrypto
+      sha256: fe69ef9e3ede57a4b4a12abd46ae69ae04855c0afb930f8ea69d4953e7109166
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.4.5"
   printing:
     dependency: "direct main"
     description:
@@ -1457,6 +1525,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
+  universal_io:
+    dependency: transitive
+    description:
+      name: universal_io
+      sha256: f63cbc48103236abf48e345e07a03ce5757ea86285ed313a6a032596ed9301e2
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.3.1"
   url_launcher:
     dependency: "direct main"
     description:

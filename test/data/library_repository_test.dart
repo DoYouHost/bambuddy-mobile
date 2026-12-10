@@ -184,7 +184,10 @@ void main() {
 
     await repo.listFilesByTags([1, 2]);
 
-    expect(sent.last.uri.query, 'tag_ids=1&tag_ids=2');
+    expect(
+      sent.last.uri.query,
+      'tag_ids=1&tag_ids=2&with_variant_members=true',
+    );
   });
 
   test('listFiles: no tags in the response → empty list, not null', () async {
@@ -304,6 +307,68 @@ void main() {
       expect(await repo.variantsCapability.supported, isFalse);
     });
 
+    test(
+      'clears_plate in the listing turns the file flag on, its absence off',
+      () async {
+        adapter.onGet(
+          '/api/v1/library/files',
+          (s) => s.reply(200, [
+            {...row126(), 'clears_plate': true},
+          ]),
+          queryParameters: {'include_root': true},
+        );
+
+        final files = await repo.listFiles();
+
+        expect(repo.clearsPlateCapability.observedAnswer, isTrue);
+        expect(files.single.clearsPlate, isTrue);
+      },
+    );
+
+    test('a listing without it is an older server', () async {
+      adapter.onGet(
+        '/api/v1/library/files',
+        (s) => s.reply(200, [row125()]),
+        queryParameters: {'include_root': true},
+      );
+
+      final files = await repo.listFiles();
+
+      expect(repo.clearsPlateCapability.observedAnswer, isFalse);
+      expect(files.single.clearsPlate, isFalse);
+    });
+
+    test(
+      'the file flag is written, and a refusal keeps its sentence',
+      () async {
+        adapter
+          ..onPut(
+            '/api/v1/library/files/7',
+            (s) => s.reply(200, {}),
+            data: {'clears_plate': true},
+          )
+          ..onPut(
+            '/api/v1/library/files/8',
+            (s) => s.reply(403, {
+              'detail': 'Setting clears_plate requires printers:clear_plate',
+            }),
+            data: {'clears_plate': true},
+          );
+
+        await repo.setFileClearsPlate(7, clearsPlate: true);
+        await expectLater(
+          repo.setFileClearsPlate(8, clearsPlate: true),
+          throwsA(
+            isA<AuthException>().having(
+              (e) => e.detail,
+              'detail',
+              contains('printers:clear_plate'),
+            ),
+          ),
+        );
+      },
+    );
+
     test('a tag-filtered listing answers it too', () async {
       // The same handler and response model as the folder listing; a session
       // that opened the library on a tag filter learned nothing before.
@@ -336,9 +401,9 @@ void main() {
       expect(await repo.variantsCapability.supported, isFalse);
     });
 
-    test('parses a file group', () async {
+    test('parses a group', () async {
       adapter.onGet(
-        '/api/v1/library/variant-groups/by-file/7',
+        '/api/v1/library/variant-groups/3',
         (s) => s.reply(200, {
           'id': 3,
           'name': 'Mug',
@@ -359,24 +424,20 @@ void main() {
         }),
       );
 
-      final group = await repo.variantGroupForFile(7);
+      final group = await repo.variantGroup(3);
 
       expect(group, isNotNull);
       expect(group!.targetModels, ['H2C', 'H2S']);
     });
 
-    test(
-      '404 → null: an ungrouped file and an old server read the same',
-      () async {
-        adapter.onGet(
-          '/api/v1/library/variant-groups/by-file/7',
-          (s) =>
-              s.reply(404, {'detail': 'File is not part of a variant group'}),
-        );
+    test('404 → null: the group is gone', () async {
+      adapter.onGet(
+        '/api/v1/library/variant-groups/3',
+        (s) => s.reply(404, {'detail': 'Variant group not found'}),
+      );
 
-        expect(await repo.variantGroupForFile(7), isNull);
-      },
-    );
+      expect(await repo.variantGroup(3), isNull);
+    });
 
     test('createVariantGroup sends members in priority order', () async {
       adapter.onPost(
@@ -694,6 +755,31 @@ void main() {
 
       expect(d.photos, isEmpty);
       expect(d.sourceUrl, isNull);
+    });
+
+    test(
+      'the detail settles the plate flag gate, as a listing would',
+      () async {
+        adapter.onGet(
+          '/api/v1/library/files/1',
+          (s) => s.reply(200, {'id': 1, 'clears_plate': false}),
+        );
+
+        await repo.fileDetail(1);
+
+        expect(repo.clearsPlateCapability.observedAnswer, isTrue);
+      },
+    );
+
+    test('a detail without the flag is an older server', () async {
+      adapter.onGet(
+        '/api/v1/library/files/2',
+        (s) => s.reply(200, {'id': 2, 'notes': null}),
+      );
+
+      await repo.fileDetail(2);
+
+      expect(repo.clearsPlateCapability.observedAnswer, isFalse);
     });
 
     test('a refused link keeps the server sentence', () async {

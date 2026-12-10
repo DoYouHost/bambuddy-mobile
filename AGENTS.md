@@ -124,7 +124,9 @@ do not stay silent because it was not part of the task.
   (`lib/wear/main_wear.dart`), reuses `lib/core` and `lib/data`.
 - `lib/data/` — repositories on top of the API client, shared by both flavors.
 - `lib/l10n/` — `app_en.arb` (the template) plus `app_pl.arb`, `app_de.arb`,
-  `app_es.arb`, `app_fr.arb` and `app_zh.arb`, and the generated
+  `app_es.arb`, `app_fr.arb`, `app_zh.arb`, `app_pt.arb` (European Portuguese,
+  also the fallback for Angola and the other `pt` regions) and `app_pt_BR.arb`
+  (Brazil), and the generated
   `app_localizations*.dart` (committed). User-visible strings go through
   `AppLocalizations`, never hardcoded, and every string you add or change goes
   through `just l10n-check` before you hand the change over (see Conventions).
@@ -281,6 +283,17 @@ do not stay silent because it was not part of the task.
   chosen on the phone, why the grounds belong to the brand, what is deliberately not
   themed. **Read it before touching `lib/core/theme/`, `lib/wear/wear_colours.dart`
   or the appearance settings.**
+- [docs/news-feed.md](docs/news-feed.md) — the app's own announcements from
+  news.doyouhost.dev: the one inbox with the server's, the switch and what off means,
+  the keys (main and spare), targeting by version and window, unread, what leaves the
+  phone, the demo, how it is released and what is not done. **Read it before touching
+  `lib/features/news/`, `lib/core/news/` or the news paragraphs of the privacy
+  policy.**
+- [docs/usage-stats.md](docs/usage-stats.md) — the opt-in, anonymous usage counts: what
+  leaves the phone (screens, accepted writes, named taps, once a day, as a set), the
+  wiring and its traps (a second isolate, the semantics tree, demo, withdrawing consent),
+  the build defines, and what is not done yet. **Read it before touching
+  `lib/core/usage/`, the tap probe or anything that sends data off the phone.**
 - [docs/screens.md](docs/screens.md) — decisions behind the dashboard printer
   status and smart plugs, maintenance, statistics, two-factor login and printer
   locations.
@@ -400,6 +413,13 @@ do not stay silent because it was not part of the task.
 
 ## Tests and verification
 
+- **Edge cases are half of it: always write tests from the user's side too.**
+  Besides the usual edges (empty, zero, the limit and one past it, odd input, a
+  double tap, leaving mid-action), follow what a user does: open the screen, tap
+  and type, go to another screen and back, meet a refusal or a lost connection,
+  change the server. Assert what they then see and what reaches the server, not a
+  provider's internal state. A unit test of a parser or a capability latch does
+  not stand in for this.
 - **Every feature that reads or writes new server fields gets tests in
   `test/contract/`**, run locally against a docker bambuddy
   (`ghcr.io/maziggy/bambuddy:daily` for the newest, `:latest` for the last

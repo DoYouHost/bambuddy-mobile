@@ -3879,13 +3879,13 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String maintenanceDueIn(int hours) {
-    return 'Vence en $hours h';
+  String maintenanceDueIn(String duration) {
+    return 'Vence en $duration';
   }
 
   @override
-  String maintenanceOverdueBy(int hours) {
-    return 'Vencida hace $hours h';
+  String maintenanceOverdueBy(String duration) {
+    return 'Vencida por $duration';
   }
 
   @override
@@ -4600,25 +4600,25 @@ class AppLocalizationsEs extends AppLocalizations {
   String get fmNotesSaved => 'Notas guardadas';
 
   @override
-  String get fmGroupAsVariants => 'Agrupar como alternativas';
+  String get fmGroupAsVariants => 'Agrupar como versiones';
 
   @override
   String get fmQueueAsVariants => 'Añadir a la cola como un solo trabajo';
 
   @override
-  String get fmUngroupVariants => 'Desagrupar alternativas';
+  String get fmUngroupVariants => 'Desagrupar';
 
   @override
   String fmVariantsGrouped(int count) {
-    return '$count archivos agrupados como alternativas';
+    return '$count archivos agrupados como versiones';
   }
 
   @override
-  String get fmVariantsUngrouped => 'Alternativas desagrupadas';
+  String get fmVariantsUngrouped => 'Versiones desagrupadas';
 
   @override
   String fmVariantsMemberCount(int count) {
-    return '$count alternativas';
+    return '$count versiones';
   }
 
   @override
@@ -5038,10 +5038,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get mfErrFailed => 'Manyfold respondió con un error.';
-
-  @override
-  String get mwIntro =>
-      'Pega la URL de un modelo de MakerWorld para importarlo e imprimirlo directamente desde Bambuddy.';
 
   @override
   String get mwUrlHint =>
@@ -9975,7 +9971,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get announcementsSource =>
-      'De los desarrolladores de Bambuddy, obtenidos de GitHub.';
+      'Las entradas de Bambuddy son de sus desarrolladores y se obtienen de GitHub.';
 
   @override
   String get announcementLevelInfo => 'Aviso';
@@ -10890,4 +10886,1543 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get edgeTokenBanner => 'Cloudflare rechazó el token de servicio';
+
+  @override
+  String get amsUnloadAll => 'Descargar todo';
+
+  @override
+  String get amsUnloadAllTitle => '¿Descargar todas las ranuras?';
+
+  @override
+  String amsUnloadAllMessage(String unit) {
+    return 'La impresora descarga una a una todas las ranuras cargadas del $unit. Cuando lo pida, retira a mano el filamento del $unit, así que quédate junto a la impresora.';
+  }
+
+  @override
+  String amsUnloadAllStarted(String unit) {
+    return 'Descargando todas las ranuras cargadas. Cuando la impresora lo pida, retira a mano el filamento del $unit.';
+  }
+
+  @override
+  String get amsUnloadAllNoneLoaded =>
+      'Ninguna ranura tiene su filamento en un hotend';
+
+  @override
+  String queueDuplicateAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se añadieron $count copias al final de la cola',
+      one: 'Se añadió 1 copia al final de la cola',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String queueDuplicateSkipped(int count, int skipped) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se añadieron $count copias',
+      one: 'Se añadió 1 copia',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      skipped,
+      locale: localeName,
+      other: '$skipped elementos no se pueden duplicar',
+      one: '1 elemento no se puede duplicar',
+    );
+    return '$_temp0; $_temp1';
+  }
+
+  @override
+  String get queueDuplicateNone => 'Ninguno se puede duplicar';
+
+  @override
+  String get queueDuplicate => 'Duplicar';
+
+  @override
+  String get maintenanceLog => 'Registro de mantenimiento';
+
+  @override
+  String maintenanceLogTitle(String printer) {
+    return 'Registro · $printer';
+  }
+
+  @override
+  String get maintenanceLogEmpty =>
+      'Aún no se ha registrado mantenimiento de esta impresora';
+
+  @override
+  String maintenanceLogLoadMore(int shown, int total) {
+    return 'Cargar más · $shown de $total';
+  }
+
+  @override
+  String maintenanceLogHours(int hours) {
+    return '$hours h';
+  }
+
+  @override
+  String get maintenanceLogExportPrinter => 'Exportar CSV, esta impresora';
+
+  @override
+  String get maintenanceLogExportAll => 'Exportar CSV, todas las impresoras';
+
+  @override
+  String get maintenanceLogCleanUpPrinter => 'Limpiar, esta impresora…';
+
+  @override
+  String get maintenanceLogCleanUpAll => 'Limpiar, todas las impresoras…';
+
+  @override
+  String maintenanceLogSaved(String name) {
+    return 'Registro guardado: $name';
+  }
+
+  @override
+  String get maintenanceLogCleanUpTitle => '¿Eliminar entradas antiguas?';
+
+  @override
+  String maintenanceLogCleanUpMessage(String printer) {
+    return 'Elimina de forma permanente las entradas de $printer más antiguas que la edad elegida. El último día siempre se conserva y los contadores de las tareas no cambian. Exporta antes el registro si quieres conservar una copia.';
+  }
+
+  @override
+  String get maintenanceLogCleanUpMessageAll =>
+      'Elimina de forma permanente las entradas de todas las impresoras que puedes ver y que son más antiguas que la edad elegida. El último día siempre se conserva y los contadores de las tareas no cambian. Exporta antes el registro si quieres conservar una copia.';
+
+  @override
+  String maintenanceLogAge(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days días',
+      one: '$days día',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceLogCleanedUp(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Se eliminaron $count entradas',
+      one: 'Se eliminó 1 entrada',
+      zero: 'No se eliminó ninguna entrada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceLogDeleteEntryTitle =>
+      '¿Eliminar esta entrada del registro?';
+
+  @override
+  String maintenanceLogDeleteEntryMessage(String task, String date) {
+    return '«$task» del $date se elimina de forma permanente del registro. El último reinicio de la tarea se mantiene: eliminar la entrada no lo deshace.';
+  }
+
+  @override
+  String get maintenanceLogEntryDeleted => 'Entrada eliminada';
+
+  @override
+  String get maintenanceLogDelete => 'Eliminar';
+
+  @override
+  String get maintenanceLogYear => '1 año';
+
+  @override
+  String get spoolScanTitle => 'Escanear una bobina';
+
+  @override
+  String get spoolScanModeCamera => 'Cámara';
+
+  @override
+  String get spoolScanModeNfc => 'NFC';
+
+  @override
+  String get spoolScanNfcHint =>
+      'Acerca la bobina a la parte trasera del teléfono';
+
+  @override
+  String get spoolScanNfcHelp =>
+      'La etiqueta se lee donde está la antena NFC, normalmente cerca de la cámara.';
+
+  @override
+  String get spoolScanNfcOff => 'NFC está desactivado';
+
+  @override
+  String get spoolScanNfcOffHelp =>
+      'Actívalo en los ajustes del sistema para escanear etiquetas.';
+
+  @override
+  String get spoolScanNfcOpenSettings => 'Abrir ajustes';
+
+  @override
+  String get spoolScanTagUnknown => 'Ninguna bobina tiene esta etiqueta';
+
+  @override
+  String spoolScanTagUnknownHelp(String tag) {
+    return 'La etiqueta $tag no está vinculada a ninguna bobina en Filamentos. Vincúlala en SpoolBuddy y vuelve a intentarlo.';
+  }
+
+  @override
+  String spoolScanOpening(String name) {
+    return 'Abriendo $name';
+  }
+
+  @override
+  String get maintenanceLogPrinter => 'Impresora';
+
+  @override
+  String get externalSpoolShort => 'E';
+
+  @override
+  String get announcementsSourceMobile => 'App móvil';
+
+  @override
+  String get appUpdateTitle => 'Nueva versión de la app disponible';
+
+  @override
+  String get appUpdateBody => 'Disponible en Google Play.';
+
+  @override
+  String get appUpdateDownloading => 'Descargando…';
+
+  @override
+  String get appUpdateButton => 'Actualizar';
+
+  @override
+  String get appUpdateReady => 'Actualización descargada';
+
+  @override
+  String get appUpdateRestart => 'Reiniciar';
+
+  @override
+  String get mwBrowse => 'Explorar MakerWorld';
+
+  @override
+  String get mwOrPaste => 'O pega el enlace de un modelo';
+
+  @override
+  String get mwImportToBambuddy => 'Importar a Bambuddy';
+
+  @override
+  String get mwSelectedOnMakerworld => 'Seleccionado en MakerWorld';
+
+  @override
+  String get mwNotAModel => 'Abre primero la página de un modelo';
+
+  @override
+  String get mappingAuto => 'Automático';
+
+  @override
+  String get mappingNeedsShort => 'Requiere:';
+
+  @override
+  String amsLoadAms3pEmpty(int slot) {
+    return 'La ranura $slot no tiene filamento. Pon una bobina en la ranura, configura su filamento y vuelve a cargar.';
+  }
+
+  @override
+  String get maintenanceIntervalPrints => 'Número de impresiones';
+
+  @override
+  String get maintenanceIntervalGrams => 'Filamento (g)';
+
+  @override
+  String maintenanceEveryPrints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Cada $count impresiones',
+      one: 'Cada impresión',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceEveryWeight(String weight) {
+    return 'Cada $weight';
+  }
+
+  @override
+  String maintenanceDurationPrints(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count impresiones',
+      one: '$count impresión',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count días',
+      one: '$count día',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count semanas',
+      one: '$count semana',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String maintenanceDurationMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count meses',
+      one: '$count mes',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get maintenanceDueToday => 'Vence hoy';
+
+  @override
+  String get maintenanceOverdueNow => 'Vencida';
+
+  @override
+  String maintenanceTimeLeft(String duration) {
+    return '$duration restante';
+  }
+
+  @override
+  String get maintenanceDisabled => 'Desactivado';
+
+  @override
+  String archivePurgeFavoritesKept(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count favoritos se conservan',
+      one: '1 favorito se conserva',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inventorySpoolAssignedWaitsPrinter =>
+      'Asignada. La ranura se configurará cuando la impresora vuelva a estar en línea.';
+
+  @override
+  String get inventorySpoolAssignedWaitsSpool =>
+      'Asignada. La ranura se configurará cuando inserte la bobina.';
+
+  @override
+  String get queueSettingsRereadSpoolsTitle =>
+      'Leer bobinas nuevas antes de un trabajo';
+
+  @override
+  String get queueSettingsRereadSpoolsDesc =>
+      'Lee las bobinas del AMS cargadas durante una impresión. Retiene la impresora 2 minutos como máximo.';
+
+  @override
+  String get printerCardLayoutTitle => 'Diseño de la tarjeta de impresora';
+
+  @override
+  String get printerCardLayoutPreview =>
+      'Pantalla de impresoras con una impresora y un AMS';
+
+  @override
+  String get printerCardLayoutStandard => 'Estándar';
+
+  @override
+  String get printerCardLayoutStandardDesc =>
+      'Controles con texto. Filamento en «Detalles».';
+
+  @override
+  String get printerCardLayoutDense => 'Compacto';
+
+  @override
+  String get printerCardLayoutDenseDesc =>
+      'Estado en el icono, herramientas en una fila, filamento siempre visible.';
+
+  @override
+  String get ctrlFans => 'Ventiladores';
+
+  @override
+  String get amsViewTitle => 'Vista del filamento AMS';
+
+  @override
+  String get amsViewHint =>
+      'Cómo se muestran las ranuras de filamento en cada tarjeta de impresora.';
+
+  @override
+  String get amsViewList => 'Lista detallada';
+
+  @override
+  String get amsViewListDesc =>
+      'Una línea por ranura con el nombre del filamento.';
+
+  @override
+  String get amsViewTiles => 'Mosaicos';
+
+  @override
+  String get amsViewTilesDesc => 'Color, material, nombre y cantidad.';
+
+  @override
+  String get amsViewShort => 'Mosaicos cortos';
+
+  @override
+  String get amsViewShortDesc => 'Color, material y cantidad, sin nombre.';
+
+  @override
+  String get amsQuickLook => 'Lista detallada del filamento';
+
+  @override
+  String get editPrinterPlateClear => 'Confirmar que la placa está vacía';
+
+  @override
+  String get editPrinterPlateClearFollowOn => 'Seguir el ajuste (activado)';
+
+  @override
+  String get editPrinterPlateClearFollowOff => 'Seguir el ajuste (desactivado)';
+
+  @override
+  String get editPrinterPlateClearOn => 'Activado';
+
+  @override
+  String get editPrinterPlateClearOff => 'Desactivado';
+
+  @override
+  String get editPrinterPlateClearHelp =>
+      'Sustituye el ajuste del servidor para esta impresora. Desactivado va bien con una impresora con cambiador de placas automático.';
+
+  @override
+  String get editPrinterPlateCapacity => 'Capacidad del cambiador de placas';
+
+  @override
+  String get editPrinterPlateCapacityHelp =>
+      'Cuántas placas caben en el cambiador. Déjalo vacío si no hay.';
+
+  @override
+  String get editPrinterPlateCapacityInvalid =>
+      'Introduce un número entero de 1 a 999';
+
+  @override
+  String get editPrinterPlateShowCount => 'Mostrar el contador en la tarjeta';
+
+  @override
+  String get editPrinterPlateShowCountHelp =>
+      'Un cambiador vacío se muestra siempre.';
+
+  @override
+  String get plateRefillAction => 'Rellenar';
+
+  @override
+  String get plateRefillTitle => '¿Rellenar el cambiador de placas?';
+
+  @override
+  String plateRefillBody(String printer, int capacity) {
+    return 'Vuelve a poner el contador de $printer en $capacity. Los trabajos en cola de esta impresora se reanudan.';
+  }
+
+  @override
+  String get plateRefilledSnack => 'Cambiador de placas rellenado';
+
+  @override
+  String plateChangerLast(int remaining, int capacity) {
+    return 'Última placa · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerEmpty(int remaining, int capacity) {
+    return 'Cambiador vacío · $remaining/$capacity';
+  }
+
+  @override
+  String plateChangerLabel(int remaining, int capacity) {
+    return 'Cambiador de placas: quedan $remaining de $capacity. Toca para rellenar.';
+  }
+
+  @override
+  String get queueOptClearsPlate => 'Despeja su placa';
+
+  @override
+  String get queueClearsPlateSome => 'Despeja su placa en algunas impresoras';
+
+  @override
+  String get queueTodoTab => 'Por hacer';
+
+  @override
+  String queueTodoTabLabel(int count) {
+    return 'Por hacer: $count';
+  }
+
+  @override
+  String get queueTodoEmpty => 'Nada que hacer. La cola no espera a nadie.';
+
+  @override
+  String get queueTodoPlateClear => 'Confirma que la placa está despejada';
+
+  @override
+  String get queueTodoPlateChangerEmpty => 'Cambiador de placas vacío';
+
+  @override
+  String get queueTodoLoadFilament => 'Cargar filamento';
+
+  @override
+  String queueTodoLoadFilamentOn(String printers) {
+    return 'Cargar filamento en $printers';
+  }
+
+  @override
+  String get queueTodoReplaceSpool => 'Cambiar bobina';
+
+  @override
+  String queueTodoReplaceSpoolOn(String printers) {
+    return 'Cambiar bobina en $printers';
+  }
+
+  @override
+  String get queueTodoOr => 'o';
+
+  @override
+  String get queueTodoStartStaged => 'Iniciar el trabajo preparado';
+
+  @override
+  String get queueTodoSensor => 'Bloqueado por un sensor';
+
+  @override
+  String get queueTodoPowerOnFailed => 'La impresora no se encendió';
+
+  @override
+  String get queueTodoUnknown => 'Requiere atención';
+
+  @override
+  String queueTodoJobs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trabajos',
+      one: '1 trabajo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueTodoNoStock => 'sin existencias en el inventario';
+
+  @override
+  String queueTodoShortPlain(String filament) {
+    return 'No hay suficiente $filament';
+  }
+
+  @override
+  String queueTodoShortIn(String filament, String slots) {
+    return 'No hay suficiente $filament en $slots';
+  }
+
+  @override
+  String queueTodoShortHas(String filament, String slots, int remaining) {
+    return 'No hay suficiente $filament: $slots tiene $remaining g';
+  }
+
+  @override
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  ) {
+    return 'No hay suficiente $filament: $slots tiene $remaining g, el trabajo necesita $required g';
+  }
+
+  @override
+  String queuePrinterWrongGcode(String model) {
+    return 'incompatible con el G-code de $model';
+  }
+
+  @override
+  String queuePrinterWrongGcodeNote(String sliced, String model) {
+    return 'Laminado para $sliced, no se puede imprimir en $model';
+  }
+
+  @override
+  String get wearPrinterOtherModel => 'Otro modelo';
+
+  @override
+  String get inventoryFieldNozzleMin => 'Boquilla mín.';
+
+  @override
+  String get inventoryFieldNozzleMax => 'Máx.';
+
+  @override
+  String get inventoryNozzleFromPreset => 'Del preajuste';
+
+  @override
+  String get inventoryNozzleIncomplete =>
+      'Indica las dos temperaturas o ninguna';
+
+  @override
+  String get inventoryNozzleInvalid =>
+      'Grados enteros 1–500, mín. no mayor que máx.';
+
+  @override
+  String get sliceNozzle => 'Boquilla';
+
+  @override
+  String get sliceNozzles => 'Boquillas';
+
+  @override
+  String sliceNozzleAsFitted(String name) {
+    return 'Como en $name';
+  }
+
+  @override
+  String get sliceNozzleFlowUnknown => 'Ninguna impresora indica el flujo';
+
+  @override
+  String get sliceNozzleFlowSection => 'Flujo';
+
+  @override
+  String get sliceNozzleSideSection => 'Lado por filamento';
+
+  @override
+  String get sliceSideLeft => 'Izquierda';
+
+  @override
+  String get sliceSideRight => 'Derecha';
+
+  @override
+  String get sliceSideAuto => 'Auto';
+
+  @override
+  String sliceSideAutoTo(String side) {
+    return 'Auto: $side';
+  }
+
+  @override
+  String sliceNozzleMisfit(String printer, String size, String profile) {
+    return '$printer tiene ahí una boquilla de $size mm y el perfil es para $profile mm';
+  }
+
+  @override
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  ) {
+    return 'Filamento $n, $side: boquilla $size mm, perfil $profile mm';
+  }
+
+  @override
+  String get queueLabelField => 'Etiqueta';
+
+  @override
+  String get queueLabelPlaceholder => 'p. ej. #7652';
+
+  @override
+  String get queueLabelFilterHint => 'Filtrar por etiqueta';
+
+  @override
+  String get queueLabelSet => 'Establecer en';
+
+  @override
+  String get queueLabelRemove => 'Quitar';
+
+  @override
+  String queueLabelSemantic(String label) {
+    return 'Etiqueta: $label';
+  }
+
+  @override
+  String queueHistoryClearLabelledMessage(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '¿Quitar del historial los $count trabajos que coinciden con el filtro?',
+      one: '¿Quitar del historial el trabajo que coincide con el filtro?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectFileDoneOfTarget(int done, int target) {
+    return 'Hecho $done / $target';
+  }
+
+  @override
+  String projectFileDoneCount(int count) {
+    return 'Hecho: $count';
+  }
+
+  @override
+  String projectFilePrinting(int count) {
+    return '$count imprimiendo';
+  }
+
+  @override
+  String projectFileQueued(int count) {
+    return '$count en cola';
+  }
+
+  @override
+  String projectFileFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fallidas',
+      one: '1 fallida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectFileRejected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rechazadas',
+      one: '1 rechazada',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String projectPlannedSets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count planificados',
+      one: '1 planificado',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get projectFileFilterLabel => 'Estado de impresión';
+
+  @override
+  String get projectFileFilterAll => 'Todos';
+
+  @override
+  String get projectFileFilterNotStarted => 'Sin empezar';
+
+  @override
+  String get projectFileFilterQueued => 'En cola';
+
+  @override
+  String get projectFileFilterPrinting => 'Imprimiendo';
+
+  @override
+  String get projectFileFilterFailed => 'Fallidos';
+
+  @override
+  String get projectFileFilterDone => 'Hecho';
+
+  @override
+  String get projectFileFilterRemaining => 'Pendientes';
+
+  @override
+  String projectFileFilterOption(String name, int count) {
+    return '$name ($count)';
+  }
+
+  @override
+  String get projectFileFilterNoMatch =>
+      'Ningún archivo coincide con el filtro.';
+
+  @override
+  String get queueVersions => 'Versiones';
+
+  @override
+  String get queueVersionsNote =>
+      'Estas versiones se fijaron al poner el trabajo en cola. Para cambiarlas, cancélalo y vuelve a ponerlo en cola.';
+
+  @override
+  String get fmVersionsDeleteAll => 'Eliminar todas las versiones';
+
+  @override
+  String fmVersionsDeleteConfirm(int count, String name) {
+    return 'Esto elimina las $count versiones de «$name».';
+  }
+
+  @override
+  String fmVersionsDeleteElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de ellas están en otras carpetas.',
+      one: '$count de ellas está en otra carpeta.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String fmVersionsUngroupConfirm(int count, String name) {
+    return 'Las $count versiones de «$name» vuelven a ser archivos independientes. No se elimina ningún archivo.';
+  }
+
+  @override
+  String get fmVersionsRemove => 'Quitar del grupo';
+
+  @override
+  String get fmVersionsRemoved => 'Quitado del grupo';
+
+  @override
+  String get fmVersionsLocked => 'No tiene permiso para cambiar este grupo';
+
+  @override
+  String get fmVersionsDeleteDenied =>
+      'No tiene permiso para eliminar todas las versiones';
+
+  @override
+  String fmVersionsInFolder(String folder) {
+    return 'en $folder';
+  }
+
+  @override
+  String get fmVersionsInRoot => 'en la raíz de la biblioteca';
+
+  @override
+  String get fmVersionsElsewhere => 'en otra carpeta';
+
+  @override
+  String get fmVersionsMixed => 'Mixto';
+
+  @override
+  String get fmVersionsPartialTitle => '¿Añadir como un solo trabajo?';
+
+  @override
+  String fmVersionsPartialMessage(int selected, int total, String name) {
+    return '$selected de $total versiones de «$name» están seleccionadas. ¿Añadir las $total como un solo trabajo con impresoras alternativas?';
+  }
+
+  @override
+  String get fmVersionsAsOneJob => 'Como un solo trabajo';
+
+  @override
+  String get fmVersionsSelectedOnly => 'Solo la selección';
+
+  @override
+  String get preheatHeating => 'Precalentando';
+
+  @override
+  String get preheatSoaking => 'Estabilización térmica';
+
+  @override
+  String preheatSoakLeft(String time) {
+    return 'quedan $time';
+  }
+
+  @override
+  String preheatBed(String now, int target) {
+    return 'Cama $now / $target °C';
+  }
+
+  @override
+  String preheatChamber(String now, int target) {
+    return 'Cámara $now / $target °C';
+  }
+
+  @override
+  String get preheatStartNow => 'Iniciar ahora';
+
+  @override
+  String get preheatGone => 'El trabajo ya no se está precalentando';
+
+  @override
+  String preheatShortChamber(int reached, int target) {
+    return 'La cámara llegó a $reached de $target °C, se inicia igualmente';
+  }
+
+  @override
+  String preheatShortBed(int reached, int target) {
+    return 'La cama llegó a $reached de $target °C, se inicia igualmente';
+  }
+
+  @override
+  String preheatNoteChamber(int minutes, int reached, int target) {
+    return 'Tras $minutes min de precalentamiento la cámara estaba a $reached de $target °C. Se envió igualmente.';
+  }
+
+  @override
+  String preheatNoteBed(int minutes, int reached, int target) {
+    return 'Tras $minutes min de precalentamiento la cama estaba a $reached de $target °C. Se envió igualmente.';
+  }
+
+  @override
+  String get threedfpDescription =>
+      'Busca filamentos por código de barras y consulta precios de tiendas con un enlace para volver a pedir en el formulario de bobina. Cada usuario conecta su propia cuenta; una cuenta gratuita permite 100 búsquedas al mes.';
+
+  @override
+  String get threedfpConnected => 'Conectado';
+
+  @override
+  String threedfpConnectedAs(String email) {
+    return 'Conectado como $email';
+  }
+
+  @override
+  String get threedfpConnectedToast => 'Conectado a 3D Filament Profiles';
+
+  @override
+  String threedfpPlan(String plan) {
+    return 'Plan: $plan';
+  }
+
+  @override
+  String get threedfpPlanFree => 'Gratuito';
+
+  @override
+  String get threedfpPlanApi => 'Acceso API';
+
+  @override
+  String threedfpQuota(int remaining, int limit) {
+    return 'Quedan $remaining de $limit solicitudes este mes';
+  }
+
+  @override
+  String get threedfpSyncNeedsApi =>
+      'La sincronización de bobinas requiere acceso API en 3D Filament Profiles.';
+
+  @override
+  String get threedfpUpgrade => 'Obtener acceso API';
+
+  @override
+  String get threedfpDisconnect => 'Desconectar';
+
+  @override
+  String get threedfpDisconnected => 'Desconectado de 3D Filament Profiles';
+
+  @override
+  String get threedfpDeviceInstruction =>
+      'Abre 3D Filament Profiles, comprueba que muestra este código y apruébalo. Bambuddy se conecta en cuanto lo hagas.';
+
+  @override
+  String get threedfpDeviceOpen => 'Abrir 3D Filament Profiles';
+
+  @override
+  String threedfpDeviceWaiting(String time) {
+    return 'Esperando la aprobación… (el código caduca en $time)';
+  }
+
+  @override
+  String get threedfpStartFailed =>
+      'No se pudo iniciar la conexión con 3D Filament Profiles.';
+
+  @override
+  String get threedfpDenied =>
+      'La conexión fue rechazada en 3D Filament Profiles.';
+
+  @override
+  String get threedfpExpired =>
+      'El código ha caducado. Toca Conectar para intentarlo de nuevo.';
+
+  @override
+  String get threedfpPollFailed =>
+      'Se perdió el contacto mientras se esperaba la aprobación. Inténtalo de nuevo.';
+
+  @override
+  String get threedfpAccountFailed =>
+      'No se pudieron cargar los datos de la cuenta de 3D Filament Profiles.';
+
+  @override
+  String get threedfpDisconnectFailed =>
+      'No se pudo desconectar de 3D Filament Profiles.';
+
+  @override
+  String get threedfpPlaceholder =>
+      'Código de barras, ID de filamento o enlace';
+
+  @override
+  String get threedfpLookup => 'Buscar';
+
+  @override
+  String get threedfpPick => 'Coinciden varios filamentos. Elige uno:';
+
+  @override
+  String get threedfpNoResults =>
+      'No se encontró nada en 3D Filament Profiles.';
+
+  @override
+  String get threedfpApplied => 'Completado desde 3D Filament Profiles';
+
+  @override
+  String threedfpLinkedTo(int id) {
+    return 'Vinculado al filamento #$id de 3D Filament Profiles';
+  }
+
+  @override
+  String get threedfpViewOn => 'Ver en 3D Filament Profiles';
+
+  @override
+  String get threedfpUnlink => 'Desvincular';
+
+  @override
+  String get threedfpReorder => 'Volver a pedir';
+
+  @override
+  String get threedfpNoStores => 'No se conoce ningún precio de tienda.';
+
+  @override
+  String get threedfpDiscontinued => 'Descatalogado';
+
+  @override
+  String get threedfpInStock => 'en stock';
+
+  @override
+  String get threedfpOutOfStock => 'agotado';
+
+  @override
+  String get threedfpLinkSaveFailed =>
+      'La bobina se guardó, pero su vínculo con 3D Filament Profiles no.';
+
+  @override
+  String get threedfpErrorDisconnected =>
+      '3D Filament Profiles ya no acepta la conexión. Vuelve a conectar en Ajustes.';
+
+  @override
+  String get threedfpErrorNoAccess =>
+      'Tu plan de 3D Filament Profiles no incluye esto.';
+
+  @override
+  String get threedfpErrorRateLimited =>
+      'Se alcanzó el límite de solicitudes de 3D Filament Profiles. Inténtalo más tarde.';
+
+  @override
+  String get threedfpErrorBadQuery =>
+      'Introduce un código de barras, un ID de filamento o un enlace a un filamento.';
+
+  @override
+  String get threedfpErrorFailed =>
+      'No se pudo contactar con 3D Filament Profiles.';
+
+  @override
+  String get serverSettingsThreedfpSubtitle =>
+      'Búsqueda de filamentos por código de barras y precios';
+
+  @override
+  String get threedfpConnect => 'Conectar';
+
+  @override
+  String get threedfpConnectHint =>
+      'Conéctelo en los ajustes del servidor para buscar bobinas';
+
+  @override
+  String get threedfpFill => 'Rellenar desde código, ID o enlace';
+
+  @override
+  String get threedfpScan => 'Escanear código de barras';
+
+  @override
+  String get threedfpScanHint =>
+      'Apunte la cámara al código de barras de la caja o la bobina';
+
+  @override
+  String threedfpShops(int count) {
+    return 'Tiendas: $count';
+  }
+
+  @override
+  String get threedfpSearchAnother => 'Buscar otro';
+
+  @override
+  String get threedfpTitle => '3D Filament Profiles';
+
+  @override
+  String get threedfpLinkReadFailed =>
+      'No se pudo leer el vínculo de esta bobina. Toque para reintentar.';
+
+  @override
+  String get cameraNoPermission => 'No tienes permiso para ver las cámaras';
+
+  @override
+  String get cameraOwnPrintOnly =>
+      'Solo puedes ver la cámara mientras aquí se imprime un trabajo que pusiste en cola';
+
+  @override
+  String get groupCameraViewOwnHint =>
+      'Solo mientras la impresora ejecuta una impresión que el propio usuario puso en cola.';
+
+  @override
+  String get queueSettingsInventoryColoursTitle =>
+      'Mostrar colores del inventario';
+
+  @override
+  String get queueSettingsInventoryColoursDesc =>
+      'Al imprimir en cualquier impresora de un modelo, ofrece colores del inventario no cargados, con sus existencias.';
+
+  @override
+  String get queueOverrideGroupLoaded => 'Cargados ahora';
+
+  @override
+  String get queueOverrideGroupInventory => 'En inventario, sin cargar';
+
+  @override
+  String get queueOverrideGroupSaved => 'Guardado con este trabajo';
+
+  @override
+  String queueStockSpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bobinas',
+      one: '1 bobina',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get queueStockNone => 'agotado en inventario';
+
+  @override
+  String get queueStockNoneWarning =>
+      'No queda nada de este filamento en el inventario.';
+
+  @override
+  String get queueStockNoneWaits => 'El trabajo esperará hasta que se cargue.';
+
+  @override
+  String queueStockShortWarning(int required, int remaining) {
+    return 'Este trabajo necesita $required g de este filamento; en el inventario hay $remaining g.';
+  }
+
+  @override
+  String get notifEvtFilamentWait => 'Trabajo esperando filamento';
+
+  @override
+  String get notifEvtFilamentWaitDesc =>
+      'Un trabajo en cola necesita filamento: cargarlo o comprarlo';
+
+  @override
+  String get notifFilamentWaitWhen => 'Aviso de filamento';
+
+  @override
+  String get notifFilamentWaitAlways => 'Siempre';
+
+  @override
+  String get notifFilamentWaitNoStock => 'Agotado';
+
+  @override
+  String get notifFilamentWaitNeedsSetting =>
+      'Solo se envía mientras «Mostrar colores del inventario» está activado.';
+
+  @override
+  String get notifFilamentOutOfStockTitle => 'Filamento agotado';
+
+  @override
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer): carga $filament';
+  }
+
+  @override
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  ) {
+    return '$jobs ($printer) espera $filament';
+  }
+
+  @override
+  String notifFilamentWaitShortBody(
+    String jobs,
+    String printer,
+    String detail,
+  ) {
+    return '$jobs ($printer): $detail';
+  }
+
+  @override
+  String filamentBlockedSlot(String filament) {
+    return 'Tu grupo no puede usar $filament';
+  }
+
+  @override
+  String filamentBlockedFile(String filaments) {
+    return 'Este archivo usa un filamento con el que tu grupo no puede imprimir: $filaments';
+  }
+
+  @override
+  String get mappingStatusBlocked => 'Bloqueado';
+
+  @override
+  String get groupFilamentsTitle => 'Acceso a filamentos';
+
+  @override
+  String get groupFilamentsAdmins =>
+      'Los administradores siempre pueden usar todos los filamentos.';
+
+  @override
+  String get groupFilamentsLimit => 'Limitar filamentos';
+
+  @override
+  String get groupFilamentsOpen =>
+      'Sin límite: los miembros pueden imprimir con cualquier filamento.';
+
+  @override
+  String get groupFilamentsBlockMode => 'Bloquear estos filamentos';
+
+  @override
+  String get groupFilamentsAllowMode => 'Permitir solo estos filamentos';
+
+  @override
+  String get groupFilamentsMaterial => 'Tipo de material';
+
+  @override
+  String get groupFilamentsId => 'ID de filamento';
+
+  @override
+  String get groupFilamentsValue => 'Valor de la regla';
+
+  @override
+  String get groupFilamentsMaterialExample => 'p. ej. PETG';
+
+  @override
+  String get groupFilamentsIdExample => 'p. ej. GFG03';
+
+  @override
+  String get groupFilamentsAddRule => 'Añadir regla';
+
+  @override
+  String groupFilamentsRemoveRule(String value) {
+    return 'Quitar $value';
+  }
+
+  @override
+  String get groupFilamentsNoRules => 'Aún no hay reglas.';
+
+  @override
+  String get groupFilamentsEmptyAllow =>
+      'Sin reglas, una lista de permitidos bloquea todos los filamentos.';
+
+  @override
+  String get groupFilamentsHint =>
+      'Un tipo de material coincide por su nombre (PETG no coincide con PETG-CF); PA-CF, PA12-CF y PAHT-CF cuentan como un solo material, como los trata la impresora. Un ID de filamento es el ID del preajuste del laminador, p. ej. GFG03 para Bambu PETG Matte. Un miembro puede usar un filamento si alguno de sus grupos limitados lo permite.';
+
+  @override
+  String get groupFilamentsSummaryOpen => 'Sin límite';
+
+  @override
+  String groupFilamentsSummaryBlock(String values) {
+    return 'Bloquea: $values';
+  }
+
+  @override
+  String groupFilamentsSummaryAllow(String values) {
+    return 'Solo: $values';
+  }
+
+  @override
+  String get groupFilamentsDone => 'Listo';
+
+  @override
+  String get nozzleFlowTpuHigh => 'TPU flujo alto';
+
+  @override
+  String get nozzleFlowTpu285 => 'TPU 2,85 mm';
+
+  @override
+  String get nozzleFlowE3dHigh => 'E3D flujo alto';
+
+  @override
+  String get serverLabelPrinterSubtitle =>
+      'Brother QL en la red del servidor, para todos';
+
+  @override
+  String get serverLabelPrinterType => 'Tipo de impresora';
+
+  @override
+  String get serverLabelPrinterOff => 'Desactivada';
+
+  @override
+  String get serverLabelPrinterBrotherQl => 'Brother QL (red)';
+
+  @override
+  String get serverLabelPrinterAddress => 'Dirección';
+
+  @override
+  String get serverLabelPrinterModel => 'Modelo de impresora';
+
+  @override
+  String get serverLabelPrinterTape => 'Cinta cargada';
+
+  @override
+  String get serverLabelPrinterTest => 'Impresión de prueba';
+
+  @override
+  String get serverLabelPrinterTestSent => 'Etiqueta de prueba enviada.';
+
+  @override
+  String serverLabelPrinterTestAnswered(int width, String media) {
+    return 'Etiqueta de prueba enviada. La impresora respondió: cinta $media de $width mm';
+  }
+
+  @override
+  String serverLabelPrinterTestErrors(String errors) {
+    return 'La impresora informa: $errors';
+  }
+
+  @override
+  String get serverLabelPrinterSaved => 'Impresora de etiquetas guardada';
+
+  @override
+  String get labelRollTemplate => 'Rollo (cinta de impresora de etiquetas)';
+
+  @override
+  String get labelRollTemplateHint =>
+      'Cinta continua cortada a la longitud elegida.';
+
+  @override
+  String get labelRollMedia => 'Tamaño del soporte';
+
+  @override
+  String get labelRollLength => 'Longitud (mm)';
+
+  @override
+  String labelRollLengthInvalid(int min, int max) {
+    return 'Introduce una longitud de $min a $max mm.';
+  }
+
+  @override
+  String get labelSendServerPrinter => 'Impresora del servidor';
+
+  @override
+  String get labelServerPrintNote =>
+      'Se imprime en blanco y negro en la impresora de etiquetas.';
+
+  @override
+  String get labelServerPrintMono =>
+      'En la impresora de etiquetas, siempre en blanco y negro.';
+
+  @override
+  String labelServerPrintWrongTape(String media) {
+    return 'La impresora de etiquetas tiene cinta de $media.';
+  }
+
+  @override
+  String labelServerPrintTooMany(int max) {
+    return 'Como máximo $max etiquetas a la vez. Elige menos bobinas.';
+  }
+
+  @override
+  String labelServerPrintTooLong(int total, int max) {
+    return '$total mm de cinta superan el límite de $max mm por impresión. Elige menos etiquetas o más cortas.';
+  }
+
+  @override
+  String labelJobPrinting(int count) {
+    return 'Imprimiendo etiquetas: $count…';
+  }
+
+  @override
+  String labelJobPrinted(int count) {
+    return 'Etiquetas impresas: $count';
+  }
+
+  @override
+  String labelJobError(String reason) {
+    return 'No se pudo imprimir: $reason';
+  }
+
+  @override
+  String get labelJobFailed => 'Las etiquetas no se han impreso.';
+
+  @override
+  String get labelJobUnknown =>
+      'El servidor ya no conoce esta impresión. Comprueba si salieron las etiquetas.';
+
+  @override
+  String get labelJobTimedOut =>
+      'Sigue imprimiendo tras 30 minutos. Revisa la impresora de etiquetas.';
+
+  @override
+  String get labelJobUnreachable =>
+      'El servidor dejó de responder. Comprueba si salieron las etiquetas.';
+
+  @override
+  String get spoolPrintLabelAfterSave => 'Imprimir etiqueta al guardar';
+
+  @override
+  String get spoolPrintLabelAfterSaveHint =>
+      'En la impresora de etiquetas del servidor';
+
+  @override
+  String spoolLabelPrintFailed(String reason) {
+    return 'Bobina guardada, pero la etiqueta no se imprimió: $reason';
+  }
+
+  @override
+  String spoolLabelPrintPartial(int printed, int total, String reason) {
+    return 'Bobinas guardadas, pero la impresión se detuvo tras $printed de $total etiquetas: $reason';
+  }
+
+  @override
+  String get projectLabelAction => 'Imprimir etiqueta';
+
+  @override
+  String get projectLabelTitle => 'Etiqueta del proyecto';
+
+  @override
+  String get projectLabelQuantity => 'Cantidad en la bolsa';
+
+  @override
+  String get projectLabelQuantityHint => 'Déjalo vacío para no imprimirla';
+
+  @override
+  String projectLabelQuantityInvalid(int max) {
+    return 'Introduce un número entero de 1 a $max.';
+  }
+
+  @override
+  String get projectLabelNote => 'Nota';
+
+  @override
+  String get projectLabelCopies => 'Número de etiquetas';
+
+  @override
+  String get projectLabelPrint => 'Imprimir en la impresora del servidor';
+
+  @override
+  String get labelServerPrintRollOnly =>
+      'La impresora del servidor solo admite el formato Rollo.';
+
+  @override
+  String labelServerPrintTooLongFixed(int total, int max) {
+    return '$total mm de etiquetas superan el límite de $max mm por impresión. Elige menos.';
+  }
+
+  @override
+  String spoolLabelsPrintFailed(String reason) {
+    return 'Bobinas guardadas, pero las etiquetas no se imprimieron: $reason';
+  }
+
+  @override
+  String get newsTitle => 'DoYouHost news';
+
+  @override
+  String get newsDesc =>
+      'Anuncios sobre la app, descargados de news.doyouhost.dev. Desactivado: la app no contacta con ese servidor.';
+
+  @override
+  String get newsTurnOff => 'Desactivar DoYouHost news';
+
+  @override
+  String get newsOffNote => 'DoYouHost news está desactivado.';
+
+  @override
+  String get newsTurnOn => 'Activar';
+
+  @override
+  String get newsLoadFailed => 'No se pudo cargar esta publicación';
+
+  @override
+  String get newsVideoFailed => 'No se pudo descargar el vídeo';
+
+  @override
+  String newsDownloading(String received, String total) {
+    return '$received de $total';
+  }
+
+  @override
+  String get newsPostGone => 'Esta publicación ya no está disponible.';
+
+  @override
+  String get usageSectionTitle => 'Estadísticas de uso';
+
+  @override
+  String get usageSwitchTitle => 'Estadísticas de uso anónimas';
+
+  @override
+  String get usageSwitchDesc =>
+      'Una vez al día: qué pantallas y botones se usan. Sin nombres de impresoras, archivos ni contraseñas. Desactivado: no se envía nada.';
+
+  @override
+  String get usageDetailsTitle => 'Qué se envía';
+
+  @override
+  String get usageDetailsSubtitle => 'La lista y un ejemplo';
+
+  @override
+  String get usagePromptTitle => '¿Ayudar a mejorar la app?';
+
+  @override
+  String get usagePromptBody =>
+      'Una vez al día enviaremos un registro anónimo de las pantallas y botones que se usan. Sin nombres de impresoras, archivos ni contraseñas.';
+
+  @override
+  String get usagePromptDetails => 'Qué se envía exactamente';
+
+  @override
+  String get usagePromptAllow => 'Acepto';
+
+  @override
+  String get usagePromptDecline => 'No, gracias';
+
+  @override
+  String get usageSentHeader => 'Se envía';
+
+  @override
+  String get usageSentScreens => 'Pantallas abiertas';
+
+  @override
+  String get usageSentScreensEx => 'p. ej. Cola';
+
+  @override
+  String get usageSentTaps => 'Botones pulsados';
+
+  @override
+  String get usageSentTapsEx => 'p. ej. Añadir a la cola';
+
+  @override
+  String get usageSentWrites => 'Cambios aceptados por el servidor';
+
+  @override
+  String get usageSentWritesEx => 'p. ej. Iniciar impresión';
+
+  @override
+  String get usageSentSystem => 'Versión de la app y de Android, idioma';
+
+  @override
+  String get usageSentNote =>
+      'Como máximo una vez al día, sin recuento ni hora de uso.';
+
+  @override
+  String get usageExampleHeader => 'Ejemplo: un día';
+
+  @override
+  String get usageNotSentHeader => 'No se envía';
+
+  @override
+  String get usageNotSentNames =>
+      'Nombres de impresoras, archivos y filamentos';
+
+  @override
+  String get usageNotSentSecrets =>
+      'Dirección del servidor, contraseñas y claves';
+
+  @override
+  String get usageNotSentDevice => 'Modelo del teléfono';
+
+  @override
+  String get usageSentServer => 'Versión del servidor bambuddy, solo números';
+
+  @override
+  String get usageServerNote =>
+      'Se cuenta con Aptabase, software de código abierto, en el servidor propio del desarrollador.';
 }

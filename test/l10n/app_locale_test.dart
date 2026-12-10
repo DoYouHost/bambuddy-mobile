@@ -16,6 +16,17 @@ void main() {
     expect(resolveAppLocale([const Locale('es', 'MX')]), const Locale('es'));
   });
 
+  test('Portuguese keeps Brazil apart from every other region', () {
+    expect(
+      resolveAppLocale([const Locale('pt', 'BR')]),
+      const Locale('pt', 'BR'),
+    );
+    // Portugal and the African countries share the European wording.
+    expect(resolveAppLocale([const Locale('pt', 'PT')]), const Locale('pt'));
+    expect(resolveAppLocale([const Locale('pt', 'AO')]), const Locale('pt'));
+    expect(resolveAppLocale([const Locale('pt')]), const Locale('pt'));
+  });
+
   test('an untranslated first choice falls through to the next one', () {
     expect(
       resolveAppLocale([const Locale('it', 'IT'), const Locale('pl', 'PL')]),

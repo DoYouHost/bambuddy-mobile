@@ -242,11 +242,7 @@ class ControllerChip extends StatelessWidget {
     final t = DashTokens.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: DashSpace.sm),
-      decoration: BoxDecoration(
-        color: ink.withValues(alpha: DashAlpha.faint),
-        borderRadius: BorderRadius.circular(DashSpace.sm),
-        border: Border.all(color: ink.withValues(alpha: DashAlpha.outline)),
-      ),
+      decoration: t.tintBox(ink, radius: DashSpace.sm),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

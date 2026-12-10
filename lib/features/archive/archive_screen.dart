@@ -383,7 +383,11 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     Navigator.pop(context);
     await showSliceScreen(
       context,
-      SliceTarget.archive(archive.id, archive.displayName),
+      SliceTarget.archive(
+        archive.id,
+        archive.displayName,
+        printerId: archive.printerId,
+      ),
     );
   }
 
@@ -1487,6 +1491,8 @@ class _PurgeOlderDialogState extends ConsumerState<_PurgeOlderDialog> {
     final canDelete = _preview.value?.isEmpty == false;
 
     return AlertDialog(
+      // At 200 % text the content is taller than a small phone.
+      scrollable: true,
       title: Text(l10n.archivePurgeTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1526,14 +1532,28 @@ class _PurgeOlderDialogState extends ConsumerState<_PurgeOlderDialog> {
               l10n.archivePurgePreviewError,
               style: TextStyle(color: theme.colorScheme.error),
             ),
-            data: (p) => Text(
-              p.isEmpty
-                  ? l10n.archivePurgeNothing
-                  : l10n.archivePurgePreview(
-                      p.count,
-                      formatBytes(p.totalBytes),
-                    ),
-              style: theme.textTheme.bodyMedium,
+            data: (p) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  p.isEmpty
+                      ? l10n.archivePurgeNothing
+                      : l10n.archivePurgePreview(
+                          p.count,
+                          formatBytes(p.totalBytes),
+                        ),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                // Also under "nothing to purge": the favourites may be why.
+                if (p.favoritesKept > 0)
+                  InlineNote(
+                    l10n.archivePurgeFavoritesKept(p.favoritesKept),
+                    padding: const EdgeInsets.only(top: DashSpace.xs),
+                    icon: Icons.star,
+                    // For the ink only: the favourite star's orange.
+                    urgent: true,
+                  ),
+              ],
             ),
           ),
           logTag(

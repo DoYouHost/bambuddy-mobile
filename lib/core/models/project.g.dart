@@ -104,13 +104,22 @@ ProjectStats _$ProjectStatsFromJson(Map<String, dynamic> json) => ProjectStats(
   bomCost: json['bom_cost'] == null ? 0 : toDouble(json['bom_cost']),
 );
 
-ProjectFileProgress _$ProjectFileProgressFromJson(Map<String, dynamic> json) =>
-    ProjectFileProgress(
-      fileId: toInt(json['file_id']),
-      completedCount: json['completed_count'] == null
-          ? 0
-          : toInt(json['completed_count']),
-    );
+ProjectFileProgress _$ProjectFileProgressFromJson(
+  Map<String, dynamic> json,
+) => ProjectFileProgress(
+  fileId: toInt(json['file_id']),
+  completedCount: json['completed_count'] == null
+      ? 0
+      : toInt(json['completed_count']),
+  queuedCount: json['queued_count'] == null ? 0 : toInt(json['queued_count']),
+  printingCount: json['printing_count'] == null
+      ? 0
+      : toInt(json['printing_count']),
+  failedCount: json['failed_count'] == null ? 0 : toInt(json['failed_count']),
+  rejectedCount: json['rejected_count'] == null
+      ? 0
+      : toInt(json['rejected_count']),
+);
 
 ProjectResponse _$ProjectResponseFromJson(Map<String, dynamic> json) =>
     ProjectResponse(

@@ -10,6 +10,7 @@ import 'app_localizations_en.dart';
 import 'app_localizations_es.dart';
 import 'app_localizations_fr.dart';
 import 'app_localizations_pl.dart';
+import 'app_localizations_pt.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -103,6 +104,8 @@ abstract class AppLocalizations {
     Locale('es'),
     Locale('fr'),
     Locale('pl'),
+    Locale('pt'),
+    Locale('pt', 'BR'),
     Locale('zh'),
   ];
 
@@ -6278,14 +6281,14 @@ abstract class AppLocalizations {
   /// No description provided for @maintenanceDueIn.
   ///
   /// In en, this message translates to:
-  /// **'Due in {hours} h'**
-  String maintenanceDueIn(int hours);
+  /// **'Due in {duration}'**
+  String maintenanceDueIn(String duration);
 
   /// No description provided for @maintenanceOverdueBy.
   ///
   /// In en, this message translates to:
-  /// **'Overdue by {hours} h'**
-  String maintenanceOverdueBy(int hours);
+  /// **'Overdue by {duration}'**
+  String maintenanceOverdueBy(String duration);
 
   /// No description provided for @maintenancePerform.
   ///
@@ -7460,7 +7463,7 @@ abstract class AppLocalizations {
   /// No description provided for @fmGroupAsVariants.
   ///
   /// In en, this message translates to:
-  /// **'Group as alternatives'**
+  /// **'Group as versions'**
   String get fmGroupAsVariants;
 
   /// No description provided for @fmQueueAsVariants.
@@ -7472,25 +7475,25 @@ abstract class AppLocalizations {
   /// No description provided for @fmUngroupVariants.
   ///
   /// In en, this message translates to:
-  /// **'Ungroup alternatives'**
+  /// **'Ungroup'**
   String get fmUngroupVariants;
 
   /// No description provided for @fmVariantsGrouped.
   ///
   /// In en, this message translates to:
-  /// **'{count} files grouped as alternatives'**
+  /// **'{count} files grouped as versions'**
   String fmVariantsGrouped(int count);
 
   /// No description provided for @fmVariantsUngrouped.
   ///
   /// In en, this message translates to:
-  /// **'Alternatives ungrouped'**
+  /// **'Versions ungrouped'**
   String get fmVariantsUngrouped;
 
   /// No description provided for @fmVariantsMemberCount.
   ///
   /// In en, this message translates to:
-  /// **'{count} alternatives'**
+  /// **'{count} versions'**
   String fmVariantsMemberCount(int count);
 
   /// No description provided for @fmVariantsGone.
@@ -8158,12 +8161,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Manyfold answered with an error.'**
   String get mfErrFailed;
-
-  /// No description provided for @mwIntro.
-  ///
-  /// In en, this message translates to:
-  /// **'Paste a MakerWorld model URL to import and print it directly from Bambuddy.'**
-  String get mwIntro;
 
   /// No description provided for @mwUrlHint.
   ///
@@ -16442,7 +16439,7 @@ abstract class AppLocalizations {
   /// No description provided for @announcementsSource.
   ///
   /// In en, this message translates to:
-  /// **'From the Bambuddy maintainers, fetched from GitHub.'**
+  /// **'Bambuddy entries come from its maintainers, fetched from GitHub.'**
   String get announcementsSource;
 
   /// No description provided for @announcementLevelInfo.
@@ -17884,6 +17881,2316 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cloudflare refused the service token'**
   String get edgeTokenBanner;
+
+  /// No description provided for @amsUnloadAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Unload all'**
+  String get amsUnloadAll;
+
+  /// No description provided for @amsUnloadAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unload all slots?'**
+  String get amsUnloadAllTitle;
+
+  /// No description provided for @amsUnloadAllMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.'**
+  String amsUnloadAllMessage(String unit);
+
+  /// No description provided for @amsUnloadAllStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Unloading all loaded slots. When the printer asks, pull the filament out of the {unit} by hand.'**
+  String amsUnloadAllStarted(String unit);
+
+  /// No description provided for @amsUnloadAllNoneLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'No slot has its filament in a hotend'**
+  String get amsUnloadAllNoneLoaded;
+
+  /// Toast after duplicating queue jobs: the copies made
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 copy to the end of the queue} other{Added {count} copies to the end of the queue}}'**
+  String queueDuplicateAdded(int count);
+
+  /// Toast after duplicating queue jobs when the server left some out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 copy} other{Added {count} copies}}; {skipped, plural, =1{1 job can\'t be duplicated} other{{skipped} jobs can\'t be duplicated}}'**
+  String queueDuplicateSkipped(int count, int skipped);
+
+  /// No description provided for @queueDuplicateNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None of these can be duplicated'**
+  String get queueDuplicateNone;
+
+  /// Row menu entry and selection-bar tooltip that queues another copy of the job (queue duplicate).
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get queueDuplicate;
+
+  /// Tooltip of the Maintenance app-bar icon that opens the log of resets.
+  ///
+  /// In en, this message translates to:
+  /// **'Maintenance log'**
+  String get maintenanceLog;
+
+  /// Title of the maintenance log screen: the printer whose log is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Log · {printer}'**
+  String maintenanceLogTitle(String printer);
+
+  /// No description provided for @maintenanceLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No maintenance has been logged for this printer yet'**
+  String get maintenanceLogEmpty;
+
+  /// Button under the maintenance log: how many entries are shown of how many the server holds.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more · {shown} of {total}'**
+  String maintenanceLogLoadMore(int shown, int total);
+
+  /// The printer's running hours when a task was reset, in a log row.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} h'**
+  String maintenanceLogHours(int hours);
+
+  /// No description provided for @maintenanceLogExportPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV, this printer'**
+  String get maintenanceLogExportPrinter;
+
+  /// No description provided for @maintenanceLogExportAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV, all printers'**
+  String get maintenanceLogExportAll;
+
+  /// No description provided for @maintenanceLogCleanUpPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up, this printer…'**
+  String get maintenanceLogCleanUpPrinter;
+
+  /// No description provided for @maintenanceLogCleanUpAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean up, all printers…'**
+  String get maintenanceLogCleanUpAll;
+
+  /// No description provided for @maintenanceLogSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Log saved: {name}'**
+  String maintenanceLogSaved(String name);
+
+  /// No description provided for @maintenanceLogCleanUpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete old log entries?'**
+  String get maintenanceLogCleanUpTitle;
+
+  /// No description provided for @maintenanceLogCleanUpMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently deletes the entries of {printer} older than the age you choose. The last day always stays, and the tasks\' counters are not changed. Export the log first to keep a copy.'**
+  String maintenanceLogCleanUpMessage(String printer);
+
+  /// No description provided for @maintenanceLogCleanUpMessageAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently deletes the entries of every printer you can see that are older than the age you choose. The last day always stays, and the tasks\' counters are not changed. Export the log first to keep a copy.'**
+  String get maintenanceLogCleanUpMessageAll;
+
+  /// A choice of how old log entries must be to be cleaned up.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, one{{days} day} other{{days} days}}'**
+  String maintenanceLogAge(int days);
+
+  /// No description provided for @maintenanceLogCleanedUp.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No entries deleted} =1{Deleted 1 entry} other{Deleted {count} entries}}'**
+  String maintenanceLogCleanedUp(int count);
+
+  /// No description provided for @maintenanceLogDeleteEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this log entry?'**
+  String get maintenanceLogDeleteEntryTitle;
+
+  /// No description provided for @maintenanceLogDeleteEntryMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'“{task}” from {date} is permanently removed from the log. The task\'s last reset stays as it is: deleting the entry does not undo it.'**
+  String maintenanceLogDeleteEntryMessage(String task, String date);
+
+  /// No description provided for @maintenanceLogEntryDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Log entry deleted'**
+  String get maintenanceLogEntryDeleted;
+
+  /// No description provided for @maintenanceLogDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get maintenanceLogDelete;
+
+  /// The oldest choice of the log cleanup, one year in days.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get maintenanceLogYear;
+
+  /// Title of the spool scanner when it offers both the camera and NFC.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a spool'**
+  String get spoolScanTitle;
+
+  /// Segment of the spool scanner's switch: read a QR code with the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get spoolScanModeCamera;
+
+  /// Segment of the spool scanner's switch: read the spool's NFC tag.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC'**
+  String get spoolScanModeNfc;
+
+  /// No description provided for @spoolScanNfcHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the spool to the back of the phone'**
+  String get spoolScanNfcHint;
+
+  /// No description provided for @spoolScanNfcHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Its tag is read where the NFC antenna is, usually near the camera.'**
+  String get spoolScanNfcHelp;
+
+  /// No description provided for @spoolScanNfcOff.
+  ///
+  /// In en, this message translates to:
+  /// **'NFC is off'**
+  String get spoolScanNfcOff;
+
+  /// No description provided for @spoolScanNfcOffHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on in the system settings to scan tags.'**
+  String get spoolScanNfcOffHelp;
+
+  /// No description provided for @spoolScanNfcOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get spoolScanNfcOpenSettings;
+
+  /// No description provided for @spoolScanTagUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No spool has this tag'**
+  String get spoolScanTagUnknown;
+
+  /// {tag} is the tag's number, upper-case hex.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag {tag} is not linked to any spool in Filaments. Link it with SpoolBuddy, then try again.'**
+  String spoolScanTagUnknownHelp(String tag);
+
+  /// Shown after a tag was read; {name} is the spool's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {name}'**
+  String spoolScanOpening(String name);
+
+  /// Label of the printer select of the maintenance log, shown when there are too many printers for chips.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer'**
+  String get maintenanceLogPrinter;
+
+  /// No description provided for @externalSpoolShort.
+  ///
+  /// In en, this message translates to:
+  /// **'E'**
+  String get externalSpoolShort;
+
+  /// No description provided for @announcementsSourceMobile.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile app'**
+  String get announcementsSourceMobile;
+
+  /// No description provided for @appUpdateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New app version available'**
+  String get appUpdateTitle;
+
+  /// No description provided for @appUpdateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Available on Google Play.'**
+  String get appUpdateBody;
+
+  /// No description provided for @appUpdateDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get appUpdateDownloading;
+
+  /// No description provided for @appUpdateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get appUpdateButton;
+
+  /// No description provided for @appUpdateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Update downloaded'**
+  String get appUpdateReady;
+
+  /// No description provided for @appUpdateRestart.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get appUpdateRestart;
+
+  /// Button opening makerworld.com in a browser tab inside the app
+  ///
+  /// In en, this message translates to:
+  /// **'Browse MakerWorld'**
+  String get mwBrowse;
+
+  /// Line above the model link field, under the Browse MakerWorld button
+  ///
+  /// In en, this message translates to:
+  /// **'Or paste a model link'**
+  String get mwOrPaste;
+
+  /// Button under the MakerWorld page in the browser tab; returns to the app with the model on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Import to Bambuddy'**
+  String get mwImportToBambuddy;
+
+  /// Label above the print profile that the model link points at
+  ///
+  /// In en, this message translates to:
+  /// **'Selected on MakerWorld'**
+  String get mwSelectedOnMakerworld;
+
+  /// Shown when Import to Bambuddy was tapped on a MakerWorld page that is not a model
+  ///
+  /// In en, this message translates to:
+  /// **'Open a model page first'**
+  String get mwNotAModel;
+
+  /// No description provided for @mappingAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get mappingAuto;
+
+  /// No description provided for @mappingNeedsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs:'**
+  String get mappingNeedsShort;
+
+  /// No description provided for @amsLoadAms3pEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot {slot} holds no filament. Put a spool in the slot, set its filament, then load again.'**
+  String amsLoadAms3pEmpty(int slot);
+
+  /// No description provided for @maintenanceIntervalPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of prints'**
+  String get maintenanceIntervalPrints;
+
+  /// No description provided for @maintenanceIntervalGrams.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament (g)'**
+  String get maintenanceIntervalGrams;
+
+  /// No description provided for @maintenanceEveryPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Every print} other{Every {count} prints}}'**
+  String maintenanceEveryPrints(int count);
+
+  /// No description provided for @maintenanceEveryWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {weight}'**
+  String maintenanceEveryWeight(String weight);
+
+  /// No description provided for @maintenanceDurationPrints.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} print} other{{count} prints}}'**
+  String maintenanceDurationPrints(int count);
+
+  /// No description provided for @maintenanceDurationDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} day} other{{count} days}}'**
+  String maintenanceDurationDays(int count);
+
+  /// No description provided for @maintenanceDurationWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} week} other{{count} weeks}}'**
+  String maintenanceDurationWeeks(int count);
+
+  /// No description provided for @maintenanceDurationMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} month} other{{count} months}}'**
+  String maintenanceDurationMonths(int count);
+
+  /// No description provided for @maintenanceDueToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Due today'**
+  String get maintenanceDueToday;
+
+  /// No description provided for @maintenanceOverdueNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get maintenanceOverdueNow;
+
+  /// No description provided for @maintenanceTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} left'**
+  String maintenanceTimeLeft(String duration);
+
+  /// No description provided for @maintenanceDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get maintenanceDisabled;
+
+  /// No description provided for @archivePurgeFavoritesKept.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 favorite is kept} other{{count} favorites are kept}}'**
+  String archivePurgeFavoritesKept(int count);
+
+  /// No description provided for @inventorySpoolAssignedWaitsPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned. The slot will be configured when the printer is back online.'**
+  String get inventorySpoolAssignedWaitsPrinter;
+
+  /// No description provided for @inventorySpoolAssignedWaitsSpool.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned. The slot will be configured when you insert the spool.'**
+  String get inventorySpoolAssignedWaitsSpool;
+
+  /// No description provided for @queueSettingsRereadSpoolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read new spools before a job'**
+  String get queueSettingsRereadSpoolsTitle;
+
+  /// No description provided for @queueSettingsRereadSpoolsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.'**
+  String get queueSettingsRereadSpoolsDesc;
+
+  /// No description provided for @printerCardLayoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer card layout'**
+  String get printerCardLayoutTitle;
+
+  /// No description provided for @printerCardLayoutPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Printers screen with one printer and an AMS'**
+  String get printerCardLayoutPreview;
+
+  /// No description provided for @printerCardLayoutStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get printerCardLayoutStandard;
+
+  /// No description provided for @printerCardLayoutStandardDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Labelled controls. Filament under Details.'**
+  String get printerCardLayoutStandardDesc;
+
+  /// No description provided for @printerCardLayoutDense.
+  ///
+  /// In en, this message translates to:
+  /// **'Dense'**
+  String get printerCardLayoutDense;
+
+  /// No description provided for @printerCardLayoutDenseDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'State in the printer icon, tools in one row, filament always shown.'**
+  String get printerCardLayoutDenseDesc;
+
+  /// No description provided for @ctrlFans.
+  ///
+  /// In en, this message translates to:
+  /// **'Fans'**
+  String get ctrlFans;
+
+  /// No description provided for @amsViewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AMS filament view'**
+  String get amsViewTitle;
+
+  /// No description provided for @amsViewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'How the filament slots are drawn on every printer card.'**
+  String get amsViewHint;
+
+  /// No description provided for @amsViewList.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed list'**
+  String get amsViewList;
+
+  /// No description provided for @amsViewListDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'One line per slot with the filament name.'**
+  String get amsViewListDesc;
+
+  /// No description provided for @amsViewTiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiles'**
+  String get amsViewTiles;
+
+  /// No description provided for @amsViewTilesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour, material, name and amount.'**
+  String get amsViewTilesDesc;
+
+  /// No description provided for @amsViewShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Short tiles'**
+  String get amsViewShort;
+
+  /// No description provided for @amsViewShortDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour, material and amount, no name.'**
+  String get amsViewShortDesc;
+
+  /// No description provided for @amsQuickLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Detailed filament list'**
+  String get amsQuickLook;
+
+  /// No description provided for @editPrinterPlateClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Require plate clear'**
+  String get editPrinterPlateClear;
+
+  /// No description provided for @editPrinterPlateClearFollowOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow setting (on)'**
+  String get editPrinterPlateClearFollowOn;
+
+  /// No description provided for @editPrinterPlateClearFollowOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow setting (off)'**
+  String get editPrinterPlateClearFollowOff;
+
+  /// No description provided for @editPrinterPlateClearOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get editPrinterPlateClearOn;
+
+  /// No description provided for @editPrinterPlateClearOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get editPrinterPlateClearOff;
+
+  /// No description provided for @editPrinterPlateClearHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Overrides the server setting for this printer. Off suits a printer with an automatic plate changer.'**
+  String get editPrinterPlateClearHelp;
+
+  /// No description provided for @editPrinterPlateCapacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate changer capacity'**
+  String get editPrinterPlateCapacity;
+
+  /// No description provided for @editPrinterPlateCapacityHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Plates the changer holds. Leave empty for no changer.'**
+  String get editPrinterPlateCapacityHelp;
+
+  /// No description provided for @editPrinterPlateCapacityInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number from 1 to 999'**
+  String get editPrinterPlateCapacityInvalid;
+
+  /// No description provided for @editPrinterPlateShowCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the count on the card'**
+  String get editPrinterPlateShowCount;
+
+  /// No description provided for @editPrinterPlateShowCountHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'An empty changer is shown regardless.'**
+  String get editPrinterPlateShowCountHelp;
+
+  /// No description provided for @plateRefillAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Refill'**
+  String get plateRefillAction;
+
+  /// No description provided for @plateRefillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refill the plate changer?'**
+  String get plateRefillTitle;
+
+  /// No description provided for @plateRefillBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sets the count of {printer} back to {capacity}. Queued jobs for this printer start again.'**
+  String plateRefillBody(String printer, int capacity);
+
+  /// No description provided for @plateRefilledSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate changer refilled'**
+  String get plateRefilledSnack;
+
+  /// No description provided for @plateChangerLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last plate · {remaining}/{capacity}'**
+  String plateChangerLast(int remaining, int capacity);
+
+  /// No description provided for @plateChangerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Changer empty · {remaining}/{capacity}'**
+  String plateChangerEmpty(int remaining, int capacity);
+
+  /// No description provided for @plateChangerLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate changer: {remaining} of {capacity} left. Tap to refill.'**
+  String plateChangerLabel(int remaining, int capacity);
+
+  /// No description provided for @queueOptClearsPlate.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears its plate'**
+  String get queueOptClearsPlate;
+
+  /// No description provided for @queueClearsPlateSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Clears its plate on some printers'**
+  String get queueClearsPlateSome;
+
+  /// No description provided for @queueTodoTab.
+  ///
+  /// In en, this message translates to:
+  /// **'To do'**
+  String get queueTodoTab;
+
+  /// No description provided for @queueTodoTabLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To do: {count}'**
+  String queueTodoTabLabel(int count);
+
+  /// No description provided for @queueTodoEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to do. The queue is not waiting on anyone.'**
+  String get queueTodoEmpty;
+
+  /// No description provided for @queueTodoPlateClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the plate is clear'**
+  String get queueTodoPlateClear;
+
+  /// No description provided for @queueTodoPlateChangerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate changer empty'**
+  String get queueTodoPlateChangerEmpty;
+
+  /// No description provided for @queueTodoLoadFilament.
+  ///
+  /// In en, this message translates to:
+  /// **'Load filament'**
+  String get queueTodoLoadFilament;
+
+  /// No description provided for @queueTodoLoadFilamentOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Load filament on {printers}'**
+  String queueTodoLoadFilamentOn(String printers);
+
+  /// No description provided for @queueTodoReplaceSpool.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace spool'**
+  String get queueTodoReplaceSpool;
+
+  /// No description provided for @queueTodoReplaceSpoolOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace spool on {printers}'**
+  String queueTodoReplaceSpoolOn(String printers);
+
+  /// No description provided for @queueTodoOr.
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get queueTodoOr;
+
+  /// No description provided for @queueTodoStartStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the staged job'**
+  String get queueTodoStartStaged;
+
+  /// No description provided for @queueTodoSensor.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked by a sensor'**
+  String get queueTodoSensor;
+
+  /// No description provided for @queueTodoPowerOnFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer did not power on'**
+  String get queueTodoPowerOnFailed;
+
+  /// No description provided for @queueTodoUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get queueTodoUnknown;
+
+  /// No description provided for @queueTodoJobs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 job} other{{count} jobs}}'**
+  String queueTodoJobs(int count);
+
+  /// No description provided for @queueTodoNoStock.
+  ///
+  /// In en, this message translates to:
+  /// **'none left in inventory'**
+  String get queueTodoNoStock;
+
+  /// No description provided for @queueTodoShortPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough {filament}'**
+  String queueTodoShortPlain(String filament);
+
+  /// No description provided for @queueTodoShortIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough {filament} in {slots}'**
+  String queueTodoShortIn(String filament, String slots);
+
+  /// No description provided for @queueTodoShortHas.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough {filament}: {slots} has {remaining} g'**
+  String queueTodoShortHas(String filament, String slots, int remaining);
+
+  /// No description provided for @queueTodoShortNeeds.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough {filament}: {slots} has {remaining} g, the job needs {required} g'**
+  String queueTodoShortNeeds(
+    String filament,
+    String slots,
+    int remaining,
+    int required,
+  );
+
+  /// Under a printer a file cannot be sent to: the model the file was sliced for
+  ///
+  /// In en, this message translates to:
+  /// **'incompatible with {model} G-code'**
+  String queuePrinterWrongGcode(String model);
+
+  /// Error under the printer select of a queued job whose printer cannot run its file
+  ///
+  /// In en, this message translates to:
+  /// **'Sliced for {sliced}, cannot print on {model}'**
+  String queuePrinterWrongGcodeNote(String sliced, String model);
+
+  /// Watch printer picker: this printer's model cannot run the job's file
+  ///
+  /// In en, this message translates to:
+  /// **'Other model'**
+  String get wearPrinterOtherModel;
+
+  /// Spool form: lowest nozzle temperature of the spool, in °C
+  ///
+  /// In en, this message translates to:
+  /// **'Nozzle min.'**
+  String get inventoryFieldNozzleMin;
+
+  /// Spool form: highest nozzle temperature, beside the lowest
+  ///
+  /// In en, this message translates to:
+  /// **'Max.'**
+  String get inventoryFieldNozzleMax;
+
+  /// Under the nozzle temperature fields when the slicer preset filled them
+  ///
+  /// In en, this message translates to:
+  /// **'From preset'**
+  String get inventoryNozzleFromPreset;
+
+  /// Error: only one end of the nozzle temperature range is filled in
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both temperatures or neither'**
+  String get inventoryNozzleIncomplete;
+
+  /// Error: the nozzle temperature range is not whole degrees from 1 to 500 in ascending order
+  ///
+  /// In en, this message translates to:
+  /// **'Whole degrees 1–500, min. not above max.'**
+  String get inventoryNozzleInvalid;
+
+  /// Slice form card: the nozzle choice of a single-nozzle printer
+  ///
+  /// In en, this message translates to:
+  /// **'Nozzle'**
+  String get sliceNozzle;
+
+  /// Slice form card and sheet: the nozzle choices of a dual-nozzle printer
+  ///
+  /// In en, this message translates to:
+  /// **'Nozzles'**
+  String get sliceNozzles;
+
+  /// Nozzle card: the flow was read off this printer
+  ///
+  /// In en, this message translates to:
+  /// **'As fitted on {name}'**
+  String sliceNozzleAsFitted(String name);
+
+  /// Nozzle card: no online printer says which flow its nozzle is
+  ///
+  /// In en, this message translates to:
+  /// **'No printer reports its flow'**
+  String get sliceNozzleFlowUnknown;
+
+  /// Heading of the flow choice in the nozzle sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Flow'**
+  String get sliceNozzleFlowSection;
+
+  /// Heading of the per-filament nozzle side in the nozzle sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Side per filament'**
+  String get sliceNozzleSideSection;
+
+  /// Left nozzle
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get sliceSideLeft;
+
+  /// Right nozzle
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get sliceSideRight;
+
+  /// The server picks the nozzle side
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get sliceSideAuto;
+
+  /// Auto, naming the side the nozzle sizes decide
+  ///
+  /// In en, this message translates to:
+  /// **'Auto: {side}'**
+  String sliceSideAutoTo(String side);
+
+  /// Warning under a filament's side: the nozzle there is another size
+  ///
+  /// In en, this message translates to:
+  /// **'{printer} has a {size} mm nozzle there, the profile is for {profile} mm'**
+  String sliceNozzleMisfit(String printer, String size, String profile);
+
+  /// The same warning on the closed nozzle card
+  ///
+  /// In en, this message translates to:
+  /// **'Filament {n}, {side}: {size} mm nozzle, profile {profile} mm'**
+  String sliceNozzleMisfitRow(
+    String n,
+    String side,
+    String size,
+    String profile,
+  );
+
+  /// No description provided for @queueLabelField.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get queueLabelField;
+
+  /// No description provided for @queueLabelPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. #7652'**
+  String get queueLabelPlaceholder;
+
+  /// No description provided for @queueLabelFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by label'**
+  String get queueLabelFilterHint;
+
+  /// No description provided for @queueLabelSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set to'**
+  String get queueLabelSet;
+
+  /// No description provided for @queueLabelRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get queueLabelRemove;
+
+  /// No description provided for @queueLabelSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'Label: {label}'**
+  String queueLabelSemantic(String label);
+
+  /// No description provided for @queueHistoryClearLabelledMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove the 1 job shown by this filter from the history?} other{Remove the {count} jobs shown by this filter from the history?}}'**
+  String queueHistoryClearLabelledMessage(int count);
+
+  /// No description provided for @projectFileDoneOfTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Done {done} / {target}'**
+  String projectFileDoneOfTarget(int done, int target);
+
+  /// No description provided for @projectFileDoneCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Done: {count}'**
+  String projectFileDoneCount(int count);
+
+  /// No description provided for @projectFilePrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} printing'**
+  String projectFilePrinting(int count);
+
+  /// No description provided for @projectFileQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} queued'**
+  String projectFileQueued(int count);
+
+  /// No description provided for @projectFileFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String projectFileFailed(int count);
+
+  /// No description provided for @projectFileRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} rejected'**
+  String projectFileRejected(int count);
+
+  /// No description provided for @projectPlannedSets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} planned'**
+  String projectPlannedSets(int count);
+
+  /// No description provided for @projectFileFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Print status'**
+  String get projectFileFilterLabel;
+
+  /// No description provided for @projectFileFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get projectFileFilterAll;
+
+  /// No description provided for @projectFileFilterNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get projectFileFilterNotStarted;
+
+  /// No description provided for @projectFileFilterQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get projectFileFilterQueued;
+
+  /// No description provided for @projectFileFilterPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing'**
+  String get projectFileFilterPrinting;
+
+  /// No description provided for @projectFileFilterFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get projectFileFilterFailed;
+
+  /// No description provided for @projectFileFilterDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get projectFileFilterDone;
+
+  /// No description provided for @projectFileFilterRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining'**
+  String get projectFileFilterRemaining;
+
+  /// No description provided for @projectFileFilterOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} ({count})'**
+  String projectFileFilterOption(String name, int count);
+
+  /// No description provided for @projectFileFilterNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No files match the filter.'**
+  String get projectFileFilterNoMatch;
+
+  /// No description provided for @queueVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Versions'**
+  String get queueVersions;
+
+  /// No description provided for @queueVersionsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'These versions were set when the job was queued. Cancel it and queue it again to change them.'**
+  String get queueVersionsNote;
+
+  /// No description provided for @fmVersionsDeleteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete all versions'**
+  String get fmVersionsDeleteAll;
+
+  /// No description provided for @fmVersionsDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes all {count} versions of “{name}”.'**
+  String fmVersionsDeleteConfirm(int count, String name);
+
+  /// No description provided for @fmVersionsDeleteElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} of them is in another folder.} other{{count} of them are in other folders.}}'**
+  String fmVersionsDeleteElsewhere(int count);
+
+  /// No description provided for @fmVersionsUngroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The {count} versions of “{name}” become separate files again. No file is deleted.'**
+  String fmVersionsUngroupConfirm(int count, String name);
+
+  /// No description provided for @fmVersionsRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from group'**
+  String get fmVersionsRemove;
+
+  /// No description provided for @fmVersionsRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from the group'**
+  String get fmVersionsRemoved;
+
+  /// No description provided for @fmVersionsLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You may not change this group'**
+  String get fmVersionsLocked;
+
+  /// No description provided for @fmVersionsDeleteDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'You may not delete every version'**
+  String get fmVersionsDeleteDenied;
+
+  /// No description provided for @fmVersionsInFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'in {folder}'**
+  String fmVersionsInFolder(String folder);
+
+  /// No description provided for @fmVersionsInRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'in the library root'**
+  String get fmVersionsInRoot;
+
+  /// No description provided for @fmVersionsElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'in another folder'**
+  String get fmVersionsElsewhere;
+
+  /// No description provided for @fmVersionsMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed'**
+  String get fmVersionsMixed;
+
+  /// No description provided for @fmVersionsPartialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add as one job?'**
+  String get fmVersionsPartialTitle;
+
+  /// No description provided for @fmVersionsPartialMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{selected} of {total} versions of “{name}” are selected. Add all {total} as one job with printer alternatives?'**
+  String fmVersionsPartialMessage(int selected, int total, String name);
+
+  /// No description provided for @fmVersionsAsOneJob.
+  ///
+  /// In en, this message translates to:
+  /// **'As one job'**
+  String get fmVersionsAsOneJob;
+
+  /// No description provided for @fmVersionsSelectedOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected only'**
+  String get fmVersionsSelectedOnly;
+
+  /// No description provided for @preheatHeating.
+  ///
+  /// In en, this message translates to:
+  /// **'Preheating'**
+  String get preheatHeating;
+
+  /// No description provided for @preheatSoaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Heat soak'**
+  String get preheatSoaking;
+
+  /// No description provided for @preheatSoakLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left'**
+  String preheatSoakLeft(String time);
+
+  /// No description provided for @preheatBed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bed {now} / {target} °C'**
+  String preheatBed(String now, int target);
+
+  /// No description provided for @preheatChamber.
+  ///
+  /// In en, this message translates to:
+  /// **'Chamber {now} / {target} °C'**
+  String preheatChamber(String now, int target);
+
+  /// No description provided for @preheatStartNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Start now'**
+  String get preheatStartNow;
+
+  /// No description provided for @preheatGone.
+  ///
+  /// In en, this message translates to:
+  /// **'The job is no longer preheating'**
+  String get preheatGone;
+
+  /// No description provided for @preheatShortChamber.
+  ///
+  /// In en, this message translates to:
+  /// **'Chamber reached {reached} of {target} °C, starting anyway'**
+  String preheatShortChamber(int reached, int target);
+
+  /// No description provided for @preheatShortBed.
+  ///
+  /// In en, this message translates to:
+  /// **'Bed reached {reached} of {target} °C, starting anyway'**
+  String preheatShortBed(int reached, int target);
+
+  /// No description provided for @preheatNoteChamber.
+  ///
+  /// In en, this message translates to:
+  /// **'After {minutes} min of preheating the chamber was at {reached} of {target} °C. Sent anyway.'**
+  String preheatNoteChamber(int minutes, int reached, int target);
+
+  /// No description provided for @preheatNoteBed.
+  ///
+  /// In en, this message translates to:
+  /// **'After {minutes} min of preheating the bed was at {reached} of {target} °C. Sent anyway.'**
+  String preheatNoteBed(int minutes, int reached, int target);
+
+  /// No description provided for @threedfpDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up filaments by barcode and see store prices with a Reorder link in the spool form. Every user connects their own account; a free account allows 100 lookups a month.'**
+  String get threedfpDescription;
+
+  /// No description provided for @threedfpConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get threedfpConnected;
+
+  /// No description provided for @threedfpConnectedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected as {email}'**
+  String threedfpConnectedAs(String email);
+
+  /// No description provided for @threedfpConnectedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to 3D Filament Profiles'**
+  String get threedfpConnectedToast;
+
+  /// No description provided for @threedfpPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Plan: {plan}'**
+  String threedfpPlan(String plan);
+
+  /// No description provided for @threedfpPlanFree.
+  ///
+  /// In en, this message translates to:
+  /// **'Free'**
+  String get threedfpPlanFree;
+
+  /// No description provided for @threedfpPlanApi.
+  ///
+  /// In en, this message translates to:
+  /// **'API access'**
+  String get threedfpPlanApi;
+
+  /// No description provided for @threedfpQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {limit} requests left this month'**
+  String threedfpQuota(int remaining, int limit);
+
+  /// No description provided for @threedfpSyncNeedsApi.
+  ///
+  /// In en, this message translates to:
+  /// **'Spool sync needs API access on 3D Filament Profiles.'**
+  String get threedfpSyncNeedsApi;
+
+  /// No description provided for @threedfpUpgrade.
+  ///
+  /// In en, this message translates to:
+  /// **'Get API access'**
+  String get threedfpUpgrade;
+
+  /// No description provided for @threedfpDisconnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect'**
+  String get threedfpDisconnect;
+
+  /// No description provided for @threedfpDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnected from 3D Filament Profiles'**
+  String get threedfpDisconnected;
+
+  /// No description provided for @threedfpDeviceInstruction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open 3D Filament Profiles, check that it shows this code, and approve. Bambuddy connects as soon as you do.'**
+  String get threedfpDeviceInstruction;
+
+  /// No description provided for @threedfpDeviceOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open 3D Filament Profiles'**
+  String get threedfpDeviceOpen;
+
+  /// No description provided for @threedfpDeviceWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for approval… (code expires in {time})'**
+  String threedfpDeviceWaiting(String time);
+
+  /// No description provided for @threedfpStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start connecting to 3D Filament Profiles.'**
+  String get threedfpStartFailed;
+
+  /// No description provided for @threedfpDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection was denied on 3D Filament Profiles.'**
+  String get threedfpDenied;
+
+  /// No description provided for @threedfpExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The code expired. Tap Connect to try again.'**
+  String get threedfpExpired;
+
+  /// No description provided for @threedfpPollFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Lost contact while waiting for approval. Please try again.'**
+  String get threedfpPollFailed;
+
+  /// No description provided for @threedfpAccountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the account details from 3D Filament Profiles.'**
+  String get threedfpAccountFailed;
+
+  /// No description provided for @threedfpDisconnectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not disconnect from 3D Filament Profiles.'**
+  String get threedfpDisconnectFailed;
+
+  /// No description provided for @threedfpPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode, filament ID or link'**
+  String get threedfpPlaceholder;
+
+  /// No description provided for @threedfpLookup.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up'**
+  String get threedfpLookup;
+
+  /// No description provided for @threedfpPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Several filaments match. Pick one:'**
+  String get threedfpPick;
+
+  /// No description provided for @threedfpNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found on 3D Filament Profiles.'**
+  String get threedfpNoResults;
+
+  /// No description provided for @threedfpApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Filled in from 3D Filament Profiles'**
+  String get threedfpApplied;
+
+  /// No description provided for @threedfpLinkedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked to 3D Filament Profiles filament #{id}'**
+  String threedfpLinkedTo(int id);
+
+  /// No description provided for @threedfpViewOn.
+  ///
+  /// In en, this message translates to:
+  /// **'View on 3D Filament Profiles'**
+  String get threedfpViewOn;
+
+  /// No description provided for @threedfpUnlink.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get threedfpUnlink;
+
+  /// No description provided for @threedfpReorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder'**
+  String get threedfpReorder;
+
+  /// No description provided for @threedfpNoStores.
+  ///
+  /// In en, this message translates to:
+  /// **'No store price known.'**
+  String get threedfpNoStores;
+
+  /// No description provided for @threedfpDiscontinued.
+  ///
+  /// In en, this message translates to:
+  /// **'Discontinued'**
+  String get threedfpDiscontinued;
+
+  /// No description provided for @threedfpInStock.
+  ///
+  /// In en, this message translates to:
+  /// **'in stock'**
+  String get threedfpInStock;
+
+  /// No description provided for @threedfpOutOfStock.
+  ///
+  /// In en, this message translates to:
+  /// **'out of stock'**
+  String get threedfpOutOfStock;
+
+  /// No description provided for @threedfpLinkSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The spool was saved, but its 3D Filament Profiles link was not.'**
+  String get threedfpLinkSaveFailed;
+
+  /// No description provided for @threedfpErrorDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Filament Profiles no longer accepts the connection. Connect again in Settings.'**
+  String get threedfpErrorDisconnected;
+
+  /// No description provided for @threedfpErrorNoAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Your 3D Filament Profiles plan does not include this.'**
+  String get threedfpErrorNoAccess;
+
+  /// No description provided for @threedfpErrorRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The 3D Filament Profiles request limit is reached. Try again later.'**
+  String get threedfpErrorRateLimited;
+
+  /// No description provided for @threedfpErrorBadQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a barcode, a filament ID or a link to a filament.'**
+  String get threedfpErrorBadQuery;
+
+  /// No description provided for @threedfpErrorFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Filament Profiles could not be reached.'**
+  String get threedfpErrorFailed;
+
+  /// No description provided for @serverSettingsThreedfpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament lookup by barcode and shop prices'**
+  String get serverSettingsThreedfpSubtitle;
+
+  /// No description provided for @threedfpConnect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get threedfpConnect;
+
+  /// No description provided for @threedfpConnectHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect it in server settings to look spools up'**
+  String get threedfpConnectHint;
+
+  /// No description provided for @threedfpFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from a barcode, ID or link'**
+  String get threedfpFill;
+
+  /// No description provided for @threedfpScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan barcode'**
+  String get threedfpScan;
+
+  /// No description provided for @threedfpScanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the barcode on the box or spool'**
+  String get threedfpScanHint;
+
+  /// No description provided for @threedfpShops.
+  ///
+  /// In en, this message translates to:
+  /// **'Shops: {count}'**
+  String threedfpShops(int count);
+
+  /// No description provided for @threedfpSearchAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Search another'**
+  String get threedfpSearchAnother;
+
+  /// No description provided for @threedfpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Filament Profiles'**
+  String get threedfpTitle;
+
+  /// No description provided for @threedfpLinkReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The link of this spool could not be read. Tap to retry.'**
+  String get threedfpLinkReadFailed;
+
+  /// No description provided for @cameraNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'You do not have permission to view cameras'**
+  String get cameraNoPermission;
+
+  /// No description provided for @cameraOwnPrintOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'You can only watch the camera while a print you queued is running here'**
+  String get cameraOwnPrintOnly;
+
+  /// No description provided for @groupCameraViewOwnHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only while the printer runs a print they queued themselves.'**
+  String get groupCameraViewOwnHint;
+
+  /// No description provided for @queueSettingsInventoryColoursTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show inventory colours'**
+  String get queueSettingsInventoryColoursTitle;
+
+  /// No description provided for @queueSettingsInventoryColoursDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers inventory colours no printer has loaded, with their stock, when a job targets any printer of a model.'**
+  String get queueSettingsInventoryColoursDesc;
+
+  /// No description provided for @queueOverrideGroupLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded now'**
+  String get queueOverrideGroupLoaded;
+
+  /// No description provided for @queueOverrideGroupInventory.
+  ///
+  /// In en, this message translates to:
+  /// **'In inventory, not loaded'**
+  String get queueOverrideGroupInventory;
+
+  /// No description provided for @queueOverrideGroupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved with this job'**
+  String get queueOverrideGroupSaved;
+
+  /// No description provided for @queueStockSpools.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 spool} other{{count} spools}}'**
+  String queueStockSpools(int count);
+
+  /// No description provided for @queueStockNone.
+  ///
+  /// In en, this message translates to:
+  /// **'none left in inventory'**
+  String get queueStockNone;
+
+  /// No description provided for @queueStockNoneWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'None of this filament is left in the inventory.'**
+  String get queueStockNoneWarning;
+
+  /// No description provided for @queueStockNoneWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'The job will wait until it is loaded.'**
+  String get queueStockNoneWaits;
+
+  /// No description provided for @queueStockShortWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This job needs {required} g of this filament; the inventory has {remaining} g.'**
+  String queueStockShortWarning(int required, int remaining);
+
+  /// No description provided for @notifEvtFilamentWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Job waiting for filament'**
+  String get notifEvtFilamentWait;
+
+  /// No description provided for @notifEvtFilamentWaitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A queued job needs filament loaded or bought'**
+  String get notifEvtFilamentWaitDesc;
+
+  /// No description provided for @notifFilamentWaitWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament alert'**
+  String get notifFilamentWaitWhen;
+
+  /// No description provided for @notifFilamentWaitAlways.
+  ///
+  /// In en, this message translates to:
+  /// **'Always'**
+  String get notifFilamentWaitAlways;
+
+  /// No description provided for @notifFilamentWaitNoStock.
+  ///
+  /// In en, this message translates to:
+  /// **'None in stock'**
+  String get notifFilamentWaitNoStock;
+
+  /// No description provided for @notifFilamentWaitNeedsSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Only sent while “Show inventory colours” is on.'**
+  String get notifFilamentWaitNeedsSetting;
+
+  /// No description provided for @notifFilamentOutOfStockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament out of stock'**
+  String get notifFilamentOutOfStockTitle;
+
+  /// No description provided for @notifFilamentWaitLoadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{jobs} ({printer}): load {filament}'**
+  String notifFilamentWaitLoadBody(
+    String jobs,
+    String printer,
+    String filament,
+  );
+
+  /// No description provided for @notifFilamentWaitNoStockBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{jobs} ({printer}) is waiting for {filament}'**
+  String notifFilamentWaitNoStockBody(
+    String jobs,
+    String printer,
+    String filament,
+  );
+
+  /// No description provided for @notifFilamentWaitShortBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{jobs} ({printer}): {detail}'**
+  String notifFilamentWaitShortBody(String jobs, String printer, String detail);
+
+  /// No description provided for @filamentBlockedSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Your group can\'t use {filament}'**
+  String filamentBlockedSlot(String filament);
+
+  /// No description provided for @filamentBlockedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'This file uses a filament your group can\'t print with: {filaments}'**
+  String filamentBlockedFile(String filaments);
+
+  /// No description provided for @mappingStatusBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked'**
+  String get mappingStatusBlocked;
+
+  /// No description provided for @groupFilamentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament access'**
+  String get groupFilamentsTitle;
+
+  /// No description provided for @groupFilamentsAdmins.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators can always use every filament.'**
+  String get groupFilamentsAdmins;
+
+  /// No description provided for @groupFilamentsLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit filaments'**
+  String get groupFilamentsLimit;
+
+  /// No description provided for @groupFilamentsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Not limited: members may print with any filament.'**
+  String get groupFilamentsOpen;
+
+  /// No description provided for @groupFilamentsBlockMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Block these filaments'**
+  String get groupFilamentsBlockMode;
+
+  /// No description provided for @groupFilamentsAllowMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow only these filaments'**
+  String get groupFilamentsAllowMode;
+
+  /// No description provided for @groupFilamentsMaterial.
+  ///
+  /// In en, this message translates to:
+  /// **'Material type'**
+  String get groupFilamentsMaterial;
+
+  /// No description provided for @groupFilamentsId.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament ID'**
+  String get groupFilamentsId;
+
+  /// No description provided for @groupFilamentsValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Rule value'**
+  String get groupFilamentsValue;
+
+  /// No description provided for @groupFilamentsMaterialExample.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. PETG'**
+  String get groupFilamentsMaterialExample;
+
+  /// No description provided for @groupFilamentsIdExample.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. GFG03'**
+  String get groupFilamentsIdExample;
+
+  /// No description provided for @groupFilamentsAddRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Add rule'**
+  String get groupFilamentsAddRule;
+
+  /// No description provided for @groupFilamentsRemoveRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {value}'**
+  String groupFilamentsRemoveRule(String value);
+
+  /// No description provided for @groupFilamentsNoRules.
+  ///
+  /// In en, this message translates to:
+  /// **'No rules yet.'**
+  String get groupFilamentsNoRules;
+
+  /// No description provided for @groupFilamentsEmptyAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'With no rules, an allow list blocks every filament.'**
+  String get groupFilamentsEmptyAllow;
+
+  /// No description provided for @groupFilamentsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A material type matches by its name (PETG does not match PETG-CF); PA-CF, PA12-CF and PAHT-CF count as one material, as the printer treats them. A filament ID is the slicer preset ID, e.g. GFG03 for Bambu PETG Matte. A member may use a filament if any of their limited groups allows it.'**
+  String get groupFilamentsHint;
+
+  /// No description provided for @groupFilamentsSummaryOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Not limited'**
+  String get groupFilamentsSummaryOpen;
+
+  /// No description provided for @groupFilamentsSummaryBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks: {values}'**
+  String groupFilamentsSummaryBlock(String values);
+
+  /// No description provided for @groupFilamentsSummaryAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'Only: {values}'**
+  String groupFilamentsSummaryAllow(String values);
+
+  /// No description provided for @groupFilamentsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get groupFilamentsDone;
+
+  /// No description provided for @nozzleFlowTpuHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'TPU High Flow'**
+  String get nozzleFlowTpuHigh;
+
+  /// No description provided for @nozzleFlowTpu285.
+  ///
+  /// In en, this message translates to:
+  /// **'TPU 2.85 mm'**
+  String get nozzleFlowTpu285;
+
+  /// No description provided for @nozzleFlowE3dHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'E3D High Flow'**
+  String get nozzleFlowE3dHigh;
+
+  /// No description provided for @serverLabelPrinterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Brother QL on the server\'s network, for everyone'**
+  String get serverLabelPrinterSubtitle;
+
+  /// No description provided for @serverLabelPrinterType.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer type'**
+  String get serverLabelPrinterType;
+
+  /// No description provided for @serverLabelPrinterOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get serverLabelPrinterOff;
+
+  /// No description provided for @serverLabelPrinterBrotherQl.
+  ///
+  /// In en, this message translates to:
+  /// **'Brother QL (network)'**
+  String get serverLabelPrinterBrotherQl;
+
+  /// No description provided for @serverLabelPrinterAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get serverLabelPrinterAddress;
+
+  /// No description provided for @serverLabelPrinterModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer model'**
+  String get serverLabelPrinterModel;
+
+  /// No description provided for @serverLabelPrinterTape.
+  ///
+  /// In en, this message translates to:
+  /// **'Loaded tape'**
+  String get serverLabelPrinterTape;
+
+  /// No description provided for @serverLabelPrinterTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test print'**
+  String get serverLabelPrinterTest;
+
+  /// No description provided for @serverLabelPrinterTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test label sent.'**
+  String get serverLabelPrinterTestSent;
+
+  /// No description provided for @serverLabelPrinterTestAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'Test label sent. Printer answered: {width} mm {media} tape'**
+  String serverLabelPrinterTestAnswered(int width, String media);
+
+  /// No description provided for @serverLabelPrinterTestErrors.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer reports: {errors}'**
+  String serverLabelPrinterTestErrors(String errors);
+
+  /// No description provided for @serverLabelPrinterSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Label printer saved'**
+  String get serverLabelPrinterSaved;
+
+  /// No description provided for @labelRollTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll (label printer tape)'**
+  String get labelRollTemplate;
+
+  /// No description provided for @labelRollTemplateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Continuous tape cut to the length you choose.'**
+  String get labelRollTemplateHint;
+
+  /// No description provided for @labelRollMedia.
+  ///
+  /// In en, this message translates to:
+  /// **'Media size'**
+  String get labelRollMedia;
+
+  /// No description provided for @labelRollLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length (mm)'**
+  String get labelRollLength;
+
+  /// No description provided for @labelRollLengthInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a length from {min} to {max} mm.'**
+  String labelRollLengthInvalid(int min, int max);
+
+  /// No description provided for @labelSendServerPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Server\'s printer'**
+  String get labelSendServerPrinter;
+
+  /// No description provided for @labelServerPrintNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed in black and white on the label printer.'**
+  String get labelServerPrintNote;
+
+  /// No description provided for @labelServerPrintMono.
+  ///
+  /// In en, this message translates to:
+  /// **'Always black and white on the label printer.'**
+  String get labelServerPrintMono;
+
+  /// No description provided for @labelServerPrintWrongTape.
+  ///
+  /// In en, this message translates to:
+  /// **'The label printer holds {media} tape.'**
+  String labelServerPrintWrongTape(String media);
+
+  /// No description provided for @labelServerPrintTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {max} labels at once. Pick fewer spools.'**
+  String labelServerPrintTooMany(int max);
+
+  /// No description provided for @labelServerPrintTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} mm of tape is over the {max} mm limit of one print. Pick fewer or shorter labels.'**
+  String labelServerPrintTooLong(int total, int max);
+
+  /// No description provided for @labelJobPrinting.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing labels: {count}…'**
+  String labelJobPrinting(int count);
+
+  /// No description provided for @labelJobPrinted.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels printed: {count}'**
+  String labelJobPrinted(int count);
+
+  /// No description provided for @labelJobError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not print: {reason}'**
+  String labelJobError(String reason);
+
+  /// No description provided for @labelJobFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The labels were not printed.'**
+  String get labelJobFailed;
+
+  /// No description provided for @labelJobUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'The server no longer knows this print. Check whether the labels came out.'**
+  String get labelJobUnknown;
+
+  /// No description provided for @labelJobTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Still printing after 30 minutes. Check the label printer.'**
+  String get labelJobTimedOut;
+
+  /// No description provided for @labelJobUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'The server stopped answering. Check whether the labels came out.'**
+  String get labelJobUnreachable;
+
+  /// No description provided for @spoolPrintLabelAfterSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Print label after saving'**
+  String get spoolPrintLabelAfterSave;
+
+  /// No description provided for @spoolPrintLabelAfterSaveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On the server\'s label printer'**
+  String get spoolPrintLabelAfterSaveHint;
+
+  /// No description provided for @spoolLabelPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Spool saved, but the label did not print: {reason}'**
+  String spoolLabelPrintFailed(String reason);
+
+  /// No description provided for @spoolLabelPrintPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Spools saved, but printing stopped after {printed} of {total} labels: {reason}'**
+  String spoolLabelPrintPartial(int printed, int total, String reason);
+
+  /// No description provided for @projectLabelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Print label'**
+  String get projectLabelAction;
+
+  /// No description provided for @projectLabelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Project label'**
+  String get projectLabelTitle;
+
+  /// No description provided for @projectLabelQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity in the bag'**
+  String get projectLabelQuantity;
+
+  /// No description provided for @projectLabelQuantityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to print none'**
+  String get projectLabelQuantityHint;
+
+  /// No description provided for @projectLabelQuantityInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number from 1 to {max}.'**
+  String projectLabelQuantityInvalid(int max);
+
+  /// No description provided for @projectLabelNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get projectLabelNote;
+
+  /// No description provided for @projectLabelCopies.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of labels'**
+  String get projectLabelCopies;
+
+  /// No description provided for @projectLabelPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print on the server\'s printer'**
+  String get projectLabelPrint;
+
+  /// No description provided for @labelServerPrintRollOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'The server\'s printer takes the roll format only.'**
+  String get labelServerPrintRollOnly;
+
+  /// No description provided for @labelServerPrintTooLongFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} mm of labels is over the {max} mm limit of one print. Pick fewer.'**
+  String labelServerPrintTooLongFixed(int total, int max);
+
+  /// No description provided for @spoolLabelsPrintFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Spools saved, but the labels did not print: {reason}'**
+  String spoolLabelsPrintFailed(String reason);
+
+  /// No description provided for @newsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'DoYouHost news'**
+  String get newsTitle;
+
+  /// No description provided for @newsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Announcements about the app, fetched from news.doyouhost.dev. Off: the app does not contact that server.'**
+  String get newsDesc;
+
+  /// No description provided for @newsTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off DoYouHost news'**
+  String get newsTurnOff;
+
+  /// No description provided for @newsOffNote.
+  ///
+  /// In en, this message translates to:
+  /// **'DoYouHost news is off.'**
+  String get newsOffNote;
+
+  /// No description provided for @newsTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get newsTurnOn;
+
+  /// No description provided for @newsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load this post'**
+  String get newsLoadFailed;
+
+  /// No description provided for @newsVideoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not download the video'**
+  String get newsVideoFailed;
+
+  /// No description provided for @newsDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'{received} of {total}'**
+  String newsDownloading(String received, String total);
+
+  /// No description provided for @newsPostGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This post is no longer available.'**
+  String get newsPostGone;
+
+  /// No description provided for @usageSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Usage statistics'**
+  String get usageSectionTitle;
+
+  /// No description provided for @usageSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous usage statistics'**
+  String get usageSwitchTitle;
+
+  /// No description provided for @usageSwitchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.'**
+  String get usageSwitchDesc;
+
+  /// No description provided for @usageDetailsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What is sent'**
+  String get usageDetailsTitle;
+
+  /// No description provided for @usageDetailsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The list and an example'**
+  String get usageDetailsSubtitle;
+
+  /// No description provided for @usagePromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Help improve the app?'**
+  String get usagePromptTitle;
+
+  /// No description provided for @usagePromptBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.'**
+  String get usagePromptBody;
+
+  /// No description provided for @usagePromptDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'What exactly is sent'**
+  String get usagePromptDetails;
+
+  /// No description provided for @usagePromptAllow.
+  ///
+  /// In en, this message translates to:
+  /// **'I agree'**
+  String get usagePromptAllow;
+
+  /// No description provided for @usagePromptDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'No, thanks'**
+  String get usagePromptDecline;
+
+  /// No description provided for @usageSentHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get usageSentHeader;
+
+  /// No description provided for @usageSentScreens.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened screens'**
+  String get usageSentScreens;
+
+  /// No description provided for @usageSentScreensEx.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Queue'**
+  String get usageSentScreensEx;
+
+  /// No description provided for @usageSentTaps.
+  ///
+  /// In en, this message translates to:
+  /// **'Pressed buttons'**
+  String get usageSentTaps;
+
+  /// No description provided for @usageSentTapsEx.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Add to queue'**
+  String get usageSentTapsEx;
+
+  /// No description provided for @usageSentWrites.
+  ///
+  /// In en, this message translates to:
+  /// **'Writes the server accepted'**
+  String get usageSentWrites;
+
+  /// No description provided for @usageSentWritesEx.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g., Start print'**
+  String get usageSentWritesEx;
+
+  /// No description provided for @usageSentSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'App and Android version, language'**
+  String get usageSentSystem;
+
+  /// No description provided for @usageSentNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Once a day at most, with no count or time of use.'**
+  String get usageSentNote;
+
+  /// No description provided for @usageExampleHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Example: one day'**
+  String get usageExampleHeader;
+
+  /// No description provided for @usageNotSentHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent'**
+  String get usageNotSentHeader;
+
+  /// No description provided for @usageNotSentNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Names of printers, files and filaments'**
+  String get usageNotSentNames;
+
+  /// No description provided for @usageNotSentSecrets.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address, passwords and keys'**
+  String get usageNotSentSecrets;
+
+  /// No description provided for @usageNotSentDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone model'**
+  String get usageNotSentDevice;
+
+  /// No description provided for @usageSentServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Version of your bambuddy server, numbers only'**
+  String get usageSentServer;
+
+  /// No description provided for @usageServerNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted with Aptabase, open-source software, on the developer\'s own server.'**
+  String get usageServerNote;
 }
 
 class _AppLocalizationsDelegate
@@ -17902,6 +20209,7 @@ class _AppLocalizationsDelegate
     'es',
     'fr',
     'pl',
+    'pt',
     'zh',
   ].contains(locale.languageCode);
 
@@ -17910,6 +20218,18 @@ class _AppLocalizationsDelegate
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when language+country codes are specified.
+  switch (locale.languageCode) {
+    case 'pt':
+      {
+        switch (locale.countryCode) {
+          case 'BR':
+            return AppLocalizationsPtBr();
+        }
+        break;
+      }
+  }
+
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
     case 'de':
@@ -17922,6 +20242,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsFr();
     case 'pl':
       return AppLocalizationsPl();
+    case 'pt':
+      return AppLocalizationsPt();
     case 'zh':
       return AppLocalizationsZh();
   }

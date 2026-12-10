@@ -281,6 +281,11 @@ class WsProbe {
       'airduct': s.airductMode,
       'door_open': s.doorOpen == true ? true : null,
       'plate_wait': s.awaitingPlateClear == true ? true : null,
+      'preheat': switch (s.queuePreheat?.soaking) {
+        true => 'soak',
+        false => 'heating',
+        null => null,
+      },
       'extruder': s.activeExtruder,
       // Only on a machine with a Filament Track Switch fitted, which is the
       // only case where a slot's nozzle cannot be read off
@@ -296,6 +301,7 @@ class WsProbe {
     // localized sentence that can carry the printer's name.
     WsPlateNotEmpty(printerId: final id) => {'printer_id': id},
     WsPrintEvent(printerId: final id) => {'printer_id': id},
+    WsPlatesChanged(printerId: final id) => {'printer_id': id},
     // The file name is the user's own and stays out.
     WsBillingAlert(printerId: final id) => {'printer_id': id},
     _ => const {},
@@ -391,6 +397,7 @@ class WsProbe {
     WsArchiveUpdated() => 'archive_updated',
     WsPipelineRunUpdated() => 'pipeline_run_updated',
     WsPrintConfirmRequest() => 'print_confirm_request',
+    WsPlatesChanged() => 'printer_plates_changed',
     WsBillingAlert(kind: final kind) => switch (kind) {
       BillingAlertKind.killSwitch => 'kill_switch_triggered',
       BillingAlertKind.chargeFailed => 'billing_charge_failed',

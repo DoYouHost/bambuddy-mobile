@@ -168,10 +168,8 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
   /// Executes a mutation, then reloads the list (server is source of truth —
   /// no optimistic updates because writes are rare and data is computed).
   /// Exceptions propagate to the caller (UI shows snackbar), but state refreshes anyway.
-  /// Returns the created/modified spool (or null).
-  Future<Spool?> _mutate(
-    Future<Spool?> Function(InventoryRepository) action,
-  ) async {
+  /// Returns what [action] returns.
+  Future<T> _mutate<T>(Future<T> Function(InventoryRepository) action) async {
     final repo = ref.read(inventoryRepositoryProvider);
     try {
       return await action(repo);
@@ -185,9 +183,10 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
       _mutate((repo) => repo.createSpool(draft));
 
   /// Bulk-creates [quantity] identical spools ("restock") and reloads the list.
-  /// Returns how many were actually created. Exceptions propagate to the UI,
-  /// but the list refreshes regardless (mirrors [_mutate]).
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity) async {
+  /// Returns one entry per spool created ([SpoolInventorySource.bulkCreateSpools]).
+  /// Exceptions propagate to the UI, but the list refreshes regardless
+  /// (mirrors [_mutate]).
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity) async {
     final repo = ref.read(inventoryRepositoryProvider);
     try {
       return await repo.bulkCreateSpools(draft, quantity);
@@ -215,7 +214,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
   /// Assigns a spool to a slot, ensuring it occupies EXACTLY one slot:
   /// if it was elsewhere, [from] points to the old slot and we unpin it first (move).
   /// [from] == same slot → just assign.
-  Future<void> assignSpool(
+  Future<SlotConfigOutcome> assignSpool(
     SpoolAssignmentDraft draft, {
     SpoolAssignment? from,
   }) => _mutate((repo) async {
@@ -224,10 +223,11 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
         !(from.printerId == draft.printerId &&
             from.amsId == draft.amsId &&
             from.trayId == draft.trayId);
+    final SlotConfigOutcome outcome;
     if (moving && ref.read(assignmentMoveProvider).orFalse) {
       // One request, one commit: a refusal leaves the spool where it was, so
       // there is nothing to clear first and nothing to put back.
-      await repo.assignSpool(
+      outcome = await repo.assignSpool(
         SpoolAssignmentDraft(
           spoolId: draft.spoolId,
           printerId: draft.printerId,
@@ -243,7 +243,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
         await repo.unassignSpool(from.printerId, from.amsId, from.trayId);
       }
       try {
-        await repo.assignSpool(draft);
+        outcome = await repo.assignSpool(draft);
       } on Object {
         // A move that fails halfway puts the spool back where it was, rather
         // than leaving it in neither slot. If that fails too, the reload after
@@ -270,7 +270,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
     if (moving && from.printerId != draft.printerId) {
       _nudgeRepublish(from.printerId);
     }
-    return null;
+    return outcome;
   });
 
   Future<void> unassignSpool(int printerId, int amsId, int trayId) => _mutate(
@@ -1121,4 +1121,19 @@ final subtypeOptionsProvider = Provider.autoDispose<List<String>>((ref) {
     ..._commonSubtypes,
     for (final s in spools) s.subtype,
   ]);
+});
+
+/// The 3D Filament Profiles filament a spool is linked to (#2981); null for
+/// none, and on a server without links.
+final threedfpSpoolLinkProvider = FutureProvider.autoDispose.family<int?, int>((
+  ref,
+  spoolId,
+) async {
+  final inventory = ref.watch(inventoryRepositoryProvider);
+  final threedfp = ref.watch(threedfpRepositoryProvider);
+  final link = await threedfp.spoolLink(
+    spoolman: await inventory.backend() == InventoryBackend.spoolman,
+    spoolId: spoolId,
+  );
+  return link?.filamentId;
 });

@@ -15,13 +15,7 @@ import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
-
-const _passing = {
-  'overall': 'ok',
-  'checks': [
-    {'id': 'port_mqtt', 'status': 'pass'},
-  ],
-};
+import 'edit_printer_expect.dart';
 
 const _failing = {
   'overall': 'problems',
@@ -79,32 +73,6 @@ void main() {
     test('a stored rate goes back into the field without a trailing .0', () {
       expect(fmtRate(2), '2');
       expect(fmtRate(0.25), '0.25');
-    });
-  });
-
-  group('dispatchPriorityIsValid', () {
-    test('a whole number from 0 to the server\'s ceiling, or empty', () {
-      for (final ok in ['', '  ', '0', '7', ' 12 ', '100000']) {
-        expect(dispatchPriorityIsValid(ok), isTrue, reason: '"$ok"');
-      }
-    });
-
-    test('anything else is refused before the server 422s it', () {
-      for (final bad in [
-        '-1',
-        '100001',
-        '1.5',
-        '1,5',
-        'abc',
-        '1e3',
-        '٣',
-        '0x10',
-        '+5',
-        '-0',
-        '1000000',
-      ]) {
-        expect(dispatchPriorityIsValid(bad), isFalse, reason: '"$bad"');
-      }
     });
   });
 
@@ -213,25 +181,15 @@ void main() {
       expect(find.text(pl.editPrinterTitle), findsOneWidget);
       expect(find.text('0.25'), findsOneWidget);
 
-      server
-        ..onPost(
-          Endpoints.printersDiagnostic,
-          (s) => s.reply(200, _passing),
-          data: _diagnoseBody,
-        )
-        ..onPatch(
-          Endpoints.printer(1),
-          (s) => s.reply(200, {'id': 1, 'name': 'X1 Carbon'}),
-          data: {
-            'name': 'X1 Carbon',
-            'ip_address': '192.168.4.21',
-            'auto_archive': true,
-            'is_active': true,
-            'model': 'X1C',
-            'location': 'Workshop',
-            'wear_cost_per_hour': 1.5,
-          },
-        );
+      expectPrinterSave(server, {
+        'name': 'X1 Carbon',
+        'ip_address': '192.168.4.21',
+        'auto_archive': true,
+        'is_active': true,
+        'model': 'X1C',
+        'location': 'Workshop',
+        'wear_cost_per_hour': 1.5,
+      });
       await tester.enterText(wearField(), '1,5');
       await tester.tap(find.text(pl.editPrinterSubmit));
       await tester.pumpAndSettle();
@@ -246,24 +204,14 @@ void main() {
       await pump(tester, _printer(servesWearCost: false));
       expect(wearField(), findsNothing);
 
-      server
-        ..onPost(
-          Endpoints.printersDiagnostic,
-          (s) => s.reply(200, _passing),
-          data: _diagnoseBody,
-        )
-        ..onPatch(
-          Endpoints.printer(1),
-          (s) => s.reply(200, {'id': 1, 'name': 'X1 Carbon'}),
-          data: {
-            'name': 'X1 Carbon',
-            'ip_address': '192.168.4.21',
-            'auto_archive': true,
-            'is_active': true,
-            'model': 'X1C',
-            'location': 'Workshop',
-          },
-        );
+      expectPrinterSave(server, {
+        'name': 'X1 Carbon',
+        'ip_address': '192.168.4.21',
+        'auto_archive': true,
+        'is_active': true,
+        'model': 'X1C',
+        'location': 'Workshop',
+      });
       await tester.tap(find.text(pl.editPrinterSubmit));
       await tester.pumpAndSettle();
 
@@ -277,26 +225,16 @@ void main() {
 
     /// Answers the check and the save with the body the edit form should send
     /// for [_printer] once its priority is [priority].
-    void expectSave({required Object? priority}) => server
-      ..onPost(
-        Endpoints.printersDiagnostic,
-        (s) => s.reply(200, _passing),
-        data: _diagnoseBody,
-      )
-      ..onPatch(
-        Endpoints.printer(1),
-        (s) => s.reply(200, {'id': 1, 'name': 'X1 Carbon'}),
-        data: {
-          'name': 'X1 Carbon',
-          'ip_address': '192.168.4.21',
-          'auto_archive': true,
-          'is_active': true,
-          'model': 'X1C',
-          'location': 'Workshop',
-          'wear_cost_per_hour': 0.25,
-          'dispatch_priority': priority,
-        },
-      );
+    void expectSave({required Object? priority}) => expectPrinterSave(server, {
+      'name': 'X1 Carbon',
+      'ip_address': '192.168.4.21',
+      'auto_archive': true,
+      'is_active': true,
+      'model': 'X1C',
+      'location': 'Workshop',
+      'wear_cost_per_hour': 0.25,
+      'dispatch_priority': priority,
+    });
 
     testWidgets('the priority opens filled in and the typed one is saved', (
       tester,
@@ -358,25 +296,15 @@ void main() {
       expect(priorityField(), findsNothing);
 
       // The mock matches the exact body, so one carrying the key would 404.
-      server
-        ..onPost(
-          Endpoints.printersDiagnostic,
-          (s) => s.reply(200, _passing),
-          data: _diagnoseBody,
-        )
-        ..onPatch(
-          Endpoints.printer(1),
-          (s) => s.reply(200, {'id': 1, 'name': 'X1 Carbon'}),
-          data: {
-            'name': 'X1 Carbon',
-            'ip_address': '192.168.4.21',
-            'auto_archive': true,
-            'is_active': true,
-            'model': 'X1C',
-            'location': 'Workshop',
-            'wear_cost_per_hour': 0.25,
-          },
-        );
+      expectPrinterSave(server, {
+        'name': 'X1 Carbon',
+        'ip_address': '192.168.4.21',
+        'auto_archive': true,
+        'is_active': true,
+        'model': 'X1C',
+        'location': 'Workshop',
+        'wear_cost_per_hour': 0.25,
+      });
       await tester.tap(find.text(pl.editPrinterSubmit));
       await tester.pumpAndSettle();
 
@@ -496,25 +424,15 @@ void main() {
         tester,
       ) async {
         await pump(tester, _printer(), extra: managed());
-        server
-          ..onPost(
-            Endpoints.printersDiagnostic,
-            (s) => s.reply(200, _passing),
-            data: _diagnoseBody,
-          )
-          ..onPatch(
-            Endpoints.printer(1),
-            (s) => s.reply(200, {'id': 1, 'name': 'X1 Carbon'}),
-            data: {
-              'name': 'X1 Carbon',
-              'ip_address': '192.168.4.21',
-              'auto_archive': true,
-              'is_active': true,
-              'model': 'X1C',
-              'location': 'Attic',
-              'wear_cost_per_hour': 0.25,
-            },
-          );
+        expectPrinterSave(server, {
+          'name': 'X1 Carbon',
+          'ip_address': '192.168.4.21',
+          'auto_archive': true,
+          'is_active': true,
+          'model': 'X1C',
+          'location': 'Attic',
+          'wear_cost_per_hour': 0.25,
+        });
         await tester.enterText(
           find.descendant(
             of: byLogId('add_printer.location'),

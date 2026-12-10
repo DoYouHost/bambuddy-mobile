@@ -1,5 +1,6 @@
 import '../../core/printers/printer_bucket.dart';
 import '../announcements/announcements_widgets.dart';
+import '../announcements/app_update.dart';
 import 'package:app_util/app_util.dart';
 import 'dart:async';
 
@@ -20,6 +21,7 @@ import '../../core/notifications/battery_optimization.dart';
 import '../../core/settings/sign_in_reason.dart';
 import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../usage/usage_prompt.dart';
 import '../../l10n/error_messages.dart';
 import '../links/external_links_providers.dart';
 import '../links/external_links_screen.dart' show ExternalLinkBadge;
@@ -115,6 +117,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       // asking about.
       await _maybeRunTour();
       if (mounted) await _maybeOnboardNotifications();
+      // After the permission prompt, so the two never stack on a first run.
+      if (mounted) await askForUsageStats(context, ref);
     } catch (error, stack) {
       // Reported as an uncaught error at once, as the unawaited call would
       // have, rather than let out: the warning below is the one thing that
@@ -457,7 +461,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         },
         appBar: loggedAppBar(
           AppBar(
-            backgroundColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
             // Same button AppBar would build implicitly, but named for the log —
@@ -526,6 +529,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         body: Column(
           children: [
             const EdgeSessionBanner(),
+            const AppUpdateReadyBanner(),
             if (state.stale)
               ConnectionBanner(message: l10n.serverUnreachableStale)
             // WS resuming connection, but polling still provides fresh data —

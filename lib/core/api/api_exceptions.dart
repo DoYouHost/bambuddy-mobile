@@ -129,11 +129,16 @@ class EdgeAccessException extends AppApiException {
   const EdgeAccessException(
     super.code, {
     required this.host,
+    this.httpsPort = 443,
     super.method,
     super.path,
   });
 
   final String host;
+
+  /// The `https` port of [host]: the one of the hop that went to Cloudflare when
+  /// that hop was `https`, 443 when it was plain http.
+  final int httpsPort;
 }
 
 /// 4xx/5xx other than 401/403, or a response of unexpected shape.

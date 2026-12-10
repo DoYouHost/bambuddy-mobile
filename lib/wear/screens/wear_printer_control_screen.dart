@@ -12,6 +12,7 @@ import '../../data/printers_repository.dart';
 import '../../features/common/plate_clear.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
+import 'wear_queue_screen.dart';
 import '../wear_action.dart';
 import '../wear_theme.dart';
 import '../wear_providers.dart';
@@ -133,7 +134,12 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
               if (status?.isJobActive ?? false) _progress(l10n, status),
               const SizedBox(height: DashSpace.md),
               ..._faults(item),
-              ..._actions(item, fleet?.queuePending),
+              ..._actions(item, fleet),
+              ..._plug(item),
+              Padding(
+                padding: const EdgeInsets.only(top: WearSpace.inGroup),
+                child: WearQueueEntry(pending: fleet?.queuePending),
+              ),
               if (widget.showSettings) ...[
                 const SizedBox(height: DashSpace.xs),
                 const WearSettingsEntry(),
@@ -279,7 +285,8 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
     );
   }
 
-  List<Widget> _actions(PrinterWithStatus item, int? queuePending) {
+  List<Widget> _actions(PrinterWithStatus item, WearFleet? fleet) {
+    final queuePending = fleet?.queuePending;
     final l10n = AppLocalizations.of(context);
     final status = item.status;
     // The job decides the buttons, not the status bucket: a printing machine
@@ -310,7 +317,14 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
     // why — is [plateClearOffered], the same reading the phone card uses. The
     // failure it words itself is the pre-#2864 server refusing to release the
     // gate on a printer it cannot reach; that also withdraws this button.
-    if (plateClearOffered(ref, status)) {
+    // Never asked of the server for a cached frame: its buttons cannot be
+    // pressed, and a failed ask would be remembered as "off".
+    if (plateClearOffered(
+      ref,
+      status,
+      required: _stale ? fleet?.plateGate ?? false : fleet?.plateGate,
+      printerOverride: item.printer.requirePlateClear,
+    )) {
       buttons.add(
         _btn(
           l10n.wearClearPlate,
@@ -366,6 +380,102 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
           child: b,
         ),
     ];
+  }
+
+  /// The printer's smart plug, last under the actions, by the phone's rules:
+  /// there while the printer is offline (the way to wake it), locked during a
+  /// print, for a monitor-only or unreachable plug and after a 403, and every
+  /// switch asks first. The second line is the reading, or why it is locked —
+  /// the watch has no tooltip to say it in.
+  List<Widget> _plug(PrinterWithStatus item) {
+    final plug = ref.watch(wearPlugProvider(widget.printerId));
+    if (plug == null) return const [];
+    final forbidden = ref.watch(wearPlugForbiddenProvider);
+
+    final l10n = AppLocalizations.of(context);
+    final (plug: config, :status) = plug.reading;
+    final on = plug.isOn;
+    // Not the bare `isPrinting`: a dropped printer can keep reporting its job.
+    final printing = item.status?.isJobActive ?? false;
+    final reachable = status?.isReachable ?? true;
+    final reason = printing
+        ? l10n.widgetStatusPrinting
+        : config.isMonitorOnly
+        ? l10n.smartPlugMonitorOnly
+        : !reachable
+        ? l10n.smartPlugUnreachable
+        : forbidden
+        ? l10n.ctrlForbidden
+        : null;
+    final power = status?.powerW;
+    final reading = !on
+        ? l10n.smartPlugOff
+        : power == null
+        ? l10n.smartPlugOn
+        : '${l10n.smartPlugOn} · ${l10n.powerWatts(power.round())}';
+    final scheme = Theme.of(context).colorScheme;
+
+    return [
+      FilledButton.icon(
+        onPressed: reason != null || busy || _stale
+            ? null
+            : () => _confirmPlug(config.id, item.printer.name, !on),
+        icon: Icon(on ? Icons.power : Icons.power_off),
+        style: FilledButton.styleFrom(
+          backgroundColor: wearSurface,
+          foregroundColor: scheme.onSurface,
+          iconColor: on ? scheme.primary : null,
+          side: on && reason == null ? BorderSide(color: scheme.primary) : null,
+          disabledBackgroundColor: wearSurfaceHigh,
+          disabledForegroundColor: wearInert,
+        ),
+        label: SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _label(l10n.controllerPower),
+              // Wraps, unlike every other label here: a reason cut short
+              // explains nothing.
+              Text(reason ?? reading, style: wearButtonSecondaryLabel),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Future<void> _confirmPlug(int plugId, String name, bool on) async {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final body = on
+        ? l10n.smartPlugOnConfirmBody
+        : l10n.smartPlugOffConfirmBody;
+    final ok = await wearConfirm(
+      context,
+      icon: on ? Icons.power : Icons.power_off,
+      title: on ? l10n.smartPlugOnConfirmTitle : l10n.smartPlugOffConfirmTitle,
+      subtitle: '$name · $body',
+      // Red for cutting the power only, as on the phone.
+      confirmColor: on ? scheme.primary : wearDestructive,
+      onConfirmColor: on ? scheme.onPrimary : Colors.white,
+    );
+    if (!ok || !mounted) return;
+    // The question can outlive what it was asked about: the plug unassigned, the
+    // watch moved to another server, or a print started meanwhile.
+    final fleet = ref.read(wearFleetProvider).value?.printers ?? const [];
+    if (_find(fleet)?.status?.isJobActive ?? false) {
+      wearToast(
+        context,
+        l10n.smartPlugCantPowerOff,
+        tone: WearToastTone.failure,
+      );
+      return;
+    }
+    final provider = wearPlugProvider(widget.printerId);
+    if (ref.read(provider)?.reading.plug.id != plugId) return;
+    await _run(() => ref.read(provider.notifier).switchPlug(plugId, on: on));
   }
 
   Widget _btn(

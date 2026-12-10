@@ -59,7 +59,7 @@ void main() {
       find.byType(TextField),
       'https://makerworld.com/models/7',
     );
-    await tester.tap(find.widgetWithText(FilledButton, pl.mwResolve));
+    await tester.tap(find.widgetWithText(OutlinedButton, pl.mwResolve));
     await tester.pumpAndSettle();
 
     await tester.tap(find.widgetWithText(FilledButton, pl.mwImport));

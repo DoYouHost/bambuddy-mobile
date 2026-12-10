@@ -16,10 +16,9 @@ extension BambuddyAccent on DashTokens {
   Color get accentGreen => accent;
   Color get accentGreenInk => accentInk;
 
-  /// A box washed in [accent] with a soft outline of it: the banners and
-  /// notices that stand out from a card (merge, resume, no 3MF, locked group),
-  /// and the card's accent rows. Decoration only, like [cardBox]; the layout
-  /// stays with the caller.
+  /// A box washed in [accent] and outlined in it: the banners and notices that
+  /// stand out from a card, the card's accent rows and the accent chips.
+  /// Decoration only, like [cardBox]; the layout stays with the caller.
   ///
   /// [radius] is `lg` for a banner. A row that is itself the tap target takes
   /// its own, and so must the `Material` that clips its ripple.
@@ -27,7 +26,7 @@ extension BambuddyAccent on DashTokens {
       BoxDecoration(
         color: accent.withValues(alpha: DashAlpha.faint),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: accent.withValues(alpha: DashAlpha.soft)),
+        border: Border.all(color: accent.withValues(alpha: DashAlpha.outline)),
       );
 
   /// [bodyBold] in the primary ink: a section heading inside a sheet, or a

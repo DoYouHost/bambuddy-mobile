@@ -1,0 +1,26 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/inventory/labels/print",
+    "body": {
+      "spool_ids": [
+        41
+      ],
+      "template": "roll",
+      "roll": {
+        "tape": "62",
+        "length_mm": 40.0
+      },
+      "monochrome": true,
+      "fields": [
+        "brand",
+        "material",
+        "hex",
+        "name",
+        "location",
+        "qr",
+        "spool_id"
+      ]
+    }
+  }
+]

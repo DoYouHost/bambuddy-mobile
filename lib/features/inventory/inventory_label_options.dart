@@ -7,7 +7,7 @@ part of 'inventory_screen.dart';
 /// showed, so what the caller does is what the user saw. The chosen lines are
 /// kept per [template] — a small label has room for less than
 /// a large one.
-class _LabelOptionsSheet extends ConsumerWidget {
+class _LabelOptionsSheet extends ConsumerStatefulWidget {
   const _LabelOptionsSheet({
     required this.stock,
     required this.labelCount,
@@ -21,10 +21,38 @@ class _LabelOptionsSheet extends ConsumerWidget {
   final int labelCount;
   final int startingPosition;
 
-  SpoolLabelTemplate get template => stock.template;
+  @override
+  ConsumerState<_LabelOptionsSheet> createState() => _LabelOptionsState();
+}
+
+/// What "Print" closes the options with: where the labels go, and the tape and
+/// length shown, for the roll format.
+typedef _LabelChoice = ({LabelDestination destination, RollSpec? roll});
+
+class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
+  final _length = TextEditingController();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    _length.text = rollLengthText(
+      ref.read(labelPrintPrefsProvider).rollLength ?? rollDefaultLengthMm,
+    );
+  }
+
+  @override
+  void dispose() {
+    _length.dispose();
+    super.dispose();
+  }
+
+  LabelStock get stock => widget.stock;
+  SpoolLabelTemplate get template => stock.template;
+  int get labelCount => widget.labelCount;
+  int get startingPosition => widget.startingPosition;
+
+  @override
+  Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final prefs = ref.watch(labelPrintPrefsProvider);
@@ -45,11 +73,26 @@ class _LabelOptionsSheet extends ConsumerWidget {
             dpi: prefs.dpi,
           )
         : null;
+    final isRoll = template == SpoolLabelTemplate.roll;
+    final server = ref.watch(serverLabelPrinterProvider);
+    final printsOnServer =
+        (server?.configured ?? false) &&
+        ref.watch(permissionProvider(Permissions.inventoryUpdate));
+    final serverOffered = isRoll && printsOnServer;
     final destination = prefs.resolveDestination(
       printerSet: printerSet,
       printerFits: printerFits,
       png: png,
+      serverOffered: serverOffered,
     );
+    final onServer = destination == LabelDestination.serverPrinter;
+    final tape = rollTapeFor(prefs.rollTape, server);
+    final roll = isRoll ? RollSpec.from(tape, _length.text) : null;
+    final held = LabelTape.of(server?.tape);
+    final wrongTape = onServer && held != null && held.id != tape;
+    final cap = onServer && roll != null
+        ? printCapProblem(labelCount, roll.lengthMm)
+        : null;
     void update(LabelPrintPrefs next) =>
         ref.read(labelPrintPrefsProvider.notifier).set(next);
 
@@ -63,7 +106,8 @@ class _LabelOptionsSheet extends ConsumerWidget {
       ),
     );
 
-    // Two columns in the web picker's order; an odd one out sits left.
+    // Two columns in the web picker's order, an odd one out sits left; one
+    // where a half-width column would split a word.
     const all = SpoolLabelField.values;
     final half = (all.length / 2).ceil();
 
@@ -83,6 +127,23 @@ class _LabelOptionsSheet extends ConsumerWidget {
               ),
               children: [
                 Text(l10n.labelOptionsTitle, style: t.titleLg),
+                if (isRoll) ...[
+                  const SizedBox(height: DashSpace.lg),
+                  RollFields(
+                    area: 'label_options',
+                    tape: tape,
+                    length: _length,
+                    onTape: (v) => update(prefs.copyWith(rollTape: v)),
+                    onLength: (text) {
+                      // Kept once it is a length the server takes.
+                      final value = parseRollLength(text);
+                      setState(() {});
+                      if (value != null) {
+                        update(prefs.copyWith(rollLength: value));
+                      }
+                    },
+                  ),
+                ],
                 if (canChoose) ...[
                   const SizedBox(height: DashSpace.lg),
                   Row(
@@ -102,38 +163,54 @@ class _LabelOptionsSheet extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final column in [
-                        all.sublist(0, half),
-                        all.sublist(half),
-                      ])
-                        Expanded(
-                          child: Column(
-                            children: [
-                              for (final field in column)
-                                _CheckRow(
-                                  id: 'label_options.field',
-                                  value: fields.contains(field),
-                                  onChanged: (on) => toggle(field, on),
-                                  label: _labelFieldName(l10n, field),
-                                ),
-                            ],
-                          ),
-                        ),
-                    ],
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      // What a half-width column leaves beside the checkbox.
+                      final two = _wordsFit(
+                        context,
+                        [for (final f in all) _labelFieldName(l10n, f)],
+                        t.body,
+                        constraints.maxWidth / 2 - DashIcon.md - DashSpace.md,
+                      );
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final column
+                              in two
+                                  ? [all.sublist(0, half), all.sublist(half)]
+                                  : [all])
+                            Expanded(
+                              child: Column(
+                                children: [
+                                  for (final field in column)
+                                    _CheckRow(
+                                      id: 'label_options.field',
+                                      value: fields.contains(field),
+                                      onChanged: (on) => toggle(field, on),
+                                      label: _labelFieldName(l10n, field),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ],
                 _CheckRow(
                   id: 'label_options.monochrome',
-                  value: prefs.monochrome,
-                  onChanged: (v) => update(prefs.copyWith(monochrome: v)),
+                  value: onServer || prefs.monochrome,
+                  onChanged: onServer
+                      ? null
+                      : (v) => update(prefs.copyWith(monochrome: v)),
                   label: l10n.inventoryLabelsMonochrome,
-                  hint: l10n.inventoryLabelsMonochromeHint,
+                  hint: onServer
+                      ? l10n.labelServerPrintMono
+                      : l10n.inventoryLabelsMonochromeHint,
                 ),
                 const SizedBox(height: DashSpace.md),
-                if (canChoose) ...[
+                // The server renders what it prints: no file to choose.
+                if (canChoose && !onServer) ...[
                   _ChipRow(
                     id: 'label_options.format',
                     label: l10n.labelFormatTitle,
@@ -186,16 +263,51 @@ class _LabelOptionsSheet extends ConsumerWidget {
                   id: 'label_options.destination',
                   label: l10n.labelSendToTitle,
                   options: {
-                    if (!png) LabelDestination.system: l10n.labelSendSystem,
+                    // With the server's printer chosen the format picker is
+                    // hidden, so a PNG choice must not hide these.
+                    if (!png || onServer)
+                      LabelDestination.system: l10n.labelSendSystem,
                     LabelDestination.share: l10n.labelSendShare,
                     LabelDestination.save: l10n.labelSendSave,
-                    if (!png && printerSet)
+                    if ((!png || onServer) && printerSet)
                       LabelDestination.labelPrinter: l10n.labelSendPrinter,
+                    if (serverOffered)
+                      LabelDestination.serverPrinter:
+                          l10n.labelSendServerPrinter,
                   },
                   value: destination,
-                  onChanged: (v) => update(prefs.copyWith(destination: v)),
+                  onChanged: (v) => update(
+                    prefs.copyWith(
+                      destination: v,
+                      // Neither takes a PNG.
+                      format:
+                          v == LabelDestination.system ||
+                              v == LabelDestination.labelPrinter
+                          ? SpoolLabelFormat.pdf
+                          : null,
+                    ),
+                  ),
                 ),
-                if (!png && !printerSet) _SetUpLabelPrinterRow(),
+                if (onServer)
+                  _serverNote(context, switch (cap) {
+                    PrintCapProblem.tooMany => l10n.labelServerPrintTooMany(
+                      maxServerPrintLabels,
+                    ),
+                    PrintCapProblem.tooLong =>
+                      (LabelTape.of(tape)!.isDieCut
+                          ? l10n.labelServerPrintTooLongFixed
+                          : l10n.labelServerPrintTooLong)(
+                        (labelCount * roll!.lengthMm).ceil(),
+                        maxServerPrintTapeMm,
+                      ),
+                    null when wrongTape => l10n.labelServerPrintWrongTape(
+                      held.label,
+                    ),
+                    null => l10n.labelServerPrintNote,
+                  }, blocked: cap != null || wrongTape)
+                else if (!isRoll && printsOnServer)
+                  _serverNote(context, l10n.labelServerPrintRollOnly),
+                if (!png && !printerSet && !onServer) _SetUpLabelPrinterRow(),
                 if (destination == LabelDestination.labelPrinter)
                   ..._printerOptions(context, l10n, prefs, update),
               ],
@@ -214,12 +326,19 @@ class _LabelOptionsSheet extends ConsumerWidget {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: overCap != null
+                onPressed:
+                    overCap != null ||
+                        (isRoll && roll == null) ||
+                        cap != null ||
+                        wrongTape
                     ? null
-                    : () => Navigator.of(context).pop(destination),
+                    : () => Navigator.of(
+                        context,
+                      ).pop((destination: destination, roll: roll)),
                 icon: Icon(switch (destination) {
                   LabelDestination.system ||
-                  LabelDestination.labelPrinter => Icons.print_outlined,
+                  LabelDestination.labelPrinter ||
+                  LabelDestination.serverPrinter => Icons.print_outlined,
                   LabelDestination.share => Icons.ios_share,
                   LabelDestination.save => Icons.save_alt,
                 }, size: DashIcon.md),
@@ -228,6 +347,26 @@ class _LabelOptionsSheet extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _serverNote(
+    BuildContext context,
+    String text, {
+    bool blocked = false,
+  }) {
+    final t = DashTokens.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: DashSpace.xs),
+      child: Semantics(
+        liveRegion: blocked,
+        child: Text(
+          text,
+          style: blocked
+              ? t.microSoft.legible.copyWith(color: t.dangerInk)
+              : t.microSoft.legible,
+        ),
       ),
     );
   }
@@ -334,3 +473,28 @@ String _labelFieldName(AppLocalizations l10n, SpoolLabelField field) =>
       SpoolLabelField.qr => l10n.labelFieldQr,
       SpoolLabelField.spoolId => l10n.labelFieldSpoolId,
     };
+
+/// Whether every word of [labels] fits [width] on one line: a wrapped label
+/// then breaks between words, never inside one.
+bool _wordsFit(
+  BuildContext context,
+  Iterable<String> labels,
+  TextStyle style,
+  double width,
+) {
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  final base = DefaultTextStyle.of(context).style.merge(style);
+  final fits = labels.expand((label) => label.split(RegExp(r'\s+'))).every((
+    word,
+  ) {
+    painter
+      ..text = TextSpan(text: word, style: base)
+      ..layout();
+    return painter.width <= width;
+  });
+  painter.dispose();
+  return fits;
+}

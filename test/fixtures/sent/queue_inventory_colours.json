@@ -1,0 +1,9 @@
+[
+  {
+    "method": "PUT",
+    "path": "/api/v1/settings/",
+    "body": {
+      "filament_override_inventory": true
+    }
+  }
+]

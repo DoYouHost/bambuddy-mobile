@@ -124,7 +124,10 @@ class EdgeAccessProbe extends Interceptor {
     final presented = options.extra.containsKey(_sentWith)
         ? options.extra[_sentWith] as EdgeAccess?
         : presentedEdgeAccess();
-    final rejected = presented != null && presented.appliesTo(sender);
+    // By where the request started, not by [sender]: `EdgeHttpClient` adds the
+    // credential at `openUrl` only, so a request that `dart:io` then redirected
+    // to the credential's host (http to https, an alias) arrived without it.
+    final rejected = presented != null && presented.appliesTo(options.uri);
     // Told only while it is still the credential in force.
     if (rejected && presented == presentedEdgeAccess()) {
       EdgeSessionSignal.ended(
@@ -135,12 +138,11 @@ class EdgeAccessProbe extends Interceptor {
     return DioException(
       requestOptions: options,
       error: EdgeAccessException(
-        // Whether the credential was sent depends on the hop that went to
-        // Cloudflare, scheme included: it is not sent over plain http.
         rejected
             ? AppErrorCode.edgeAccessRejected
             : AppErrorCode.edgeAccessRequired,
         host: sender.host.toLowerCase(),
+        httpsPort: sender.isScheme('https') ? sender.port : 443,
         method: options.method,
         path: loggablePath(options.uri.path),
       ),

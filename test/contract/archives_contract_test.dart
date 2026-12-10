@@ -200,6 +200,15 @@ void main() {
         expect(preview, isA<ArchivePurgePreview>());
         expect(preview.count, greaterThanOrEqualTo(0));
         expect(preview.totalBytes, greaterThanOrEqualTo(0));
+
+        // Nothing here is old enough to count, so this holds only the shape: a
+        // server with #3700 sends a whole number, one before it nothing.
+        final raw = (await dio.get<Map<String, dynamic>>(
+          Endpoints.archivesPurgePreview,
+          queryParameters: {'older_than_days': 90},
+        )).data!;
+        expect(raw['favorites_kept'] ?? 0, isA<int>());
+        expect(preview.favoritesKept, raw['favorites_kept'] ?? 0);
       },
     );
 

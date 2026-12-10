@@ -12,6 +12,7 @@ class LibraryFileDetail {
     this.externalUrl,
     this.sourceUrl,
     this.photos = const [],
+    this.clearsPlate = false,
   });
 
   factory LibraryFileDetail.fromJson(Map<String, dynamic> json) =>
@@ -29,4 +30,8 @@ class LibraryFileDetail {
   /// Photo filenames, uuid-named by the server, in upload order.
   @JsonKey(defaultValue: <String>[])
   final List<String> photos;
+
+  /// The file clears its own plate (#3576). Absent (false) on an older server.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
 }

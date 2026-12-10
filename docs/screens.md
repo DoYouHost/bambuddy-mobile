@@ -80,11 +80,12 @@ and readings cards, where the pictogram stands beside the text name instead of r
   mounted nozzle's rack position beside the pictogram; a single hotend shows nothing. The
   spoken name is the word, not the letter ("Nozzle 1" and "Nozzle 2", as on the controller),
   so a screen reader gets the same name a sighted reader gets from the letter.
-- **A row of three** is taken only for exactly one nozzle, the bed and the chamber, with no
-  Panda Breath and no second head. `tempGridColumns` tries three (8 dp padding, `compact`),
-  then two, then one, and takes the first where the digits and each tile's first line fit,
-  measured with the text scale, so a larger text size steps down by itself. Four tiles never
-  make a row, so a card with a Panda Breath keeps two columns.
+- **A row of three** is taken only for exactly one nozzle and the bed, with a chamber
+  sensor or with a Panda Breath (a P1S has no chamber sensor), and no second head.
+  `tempGridColumns` tries three (8 dp padding, `compact`, setpoints kept), then two, then
+  one, and takes the first where the digits and each tile's first line fit, measured with
+  the text scale, so a larger text size steps down by itself. A chamber sensor and a Panda
+  Breath together are four tiles, which never make a row.
 - **The Panda Breath has a pictogram too** (`TempGlyph.panda`, an air-flow drawing), tinted by
   its heat state, grey while the server cannot reach it. Its sheet has it in the header.
 - **A sensor the app does not know keeps its text name and the old colouring**: an unknown key
@@ -105,8 +106,12 @@ under 4.5:1, green and orange at 2.9:1.
   as the web's slot card leads with it, but only while `slotPresetDescribesTray`
   says it still describes the tray; else the spool assigned to the slot
   (`AssignedSpools.spoolOf`, the chain of `fillOf` without its weight conditions,
-  so a spool with no label weight still names it), else `tray_sub_brands`, else
-  `tray_type`. A spool the preset pushed out of the name gets a third line in the
+  so a spool with no label weight still names it), else **the server's name for the
+  tray's filament id** (`POST /cloud/filament-info`, the web's `cloudInfo`: one
+  request per card, `filamentNamesProvider`; so a slot with no sub-brand reads
+  "Bambu PETG HF" instead of "PETG", and one that reports "PLA Basic" reads "Bambu PLA
+  Basic"), else `tray_sub_brands`, else `tray_type`. Without a name from the server,
+  for any reason, the row falls back to the two last steps. A spool the preset pushed out of the name gets a third line in the
   colour's style, so "Generic PLA" in a slot holding an eSun spool shows both.
 - **Saving a preset** sends the slot's `tray_info_idx` with it. Without it the
   server records none, and a slot reconfigured on the printer keeps a name that
@@ -124,6 +129,189 @@ that do not tell the trays apart fall back to the position.
 The name is one line by decision: wrapped, a row at 200 % text turned into a block
 of text with no hierarchy. A material chip was tried and dropped: the name already
 carries the material.
+
+### Compact AMS tiles (PR #78)
+
+The same slots as a grid of tiles instead of rows, so a dual-nozzle machine's four
+AMS slots and two external spools fit one row on a wide phone instead of six rows.
+`_CompactSlotTile` takes the inputs of `_FilamentRow` and shows the material on the
+colour, the slot number (or `L`/`R`, or `E` for an external spool on a single
+nozzle) in a pill on the corner, and under it the colour's name, the percent, the
+grams and a bar. The material is centred in the swatch. The pill (and the dryer mark on
+the other corner) stands 8 dp out of it, so its inner half ends where a two-line name
+begins, and the swatch is never shorter than two lines plus that 8 dp on each side
+(the pill used to take 20 dp from the top and left the name 8 dp under the centre). The tile's name is `slotNaming(..., subBrandFirst: true).name` without
+the server's filament name: the printer's own `tray_sub_brands` leads, then the preset, the
+spool and the type, and the winner is read **from the slot's material on**
+(`fromMaterial`). The server writes a slot it configures as "brand material subtype"
+(`inventory.py`), so "Bambu PLA Matte" and "eSun PLA Matte" both read "PLA Matte" and
+"Professional Lab PETG" reads "PETG", with no list of brands. A name that does not hold
+the material, or reads "Support for PLA", is kept whole; the type has to be a whole word
+(a hyphen in it may be a space in the name). The row keeps the web's order and the brand, so the same slot
+reads "PLA Matte" in the tile and "Bambu PLA Matte" in the row, which is the maintainer's
+choice ([the deviation](server-contract-traps.md#deliberate-deviations-from-the-web)).
+A compact printer card does not ask the server for names at all.
+
+- **Switching**: one app setting, `ams_view` (Settings, Dashboard, a choice of three
+  with a drawn picture each: the detailed list, the tiles, the short tiles; the list is
+  the default, which is what every earlier version drew). A card has no switch of its
+  own: an earlier version had one per printer (`compact_ams_printers`), which is
+  forgotten, and not read, from the first choice made. An install that had only the old
+  on/off `compact_ams_layout` reads as tiles when it was on and as the list when it was
+  off, until it chooses; the key is read, never written. The choice governs all AMS
+  units and the external spools of every printer together, a rack printer (H3C, P3C)
+  included: its inputs wear the number of their hotend in the pill, as the rows' badge
+  does, and sit under "External inputs" when they do not fit beside the AMS tiles. A
+  printer with no AMS, or with nothing to draw, has no tiles to switch.
+- **The quick look**: while the slots are tiles (either kind), the first unit's header
+  ends in a bare 48 dp icon (`printer.ams_quick_look`, no outline or fill). It opens a
+  popup nearly the size of the screen (`sheet.ams_quick_look`, 12 dp of scrim) with the
+  printer's name, "Filament", an X in the corner (`ams_quick_look.close`, 48 dp) and the
+  detailed list of every unit and external spool (`_DetailsPanel(quickLook: true)`: no
+  frame, heading, nozzle rack or connectivity row). The rows are the card's own, so a tap
+  on a slot opens its sheet over the popup, and the popup reads the live status. X, Back
+  and a tap on the scrim close it. One button per printer, so a card with two units has
+  it on the first; the list view has none, being the list. **It costs height where the
+  unit has a drying control**: the name, the two readings, that control and the 48 dp
+  button are wider than the 319 dp row of a 411 dp phone, so the readings drop to a line
+  of their own (+27 dp: the X2D fixture is 481 dp idle and 623 dp printing, up from 454
+  and 596). The demo X1C, with no dryer, is unchanged at 607 dp.
+- **Short tiles** are the dense card's tile (below) on any card: the swatch is the
+  height of its text, the colour's name is the tile's spoken label only, 93 dp where the
+  tile is 140 dp at four slots.
+- **Rows** (`compactBlockLayout`, pure and tested over every width and text size):
+  a visible tile is never narrower than 48 dp times the text scale, and the slot
+  adds a 4 dp gap. If the AMS tiles and the external spools fit one row at that
+  minimum they share it, with no heading; otherwise the whole external group moves
+  to rows of its own under the "External spool" heading. A group never splits
+  across rows apart from wrapping on its own; a group too long for one row splits
+  equally (2 + 2, not 3 + 1) and its tiles fill the rows. Only a single short row
+  (under four tiles) is capped, at the slot of a row of four, so one AMS HT is not a
+  slab. An external group below reuses the AMS tile width when it fits.
+- **Width**: the tile area is the phone minus 100 dp, measured off the real card
+  (2 × 16 of card margin, card padding and group padding, and two 1 dp borders each
+  of the card and the group card). A row of n tiles has n - 1 gaps, so six tiles in a
+  row need a 408 dp phone, five 356 dp, four 304 dp at 100 % text. Counting a gap per
+  tile (412 dp for six) left a 411.43 dp phone (1440 px at 560 dpi, a Galaxy S25
+  Ultra in QHD+, or 1080 px at 420 dpi) 0.57 dp short, in two rows. The layout adds
+  one gap to the width and the last tile of a row is drawn one gap narrower, so a full
+  row ends flush with the area. A 384 dp phone (the same Samsung in FHD+) fits five in
+  a row, so six split four and two.
+- **Header gaps**: the "Filament" heading (19 dp of text, 4 dp over the first unit's
+  header, which is a 48 dp tap target) sits over the first unit, not over the block: a
+  rack printer's nozzle rack comes first and has a heading of its own. The header sits
+  8 dp over the tiles, in the detailed list too. The 48 dp rows cannot shrink without
+  failing the tap-target guideline.
+- **Spools**: they ride on the printer's last AMS unit, so they can share its row.
+  A last unit with no trays draws a dash, and the spools get a block of their own.
+- **Reading**: the tile is one merged node for a screen reader. The bar is outside
+  it (its own "66 %" would be read twice, and "0 %" on a slot with no reading), and
+  the dash or question mark on a blank slot is outside it too; the caption says it
+  in words.
+
+Not done on purpose: the row's fill ring and its percent-over-grams column become the
+bar and two lines; the compact tile has no ring.
+
+### The dense card (`printer_card_layout`)
+
+A second look for the printer card, chosen in Settings, Dashboard, as a pair of pictures
+of the Printers screen (`PrinterCardLayoutPicker`), so the choice is made by looking.
+The key is `printer_card_layout` (`standard` or `dense`); absent, or a value a later
+version wrote, reads as `standard`, which is what every earlier version drew. It
+applies to every card at once; the offline card and the collapsed card are the same
+in both.
+
+The goal is one fully expanded printer card on one screen. Measured in the app for
+the demo X1C (printing "Bag dispenser", one AMS, 411 dp wide, 100 % text), without
+the firmware and hours line, which the demo's inert providers leave out:
+
+| | Standard, Details open | Dense |
+|---|---|---|
+| Printing | 1213 dp | 607 dp (about 631 dp with the firmware line) |
+| Idle | 1064 dp | 465 dp (about 489 dp with it) |
+
+The X2D fixture (an AMS and two external spools) is 623 dp printing and 481 dp idle with short tiles; 596 and 454 dp without the quick look's button, whose 27 dp come from the unit header wrapping (see the quick look).
+A 411 x 900 dp phone leaves about 650 dp for the card between the summary and the tab
+bar, so a printing X1C fits with about 20 dp to spare and a second AMS unit does not. At
+200 % text every card scrolls. `printer_card_dense_test.dart` holds ceilings just above
+these numbers.
+
+- **Header**: no status chip and no printer glyph beside the name; the *glyph is the
+  state*. Green when ready, green with a ring that fills as the print does while
+  printing (amber and red mean a pause and a failure, so printing, which is neither,
+  does not borrow them), amber paused, red `FAILED`. The state word is the glyph's spoken name
+  (`_stateChipLabel`), so colour is never the only carrier. The name has the whole
+  row at 200 % text, which the chip took from it. Firmware and total hours are one
+  line under the name.
+- **Print strip** (printing only): the cover (48 dp) with the AI verdict as a round
+  badge on its corner, the name over the bar with its percentage, Pause and Stop as
+  48 dp icon buttons, and under them the meta row (time left, ETA, layers, next pause).
+  The bar shares the column beside the cover, so it has no row of its own, and the
+  verdict is a badge instead of a fifth meta item: five items were three lines in
+  `PrintMetaRow`'s two-column grid, four are two. 181 dp before, **126 dp** now, for the
+  demo X1C with a verdict. The badge is the eye of `aiDetectionMetaItem` in the
+  verdict's colour (green safe, amber warning, red failure, orange not checking); a
+  warning and a failure have an icon of their own (a triangle, a circled bang), so
+  colour is not all that tells them from "Safe". Its sentence is the badge's spoken
+  name and what a tap shows (an error's reason and a score are only there); no entry,
+  no badge. The badge is 24 dp inside a 48 dp target over the cover's corner, all
+  within its stack's bounds (a hit test stops at the stack's edge). The cost is that "Safe" and "Failure" are an icon and a
+  colour on this card, not a word. At a large text size the buttons drop under the rest. A session that may not
+  control prints the reason in their place.
+- **Temperatures**: four tiles (two nozzles, bed and chamber, or nozzle, bed, chamber
+  and the Panda Breath) are one row where the digits and the pictogram fit; the tile
+  has no setpoint (they leave no room beside the name; a tap opens the sheet that has
+  it, and the heat state is the pictogram's colour), keeps the Panda's offline cloud
+  and an unknown sensor's name. Three tiles (nozzle, bed and chamber, or nozzle, bed
+  and the Panda Breath) are the standard grid's row of three with their setpoints, as
+  on the standard card, and so is any other set.
+- **Tools**: one row of 48 dp icon buttons, each opening what its tile or sheet opens in
+  the standard card: light (a switch: state in the icon, and `toggled` to a reader), fans (a sheet with
+  the fan cells, read from the live status like the standard card's, and an offline
+  note if the printer goes away with it open), move while idle or speed
+  while printing, files, camera, and skip objects while printing. Five or six are
+  spread over the card's width; at most six, because 6 x 48 dp is 288 of the 294 dp a
+  360 dp phone leaves, and the row wraps rather than shrink a target. Fewer sit together
+  at the start. Fans and speed are one tap deeper than the always-visible tiles were.
+  A session that may not control keeps files, camera and fans, and an idle card says
+  why the rest are gone (the standard card's note), as the print strip does while
+  printing.
+- **Filament**: always shown, in a tighter frame, **in the app's AMS view, whatever it
+  is**: the list stays the detailed list. The 650 dp budget below is for short tiles;
+  tiles with the colour's name make the demo X1C card 654 dp printing and the list 750 dp
+  (X2D: 760 dp), so those two scroll. That is the user's choice to make, so the card does
+  not override it. There is no "Filament" heading: the unit
+  header ("AMS-A", humidity, temperature) says what the block is. The tile
+  (`_CompactSlotTile(short: true)`) has a swatch no taller than two lines of
+  material and the pill (about 53 dp, where the standard swatch is nearly square),
+  then the percent, the grams and the bar; **the colour's name is not drawn**, and is
+  still the tile's spoken label. That takes the tile from 140 dp to 93 dp at four
+  slots and from 114 dp to 93 dp at six.
+- **Footer**: Wi-Fi and the door, and the smart plug as a 48 dp button with its power
+  draw (a button to a reader, with its tap; while it cannot be switched the icon and the
+  border are dimmed and the power draw stays readable; an error border while it cannot
+  be reached). The plug is not in the tool row, so that row is the same
+  on every printer. At a large text size the plug goes under the readings. A footer
+  with nothing in it takes no room, and neither does an empty tool row or a filament
+  block with no AMS and no spools.
+
+Deviation from the mock-up the maintainer approved: the mock had an Info icon as the
+sixth tool; the real row has skip objects while printing instead, and firmware and hours
+moved to the line under the name, so a printing printer keeps all six within width.
+
+### The movement sheet and its camera
+
+The printer card's Details has a Move tile that opens the sheet. The sheet shows the
+camera (`CameraPane`, 16:9) under the title, and **the title with Home and the
+picture stay put while the controls scroll under them**: a jog is never pressed
+without the head in view. The pad has Z beside it, one button over the other, where
+the room allows (`_buildPadAndZ`: 96 dp beside a 184 dp pad). The picture is never
+taller than 35 % of the screen: sideways on a phone a 16:9 picture as wide as the
+sheet is taller than the screen and left the controls no room; on a narrow screen, or
+at a large text size (above 130%), Z goes under the pad as it did before the camera.
+Pinch zooms the picture; the corner button opens the full-screen camera. Opening the
+sheet starts the stream and closing it ends it; the full-screen camera pauses the
+one underneath (`MjpegView` out-of-sight rule).
 
 ### Nozzle figures (#1908)
 
@@ -180,6 +368,11 @@ UI decisions, reached over several rounds; ask before changing them:
 - The button is disabled during a print (tooltip says why); switching goes through
   `confirmAndSwitchPlug`, which asks first and marks power-off as destructive. The
   same function serves the printer card and the controller.
+- **The watch follows the same rules** (`_plug` in
+  `wear_printer_control_screen.dart`): a two-line button last under the actions,
+  the second line being the reading or the reason it is locked, since a watch has
+  no tooltip. On top of the phone's locks it is locked on a cached fleet frame,
+  like every watch command.
 - The header's "N W" is the sum over every polled (enabled) plug, not just the
   card-visible ones.
 
@@ -237,6 +430,31 @@ an eye and one word, in the class's colour. Read only.
   No print reached the detection loop there, so an entry of `per_printer` is
   checked against the shapes `get_per_printer` builds in both services, not
   against a live one.
+
+### The plate changer (#3575) and where its count lives
+
+A printer with a capacity set shows its count as a badge on the glyph square and
+refills from a tap on that glyph; the last plate and an empty changer also raise
+one banner row. Nothing else is added, and that is the point: the first mock-ups
+gave the count a line of its own, or a chip in the header, and every card grew
+(or lost its printer name at 200 % text). The glyph is the one place on the card
+with room at every text size.
+
+- **The banner is the only height it may cost**, at the last plate and at zero,
+  when the queue is about to stop or has. `plate_changer_card_test.dart` measures
+  the card with and without a changer at 100, 150 and 200 % in both looks.
+- **The button drops under the copy** when both do not fit on one line, measured
+  with the button's own theme style (`conventions.md`, "Layout and widgets").
+- **The collapsed card keeps the count on its glyph**, except where a fault or a
+  waiting plate has taken the glyph for something that needs doing now.
+- **The count follows `plate_changer_show_count`**, but an empty changer shows
+  regardless, as the web does: the queue is held on it.
+- **Refill only resets to full** (`server-contract-traps.md`), through the glyph,
+  the banner and the edit screen: one confirmation, `refillPlateChanger`.
+- **Refill takes `printers:clear_plate`**, as in the web: without it the count is still
+  shown and the glyph, the banner's button and the edit screen's button do nothing. (It
+  was left open first, while the app did not know the permission; it does since
+  `clears_plate`, #3576.)
 
 ## Edit printer and printer locations
 
@@ -310,6 +528,27 @@ restart and re-arms an item once it stops being due. After every print
 preferences. The "Mark done" notification button runs in the background through
 `handleMaintenanceAction`; how that isolate rebuilds its client and avoids losing the
 dedup set is in [notification-delivery.md](notification-delivery.md).
+
+**The log of resets (server 1.3.2, `maintenance_log_screen.dart`).** A history icon in the
+app bar (gate `maintenanceLog`) opens `/maintenance/log`: one chip per printer, that
+printer's entries newest first, 50 at a time. Which printer was open last is kept
+(`maintenance_log_printer`) and opens next time; an id that is gone falls back to the first
+printer, and a new server forgets it, as it does every other id. **The printers are chips
+while they fit in two rows and a select (`dashCombo`) once they would take a third**
+(`ChipsOrSelect`, `lib/features/common/chips_or_select.dart`): a fleet of 20 was six rows
+at 100% text and more than the screen at 200%. The edge is measured from the real layout,
+the chips' runs after they are laid out, never from a count, since the labels, the width and
+the text scale all move it. Both are built and both laid out, only one is painted,
+hit-tested, read by a screen reader and reachable with a keyboard (the render object says
+which is shown and a frame later the other gets `ExcludeFocus`), so a finder that means the
+visible one says `hitTestable()`. The ⋮ menu exports and
+cleans up this printer or all of them; a long press on a row deletes it. Cleanup and delete
+need `maintenance:delete` (an API key's `can_manage_maintenance`) and are absent without
+it, reading and exporting are not. The cleanup offers 30, 90, 180 days and a year and starts
+at the year, the age that takes the least; the web asks for a number of days and starts
+there too. The CSV is small, so it goes through `saveBytesToDevice`. The deleted entry's
+task keeps its last reset, which the confirmation says. Recordings: `maintenance_log_cleanup`
+and `maintenance_log_delete_entry`, replayed by `maintenance_log_contract_test.dart`.
 
 ## Statistics
 

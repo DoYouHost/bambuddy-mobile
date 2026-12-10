@@ -1,18 +1,17 @@
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
-import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
-import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/common/media_image.dart';
 import 'package:bambuddy_mobile/features/controller/controller_overview.dart';
-import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/skip_objects_screen.dart';
 import 'package:bambuddy_mobile/features/wall/wall_camera.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import 'controller_harness.dart';
 
 const _phone = Size(844, 390);
 
@@ -39,33 +38,22 @@ void main() {
     WidgetTester tester,
     PrinterStatus status, {
     Map<String, Object> prefs = const {},
+    List<Override> extra = const [],
   }) async {
-    useLogicalWindow(tester, _phone);
     commands = RecordingCommands();
-    SharedPreferences.setMockInitialValues(prefs);
-    final sp = await SharedPreferences.getInstance();
-    await pumpPhone(
+    await pumpControllerPanel(
       tester,
       const Scaffold(body: ControllerOverview(printerId: 1)),
+      status: status,
+      name: 'X1C Warsztat',
+      size: _phone,
+      prefs: prefs,
       overrides: [
-        sharedPreferencesProvider.overrideWithValue(sp),
-        noServerProfileOverride,
         printerCommandsRepositoryProvider.overrideWithValue(commands),
-        fixedDashboardOverride(
-          DashboardState(
-            printers: [
-              PrinterWithStatus(
-                printer: const Printer(id: 1, name: 'X1C Warsztat'),
-                status: status,
-              ),
-            ],
-          ),
-        ),
-        inertStatusesOverride,
         ...inertDashboardPollOverrides,
+        ...extra,
       ],
     );
-    await tester.pump();
   }
 
   group('the job', () {
@@ -204,6 +192,29 @@ void main() {
       expect(find.text(pl.controllerLiveBadge), findsOneWidget);
       expect(find.text(pl.controllerPreviewBadge), findsNothing);
     });
+
+    testWidgets(
+      'a camera this account may not watch gives way to the preview',
+      (tester) async {
+        await pumpOverview(
+          tester,
+          _status(),
+          extra: [
+            currentUserOverride(
+              const CurrentUser(
+                id: 2,
+                username: 'anna',
+                isAdmin: false,
+                permissions: {Permissions.cameraViewOwn},
+              ),
+            ),
+          ],
+        );
+
+        expect(find.byType(WallCamera), findsNothing);
+        expect(find.text(pl.controllerPreviewBadge), findsOneWidget);
+      },
+    );
 
     testWidgets('with the setting off it shows the file preview', (
       tester,
