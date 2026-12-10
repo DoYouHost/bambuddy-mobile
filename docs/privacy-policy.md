@@ -6,10 +6,10 @@ Bambuddy mobile is an unofficial, open-source Android companion app for a **self
 bambuddy server** that manages Bambu Lab 3D printers. It is **not affiliated with,
 endorsed by, or connected to Bambu Lab.**
 
-This policy explains what data the app handles. In short: the app has **no analytics, no
-advertising and no account you create with the developer**, and everything it does while
-you use it stays between your device and the bambuddy server address **you** configure,
-with two exceptions.
+This policy explains what data the app handles. In short: the app has **no advertising and no
+account you create with the developer**, and everything it does while you use it stays
+between your device and the bambuddy server address **you** configure, with three
+exceptions.
 
 The first is **DoYouHost news**: announcements about the app itself, published by the
 developer. The app asks a server of the developer's (`news.doyouhost.dev`) for a small
@@ -20,7 +20,14 @@ from your phone or your printers. It is **on by default and you can switch it of
 App settings or from the menu of the announcements screen; when it is off, the app never
 contacts that server. See [Who the app talks to](#who-the-app-talks-to).
 
-The second, and only you can trigger it: if you decide to report something
+The second is **anonymous usage statistics**, which are **off until you agree**. The app
+asks once, and you can change the answer at any time in App settings → Usage statistics.
+Once you have agreed, it sends the developer's own statistics server, once a day, a list
+of which screens, buttons and changes you used — with no count, no time, no names of your
+printers or files, and no identifier that stays on your device. See
+[Anonymous usage statistics](#anonymous-usage-statistics).
+
+The third, and only you can trigger it: if you decide to report something
 from inside the app — a bug, a change or a feature you would like — what you write is
 published as a **public issue on GitHub**, together with a diagnostic log you have read
 through first when the report is a bug. Nothing is sent unless you choose that, and the
@@ -29,9 +36,9 @@ whole path is described under [Sending a report](#sending-a-report).
 ## Who the app talks to
 
 - **Your bambuddy server** — the self-hosted address you enter during setup. While you
-  use the app, this is the only server it talks to, apart from the update check and the
-  DoYouHost news below. There is no cloud backend, no analytics service and no advertising
-  SDK.
+  use the app, this is the only server it talks to, apart from the update check, the
+  DoYouHost news and, if you have agreed to them, the usage statistics below. There is no
+  cloud backend and no advertising SDK, and the only statistics are the ones you opt in to.
 - **DoYouHost news (`news.doyouhost.dev`)** — a storage bucket and cache on Cloudflare
   operated by the developer, from which the app reads announcements about itself. The app
   makes ordinary HTTPS requests for files, naming itself only as `bambuddy-mobile` (no
@@ -45,6 +52,15 @@ whole path is described under [Sending a report](#sending-a-report).
   for `github.com`, `bambuddy.cool`, `play.google.com` and `doyouhost.dev`. Switch it off
   in App settings → Announcements, or from the menu of the announcements screen, and the
   app does not contact this server at all. The watch app never contacts it.
+- **Usage statistics server** — contacted **only if you have agreed** to usage statistics,
+  and then at most about once a day (and when the app goes to the background with something
+  waiting). It is an instance of the open-source analytics software
+  [Aptabase](https://github.com/aptabase/aptabase) run by the developer on a virtual
+  server of Oracle Cloud Infrastructure in Frankfurt (EU). The connection passes through
+  Cloudflare, which relays it and, like any such service, sees the IP address of the
+  connection. What the server receives is not passed on to anyone else. What is sent, and what the server does with it,
+  is described under [Anonymous usage statistics](#anonymous-usage-statistics). The watch
+  app never contacts it.
 - **Google Play, for app updates** — a phone app installed from Google Play asks the Play Store on your device whether a newer version of the app exists, when it opens and when you return to it, using Google's Play In-App Updates library. If you tap Update, Google Play downloads and installs it. For this Google processes device metadata, the app version and the list of installed app modules, under the Google Play Terms of Service. The developer receives none of it. A build installed from GitHub never asks, and neither does the watch app.
 - **The report relay and GitHub** — contacted **only** when you open the report screen
   and choose to publish a report. The relay (`app-relay.morganmlg.com`) is a small
@@ -67,6 +83,9 @@ whole path is described under [Sending a report](#sending-a-report).
   through the app. Either is kept in the same Keystore-backed encrypted storage and is
   sent only to your own server's host.
 - **App settings and notification preferences**, stored in local app storage.
+- **Your answer about usage statistics**, and, once you have agreed, the days whose lists
+  have not been sent yet (described below). The statistics library keeps a list it is about
+  to send in the same local storage until the server has it.
 - **DoYouHost news**, in local app storage: the last announcements file the app accepted,
   the list of posts you have opened, and the videos you played, which sit in the app's
   cache until the system or you clear it.
@@ -101,6 +120,62 @@ Two things worth being explicit about:
   the app makes. Use `https://` whenever the server is reachable beyond your own network.
 
 Signing out from the same screen tells your server to discard the token.
+
+## Anonymous usage statistics
+
+These are **off until you agree**. The app asks once, in a dialog that cannot be closed
+without an answer, and declining closes the question for good. You can change your mind in
+App settings → Usage statistics. A demo is never counted, and nothing is recorded before
+you agree.
+
+### What is recorded and sent
+
+When you have agreed, the app notes which of these happened on a calendar day, **at most
+once each**:
+
+- **A screen was opened**, named by its route pattern (for example `/queue`), never by an
+  address that contains an identifier.
+- **A control was pressed**, named by an internal name (for example `queue.add`), never by
+  the label on screen and never with anything you typed.
+- **A change was accepted by your server**, as the kind of request and its path with every
+  identifier replaced (for example `POST /api/v1/queue/:id/start`). Reads, failed
+  requests and signing in are not counted.
+- **The version of your bambuddy server**, as numbers only (for example `1.3.3`), so that
+  the developer can tell which server versions are still in use. Nothing else your server
+  says about itself is sent.
+
+After the day is over the list is sent, sorted, **without how often, at what time it was
+used or in what order**. With it go the properties the statistics software adds itself:
+**the time it is sent** (a day is sent after it is over, usually when the app is next
+opened, so this is not the time of use), a random **session id** that changes after an
+hour without use, the Android version, the app version and build number, your language
+setting (for example `en_US`), and whether the build is a debug build. **There is no device model, no advertising ID and
+no identifier that stays on your device.**
+
+Never in it: names of printers, files, filaments or projects; your server address;
+passwords, keys or tokens; anything you type; the phone's model.
+
+### What the server does with it
+
+- The server sees the **IP address** of the connection, like any server (Cloudflare passes
+  it on in a header, so the location can still be worked out). It uses it to work
+  out a coarse location — the **country** and, where its location database has one, a
+  region or a city — which is stored with the events. It also mixes the IP address and the
+  app's user-agent string with a secret value that changes every day and keeps the result as
+  a "user" label for that day; the secret is deleted after two days, so the labels of
+  different days cannot be linked to each other or back to you. The one exception is days
+  that were sent together after the phone had been offline: they share a session id and a
+  label, so they can be seen to belong together. **The IP address itself is
+  not written to the statistics database.**
+- Events are kept for **up to five years**, the statistics software's default, so that
+  trends over time can be seen. They are not shared with anyone else.
+
+### Switching it off, and deleting
+
+Switching it off in App settings stops the counting at once and discards everything not yet
+sent. What has already been sent carries no identifier that could be matched to you, so the
+developer cannot find, or delete, one phone's share of it; it exists only as part of the
+totals.
 
 ## Diagnostic logs
 
@@ -202,7 +277,8 @@ can to do that:
 ## Permissions and why they are used
 
 - **Internet / network state** — to reach the bambuddy server you configure, the DoYouHost
-  news server, and the report relay if you choose to send a report.
+  news server, the usage statistics server if you have agreed to it, and the report relay
+  if you choose to send a report.
 - **Wi-Fi multicast** — used **only** when you search for a label printer in Settings →
   Label printer: the app asks the local network, by mDNS, which label print servers are
   there. Nothing leaves your network. If you choose one, the spool labels you print are
@@ -241,6 +317,9 @@ Bambuddy mobile is a utility app for 3D-printer owners and is not directed at ch
   search engines have already taken are outside the developer's control.
 - **A Bambu Lab cloud session** — sign out in Settings → Cloud account, and your server
   discards the token it was holding. The Bambu Lab account itself is governed by Bambu Lab.
+- **Usage statistics** — switch them off in App settings and anything not yet sent is
+  discarded. What was already sent carries no identifier, so it cannot be traced back to you
+  or deleted separately.
 - **Relay counters** — they expire on their own within about a day and hold nothing but
   keyed hashes, so there is nothing there to identify or delete.
 - **Your bambuddy server** — the data it holds is governed by that server, which you
