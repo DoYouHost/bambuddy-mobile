@@ -134,16 +134,19 @@ present; a heuristic, stage 2 replaces it with probes):
   queueLabel, groupFilamentRules, projectFileStatus, maintenanceLog, ams3hUnloadAll,
   queueTodo. The table already hides these (all thresholds are 1.2.6+), so the risk
   here is a *future* Printbuddy release that gains one of them: a hidden control never
-  calls its route, so no latch can observe it (§4.2). The drift check and the weekly job
-  are what catch that, not observation.
-- **Needs a behaviour probe, not a schema read**: labelStartingPosition, labelFields,
-  amsHtLoad, maintenanceCountedIntervals, and every "taken and ignored" gate (the
-  silent-drop kind in `docs/server-gates.md`) — a schema lists a field a handler may
+  calls its route, so no latch can observe it. With the manifest of §4.2 this gap closes
+  by itself on the next read of the server's OpenAPI document.
+- **Not settled by the schema read alone**: `amsHtLoad` (a 400 on a tray id, a behaviour)
+  and `archiveRuns` (a value on an existing route) — each gets a flavor rule backed by
+  source reading, or stays hidden. `labelStartingPosition`, `labelFields` and
+  `maintenanceCountedIntervals` are predicates (`starting_position`, `dpi`, an interval
+  enum). Every "taken and ignored" gate (the silent-drop kind in `docs/server-gates.md`)
+  still needs the live round trip of §4.2, because a schema lists a field a handler may
   still ignore.
 
 Conclusion: a version *number* cannot carry the capabilities of a fork. The layer in
-§4.2 needs a table **per flavor**, built from measurement, plus the observed-capability
-latches that already outrank any table.
+§4.2 therefore does not use a table per flavor; it asks the server (§3.4 measures why
+that works) and keeps a table only for the one flavor that has one (`bambuddy`).
 
 ### 3.3 Field differences that matter (top-level keys, measured)
 
@@ -199,10 +202,72 @@ Every field difference above is one the app either already reads leniently
 (absent ⇒ null) or must be made to; stage 3 proves it with recorded Printbuddy
 fixtures, not by reading.
 
+### 3.4 What a version table cannot do (measured 2026-12-11)
+
+Three experiments, run because the plan was about to add a second table and a third
+server would add a third.
+
+**A. The version consumers are not only booleans, and one of them is a safety rule.**
+`rg '\.supports\(' lib` finds **2** call sites (`providers.dart:1451`,
+`observed_capability.dart:215`), so the table is cheap to re-seat: 55
+`ObservedCapability` constructions and 50 `capabilityGate` uses sit behind those two
+lines. But two consumers read the version *number* directly:
+`ServerVersion.chamberMaxTargetC` (a value) and `bedJogConventionFor`
+(`core/printers/bed_jog.dart:48-58`, an enum). `bedJogConventionProvider`
+(`controls_providers.dart:677-690`) returns the version's answer **before** it ever looks
+at `/openapi.json`. For Printbuddy `0.2.5.7b1` the number says `baseBelow((1,2,5,6))`
+⇒ `flippedOnA1`, yet its route carries no flip sentence (measured: the sentence is in
+neither server's schema; the app's own check `bedJogConventionFromOpenApi` would answer
+`direct`). The app would negate the Z jog on an A1 where the server does not, and the
+file's own header says what a wrong sign does: it drives the nozzle into the plate.
+The first plan missed this because the version table it extended is booleans only.
+This is a **stage 1 blocker**, not a stage 2 refinement (§7).
+
+**B. The server's own OpenAPI answers the same question the table answers, and more
+precisely.** 41 of the 44 `ServerFeature` rows can be written as a predicate over the
+document (route present; request or response field present; query parameter present
+or bounded; enum value present; a sentence in a description). The predicates were run
+(a throwaway script, not committed) against the OpenAPI documents of **five servers**:
+Bambuddy 1.2.5, 1.2.5.7, 1.3.0, daily 1.3.3b1 and Printbuddy 0.2.5.7b1. Against the
+existing table, over the four Bambuddy releases: **164 comparisons, 146 agree, 18
+differ.** Every difference was traced:
+- 4 comparisons (3 rows: `printLogCostEnergy`, `assignmentMove`,
+  `maintenanceCountedIntervals`) are mistakes in the throwaway predicate (wrong route,
+  one of two routes, enum under another name), not in the oracle;
+- **14 are rows where the document says Bambuddy 1.2.5.7 serves the feature and the
+  table says it does not** (`usersSlimListing`, `scheduledDryings`, `locationHaSensors`,
+  `spoolSuppliers`, `crossModelVariants`, `sliceLayoutOptions`, `processOverrides`,
+  `labelStartingPosition`, `printerFilesDownloadJob`, `archivePrinterMedia`,
+  `spoolModelPresets`, `libraryFileExtras`, `printOutcome`, `apiKeyNotificationScope`).
+  Four were checked against the running 1.2.5.7 image (`/users/slim`,
+  `/scheduled-dryings`, `/location-ha-sensors/`, `/inventory/suppliers` answer 200; the
+  1.2.5 image answers 404 or 422); the other ten are the document's word only.
+  `chamberTemp65` is the same: the chamber `target` parameter's `maximum` is 60 on 1.2.5
+  and **65 on 1.2.5.7**, the row says 1.2.6.
+So the table is conservative-wrong even for the one server it was built for: "1.2.6"
+rows were recorded at the release that *named* them, and 1.2.5.7 was cut from a branch
+that already had them. A version number says which release; the document says what the
+server serves.
+
+**C. The cost of reading it is small.** `GET /openapi.json` needs no session (it sits
+outside `/api/v1`, `endpoints.dart:openApi`, and the app already reads it for the bed
+jog). Printbuddy: 1 344 687 B raw, **181 369 B gzip**; Bambuddy daily 1 335 751 B /
+184 217 B. `jsonDecode` of 1.3 MB took 13.7 ms per run on the development machine
+(JIT; an order of magnitude slower on a phone is still a background isolate's 150 ms,
+once per server build).
+Why "field in the schema" is the right oracle for the *silent drop* that forced the
+version gates (`docs/server-gates.md`): an old server drops an unknown field exactly
+because its model has no such field, so absence from the schema **is** the drop, and
+presence is the model that honours it. The reverse (declared and ignored) is a server
+bug that only a contract test can see, and those stay mandatory per AGENTS.md.
+
 ## 4. Architecture
 
-You asked for the abstraction layer to be built now, because this is the cheapest
-moment to unify. Three layers, each replacing something that exists in several copies.
+You asked for the abstraction layer to be built now, and to hold for more than two
+servers and for a larger drift between them. The design rule that follows from §3.4:
+**ask the server first; a table is the least trusted layer and exists for one flavor only, and a new
+server must cost no table at all.** Five layers, each replacing something that exists in
+several copies today.
 
 ### 4.1 `ServerIdentity` — two questions, answered separately
 
@@ -243,8 +308,17 @@ The app only ever talks to an address the user typed.
 ```
 ServerIdentity { ServerFlavor flavor; String? rawVersion; ServerVersion? version;
                  String? displayVersion /* display only */ }
-enum ServerFlavor { bambuddy, printbuddy, other }
+final class ServerFlavor {            // an open registry, not an enum
+  final String id;                    // wire / persisted / reported value
+  final bool Function(String repoName) matches;
+  final CapabilityPolicy policy;      // §4.2: which of the table or the manifest stands third
+  // bambuddy, printbuddy and `other` (the fallback entry) are registered in one file.
+}
 ```
+
+A third server is **one registry entry** (an id, the repo names it answers to, a
+policy), not an enum member that every `switch` in the app must learn. A flavor id read
+back from disk that this build does not know (a downgrade) resolves to `other`.
 
 - `flavor` from the repo name after the slash, case-insensitive: `bambuddy`/`bambusy` →
   bambuddy, `printbuddy` → printbuddy, any other name → **`other`**.
@@ -291,45 +365,152 @@ enum ServerFlavor { bambuddy, printbuddy, other }
   and `usage_server.dart` read the identity, never parse a version themselves (a
   grep-based test: no `ServerVersion.tryParse` outside `ServerIdentity`).
 
-### 4.2 `ServerCapabilities` — one table per flavor, one gate shape
+### 4.2 Capabilities — the evidence ladder and the manifest
 
-`ServerVersion.supports(feature)` becomes flavor-aware: the version carries its
-flavor (`ServerVersion.tryParse(raw, flavor:)`, default bambuddy), and
-`supports` reads `introducedIn` of that flavor.
+`ObservedCapability.supported` is the one place a capability is resolved
+(`observed_capability.dart:208-216`, plus `providers.dart:1451` for the synchronous
+twin). Today the ladder is *refusal → observation → version table → `whenUnknown`*.
+It stays, and a flavor chooses what stands in the third place:
 
-- `Bambuddy`: today's `introducedIn`, untouched (no behaviour change for the installed
-  base — a hard requirement, tested by the existing `server_version_test.dart`).
-- `other` (an accepted fork nobody measured): **`ServerVersionService.current()` returns
-  `null`** for it (`rawVersion` and `displayVersion` stay on `ServerIdentity` for the
-  About screen, the log and the usage counts). Every gate already treats a `null` version
-  as unknown through `(await version.current())?.supports(feature) ?? whenUnknown`
-  (`observed_capability.dart`), so the gate falls back to its own `whenUnknown` and probe
-  (§4.1) with **no signature change**: `ServerVersion.supports` stays `bool`, and no
-  caller can compare an untrusted fork's number by accident. `ServerVersion` therefore
-  exists only for `bambuddy` and `printbuddy`.
-- `Printbuddy`: a second table in **Printbuddy's own numbering**, filled from the
-  measurement in stage 2, each row citing the Printbuddy commit / changelog line that
-  introduced it. A feature Printbuddy does not have maps to `never`; one it has had
-  since the 0.2.x line maps to `(0,0,0,0)`. **Be clear about what that costs:** a `never`
-  feature is hidden, so its route is never called and no latch can ever see Printbuddy
-  gain it later. Only the drift check and the weekly job (§9.1) close that gap; the
-  observation order protects a feature a screen still calls, not one the table hides.
-- The ordering of gates stays (`docs/server-gates.md`): refusal → observation → table.
-  The latches (`ObservedCapability`, `capabilityGate`) do not change shape — they take
-  the flavor's table through `ServerVersionService`. No `FutureProvider<bool>`
-  (`capability_gate_shape_test.dart`).
-- **A drift check keeps the second table honest**: `tool/` script + a contract test
-  that fetches `/openapi.json` of the running server and asserts every
-  `ServerFeature` the table says *present* has its route/field, and every *absent* one
-  does not. It is the Printbuddy twin of the `server_citations_test` /
-  `server-ref-diff.sh` pair. Without it a rolling fork makes the table stale in a week.
+```
+1. refusal        (403, per session)                       — exists
+2. observation    (404 latch; payload key: observeKey,     — exists
+                   Printer.servedKeys)
+3. declared       bambuddy:           today's introducedIn table (unchanged)
+                  printbuddy, other:  the manifest (the server's own OpenAPI, §3.4)  — NEW
+4. whenUnknown                                             — exists
+```
 
-Alternative considered and **not recommended**: derive every capability from
-`/openapi.json` at connect (no table at all). It is the honest source for a fork, and
-the app already fetches it for the bed-jog sign (`bed_jog.dart`), but it is ~1.3 MB per
-cold start, cannot see silent drops (a field in the schema that the handler ignores) and
-would rewrite 45 gates for a flavor that has one table. Keep it as the *test* oracle,
-not the runtime source.
+No flavor combines the two: `bambuddy` never reads the manifest, `printbuddy` and `other`
+have no table. A third rung that is a *table* for one flavor and a *document* for
+another is the whole of the per-flavor difference, and it sits in one place
+(`CapabilityPolicy`, below).
+
+**CapabilitySpec — declared once per feature, independent of any server.** One
+declaration per `ServerFeature` in `lib/core/api/capabilities/`, written as a predicate
+over the OpenAPI document and citing the server evidence it was read from:
+`route(method, path)`, `requestField(method, path, name)`,
+`responseField(method, path, name)`, `queryParam`, `paramMax`, `enumValue`,
+`descriptionContains`, combined with `all` / `any`. It is **typed**:
+`Capability<bool>`, and value capabilities for what the table could never express —
+`ValueCapability<int>` for the chamber target ceiling (the `maximum` of the `target`
+parameter of `POST /printers/{id}/temperature/chamber`, 60 on 1.2.5 and 65 from 1.2.5.7).
+A spec that cannot be evaluated (document missing, a predicate structurally unable to
+read the schema) answers *unknown*, never *no*. A predicate that evaluates cleanly and
+finds the route or field absent does answer *no*: that is the point, and §4.2's policy
+table is why it can never hide something a Bambuddy user has today.
+
+**The bed-jog sign is a safety class, not a spec.** It is the one value in the app whose
+wrong answer moves the machine with no guard behind it (`bed_jog.dart:7-9`: the jog is
+unguarded and a wrong sign drives the nozzle into the plate). It never goes through the
+manifest's cache:
+- **never persisted across restarts**: resolved fresh on every regained contact, as
+  `bedJogConventionProvider` does today (`controls_providers.dart:677-690`), and fetched
+  lazily when a movement sheet for an A1 opens, as today, not at startup; `1.2.6b1`
+  dailies report one version string on both sides of the A1 fix (`bed_jog.dart:45-47`),
+  so a cached verdict could outlive an in-place upgrade;
+- **`bambuddy`**: today's rule, version first and the document only for the `1.2.6b1`
+  ambiguity, unchanged;
+- **`printbuddy` and `other`: only a positive declaration opens it.** The route's
+  `distance` description carries it, measured on five servers: Bambuddy 1.2.5 says
+  "The backend translates this into the right G-code Z sign per printer model" (the
+  flipping builds, today's `_flipSentence` is a substring of it); Bambuddy 1.2.5.7,
+  Printbuddy dev and the daily say "identical on every model ... so no per-model sign
+  translation exists". The verdict is `direct` **only if that second sentence is
+  present** and `flippedOnA1` if the first is; **absence of both is `unknown`** (no Z jog
+  on an A1). The present code infers *direct* from the *absence* of the flip sentence;
+  that inference holds inside the Bambuddy lineage and says nothing about a fork or an
+  older Printbuddy build that reworded the route, so it is kept for `bambuddy` and
+  nowhere else. This also covers a Printbuddy build from before it took upstream's fix
+  (`2c7c97c1`, "send the nozzle-bed gap the API promises on every model"): it will not
+  carry the positive sentence, so it stays `unknown` rather than inheriting a flavor-wide
+  `direct`. Source evidence for the current build: Printbuddy `routes/printers.py`, the
+  `bed_jog` handler near line 5001 ("the sign goes onto the wire unchanged").
+
+**The chamber ceiling is a cached value spec, not safety class**: the server enforces its
+own `le` on the `target` query and answers 422 above it, so a wrong ceiling in the app
+is an unaccepted request, not a hotter chamber. `bambuddy` stays on the table (so 1.2.5.7
+keeps 60, nothing widens); `printbuddy` / `other` take the `maximum` of the `target`
+parameter and fall back to 60, today's value for an unknown version, when it is
+missing. **Decided (§10 decision 6):** a hard client-side ceiling of 65 °C on whatever
+the document declares, so a misconfigured schema cannot raise a heater target the app has
+never seen on any measured server. Raising it is a reviewed code change, never a server's
+say-so.
+
+**ServerManifest — one read per server build.** The document is fetched once, decoded
+in an isolate and **reduced to the results of the specs**, not stored: a map of
+`featureId → value` (about 45 entries, safety-class values excluded), persisted with the
+key `(profile, flavor id, build id, spec-set hash)` — the flavor is in the key so a fork
+replaced by Bambuddy behind the same URL cannot reuse the fork's verdicts. The build id is the version plus `source_ref` where
+the server sends one; it is re-read when the build id changes, when the app ships a
+different spec set, and after 24 h for a server whose build id cannot change reliably (a
+daily). **It does not call `observe()` and does not push into the latches**: `ObservedCapability`
+has no `dispose()` and a rebuild of `apiClientProvider` recreates its 55 instances, so
+subscriptions would leak, and an `observe(present:)` would pass for rung 2 and could
+overwrite a real 200/404. Instead the manifest is a Riverpod provider, and a **read-only manifest handle is passed
+into `ObservedCapability` at construction, next to its version service**
+(`observed_capability.dart:55`), so the async `supported` getter that repositories call
+directly consults it without a subscription; `capabilityGate` and `providers.dart:1451`
+watch the provider so a synchronous UI rebuilds when it lands. Until it has landed a gate
+answers by rungs 2 and 4, which for `printbuddy` and `other` means each latch's own
+`whenUnknown` — optimistic for the `unversioned` ones, which is why the stage 1 audit
+comes before a Printbuddy server is accepted (§7). Offline starts read the cache.
+
+**CapabilityPolicy — the one per-flavor switch, and where it sits.**
+
+| flavor | manifest | table | no manifest (blocked or disabled docs) |
+|---|---|---|---|
+| `bambuddy` | **not consulted at runtime** (the specs still run against the Bambuddy images in the contract suite, as the oracle) | today's `introducedIn`, unchanged | table, as today |
+| `printbuddy`, `other` | **authoritative** | none | rung 4, `whenUnknown` |
+
+`bambuddy` does not consult the manifest at all. A first draft made it "narrow only"
+(it may switch a feature off, never on); the review showed that had no measured upside
+(0 real cases of table-on, document-off in 164 comparisons) and four ways to take a
+feature from a Bambuddy user: a predicate bug, a proxy that serves a partial document, a
+stale cache after an in-place upgrade, and a verdict reused across flavors. Widening it
+changes what the installed base sees (AGENTS.md "do not break what already works"), and
+the 14 rows of §3.4 B are 14 separate product decisions with their own risk (a route that
+exists on 1.2.5.7 may not behave as it does on 1.2.6). They are a backlog (§11), each to
+be lowered in the table by a reviewed change with a contract test on the 1.2.5.7 image.
+This is one policy per flavor in one place, not a flag at a call site
+(`unification-lessons.md`, rule 3).
+
+**The specs reach beyond the 44 rows.** `ServerFeature` lists only what Bambuddy added
+late enough to need a threshold. Routes that "predate every server" are `unversioned`
+latches (9 constructions: pipelines ×3, threedfp, server settings, printers, library,
+AMS history) with `whenUnknown: true` as the default, and a handful of families sit in
+repositories with no capability code at all. On Printbuddy the assumption "predates every
+server" is false for **29 of the app's 333 routes**. A triage by grep (file-level, so it
+proves nothing about the gate itself) found the families announcements,
+`inventory/preset-nozzle-range` and the three label-printer routes in files with no
+capability machinery. **Stage 1 includes an audit**: for each of the 9 latches and each
+of the 29 absent routes, how the app reaches it and what a 404 does (hidden, or visible
+and failing), and the result is a spec, an observation, or `whenUnknown: false` for the
+non-Bambuddy flavors. Until the audit is done the plan does not claim that the absent
+routes are hidden.
+
+**What a third server costs.** One registry entry with policy `authoritative`. No table
+row, no measurement campaign: every feature whose spec the server satisfies appears, the
+rest stay hidden. A new feature costs one spec, correct for every server at once, where
+the table costs one row per flavor. A flavor whose users block `/openapi.json` gets a
+fallback table only when someone asks for it, measured then.
+
+**The spec is also the test.** The same predicates run in the contract suite against
+every docker server (`bambuddy:1.2.5`, `:1.2.5.7`, `:1.3.0`, `:daily`, `printbuddy:dev`):
+(a) a file of *expected* verdicts per server, so a new difference between two servers
+fails a run until someone has explained it (this replaces the "drift check" of the first
+draft, which was a second implementation of the same question); (b) for every silent-drop
+spec, the live round trip (`expectSentAsRecorded`) that proves the server honours what
+its schema declares. The runtime and the oracle cannot disagree because they are one
+piece of code.
+
+**Stage 1 safety rule, independent of all of the above.** `ServerVersion` is only read
+for `bambuddy`. For every other flavor `ServerVersionService.current()` returns `null`
+(the raw string stays on `ServerIdentity` for display, the log and the usage counts) and
+the bed-jog convention is `unknown`, so **no Z jog is offered on an A1 on a non-Bambuddy
+server** until the positive declaration above has been read from that server's own
+document (which needs no manifest cache: it is the lazy fetch of the movement sheet).
+Fail closed, then open on evidence.
 
 ### 4.3 `PrinterTraits` — what a printer has, by provider and model
 
@@ -339,7 +520,8 @@ tests. That is correct while every printer is a Bambu and wrong for a Klipper bo
 whose `model` is free text.
 
 New: `PrinterProvider { bambu, klipper, mainsail, fluidd, prusalink, prusaconnect,
-elegooSdcp, octoprint }` (wire value `elegoo_sdcp`, mapped explicitly) parsed from `Printer.provider` (absent ⇒ bambu; **unknown value ⇒
+elegooSdcp, octoprint }` (wire value `elegoo_sdcp`, mapped explicitly; the same open
+registry as `ServerFlavor`, an unknown id keeps its raw string) parsed from `Printer.provider` (absent ⇒ bambu; **unknown value ⇒
 `unknown`, not a crash**), and
 
 ```
@@ -366,21 +548,55 @@ Where the **server** already gates (e.g. `_require_send_gcode`, `_is_bambu_print
 
 ### 4.4 What this unifies (the point of doing it now)
 
-1. Five readers of `/updates/version` → one `ServerIdentity`.
-2. `introducedIn` + two latch families + `serverGate` + the model registry → one
-   capabilities story: *refusal → observation → flavor table* for the server (the order of §4.2),
-   *traits* for the printer. No new gate shape.
-3. `printer_create.dart` / `add_printer_screen.dart`: one request type with a provider
-   discriminator and one field set per provider, instead of a Bambu-shaped form with
-   exceptions bolted on.
-4. The demo backend gets a flavor switch, so the same fixtures prove both.
-5. Contract tests parametrised by server (`bambuddy:daily`, `bambuddy:latest`,
-   `bambuddy:1.2.5`, `printbuddy:dev`) instead of one file family per server.
+Counted before proposing (`unification-lessons.md`, rule 1):
 
-Deliberately **not** unified (see `docs/unification-lessons.md` for the rule): the
-Printbuddy-only screens (§7 stage 6) stay separate features; the Bambu AMS widgets are
-not generalised into a "filament unit" widget until a second provider with filament
-units (QIDI Box) is in scope.
+1. **Five readers of `/updates/version` → one `ServerIdentity`.**
+2. **Two readers of the version table → one ladder** (`.supports(` appears twice outside
+   `server_version.dart`; the 55 `ObservedCapability` constructions and 50
+   `capabilityGate` uses do not change shape). Two raw-version readers:
+   `chamberMaxTargetC` becomes a value spec of the third rung, `bedJogConventionFor` a
+   separate safety-class resolver that fails closed (§4.2).
+3. **The oracle and the runtime become one piece of code** (the specs), replacing the
+   hand-kept pair "table row + docs row + drift script".
+4. **Flavor and provider become open registries**, so a third server or a ninth printer
+   provider is an entry, not a `switch` edit across the app.
+5. `printer_create.dart` / `add_printer_screen.dart`: one request type with a provider
+   discriminator and one field set per provider.
+6. The demo backend gets a flavor switch, so the same fixtures prove both.
+7. Contract tests parametrised by server instead of one file family per server.
+
+Deliberately **not** unified: the Printbuddy-only screens stay separate features
+(stage 6); the Bambu AMS widgets are not generalised into a "filament unit" widget until
+a second provider with filament units (QIDI Box) is in scope; **route paths**
+(§4.5, row 6) are not made flavor-aware until one is measured to differ.
+
+### 4.5 How each kind of divergence is absorbed, and when to escalate
+
+The design is a ladder of seams, cheapest first, each with the measurement that says
+whether it is needed yet.
+
+| # | Divergence | Seam | Measured today | Escalate when |
+|---|---|---|---|---|
+| 1 | a route or field exists or not | spec over the manifest | 29 of 333 app routes absent on Printbuddy | never (this is the design) |
+| 2 | a bounded value (chamber ceiling) | `ValueCapability` from a parameter bound | 60 vs 65 by build | — |
+| 3 | behaviour only a description states (bed-jog sign) | **safety class**: version first for `bambuddy`; for `printbuddy` and `other` only the positive sentence in that server's own route description opens it, otherwise `unknown`; never cached | 2 Bambuddy builds flip, 3 do not; Printbuddy does not (source) | a fork states it nowhere: stays `unknown` |
+| 4 | a field renamed (`dryer_*` / `dry_zone_*`) | one normalising reader per model, **by key presence, not by flavor** | AMS drying zone | the same key means two things (row 5) |
+| 5 | the same key, a different meaning | flavor adapter, listed in `docs/server-contract-traps.md` | **0** in 122 shared status keys | first one found |
+| 6 | a route moved or renamed | `Endpoints` becomes flavor-aware (471 references in 66 files: expensive) | **0** renames in 800 shared operations | `contract_shape_diff` flags an operation missing on one side whose `operationId` or summary exists on the other |
+| 7 | auth or WebSocket protocol differs | the `AuthService` and `WsClient` seams | none | a server needs a different login or frame |
+| 8 | a server-only feature | a spec plus its own feature module | Printbuddy backlog | — |
+| 9 | hardware and provider | `PrinterTraits` from the payload first, provider and model last | `tool_slots`, `supports_chamber_heater` | — |
+
+**One guard keeps the abstraction from leaking**: `ServerFlavor`, `ServerIdentity` and
+`ServerVersion` may be imported only under `lib/core/api/` (including the new
+`capabilities/` package that holds the bed-jog resolver and the policy dispatch, so
+`bed_jog.dart` keeps only the enum and the distance arithmetic and takes a
+`BedJogConvention`), `lib/core/auth/`, the diagnostics and usage code, the demo backend
+and `lib/providers.dart`, the one wiring file that already imports the version service
+(`providers.dart:1451`, `controls_providers.dart` reads the resolver through a provider). Screens and repositories ask a
+capability or a trait, never a flavor. A source-scanning test (the pattern of
+`spacing_scale_test.dart`) refuses the import elsewhere. Without it, the first
+`if (flavor == printbuddy)` in a widget turns the registry back into an enum.
 
 ## 5. Feature-by-feature parity matrix
 
@@ -485,7 +701,7 @@ knows the codebase; they are guesses, flagged as such.
   Printbuddy container (network, `api_url`)? If not, fall back to the stand-in for it
   too and say so in this document.
 
-### Stage 1 — Identity and flavor (~2 days)
+### Stage 1 — Identity, flavor registry and the fail-closed rule (~3 days)
 `ServerIdentity`, `ServerFlavor` (`bambuddy | printbuddy | other`),
 `ServerProfile.flavor` (migration-safe, §8), the structural acceptance predicate of
 §4.1 replacing the repo-name check, copy of `notBambuddy`, About screen and drawer
@@ -496,8 +712,28 @@ counted as a Bambuddy that never existed, so the flavor travels with it. This ch
 what leaves the phone: `docs/usage-stats.md` (what leaves, the server-version rule at
 line 69), `docs/privacy-policy.md` (line 144) and the Data Safety answers are updated
 **in this stage**, in every language the policy ships in, before the build can send it.
+The **fail-closed rule of §4.2** lands here, before a Printbuddy server can connect:
+`ServerVersion` only for `bambuddy`, `bedJogConventionFor(null)` unknown, **and the
+bed-jog resolver of §4.2 lands here too** — today's provider falls through from an
+`unknown` version to `bedJogConventionFromOpenApi`, which answers `direct` for any
+document without the flip sentence, so leaving that path alone would hand a fork or an
+older Printbuddy a `direct` it never earned. The resolver moves into
+`lib/core/api/capabilities/` in this stage (so `bed_jog.dart` drops its
+`server_version.dart` import and the import guard of §4.5 can pass), and for a
+non-Bambuddy flavor reads only the positive sentence. Tests: a document with the positive
+sentence → `direct`; with the flip sentence → `flippedOnA1`; with neither → `unknown`
+(no Z jog); a Printbuddy `0.2.5.7b1` version number alone never produces `flippedOnA1`;
+mutation check: restore the fall-through and watch the "neither sentence" test fail. The flavor registry and the import
+guard of §4.5 land here too. So does the **audit** of §4.2: the 9 `unversioned` latches and the 29 routes Printbuddy
+lacks, how each is reached, what a 404 does, and the spec, observation or
+`whenUnknown: false` that results. It is **done before acceptance of a Printbuddy server
+is enabled**, because on a non-Bambuddy flavor a latch whose default is `true` shows its
+control before anything has been observed. The watch keeps receiving the display version string
+(`WearRpcAction.getServerVersion`), `wearRpcVersion` stays 2, and a test decodes the
+reply with the previous watch decoder.
 **Exit**: a Printbuddy server connects, logs in (password, 2FA, API key), and every
-screen that needs no capability works.
+screen that needs no capability works; capability-gated features stay at their
+conservative defaults until stage 2.
 Tests: acceptance (valid fork under a third name, `repo` missing, `version` not a
 string, 200 HTML, the "Frontend not built" catch-all, a proxy's JSON 401 on the
 version route, 404 on the version route with `/auth/status` valid), identity parsing,
@@ -511,12 +747,33 @@ answering `{"version":"1.0.0"}` with no
 `repo` is refused (the 401/403 shortcut stays shut),
 a usage payload for each flavor, the log header for each flavor.
 
-### Stage 2 — Capability tables (~2 days)
-Flavor-aware `supports`; the Printbuddy table filled by **behavioural probes** (not
-only the schema read of §3.2) on `printbuddy:dev` and `:v0.2.5.7b1`; a row per
-`ServerFeature` with its evidence; drift check (§4.2); `docs/server-gates.md` gets a
-Printbuddy column. **Exit**: with a Printbuddy server every feature §3.2 lists as present
-shows up, the absent ones stay hidden, no Bambuddy answer changed.
+### Stage 2 — Manifest and specs (~4 days)
+`CapabilitySpec` for the 44 rows (41 are predicates; `amsHtLoad` and `archiveRuns` are
+flavor rules backed by source reading) and for what the stage 1 audit found,
+`ServerManifest` (fetch, isolate, reduce, persist, key with the flavor, TTL, a Riverpod
+provider the gates watch — no push into the latches), the rung in
+`ObservedCapability.supported` and `providers.dart:1451`, `CapabilityPolicy` per flavor,
+the chamber ceiling as a value spec for the non-Bambuddy flavors and the safety-class
+rules of §4.2 for the bed jog. The expected-verdicts file
+for the five docker servers, the shared oracle test, and the live round trip for every
+silent-drop spec on every server. `docs/server-gates.md` gets the ladder section. The document is fetched **through the
+app's own authenticated client** (private CA, mutual TLS, Cloudflare Access cookies), as
+`fetchOpenApi` already is, never a bare client; a test with an edge-cookie server.
+**Exit**: on a Printbuddy server every feature §3.2 lists as present shows up and the
+absent ones stay hidden; on every Bambuddy image **every answer is bit-for-bit today's**
+(a test over the five servers, with the manifest present, absent and partial); the 14
+rows of §3.4 B are written up as a backlog with their 1.2.5.7 evidence, not enabled.
+Tests also cover: manifest unreachable, document disabled (404), a proxy serving a partial
+document, a spec that cannot read a reshaped schema (answers unknown), cache hit offline,
+cache invalidated by a build id change, a new spec-set hash and a flavor change, a gate
+that rebuilds when the manifest lands without any latch listener, a bed-jog verdict never
+read from disk after an in-place upgrade (same version string, other behaviour), and
+mutation checks that make `bambuddy` consult the manifest and watch the
+"bit-for-bit" test fail. Bed jog: Printbuddy dev (positive sentence) → `direct`; a
+Printbuddy or fork document with neither sentence → `unknown`; the flip sentence →
+`flippedOnA1`; the verdict is read again after an in-place upgrade that keeps the version
+string; mutation check: treat "no flip sentence" as `direct` outside `bambuddy` and watch
+the fork case fail.
 
 ### Stage 3 — Provider model and tolerant parsing (~3 days)
 `PrinterProvider`, `PrinterTraits`, `Printer`/`PrinterStatus` fields (`provider`,
@@ -584,7 +841,9 @@ policy and `docs/usage-stats.md` are already done in stage 1.)
 | Rule | Where | Plan |
 |---|---|---|
 | Stored state of an earlier version | `ServerProfile.flavor` | new key optional, absent ⇒ bambuddy; test reads a 1.0.0 profile; no key removed |
-| Public contract older servers send | `ServerVersion`, `introducedIn` | Bambuddy table unchanged; flavor default bambuddy |
+| Public contract older servers send | `ServerVersion`, `introducedIn` | Bambuddy table unchanged and the manifest not consulted for it; flavor default bambuddy |
+| Widening what is accepted from the server | the manifest is **authoritative** for `printbuddy` and `other`: the server's own OpenAPI decides which controls the app offers | **decided: yes** (§10 decision 5). Mitigated: the document is read from the address the user typed, it only enables calls the user's own server serves, a doubtful spec answers *unknown*, never *yes*, and the one value that moves the machine (the bed jog) opens only on a positive sentence in that document, never on an absence |
+| Safety | bed-jog sign by version number on a non-Bambuddy server | closed in stage 1 (fail closed), not left to stage 2 |
 | Widening what is accepted from the server | acceptance by structure instead of an allow-list of repo names (§4.1 A) accepts any server that serves the contract | **decided: yes** — structural predicate of §4.1 A (version object with non-empty string `version` and `repo`; `auth_enabled` bool) |
 | Credentials | printer `auth_token`; userinfo inside `api_url` and the unmasked external camera URLs | `auth_token` write-only, never modelled, logged or serialised; userinfo redacted from logs and titles; diagnostics redaction test for both. `provider_options` is non-secret configuration (returned to viewers) and round-trips |
 | What leaves the phone | usage stats and the bug-report header carry the flavor | **decided: yes, both**; policy text, `docs/usage-stats.md` and Data Safety updated in stage 1 |
@@ -593,10 +852,16 @@ policy and `docs/usage-stats.md` are already done in stage 1.)
 
 ## 9. Risks
 
-1. **A rolling fork.** Printbuddy releases every few days; a table measured today
-   drifts. Mitigation: the drift check of §4.2, a weekly job like `server-drift`
-   (Dagu entry, `docs/release.md`), and observation outranking the table. Cost: a
-   second maintenance stream for the maintainer.
+1. **A rolling fork.** Printbuddy releases every few days. With no table to go stale,
+   the exposure is the specs, not the data: a server that renames a schema hides a
+   feature (fail closed) until the next daily oracle run in the contract suite shows
+   the expected-verdicts file no longer matches. A weekly dispatch like `server-drift`
+   (Dagu entry, `docs/release.md`) runs it. Cost: a second maintenance stream.
+   **New risks the manifest adds** (named, because the first draft had none): the
+   document disabled or blocked by a proxy (the fallback rungs apply); 181 KB per server
+   build on mobile data; a spec that matches a route which exists but misbehaves (the
+   live round trip is the answer, per silent-drop spec per server); the cache outliving
+   an in-place upgrade (the build id changes; the 24 h TTL covers a daily).
 2. **Hardware is not testable.** No Klipper, Prusa, Elegoo or OctoPrint printer is
    available; the rigs are stand-ins. What they cannot show: real camera latency, real
    firmware quirks, Prusa Connect's cloud mobile API (needs an account — likely
@@ -632,19 +897,63 @@ Decided by the maintainer:
    maintainer has a contact with an Elegoo printer who will test it on hardware; PrusaLink
    and Prusa Connect have no tester yet.
 
+5. **The manifest is authoritative for `printbuddy` and `other`** (§4.2, §8): the
+   server's own OpenAPI decides which controls appear. It is the design that lets a third
+   server or a larger drift cost nothing in the app; the price is that a server that
+   lies in its schema gets a control the server then refuses (the refusal latch still
+   closes it). Decided.
+
+6. **A hard 65 °C ceiling on a chamber target derived from a non-Bambuddy server's
+   schema** (§4.2). Decided: applied.
+
 Reviewers, please try to break:
 
 - §3.1: the three methods and their stated blind spots; is there a fourth that would
   catch what they miss (e.g. replaying the app's recorded write bodies on both servers)?
 - §3.2: is any "present" feature only present as a schema field a handler drops? (the
-  silent-drop rule) — each needs a behavioural probe in stage 2.
+  silent-drop rule) — each needs the live round trip of §4.2 on every server.
 - §4.1: any path where the flavor is stale (server replaced behind the same URL, proxy,
   Cloudflare Access page answering 200 JSON) and the wrong table applies.
-- §4.2: whether a per-flavor table beats "intersection of both tables" (a feature is on
-  only if both flavors have it) as a first release — cheaper, hides more, never wrong.
+- §3.4 B: the experiment is a throwaway script with 3 predicate mistakes of its own;
+  is "146 of 164 agree" evidence for the oracle or only for my predicates? (Every
+  disagreement was traced, but only four of the fourteen table-conservative rows were
+  confirmed live.)
+- §4.2: can a spec be satisfied by a route that exists and behaves differently on a fork
+  (a declared-and-ignored field)? Which silent-drop spec is most likely to be one?
+- §4.2: `bambuddy` never consults the manifest, so the 14 rows stay conservative for
+  good unless someone lowers them. What keeps that backlog alive?
+- §4.2 safety class: is there another value in the app that turns a version number or a
+  schema into a physical or destructive action (heat, motion, a delete)?
+- §4.5: is there a divergence kind missing from the table, one that none of the nine
+  seams absorbs?
 - §4.3: provider values the app has never seen (`PrinterProvider.unknown`) and a Bambu printer whose
   `provider` is absent.
 - Stage ordering: could stage 3 start before 2? (It can; they only meet in stage 5.)
 - Anything in §5 marked "as is" that has a permission gate the app's three gates
   (`docs/providers.md`) read differently on the fork — Printbuddy changed
   `auth.py` and `settings.py`.
+
+## 11. Self-review of the weakest points (2026-12-11)
+
+Written after the agy rounds, by re-reading the plan against the code rather than
+against its own claims. Ranked by what it would cost if it shipped unnoticed.
+
+| # | Weak point | Evidence | Status |
+|---|---|---|---|
+| 1 | **A wrong Z-jog sign on a Printbuddy A1.** The first plan extended a boolean table; the bed-jog convention reads the version number and answers before it reads `/openapi.json`. | `controls_providers.dart:677-690`, `bed_jog.dart:48-58`, §3.4 A | **Fixed in the plan**, lands in stage 1 as a fail-closed rule with a mutation-checked test |
+| 2 | **The design stopped at two servers.** A table per flavor is one measurement campaign and 44 rows per server, and it is the weakest evidence the app has (14 rows wrong on the one server it was built for). | §3.4 B | **Replaced** by the ladder and the manifest (§4.2); a third server costs one registry entry |
+| 3 | **Stage order.** Stage 1 let a Printbuddy server connect while every gate still read Bambuddy's table. | §4.2 last paragraph | **Fixed**: `ServerVersion` is read only for `bambuddy` from stage 1 |
+| 4 | **The notification path for non-Bambu printers is unmeasured.** Printbuddy maps Moonraker states onto Bambu's vocabulary (`moonraker.py:79-85`: `RUNNING`, `PAUSE`, `FINISH`, `FAILED`, `IDLE`), so `PrintMonitor`'s string states probably hold; nothing has been observed. Its rules that read Bambu-only fields (`layer_num`, HMS, the humidity band, the first-layer window) have never met a status where those are absent. | §3.1 blind spots; no non-Bambu payload read | **Open.** Stage 0's spike records a real status stream from the Klipper rig and replays it through `PrintMonitor`; every rule gets an "absent field ⇒ rule off, no crash, no false alert" test. Until then the plan does not claim notifications work |
+| 5 | **The manifest must travel the same road as every other request.** Fetched through a bare client it would miss a private CA, mutual TLS and Cloudflare Access cookies (`docs/android-platform.md`), and those users would never leave rung 4. | `fetchOpenApi` already goes through the authenticated repository | **Added to stage 2**: fetched through the app's client; a test with an edge-cookie server |
+| 6 | **Phone↔watch contract.** `WearRpcAction.getServerVersion` sends a version string for the watch's footer. A flavor field must not change the wire shape. | `wear_rpc.dart:19-23`, `wearRpcVersion = 2` | **Constraint added**: send the display string as today; no `wearRpcVersion` bump; test an old watch decoder |
+| 7 | **The estimates are guesses.** Stage 4 (5 days) rests on reading Printbuddy's code, not on any provider's real payload; the whole of stages 3–4 is unmeasured until the rig exists. | §7 | **Open.** Re-estimate after the stage 0 spike, in this document |
+| 8 | **Method 3 compared one printer and one queue item.** Lists were empty; item shapes of spools, archives, projects were never seen. | §3.1 | Stage 0's richer seed and `contract_shape_diff` |
+| 9 | **The oracle experiment is a throwaway with three predicate mistakes of its own** (3 of 41 specs). Productionising it will find more. | §3.4 B | Stage 2 runs every spec on five servers before it counts |
+| 10 | **Bambuddy stays on its table for good** unless someone owns the 14 rows. | §3.4 B | Reported as a backlog: lower each row in `introducedIn` by a reviewed change with a contract test on the 1.2.5.7 image. Not part of this plan's scope, and it is a separate decision for the maintainer |
+| 11 | **Safety-class values must not ride the manifest.** The bed-jog verdict inferred *direct* from the absence of a Bambuddy sentence, and a cached verdict outlives an in-place upgrade when a daily keeps its version string. | agy round 4; `bed_jog.dart:45-47,60-81` | **Fixed in §4.2**: never persisted, version first for `bambuddy`, a positive description sentence for `printbuddy` and `other`, otherwise `unknown` |
+| 12 | **Gates that assume "this route predates every server".** 9 `unversioned` latches default to `whenUnknown: true`; 29 app routes are absent on Printbuddy; a file-level triage found 5 families (announcements, preset nozzle range, the three label-printer routes) in repositories with no capability code. | §4.2 "The specs reach beyond the 44 rows" | **Open until the stage 1 audit** is done; the plan claims no absent route is hidden before then |
+
+Not checked at all: the app on a real Printbuddy server with real printers; Wear OS and
+home-screen widgets against a Printbuddy printer; the foreground service over a
+Printbuddy WebSocket for hours; the 2FA login against Printbuddy (the routes match, no
+account was exercised).
