@@ -34,8 +34,11 @@ import 'support/demo_session.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a session reaches the dashboard', (tester) async {
-    expect(UsageConfig.isConfigured, isTrue, reason: 'pass the two defines');
+  // `just test` runs every file here with `flutter test` and no defines; this one
+  // needs a server and a profile-mode drive, so it stands aside until asked for.
+  testWidgets('a session reaches the dashboard', skip: !UsageConfig.isConfigured, (
+    tester,
+  ) async {
     await enterDemo(tester);
 
     final container = ProviderScope.containerOf(
