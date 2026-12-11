@@ -416,6 +416,55 @@ under `lib/core/api/`, `lib/core/auth/`, the diagnostics and usage code, the dem
 (`test/core/api/capabilities/flavor_import_guard_test.dart`). A screen asks a
 capability, never a flavor.
 
+## The ladder, and whose third rung it is
+
+`ObservedCapability.supported` resolves, in order: a **refusal** (403), an
+**observation** (a 404 latch, a payload key), the **declared** rung, and the latch's
+own `whenUnknown`. The first two are the server's own answers and outrank everything.
+What stands third is the flavor's (`CapabilityPolicy`, in `server_flavor.dart` — the one
+per-flavor switch):
+
+| flavor | declared rung | when it cannot answer |
+|---|---|---|
+| `bambuddy` | `ServerVersion.introducedIn`, unchanged; **the manifest is never read** | `whenUnknown` |
+| `printbuddy`, `other` | the server's manifest | `whenUnknown` |
+
+**The manifest** (`lib/core/api/capabilities/`) is the server's `/openapi.json`, read
+through the app's own client (private CA, mutual TLS and Cloudflare Access cookies work
+as for every other request), decoded in an isolate and reduced to the answers to
+`capability_specs.dart` — a `CapabilitySpec` per `ServerFeature`: `route`,
+`requestField`, `responseField`, `queryParam`, `enumValue`, `descriptionContains`,
+combined with `all` / `any`. A spec answers `true`, `false` (the document was read and
+the route or field is not there) or `null` (it cannot read this document — a dangling
+`$ref`, not a document at all), and `null` is never "no". Only the answers are kept:
+cached under `(address, flavor, build id, spec-set hash)`, believed for 24 h, and — when
+the document cannot be fetched — for as long as it takes, but never across another build.
+One chamber **value** is read the same way (`maximum` of the `target` parameter) and
+capped at 65 °C whatever a document says; raising the cap is a reviewed code change.
+
+Why a field in a schema is the oracle for the silent drop (the reason most rows exist):
+an old server drops an unknown key *because* its model has no such field, so absence from
+the schema is the drop and presence is a model that honours it. The reverse — declared and
+ignored — is a server bug that only a round trip can see.
+
+What this deliberately does **not** do:
+- **Widen a Bambuddy.** The document says Bambuddy 1.2.5.7 serves 15 features the table
+  keeps behind 1.2.6, and 1.3.0 serves `assignmentMove` a release early. Each is a
+  separate product decision with its own risk, written up in
+  [printbuddy-support.md](printbuddy-support.md) (stage 2 result) and not enabled.
+- **Push into a latch.** The manifest is a provider (`serverManifestProvider`) the
+  gates watch, and the async path reaches it through `ServerVersionService.declares`.
+- **Carry the bed-jog sign.** That is a safety class resolved fresh on every regained
+  contact (see its section above); the manifest stores booleans and one chamber bound.
+
+`test/contract/capability_oracle.dart` asks the same specs of every real server's own
+document: every question must be readable; a Bambuddy's table must never claim what its
+document lacks; the document's chamber bound is never below the table's; and the verdicts
+recorded in `test/contract/expected_capabilities.json` for that build must hold, so a new
+difference between two servers fails a run until someone explains it. A build that is not
+recorded (a daily, a moving dev image) is checked for soundness only and prints what it
+says.
+
 ## Not a row: camera access for one's own prints (server #3854)
 
 `camera:view_own` lets an account watch a printer only while it runs a queue job

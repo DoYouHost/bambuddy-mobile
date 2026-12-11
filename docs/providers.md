@@ -96,8 +96,24 @@ isolate takes over in the background.
   `apiClientProvider` throw — a future would put a loading frame in front of a
   known answer. It is `autoDispose` with a link kept on success; why both halves
   are needed, and where the link is taken: [riverpod-traps.md](riverpod-traps.md) §4.
+- **`serverIdentityProvider`** is `serverVersionProvider` with the flavor in it
+  (`ServerIdentity`): who the server is, from the one cached read of the version
+  service. Today the statistics read it; a screen asks a capability, never a flavor
+  (`flavor_import_guard_test`).
+- **`serverManifestProvider`** is what the connected server's own OpenAPI document
+  says it can do — the declared rung for any flavor but a Bambuddy, whose table it
+  never replaces and whose provider answers `null`. It is a provider and not a
+  latch: a gate **watches** it, so a synchronous screen rebuilds when it lands, and
+  nothing pushes into a latch (`ObservedCapability` has no `dispose()`, and
+  `apiClientProvider` recreates its 55 instances). The latch's async `supported`
+  reaches it through `ServerVersionService.declares`, a read-only handle. Until it
+  lands a gate on such a server is loading (or its `whenUnknown` where that is
+  `true`), and a server whose document cannot be read answers each gate's
+  `whenUnknown`.
 - **`chamberMaxTargetProvider`** is a *value*, not a gate: 65 from 1.2.6, 60
-  before it and whenever the version is not known yet; never a loading state. It
+  before it and whenever the version is not known yet; never a loading state. For a
+  flavor whose capabilities are its manifest it is the `maximum` the document puts
+  on the chamber `target`, never above 65 and 60 where the document is silent. It
   and `labelStartingPositionProvider` are the two with nothing to observe; every
   other capability provider asks a repository, which has seen the server's own
   answers, and that outranks reasoning from a version number

@@ -7,12 +7,28 @@
 /// never by this name — a wrong flavor costs features, never a connection.
 library;
 
+/// Where the *declared* rung of the capability ladder comes from for a flavor
+/// (docs/printbuddy-support.md §4.2). One per flavor, in one place: a table for the
+/// one server that has one, the server's own document for any other.
+enum CapabilityPolicy {
+  /// `ServerVersion.introducedIn`, unchanged. The manifest is never consulted at
+  /// runtime, so nothing a Bambuddy user has today can be taken away by a
+  /// partial document, a proxy or a stale cache.
+  table,
+
+  /// The server's OpenAPI document, reduced to a `ServerManifest`. A server that
+  /// cannot be read answers *unknown*, which each gate resolves with its own
+  /// `whenUnknown`.
+  manifest,
+}
+
 final class ServerFlavor {
   const ServerFlavor._(
     this.id,
     this.name, {
     required this.repoNames,
     required this.trustsVersionNumber,
+    required this.policy,
   });
 
   /// The wire, persisted and reported value.
@@ -32,12 +48,16 @@ final class ServerFlavor {
   /// Only a trusted number is ever parsed into a `ServerVersion`.
   final bool trustsVersionNumber;
 
+  /// Which rung stands third for this flavor.
+  final CapabilityPolicy policy;
+
   static const bambuddy = ServerFlavor._(
     'bambuddy',
     'Bambuddy',
     // The earliest builds named the repo `maziggy/bambusy`.
     repoNames: {'bambuddy', 'bambusy'},
     trustsVersionNumber: true,
+    policy: CapabilityPolicy.table,
   );
 
   static const printbuddy = ServerFlavor._(
@@ -45,6 +65,7 @@ final class ServerFlavor {
     'Printbuddy',
     repoNames: {'printbuddy'},
     trustsVersionNumber: false,
+    policy: CapabilityPolicy.manifest,
   );
 
   /// A server that passed acceptance but is a fork this build has never
@@ -54,6 +75,7 @@ final class ServerFlavor {
     'Other',
     repoNames: {},
     trustsVersionNumber: false,
+    policy: CapabilityPolicy.manifest,
   );
 
   /// Every flavor that answers to a repo name; [other] is the fallback and is

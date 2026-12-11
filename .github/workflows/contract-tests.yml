@@ -393,7 +393,9 @@ jobs:
         run: |
           set -euo pipefail
           set -a; . build/contract-printbuddy.env; set +a
-          flutter test test/contract/printbuddy_smoke_contract_test.dart --reporter expanded
+          flutter test test/contract/printbuddy_smoke_contract_test.dart \
+            test/contract/printbuddy_capability_specs_contract_test.dart \
+            --reporter expanded
 
       # A new difference between the two servers fails the run until someone has
       # explained it in tool/ci/shape_known_differences.json.

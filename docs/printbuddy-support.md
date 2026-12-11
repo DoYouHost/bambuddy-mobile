@@ -863,7 +863,7 @@ image the contract suite still runs (`bambuddy:1.2.5`), and the three new Printb
 smoke tests (acceptance, no `ServerVersion`, the bed-jog sentence) — both are in the CI
 contract job.
 
-### Stage 2 — Manifest and specs (~4 days)
+### Stage 2 — Manifest and specs (done 2026-12-12)
 `CapabilitySpec` for the 44 rows (41 are predicates; `amsHtLoad` and `archiveRuns` are
 flavor rules backed by source reading) and for what the stage 1 audit found,
 `ServerManifest` (fetch, isolate, reduce, persist, key with the flavor, TTL, a Riverpod
@@ -890,6 +890,66 @@ Printbuddy or fork document with neither sentence → `unknown`; the flip senten
 `flippedOnA1`; the verdict is read again after an in-place upgrade that keeps the version
 string; mutation check: treat "no flip sentence" as `direct` outside `bambuddy` and watch
 the fork case fail.
+
+**Stage 2 result (2026-12-12).**
+
+Landed (`lib/core/api/capabilities/`): `capability_spec.dart` (the predicates and a
+three-valued evaluator over the document: `route`, `requestField`, `responseField`,
+`queryParam`, `enumValue` — a pydantic `pattern=` alternation counts as an enum —
+`descriptionContains`, `all` / `any`, `ParamMaxSpec`); `capability_specs.dart` (43 of the 44
+rows as predicates, `chamberTemp65` as the value spec below); `server_manifest.dart` (the
+reduced answers, the chamber bound capped at 65, the spec-set hash);
+`server_manifest_repository.dart` (fetch through the app's own client, isolate, cache key
+`(address, flavor, build id, spec-set hash)`, 24 h); `CapabilityPolicy` on `ServerFlavor`;
+`ServerVersionService.declares` (the declared rung, per flavor) used by
+`ObservedCapability.supported`; `serverManifestProvider` and the manifest branch of the
+synchronous twin and of `chamberMaxTargetProvider` in `providers.dart`; the manifest cache
+in `SettingsRepository` (dropped with the rest of a server's state); the contract oracle
+(`test/contract/capability_oracle.dart`, `expected_capabilities.json`) on both stacks.
+
+**What the five documents say** (the specs run against Bambuddy 1.2.5, 1.2.5.7, 1.3.0,
+daily and Printbuddy 0.2.5.7b1): the specs answer yes or no on **all 43** rows on every
+document, none unknown. Against the table over the four Bambuddy documents there is **no
+row where the table says yes and the document says no** (the table never offers what the
+server cannot take) and **16 where the document says yes and the table says no** — the
+backlog below, none enabled. Printbuddy declares 32 of the 43 rows: everything §3.2 lists as
+present, plus `printLogCostEnergy` (its `sort_by` / `sort_dir` exist, which the first
+heuristic missed), `amsHtLoad` and `archiveRuns`; the 11 it lacks are `wled`,
+`ams3hUnloadAll`, `queueDuplicate`, `clearsPlate`, `projectFileStatus`, `queueLabel`,
+`groupFilamentRules`, `sliceNozzles`, `queueTodo`, `maintenanceLog` and
+`maintenanceCountedIntervals`. The chamber bound is 60 on Bambuddy 1.2.5 and 65 on every
+later document, Printbuddy included.
+
+**The backlog (§3.4 B), measured by the specs**: rows where a Bambuddy's own document says
+it serves what the table keeps behind a later release. Bambuddy **1.2.5.7** (15):
+`crossModelVariants`, `sliceLayoutOptions`, `processOverrides`, `usersSlimListing`,
+`printLogCostEnergy`, `labelStartingPosition`, `printerFilesDownloadJob`,
+`scheduledDryings`, `archivePrinterMedia`, `locationHaSensors`, `spoolModelPresets`,
+`libraryFileExtras`, `printOutcome`, `apiKeyNotificationScope`, `spoolSuppliers`; and
+`chamberTemp65` (a value: 65 against the table's 60). Bambuddy **1.3.0** (1): `assignmentMove`
+(the table says 1.3.1). Four of the 1.2.5.7 rows were checked earlier against the running
+image (`/users/slim`, `/scheduled-dryings`, `/location-ha-sensors/`, `/inventory/suppliers`);
+the rest are the document's word, which says what a model declares and not what a handler
+does. Each is lowered in the table by a reviewed change with a contract test on the 1.2.5.7
+image — not here.
+
+Deviations, each for a reason found while building:
+- **`amsHtLoad` and `archiveRuns` are predicates**, not flavor rules: the first reads the
+  sentence on the `tray_id` parameter that both servers that load an AMS-HT carry, the
+  second the `notes` and `run_id` fields, and both agree with the table on all four
+  Bambuddy documents. The live round trip that proves a handler honours them is the
+  contract test's job, and there is none for Printbuddy yet (below).
+- **The cache is believed for 24 h for every server**, not only for one whose build id
+  "cannot change reliably": a daily keeps its version string, and a release that is
+  replaced in place keeps both. A 180 KB gzip read a day is the price.
+- **A cache of another build is never served**, even offline: its answers are another
+  server's. Offline with the same build it is, whatever its age.
+- **The live round trip for every silent-drop spec on every server is not done.** The
+  oracle proves the document says what the app believes; the existing Bambuddy contract
+  files round-trip the writes of most silent-drop rows (`expectSentAsRecorded`), and none
+  of those has been run against Printbuddy. That is stage 5's parity sweep, per row.
+- **The watch** keeps its own `ServerVersionService` with no manifest handle: on a
+  non-Bambuddy server its gates answer `whenUnknown`. A Bambuddy is untouched.
 
 ### Stage 3 — Provider model and tolerant parsing (~3 days)
 `PrinterProvider`, `PrinterTraits`, `Printer`/`PrinterStatus` fields (`provider`,

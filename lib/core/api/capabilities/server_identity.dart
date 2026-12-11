@@ -12,6 +12,7 @@ final class ServerIdentity {
     required this.rawVersion,
     this.version,
     this.displayVersion,
+    this.sourceRef,
   });
 
   /// Accepts a 200 JSON **object** with a non-empty string `version` and a
@@ -28,6 +29,7 @@ final class ServerIdentity {
     final raw = version.trim();
     final flavor = ServerFlavor.fromRepo(repo);
     final display = body['display_version'];
+    final ref = body['source_ref'];
     return ServerIdentity(
       flavor: flavor,
       rawVersion: raw,
@@ -38,6 +40,7 @@ final class ServerIdentity {
       displayVersion: display is String && display.trim().isNotEmpty
           ? display.trim()
           : null,
+      sourceRef: ref is String && ref.trim().isNotEmpty ? ref.trim() : null,
     );
   }
 
@@ -53,6 +56,15 @@ final class ServerIdentity {
   /// display only — never an input to a capability, which is what [version] is
   /// withheld for. Null when nothing parses.
   ServerVersion? get numbers => version ?? ServerVersion.tryParse(rawVersion);
+
+  /// The commit a build was cut from, where the server says one (`source_ref`):
+  /// a daily keeps its version string across builds, and this is what differs.
+  final String? sourceRef;
+
+  /// Which build this is, for a cache that must not outlive it: the version and,
+  /// where the server sends one, the commit.
+  String get buildId =>
+      sourceRef == null ? rawVersion : '$rawVersion+$sourceRef';
 
   /// The server's own display string (`0.2.5.7b1 (6df5941)`), for the screen
   /// and the log only.

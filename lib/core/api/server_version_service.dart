@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 
 import 'capabilities/server_flavor.dart';
 import 'capabilities/server_identity.dart';
+import 'capabilities/server_manifest.dart';
 import 'endpoints.dart';
 import 'server_version.dart';
 
@@ -21,10 +22,16 @@ import 'server_version.dart';
 class ServerVersionService {
   /// [onFlavor] hears every flavor the server *identified* itself as, once per
   /// change; it is how the profile learns it (docs/printbuddy-support.md §4.1).
-  ServerVersionService(this._dio, {this.onFlavor});
+  ServerVersionService(this._dio, {this.onFlavor, this.manifest});
 
   final Dio _dio;
   final void Function(ServerFlavor flavor)? onFlavor;
+
+  /// The server's manifest, for a flavor whose capabilities are the document's
+  /// (`CapabilityPolicy.manifest`). A read-only handle, not a subscription: the
+  /// service asks when a gate asks, and never pushes into a latch. `null` where
+  /// the app has none to give (the watch's own service, a test).
+  final Future<ServerManifest?> Function()? manifest;
 
   /// A read that failed is retried rather than remembered forever: a probe that
   /// ran while the network was down must not disable `auto` for the session. A
@@ -89,6 +96,23 @@ class ServerVersionService {
 
   /// [refresh] for the caller that also needs the flavor.
   Future<ServerIdentity?> refreshIdentity() => _read();
+
+  /// The **declared** rung of the ladder for [feature] — what this server's
+  /// flavor says it has before anything has been observed. A Bambuddy answers
+  /// from the version table, exactly as before and without ever reading the
+  /// manifest; any other flavor answers from the manifest. `null` is *unknown*
+  /// (no identity, no manifest, a document that could not answer): the caller
+  /// takes its `whenUnknown`.
+  Future<bool?> declares(ServerFeature feature) async {
+    final id = await identity();
+    if (id == null) return null;
+    switch (id.flavor.policy) {
+      case CapabilityPolicy.table:
+        return id.version?.supports(feature);
+      case CapabilityPolicy.manifest:
+        return (await manifest?.call())?.declares(feature);
+    }
+  }
 
   /// The server's own version string, named for any server but a Bambuddy, for
   /// the bug-report header and the two screens that show it. `null` until a
