@@ -69,19 +69,6 @@
  {
   "kind": "a-only",
   "route": [
-   "/queue/",
-   "/queue/{item_id}",
-   "/queue/history"
-  ],
-  "paths": [
-   "*.filament_overrides",
-   "*.filament_overrides[]*"
-  ],
-  "why": "MEASURED, CAUSE NOT INVESTIGATED: on GET /queue/ Bambuddy lists one filament override for the seeded job (PLA, #00FF00, force_color_match true) where Printbuddy sends null. The create answer is null on both, so Bambuddy derives it after the write. Check whether the queue card reads it"
- },
- {
-  "kind": "a-only",
-  "route": [
    "/printers/{printer_id}/status"
   ],
   "paths": [
@@ -473,5 +460,59 @@
    ""
   ],
   "why": "an OIDC callback answers a redirect to an identity provider that is not configured here, and the tool does not follow it: neither server can be read on this route, which is not a difference between them"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/archives/{archive_id}/filament-requirements",
+   "/library/files/{file_id}/filament-requirements"
+  ],
+  "paths": [
+   "*.variable_layer_height"
+  ],
+  "why": "Bambuddy daily after 1.3.3b1 (#3919, #3924, 2026-12-10): slicing and tuning Bambu Studio mixed-colour projects; Printbuddy lacks it. Not followed by the app yet (server-drift list)"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/archives/{archive_id}/plates",
+   "/library/files/{file_id}/plates"
+  ],
+  "paths": [
+   "*.has_mixed_filaments"
+  ],
+  "why": "the same mixed-colour projects change (#3924): a plate says it has mixed filaments"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/notifications/",
+   "/notifications/{provider_id}"
+  ],
+  "paths": [
+   "*.on_ams_drying_complete"
+  ],
+  "why": "Bambuddy daily after 1.3.3b1 (#3714, #3885, 2026-12-11): AMS drying completion notifications; Printbuddy lacks the toggle. Not followed by the app yet"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/",
+   "/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.abrasive_wear_cost_per_hour"
+  ],
+  "why": "Bambuddy daily after 1.3.3b1 (#3911, #3941, 2026-12-11): a second wear rate for abrasive filaments; Printbuddy lacks it. Not followed by the app yet"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/{printer_id}/status"
+  ],
+  "paths": [
+   "*.ams[].dry_duration_hours"
+  ],
+  "why": "Bambuddy daily after 1.3.3b1 (#3892, #3912, 2026-12-11): the drying popover shows a dryer slot's settings from the drying plan; Printbuddy's status lacks the field. Not followed by the app yet"
  }
 ]
