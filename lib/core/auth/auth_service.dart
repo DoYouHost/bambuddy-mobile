@@ -2,6 +2,8 @@ import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
 
 import '../api/api_exceptions.dart';
+import '../api/capabilities/server_flavor.dart';
+import '../api/capabilities/server_identity.dart';
 import '../api/endpoints.dart';
 import '../diagnostics/auth_probe.dart';
 import '../models/current_user.dart';
@@ -12,11 +14,25 @@ import 'two_factor.dart';
 /// [baseUrl] is the URL actually *reached*, which differs from what the user
 /// typed when the probe was redirected (`http://host` → `https://host`). The
 /// caller persists this one, keeping REST and WS on the same scheme.
+///
+/// [flavor] is what the server *identified* itself as, or `null` when it did not
+/// say (a gated or failing version route): nothing is then written to the profile.
 typedef AuthProbeResult = ({
   bool authEnabled,
   bool requiresSetup,
   String baseUrl,
+  ServerFlavor? flavor,
 });
+
+/// What the version route told the probe: the flavor, when it said one, and
+/// whether it *answered* (which is what makes a later 401 on `/printers`
+/// believable).
+class _Identified {
+  const _Identified(this.flavor, {required this.confirmed});
+
+  final ServerFlavor? flavor;
+  final bool confirmed;
+}
 
 /// Outcome of the password step. Sealed on purpose: a server with 2FA on
 /// answers 200 without a token, and every caller that signs in has to say what
@@ -65,11 +81,15 @@ class AuthService {
   /// `GET /auth/status`, falling back for servers old enough to 404 it: an
   /// unauthenticated `GET /printers` answering 200 means auth is disabled.
   Future<AuthProbeResult> probeAuthStatus(String baseUrl) async {
-    final confirmed = await _confirmBambuddy(baseUrl);
+    final identity = await _readIdentity(baseUrl);
     try {
       final res = await _dio.get<Object?>('$baseUrl${Endpoints.authStatus}');
       final body = res.data;
-      if (body is! Map) throw _notBambuddy(Endpoints.authStatus);
+      // The key is what separates the contract's answer from any other JSON
+      // object at this address.
+      if (body is! Map || body['auth_enabled'] is! bool) {
+        throw _notBambuddy(Endpoints.authStatus);
+      }
       return (
         authEnabled: body['auth_enabled'] == true,
         requiresSetup: body['requires_setup'] == true,
@@ -78,10 +98,11 @@ class AuthService {
           requested: baseUrl,
           endpointSuffix: Endpoints.authStatus,
         ),
+        flavor: identity.flavor,
       );
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
-        return _probeViaPrinters(baseUrl, confirmed: confirmed);
+        return _probeViaPrinters(baseUrl, identity: identity);
       }
       throw mapDioException(e);
     }
@@ -91,7 +112,7 @@ class AuthService {
   /// behind Basic Auth 404s the other two and refuses this one the same way.
   Future<AuthProbeResult> _probeViaPrinters(
     String baseUrl, {
-    required bool confirmed,
+    required _Identified identity,
   }) async {
     try {
       final res = await _dio.get<dynamic>('$baseUrl${Endpoints.printers}');
@@ -104,11 +125,12 @@ class AuthService {
           requested: baseUrl,
           endpointSuffix: Endpoints.printers,
         ),
+        flavor: identity.flavor,
       );
     } on DioException catch (e) {
       final code = e.response?.statusCode;
       if (code == 401 || code == 403) {
-        if (!confirmed) throw _notBambuddy(Endpoints.printers);
+        if (!identity.confirmed) throw _notBambuddy(Endpoints.printers);
         return (
           authEnabled: true,
           requiresSetup: false,
@@ -117,6 +139,7 @@ class AuthService {
             requested: baseUrl,
             endpointSuffix: Endpoints.printers,
           ),
+          flavor: identity.flavor,
         );
       }
       throw mapDioException(e);
@@ -125,31 +148,31 @@ class AuthService {
 
   /// Anything else answering JSON at this address (another service, or the
   /// catch-all's `{"error": "Frontend not built"}` behind a pasted path) would
-  /// otherwise read as a server without sign-in. Every bambuddy since
-  /// 2025-12-01 answers this without a session; the earliest builds named the
-  /// repo `maziggy/bambusy`, and a fork keeps the name after the slash.
+  /// otherwise read as a server without sign-in, so a 200 has to be shaped like
+  /// the contract's answer ([ServerIdentity.tryParse]) — by structure, never by
+  /// the name of the repo, which is whatever a fork's maintainer chose.
   ///
-  /// Only a 200 is a verdict, and only then is the answer true. An error status
-  /// (a proxy gating the route, a pre-December build) leaves the decision to
-  /// the probe; no answer at all is thrown here, so an unreachable host does
-  /// not time out twice.
-  Future<bool> _confirmBambuddy(String baseUrl) async {
+  /// Only a 200 is a verdict. A 404 is a build before 2025-12-01, which is a
+  /// Bambuddy; any other status (a proxy gating the route) says nothing and
+  /// leaves the decision to the probe. No answer at all is thrown here, so an
+  /// unreachable host does not time out twice.
+  Future<_Identified> _readIdentity(String baseUrl) async {
     final Object? body;
     try {
       body = (await _dio.get<Object?>(
         '$baseUrl${Endpoints.updatesVersion}',
       )).data;
     } on DioException catch (e) {
-      if (e.response != null) return false;
+      final status = e.response?.statusCode;
+      if (status == 404) {
+        return const _Identified(ServerFlavor.bambuddy, confirmed: false);
+      }
+      if (e.response != null) return const _Identified(null, confirmed: false);
       throw mapDioException(e);
     }
-    final repo = body is Map ? body['repo'] : null;
-    // GitHub repo names are case-insensitive, so a fork may spell it `Bambuddy`.
-    final name = repo is String ? repo.split('/').last.toLowerCase() : null;
-    if (name != 'bambuddy' && name != 'bambusy') {
-      throw _notBambuddy(Endpoints.updatesVersion);
-    }
-    return true;
+    final identity = ServerIdentity.tryParse(body);
+    if (identity == null) throw _notBambuddy(Endpoints.updatesVersion);
+    return _Identified(identity.flavor, confirmed: true);
   }
 
   static ApiException _notBambuddy(String path) =>

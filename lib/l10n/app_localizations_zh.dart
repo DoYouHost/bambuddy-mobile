@@ -2129,7 +2129,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errMalformedResponse => '服务器返回内容格式错误';
 
   @override
-  String get errNotBambuddy => '该地址不是 Bambuddy 服务器——请检查端口，并去掉地址后面的路径。';
+  String get errNotBambuddy => '该地址不是兼容 Bambuddy 的服务器——请检查端口，并去掉地址后面的路径。';
 
   @override
   String get errInvalidCredentials => '用户名或密码错误';

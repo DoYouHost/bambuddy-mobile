@@ -2236,7 +2236,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'Este endereço não é de um servidor Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
+      'Este endereço não é de um servidor compatível com o Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
 
   @override
   String get errInvalidCredentials => 'Utilizador ou palavra-passe inválidos';
@@ -14613,7 +14613,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get errNotBambuddy =>
-      'Este endereço não é de um servidor Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
+      'Este endereço não é de um servidor compatível com o Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
 
   @override
   String get errInvalidCredentials => 'Usuário ou senha inválidos';

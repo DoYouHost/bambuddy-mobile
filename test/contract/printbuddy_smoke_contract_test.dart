@@ -1,5 +1,12 @@
 import 'package:bambuddy_mobile/core/api/api_client.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/bed_jog_resolver.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/api/server_version_service.dart';
+import 'package:bambuddy_mobile/core/auth/auth_service.dart';
+import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
+import 'package:bambuddy_mobile/core/printers/bed_jog.dart';
+import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_create.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -48,6 +55,37 @@ void main() {
         );
       },
     );
+
+    test('the app accepts it by structure and names it a Printbuddy', () async {
+      final bare = createBareDio();
+      final probe = await AuthService(
+        bareDio: bare,
+        credentials: InMemoryCredentialsStore(),
+      ).probeAuthStatus(contractBaseUrl);
+
+      expect(probe.flavor, ServerFlavor.printbuddy);
+    });
+
+    test('its version number never becomes a ServerVersion', () async {
+      final service = ServerVersionService(dio);
+      final identity = await service.identity();
+
+      expect(identity?.flavor, ServerFlavor.printbuddy);
+      expect(identity?.rawVersion, isNotEmpty);
+      expect(await service.current(), isNull);
+      expect(await service.reportedVersion(), startsWith('Printbuddy '));
+    });
+
+    test('the bed-jog sign is read from the server\'s own words', () async {
+      // Printbuddy states it in the route's description; the resolver opens the
+      // jog only on that sentence, never on a version number.
+      final convention = await resolveBedJogConvention(
+        identity: await ServerVersionService(dio).identity(),
+        fetchOpenApi: PrinterCommandsRepository(dio).fetchOpenApi,
+      );
+
+      expect(convention, BedJogConvention.direct);
+    });
 
     test('there is one printer per provider that can be tested', () {
       expect(rawRows.map((r) => r['provider']).toSet(), {

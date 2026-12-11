@@ -131,6 +131,7 @@ class SetupController extends Notifier<SetupState> {
           authEnabled: true,
           requiresSetup: false,
           baseUrl: DemoConfig.baseUrl,
+          flavor: null,
         ),
         baseUrl: DemoConfig.baseUrl,
       );
@@ -158,7 +159,7 @@ class SetupController extends Notifier<SetupState> {
       // so REST and WS share the same scheme — otherwise ws:// fails silently.
       final effectiveUrl = probe.baseUrl;
       if (!probe.authEnabled) {
-        await _saveProfile(effectiveUrl, AuthMode.none);
+        await _saveProfile(effectiveUrl, AuthMode.none, probe);
         return;
       }
       state = SetupState(probe: probe, baseUrl: effectiveUrl);
@@ -373,9 +374,22 @@ class SetupController extends Notifier<SetupState> {
   }
 
   /// Profile save switches router to dashboard (see routerProvider).
-  Future<void> _saveProfile(String url, AuthMode mode) => ref
+  /// The flavor the probe observed travels with the profile, so the first frame
+  /// after sign-in already knows which capability profile applies. [probed] is
+  /// passed where [state] has not yet been given the result.
+  Future<void> _saveProfile(
+    String url,
+    AuthMode mode, [
+    AuthProbeResult? probed,
+  ]) => ref
       .read(serverProfileProvider.notifier)
-      .save(ServerProfile(baseUrl: url, authMode: mode));
+      .save(
+        ServerProfile(
+          baseUrl: url,
+          authMode: mode,
+          flavor: (probed ?? state.probe)?.flavor,
+        ),
+      );
 
   /// Demo profile uses [AuthMode.none]: the fake backend needs no credentials,
   /// and this keeps token refresh / silent re-login machinery fully off.

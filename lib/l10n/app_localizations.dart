@@ -3724,7 +3724,7 @@ abstract class AppLocalizations {
   /// No description provided for @errNotBambuddy.
   ///
   /// In en, this message translates to:
-  /// **'This address is not a Bambuddy server — check the port and remove any path after it.'**
+  /// **'This address is not a Bambuddy-compatible server — check the port and remove any path after it.'**
   String get errNotBambuddy;
 
   /// No description provided for @errInvalidCredentials.

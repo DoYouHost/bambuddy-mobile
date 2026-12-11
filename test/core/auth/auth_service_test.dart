@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
 import 'package:bambuddy_mobile/core/auth/two_factor.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
@@ -150,25 +151,29 @@ void main() {
       expect(probe.requiresSetup, isTrue);
     });
 
-    test('an answer without the keys reads as auth off', () async {
-      // Deliberate: `== true` and nothing else. Something else answering 200 at
-      // this path (a proxy landing page serialized as JSON) therefore looks
-      // like an auth-free server, and the first real request 401s. Pinned so
-      // the semantics are a decision rather than an accident.
+    test('an answer without auth_enabled is not the contract\'s', () async {
+      // Acceptance is by structure: the key, as a bool, is what separates the
+      // contract's answer from a proxy landing page serialized as JSON.
       onStatus((s) => s.reply(200, <String, dynamic>{}));
-      final probe = await service.probeAuthStatus(baseUrl);
-      expect(probe.authEnabled, isFalse);
-      expect(probe.requiresSetup, isFalse);
+      await expectLater(service.probeAuthStatus(baseUrl), notBambuddy);
     });
 
-    test('stringified booleans are not truthy', () async {
+    test('stringified booleans are not the contract\'s either', () async {
       onStatus(
         (s) => s.reply(200, {'auth_enabled': 'true', 'requires_setup': 'true'}),
       );
-      final probe = await service.probeAuthStatus(baseUrl);
-      expect(probe.authEnabled, isFalse);
-      expect(probe.requiresSetup, isFalse);
+      await expectLater(service.probeAuthStatus(baseUrl), notBambuddy);
     });
+
+    test(
+      'requires_setup missing reads as done, auth_enabled decides',
+      () async {
+        onStatus((s) => s.reply(200, {'auth_enabled': true}));
+        final probe = await service.probeAuthStatus(baseUrl);
+        expect(probe.authEnabled, isTrue);
+        expect(probe.requiresSetup, isFalse);
+      },
+    );
   });
 
   group('probeAuthStatus — failures that are not 404', () {
@@ -226,12 +231,16 @@ void main() {
       expect(asked, ['/api/v1/updates/version']);
     });
 
-    test('another project\'s repo, or none → notBambuddy', () async {
+    test('no repo, or one that is not text → notBambuddy', () async {
+      // The key is required, its value is not trusted (see the next test).
       for (final body in [
-        {'version': '1.0', 'repo': 'acme/other'},
-        {'version': '1.0', 'repo': 'acme/bambuddy-tools'},
         {'version': '1.0'},
         {'version': '1.0', 'repo': 42},
+        {'version': '1.0', 'repo': ''},
+        {'repo': 'maziggy/bambuddy'},
+        {'version': 1, 'repo': 'maziggy/bambuddy'},
+        {'version': '', 'repo': 'maziggy/bambuddy'},
+        <Object?>['1.0'],
       ]) {
         onVersion((s) => s.reply(200, body));
         onStatus((s) => s.reply(200, readFixture('auth_status_disabled.json')));
@@ -243,6 +252,24 @@ void main() {
       }
     });
 
+    test(
+      'a fork under any name is accepted, by structure not by name',
+      () async {
+        // The repo is `GITHUB_REPO`, the string the server's own update check
+        // uses, chosen by whoever forks it: it selects a profile and proves
+        // nothing about the endpoints.
+        for (final repo in ['acme/other', 'acme/bambuddy-tools', 'x/y']) {
+          onVersion((s) => s.reply(200, {'version': '1.0', 'repo': repo}));
+          onStatus(
+            (s) => s.reply(200, readFixture('auth_status_enabled.json')),
+          );
+          final probe = await service.probeAuthStatus(baseUrl);
+          expect(probe.authEnabled, isTrue, reason: repo);
+          expect(probe.flavor, ServerFlavor.other, reason: repo);
+        }
+      },
+    );
+
     test('a fork and the earliest builds\' repo name are bambuddy', () async {
       for (final repo in [
         'someone/bambuddy',
@@ -253,7 +280,61 @@ void main() {
         onStatus((s) => s.reply(200, readFixture('auth_status_enabled.json')));
         final probe = await service.probeAuthStatus(baseUrl);
         expect(probe.authEnabled, isTrue, reason: repo);
+        expect(probe.flavor, ServerFlavor.bambuddy, reason: repo);
       }
+    });
+
+    test('the Printbuddy fork is told apart', () async {
+      onVersion(
+        (s) => s.reply(200, {
+          'version': '0.2.5.7b1',
+          'display_version': '0.2.5.7b1 (6df5941)',
+          'repo': 'vmhomelab/Printbuddy',
+        }),
+      );
+      onStatus((s) => s.reply(200, readFixture('auth_status_enabled.json')));
+      final probe = await service.probeAuthStatus(baseUrl);
+      expect(probe.flavor, ServerFlavor.printbuddy);
+    });
+
+    group('which flavor the probe reports', () {
+      // A flavor is written only when one was observed: a gated or failing
+      // version route must not overwrite what an earlier connect learnt.
+      test('404 on the version route is a build before 2025-12-01', () async {
+        onVersion((s) => s.reply(404, {'detail': 'Not Found'}));
+        onStatus((s) => s.reply(200, readFixture('auth_status_enabled.json')));
+        expect(
+          (await service.probeAuthStatus(baseUrl)).flavor,
+          ServerFlavor.bambuddy,
+        );
+      });
+
+      test('401, 403 and 500 observe nothing', () async {
+        for (final status in [401, 403, 500]) {
+          onVersion((s) => s.reply(status, {'detail': 'nope'}));
+          onStatus(
+            (s) => s.reply(200, readFixture('auth_status_enabled.json')),
+          );
+          expect(
+            (await service.probeAuthStatus(baseUrl)).flavor,
+            isNull,
+            reason: 'status $status',
+          );
+        }
+      });
+
+      test('the printers fallback keeps the flavor it was handed', () async {
+        onVersion((s) => s.reply(200, bambuddyVersion));
+        onStatus((s) => s.reply(404, {'detail': 'Not Found'}));
+        adapter.onGet(
+          '$baseUrl/api/v1/printers/',
+          (s) => s.reply(200, <Object?>[]),
+        );
+        expect(
+          (await service.probeAuthStatus(baseUrl)).flavor,
+          ServerFlavor.bambuddy,
+        );
+      });
     });
 
     test('a proxy that is up with bambuddy down surfaces the status', () async {

@@ -2275,7 +2275,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'Pod tym adresem nie ma serwera Bambuddy — sprawdź port i usuń ewentualną ścieżkę za nim.';
+      'Pod tym adresem nie ma serwera zgodnego z Bambuddy — sprawdź port i usuń ewentualną ścieżkę za nim.';
 
   @override
   String get errInvalidCredentials => 'Nieprawidłowy login lub hasło';

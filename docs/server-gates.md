@@ -345,7 +345,8 @@ to v1.2.5.5 the server negated it on the A1 family itself; from v1.2.5.6 it
 does not. Nothing in any payload shows which, and a wrong guess is not a
 silent drop but a nozzle driven into the plate — the jog is unguarded, since
 firmware ignores soft endstops on MQTT G-code. So it is decided in
-`lib/core/printers/bed_jog.dart`, not by `supports()`:
+`lib/core/api/capabilities/bed_jog_resolver.dart`, not by `supports()` (the
+arithmetic that uses the answer stays in `lib/core/printers/bed_jog.dart`):
 
 - **Release numbers settle it** — which is why this is not a row: `supports()`
   ignores the prerelease, and the one build number that does not settle it is a
@@ -361,6 +362,17 @@ firmware ignores soft endstops on MQTT G-code. So it is decided in
   every regained contact: a 1.2.5.5 upgraded in place to 1.2.5.6 would
   otherwise keep reading as flipping. A failed read is unknown — never the
   earlier answer.
+- **A server that is not a Bambuddy is read by its words alone.** A fork's or a
+  Printbuddy's version number means nothing here (see "Not a row: which server
+  this is"), and the absence of the flip sentence proves only that the sentence
+  is absent — the route may have been reworded. So the jog opens on a **positive**
+  statement, the sentence "no per-model sign translation exists" (Bambuddy 1.2.5.6
+  and later, Printbuddy), and on nothing else; neither sentence, or both, is
+  unknown. A failed identity read is read the same way, not as a Bambuddy and not
+  as the flavor the profile holds (a server may have been replaced behind the
+  address since): it costs nothing a Bambuddy since 0.2.4.1 has, because both of
+  its wordings are positive statements, and it never turns the absence of a
+  sentence into `direct` for a server nobody identified.
 - **Anything else is unknown, and the Z pair is replaced by a note.** Only the
   six model names the old server flipped depend on this at all; the A2L and
   every bed-on-Z printer get the same sign on every server.
@@ -370,6 +382,39 @@ firmware ignores soft endstops on MQTT G-code. So it is decided in
 
 `test/contract/bed_jog_contract_test.dart` reads the G-code the server
 publishes to the stand-in printer, which is the only place the sign is visible.
+
+## Not a row: which server this is (Printbuddy, #80)
+
+The app talks to Bambuddy and to forks of it. Two questions are answered
+separately (`lib/core/api/capabilities/`, docs/printbuddy-support.md §4.1):
+
+- **Is this the contract's server at all?** By structure, never by name: a 200
+  JSON object from `/updates/version` with a non-empty string `version` and
+  `repo`, and an `auth_enabled` bool from `/auth/status`. A fork under any name
+  passes; a generic `{"version": "1.0.0"}`, a proxy's JSON or the web catch-all
+  does not.
+- **Which capability profile applies?** `ServerFlavor`, an open registry
+  (`bambuddy`, `printbuddy`, `other`), chosen from the repo name after the slash. A
+  wrong flavor costs features, never a connection. It is persisted in
+  `ServerProfile.flavor` (absent is a Bambuddy, which is what every install made
+  before it talks to) and the client is rebuilt on a change of the *effective*
+  flavor — so a server swapped behind an unchanged address drops every latch, and a
+  stored `null` becoming `bambuddy` rebuilds nothing. A connect that could observe
+  nothing (401/403 on the version route) keeps what an earlier one learnt.
+
+**Fail closed.** `ServerVersion` is produced only for a flavor whose numbering
+means something (`ServerFlavor.trustsVersionNumber`; today only `bambuddy`).
+For any other server `ServerVersionService.current()` is `null`, however well
+`0.2.5.7b1` parses, so every versioned gate answers *unknown* and takes its own
+`whenUnknown`. A control with no probe and `whenUnknown: false` stays hidden — the
+conservative contract — until stage 2 gives these servers a better answer (the
+server's own OpenAPI document).
+
+`ServerFlavor`, `ServerIdentity` and the bed-jog resolver are importable only
+under `lib/core/api/`, `lib/core/auth/`, the diagnostics and usage code, the demo,
+`server_profile.dart` and `providers.dart`
+(`test/core/api/capabilities/flavor_import_guard_test.dart`). A screen asks a
+capability, never a flavor.
 
 ## Not a row: camera access for one's own prints (server #3854)
 

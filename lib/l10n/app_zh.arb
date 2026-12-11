@@ -602,7 +602,7 @@
   "errClientCertRefused": "服务器要求提供有效的客户端证书",
   "errConnection": "连接出错",
   "errMalformedResponse": "服务器返回内容格式错误",
-  "errNotBambuddy": "该地址不是 Bambuddy 服务器——请检查端口，并去掉地址后面的路径。",
+  "errNotBambuddy": "该地址不是兼容 Bambuddy 的服务器——请检查端口，并去掉地址后面的路径。",
   "errInvalidCredentials": "用户名或密码错误",
   "errTwoFactorUnsupported": "该账号需要二次验证，此版本尚不支持。请改用 API 密钥（服务器：设置 → API 密钥）。",
   "errTwoFactorCodeRejected": "验证码错误，请检查后重试。",

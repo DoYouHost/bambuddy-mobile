@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/auth/two_factor.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
@@ -509,6 +510,96 @@ void main() {
         remember: true,
       );
       expect(settings.loadSignInRequired(), isFalse);
+    });
+  });
+
+  group('the flavor the probe observed reaches the saved profile', () {
+    const printbuddy = {
+      'version': '0.2.5.7b1',
+      'display_version': '0.2.5.7b1 (6df5941)',
+      'repo': 'vmhomelab/Printbuddy',
+    };
+
+    void serverIs(Map<String, Object?> version) => adapter.onGet(
+      '$_baseUrl/api/v1/updates/version',
+      (s) => s.reply(200, version),
+    );
+
+    test('a Printbuddy without sign-in connects as one', () async {
+      serverIs(printbuddy);
+      mockAuthStatus('auth_status_disabled.json');
+
+      await controller().probe(_baseUrl);
+
+      expect(state().error, isNull);
+      expect(savedProfile()?.flavor, ServerFlavor.printbuddy);
+    });
+
+    test('a Printbuddy with a password keeps it through the sign-in', () async {
+      serverIs(printbuddy);
+      mockAuthStatus('auth_status_enabled.json');
+      adapter.onPost(
+        '$_baseUrl/api/v1/auth/login',
+        (s) => s.reply(200, readFixture('login_response_ok.json')),
+        data: {'username': 'tester', 'password': 'sekret'},
+      );
+      await controller().probe(_baseUrl);
+
+      await controller().connectWithLogin(
+        username: 'tester',
+        password: 'sekret',
+        remember: false,
+      );
+
+      expect(savedProfile()?.authMode, AuthMode.jwt);
+      expect(savedProfile()?.flavor, ServerFlavor.printbuddy);
+    });
+
+    test('a Printbuddy with an API key keeps it too', () async {
+      serverIs(printbuddy);
+      mockAuthStatus('auth_status_enabled.json');
+      adapter.onGet(
+        '$_baseUrl/api/v1/printers/',
+        (s) => s.reply(200, readFixture('printers_list.json')),
+        headers: {'X-API-Key': 'bb_key'},
+      );
+      await controller().probe(_baseUrl);
+
+      await controller().connectWithApiKey('bb_key');
+
+      expect(savedProfile()?.authMode, AuthMode.apiKey);
+      expect(savedProfile()?.flavor, ServerFlavor.printbuddy);
+    });
+
+    test('a bambuddy is saved as one', () async {
+      mockAuthStatus('auth_status_disabled.json');
+
+      await controller().probe(_baseUrl);
+
+      expect(savedProfile()?.flavor, ServerFlavor.bambuddy);
+    });
+
+    test('a gated version route writes no flavor at all', () async {
+      adapter.onGet(
+        '$_baseUrl/api/v1/updates/version',
+        (s) => s.reply(401, {'detail': 'login'}),
+      );
+      mockAuthStatus('auth_status_disabled.json');
+
+      await controller().probe(_baseUrl);
+
+      expect(savedProfile()?.flavor, isNull);
+      expect(savedProfile()?.effectiveFlavor, ServerFlavor.bambuddy);
+    });
+
+    test('a third fork is accepted and saved as `other`', () async {
+      serverIs({'version': '3.1', 'repo': 'acme/farmhand'});
+      mockAuthStatus('auth_status_disabled.json');
+
+      await controller().probe(_baseUrl);
+
+      expect(state().error, isNull);
+      expect(savedProfile()?.flavor, ServerFlavor.other);
     });
   });
 

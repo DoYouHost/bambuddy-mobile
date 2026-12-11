@@ -252,7 +252,7 @@ void main() {
     );
     await pump(tester);
     await tester.tap(importButton);
-    await settleDisk(tester);
+    await settleDisk(tester, until: () => storedCa() != null);
 
     expect(storedCa()?.name, 'root.pem');
   });

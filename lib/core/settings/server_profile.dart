@@ -1,5 +1,6 @@
 import 'package:app_util/app_util.dart' as util;
 
+import '../api/capabilities/server_flavor.dart';
 import '../app_context.dart';
 import '../models/value_equality.dart';
 
@@ -15,18 +16,39 @@ class ServerProfile with ValueEquality {
     required this.baseUrl,
     required this.authMode,
     this.label,
+    this.flavor,
   });
 
   factory ServerProfile.fromJson(Map<String, dynamic> json) => ServerProfile(
     baseUrl: json['baseUrl'] as String,
     authMode: AuthMode.values.asNameMap()[json['authMode']] ?? AuthMode.none,
     label: json['label'] as String?,
+    flavor: ServerFlavor.fromId(json['flavor']),
   );
 
   /// E.g., `http://192.168.1.10:8000` — without trailing `/` or `/api/v1`.
   final String baseUrl;
   final AuthMode authMode;
   final String? label;
+
+  /// The flavor the server last *identified* itself as; `null` until one was
+  /// observed, which is every profile written before this field existed.
+  /// Persisted so the first frame after a cold start knows its capability
+  /// profile before the network answers. Read [effectiveFlavor], not this.
+  final ServerFlavor? flavor;
+
+  /// What the app acts on: an unidentified server is a Bambuddy, which is what
+  /// every install made before Printbuddy support talks to. The client is
+  /// rebuilt on a change of *this*, so storing `bambuddy` over a `null` after the
+  /// first answer rebuilds nothing.
+  ServerFlavor get effectiveFlavor => flavor ?? ServerFlavor.bambuddy;
+
+  ServerProfile withFlavor(ServerFlavor? flavor) => ServerProfile(
+    baseUrl: baseUrl,
+    authMode: authMode,
+    label: label,
+    flavor: flavor,
+  );
 
   /// Demo profile (store-review mode): all data comes from the in-process
   /// `DemoBackend`, no network traffic. See [DemoConfig].
@@ -47,15 +69,17 @@ class ServerProfile with ValueEquality {
   /// again" from "a different server": the watch adopts the config the phone
   /// pushes at every launch, and invalidating the profile for a config that
   /// changed nothing tears the relay's reply listener down under whatever
-  /// request is on the bridge. Riverpod itself is unaffected — its
-  /// `updateShouldNotify` compares with `identical`, never with this.
+  /// request is on the bridge. Riverpod notifies when the state is `!=` the
+  /// previous one, so this is also what makes a flavor flip tell its listeners and
+  /// a stored `null` becoming `bambuddy` (see [effectiveFlavor]) tell nobody.
   @override
-  List<Object?> get props => [baseUrl, authMode, label];
+  List<Object?> get props => [baseUrl, authMode, label, effectiveFlavor.id];
 
   Map<String, dynamic> toJson() => {
     'baseUrl': baseUrl,
     'authMode': authMode.name,
     if (label != null) 'label': label,
+    if (flavor != null) 'flavor': flavor!.id,
   };
 
   /// Normalizes raw user input: adds `http://` if no scheme, strips trailing `/`

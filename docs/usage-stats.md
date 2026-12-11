@@ -18,6 +18,7 @@ the day as the only property. No counts, no time of day, no order: a ledger of
 | `action:<METHOD>:<reduced path>` | the server accepted a write | `action:POST:/api/v1/queue/:id/start` |
 | `tap:<control id>` | a named control was pressed | `tap:queue.add` |
 | `server:<version>` | the version of the server it talked to, numbers only | `server:1.3.3` |
+| `server:<family>:<version>` | the same for a server that is not Bambuddy; the family is the app's own id | `server:printbuddy:0.2.5.7` |
 
 What the SDK adds to every event, read from its source (aptabase_flutter 0.5.0):
 OS name and version, locale, app version and build, whether it is a debug build,
@@ -68,7 +69,10 @@ Traps:
   an offline spell share a session and a label.
 - **The server version is read only after consent**, and only its numbers are sent
   (`usage_server.dart`): never the string the server reported, which may be anything a
-  self-built server says. A resume re-notes it, because the version provider speaks only
+  self-built server says. A server that is not a Bambuddy adds its **family**, one of
+  the app's registry ids (`printbuddy`, `other`), so a Printbuddy `0.2.5.7` is not counted
+  as a Bambuddy that never existed; the ledger (`app_usage` v0.16.3) accepts one lowercase
+  token of 3 to 16 letters there and nothing else, so a hostname cannot pass for one. A resume re-notes it, because the version provider speaks only
   when the version changes and a wall-mode phone can stay open across midnight; one
   that never resumes sends no `server:` for the days after the first. It is there because
   Play Console knows the app's versions but not the server's, and the server is the side

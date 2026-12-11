@@ -14,6 +14,9 @@ import 'core/demo/demo_nfc.dart';
 import 'core/nfc/nfc_reader.dart';
 import 'core/api/api_client.dart';
 import 'core/api/api_exceptions.dart';
+import 'core/api/capabilities/bed_jog_resolver.dart';
+import 'core/api/capabilities/server_flavor.dart';
+import 'core/api/capabilities/server_identity.dart';
 import 'core/api/camera_token.dart';
 import 'core/api/client_cert.dart';
 import 'core/api/custom_ca.dart';
@@ -38,6 +41,7 @@ import 'core/notifications/notification_prefs.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/serial_queue.dart';
 import 'core/settings/gcode_snippets.dart';
+import 'core/printers/bed_jog.dart';
 import 'core/settings/server_profile.dart';
 import 'core/settings/server_settings.dart';
 import 'core/settings/settings_repository.dart';
@@ -578,7 +582,23 @@ class ServerProfileNotifier extends Notifier<ServerProfile?> {
   @override
   ServerProfile? build() => ref.watch(settingsRepositoryProvider).loadProfile();
 
-  Future<void> save(ServerProfile profile) async {
+  /// Saving, clearing and observing a flavor each await a store and then set
+  /// state, so run unqueued a flavor report that was in flight when the user
+  /// logged out would write the old profile back after the clear, or over the
+  /// profile just saved.
+  final _writes = SerialQueue();
+
+  Future<void> save(ServerProfile given) => _writes.run(() async {
+    // A connect that could not observe the flavor (a gated version route) does
+    // not forget what an earlier one saw for the same address: a known flavor is
+    // replaced only by another observed one.
+    final known = state;
+    final profile =
+        given.flavor == null &&
+            known?.baseUrl == given.baseUrl &&
+            known?.flavor != null
+        ? given.withFlavor(known!.flavor)
+        : given;
     final settings = ref.read(settingsRepositoryProvider);
     await settings.saveProfile(profile);
     // Signing in is what the warning asks for, so getting here answers it.
@@ -591,19 +611,45 @@ class ServerProfileNotifier extends Notifier<ServerProfile?> {
     // another login keeps what was learnt.
     if (state?.baseUrl != profile.baseUrl) ServerReachability.instance.forget();
     state = profile;
-  }
+  });
+
+  /// Records the flavor the server identified itself as (`ServerVersionService`
+  /// hears it on every read), because a server replaced behind the same URL must
+  /// not keep the old profile. Not [save]: that one is "signed in".
+  ///
+  /// A flavor that really changes rebuilds [apiClientProvider], and with it every
+  /// repository and its latches, exactly as "Change server" does. A `null` that
+  /// becomes `bambuddy` (every install from before this field, on its first
+  /// launch) is the same profile as far as [ServerProfile]'s equality goes, so it
+  /// is written and nothing is told.
+  ///
+  /// The profile is read when this report's turn comes, not when it was heard:
+  /// by then the user may have logged out or moved to another server, and a
+  /// report about the server they left ([baseUrl], where it was heard) must
+  /// change nothing.
+  Future<void> observeFlavor(ServerFlavor flavor, {required String baseUrl}) =>
+      _writes.run(() async {
+        final current = state;
+        if (current == null || current.baseUrl != baseUrl) return;
+        if (current.isDemo || current.flavor == flavor) return;
+        final next = current.withFlavor(flavor);
+        await ref.read(settingsRepositoryProvider).saveProfile(next);
+        if (ref.mounted) state = next;
+      });
 
   /// "Logout / change server": clear profile and all secrets.
-  Future<void> clear() async {
+  Future<void> clear() {
     // Both stores are read first: logging out clears the secrets even if this
-    // provider is gone by the time the first write returns.
+    // provider is gone by the time its turn comes.
     final settings = ref.read(settingsRepositoryProvider);
     final credentials = ref.read(credentialsStoreProvider);
-    await settings.clearProfile();
-    await credentials.clearAll();
-    if (!ref.mounted) return;
-    ServerReachability.instance.forget();
-    state = null;
+    return _writes.run(() async {
+      await settings.clearProfile();
+      await credentials.clearAll();
+      if (!ref.mounted) return;
+      ServerReachability.instance.forget();
+      state = null;
+    });
   }
 }
 
@@ -615,7 +661,16 @@ ApiClient? _lastApiClient;
 /// API client for active profile. Requires configured profile — routes without
 /// profile redirect to /setup, so UI should never touch this when null.
 final apiClientProvider = Provider<ApiClient>((ref) {
-  final profile = ref.watch(serverProfileProvider);
+  // Only what the client is built from. The whole profile would rebuild the
+  // client, every repository and the socket for a label change or for a stored
+  // `null` becoming `bambuddy` — and the flavor, which is in the key, is what
+  // makes a server swapped behind the same URL drop its latches.
+  ref.watch(
+    serverProfileProvider.select(
+      (p) => p == null ? null : (p.baseUrl, p.authMode, p.effectiveFlavor.id),
+    ),
+  );
+  final profile = ref.read(serverProfileProvider);
   if (profile == null) {
     final cached = _lastApiClient;
     if (cached != null) {
@@ -955,9 +1010,24 @@ final heaterHistoryRepositoryProvider = Provider<HeaterHistoryRepository>(
 
 /// Connected server's version, read once per profile. Rebuilt with
 /// [apiClientProvider] so switching servers cannot carry the old answer over.
-final serverVersionServiceProvider = Provider<ServerVersionService>(
-  (ref) => ServerVersionService(ref.watch(apiClientProvider).dio),
-);
+final serverVersionServiceProvider = Provider<ServerVersionService>((ref) {
+  var alive = true;
+  ref.onDispose(() => alive = false);
+  final heardAt = ref.read(serverProfileProvider)?.baseUrl;
+  return ServerVersionService(
+    ref.watch(apiClientProvider).dio,
+    // A read in flight can outlive the client that asked for it.
+    onFlavor: (flavor) {
+      if (alive && heardAt != null) {
+        unawaited(
+          ref
+              .read(serverProfileProvider.notifier)
+              .observeFlavor(flavor, baseUrl: heardAt),
+        );
+      }
+    },
+  );
+});
 
 /// How many times contact with the server has been regained — the signal for
 /// asking again what an unreachable server could not answer. Bumped by
@@ -1005,6 +1075,42 @@ final serverVersionProvider = FutureProvider<ServerVersion?>((ref) {
   final service = ref.watch(serverVersionServiceProvider);
   if (ref.watch(serverContactEpochProvider) > 0) service.forgetFailure();
   return service.current();
+});
+
+/// Which bed-jog sign the connected server expects. On a Bambuddy the version
+/// settles it for every build but `1.2.6b1`; on any other server only that
+/// server's own `/openapi.json` can, and only by saying so in words
+/// (`resolveBedJogConvention`). `/openapi.json` is fetched only when a movement
+/// sheet for an A1 / A1 Mini reads this.
+///
+/// Asked again after every regained contact, and the identity read fresh rather
+/// than from [ServerVersionService]'s cache: a server upgraded in place from
+/// 1.2.5.5 would otherwise still read as flipping, and a stale "flipped" sends
+/// the nozzle into the plate. A failed read is unknown, never the old answer.
+final bedJogConventionProvider = FutureProvider<BedJogConvention>((ref) async {
+  ref.watch(serverContactEpochProvider);
+  // Taken before the first await: a provider read after one may already be
+  // rebuilding (a flavor report rebuilds the client).
+  final versions = ref.watch(serverVersionServiceProvider);
+  final commands = ref.watch(printerCommandsRepositoryProvider);
+  final identity = await versions.refreshIdentity();
+  try {
+    return await resolveBedJogConvention(
+      identity: identity,
+      fetchOpenApi: commands.fetchOpenApi,
+    );
+  } on AppApiException {
+    return BedJogConvention.unknown;
+  }
+});
+
+/// Who the connected server is, for the readers that need the flavor as well as
+/// the number — today what is counted for the statistics. Warmed and re-asked as
+/// [serverVersionProvider] is; both read the one cached answer of the service.
+final serverIdentityProvider = FutureProvider<ServerIdentity?>((ref) {
+  final service = ref.watch(serverVersionServiceProvider);
+  if (ref.watch(serverContactEpochProvider) > 0) service.forgetFailure();
+  return service.identity();
 });
 
 /// This app's own build, as `version+buildNumber`. A provider rather than a future

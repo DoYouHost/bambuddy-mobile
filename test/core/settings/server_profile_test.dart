@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -81,6 +82,65 @@ void main() {
         ).displayName,
         'garbage',
       );
+    });
+  });
+
+  group('flavor', () {
+    test('a profile written before the field reads back unchanged', () {
+      // What 1.0.0 stored: no `flavor` key at all.
+      final profile = ServerProfile.fromJson({
+        'baseUrl': 'http://h',
+        'authMode': 'jwt',
+        'label': 'Workshop',
+      });
+      expect(profile.flavor, isNull);
+      expect(profile.effectiveFlavor, ServerFlavor.bambuddy);
+      expect(profile.toJson(), {
+        'baseUrl': 'http://h',
+        'authMode': 'jwt',
+        'label': 'Workshop',
+      }, reason: 'an unflavored profile writes no key a downgrade must read');
+    });
+
+    test('round-trips, and an id from a newer build is `other`', () {
+      final printbuddy = ServerProfile.fromJson(
+        const ServerProfile(
+          baseUrl: 'http://h',
+          authMode: AuthMode.none,
+          flavor: ServerFlavor.printbuddy,
+        ).toJson(),
+      );
+      expect(printbuddy.flavor, ServerFlavor.printbuddy);
+
+      final unknown = ServerProfile.fromJson({
+        'baseUrl': 'http://h',
+        'authMode': 'none',
+        'flavor': 'klipperbuddy',
+      });
+      expect(unknown.flavor, ServerFlavor.other);
+      expect(
+        ServerProfile.fromJson({'baseUrl': 'h', 'flavor': 3}).flavor,
+        isNull,
+      );
+    });
+
+    test('equality sees the effective flavor, not the stored null', () {
+      const unflavored = ServerProfile(
+        baseUrl: 'http://h',
+        authMode: AuthMode.none,
+      );
+      const stored = ServerProfile(
+        baseUrl: 'http://h',
+        authMode: AuthMode.none,
+        flavor: ServerFlavor.bambuddy,
+      );
+      const printbuddy = ServerProfile(
+        baseUrl: 'http://h',
+        authMode: AuthMode.none,
+        flavor: ServerFlavor.printbuddy,
+      );
+      expect(unflavored, stored);
+      expect(unflavored, isNot(printbuddy));
     });
   });
 }

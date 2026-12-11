@@ -426,6 +426,32 @@ void main() {
     expect(res.data!['version'], '1.2.6b1');
   });
 
+  test(
+    'getServerVersion: a Printbuddy is named, in the same one string',
+    () async {
+      // The reply shape is the one every watch build already decodes (`version`,
+      // a string, wearRpcVersion 2): only the text grows, and it is display only.
+      adapter.onGet(
+        '/api/v1/updates/version',
+        (s) => s.reply(200, {
+          'version': '0.2.5.7b1',
+          'display_version': '0.2.5.7b1 (6df5941)',
+          'repo': 'vmhomelab/Printbuddy',
+        }),
+      );
+      final handler = WearRelayHandler(watch: watch, dio: () => dio);
+
+      final res = await roundTrip(
+        handler,
+        WearRpcRequest.create(WearRpcAction.getServerVersion),
+      );
+
+      expect(res.ok, isTrue);
+      expect(res.data!.keys, ['version']);
+      expect(res.data!['version'], 'Printbuddy 0.2.5.7b1 (6df5941)');
+    },
+  );
+
   test('getServerVersion: a server without the route answers empty', () async {
     // An older bambuddy is not a failed request — the watch is told "nobody
     // knows", which is a footer line, not an error.
@@ -453,7 +479,7 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: {'version': '1.2.6', 'repo': 'x/y'},
+              data: {'version': '1.2.6', 'repo': 'maziggy/bambuddy'},
             ),
           );
         },
@@ -484,11 +510,11 @@ void main() {
       final other = testDio();
       mockServer(other).onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '0.2.4.9', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '0.2.4.9', 'repo': 'maziggy/bambuddy'}),
       );
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '1.2.6', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '1.2.6', 'repo': 'maziggy/bambuddy'}),
       );
       var current = dio;
       final handler = WearRelayHandler(watch: watch, dio: () => current);

@@ -738,7 +738,7 @@ knows the codebase; they are guesses, flagged as such.
 - The `printbuddy` smoke file against `printbuddy:v0.2.5.7b1` (the released pair of
   `dev`): the stack takes `printbuddy-v0.2.5.7b1`, not run here.
 
-### Stage 1 — Identity, flavor registry and the fail-closed rule (~3 days)
+### Stage 1 — Identity, flavor registry and the fail-closed rule (done 2026-12-11)
 `ServerIdentity`, `ServerFlavor` (`bambuddy | printbuddy | other`),
 `ServerProfile.flavor` (migration-safe, §8), the structural acceptance predicate of
 §4.1 replacing the repo-name check, copy of `notBambuddy`, About screen and drawer
@@ -783,6 +783,85 @@ nothing, an `other` server yields a `null` version with its raw string kept, a s
 answering `{"version":"1.0.0"}` with no
 `repo` is refused (the 401/403 shortcut stays shut),
 a usage payload for each flavor, the log header for each flavor.
+
+**Stage 1 result (2026-12-11).**
+
+Landed: `lib/core/api/capabilities/` (`ServerFlavor` registry, `ServerIdentity`,
+`bed_jog_resolver.dart`); `ServerProfile.flavor` with an *effective* flavor in its
+equality; `ServerVersionService` returning the identity (`cached` / `cachedRaw`
+kept), announcing a flavor once per change to `ServerProfileNotifier.observeFlavor`;
+structural acceptance in `AuthService` (`version` + `repo` strings on
+`/updates/version`, `auth_enabled` bool on `/auth/status`), the probe result carrying
+the observed flavor into the saved profile; `apiClientProvider` keyed on
+`(baseUrl, authMode, effectiveFlavor)`; `errNotBambuddy` reworded in all eight
+languages; the import guard test. Tests: new and rewritten, and seven mutations
+(identity trusting every number, absence read as `direct` off-Bambuddy, the client
+watching the whole profile, `save` forgetting a known flavor, acceptance back to the
+repo name, a 404 on the version route observing nothing, `auth_enabled` not required)
+each turn a named test red. An eighth (`observeFlavor` writing state on `null` →
+`bambuddy`) stayed green, because equality already absorbs it; the branch was removed
+instead of being kept as an untested guard.
+
+Deviations from the text above, each for a reason found while building:
+- **Usage counts carry the flavor through a release of the shared package.** The ledger
+  (`app_usage`) refused anything after `server:` that was not dotted numbers, so
+  `app-shared` v0.16.3 adds an optional family (`server:printbuddy:0.2.5.7`, one
+  lowercase token of 3 to 16 letters; a Bambuddy keeps `server:1.3.3`). The app counts
+  the numbers of `ServerIdentity.numbers` — display and counting only, never a capability
+  input — under the registry id (`printbuddy`, `other`). `docs/usage-stats.md`,
+  `docs/privacy-policy.md` and `site/privacy.html` say so. **Still open**: the Play Data
+  Safety answers (the data category is unchanged, but the answer text is the maintainer's
+  to confirm). The bug-report header carries it too:
+  `Printbuddy 0.2.5.7b1 (6df5941)`, from the same label the drawer and About screen show.
+- **`bedJogConventionProvider` lives in `lib/providers.dart`**, not
+  `controls_providers.dart`: it needs the flavor, and the import guard keeps flavors out
+  of feature files. The controller and the card read it through `providers.dart`.
+- **Riverpod 3.4 compares state with `==`**, not `identical` (the comment on
+  `ServerProfile.props` says the opposite and predates it). A stored `null` becoming
+  `bambuddy` is equal to what it replaces and notifies nobody; the key of
+  `apiClientProvider` makes the same guarantee for a label change.
+- **Profile writes are serialized.** `save`, `clear` and `observeFlavor` run on one
+  `SerialQueue`, and a flavor report carries the address it was heard at: a report in
+  flight when the user logged out, or moved to another server, would otherwise write the
+  old profile back (found by the stage 1 review, reproduced with a held write, red with
+  either guard removed).
+- **A failed identity read does not fall back to the stored flavor** for the bed-jog
+  resolver (the first draft did, with `bambuddy` for an unobserved profile): it is read as
+  an unmeasured server, positive sentence only.
+- **Test fixtures that said `repo: x/y`** meant "a Bambuddy" and now read as `other`
+  (an untrusted number). They say `maziggy/bambuddy`; `stubServerVersion` defaults to it.
+
+**The audit (read from source, not exercised through the UI).** Printbuddy answers 404 on
+29 of the app's 333 routes. For each, how the app reaches it and what happens on a server
+that does not read as a Bambuddy (`ServerVersion` is `null`, `whenUnknown` applies):
+
+| Family | Gate | On a non-Bambuddy flavor |
+|---|---|---|
+| queue `duplicate`, `todo` | `ObservedCapability` with a version row | hidden (`whenUnknown: false`) |
+| maintenance log (5 routes) | row `maintenanceLog` | hidden |
+| WLED (3 routes) | row `wled` + payload key `wled_config` | hidden |
+| AMS `unload-all` | row `ams3hUnloadAll` | hidden |
+| 3D Filament Profiles (7 routes) | `unversioned(whenUnknown: false)` + probe, 404 as absent | probed, then hidden |
+| announcements (2) | `guardAbsent` → an empty feed | no entry shown |
+| `camera/access` | asked only of `camera:view_own` accounts; 404 reads as refused | falls to "not your print" |
+| `inventory/preset-nozzle-range` | 404 swallowed in the sheet | no range prefilled |
+| `printers/inventory-filaments` | server setting `filament_override_inventory` | off unless the setting is there |
+| server label printer (3 routes) | settings keys (`ServerLabelPrinterSettings.fromSettings`), `configured` | no tile, no destination |
+| `refill-plates`, `queue/{}/start-now`, `panda-breath` | payload-driven (`platesLeft`, the preheat stage, the status object) | no control unless the payload carries it |
+
+The nine `unversioned` latches: six sit on routes Printbuddy serves (server settings,
+library tags, slicer pipelines ×3, AMS history, printers review gate with `whenUnknown:
+false`); the 3DFP one is the family above. `heater_history` has `whenUnknown: true` on a
+route Printbuddy serves. **Result: nothing needed to change in a latch**; no known control
+is visible and failing. Still open, and not provable without a Printbuddy with real
+data: the payload-driven rows depend on Printbuddy never sending the fields it lacks, which
+the stage 0 diff shows for the seeded printers only, and Panda Breath's status is a
+different design (stage 4).
+
+**Not yet measured**: the `/auth/status` `auth_enabled` tightening against the oldest
+image the contract suite still runs (`bambuddy:1.2.5`), and the three new Printbuddy
+smoke tests (acceptance, no `ServerVersion`, the bed-jog sentence) — both are in the CI
+contract job.
 
 ### Stage 2 — Manifest and specs (~4 days)
 `CapabilitySpec` for the 44 rows (41 are predicates; `amsHtLoad` and `archiveRuns` are

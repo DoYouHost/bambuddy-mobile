@@ -2216,7 +2216,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'This address is not a Bambuddy server — check the port and remove any path after it.';
+      'This address is not a Bambuddy-compatible server — check the port and remove any path after it.';
 
   @override
   String get errInvalidCredentials => 'Invalid username or password';

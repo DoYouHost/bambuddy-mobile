@@ -8,6 +8,7 @@ import '../../core/models/printer_status.dart';
 import '../../core/printers/bed_jog.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers.dart';
 import '../camera/camera_pane.dart';
 import '../common/outcome_snack.dart';
 import '../dashboard/controls_providers.dart';

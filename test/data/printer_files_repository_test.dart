@@ -273,7 +273,7 @@ void main() {
       // false from the start and the 404 would prove nothing.
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'maziggy/bambuddy'}),
       );
       adapter.onPost(
         '/api/v1/printers/1/files/download-job',

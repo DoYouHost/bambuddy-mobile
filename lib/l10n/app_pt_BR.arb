@@ -602,7 +602,7 @@
   "errClientCertRefused": "O servidor exige um certificado de cliente válido",
   "errConnection": "Erro de conexão",
   "errMalformedResponse": "Resposta do servidor malformada",
-  "errNotBambuddy": "Este endereço não é de um servidor Bambuddy — verifique a porta e remova qualquer caminho depois dela.",
+  "errNotBambuddy": "Este endereço não é de um servidor compatível com o Bambuddy — verifique a porta e remova qualquer caminho depois dela.",
   "errInvalidCredentials": "Usuário ou senha inválidos",
   "errTwoFactorUnsupported": "A conta exige 2FA — não suportado nesta versão. Use uma chave de API (Configurações → Chaves de API no servidor).",
   "errTwoFactorCodeRejected": "Código incorreto — verifique e tente novamente.",

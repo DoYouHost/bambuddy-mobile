@@ -167,6 +167,7 @@ const _authRequired = SetupState(
     authEnabled: true,
     requiresSetup: false,
     baseUrl: 'http://printers.lan:8000',
+    flavor: null,
   ),
   baseUrl: 'http://printers.lan:8000',
 );
