@@ -259,6 +259,11 @@ do not stay silent because it was not part of the task.
 - [docs/tv-flavor.md](docs/tv-flavor.md) — plan and decisions for a TV flavor and
   the always-on wall mode. There is **no `tv` flavor** (only `mobile` and `wear`);
   the wall mode lives in `lib/features/wall/`. **Read it before touching either.**
+- [docs/printbuddy-support.md](docs/printbuddy-support.md) — the plan for supporting the
+  Printbuddy server fork (#80): the measured differences, the capability layer that asks
+  the server first, the bed-jog safety rule, the stages and what each decided.
+  **Read it before touching server identity, `ServerVersion`, capability gates or
+  anything that assumes a printer is a Bambu.**
 - [docs/dev-environment.md](docs/dev-environment.md) — the maintainer's local setup:
   toolchain, emulators (narrow AVD, locale, font scale), on-device tests, the local
   contract-test stack, the server reference clone, LanguageTool endpoint.

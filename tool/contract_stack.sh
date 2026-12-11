@@ -3,11 +3,22 @@
 # machine: a stand-in printer's broker, a bambuddy image, its slicer sidecar, the
 # fake WLED and Spoolman, seeded the way CI seeds them.
 #
-#   tool/contract_stack.sh up [tag] [port]   # tag: daily | latest | 1.2.5 ...
+#   tool/contract_stack.sh up [tag] [port]   # tag: daily | latest | 1.2.5 ... | printbuddy
 #   tool/contract_stack.sh down [tag]
 #
 # `up` writes build/contract-<tag>.env, which `just contract-test` reads.
 # The label printer and Manyfold are left out (slow to build); their tests skip.
+#
+# CONTRACT_STACK_EXTRAS=1 also runs tool/ci/seed_extras.py (spools, a project, an archive,
+# a group ...), for tool/contract_shape_diff.py.
+# CONTRACT_STACK_NO_SLICER=1 leaves the 2 GB slicer sidecar out of a Bambuddy stack, for
+# a run that only needs the REST API (tool/contract_shape_diff.py).
+#
+# Tag `printbuddy` (or `printbuddy-<docker tag>`, e.g. printbuddy-v0.2.5.7b1) starts
+# vmhomelabde/printbuddy instead, with a real Moonraker on a simulated Klipper and an
+# OctoPrint on its virtual printer next to the stand-in Bambu, and one printer of each
+# provider seeded. docs/printbuddy-support.md, stage 0, says why those two and not
+# PrusaLink or Elegoo.
 #
 # The server is published on the docker bridge's gateway, as in CI, and every
 # stand-in is a container: on a host whose firewall drops container-to-host
@@ -21,6 +32,14 @@ repo="$(cd "$(dirname "$0")/.." && pwd)"
 # Container names carry the user, so a CI-like run of another session or user
 # on the same host is not torn down by this one.
 prefix="contract-${USER:-local}-${tag//[^a-zA-Z0-9]/_}"
+flavor=bambuddy
+image="ghcr.io/maziggy/bambuddy:$tag"
+if [[ "$tag" == printbuddy || "$tag" == printbuddy-* ]]; then
+  flavor=printbuddy
+  pb_tag="${tag#printbuddy}"
+  image="docker.io/vmhomelabde/printbuddy:${pb_tag#-}"
+  [[ "$image" == *: ]] && image="${image}dev"
+fi
 broker="$prefix-broker"
 ftp="$prefix-ftp"
 server="$prefix-server"
@@ -29,11 +48,14 @@ threedfp="$prefix-threedfp"
 brother="$prefix-brother-ql"
 spoolman="$prefix-spoolman"
 slicer="$prefix-slicer"
+klipper="$prefix-klipper"
+octoprint="$prefix-octoprint"
 envfile="$repo/build/contract-$tag.env"
 
 down() {
   # The FTP stand-in first: it lives in the broker's network.
-  docker rm -f "$ftp" "$broker" "$server" "$wled" "$brother" "$threedfp" "$spoolman" "$slicer" >/dev/null 2>&1 || true
+  docker rm -f "$ftp" "$broker" "$server" "$wled" "$brother" "$threedfp" "$spoolman" "$slicer" \
+    "$klipper" "$octoprint" >/dev/null 2>&1 || true
   rm -f "$envfile"
 }
 
@@ -74,19 +96,32 @@ up() {
   docker cp "$certs" "$ftp":/certs
   docker start "$ftp" >/dev/null
 
-  # The Brother QL on the server's network that its label routes print on.
-  docker create --rm --name "$brother" python:3.13-slim python /fake_brother_ql.py >/dev/null
-  docker cp "$repo/tool/ci/fake_brother_ql.py" "$brother":/fake_brother_ql.py
-  docker start "$brother" >/dev/null
+  # Routes Printbuddy does not have (label printer, WLED, 3D Filament Profiles), so
+  # nothing to stand in for there.
+  if [[ "$flavor" == bambuddy ]]; then
+    # The Brother QL on the server's network that its label routes print on.
+    docker create --rm --name "$brother" python:3.13-slim python /fake_brother_ql.py >/dev/null
+    docker cp "$repo/tool/ci/fake_brother_ql.py" "$brother":/fake_brother_ql.py
+    docker start "$brother" >/dev/null
 
-  docker create --rm --name "$wled" python:3.13-slim python /fake_wled.py >/dev/null
-  docker cp "$repo/tool/ci/fake_wled.py" "$wled":/fake_wled.py
-  docker start "$wled" >/dev/null
+    docker create --rm --name "$wled" python:3.13-slim python /fake_wled.py >/dev/null
+    docker cp "$repo/tool/ci/fake_wled.py" "$wled":/fake_wled.py
+    docker start "$wled" >/dev/null
 
-  # 3D Filament Profiles, which the server is pointed at below.
-  docker create --rm --name "$threedfp" python:3.13-slim python /fake_threedfp.py >/dev/null
-  docker cp "$repo/tool/ci/fake_threedfp.py" "$threedfp":/fake_threedfp.py
-  docker start "$threedfp" >/dev/null
+    # 3D Filament Profiles, which the server is pointed at below.
+    docker create --rm --name "$threedfp" python:3.13-slim python /fake_threedfp.py >/dev/null
+    docker cp "$repo/tool/ci/fake_threedfp.py" "$threedfp":/fake_threedfp.py
+    docker start "$threedfp" >/dev/null
+  fi
+
+  # The two providers that can be tested against the real thing: a Moonraker on a
+  # simulated Klipper (its MCU is simulavr), and OctoPrint on its virtual printer.
+  if [[ "$flavor" == printbuddy ]]; then
+    docker run -d --rm --name "$klipper" ei99070/docker-klipper-simulavr >/dev/null
+    docker create --rm --name "$octoprint" octoprint/octoprint:minimal >/dev/null
+    docker cp "$repo/tool/ci/octoprint_config.yaml" "$octoprint":/octoprint/octoprint/config.yaml
+    docker start "$octoprint" >/dev/null
+  fi
 
   docker run -d --rm --name "$spoolman" ghcr.io/donkie/spoolman:latest >/dev/null
 
@@ -96,24 +131,30 @@ up() {
   # nozzle choice they slice.
   local slicer_tag="$tag" slicer_url=""
   [[ "$tag" == daily || "$tag" == latest ]] || slicer_tag="bambuddy-$tag"
-  if [[ "$tag" != 1.2.5 ]] &&
+  if [[ "$flavor" == bambuddy && "$tag" != 1.2.5 && -z "${CONTRACT_STACK_NO_SLICER:-}" ]] &&
     docker pull --quiet "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null 2>&1; then
     docker run -d --rm --name "$slicer" "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null
     slicer_url="http://$(ip_of "$slicer"):3000"
   else
-    echo "no bambu-studio-api:$slicer_tag, the slicing tests will skip" >&2
+    [[ "$flavor" == bambuddy ]] &&
+      echo "no bambu-studio-api:$slicer_tag (or CONTRACT_STACK_NO_SLICER is set), the slicing tests will skip" >&2
   fi
 
-  docker pull --quiet "ghcr.io/maziggy/bambuddy:$tag" >/dev/null
+  docker pull --quiet "$image" >/dev/null
   # Two directories the tests may mount as external library folders, one
   # writable and one to mount read-only: the server takes only paths under
-  # BAMBUDDY_EXTERNAL_ROOTS, and they must exist.
+  # BAMBUDDY_EXTERNAL_ROOTS (PRINTBUDDY_EXTERNAL_ROOTS on the fork), and they must exist.
+  local server_env=(-e DATA_DIR=/app/data -e TZ=Europe/Warsaw)
+  if [[ "$flavor" == printbuddy ]]; then
+    server_env+=(-e PRINTBUDDY_EXTERNAL_ROOTS=/srv/external)
+  else
+    server_env+=(-e BAMBUDDY_EXTERNAL_ROOTS=/srv/external
+      -e "THREEDFP_BASE_URL=http://$(ip_of "$threedfp")/api/v1")
+  fi
   docker run -d --rm --name "$server" -p "$gateway:$port:8000" \
-    -e DATA_DIR=/app/data -e TZ=Europe/Warsaw \
-    -e BAMBUDDY_EXTERNAL_ROOTS=/srv/external \
-    -e "THREEDFP_BASE_URL=http://$(ip_of "$threedfp")/api/v1" \
+    "${server_env[@]}" \
     --tmpfs /srv/external/rw:mode=1777 --tmpfs /srv/external/ro:mode=1777 \
-    "ghcr.io/maziggy/bambuddy:$tag" >/dev/null
+    "$image" >/dev/null
 
   local base="http://$gateway:$port"
   local broker_ip
@@ -132,6 +173,22 @@ up() {
     --broker-ip "$broker_ip" --broker-container "$broker" \
     --admin-user ci-admin --admin-pass 'CiTest!2026x' >/dev/null
 
+  local klipper_url="" octoprint_url=""
+  if [[ "$flavor" == printbuddy ]]; then
+    klipper_url="http://$(ip_of "$klipper"):7125"
+    octoprint_url="http://$(ip_of "$octoprint"):5000"
+    bash "$repo/tool/ci/seed_providers.sh" --base-url "$base" \
+      --klipper-url "$klipper_url" --octoprint-url "$octoprint_url" \
+      --admin-user ci-admin --admin-pass 'CiTest!2026x' >/dev/null
+  fi
+
+  # Opt-in: the contract files written before this assume the small seed above, and a
+  # spool or a group they did not create would change what they count.
+  if [[ -n "${CONTRACT_STACK_EXTRAS:-}" ]]; then
+    python3 -I "$repo/tool/ci/seed_extras.py" --base-url "$base" \
+      --admin-user ci-admin --admin-pass 'CiTest!2026x' >/dev/null
+  fi
+
   mkdir -p "$(dirname "$envfile")"
   cat >"$envfile" <<ENV
 BAMBUDDY_CONTRACT_URL=$base
@@ -140,15 +197,26 @@ BAMBUDDY_CONTRACT_PASS=CiTest!2026x
 BAMBUDDY_CONTRACT_BROKER=$broker
 BAMBUDDY_CONTRACT_BROKER_IP=$broker_ip
 BAMBUDDY_CONTRACT_SPOOLMAN_URL=http://$(ip_of "$spoolman"):8000
-BAMBUDDY_CONTRACT_WLED_URL=http://$(ip_of "$wled")
-BAMBUDDY_CONTRACT_BROTHER_QL=$(ip_of "$brother")
-BAMBUDDY_CONTRACT_THREEDFP=1
+BAMBUDDY_CONTRACT_FLAVOR=$flavor
 BAMBUDDY_CONTRACT_PRINTER_FTP=1
 BAMBUDDY_CONTRACT_EXTERNAL_ROOT=/srv/external
 BAMBUDDY_CONTRACT_SLICER_URL=$slicer_url
 TZ=Europe/Warsaw
 ENV
-  echo "bambuddy:$tag $(curl -s "$base/api/v1/updates/version") at $base"
+  if [[ "$flavor" == bambuddy ]]; then
+    cat >>"$envfile" <<ENV
+BAMBUDDY_CONTRACT_WLED_URL=http://$(ip_of "$wled")
+BAMBUDDY_CONTRACT_BROTHER_QL=$(ip_of "$brother")
+BAMBUDDY_CONTRACT_THREEDFP=1
+ENV
+  else
+    cat >>"$envfile" <<ENV
+BAMBUDDY_CONTRACT_KLIPPER_URL=$klipper_url
+BAMBUDDY_CONTRACT_OCTOPRINT_URL=$octoprint_url
+BAMBUDDY_CONTRACT_OCTOPRINT_KEY=ci-octoprint-key
+ENV
+  fi
+  echo "$flavor:$tag $(curl -s "$base/api/v1/updates/version") at $base"
   echo "env: $envfile — run: just contract-test $tag"
 }
 

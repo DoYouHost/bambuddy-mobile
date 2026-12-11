@@ -15,6 +15,9 @@ on:
       - "lib/core/**"
       - "lib/data/**"
       - "test/contract/**"
+      - "tool/contract_stack.sh"
+      - "tool/contract_shape_diff.py"
+      - "tool/ci/**"
       - ".github/workflows/contract-tests.yml"
 
 concurrency:
@@ -351,3 +354,69 @@ jobs:
           docker rm -f "${{ steps.server.outputs.slicer }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.server.outputs.labelprinter }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.manyfold.outputs.name }}" >/dev/null 2>&1 || true
+
+  # Printbuddy, the fork (docs/printbuddy-support.md, stage 0): the same API as
+  # Bambuddy for the most part. The stack is the one a maintainer starts with
+  # `just contract-up printbuddy`, so a failure here reproduces on a laptop.
+  printbuddy:
+    name: printbuddy and bambuddy daily side by side
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Skips the 2 GB slicer sidecar: nothing here slices.
+      CONTRACT_STACK_NO_SLICER: "1"
+      # Spools, a project, an archive, a group ...: no list may be empty, or an
+      # empty one on one side reads as a difference.
+      CONTRACT_STACK_EXTRAS: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Start both stacks
+        run: |
+          set -euo pipefail
+          bash tool/contract_stack.sh up printbuddy 18090
+          bash tool/contract_stack.sh up daily 18091
+
+      - name: Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Smoke contract tests (printbuddy)
+        run: |
+          set -euo pipefail
+          set -a; . build/contract-printbuddy.env; set +a
+          flutter test test/contract/printbuddy_smoke_contract_test.dart --reporter expanded
+
+      # A new difference between the two servers fails the run until someone has
+      # explained it in tool/ci/shape_known_differences.json.
+      - name: Shape of every answer, side by side
+        run: |
+          set -euo pipefail
+          python3 -I tool/contract_shape_diff.py --self-test
+          gateway="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')"
+          python3 -I tool/contract_shape_diff.py \
+            --a "bambuddy=http://$gateway:18091" --b "printbuddy=http://$gateway:18090" \
+            --known tool/ci/shape_known_differences.json
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          for name in $(docker ps -a --format '{{.Names}}' | grep '^contract-'); do
+            echo "::group::$name"
+            docker logs "$name" 2>&1 | tail -60
+            echo "::endgroup::"
+          done
+
+      - name: Tear down
+        if: always()
+        run: |
+          bash tool/contract_stack.sh down printbuddy || true
+          bash tool/contract_stack.sh down daily || true

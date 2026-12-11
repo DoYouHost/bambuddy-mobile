@@ -207,7 +207,60 @@ records the writes into `test/fixtures/sent/<name>.json` through
 docker server and reads back what the server stored. A screen that starts sending
 something else fails its widget test until the file is rewritten and replayed.
 
+### Printbuddy
+
+`just contract-up printbuddy` starts `vmhomelabde/printbuddy:dev` (or
+`printbuddy-<docker tag>`, e.g. `printbuddy-v0.2.5.7b1`) in the same stack, plus one
+printer of every provider that can be tested against the real thing: a Bambu on the
+stand-in broker, **a Moonraker on a simulated Klipper**
+(`ei99070/docker-klipper-simulavr`, its MCU is simulavr) and **OctoPrint on its virtual
+printer** ([octoprint_config.yaml](../tool/ci/octoprint_config.yaml)), seeded by
+[seed_providers.sh](../tool/ci/seed_providers.sh). The env file carries
+`BAMBUDDY_CONTRACT_FLAVOR=printbuddy` and the two stand-ins' addresses.
+`just contract-test printbuddy` then runs only the `printbuddy_*` files: the Bambuddy
+files assume routes the fork lacks (a file about one family skips itself through
+`flavorSkipReason` in the harness). PrusaLink, Prusa Connect and Elegoo SDCP have no
+simulator and no stand-in yet; they come with the stage that builds them
+([printbuddy-support.md](printbuddy-support.md), stage 4).
+
+Two environment switches for any stack: `CONTRACT_STACK_NO_SLICER=1` leaves the 2 GB
+slicer out, `CONTRACT_STACK_EXTRAS=1` runs
+[seed_extras.py](../tool/ci/seed_extras.py) after the seed (spools, a library folder and
+tag, a project, an archive, a notification provider, a maintenance history entry, a
+group, a user, an API key), so that no list is empty. It is opt-in because the older
+contract files count what the small seed leaves.
+
+**Compare two servers' answers**, which a green status code does not do:
+
+```sh
+CONTRACT_STACK_NO_SLICER=1 CONTRACT_STACK_EXTRAS=1 just contract-up printbuddy 18090
+CONTRACT_STACK_NO_SLICER=1 CONTRACT_STACK_EXTRAS=1 just contract-up daily 18091
+python3 -I tool/contract_shape_diff.py \
+  --a bambuddy=http://172.17.0.1:18091 --b printbuddy=http://172.17.0.1:18090 \
+  --known tool/ci/shape_known_differences.json
+```
+
+It walks every GET route both servers publish, with ids found in their own lists, and
+compares nested key paths and value types. A difference is explained by a rule in
+[shape_known_differences.json](../tool/ci/shape_known_differences.json), which refuses a
+rule without a reason; any other difference fails the run (and the `printbuddy` job of
+the contract workflow). When a server adds a field, the run names it: decide whether it
+is a divergence (add a rule saying why) or something the app has to follow. A rule names
+its routes and anchors its paths; the tool refuses one that would explain a status for
+every route, and reports a rule that matched nothing. It also lists the routes it could
+not compare (a path parameter with no id source, such as the second id of
+`/ams-history/{printer_id}/{ams_id}`), and takes ids from the first server only, so
+the Klipper and OctoPrint printers are read by the smoke test, not by the diff. Writes
+and WebSocket frames are not compared yet. `--self-test` runs its own checks.
+
 ## The server reference clone
+
+`reference/printbuddy` is the same for the Printbuddy fork
+(`vmhomelab/Printbuddy`, branch `dev`): `just reference-pull printbuddy`. Its history
+starts in 2026-02 and does not reach the upstream commit it forked from, so a range
+that crosses the boundary cannot be diffed. A citation into it carries a prefix,
+`printbuddy/routes/printers.py::bed_jog`, because the two servers share file names
+(`server_citations_test` reads the prefix).
 
 `reference/bambuddy` is a shallow clone of the server, excluded through
 `.git/info/exclude` so the tracked `.gitignore` stays untouched. It answers contract

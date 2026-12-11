@@ -622,6 +622,7 @@ measures it. Evidence is the OpenAPI/GET diff of §3 unless named.
 | Projects | same + plan, costs, `order_number`, `waste_percent`; no per-state file counts | as is + hide `projectFileStatus` |
 | Maintenance | same minus log; `printer_location` added | hide `maintenanceLog` |
 | Statistics, failure analysis | same | as is; fail-reason widget stage 6 |
+| Panda Breath settings status | **a different design** (device state vs a `devices` list) | **adapt** the model, or hide until read: found by stage 0's shape diff |
 | Settings hub, users, groups, API keys, permissions | same set; different `AppSettings` keys | **adapt** the settings model to tolerate both key sets; hide label printer, billing, announcements |
 | Notifications (in-app monitor over WS) | same message types minus two | as is; `library_files_changed`/`printer_plates_changed` absent ⇒ refresh by poll (already the fallback — verify) |
 | Notification providers screen | `printer_ids`, `on_print_almost_done` | stage 6 for the extras; hide the two missing toggles |
@@ -673,33 +674,69 @@ Each stage is one PR into `dev` from this branch's descendants, ends green on CI
 changes no behaviour for a Bambuddy user unless it says so. Sizes assume one person who
 knows the codebase; they are guesses, flagged as such.
 
-### Stage 0 — Reference and test rig (~1 day)
-- `just reference-pull` takes a name: `bambuddy` (default) or `printbuddy`
-  (`https://github.com/vmhomelab/Printbuddy.git`, branch `dev`, `--depth 200`; the
-  `/reference/` exclude already covers it). `docs/dev-environment.md` gets the second
-  clone, the shallow-boundary note (the fork base `5d248e16` is not reachable) and
-  `PRINTBUDDY_REF` for CI.
-- `server_citations_test` accepts `printbuddy/…` citations; `tool/server-ref-diff.sh`
-  and the `reference-update` skill take a `--ref`.
-- Contract stack for `printbuddy` + Klipper/Moonraker + OctoPrint stand-ins; seed; CI
-  matrix entry. **Exit**: `just contract-up printbuddy` then a smoke contract file that
-  logs in, lists printers (one per provider) and reads each status.
-- **A richer seed, run identically on both servers**: add spools (both inventory
-  backends), an archive, a project with files, a notification provider, a maintenance
-  type with a history entry, a group, a user, an API key, a library folder and a tag, so
-  no list is empty. §3.1 Method 3 saw none of these.
-- **`tool/contract_shape_diff.py`** (committed, run by `contract-up printbuddy`): the
-  Method 3 comparison as a tool — every GET both servers serve, ids discovered from the
-  lists rather than substituted, nested key paths and value types compared, a file of
-  known differences (§3.3) that must be *explained* before the run is green. A new
-  difference fails the run; that is how "the API is compatible" stays true after
-  Printbuddy's next release. Extend it to the writes the app makes (the
-  `expectSentAsRecorded` recordings replayed on both servers, response bodies compared).
-- The WebSocket: record a printing session's frames from both servers and compare the
-  payload keys per message type (Method 3 never looked at them).
-- Spike inside this stage: does a real Moonraker + simulated Klipper connect from the
-  Printbuddy container (network, `api_url`)? If not, fall back to the stand-in for it
-  too and say so in this document.
+### Stage 0 — Reference and test rig (done 2026-12-11)
+
+**Delivered**
+- `just reference-pull [bambuddy|printbuddy]`; `docs/dev-environment.md` has the second
+  clone and the shallow-boundary note. `tool/server-ref-diff.sh` already took `--ref`.
+  The CI workflows clone no reference (only the Claude Action does, through the shared
+  workflow outside this repository), so no `PRINTBUDDY_REF` was needed.
+- `server_citations_test` reads a `printbuddy/` prefix (a mutation check proves a wrong
+  symbol under it fails). It also caught a stale citation unrelated to Printbuddy:
+  upstream renamed `ams3hSlotGridPlacement` to `rackSlotGridPlacement` (#3899), now
+  followed in `controller_filament.dart`. That upstream change also staggers the AMS 3P in
+  two rows on the web, which the app does only for the AMS 3H: a server-drift item, not
+  done here.
+- `just contract-up printbuddy`: the server, the stand-in Bambu, **a real Moonraker on a
+  simulated Klipper** (`ei99070/docker-klipper-simulavr`), **OctoPrint on its virtual
+  printer**, one printer of each provider seeded (`tool/ci/seed_providers.sh`), up in
+  about 17 s. `just contract-test printbuddy` runs the `printbuddy_*` files; the harness
+  gained `contractFlavor` / `flavorSkipReason`.
+- `test/contract/printbuddy_smoke_contract_test.dart` (6 tests, one mutation-checked):
+  identity, one printer per provider, every row and status decodes through the app's
+  models, every printer connected, non-Bambu printers use Bambu's state vocabulary with
+  no AMS or HMS, an edit never writes `auth_token` back.
+- `tool/ci/seed_extras.py` (spools, folder, tag, project, notification provider,
+  maintenance type and a history entry, group, user, API key, archive), the same bodies
+  and the same ids on both servers; opt-in through `CONTRACT_STACK_EXTRAS=1`.
+- `tool/contract_shape_diff.py` with `--self-test` and
+  `tool/ci/shape_known_differences.json` (33 rules, each with a reason and named routes):
+  **212 JSON routes compared, 307 differences, all explained, 0 new, 0 stale rules.** A
+  new difference fails the run; so does a route both servers answer with a 5xx; the
+  47 routes it cannot resolve an id for are listed by name, and a rule that matched
+  nothing is reported. The first version of this tool said "176 explained, 0 new" and
+  was wrong: it treated any dict with more than 40 keys as a catalogue, which collapsed
+  the printer status (67 keys) and `/settings` (174) into one path and hid every field
+  difference on them. An agy review found it; the fix tells a catalogue (one kind of
+  value, never the root) from a record, and the self-test pins it.
+- The `printbuddy` job of `contract-tests.yml` (both stacks, smoke, shape diff);
+  `actionlint` is clean. It has not run on GitHub yet.
+
+**What the stage measured, beyond the plan**
+- The spike answered yes: Printbuddy connects to the Moonraker and OctoPrint rigs over
+  the docker bridge.
+- The app's models decode the first real non-Bambu payloads without a crash
+  (`temperatures` carries nested objects the app's `Map<String, double>` tolerates; a
+  Klipper's `model` is null and its `serial_number` is generated,
+  `KLIPPER-172-17-0-2`). Only an idle printer was read: **a print in progress, and
+  therefore `PrintMonitor`, is still unmeasured** (§11 row 4).
+- The richer seed exposed what the poor one hid: **Panda Breath status is a different
+  design** (`/settings/panda-breath/status`: Printbuddy answers the bridge's device
+  state, Bambuddy a `devices` list; the app's `panda_breath.dart` reads Bambuddy's), the
+  library listing carries Printbuddy's `source_*` fields and Bambuddy's variant fields,
+  and the project listing Printbuddy's plan counters. All are in the known-differences
+  file with a reason.
+- `GET /printers` on Printbuddy returns `auth_token` (null for the seeded Bambu; the
+  value for a provider that has one). The smoke test pins that the app never writes it
+  back.
+
+**Moved out of this stage**
+- Stand-ins for PrusaLink, Prusa Connect and Elegoo SDCP: stage 4, written with the code
+  that talks to them (the maintainer's Elegoo tester will cover that provider).
+- WebSocket frame comparison and write replay in `contract_shape_diff.py`: stage 5. The
+  stdlib has no WebSocket client and a write replay needs the app's recordings.
+- The `printbuddy` smoke file against `printbuddy:v0.2.5.7b1` (the released pair of
+  `dev`): the stack takes `printbuddy-v0.2.5.7b1`, not run here.
 
 ### Stage 1 — Identity, flavor registry and the fail-closed rule (~3 days)
 `ServerIdentity`, `ServerFlavor` (`bambuddy | printbuddy | other`),

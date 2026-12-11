@@ -54,6 +54,19 @@ String? get contractSkipReason {
   return null;
 }
 
+/// Which server family the stack under test is: `bambuddy` (the default, what every
+/// file before the Printbuddy work assumes) or `printbuddy`
+/// (`tool/contract_stack.sh up printbuddy`).
+String get contractFlavor =>
+    Platform.environment['BAMBUDDY_CONTRACT_FLAVOR'] ?? 'bambuddy';
+
+/// Skip reason for a file that is only about one server family.
+String? flavorSkipReason(String wanted) =>
+    contractSkipReason ??
+    (contractFlavor == wanted
+        ? null
+        : 'this file is about $wanted, the stack is $contractFlavor');
+
 String? get _baseUrl => Platform.environment['BAMBUDDY_CONTRACT_URL'];
 String? get _username => Platform.environment['BAMBUDDY_CONTRACT_USER'];
 String? get _password => Platform.environment['BAMBUDDY_CONTRACT_PASS'];
