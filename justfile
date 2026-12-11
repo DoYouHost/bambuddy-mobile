@@ -135,9 +135,6 @@ contract-test tag='daily' *files:
     while IFS='=' read -r key _; do vars+=(-E "$key"); done < "$env"
     if [ -n "{{files}}" ]; then
         files=({{files}})
-    elif [ "${BAMBUDDY_CONTRACT_FLAVOR:-bambuddy}" = printbuddy ]; then
-        # The Bambuddy files assume routes the fork lacks; only the printbuddy_ ones run.
-        mapfile -t files < <(find test/contract -maxdepth 1 -name 'printbuddy_*_test.dart' | LC_ALL=C sort)
     else
         mapfile -t files < <(find test/contract -maxdepth 1 -name '*_test.dart' | LC_ALL=C sort)
     fi

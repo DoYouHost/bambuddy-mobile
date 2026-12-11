@@ -1157,6 +1157,44 @@ than assume a provider never reports them; the provider is the cheaper half of i
 holds the printer (the dashboard, the watch's fleet, the monitor's task handler). A threshold on
 progress was considered and left out, since it would move a Bambu's ordering too.
 
+**Stage 5 result (2026-12-11, first slice: the contract sweep).**
+
+Method: the whole Bambuddy contract suite (84 files besides the `printbuddy_*` ones), each file alone
+against a fresh `printbuddy:dev` stack, in name order — the proof of §6 rather than another reading of
+the OpenAPI diff. First run: **27 files red**, which sorted into three causes and none of them was a
+screen:
+- **The harness assumed a Bambuddy** (10 files): `contractServerVersion()` is null for a fork (its number
+  is not a Bambuddy number, by design of stage 1), so every `.supports(...)` crashed. Now
+  `contractServes(feature)` asks the way the app does: the version table for a Bambuddy, the server's own
+  OpenAPI document for any other flavor; `contractBaseBelow` / `contractAtLeast` treat a fork as new.
+- **"The printer" was a Klipper** (about 20 files): the stack lists the stand-ins by name, ahead of the
+  seeded Bambu, and files took the first row. `isSeededRow` / `seededPrinterOf` pick the Bambu.
+- **Real differences** (measured, now written into the tests that meet them):
+  - the queue has **no model gate**: a library file sliced for another model is accepted for a printer
+    (Bambuddy 1.3.3 refuses with 400). The test asks the server instead of the version; the app judges the
+    pairing on the phone (`isGcodeCompatible`), which is the only guard a Printbuddy user has;
+  - **H3C support is partial**: the AMS 3H is typed but its status carries no dryer slots, an assignment
+    row names no printer model, and an AMS 3H unload comes out as slot 249, not 252;
+  - `GET /updates/version` of a fork is a label, not a Bambuddy number (`server_contract_test` now asks
+    for a parsed version only of a flavor that trusts its numbering).
+
+Second run, fresh stack, all 90 files (the 84 and the six `printbuddy_*`): **all green**, a few tests
+skipped by `contractServes` where the fork lacks the route (camera access, label printer, queue preheat,
+variant plates, slice nozzles, 3DFP, inventory colours, maintenance log, queue duplicate, announcements,
+panda breath). The simulated Klipper can drop into `shutdown` under the load of the controls file; a
+restart cures it (`dev-environment.md`).
+
+Also landed: a CI job, `printbuddy-suite` in `contract-tests.yml`, that runs every contract file on the fork
+(`just contract-test printbuddy` no longer narrows to `printbuddy_*`); and the four messages that told a
+user to "Update bambuddy" (archive filament weight, mass edit, offline plate release, print outcome) now say
+"Update the server", which is true of a fork too (§5, "nothing says update where the cause is the flavor").
+
+Not applicable, checked: the app has **no virtual-printers screen and no notification-providers screen**,
+on either server, so those two rows of §5 ask nothing of it.
+
+Still to do in stage 5: a user-side test of a Klipper through the watch and the home widget; the
+status-consumer rules recorded above (ETA, milestones).
+
 ### Stage 6 — Printbuddy's own features: backlog, not scheduled
 Out of the parity scope (decision 2), recorded so a later plan starts from facts.
 Ranked by what a user of the fork would most miss; each is its own feature with its

@@ -43,7 +43,7 @@ void main() {
       final printers = (await dio.get<List<dynamic>>(
         '/api/v1/printers/',
       )).data!;
-      final first = printers.first as Map<String, dynamic>;
+      final first = printers.firstWhere(isSeededRow) as Map<String, dynamic>;
       printerId = first['id'] as int;
       serial = first['serial_number'] as String;
     });
@@ -255,7 +255,9 @@ void main() {
         // its own at the AMS sync (`spoolman.py::sync_ams_tray`), and the shelf
         // the app reads carries the tag back out of Spoolman's `extra.tag`.
         final printer =
-            ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+            ((await dio.get<List<dynamic>>(
+                  '/api/v1/printers/',
+                )).data!.firstWhere(isSeededRow)
                 as Map<String, dynamic>);
         final serial = printer['serial_number'] as String;
         final uuid = 'C0FFEE${stamp.toRadixString(16).padLeft(26, '0')}'

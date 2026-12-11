@@ -2152,7 +2152,7 @@ abstract class AppLocalizations {
   /// No description provided for @archiveFilamentUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This server doesn\'t store a typed-in filament weight yet. Update bambuddy.'**
+  /// **'This server doesn\'t store a typed-in filament weight yet. Update the server.'**
   String get archiveFilamentUnsupported;
 
   /// No description provided for @archiveHasTimelapse.
@@ -5770,7 +5770,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryBulkEditUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This server is too old for mass edit. Update bambuddy, or edit the spools one at a time.'**
+  /// **'This server is too old for mass edit. Update the server, or edit the spools one at a time.'**
   String get inventoryBulkEditUnsupported;
 
   /// No description provided for @inventoryBulkEditConfirmSuppliers.
@@ -10733,7 +10733,7 @@ abstract class AppLocalizations {
   /// No description provided for @plateClearNeedsOnline.
   ///
   /// In en, this message translates to:
-  /// **'This server releases the plate only while the printer is connected. Update bambuddy to do it on a printer that is switched off.'**
+  /// **'This server releases the plate only while the printer is connected. Update the server to do it on a printer that is switched off.'**
   String get plateClearNeedsOnline;
 
   /// No description provided for @pfmTitle.
@@ -14009,7 +14009,7 @@ abstract class AppLocalizations {
   /// Shown when the server answered but did not store the verdict (a server older than the feature)
   ///
   /// In en, this message translates to:
-  /// **'The server did not store the verdict. Update bambuddy to record print outcomes.'**
+  /// **'The server did not store the verdict. Update the server to record print outcomes.'**
   String get outcomeUnsupported;
 
   /// Print form switch: ask how the print came out once it completes

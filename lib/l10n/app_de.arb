@@ -551,7 +551,7 @@
     }
   },
   "archiveFilamentSaved": "Filamentgewicht gespeichert",
-  "archiveFilamentUnsupported": "Dieser Server speichert noch kein manuell eingegebenes Filamentgewicht. Aktualisiere bambuddy.",
+  "archiveFilamentUnsupported": "Dieser Server speichert noch kein manuell eingegebenes Filamentgewicht. Aktualisiere den Server.",
   "archiveHasTimelapse": "Hat einen Zeitraffer",
   "archiveHasPhotos": "{count, plural, =1{Hat ein Foto} other{Hat {count} Fotos}}",
   "@archiveHasPhotos": {
@@ -1796,7 +1796,7 @@
       }
     }
   },
-  "inventoryBulkEditUnsupported": "Dieser Server ist zu alt für Massenbearbeitung. Aktualisiere Bambuddy oder bearbeite die Spulen einzeln.",
+  "inventoryBulkEditUnsupported": "Dieser Server ist zu alt für Massenbearbeitung. Aktualisiere den Server oder bearbeite die Spulen einzeln.",
   "inventoryBulkEditConfirmSuppliers": "Die Lieferanten werden jeder ausgewählten Spule hinzugefügt.",
   "inventoryApply": "Anwenden",
   "inventoryLabelsTitle": "Spulenetiketten drucken",
@@ -3408,7 +3408,7 @@
   "plateClearAction": "Druckplatte als frei markieren",
   "plateClearBadge": "Druckplatte nicht frei",
   "plateClearedSnack": "Druckplatte als frei markiert",
-  "plateClearNeedsOnline": "Dieser Server gibt die Druckplatte nur frei, solange der Drucker verbunden ist. Aktualisiere bambuddy, um dies bei einem ausgeschalteten Drucker zu tun.",
+  "plateClearNeedsOnline": "Dieser Server gibt die Druckplatte nur frei, solange der Drucker verbunden ist. Aktualisiere den Server, um dies bei einem ausgeschalteten Drucker zu tun.",
   "pfmTitle": "Dateimanager",
   "pfmTooltip": "Dateien auf dem Drucker",
   "pfmStorageUsed": "Belegt: {size}",
@@ -4246,7 +4246,7 @@
   "outcomeSavedGood": "Als Gutteil markiert",
   "outcomeSavedReject": "Als Ausschuss markiert",
   "outcomeCleared": "Bewertung entfernt",
-  "outcomeUnsupported": "Der Server hat die Bewertung nicht gespeichert. Aktualisieren Sie bambuddy, um Druckergebnisse zu erfassen.",
+  "outcomeUnsupported": "Der Server hat die Bewertung nicht gespeichert. Aktualisieren Sie den Server, um Druckergebnisse zu erfassen.",
   "queueOptConfirmOutcome": "Nach Ergebnis fragen",
   "queueOptConfirmOutcomeDesc": "Nach Abschluss fragen, ob der Druck gut geworden ist",
   "queueSettingsOutcomeHeader": "Druckergebnis",

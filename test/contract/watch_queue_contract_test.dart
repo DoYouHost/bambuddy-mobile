@@ -29,7 +29,9 @@ void main() {
       queue = QueueRepository(dio);
       gateway = WatchQueueGateway(dio, authMode: () => AuthMode.jwt);
       printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       fileId = (await LibraryRepository(dio).listFiles()).first.id;
@@ -121,9 +123,7 @@ void main() {
     test(
       'duplicate is offered and works from the server that has it',
       () async {
-        final served = (await contractServerVersion()).supports(
-          ServerFeature.queueDuplicate,
-        );
+        final served = await contractServes(ServerFeature.queueDuplicate);
         final id = await stage();
 
         if (!served) return;

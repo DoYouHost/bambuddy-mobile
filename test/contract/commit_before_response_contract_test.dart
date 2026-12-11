@@ -41,7 +41,7 @@ void main() {
     final made = <int>[];
 
     setUpAll(() async {
-      unfixed = (await contractServerVersion()).baseBelow((1, 3, 1, 0));
+      unfixed = await contractBaseBelow((1, 3, 1, 0));
       dio = createBareDio()..options.baseUrl = contractBaseUrl;
       final login = await rawLogin();
       dio.options.headers['Authorization'] = 'Bearer ${login['access_token']}';

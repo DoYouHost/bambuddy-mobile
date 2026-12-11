@@ -551,7 +551,7 @@
     }
   },
   "archiveFilamentSaved": "Peso del filamento guardado",
-  "archiveFilamentUnsupported": "Este servidor aún no almacena el peso del filamento introducido manualmente. Actualiza bambuddy.",
+  "archiveFilamentUnsupported": "Este servidor aún no almacena el peso del filamento introducido manualmente. Actualiza el servidor.",
   "archiveHasTimelapse": "Tiene un timelapse",
   "archiveHasPhotos": "{count, plural, =1{Tiene una foto} other{Tiene {count} fotos}}",
   "@archiveHasPhotos": {
@@ -1796,7 +1796,7 @@
       }
     }
   },
-  "inventoryBulkEditUnsupported": "Este servidor es demasiado antiguo para la edición masiva. Actualiza Bambuddy o edita las bobinas una a una.",
+  "inventoryBulkEditUnsupported": "Este servidor es demasiado antiguo para la edición masiva. Actualiza el servidor o edita las bobinas una a una.",
   "inventoryBulkEditConfirmSuppliers": "Los proveedores se añadirán a cada bobina seleccionada.",
   "inventoryApply": "Aplicar",
   "inventoryLabelsTitle": "Imprimir etiquetas de bobina",
@@ -3408,7 +3408,7 @@
   "plateClearAction": "Marcar la placa como despejada",
   "plateClearBadge": "Placa no despejada",
   "plateClearedSnack": "Placa marcada como despejada",
-  "plateClearNeedsOnline": "Este servidor solo libera la placa mientras la impresora está conectada. Actualiza bambuddy para hacerlo con una impresora apagada.",
+  "plateClearNeedsOnline": "Este servidor solo libera la placa mientras la impresora está conectada. Actualiza el servidor para hacerlo con una impresora apagada.",
   "pfmTitle": "Gestor de archivos",
   "pfmTooltip": "Archivos en la impresora",
   "pfmStorageUsed": "Usado: {size}",
@@ -4246,7 +4246,7 @@
   "outcomeSavedGood": "Marcada como pieza buena",
   "outcomeSavedReject": "Marcada como rechazada",
   "outcomeCleared": "Veredicto eliminado",
-  "outcomeUnsupported": "El servidor no guardó el veredicto. Actualice bambuddy para registrar el resultado de las impresiones.",
+  "outcomeUnsupported": "El servidor no guardó el veredicto. Actualice el servidor para registrar el resultado de las impresiones.",
   "queueOptConfirmOutcome": "Preguntar el resultado",
   "queueOptConfirmOutcomeDesc": "Preguntar si la impresión ha salido bien después de completarse",
   "queueSettingsOutcomeHeader": "Resultado de la impresión",

@@ -25,9 +25,7 @@ void main() {
                 (p) => p['serial_number'] == serial,
               )['id']
               as int;
-      supported = (await contractServerVersion()).supports(
-        ServerFeature.amsHtLoad,
-      );
+      supported = await contractServes(ServerFeature.amsHtLoad);
     });
 
     test('the card\'s load reaches the printer where the row says yes, '

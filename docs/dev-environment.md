@@ -217,9 +217,14 @@ stand-in broker, **a Moonraker on a simulated Klipper**
 printer** ([octoprint_config.yaml](../tool/ci/octoprint_config.yaml)), seeded by
 [seed_providers.sh](../tool/ci/seed_providers.sh). The env file carries
 `BAMBUDDY_CONTRACT_FLAVOR=printbuddy` and the two stand-ins' addresses.
-`just contract-test printbuddy` then runs only the `printbuddy_*` files: the Bambuddy
-files assume routes the fork lacks (a file about one family skips itself through
-`flavorSkipReason` in the harness). PrusaLink, Prusa Connect and Elegoo SDCP have no
+`just contract-test printbuddy` then runs **every** contract file, as the Bambuddy images
+get them (stage 5): a file about a feature the fork lacks asks the server
+(`contractServes`, which reads the OpenAPI document where a Bambuddy would read its
+version table) and skips, a file about one family skips itself through
+`flavorSkipReason`, and a file that needs "the printer" takes the seeded Bambu
+(`isSeededRow`), because the stack lists the two stand-ins beside it by name. The simulated
+Klipper can drop into `shutdown` (*Timer too close*) on a loaded machine: restart its
+container and wait for `/printer/info` to say `"state":"ready"`. PrusaLink, Prusa Connect and Elegoo SDCP have no
 simulator and no stand-in yet; they come with the stage that builds them
 ([printbuddy-support.md](printbuddy-support.md), stage 4).
 

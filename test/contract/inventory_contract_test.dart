@@ -28,7 +28,9 @@ void main() {
       final printers = (await dio.get<List<dynamic>>(
         '/api/v1/printers/',
       )).data!;
-      printerId = (printers.first as Map<String, dynamic>)['id'] as int;
+      printerId =
+          (printers.firstWhere(isSeededRow) as Map<String, dynamic>)['id']
+              as int;
     });
 
     /// A spool with 102 of 1000 g left, assigned to AMS 0 slot [trayId] of

@@ -1261,7 +1261,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'This server doesn\'t store a typed-in filament weight yet. Update bambuddy.';
+      'This server doesn\'t store a typed-in filament weight yet. Update the server.';
 
   @override
   String get archiveHasTimelapse => 'Has a timelapse';
@@ -3520,7 +3520,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'This server is too old for mass edit. Update bambuddy, or edit the spools one at a time.';
+      'This server is too old for mass edit. Update the server, or edit the spools one at a time.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -6455,7 +6455,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'This server releases the plate only while the printer is connected. Update bambuddy to do it on a printer that is switched off.';
+      'This server releases the plate only while the printer is connected. Update the server to do it on a printer that is switched off.';
 
   @override
   String get pfmTitle => 'File Manager';
@@ -8402,7 +8402,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'The server did not store the verdict. Update bambuddy to record print outcomes.';
+      'The server did not store the verdict. Update the server to record print outcomes.';
 
   @override
   String get queueOptConfirmOutcome => 'Ask for outcome';

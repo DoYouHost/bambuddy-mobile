@@ -24,9 +24,7 @@ void main() {
     setUpAll(() async {
       dio = await authenticatedDio();
       repo = ArchiveRepository(dio);
-      served = (await contractServerVersion()).supports(
-        ServerFeature.archiveMerge,
-      );
+      served = await contractServes(ServerFeature.archiveMerge);
       final file = (await LibraryRepository(
         dio,
       ).listFiles()).firstWhere((f) => f.filename == 'contract-probe.3mf');

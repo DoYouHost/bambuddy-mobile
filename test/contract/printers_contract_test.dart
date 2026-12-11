@@ -40,7 +40,7 @@ void main() {
     test('the seeded X1C reads as one nozzle by the web\'s rule', () async {
       // `nozzle_count` from the printer row, `nozzle_2` from the status: the
       // two signals the web decides "two nozzles" by (`PrintersPage.tsx`).
-      final printer = (await printers.fetchPrinters()).first;
+      final printer = seededPrinterOf(await printers.fetchPrinters());
       expect(printer.nozzleCount, 1);
       expect(printer.serialNumber, '00M09A000000001');
 
@@ -54,7 +54,7 @@ void main() {
 
       expect(list, isA<List<Printer>>());
       if (list.isNotEmpty) {
-        final p = list.first;
+        final p = seededPrinterOf(list);
         expect(p.id, greaterThan(0));
         expect(p.name, isNotEmpty);
         expect(p.model, isNotEmpty);
@@ -90,7 +90,7 @@ void main() {
         final list = await printers.fetchPrinters();
         if (list.isEmpty) return;
 
-        final printer = list.first;
+        final printer = seededPrinterOf(list);
 
         // 1. Status
         final status = await printers.fetchStatus(printer.id);
@@ -167,7 +167,7 @@ void main() {
         final list = await printers.fetchPrinters();
         if (list.isEmpty) return;
 
-        final printer = list.first;
+        final printer = seededPrinterOf(list);
         try {
           final res = await dio.post<dynamic>(
             Endpoints.printerRefreshStatus(printer.id),

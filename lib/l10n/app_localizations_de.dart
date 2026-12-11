@@ -1278,7 +1278,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Dieser Server speichert noch kein manuell eingegebenes Filamentgewicht. Aktualisiere bambuddy.';
+      'Dieser Server speichert noch kein manuell eingegebenes Filamentgewicht. Aktualisiere den Server.';
 
   @override
   String get archiveHasTimelapse => 'Hat einen Zeitraffer';
@@ -3564,7 +3564,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Dieser Server ist zu alt für Massenbearbeitung. Aktualisiere Bambuddy oder bearbeite die Spulen einzeln.';
+      'Dieser Server ist zu alt für Massenbearbeitung. Aktualisiere den Server oder bearbeite die Spulen einzeln.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -6523,7 +6523,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'Dieser Server gibt die Druckplatte nur frei, solange der Drucker verbunden ist. Aktualisiere bambuddy, um dies bei einem ausgeschalteten Drucker zu tun.';
+      'Dieser Server gibt die Druckplatte nur frei, solange der Drucker verbunden ist. Aktualisiere den Server, um dies bei einem ausgeschalteten Drucker zu tun.';
 
   @override
   String get pfmTitle => 'Dateimanager';
@@ -8489,7 +8489,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'Der Server hat die Bewertung nicht gespeichert. Aktualisieren Sie bambuddy, um Druckergebnisse zu erfassen.';
+      'Der Server hat die Bewertung nicht gespeichert. Aktualisieren Sie den Server, um Druckergebnisse zu erfassen.';
 
   @override
   String get queueOptConfirmOutcome => 'Nach Ergebnis fragen';

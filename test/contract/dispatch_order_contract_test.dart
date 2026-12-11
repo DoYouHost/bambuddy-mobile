@@ -31,7 +31,7 @@ void main() {
       dio = await authenticatedDio();
       settings = ServerSettingsRepository(dio);
       printers = PrintersRepository(dio);
-      printer = (await printers.fetchPrinters()).first;
+      printer = seededPrinterOf(await printers.fetchPrinters());
       final map = await settings.fetch();
       served = map.containsKey('model_dispatch_order');
       originalOrder = map['model_dispatch_order'] as String?;

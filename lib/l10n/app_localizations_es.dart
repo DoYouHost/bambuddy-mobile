@@ -1276,7 +1276,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Este servidor aún no almacena el peso del filamento introducido manualmente. Actualiza bambuddy.';
+      'Este servidor aún no almacena el peso del filamento introducido manualmente. Actualiza el servidor.';
 
   @override
   String get archiveHasTimelapse => 'Tiene un timelapse';
@@ -3559,7 +3559,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Este servidor es demasiado antiguo para la edición masiva. Actualiza Bambuddy o edita las bobinas una a una.';
+      'Este servidor es demasiado antiguo para la edición masiva. Actualiza el servidor o edita las bobinas una a una.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -6537,7 +6537,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'Este servidor solo libera la placa mientras la impresora está conectada. Actualiza bambuddy para hacerlo con una impresora apagada.';
+      'Este servidor solo libera la placa mientras la impresora está conectada. Actualiza el servidor para hacerlo con una impresora apagada.';
 
   @override
   String get pfmTitle => 'Gestor de archivos';
@@ -8508,7 +8508,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'El servidor no guardó el veredicto. Actualice bambuddy para registrar el resultado de las impresiones.';
+      'El servidor no guardó el veredicto. Actualice el servidor para registrar el resultado de las impresiones.';
 
   @override
   String get queueOptConfirmOutcome => 'Preguntar el resultado';

@@ -1218,7 +1218,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get archiveFilamentSaved => '耗材重量已保存';
 
   @override
-  String get archiveFilamentUnsupported => '该服务器尚不支持手动填写耗材重量，请更新 bambuddy。';
+  String get archiveFilamentUnsupported => '该服务器尚不支持手动填写耗材重量，请更新服务器。';
 
   @override
   String get archiveHasTimelapse => '有延时摄影';
@@ -3375,8 +3375,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get inventoryBulkEditUnsupported =>
-      '该服务器版本过旧，不支持批量编辑。请更新 bambuddy，或逐个编辑料盘。';
+  String get inventoryBulkEditUnsupported => '该服务器版本过旧，不支持批量编辑。请更新服务器，或逐个编辑料盘。';
 
   @override
   String get inventoryBulkEditConfirmSuppliers => '供应商会添加到每个所选料盘。';
@@ -6221,7 +6220,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      '该服务器仅在打印机连接时才能释放打印板状态。请更新 bambuddy，以便在打印机断电时也能操作。';
+      '该服务器仅在打印机连接时才能释放打印板状态。请更新服务器，以便在打印机断电时也能操作。';
 
   @override
   String get pfmTitle => '文件管理';
@@ -8066,7 +8065,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outcomeCleared => '判定已移除';
 
   @override
-  String get outcomeUnsupported => '服务器未保存该判定。请更新 bambuddy 以记录打印结果。';
+  String get outcomeUnsupported => '服务器未保存该判定。请更新服务器以记录打印结果。';
 
   @override
   String get queueOptConfirmOutcome => '询问打印结果';

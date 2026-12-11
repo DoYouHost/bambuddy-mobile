@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/api/api_client.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_manifest.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
@@ -538,6 +539,57 @@ Future<ServerVersion> contractServerVersion() async {
   ).current();
   return version!;
 }
+
+ServerVersionService _versionService() =>
+    ServerVersionService(Dio(BaseOptions(baseUrl: contractBaseUrl)));
+
+ServerManifest? _manifest;
+
+/// Whether the server under test serves [feature]: a Bambuddy by its version
+/// table, any other flavor (a Printbuddy) by what its own OpenAPI document
+/// declares — the two ways the app itself asks (`ServerVersionService.declares`).
+/// Where a file asked `contractServerVersion().supports(...)`, a Printbuddy's
+/// answer was a null version and a crash.
+Future<bool> contractServes(ServerFeature feature) async {
+  final version = await _versionService().current();
+  if (version != null) return version.supports(feature);
+  final manifest = _manifest ??= reduceManifest(
+    (await Dio(BaseOptions(baseUrl: contractBaseUrl)).get<String>(
+      Endpoints.openApi,
+      options: Options(responseType: ResponseType.plain),
+    )).data!,
+  );
+  return manifest?.declares(feature) ?? false;
+}
+
+/// [ServerVersion.baseBelow] for a server that has a version number; a flavor
+/// with none is as new as the newest, which is the conservative case here.
+Future<bool> contractBaseBelow((int, int, int, int) version) async =>
+    (await _versionService().current())?.baseBelow(version) ?? false;
+
+/// Whether the server's number is a Bambuddy's (so a table can answer for it).
+Future<bool> contractHasBambuddyNumber() async =>
+    (await _versionService().current()) != null;
+
+/// Whether the server reports at least `major.minor.patch`; a flavor with no
+/// Bambuddy number counts as at least.
+Future<bool> contractAtLeast(int major, int minor, int patch) async {
+  final v = await _versionService().current();
+  if (v == null) return true;
+  return v.major > major ||
+      (v.major == major &&
+          (v.minor > minor || (v.minor == minor && v.patch >= patch)));
+}
+
+/// Whether a printer row is the seeded Bambu: a Bambuddy's rows carry no
+/// `provider`, and a Printbuddy's stack lists its Klipper and OctoPrint stand-ins
+/// beside it (by name, so the Bambu is not first).
+bool isSeededRow(Object? row) =>
+    row is Map && (row['provider'] == null || row['provider'] == 'bambu');
+
+/// [isSeededRow] for parsed printers.
+Printer seededPrinterOf(List<Printer> printers) =>
+    printers.firstWhere((p) => p.provider.isBambu);
 
 const _same = Object();
 

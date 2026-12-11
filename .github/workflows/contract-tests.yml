@@ -422,3 +422,51 @@ jobs:
         run: |
           bash tool/contract_stack.sh down printbuddy || true
           bash tool/contract_stack.sh down daily || true
+
+  # Every contract file against the fork, one at a time in name order: the same
+  # suite the Bambuddy images get. A file about a feature the fork lacks asks the
+  # server (`contractServes`) and skips; a file about a printer takes the seeded
+  # Bambu (`isSeededRow`), since the stack lists a Klipper and an OctoPrint too.
+  printbuddy-suite:
+    name: every contract file (printbuddy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CONTRACT_STACK_NO_SLICER: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Start the printbuddy stack
+        run: bash tool/contract_stack.sh up printbuddy 18090
+
+      - name: Dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Contract tests
+        run: |
+          set -euo pipefail
+          set -a; . build/contract-printbuddy.env; set +a
+          mapfile -t files < <(find test/contract -maxdepth 1 -name '*_test.dart' | LC_ALL=C sort)
+          flutter test "${files[@]}" --concurrency=1 --reporter expanded
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          for name in $(docker ps -a --format '{{.Names}}' | grep '^contract-'); do
+            echo "::group::$name"
+            docker logs "$name" 2>&1 | tail -60
+            echo "::endgroup::"
+          done
+
+      - name: Tear down
+        if: always()
+        run: bash tool/contract_stack.sh down printbuddy || true

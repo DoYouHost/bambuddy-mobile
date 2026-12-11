@@ -92,9 +92,7 @@ void main() {
       await _listing(dio);
       final printers = await repo.loadedSpools();
       if (printers == null) return markTestSkipped('no loaded-spools route');
-      final served = (await contractServerVersion()).supports(
-        ServerFeature.sliceNozzles,
-      );
+      final served = await contractServes(ServerFeature.sliceNozzles);
 
       final seeded = printers.first;
       expect(seeded.reportsRack, served);

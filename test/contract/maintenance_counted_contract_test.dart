@@ -21,7 +21,7 @@ void main() {
       dio = await authenticatedDio();
       repo = MaintenanceRepository(dio);
       final printers = await dio.get<List<dynamic>>('/api/v1/printers/');
-      printerId = (printers.data!.first as Map)['id'] as int;
+      printerId = (printers.data!.firstWhere(isSeededRow) as Map)['id'] as int;
       // The overview creates each printer's default tasks, so it has some.
       final overview = await repo.fetchOverview();
       expect(overview.expand((p) => p.maintenanceItems), isNotEmpty);

@@ -24,9 +24,7 @@ void main() {
     setUpAll(() async {
       dio = await authenticatedDio();
       repo = MaintenanceRepository(dio);
-      served = (await contractServerVersion()).supports(
-        ServerFeature.maintenanceLog,
-      );
+      served = await contractServes(ServerFeature.maintenanceLog);
       final overview = await repo.fetchOverview();
       printer = overview.firstWhere((p) => p.maintenanceItems.isNotEmpty);
       item = printer.maintenanceItems.first;

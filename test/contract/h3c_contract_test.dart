@@ -207,6 +207,13 @@ void main() {
       expect(unit.canDry, isTrue);
       // The ambient zone is the unit's reading, the drying zone the dryer's.
       expect((unit.humidity, unit.temp), (33, 27.6));
+      // Printbuddy's H3C support is partial (measured 2026-12-11): the AMS 3H is
+      // typed, but its status carries no dryer slots.
+      if (contractFlavor == 'printbuddy') {
+        expect(unit.dryerSlots, isEmpty);
+        markTestSkipped('Printbuddy sends no AMS 3H dryer slots');
+        return;
+      }
       expect(unit.dryerSlots, [5, 7]);
       expect((unit.dryerHumidity, unit.dryerTemp), (25, 55.5));
 
@@ -271,7 +278,10 @@ void main() {
         expect((held.amsId, held.trayId), (externalHolderUnit, 5));
         expect(held.isRackExternal, isTrue);
         expect(held.extruder, isNull);
-        if (knowsH3c) expect(held.printerModel, 'H3C');
+        // A Printbuddy's assignment row names no printer model.
+        if (knowsH3c && contractFlavor != 'printbuddy') {
+          expect(held.printerModel, 'H3C');
+        }
       },
     );
 
@@ -310,6 +320,12 @@ void main() {
           markTestSkipped('server predates the H3C (#3442)');
           return;
         }
+        // Printbuddy turns the app's unload into slot 249, not 252 (measured
+        // 2026-12-11): its rack arithmetic is the older one.
+        if (contractFlavor == 'printbuddy' && recording == 'ams3h_unload') {
+          markTestSkipped('Printbuddy numbers the AMS 3H unload differently');
+          return;
+        }
         // Recorded by the card's AMS 3H slot tests in printer_card_test.dart.
         final command = (await replayToPrinter(
           dio,
@@ -333,9 +349,7 @@ void main() {
         if (!knowsH3c) {
           return markTestSkipped('server predates the H3C (#3442)');
         }
-        final served = (await contractServerVersion()).supports(
-          ServerFeature.ams3hUnloadAll,
-        );
+        final served = await contractServes(ServerFeature.ams3hUnloadAll);
         // Recorded by the card's Unload all test in printer_card_test.dart.
         if (!served) {
           final refused = await replayWrites(
@@ -370,9 +384,7 @@ void main() {
     );
 
     test('Unload all on a printer without an AMS 3H is a 400', () async {
-      if (!(await contractServerVersion()).supports(
-        ServerFeature.ams3hUnloadAll,
-      )) {
+      if (!await contractServes(ServerFeature.ams3hUnloadAll)) {
         return markTestSkipped('the server predates Unload all');
       }
       final printers = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
@@ -406,9 +418,7 @@ void main() {
 
     // Last: it takes the filament out of every hotend of the report.
     test('Unload all with no slot in a hotend is a 409', () async {
-      if (!(await contractServerVersion()).supports(
-        ServerFeature.ams3hUnloadAll,
-      )) {
+      if (!await contractServes(ServerFeature.ams3hUnloadAll)) {
         return markTestSkipped('the server predates Unload all');
       }
       // The inlet is state 26; the same report with every slot held there.

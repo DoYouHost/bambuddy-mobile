@@ -41,7 +41,7 @@ void main() {
             'the broker, so POST /printers/ refused it and every assertion '
             'below is about an empty server',
       );
-      expect(all.first.model, 'X1C');
+      expect(seededPrinterOf(all).model, 'X1C');
     });
 
     test('a running job decodes into PrinterStatus', () async {
@@ -49,7 +49,7 @@ void main() {
       // back over REST: the full path a real printer's state takes, with only
       // the hardware swapped out.
       final all = await printers.fetchPrinters();
-      final status = await printers.fetchStatus(all.first.id);
+      final status = await printers.fetchStatus(seededPrinterOf(all).id);
 
       expect(status, isNotNull, reason: 'the server has no status to give');
       expect(status!.state, 'RUNNING');
@@ -62,7 +62,7 @@ void main() {
 
     test('PrinterStatus decodes live AMS units and trays', () async {
       final all = await printers.fetchPrinters();
-      final status = await printers.fetchStatus(all.first.id);
+      final status = await printers.fetchStatus(seededPrinterOf(all).id);
 
       expect(status, isNotNull, reason: 'the server has no status to give');
       expect(status!.ams, isNotNull, reason: 'AMS payload did not make it');
@@ -85,7 +85,7 @@ void main() {
       // assertion below depends on, checked here at its source.
       final all = await printers.fetchPrinters();
       final filaments = await printers.fetchAvailableFilaments(
-        all.first.model ?? 'X1C',
+        seededPrinterOf(all).model ?? 'X1C',
       );
 
       expect(
@@ -154,7 +154,7 @@ void main() {
 
         expect(items, isNotEmpty, reason: 'no queue item found');
         final item = items.first;
-        final printer = printersList.first;
+        final printer = seededPrinterOf(printersList);
         final file = files.firstWhere(
           (f) => f.filename == 'contract-probe.3mf',
         );
@@ -171,7 +171,7 @@ void main() {
       'a running job decodes extended telemetry into PrinterStatus',
       () async {
         final all = await printers.fetchPrinters();
-        final status = await printers.fetchStatus(all.first.id);
+        final status = await printers.fetchStatus(seededPrinterOf(all).id);
 
         expect(status, isNotNull, reason: 'the server has no status to give');
         expect(status!.currentPrint, 'contract-probe.3mf');

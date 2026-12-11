@@ -83,7 +83,7 @@ void main() {
       // app follows the web, so the tile offers a delete the server refuses and
       // the answer must come back as a refusal; no payload says which rule the
       // server has, hence the version.
-      final older = (await contractServerVersion()).baseBelow((1, 2, 5, 2));
+      final older = await contractBaseBelow((1, 2, 5, 2));
       await offeredMatchesServer(name, deleteRefused: older);
     });
 

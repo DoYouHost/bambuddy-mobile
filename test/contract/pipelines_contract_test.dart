@@ -54,9 +54,7 @@ void main() {
     test('a pipeline keeps its nozzle sides, or an older server drops them '
         '(#3814)', () async {
       if (!await pipelinesAvailable()) return;
-      final served = (await contractServerVersion()).supports(
-        ServerFeature.sliceNozzles,
-      );
+      final served = await contractServes(ServerFeature.sliceNozzles);
       const ref = PresetRef(source: 'standard', id: 'contract-nozzle-sides');
       final made = await pipelinesRepo.create(
         SlicerPipeline(
@@ -82,9 +80,7 @@ void main() {
       'the pipeline the slice form saves is stored with its sides',
       () async {
         if (!await pipelinesAvailable()) return;
-        final served = (await contractServerVersion()).supports(
-          ServerFeature.sliceNozzles,
-        );
+        final served = await contractServes(ServerFeature.sliceNozzles);
         final made = (await replayWrites(
           dio,
           recordedWrites('pipeline_nozzle_sides'),
@@ -104,9 +100,7 @@ void main() {
     // without one: the server takes the recorded body, which it validates before
     // it looks for the file.
     test('the slice request the form sends passes validation', () async {
-      final served = (await contractServerVersion()).supports(
-        ServerFeature.sliceNozzles,
-      );
+      final served = await contractServes(ServerFeature.sliceNozzles);
       final write = recordedWrites('slice_nozzles').single;
       Future<int?> status(Map<String, dynamic> body) async =>
           (await replayWrites(dio, [

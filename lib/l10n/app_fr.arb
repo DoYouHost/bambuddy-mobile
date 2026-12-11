@@ -551,7 +551,7 @@
     }
   },
   "archiveFilamentSaved": "Poids du filament enregistré",
-  "archiveFilamentUnsupported": "Ce serveur ne prend pas encore en charge la saisie manuelle du poids du filament. Mettez à jour bambuddy.",
+  "archiveFilamentUnsupported": "Ce serveur ne prend pas encore en charge la saisie manuelle du poids du filament. Mettez à jour le serveur.",
   "archiveHasTimelapse": "Avec timelapse",
   "archiveHasPhotos": "{count, plural, =1{Avec une photo} other{Avec {count} photos}}",
   "@archiveHasPhotos": {
@@ -1796,7 +1796,7 @@
       }
     }
   },
-  "inventoryBulkEditUnsupported": "Ce serveur est trop ancien pour la modification en masse. Modifiez les bobines une par une, ou mettez à jour bambuddy.",
+  "inventoryBulkEditUnsupported": "Ce serveur est trop ancien pour la modification en masse. Modifiez les bobines une par une, ou mettez à jour le serveur.",
   "inventoryBulkEditConfirmSuppliers": "Les fournisseurs seront ajoutés à chaque bobine sélectionnée.",
   "inventoryApply": "Appliquer",
   "inventoryLabelsTitle": "Imprimer des étiquettes de bobine",
@@ -3408,7 +3408,7 @@
   "plateClearAction": "Marquer le plateau comme dégagé",
   "plateClearBadge": "Plateau non dégagé",
   "plateClearedSnack": "Plateau marqué comme dégagé",
-  "plateClearNeedsOnline": "Ce serveur ne libère le plateau que lorsque l'imprimante est connectée. Mettez à jour bambuddy pour pouvoir le faire sur une imprimante éteinte.",
+  "plateClearNeedsOnline": "Ce serveur ne libère le plateau que lorsque l'imprimante est connectée. Mettez à jour le serveur pour pouvoir le faire sur une imprimante éteinte.",
   "pfmTitle": "Gestionnaire de fichiers",
   "pfmTooltip": "Fichiers sur l'imprimante",
   "pfmStorageUsed": "Utilisé : {size}",
@@ -4246,7 +4246,7 @@
   "outcomeSavedGood": "Marquée comme bonne pièce",
   "outcomeSavedReject": "Marquée comme rebut",
   "outcomeCleared": "Verdict effacé",
-  "outcomeUnsupported": "Le serveur n'a pas enregistré le verdict. Mettez bambuddy à jour pour consigner le résultat des impressions.",
+  "outcomeUnsupported": "Le serveur n'a pas enregistré le verdict. Mettez le serveur à jour pour consigner le résultat des impressions.",
   "queueOptConfirmOutcome": "Demander le résultat",
   "queueOptConfirmOutcomeDesc": "Demander si l'impression est bien sortie une fois terminée",
   "queueSettingsOutcomeHeader": "Résultat de l'impression",
