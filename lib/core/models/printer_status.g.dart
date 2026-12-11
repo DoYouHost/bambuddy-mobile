@@ -37,7 +37,7 @@ PrinterStatus _$PrinterStatusFromJson(Map<String, dynamic> json) =>
       activeExtruder: toIntOrNull(json['active_extruder']),
       amsExtruderMap: _toExtruderMapOrNull(json['ams_extruder_map']),
       amsSwitchInlet: _toInletMapOrNull(json['ams_switch_inlet']),
-      model: json['model'] as String?,
+      model: toStringOrNull(json['model']),
       wifiSignal: toIntOrNull(json['wifi_signal']),
       doorOpen: json['door_open'] as bool?,
       awaitingPlateClear: json['awaiting_plate_clear'] as bool?,

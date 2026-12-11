@@ -50,13 +50,48 @@ void main() {
       );
     });
 
-    test('a model a frame names outranks the row\'s', () {
+    test('the row\'s model outranks a frame\'s, as the cards always read it', () {
+      // The row always names the model; a frame does only once the socket is up,
+      // and may carry an internal code instead.
       final t = traitsOf(
         printer(PrinterProvider.bambu, model: 'X1C'),
         status({'model': 'H2D'}),
       );
 
+      expect(t.bambuModel, 'X1C');
+      expect(t.dualNozzle, isFalse);
+    });
+
+    test('a frame\'s model stands in where the row has none', () {
+      final t = traitsOf(
+        printer(PrinterProvider.bambu),
+        status({'model': 'H2D'}),
+      );
+
+      expect(t.bambuModel, 'H2D');
       expect(t.dualNozzle, isTrue);
+    });
+
+    test('a blank model is no model, on either side', () {
+      // Before this a blank frame model shadowed the row's, and a merge kept it.
+      for (final blank in ['', '   ']) {
+        final fromFrame = traitsOf(
+          printer(PrinterProvider.bambu, model: 'H2D'),
+          status({'model': blank}),
+        );
+        final fromRow = traitsOf(
+          printer(PrinterProvider.bambu, model: blank),
+          status({'model': 'H2D'}),
+        );
+
+        expect(fromFrame.bambuModel, 'H2D', reason: 'blank frame "$blank"');
+        expect(fromFrame.dualNozzle, isTrue);
+        expect(fromRow.bambuModel, 'H2D', reason: 'blank row "$blank"');
+      }
+      expect(
+        traitsOf(printer(PrinterProvider.bambu, model: ''), null).bambuModel,
+        isNull,
+      );
     });
 
     test('a Bambuddy row (no provider at all) is the same', () {

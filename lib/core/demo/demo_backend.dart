@@ -1957,7 +1957,9 @@ class DemoBackend {
       'nozzle_count': 1,
     },
     // The three machines a Printbuddy adds, so the card shows what it must not
-    // claim for a printer that is not a Bambu: no chamber light, no door, no AMS.
+    // claim for a printer that is not a Bambu: no chamber light, no door, no fault
+    // panel and — except the Snapmaker U1, whose feeders arrive as one named unit —
+    // no AMS.
     // Their rows carry none of the Bambu-only keys (plate changer, dispatch
     // priority), as a Printbuddy's do not, and they never print — the demo's
     // print cycle, queue and statistics stay as they were.

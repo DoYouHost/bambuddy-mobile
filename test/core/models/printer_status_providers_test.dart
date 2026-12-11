@@ -208,7 +208,9 @@ void main() {
         'z_offset': 0.15,
         'position': {'x': 10, 'y': 20, 'z': 30},
         'chamber_light_supported': true,
+        'chamber_heater_supported': true,
         'chamber_temp_max': 60,
+        'connection_details': {'ok': true},
       });
       const bare = PrinterStatus(id: 2, connected: true);
 
@@ -218,7 +220,9 @@ void main() {
       expect(merged.zOffset, 0.15);
       expect(merged.position, known.position);
       expect(merged.chamberLightSupported, isTrue);
+      expect(merged.chamberHeaterSupported, isTrue);
       expect(merged.chamberTempMax, 60);
+      expect(merged.connectionDetails, {'ok': true});
     });
 
     test(
@@ -259,14 +263,24 @@ void main() {
       expect(klipper.hasDetailsOf(doorSensor: false), isFalse);
     });
 
-    test('feeders are details whatever the door says', () {
+    test('tool slots alone are not details: nothing renders them yet', () {
+      // The toggle would open an empty panel. A U1's feeders arrive as an AMS unit
+      // and are details; the tool slots of a multi-tool Klipper join them when a
+      // screen draws them (stage 4).
       final tools = with_({
         'tool_slots': [
           {'id': 0},
         ],
       });
 
-      expect(tools.hasDetailsOf(doorSensor: false), isTrue);
+      expect(tools.toolSlots, isNotNull);
+      expect(tools.hasDetailsOf(doorSensor: false), isFalse);
+    });
+
+    test('a blank model is no model, so it is not details either', () {
+      expect(with_({'model': ''}).model, isNull);
+      expect(with_({'model': '  '}).hasDetailsOf(doorSensor: false), isFalse);
+      expect(with_({'model': 'X1C'}).model, 'X1C');
     });
 
     test('an AMS is', () {

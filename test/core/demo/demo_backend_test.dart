@@ -430,7 +430,8 @@ void main() {
 
   group('the machines a Printbuddy adds', () {
     // A Klipper, an OctoPrint and a Snapmaker U1, so the card has something that is
-    // not a Bambu to show: no chamber light, no door, no AMS, no fault panel.
+    // not a Bambu to show: no chamber light, no door, no fault panel, and no AMS
+    // but the U1's feeders.
     Future<Map<int, PrinterWithStatus>> machines() async => {
       for (final p in await PrintersRepository(dio).fetchAll())
         if (!p.printer.provider.isBambu) p.printer.id: p,

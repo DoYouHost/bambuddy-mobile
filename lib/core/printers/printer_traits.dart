@@ -80,9 +80,11 @@ final class PrinterTraits {
 PrinterTraits traitsOf(Printer? printer, PrinterStatus? status) {
   final provider = printer?.provider ?? PrinterProvider.bambu;
   // The Bambu table is looked up only for a Bambu: a free-text model of any
-  // other machine is never matched against it.
+  // other machine is never matched against it. The row's model first, as the
+  // cards always read it (the row always names it; a frame does only once the
+  // socket is up, and may carry an internal code); a blank one is none.
   final bambuModel = provider.isBambu
-      ? (status?.model ?? printer?.model)
+      ? (_nonBlank(printer?.model) ?? _nonBlank(status?.model))
       : null;
   return PrinterTraits(
     provider: provider,
@@ -100,4 +102,9 @@ PrinterTraits traitsOf(Printer? printer, PrinterStatus? status) {
     usesToolSlots: (status?.toolSlots ?? const []).isNotEmpty,
     hasZOffset: status?.zOffset != null,
   );
+}
+
+String? _nonBlank(String? value) {
+  final trimmed = value?.trim();
+  return trimmed == null || trimmed.isEmpty ? null : value;
 }

@@ -999,11 +999,13 @@ The HMS block and an empty AMS block were already absent, because the card draws
 the lists, which are empty. The traps are in `docs/server-contract-traps.md`.
 
 Deviations, each for a reason found while building:
-- **`provider_options` and `auth_token` are not modelled** (the plan listed the first).
-  `provider_options` is a free string of up to 4000 characters of provider configuration
-  and the row's `auth_token` is the provider's API key; nothing on a card needs either, and
-  the first screen that does (stage 4's editor) writes them from what the user typed.
-  `printer_secret_guard_test` keeps every reader out of `lib/`.
+- **`provider_options` and `auth_token` are not modelled yet** (the plan listed both).
+  `auth_token` is the provider's API key and is never modelled; `provider_options` is
+  *not* a secret (it is returned to every viewer and round-trips on `PATCH`, §7 stage 4), so
+  it is modelled with the editor that needs it, not here, where nothing reads it. The log
+  blanks both by name; `printer_secret_guard_test` keeps every reader of the key out of
+  `lib/`. An earlier draft of this note called both secrets; the stage 3 review caught the
+  contradiction with stage 4's text.
 - **Only the traits a screen reads today exist.** The plan lists `cameraKind`,
   `filesStorage`, `canCalibrate`, `canDry`, `canJog` and `canSendGcode` as well; each of
   those mirrors a server route's preconditions branch by branch and belongs to stage 4, where
@@ -1013,7 +1015,7 @@ Deviations, each for a reason found while building:
   `moonraker.py`, on top of the captured Klipper status. There is no U1 to capture; the
   README of the fixtures says so. A print in progress on a non-Bambu printer is not
   captured either (stage 4 starts one on the stand-ins).
-- **The demo holds a Klipper, an OctoPrint and a U1** (ids 9–11) with no location and none
+- **The demo holds a Klipper, an OctoPrint and a U1** (ids 9–11) in Workshop and none
   of the Bambu-only keys; they never print, so the demo's print cycle, queue and statistics
   are untouched. The demo's server is still a Bambuddy (a flavor switch for it is stage 7).
 

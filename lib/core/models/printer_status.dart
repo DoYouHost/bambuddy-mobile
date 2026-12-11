@@ -211,7 +211,9 @@ class PrinterStatus {
   @JsonKey(fromJson: _toInletMapOrNull)
   final Map<int, String>? amsSwitchInlet;
 
-  /// Printer model from server (e.g. "X2D", "P1S").
+  /// Printer model from server (e.g. "X2D", "P1S"). A blank one is none: it
+  /// would otherwise shadow a real model in a merge and stay there.
+  @JsonKey(fromJson: toStringOrNull)
   final String? model;
 
   /// Wi-Fi signal strength in dBm (negative; closer to 0 = better). null = none/LAN.
@@ -648,7 +650,8 @@ class PrinterStatus {
       hmsErrors: hmsErrors,
       awaitingPlateClear: awaitingPlateClear,
       pandaBreath: pandaBreath,
-      // Hardware, like the rest above; the position and Z offset are live.
+      // Hardware, like the rest above; the position, the Z offset and the
+      // connection details are live, and dropped with the Wi-Fi signal.
       toolSlots: toolSlots,
       chamberHeaterSupported: chamberHeaterSupported,
       chamberLightSupported: chamberLightSupported,
@@ -1001,8 +1004,7 @@ class PrinterStatus {
       (vtTray != null && vtTray!.isNotEmpty) ||
       model != null ||
       wifiSignal != null ||
-      (doorSensor && doorOpen != null) ||
-      (toolSlots != null && toolSlots!.isNotEmpty);
+      (doorSensor && doorOpen != null);
 }
 
 /// Single AMS unit: humidity, temperature, and slots (trays).

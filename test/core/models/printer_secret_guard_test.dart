@@ -2,12 +2,15 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// A Printbuddy's printer row carries the provider's own secrets: `auth_token` (an
-/// OctoPrint or Moonraker API key) for a caller with `printers:update`, and
-/// `provider_options`, a free string of provider configuration. The app does not
-/// model, cache, send or log either (docs/printbuddy-support.md §3.3). The editor
-/// that has to send them (stage 4) will write them from what the user typed, never
-/// from a row read back.
+/// A Printbuddy's printer row carries the provider's API key as `auth_token` (an
+/// OctoPrint or Moonraker key), for a caller with `printers:update`. The app does
+/// not model, cache, send or log it (docs/printbuddy-support.md §3.3). The editor
+/// that has to send it (stage 4) writes it from what the user typed, never from a
+/// row read back.
+///
+/// `provider_options` is not here on purpose: it is configuration the server
+/// returns to every viewer (PrusaLink keeps its username and modes there), which
+/// stage 4's editor round-trips on `PATCH`. The log still blanks it by name.
 ///
 /// Source-scanning, like `capability_gate_shape_test`: the defect is a fact about
 /// the code, and the next field is the one to catch.
@@ -15,11 +18,9 @@ void main() {
   // Only the log's redaction dictionary may name them: that is where they are
   // blanked.
   const allowed = {'lib/core/diagnostics/report_config.dart'};
-  final names = RegExp(
-    r'(?<![A-Za-z_])(auth_token|authToken|provider_options|providerOptions)\b',
-  );
+  final names = RegExp(r'(?<![A-Za-z_])(auth_token|authToken)\b');
 
-  test('no model, repository or screen reads a provider\'s secret', () {
+  test('no model, repository or screen reads a provider\'s API key', () {
     final offenders = <String>[];
     for (final file
         in Directory('lib')

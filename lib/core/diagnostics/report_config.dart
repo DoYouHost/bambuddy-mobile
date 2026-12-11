@@ -85,7 +85,8 @@ final Map<String, RegExp> _ourKeys = {
 /// rather than bambuddy. `entity`/`topic` fenced so `identity` survives; the
 /// `*_path` selectors stay readable on purpose.
 final RegExp _secretKey = RegExp(
-  // `provider_options`: a Printbuddy printer's free-string provider configuration.
+  // `provider_options`: a Printbuddy printer's provider configuration (a free
+  // string that can hold a username).
   r'(access_?code|serial|provider_?options'
   r'|(?:^|[^a-z0-9])entity|(?:^|[^a-z0-9])topic|headers|rest_\w*(?:url|body))',
   caseSensitive: false,

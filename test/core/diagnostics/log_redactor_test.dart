@@ -206,8 +206,8 @@ void main() {
     test('a provider\'s API secret and its options are blanked by name', () {
       // `auth_token` is what a Printbuddy returns for an OctoPrint or Moonraker
       // printer to a caller with `printers:update`; `provider_options` is a free
-      // string of provider configuration. Neither may reach a bug report, in
-      // whatever shape the value comes.
+      // string of provider configuration that can hold a username. Neither may
+      // reach a bug report, in whatever shape the value comes.
       final out = redactor.scrubFields(const {
         'auth_token': 'ci-octoprint-key',
         'authToken': 'looks-harmless',

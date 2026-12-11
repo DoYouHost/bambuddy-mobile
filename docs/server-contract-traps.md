@@ -456,9 +456,11 @@ Klipper and OctoPrint; a constructed Snapmaker U1, see the README there).
   inferred from the provider.
 - **`position` and `z_offset`** are Moonraker's: G-code coordinates, all three axes or
   nothing, `null` on a Bambu. Live telemetry: dropped when the printer goes offline.
-- **`auth_token` and `provider_options` are the provider's secrets** — an API key and a
-  free string of configuration — returned to a caller with `printers:update`. The model
-  never reads them (`printer_secret_guard_test`), and the log blanks both by name.
+- **`auth_token` is the provider's API key**, returned to a caller with `printers:update`.
+  The model never reads it (`printer_secret_guard_test`) and the log blanks it by name.
+  `provider_options` is not a secret: a string of provider configuration (PrusaLink keeps
+  its username and modes there) that the server returns to every viewer and that stage 4's
+  editor round-trips on `PATCH`; the log blanks it too, as free configuration.
 
 ## Deliberate deviations from the web
 
