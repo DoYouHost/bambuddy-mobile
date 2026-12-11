@@ -865,6 +865,12 @@ final wledSupportedProvider = capabilityGate(
   (ref) => ref.watch(printersRepositoryProvider).wledCapability,
 );
 
+/// Whether the add form asks what kind of printer it is. See
+/// `PrintersRepository.printerProvidersCapability`.
+final printerProvidersProvider = capabilityGate(
+  (ref) => ref.watch(printersRepositoryProvider).printerProvidersCapability,
+);
+
 /// Every printer's configuration, without statuses: the pickers and filters
 /// that name printers. `autoDispose`, so each one that opens reads the fleet
 /// afresh. A queue item's target picker keeps a busy printer listed, since

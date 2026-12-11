@@ -2,6 +2,7 @@ import 'package:app_util/app_util.dart';
 import 'package:json_annotation/json_annotation.dart';
 
 import 'printer_provider.dart';
+import 'printer_provider_options.dart';
 import 'wled_config.dart';
 
 part 'printer.g.dart';
@@ -31,6 +32,7 @@ class Printer {
     this.wledConfig,
     this.provider = PrinterProvider.bambu,
     this.apiUrl,
+    this.providerOptions,
     this.powerWatts,
     this.customImageFilename,
   });
@@ -99,6 +101,9 @@ class Printer {
   /// fields landed with it.
   bool get servesPlateChanger => servedKeys.contains(PrinterKey.plateCapacity);
 
+  /// `power_watts` is sent, null or not, by a Printbuddy.
+  bool get servesPowerWatts => servedKeys.contains(PrinterKey.powerWatts);
+
   /// Plates left, floored at zero; null where nothing is counted. A capacity
   /// below 1 is no changer: the server refuses to store one, but a row read back
   /// is not checked, and `clamp` throws on an upper bound under the lower.
@@ -120,6 +125,18 @@ class Printer {
   /// address, as the user typed it. Null for a Bambu, which is reached by
   /// [ipAddress] over MQTT.
   final String? apiUrl;
+
+  /// `host[:port]` of [apiUrl], for a title or a line of text: the URL may carry
+  /// a login (`http://user:pass@host`), which the server stores and returns as it
+  /// was typed. The URL itself is shown only in the editor that changes it.
+  String? get apiAddress => addressOfUrl(apiUrl);
+
+  /// The provider's own settings (`provider_options`), JSON text as stored: a
+  /// PrusaLink keeps its user name and modes here. Not a secret (the server
+  /// returns it to every reader and takes it back on `PATCH`), so the editor
+  /// changes keys in it and leaves the others as they were
+  /// ([withProviderOption]).
+  final String? providerOptions;
 
   /// Average draw while printing, in watts (`power_watts`), for the energy
   /// estimate. Null = not set.
@@ -150,6 +167,7 @@ abstract final class PrinterKey {
   static const requirePlateClear = 'require_plate_clear';
   static const plateCapacity = 'plate_capacity';
   static const plateChangerShowCount = 'plate_changer_show_count';
+  static const powerWatts = 'power_watts';
 }
 
 /// The distinct models of [printers], sorted, spelled exactly as the server

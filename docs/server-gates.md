@@ -1046,3 +1046,15 @@ reads the gate: what a task is counted in comes from the task itself.
 from the commit on names the count fields on every task, null on the clock types. A fleet
 with no task leaves the version to decide. Being early costs one refused save on a
 1.3.3b1 daily older than the commit, until the overview has been read.
+
+### printerProviders — no Bambuddy release (Printbuddy, #80)
+
+`provider` on `POST /printers/`: a printer that is a Klipper, an OctoPrint, a PrusaLink and
+the like. No Bambuddy release has it, so the row is `(999, 0, 0, 0)`: a threshold nothing
+reaches, which is how the table says "never" for a flavor whose rung it speaks. A server that
+has it says so itself: every printer row it lists carries `provider`
+(`PrintersRepository.printerProvidersCapability`, observed on any row of the listing, since the
+demo's list mixes shapes), and the declared rung reads the create body's schema
+(`RequestFieldSpec('POST', '/printers/', 'provider')`). The add form shows the type picker only
+when this is true. Being wrong costs a picker on a server that would ignore the field (it takes
+and drops an unknown key), never a connection.

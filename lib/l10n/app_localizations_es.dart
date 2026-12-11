@@ -12425,4 +12425,74 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Se cuenta con Aptabase, software de código abierto, en el servidor propio del desarrollador.';
+
+  @override
+  String get addPrinterType => 'Tipo de impresora';
+
+  @override
+  String get addPrinterHost => 'Nombre de host o dirección IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID de la impresora';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL de OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'URL de la API (opcional)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Solo para otro puerto o un proxy inverso.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token de la API (opcional)';
+
+  @override
+  String get addPrinterApiKey => 'Clave de la API';
+
+  @override
+  String get addPrinterPassword => 'Contraseña o clave de la API';
+
+  @override
+  String get addPrinterAccessToken => 'Token de acceso';
+
+  @override
+  String get addPrinterUsername => 'Nombre de usuario';
+
+  @override
+  String get addPrinterUsernameHelp => 'Déjalo vacío para usar maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Mostrar clave o token';
+
+  @override
+  String get addPrinterHideSecret => 'Ocultar clave o token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'El servidor comprueba la conexión antes de guardar, así que una dirección o clave incorrecta se notifica y no se crea nada.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'No se pudo conectar con la impresora. Revisa la dirección y la clave o el token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint no aceptó la clave de la API. Copia una clave de usuario o de aplicación desde sus ajustes.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'A la clave de OctoPrint le faltan permisos: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Potencia al imprimir (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Consumo medio, para la estimación de energía. Déjalo vacío si no hay.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Introduce un número de 0 a 10000';
 }

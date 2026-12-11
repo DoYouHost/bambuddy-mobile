@@ -20191,6 +20191,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Counted with Aptabase, open-source software, on the developer\'s own server.'**
   String get usageServerNote;
+
+  /// No description provided for @addPrinterType.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer type'**
+  String get addPrinterType;
+
+  /// No description provided for @addPrinterHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host name or IP address'**
+  String get addPrinterHost;
+
+  /// No description provided for @addPrinterPrinterUuid.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer UUID'**
+  String get addPrinterPrinterUuid;
+
+  /// No description provided for @addPrinterOctoprintUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'OctoPrint URL'**
+  String get addPrinterOctoprintUrl;
+
+  /// No description provided for @addPrinterApiUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'API URL (optional)'**
+  String get addPrinterApiUrl;
+
+  /// No description provided for @addPrinterApiUrlHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for another port or a reverse proxy.'**
+  String get addPrinterApiUrlHelp;
+
+  /// No description provided for @addPrinterTokenOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'API token (optional)'**
+  String get addPrinterTokenOptional;
+
+  /// No description provided for @addPrinterApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get addPrinterApiKey;
+
+  /// No description provided for @addPrinterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password or API key'**
+  String get addPrinterPassword;
+
+  /// No description provided for @addPrinterAccessToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Access token'**
+  String get addPrinterAccessToken;
+
+  /// No description provided for @addPrinterUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get addPrinterUsername;
+
+  /// No description provided for @addPrinterUsernameHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty for maker.'**
+  String get addPrinterUsernameHelp;
+
+  /// No description provided for @addPrinterRevealSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Show key or token'**
+  String get addPrinterRevealSecret;
+
+  /// No description provided for @addPrinterHideSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide key or token'**
+  String get addPrinterHideSecret;
+
+  /// No description provided for @addPrinterConnectionNoteHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.'**
+  String get addPrinterConnectionNoteHttp;
+
+  /// No description provided for @addPrinterErrConnectionHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to the printer. Check the address and the key or token.'**
+  String get addPrinterErrConnectionHttp;
+
+  /// No description provided for @addPrinterErrOctoprintKey.
+  ///
+  /// In en, this message translates to:
+  /// **'OctoPrint did not accept the API key. Copy a user or application key from its settings.'**
+  String get addPrinterErrOctoprintKey;
+
+  /// No description provided for @addPrinterErrOctoprintPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'The OctoPrint key lacks permissions: {permissions}.'**
+  String addPrinterErrOctoprintPermissions(String permissions);
+
+  /// No description provided for @editPrinterPowerWatts.
+  ///
+  /// In en, this message translates to:
+  /// **'Power while printing (W)'**
+  String get editPrinterPowerWatts;
+
+  /// No description provided for @editPrinterPowerWattsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Average draw, for the energy estimate. Leave empty for none.'**
+  String get editPrinterPowerWattsHelp;
+
+  /// No description provided for @editPrinterPowerWattsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from 0 to 10000'**
+  String get editPrinterPowerWattsInvalid;
 }
 
 class _AppLocalizationsDelegate

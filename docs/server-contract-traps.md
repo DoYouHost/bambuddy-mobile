@@ -462,6 +462,76 @@ Klipper and OctoPrint; a constructed Snapmaker U1, see the README there).
   its username and modes there) that the server returns to every viewer and that stage 4's
   editor round-trips on `PATCH`; the log blanks it too, as free configuration.
 
+### Controls on a Klipper and an OctoPrint (measured 2026-12-11, `printbuddy:dev` + stand-ins)
+
+Each route's own code decides, not a table of providers: it calls a method on the provider's
+client, and a client that lacks the method is an `AttributeError`, which the server does not
+catch. Idle printers, admin session, one call each. 4b builds the traits from this; every row is
+one test.
+
+| Route | Klipper | OctoPrint |
+|---|---|---|
+| `print/pause`, `print/resume` | 409 `Cannot pause print while printer is IDLE` | same |
+| `print/stop` | 200 | **500** `Failed to stop print` (idle) |
+| `print-speed` | **500** bare, `no attribute 'set_print_speed'` | **500** bare, same |
+| `temperature/nozzle`, `temperature/bed` | 200 | 200 |
+| `temperature/chamber` | 400 `This Moonraker printer has no chamber heater` | 400 `provider does not support chamber temperature control` |
+| `fan-speed` | 200 | 200 |
+| `chamber-light` | **500** `Failed to control chamber light` (`chamber_light_supported: false`) | 400 `not supported by this printer provider` |
+| `axis-jog`, `xy-jog`, `bed-jog` | **500** bare while the axis is not homed (`Must home axis first`, an unhandled `HTTPStatusError`); 200 after `home-axes` | 200 |
+| `extruder-jog`, `extrude`, `home-axes`, `disable-steppers` | 200 | 200 |
+| `print/objects` | **500** bare, `no attribute 'skipped_objects'` | **500** bare, same |
+| `files`, `storage` | 200, empty, `storage: null` | 200, empty |
+| `cover` | 404 `3MF cover extraction is unavailable for this printer provider` | same |
+| `clear-plate` | 400 `not awaiting plate-clear acknowledgment` | same |
+| `drying/stop` | 422 (`ams_id` required) | same |
+
+A bare 500 has a plain-text body, no `detail`: nothing a screen can say beyond "failed". A route
+that crashes for want of a method (`print-speed`, `print/objects`) is not worth offering to that
+provider at all; whether a jog needs the axis to be known homed first is 4b's question (the
+status carries `position` but not a homed flag).
+
+### Adding and editing a printer that is not a Bambu (measured 2026-12-11)
+
+`schemas/printer.py` fills in what a provider does not need and each provider keeps the same
+columns for different things. The form (`core/printers/provider_form.dart`) follows what the
+server does, not what the names suggest.
+
+- **`ip_address` is not always an address.** A Prusa Connect printer keeps its UUID there;
+  an OctoPrint is configured by `api_url` and the server takes `ip_address` from its host
+  when it is absent. Moonraker and PrusaLink want a host and derive `api_url` (`:7125` and
+  `http://host`), which the form overrides only when asked.
+- **The serial and the access code are synthetic** (`KLIPPER-192-168-4-30`, a placeholder
+  code) and the serial is unique, so adding the same address twice is the same `400 "Printer
+  with this serial number already exists"` a Bambu gets. The form sends neither.
+- **The connection test is the create.** A wrong OctoPrint key is `400 {code:
+  octoprint_api_key_invalid}`; a key without permissions is `octoprint_permissions_missing`
+  with `missing_permissions`; everything else is `printer_connection_failed`. A **Moonraker
+  that has no authentication still answers 401 to a token it was given** (measured with
+  `X-Api-Key` and `Authorization`), so a token typed "just in case" fails the create. The token
+  is optional on Klipper for that reason and the copy says "optional".
+- **PrusaLink's connection test does not read `provider_options`**, so a user name other than
+  `maker` is not used by the test, only by the printer's client afterwards.
+- **`POST /printers/diagnostic` is a Bambu probe** (MQTT, FTPS, RTSPS ports): against a Klipper
+  it answers `port_mqtt: fail`. The edit form therefore does not run it, nor offer it, for any
+  other provider; every save of one used to end in "save anyway".
+- **`PATCH` takes only what it is sent**, and a `null` clears a nullable column, so an unchanged
+  `api_url` is not sent: the server moves a stored URL along with a new `ip_address` only when
+  `api_url` is absent from the body and its host is the old address. An OctoPrint edit sends no
+  `ip_address` at all, for the same reason.
+- **`GET /printers/` returns `auth_token` and `access_code` to a caller with
+  `printers:update`** (`PrinterResponseWithSecret`), and `api_url` unmasked to everyone, with
+  any `user:pass@` in it. The app shows the host only (`Printer.apiAddress`) and shows the URL
+  itself in the one field that edits it.
+- **`provider_options` keeps keys the form does not know** (`prusalink_api_mode`, a camera
+  URL), so the editor changes the `username` key inside the JSON and leaves the rest;
+  text that is not a JSON object is never replaced.
+- **Discovery has two more scans** (`/discovery/moonraker/*`, `/discovery/octoprint/*`), subnet
+  only, each result carrying `api_url`; the starting POST answers `running: false` and the scan
+  runs in the background, so the first status is read after a pause, as for a Bambu. OctoPrint
+  results say `needs_auth: true`. The `/16` that `/discovery/info` reports in Docker would take
+  minutes to walk; the contract test scans a `/24`.
+
 ## Deliberate deviations from the web
 
 The web is the default ([AGENTS.md](../AGENTS.md)); these are the places the app follows

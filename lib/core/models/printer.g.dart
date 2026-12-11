@@ -32,6 +32,7 @@ Printer _$PrinterFromJson(Map<String, dynamic> json) => Printer(
       ? PrinterProvider.bambu
       : PrinterProvider.fromWire(json['provider']),
   apiUrl: json['api_url'] as String?,
+  providerOptions: json['provider_options'] as String?,
   powerWatts: toDoubleOrNull(json['power_watts']),
   customImageFilename: json['custom_image_filename'] as String?,
 );

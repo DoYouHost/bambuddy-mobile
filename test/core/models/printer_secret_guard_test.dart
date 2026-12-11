@@ -4,9 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// A Printbuddy's printer row carries the provider's API key as `auth_token` (an
 /// OctoPrint or Moonraker key), for a caller with `printers:update`. The app does
-/// not model, cache, send or log it (docs/printbuddy-support.md §3.3). The editor
-/// that has to send it (stage 4) writes it from what the user typed, never from a
-/// row read back.
+/// not model, cache or log it (docs/printbuddy-support.md §3.3). The add and edit
+/// form sends it from what the user typed, never from a row read back: the
+/// request shapes and the form that fills them are the only files that name it,
+/// and the shapes have no parser.
 ///
 /// `provider_options` is not here on purpose: it is configuration the server
 /// returns to every viewer (PrusaLink keeps its username and modes there), which
@@ -15,9 +16,17 @@ import 'package:flutter_test/flutter_test.dart';
 /// Source-scanning, like `capability_gate_shape_test`: the defect is a fact about
 /// the code, and the next field is the one to catch.
 void main() {
-  // Only the log's redaction dictionary may name them: that is where they are
-  // blanked.
-  const allowed = {'lib/core/diagnostics/report_config.dart'};
+  // The log's redaction dictionary (where it is blanked) and the write side:
+  // the request bodies, the form that fills them and the table that says which
+  // providers take one.
+  const allowed = {
+    'lib/core/diagnostics/report_config.dart',
+    'lib/core/models/printer_create.dart',
+    'lib/core/printers/provider_form.dart',
+    // The demo server strips it from what it stores, as nothing may show one.
+    'lib/core/demo/demo_backend.dart',
+    'lib/features/dashboard/add_printer_screen.dart',
+  };
   final names = RegExp(r'(?<![A-Za-z_])(auth_token|authToken)\b');
 
   test('no model, repository or screen reads a provider\'s API key', () {
@@ -36,6 +45,14 @@ void main() {
     }
 
     expect(offenders, isEmpty);
+  });
+
+  test('the request shapes that name it cannot read a row', () {
+    final source = File(
+      'lib/core/models/printer_create.dart',
+    ).readAsStringSync();
+    expect(source, isNot(contains('fromJson')));
+    expect(source, isNot(contains('JsonSerializable')));
   });
 
   test('the guard recognises what it guards', () {

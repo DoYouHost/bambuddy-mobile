@@ -12479,4 +12479,74 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Liczymy to w Aptabase, otwartym oprogramowaniu, na serwerze dewelopera.';
+
+  @override
+  String get addPrinterType => 'Typ drukarki';
+
+  @override
+  String get addPrinterHost => 'Nazwa hosta lub adres IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID drukarki';
+
+  @override
+  String get addPrinterOctoprintUrl => 'Adres URL OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'Adres API (opcjonalnie)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Tylko dla innego portu albo zwrotnego proxy.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token API (opcjonalnie)';
+
+  @override
+  String get addPrinterApiKey => 'Klucz API';
+
+  @override
+  String get addPrinterPassword => 'Hasło lub klucz API';
+
+  @override
+  String get addPrinterAccessToken => 'Token dostępu';
+
+  @override
+  String get addPrinterUsername => 'Nazwa użytkownika';
+
+  @override
+  String get addPrinterUsernameHelp => 'Zostaw puste, aby użyć maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Pokaż klucz lub token';
+
+  @override
+  String get addPrinterHideSecret => 'Ukryj klucz lub token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'Serwer sprawdza połączenie przed zapisem, więc błędny adres lub klucz zostanie zgłoszony i nic nie powstanie.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Nie udało się połączyć z drukarką. Sprawdź adres oraz klucz lub token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint nie przyjął klucza API. Skopiuj klucz użytkownika lub aplikacji z jego ustawień.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'Kluczowi OctoPrint brakuje uprawnień: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Pobór mocy podczas druku (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Średni pobór, do szacowania energii. Puste oznacza brak.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Wpisz liczbę od 0 do 10000';
 }

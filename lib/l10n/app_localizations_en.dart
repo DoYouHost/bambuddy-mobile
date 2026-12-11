@@ -12257,4 +12257,74 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Counted with Aptabase, open-source software, on the developer\'s own server.';
+
+  @override
+  String get addPrinterType => 'Printer type';
+
+  @override
+  String get addPrinterHost => 'Host name or IP address';
+
+  @override
+  String get addPrinterPrinterUuid => 'Printer UUID';
+
+  @override
+  String get addPrinterOctoprintUrl => 'OctoPrint URL';
+
+  @override
+  String get addPrinterApiUrl => 'API URL (optional)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Only for another port or a reverse proxy.';
+
+  @override
+  String get addPrinterTokenOptional => 'API token (optional)';
+
+  @override
+  String get addPrinterApiKey => 'API key';
+
+  @override
+  String get addPrinterPassword => 'Password or API key';
+
+  @override
+  String get addPrinterAccessToken => 'Access token';
+
+  @override
+  String get addPrinterUsername => 'Username';
+
+  @override
+  String get addPrinterUsernameHelp => 'Leave empty for maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Show key or token';
+
+  @override
+  String get addPrinterHideSecret => 'Hide key or token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Could not connect to the printer. Check the address and the key or token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint did not accept the API key. Copy a user or application key from its settings.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'The OctoPrint key lacks permissions: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Power while printing (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Average draw, for the energy estimate. Leave empty for none.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Enter a number from 0 to 10000';
 }

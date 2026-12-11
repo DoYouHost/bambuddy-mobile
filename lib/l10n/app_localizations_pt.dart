@@ -12384,6 +12384,75 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Contado com o Aptabase, software de código aberto, no servidor do próprio programador.';
+
+  @override
+  String get addPrinterType => 'Tipo de impressora';
+
+  @override
+  String get addPrinterHost => 'Nome do anfitrião ou endereço IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID da impressora';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL do OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'URL da API (opcional)';
+
+  @override
+  String get addPrinterApiUrlHelp => 'Só para outra porta ou um proxy inverso.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token da API (opcional)';
+
+  @override
+  String get addPrinterApiKey => 'Chave da API';
+
+  @override
+  String get addPrinterPassword => 'Palavra-passe ou chave da API';
+
+  @override
+  String get addPrinterAccessToken => 'Token de acesso';
+
+  @override
+  String get addPrinterUsername => 'Nome de utilizador';
+
+  @override
+  String get addPrinterUsernameHelp => 'Deixe vazio para usar maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Mostrar chave ou token';
+
+  @override
+  String get addPrinterHideSecret => 'Ocultar chave ou token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'O servidor verifica a ligação antes de guardar, por isso um endereço ou uma chave errados são comunicados e nada é criado.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Não foi possível ligar à impressora. Verifique o endereço e a chave ou o token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'O OctoPrint não aceitou a chave da API. Copie uma chave de utilizador ou de aplicação das suas definições.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'À chave do OctoPrint faltam permissões: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Potência ao imprimir (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Consumo médio, para a estimativa de energia. Deixe vazio para nenhum.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Introduza um número de 0 a 10000';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24775,4 +24844,73 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get usageServerNote =>
       'Contado com o Aptabase, software de código aberto, no servidor do próprio desenvolvedor.';
+
+  @override
+  String get addPrinterType => 'Tipo de impressora';
+
+  @override
+  String get addPrinterHost => 'Nome do host ou endereço IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID da impressora';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL do OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'URL da API (opcional)';
+
+  @override
+  String get addPrinterApiUrlHelp => 'Só para outra porta ou um proxy reverso.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token da API (opcional)';
+
+  @override
+  String get addPrinterApiKey => 'Chave da API';
+
+  @override
+  String get addPrinterPassword => 'Senha ou chave da API';
+
+  @override
+  String get addPrinterAccessToken => 'Token de acesso';
+
+  @override
+  String get addPrinterUsername => 'Nome de usuário';
+
+  @override
+  String get addPrinterUsernameHelp => 'Deixe vazio para usar maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Mostrar chave ou token';
+
+  @override
+  String get addPrinterHideSecret => 'Ocultar chave ou token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'O servidor verifica a conexão antes de salvar, então um endereço ou uma chave errados são informados e nada é criado.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Não foi possível conectar à impressora. Verifique o endereço e a chave ou o token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'O OctoPrint não aceitou a chave da API. Copie uma chave de usuário ou de aplicativo das configurações dele.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'A chave do OctoPrint não tem as permissões: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Potência ao imprimir (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Consumo médio, para a estimativa de energia. Deixe vazio para nenhum.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Digite um número de 0 a 10000';
 }

@@ -1,4 +1,6 @@
 import 'package:bambuddy_mobile/core/models/printer_provider.dart';
+import 'package:bambuddy_mobile/core/models/discovery.dart';
+import 'package:bambuddy_mobile/data/discovery_repository.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
 import 'package:bambuddy_mobile/core/models/group_write.dart';
 import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
@@ -426,6 +428,170 @@ void main() {
       expect(p2s.usesExhaustFanLabel, isTrue);
       expect(p2s.chamberFanAvailable, isTrue);
     });
+  });
+
+  group('adding and editing a printer of another provider', () {
+    // Its own demo: what is added here must not show in the shared one.
+    late Dio own;
+    setUp(() {
+      own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(
+          DemoBackend.fresh().handle,
+          latency: Duration.zero,
+        );
+    });
+
+    PrintersRepository repo() => PrintersRepository(own);
+
+    Future<Printer> add(PrinterCreate c) => repo().createPrinter(c);
+
+    test(
+      'the printer rows open the provider form, whatever the version',
+      () async {
+        final printers = repo();
+        await printers.fetchPrinters();
+        expect(printers.printerProvidersCapability.observedAnswer, isTrue);
+      },
+    );
+
+    test(
+      'each kind has a scan, and finds one machine to fill the form with',
+      () async {
+        final discovery = DiscoveryRepository(own);
+        expect((await discovery.info()).subnets, isNotEmpty);
+        for (final kind in DiscoveryKind.values) {
+          await discovery.startScan('192.168.4.0/24', kind: kind);
+          expect((await discovery.scanStatus(kind: kind)).running, isFalse);
+          final found = await discovery.discoveredPrinters(kind: kind);
+          expect(found, hasLength(1), reason: '$kind');
+          expect(
+            found.single.apiUrl,
+            kind == DiscoveryKind.bambu
+                ? isNull
+                : startsWith('http://192.168.4.'),
+          );
+        }
+      },
+    );
+
+    test(
+      'a Klipper is added, listed and reports idle under its name',
+      () async {
+        final p = await add(
+          const PrinterCreate(
+            name: 'Blue Voron',
+            ipAddress: '192.168.4.80',
+            provider: PrinterProvider.klipper,
+            authToken: 'secret-token',
+            powerWatts: 140,
+          ),
+        );
+
+        expect(p.provider, PrinterProvider.klipper);
+        expect(p.serialNumber, 'KLIPPER-192-168-4-80');
+        expect(p.powerWatts, 140);
+        final listed = (await repo().fetchAll()).singleWhere(
+          (r) => r.printer.id == p.id,
+        );
+        expect(listed.status!.state, 'IDLE');
+        expect(listed.status!.name, 'Blue Voron');
+        expect(listed.status!.chamberLightSupported, isFalse);
+      },
+    );
+
+    test('an OctoPrint takes its address from its URL', () async {
+      final p = await add(
+        const PrinterCreate(
+          name: 'Ender 5',
+          ipAddress: '',
+          provider: PrinterProvider.octoprint,
+          apiUrl: 'http://octopi5.local:5000',
+          authToken: 'key',
+        ),
+      );
+      expect(p.ipAddress, 'octopi5.local');
+      expect(p.serialNumber, 'OCTOPRINT-OCTOPI5-LOCAL');
+      final listed = (await repo().fetchAll()).singleWhere(
+        (r) => r.printer.id == p.id,
+      );
+      expect(listed.status!.connected, isTrue);
+    });
+
+    test('the same address twice is the server\'s duplicate refusal', () async {
+      const klipper = PrinterCreate(
+        name: 'Voron',
+        ipAddress: '192.168.4.81',
+        provider: PrinterProvider.klipper,
+      );
+      await add(klipper);
+      await expectLater(
+        add(klipper),
+        throwsA(
+          isA<CreatePrinterException>().having(
+            (e) => e.reason,
+            'reason',
+            CreatePrinterFailure.duplicateSerial,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a Bambu is added as it always was, with no provider on the row',
+      () async {
+        final p = await add(
+          const PrinterCreate(
+            name: 'Spare X1',
+            serialNumber: '01s00c000000001',
+            ipAddress: '192.168.4.82',
+            accessCode: '12345678',
+            model: 'X1C',
+          ),
+        );
+        expect(p.provider, PrinterProvider.bambu);
+        expect(p.serialNumber, '01S00C000000001');
+      },
+    );
+
+    test('no secret is ever listed back', () async {
+      await add(
+        const PrinterCreate(
+          name: 'Voron',
+          ipAddress: '192.168.4.83',
+          provider: PrinterProvider.klipper,
+          authToken: 'secret-token',
+        ),
+      );
+      final res = await own.get<List<dynamic>>('/api/v1/printers/');
+      expect(jsonEncode(res.data), isNot(contains('secret-token')));
+      expect(jsonEncode(res.data), isNot(contains('auth_token')));
+    });
+
+    test(
+      'an edit with a token stores no token, and keeps the options',
+      () async {
+        final voron = (await repo().fetchPrinters()).singleWhere(
+          (p) => p.id == 9,
+        );
+        final saved = await repo().updatePrinter(
+          9,
+          PrinterUpdate(
+            name: voron.name,
+            ipAddress: voron.ipAddress,
+            autoArchive: true,
+            isActive: true,
+            location: voron.location,
+            authToken: 'new-token',
+            providerOptions: '{"username":"op"}',
+            apiUrl: 'http://192.168.4.31:7126',
+          ),
+        );
+        expect(saved.providerOptions, '{"username":"op"}');
+        expect(saved.apiUrl, 'http://192.168.4.31:7126');
+        final res = await own.get<List<dynamic>>('/api/v1/printers/');
+        expect(jsonEncode(res.data), isNot(contains('new-token')));
+      },
+    );
   });
 
   group('the machines a Printbuddy adds', () {
@@ -3416,7 +3582,9 @@ void main() {
     expect(version, isNotNull);
     expect([
       for (final f in ServerFeature.values)
-        if (!version!.supports(f)) f.name,
+        // No number can say yes to these; the demo's printer rows say it (below).
+        if (!ServerVersion.flavorOnly.contains(f) && !version!.supports(f))
+          f.name,
     ], isEmpty);
   });
 

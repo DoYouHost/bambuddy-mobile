@@ -11723,4 +11723,71 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get usageServerNote => '使用开源软件 Aptabase 统计，数据保存在开发者自己的服务器上。';
+
+  @override
+  String get addPrinterType => '打印机类型';
+
+  @override
+  String get addPrinterHost => '主机名或 IP 地址';
+
+  @override
+  String get addPrinterPrinterUuid => '打印机 UUID';
+
+  @override
+  String get addPrinterOctoprintUrl => 'OctoPrint 网址';
+
+  @override
+  String get addPrinterApiUrl => 'API 网址（可选）';
+
+  @override
+  String get addPrinterApiUrlHelp => '仅在使用其他端口或反向代理时填写。';
+
+  @override
+  String get addPrinterTokenOptional => 'API 令牌（可选）';
+
+  @override
+  String get addPrinterApiKey => 'API 密钥';
+
+  @override
+  String get addPrinterPassword => '密码或 API 密钥';
+
+  @override
+  String get addPrinterAccessToken => '访问令牌';
+
+  @override
+  String get addPrinterUsername => '用户名';
+
+  @override
+  String get addPrinterUsernameHelp => '留空则使用 maker。';
+
+  @override
+  String get addPrinterRevealSecret => '显示密钥或令牌';
+
+  @override
+  String get addPrinterHideSecret => '隐藏密钥或令牌';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      '服务器会在保存前验证连接，因此地址或密钥有误时会报错，且不会创建任何内容。';
+
+  @override
+  String get addPrinterErrConnectionHttp => '无法连接到打印机。请检查地址以及密钥或令牌。';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint 未接受该 API 密钥。请从其设置中复制用户或应用密钥。';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'OctoPrint 密钥缺少权限：$permissions。';
+  }
+
+  @override
+  String get editPrinterPowerWatts => '打印时功率 (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp => '平均功耗，用于估算能耗。留空表示不设置。';
+
+  @override
+  String get editPrinterPowerWattsInvalid => '请输入 0 到 10000 之间的数字';
 }

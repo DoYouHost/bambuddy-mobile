@@ -1033,6 +1033,42 @@ by traits. **Exit**: against the Klipper and OctoPrint rigs a user can add a pri
 watch a print, pause/resume/stop, jog, set temperatures and open the camera/files.
 Prusa and Elegoo ship behind the stand-in's coverage only — see §9.
 
+**Stage 4 is cut into four slices** (decided 2026-12-11, after measuring the routes on the
+stack): 4a the add and edit form and the scans; 4b the controls and the traits that gate them;
+4c files and the camera; 4d a print in progress on the stand-ins, the demo's last gaps and this
+document. Each slice carries its own demo routes and tests.
+
+**Stage 4a result (2026-12-11).**
+
+Landed: `ServerFeature.printerProviders` (§ `server-gates.md`; observed from the listing, declared
+by the create body's schema, `(999,0,0,0)` in the table); the type picker in the add form for a
+server that has it; `core/printers/provider_form.dart` (what each provider asks for, read off the
+server's own create path, and which scan finds it); `Printer.providerOptions`/`apiAddress`,
+`PrinterCreate`/`PrinterUpdate` with `provider`, `api_url`, `auth_token` (write-only),
+`provider_options` and `power_watts`; the OctoPrint refusals named in the form; Klipper and OctoPrint
+subnet scans (`DiscoveryKind`); the demo's `POST /printers/` and `/discovery/*`.
+
+What measuring changed:
+- **Every edit of a Klipper asked "save anyway".** The pre-save check is a Bambu probe and always
+  fails on the MQTT port for anything else. Fixed on its own (the first change of the stage): no
+  check, no diagnostic button for a non-Bambu.
+- **`PATCH` must not send what the user did not change**: `api_url` beside a new `ip_address`
+  stops the server moving the URL with it; an OctoPrint's `ip_address` would undo the host the
+  server derives from the URL. Each is a test that fails with the guard removed.
+- **A Moonraker without authentication still refuses a token** (401), so the token is optional and
+  the contract test replays the recorded Klipper create without the token the widget test typed.
+- **`GET /printers/` hands the key back to an updater**, which is why the guard
+  (`printer_secret_guard_test`) now allows exactly the write side (request bodies, the form, the
+  provider table) and asserts the request shapes have no parser.
+- The controls were measured on the stack while planning 4b (table in `server-contract-traps.md`):
+  `print-speed` and `print/objects` are bare 500s on both firmwares, and jogging an un-homed Klipper
+  axis is a bare 500.
+
+Not done in 4a, by decision: PrusaLink, Prusa Connect and Elegoo have no stand-in, so their
+forms are written from the server's source and the widget tests only; their create cannot be
+replayed. A PrusaLink user name other than `maker` is untested against a real PrusaLink (the
+server's own connection test ignores it, see the traps).
+
 ### Stage 5 — Parity sweep (~3 days)
 Walk §5 top to bottom on Printbuddy: queue, archives, library, inventory, projects,
 maintenance, stats, settings hub, users/groups/keys, notifications monitor, virtual

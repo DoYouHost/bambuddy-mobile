@@ -47,6 +47,12 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     '/printer-sensor-history/{}',
   ),
   ServerFeature.usersSlimListing: RouteSpec('GET', '/users/slim'),
+  // A printer is a Bambu unless the create body can say otherwise.
+  ServerFeature.printerProviders: RequestFieldSpec(
+    'POST',
+    '/printers/',
+    'provider',
+  ),
   // The cost columns are in the response of every build; the sort keys are
   // what an older server lacks.
   ServerFeature.printLogCostEnergy: AllSpec([

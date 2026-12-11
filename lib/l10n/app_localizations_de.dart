@@ -12379,4 +12379,75 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Gezählt mit Aptabase, Open-Source-Software, auf dem eigenen Server des Entwicklers.';
+
+  @override
+  String get addPrinterType => 'Druckertyp';
+
+  @override
+  String get addPrinterHost => 'Hostname oder IP-Adresse';
+
+  @override
+  String get addPrinterPrinterUuid => 'Drucker-UUID';
+
+  @override
+  String get addPrinterOctoprintUrl => 'OctoPrint-URL';
+
+  @override
+  String get addPrinterApiUrl => 'API-URL (optional)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Nur für einen anderen Port oder einen Reverse-Proxy.';
+
+  @override
+  String get addPrinterTokenOptional => 'API-Token (optional)';
+
+  @override
+  String get addPrinterApiKey => 'API-Schlüssel';
+
+  @override
+  String get addPrinterPassword => 'Passwort oder API-Schlüssel';
+
+  @override
+  String get addPrinterAccessToken => 'Zugriffstoken';
+
+  @override
+  String get addPrinterUsername => 'Benutzername';
+
+  @override
+  String get addPrinterUsernameHelp => 'Leer lassen für maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Schlüssel oder Token anzeigen';
+
+  @override
+  String get addPrinterHideSecret => 'Schlüssel oder Token ausblenden';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'Der Server prüft die Verbindung vor dem Speichern. Eine falsche Adresse oder ein falscher Schlüssel wird gemeldet, und nichts wird angelegt.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Verbindung zum Drucker fehlgeschlagen. Prüfe die Adresse und den Schlüssel oder Token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint hat den API-Schlüssel nicht akzeptiert. Kopiere einen Benutzer- oder Anwendungsschlüssel aus den Einstellungen.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'Dem OctoPrint-Schlüssel fehlen Berechtigungen: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Leistung beim Drucken (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Durchschnittliche Aufnahme für die Energieschätzung. Leer lassen für keine.';
+
+  @override
+  String get editPrinterPowerWattsInvalid =>
+      'Gib eine Zahl von 0 bis 10000 ein';
 }

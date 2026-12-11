@@ -10,6 +10,7 @@ import 'package:app_util/app_util.dart';
 import '../ams/filament_naming.dart';
 import '../ams/slot_addressing.dart';
 import '../models/json_utils.dart';
+import '../models/printer_provider_options.dart';
 import '../models/queue_item.dart' show queueLabelMatches, queueLabelMaxLength;
 import '../printers/model_registry.dart';
 import '../models/pipeline_run.dart';
@@ -437,7 +438,9 @@ class DemoBackend {
         return demoNotFound();
 
       case 'printers':
-        if (s.length == 1) return demoOk(_printers);
+        if (s.length == 1) {
+          return m == 'POST' ? _createPrinter(body) : demoOk(_printers);
+        }
         if (at(1, 'camera')) return demoOk({'token': 'demo-camera-token'});
         if (at(1, 'available-filaments')) return demoOk(_availableFilaments());
         if (at(1, 'inventory-filaments')) return demoOk(_inventoryFilaments());
@@ -622,6 +625,8 @@ class DemoBackend {
         }
         return _fallback(m);
 
+      case 'discovery':
+        return _discovery(m, s);
       case 'ams-history':
         return demoOk(
           _amsHistory(id(1) ?? 1, id(2) ?? 0, intQuery(q, 'hours', 24)),
@@ -2162,7 +2167,11 @@ class DemoBackend {
     Map<String, dynamic> row,
     Map<String, dynamic> body,
   ) {
-    final update = {...body}..remove('access_code');
+    // `auth_token` is write-only here as well: the real server would hand it
+    // back to an updater, and nothing in the demo should ever show one.
+    final update = {...body}
+      ..remove('access_code')
+      ..remove('auth_token');
     if (update.containsKey('plate_changer_show_count') &&
         update['plate_changer_show_count'] == null) {
       update.remove('plate_changer_show_count');
@@ -2195,6 +2204,156 @@ class DemoBackend {
     return demoOk(row);
   }
 
+  /// `/discovery/*`: a subnet scan that is over by the time it is asked about,
+  /// and one machine of each kind on it. The demo runs "in Docker", which is the
+  /// mode that scans by subnet for every kind. The machines found are not in the
+  /// fleet: tapping one fills the add form, whose submit then adds it.
+  DemoResult? _discovery(String m, List<String> s) {
+    // `discovery/<kind>/<what>` or `discovery/<what>`: the kind is the Bambu
+    // scan when there is none.
+    final kind = s.length > 1 && (s[1] == 'moonraker' || s[1] == 'octoprint')
+        ? s[1]
+        : 'bambu';
+    final what = s.skip(kind == 'bambu' ? 1 : 2).join('/');
+    switch (what) {
+      case 'info':
+        return demoOk(const {
+          'is_docker': true,
+          'ssdp_running': false,
+          'scan_running': false,
+          'subnets': ['192.168.4.0/24'],
+        });
+      case 'scan' when m == 'POST':
+      case 'scan/stop' when m == 'POST':
+        return demoOk(const {'running': false, 'scanned': 0, 'total': 0});
+      case 'scan/status':
+        return demoOk(const {'running': false, 'scanned': 254, 'total': 254});
+      case 'printers':
+        return demoOk(switch (kind) {
+          'moonraker' => [
+            {
+              'serial': 'KLIPPER-192-168-4-92',
+              'name': 'Moonraker (192.168.4.92)',
+              'ip_address': '192.168.4.92',
+              'model': null,
+              'api_url': 'http://192.168.4.92:7125',
+              'needs_auth': false,
+            },
+          ],
+          'octoprint' => [
+            {
+              'serial': 'OCTOPRINT-192-168-4-93',
+              'name': 'OctoPrint instance on octopi',
+              'ip_address': '192.168.4.93',
+              'model': null,
+              'api_url': 'http://192.168.4.93:5000',
+              'needs_auth': true,
+            },
+          ],
+          _ => [
+            {
+              'serial': '01P00A390800099',
+              'name': 'Spare X1 Carbon',
+              'ip_address': '192.168.4.90',
+              'model': 'BL-P001',
+            },
+          ],
+        });
+    }
+    return demoNotFound();
+  }
+
+  /// `POST /printers/` as `schemas/printer.py` fills it in: a provider that is
+  /// not a Bambu gets a serial made of its address and a placeholder code, an
+  /// OctoPrint takes its address from its URL, and a serial already in use is a
+  /// 400. The secret (`access_code`, `auth_token`) is never kept. The demo does
+  /// not run the connection test, so every address answers.
+  DemoResult _createPrinter(Map<String, dynamic> body) {
+    final provider = (body['provider'] as String?) ?? 'bambu';
+    final bambu = provider == 'bambu';
+    final typedHost = (body['ip_address'] as String?)?.trim() ?? '';
+    final url = (body['api_url'] as String?)?.trim() ?? '';
+    final host = typedHost.isNotEmpty
+        ? typedHost
+        : (addressOfUrl(url)?.split(':').first ?? '');
+    final name = (body['name'] as String?)?.trim() ?? '';
+    if (name.isEmpty || host.isEmpty && provider != 'octoprint') {
+      return demoRefuse(422, 'name and address are required');
+    }
+    final String serial;
+    if (bambu) {
+      serial = ((body['serial_number'] as String?) ?? '').trim().toUpperCase();
+    } else {
+      final prefix = switch (provider) {
+        'prusalink' => 'PRUSALINK',
+        'prusaconnect' => 'PRUSACONNECT',
+        'elegoo_sdcp' => 'ELEGOO-SDCP',
+        'octoprint' => 'OCTOPRINT',
+        _ => 'KLIPPER',
+      };
+      final tail = host
+          .toUpperCase()
+          .replaceAll(RegExp(r'[^A-Z0-9]'), '-')
+          .replaceAll(RegExp(r'^-+|-+$'), '');
+      serial = '$prefix-$tail';
+    }
+    if (serial.isEmpty) return demoRefuse(422, 'serial_number is required');
+    if (_printers.any((p) => p['serial_number'] == serial)) {
+      return demoRefuse(400, 'Printer with this serial number already exists');
+    }
+    final id =
+        _printers.fold<int>(0, (top, p) => math.max(top, p['id'] as int)) + 1;
+    final row = <String, dynamic>{
+      'id': id,
+      'name': name,
+      'serial_number': serial,
+      'ip_address': host,
+      'access_code': bambu ? '' : provider,
+      if (!bambu) ...{
+        'provider': provider,
+        'api_url': url.isEmpty ? null : url,
+        'provider_options': body['provider_options'],
+        'power_watts': body['power_watts'],
+      },
+      'model': body['model'],
+      'location': body['location'],
+      'auto_archive': body['auto_archive'] ?? true,
+      'is_active': true,
+      'nozzle_count': 1,
+      'custom_image_filename': null,
+    };
+    _printers.add(row);
+    return demoOk(row);
+  }
+
+  /// A printer added in the demo: what a machine of its provider reports idle,
+  /// under the name it was given. A Bambu has no stand-in status to borrow, so it
+  /// reads as not connected, as an unreachable one does. An id nothing lists is
+  /// the A1 mini every unknown id has always been.
+  Map<String, dynamic> _statusAdded(Map<String, dynamic>? row) {
+    if (row == null) {
+      return const {
+        'name': 'A1 mini',
+        'model': 'A1 mini',
+        'connected': false,
+        'state': null,
+      };
+    }
+    final name = row['name'] as String? ?? '';
+    return switch (row['provider']) {
+      'klipper' ||
+      'mainsail' ||
+      'fluidd' => {..._statusKlipper(), 'name': name},
+      'octoprint' => {..._statusOctoprint(), 'name': name},
+      _ => {
+        'name': name,
+        'model': row['model'],
+        'connected': false,
+        'state': null,
+      },
+    };
+  }
+
   /// Full status for the REST endpoint (`id`+`name` included).
   /// For WS frames use [statusData] (id travels as `printer_id`).
   Map<String, dynamic> statusJson(int printerId) => {
@@ -2218,12 +2377,7 @@ class DemoBackend {
       // Printer 3, and anything the fleet does not list. Written as the
       // fallback rather than as `3 =>` because an id that reached here at all
       // is one nothing should have asked about.
-      _ => const {
-        'name': 'A1 mini',
-        'model': 'A1 mini',
-        'connected': false,
-        'state': null,
-      },
+      _ => _statusAdded(rowById(_printers, printerId)),
     },
     // Written for every printer, null where none is bound, as the server does.
     'panda_breath': printerId == 2 ? _pandaBreathJson() : null,

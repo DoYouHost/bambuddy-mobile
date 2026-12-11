@@ -9246,5 +9246,33 @@
   "usageNotSentSecrets": "Server address, passwords and keys",
   "usageNotSentDevice": "Phone model",
   "usageSentServer": "Version of your bambuddy server, numbers only",
-  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server."
+  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server.",
+  "addPrinterType": "Printer type",
+  "addPrinterHost": "Host name or IP address",
+  "addPrinterPrinterUuid": "Printer UUID",
+  "addPrinterOctoprintUrl": "OctoPrint URL",
+  "addPrinterApiUrl": "API URL (optional)",
+  "addPrinterApiUrlHelp": "Only for another port or a reverse proxy.",
+  "addPrinterTokenOptional": "API token (optional)",
+  "addPrinterApiKey": "API key",
+  "addPrinterPassword": "Password or API key",
+  "addPrinterAccessToken": "Access token",
+  "addPrinterUsername": "Username",
+  "addPrinterUsernameHelp": "Leave empty for maker.",
+  "addPrinterRevealSecret": "Show key or token",
+  "addPrinterHideSecret": "Hide key or token",
+  "addPrinterConnectionNoteHttp": "The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.",
+  "addPrinterErrConnectionHttp": "Could not connect to the printer. Check the address and the key or token.",
+  "addPrinterErrOctoprintKey": "OctoPrint did not accept the API key. Copy a user or application key from its settings.",
+  "addPrinterErrOctoprintPermissions": "The OctoPrint key lacks permissions: {permissions}.",
+  "@addPrinterErrOctoprintPermissions": {
+    "placeholders": {
+      "permissions": {
+        "type": "String"
+      }
+    }
+  },
+  "editPrinterPowerWatts": "Power while printing (W)",
+  "editPrinterPowerWattsHelp": "Average draw, for the energy estimate. Leave empty for none.",
+  "editPrinterPowerWattsInvalid": "Enter a number from 0 to 10000"
 }

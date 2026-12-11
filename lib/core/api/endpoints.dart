@@ -129,6 +129,22 @@ abstract final class Endpoints {
   /// `[{serial, name, ip_address, model, discovered_at}]`.
   static const discoveryPrinters = '$apiPrefix/discovery/printers';
 
+  /// A Printbuddy's subnet scan for Klipper machines (Moonraker): the same three
+  /// routes and shapes as [discoveryScan], [discoveryScanStatus] and
+  /// [discoveryPrinters], each result also carrying `api_url`.
+  static const discoveryMoonrakerScan = '$apiPrefix/discovery/moonraker/scan';
+  static const discoveryMoonrakerScanStatus =
+      '$apiPrefix/discovery/moonraker/scan/status';
+  static const discoveryMoonrakerPrinters =
+      '$apiPrefix/discovery/moonraker/printers';
+
+  /// The same for OctoPrint.
+  static const discoveryOctoprintScan = '$apiPrefix/discovery/octoprint/scan';
+  static const discoveryOctoprintScanStatus =
+      '$apiPrefix/discovery/octoprint/scan/status';
+  static const discoveryOctoprintPrinters =
+      '$apiPrefix/discovery/octoprint/printers';
+
   /// Start SSDP multicast discovery (`POST`, query `duration` seconds). Used on
   /// native installs; poll [discoveryPrinters] and stop with [discoveryStop].
   static const discoveryStart = '$apiPrefix/discovery/start';

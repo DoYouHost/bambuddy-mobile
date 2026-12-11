@@ -12515,4 +12515,74 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Compté avec Aptabase, un logiciel libre, sur le serveur du développeur.';
+
+  @override
+  String get addPrinterType => 'Type d\'imprimante';
+
+  @override
+  String get addPrinterHost => 'Nom d\'hôte ou adresse IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID de l\'imprimante';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL d\'OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'URL de l\'API (facultatif)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Seulement pour un autre port ou un proxy inverse.';
+
+  @override
+  String get addPrinterTokenOptional => 'Jeton d\'API (facultatif)';
+
+  @override
+  String get addPrinterApiKey => 'Clé d\'API';
+
+  @override
+  String get addPrinterPassword => 'Mot de passe ou clé d\'API';
+
+  @override
+  String get addPrinterAccessToken => 'Jeton d\'accès';
+
+  @override
+  String get addPrinterUsername => 'Nom d\'utilisateur';
+
+  @override
+  String get addPrinterUsernameHelp => 'Laisser vide pour maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Afficher la clé ou le jeton';
+
+  @override
+  String get addPrinterHideSecret => 'Masquer la clé ou le jeton';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'Le serveur vérifie la connexion avant d\'enregistrer : une adresse ou une clé erronée est signalée et rien n\'est créé.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Impossible de se connecter à l\'imprimante. Vérifiez l\'adresse et la clé ou le jeton.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint n\'a pas accepté la clé d\'API. Copiez une clé d\'utilisateur ou d\'application depuis ses réglages.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'Il manque des autorisations à la clé OctoPrint : $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Puissance en impression (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Consommation moyenne, pour l\'estimation d\'énergie. Laisser vide si aucune.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Saisissez un nombre de 0 à 10000';
 }
