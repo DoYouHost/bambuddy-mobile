@@ -29,8 +29,7 @@ Read the logs of the failed job (`gh run list --branch <branch>`,
 behave for the user, which trade-off is wanted. Those are the only questions the
 CI cannot answer.
 
-**No full local suite before a commit.** While you work, run the tests of what you
-touched. The gate is the GitHub run: after a push to `release/*`, **monitor it**
+**The gate is the GitHub run.** After a push to `release/*`, **monitor it**
 (`gh run list --branch release/X.Y.Z`, `gh run watch <id>`) until it is green, and
 do not `just ship` before it is. The same checks, when you want one sooner:
 
