@@ -429,7 +429,8 @@ jobs:
   # Bambu (`isSeededRow`), since the stack lists a Klipper and an OctoPrint too.
   #
   # What this stack does not carry, so those files skip: the slicer sidecar, the
-  # delayed-commit server (`commit_before_response`), the label printer and Manyfold.
+  # delayed-commit server (`commit_before_response`), the label printer, Manyfold
+  # and the 3D Filament Profiles stand-in.
   printbuddy-suite:
     name: every contract file (printbuddy)
     runs-on: ubuntu-latest
@@ -456,8 +457,13 @@ jobs:
         run: |
           set -euo pipefail
           set -a; . build/contract-printbuddy.env; set +a
-          mapfile -t files < <(find test/contract -maxdepth 1 -name '*_test.dart' | LC_ALL=C sort)
-          flutter test "${files[@]}" --concurrency=1 --reporter expanded
+          # The controls file drives the simulated Klipper hard (homing, jogs,
+          # extrusion) and the simulator can drop into `shutdown` (*Timer too close*)
+          # under that load, which would fail the files that start a print on it. It
+          # runs last, after every other file, in name order otherwise.
+          controls=test/contract/printbuddy_controls_contract_test.dart
+          mapfile -t files < <(find test/contract -maxdepth 1 -name '*_test.dart' ! -path "$controls" | LC_ALL=C sort)
+          flutter test "${files[@]}" "$controls" --concurrency=1 --reporter expanded
 
       - name: Logs on failure
         if: failure()

@@ -1159,7 +1159,7 @@ progress was considered and left out, since it would move a Bambu's ordering too
 
 **Stage 5 result (2026-12-11, first slice: the contract sweep).**
 
-Method: the whole Bambuddy contract suite (83 files besides the seven `printbuddy_*` ones), each file alone
+Method: the whole Bambuddy contract suite (84 files besides the seven `printbuddy_*` ones, one of them `save_of_test`, which needs no server), each file alone
 against a fresh `printbuddy:dev` stack, in name order — the proof of §6 rather than another reading of
 the OpenAPI diff. First run: **27 files red**, which sorted into three causes and none of them was a
 screen:
@@ -1184,11 +1184,11 @@ screen:
   - `GET /updates/version` of a fork is a label, not a Bambuddy number (`server_contract_test` now asks
     for a parsed version only of a flavor that trusts its numbering).
 
-Second run, fresh stack, all 90 files (the 83 and the seven `printbuddy_*`): **all green**, with tests
-skipped where the fork lacks the route (`contractServes`: camera access, queue preheat, variant plates,
-3DFP, inventory colours, maintenance log, queue duplicate, announcements, panda breath) or the stack lacks
-the sidecar (the slicer, the delayed-commit server, the label printer, Manyfold). The simulated Klipper can drop into `shutdown` under the load of the controls file; a
-restart cures it (`dev-environment.md`).
+Second run, fresh stack, all 91 files (the 84 and the seven `printbuddy_*`): **all green**. Some tests skip:
+where the fork lacks the route (the file asks `contractServes`, or probes the route or the payload itself),
+or where the stack lacks a sidecar (the slicer, the delayed-commit server, the label printer, Manyfold, the
+3DFP stand-in). The simulated Klipper can drop into `shutdown` under the load of the controls file (a
+restart cures it, `dev-environment.md`), so the CI job runs that one file last.
 
 Also landed: a CI job, `printbuddy-suite` in `contract-tests.yml`, that runs every contract file on the fork
 (`just contract-test printbuddy` no longer narrows to `printbuddy_*`); and the four messages that told a
