@@ -428,6 +428,38 @@ suite's proof that it carries none.
 - **The key's presence is the gate** (`clears_plate` on the queue and library listings);
   an older server drops the field from every write.
 
+## A Printbuddy's printers are not all Bambus (measured on `printbuddy:dev`, 2026-12-11)
+
+A Printbuddy sends the Bambuddy printer contract for machines that are not Bambus —
+Moonraker, OctoPrint, PrusaLink and others. The same keys, filled in for machines that
+have no such thing. The fixtures are in `test/fixtures/printbuddy/` (a captured Bambu,
+Klipper and OctoPrint; a constructed Snapmaker U1, see the README there).
+
+- **`door_open` is a constant `false`** for every machine. Only a Bambu has a door sensor,
+  so "door closed" on a Klipper card is not a reading. `PrinterTraits.hasDoorSensor`.
+- **`chamber_light_supported` is a tri-state.** `false` is "the provider says there is no
+  light" (Klipper), `null` is "the provider does not say" (OctoPrint, and a Bambu). Null
+  is not false: a Bambu keeps its light, an OctoPrint is not offered one nobody said it
+  has. The row's `chamber_light` is `false` on all of them, so it settles nothing.
+  `PrinterTraits.hasChamberLight`.
+- **`chamber_heater_supported` is the provider's own detection** (Moonraker's heater
+  objects, default `false`), apart from Bambu's `supports_chamber_heater`, which both
+  servers send. `PrinterTraits.hasChamberHeater` takes either.
+- **`tool_slots: []` on every frame of every printer.** An empty list is "no tools", not
+  news (the rack's rule): honouring it would blank the tools a REST poll had just
+  reported. A multi-tool Klipper lists one entry per extruder, with sensors that are
+  null where the machine has none — null is not "no filament".
+- **A Snapmaker U1's feeders arrive as one `ams` unit**, `module_type: snapmaker_u1`,
+  with a `name` (`Snapmaker U1 Feeders`; Creality's `CFS T1`) the app shows instead of
+  AMS-A. The trays carry `tray_color` as `#RRGGBB`, `remain: -1` for unknown and extra
+  keys the app ignores. Whether a printer has filament units is read off `ams`, never
+  inferred from the provider.
+- **`position` and `z_offset`** are Moonraker's: G-code coordinates, all three axes or
+  nothing, `null` on a Bambu. Live telemetry: dropped when the printer goes offline.
+- **`auth_token` and `provider_options` are the provider's secrets** — an API key and a
+  free string of configuration — returned to a caller with `printers:update`. The model
+  never reads them (`printer_secret_guard_test`), and the log blanks both by name.
+
 ## Deliberate deviations from the web
 
 The web is the default ([AGENTS.md](../AGENTS.md)); these are the places the app follows

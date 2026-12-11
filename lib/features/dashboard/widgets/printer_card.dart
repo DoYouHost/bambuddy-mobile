@@ -25,6 +25,7 @@ import '../../../core/models/scheduled_drying.dart';
 import '../../../core/printers/bed_jog.dart';
 import '../../../core/printers/hms_readback.dart';
 import '../../../core/printers/nozzle_rack.dart';
+import '../../../core/printers/printer_traits.dart';
 import '../../../core/printers/offline_debounce.dart';
 import '../../../core/models/smart_plug.dart';
 import '../../../core/notifications/hms_actions.dart';
@@ -213,7 +214,9 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
     final printerId = widget.item.printer.id;
     // The printer row always names the model; a status only does once a
     // WebSocket frame arrived — REST `/status` has no `model` field.
-    final model = widget.item.printer.model ?? status?.model;
+    final traits = traitsOf(widget.item.printer, status);
+    // Only a Bambu's model means anything to the model-keyed rules below.
+    final model = traits.bambuModel;
     final name = widget.item.printer.name;
     final onCollapsedChanged = widget.onCollapsedChanged;
 
@@ -291,7 +294,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
       status?.airductIsHeating,
       rackPosition: status?.mountedRackPosition,
     );
-    final hasDetails = status?.hasDetails ?? false;
+    final hasDetails =
+        status?.hasDetailsOf(doorSensor: traits.hasDoorSensor) ?? false;
     final hasFans =
         status != null &&
         (status.coolingFanSpeed != null ||
@@ -406,7 +410,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
               panda: status?.pandaBreath,
               printerId: printerId,
               model: model,
-              chamberHeater: status?.supportsChamberHeater == true,
+              chamberHeater: traits.hasChamberHeater,
               activeExtruder: status?.activeExtruder,
               printing: printing,
               nozzles: status?.nozzleRack,
@@ -417,7 +421,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             // printing; speed lives under "Details".
             _ControlsActions(printerId: printerId, status: status),
             // Chamber-light switch row (design accent panel).
-            _LightSwitchRow(printerId: printerId, status: status),
+            if (traits.hasChamberLight)
+              _LightSwitchRow(printerId: printerId, status: status),
           ],
           if (showDetailsToggle) ...[
             _DetailsToggle(
@@ -455,6 +460,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                             serial: widget.item.printer.serialNumber,
                             nozzleCount: widget.item.printer.nozzleCount,
                             printerName: widget.item.printer.name,
+                            doorSensor: traits.hasDoorSensor,
                           ),
                       ],
                     )

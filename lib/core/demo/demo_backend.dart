@@ -1956,6 +1956,56 @@ class DemoBackend {
       ..._demoPlateFields,
       'nozzle_count': 1,
     },
+    // The three machines a Printbuddy adds, so the card shows what it must not
+    // claim for a printer that is not a Bambu: no chamber light, no door, no AMS.
+    // Their rows carry none of the Bambu-only keys (plate changer, dispatch
+    // priority), as a Printbuddy's do not, and they never print — the demo's
+    // print cycle, queue and statistics stay as they were.
+    {
+      'id': 9,
+      'name': 'Voron 2.4',
+      'serial_number': 'KLIPPER-192-168-4-31',
+      'ip_address': '192.168.4.31',
+      'access_code': 'moonraker',
+      'provider': 'klipper',
+      'api_url': 'http://192.168.4.31:7125',
+      'model': null,
+      'location': 'Workshop',
+      'is_active': true,
+      'nozzle_count': 1,
+      'power_watts': 180.0,
+      'custom_image_filename': null,
+    },
+    {
+      'id': 10,
+      'name': 'Ender 3 (OctoPrint)',
+      'serial_number': 'OCTOPRINT-192-168-4-32',
+      'ip_address': '192.168.4.32',
+      'access_code': 'octoprint',
+      'provider': 'octoprint',
+      'api_url': 'http://192.168.4.32:5000',
+      'model': null,
+      'location': 'Workshop',
+      'is_active': true,
+      'nozzle_count': 1,
+      'power_watts': null,
+      'custom_image_filename': null,
+    },
+    {
+      'id': 11,
+      'name': 'Snapmaker U1',
+      'serial_number': 'KLIPPER-192-168-4-33',
+      'ip_address': '192.168.4.33',
+      'access_code': 'moonraker',
+      'provider': 'klipper',
+      'api_url': 'http://192.168.4.33:7125',
+      'model': 'Snapmaker U1',
+      'location': 'Workshop',
+      'is_active': true,
+      'nozzle_count': 4,
+      'power_watts': null,
+      'custom_image_filename': null,
+    },
   ];
 
   /// Printers whose last print is done and whose plate nobody has confirmed.
@@ -2160,6 +2210,9 @@ class DemoBackend {
       6 => _maybePrinting(6, _statusDualNozzle(), 'Gear set'),
       7 => _statusH3c(),
       8 => _statusP3c(),
+      9 => _statusKlipper(),
+      10 => _statusOctoprint(),
+      11 => _statusSnapmakerU1(),
       // Printer 3, and anything the fleet does not list. Written as the
       // fallback rather than as `3 =>` because an id that reached here at all
       // is one nothing should have asked about.
@@ -2762,6 +2815,121 @@ class DemoBackend {
   /// the card shows four fan tiles with the enclosure one labelled "Exhaust".
   /// A base P2S sends the same payload with `left_aux_fan_speed: null` and
   /// `exhaust_fan_present: false`, which hides both.
+  /// What a Printbuddy reports for a machine that is not a Bambu, idle: temperatures
+  /// and a state, and **none** of what a Bambu has (no AMS, no HMS, no door — the
+  /// server sends a constant `door_open: false` — and a light it either says it
+  /// lacks or says nothing about).
+  Map<String, dynamic> _httpPrinterIdle({
+    required String name,
+    required double nozzle,
+    required double bed,
+    bool? chamberLightSupported,
+  }) => {
+    'name': name,
+    'connected': true,
+    'state': 'IDLE',
+    'current_print': null,
+    'gcode_file': null,
+    'progress': 0.0,
+    'remaining_time': 0,
+    'layer_num': 0,
+    'total_layers': 0,
+    'temperatures': {
+      'nozzle': _r1(nozzle + _wiggle(0.3, phase: 20)),
+      'nozzle_target': 0.0,
+      'bed': _r1(bed + _wiggle(0.2, phase: 55)),
+      'bed_target': 0.0,
+    },
+    'cover_url': null,
+    'hms_errors': const <Object>[],
+    'ams': const <Object>[],
+    'ams_exists': false,
+    'vt_tray': const <Object>[],
+    'door_open': false,
+    'chamber_light': false,
+    'chamber_light_supported': chamberLightSupported,
+    'chamber_heater_supported': false,
+    'supports_chamber_heater': false,
+    'supports_drying': false,
+    'awaiting_plate_clear': false,
+    'tool_slots': const <Object>[],
+    'wifi_signal': null,
+  };
+
+  /// A Moonraker: it reports where the toolhead is and the Z offset, and says
+  /// it has no chamber light.
+  Map<String, dynamic> _statusKlipper() => {
+    ..._httpPrinterIdle(
+      name: 'Voron 2.4',
+      nozzle: 24.1,
+      bed: 23.7,
+      chamberLightSupported: false,
+    ),
+    'position': {'x': 175.0, 'y': 175.0, 'z': 20.0},
+    'z_offset': 0.0,
+  };
+
+  /// An OctoPrint: temperatures and a state, and a light it does not say anything
+  /// about (`null`, which is not a light).
+  Map<String, dynamic> _statusOctoprint() =>
+      _httpPrinterIdle(name: 'Ender 3 (OctoPrint)', nozzle: 22.4, bed: 22.0);
+
+  /// A Snapmaker U1: four tool heads whose feeders arrive as one `ams` unit,
+  /// named by the server (`Snapmaker U1 Feeders`), colours as `#RRGGBB` and an
+  /// unknown remaining amount as -1 — the shape the Printbuddy source builds.
+  Map<String, dynamic> _statusSnapmakerU1() {
+    Map<String, dynamic> feeder(
+      int i,
+      String type,
+      String sub,
+      String color, {
+      bool loaded = true,
+      bool active = false,
+    }) => {
+      'id': i,
+      'slot': 'U1-E$i',
+      'tray_type': loaded ? type : '',
+      'tray_sub_brands': loaded ? sub : '',
+      'tray_color': loaded ? color : null,
+      'remain': -1,
+      'active': active,
+      'state': loaded ? 11 : 9,
+      'tray_uuid': 'snapmaker-u1-e$i',
+      'tag_uid': '',
+      'filament_detected': loaded,
+      'loaded_to_feeder': loaded,
+      'loaded_to_extruder': active,
+    };
+    return {
+      ..._httpPrinterIdle(
+        name: 'Snapmaker U1',
+        nozzle: 25.0,
+        bed: 24.0,
+        chamberLightSupported: false,
+      ),
+      'ams_exists': true,
+      'tray_now': 1,
+      'active_extruder': 1,
+      'nozzles': [
+        for (var i = 0; i < 4; i++)
+          {'nozzle_type': '', 'nozzle_diameter': '0.4'},
+      ],
+      'ams': [
+        {
+          'id': 0,
+          'name': 'Snapmaker U1 Feeders',
+          'module_type': 'snapmaker_u1',
+          'tray': [
+            feeder(0, 'PLA', 'Snapmaker PLA', '#E72F1D'),
+            feeder(1, 'PETG', '', '#1D6FE7', active: true),
+            feeder(2, '', '', '', loaded: false),
+            feeder(3, 'PLA', 'Silk', '#F2C500'),
+          ],
+        },
+      ],
+    };
+  }
+
   Map<String, dynamic> _statusAccessoryFans() => {
     ..._idleReport(4),
     'name': 'P2S',

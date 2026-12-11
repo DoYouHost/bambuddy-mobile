@@ -1,5 +1,7 @@
+import 'package:app_util/app_util.dart';
 import 'package:json_annotation/json_annotation.dart';
 
+import 'printer_provider.dart';
 import 'wled_config.dart';
 
 part 'printer.g.dart';
@@ -27,6 +29,10 @@ class Printer {
     this.plateChangerShowCount = true,
     this.servedKeys = const {},
     this.wledConfig,
+    this.provider = PrinterProvider.bambu,
+    this.apiUrl,
+    this.powerWatts,
+    this.customImageFilename,
   });
 
   factory Printer.fromJson(Map<String, dynamic> json) =>
@@ -102,6 +108,27 @@ class Printer {
         ? null
         : (platesRemaining ?? 0).clamp(0, capacity);
   }
+
+  /// What kind of machine this is (`provider`, Printbuddy only). A Bambuddy sends
+  /// none and every printer of it is a Bambu, so absent is [PrinterProvider.bambu];
+  /// a value this build has never seen is kept, unknown, rather than guessed.
+  /// Read what a printer has through `traitsOf`, not from this.
+  @JsonKey(fromJson: PrinterProvider.fromWire)
+  final PrinterProvider provider;
+
+  /// Where an HTTP provider's firmware is reached (`api_url`): the machine's own
+  /// address, as the user typed it. Null for a Bambu, which is reached by
+  /// [ipAddress] over MQTT.
+  final String? apiUrl;
+
+  /// Average draw while printing, in watts (`power_watts`), for the energy
+  /// estimate. Null = not set.
+  @JsonKey(fromJson: toDoubleOrNull)
+  final double? powerWatts;
+
+  /// The file name of the picture the user chose for this printer
+  /// (`custom_image_filename`), or null for the model's own.
+  final String? customImageFilename;
 
   /// Null both for a printer with no WLED mapping and for a server older than
   /// it; `PrintersRepository.wledCapability` tells the two apart.

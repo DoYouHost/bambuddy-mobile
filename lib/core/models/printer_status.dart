@@ -70,6 +70,13 @@ class PrinterStatus {
     this.nextPause,
     this.queuePreheat,
     this.pandaBreath,
+    this.toolSlots,
+    this.position,
+    this.zOffset,
+    this.connectionDetails,
+    this.chamberHeaterSupported,
+    this.chamberLightSupported,
+    this.chamberTempMax,
   });
 
   factory PrinterStatus.fromJson(Map<String, dynamic> json) =>
@@ -233,6 +240,39 @@ class PrinterStatus {
   /// (`PrintersPage.tsx`). Every server with the route sends it, over REST and
   /// not in a WebSocket frame.
   final bool? supportsChamberHeater;
+
+  /// What an HTTP provider detects about its own machine (Printbuddy): an active
+  /// chamber heater (`chamber_heater_supported`, Klipper's heater objects; apart
+  /// from [supportsChamberHeater], which is Bambu's model rule and which both
+  /// servers send), a chamber light (`chamber_light_supported`) and the hottest
+  /// chamber target the machine takes (`chamber_temp_max`). All null on a
+  /// Bambuddy, and the light is also null where a provider does not say —
+  /// **null is not false**: `PrinterTraits` decides what an unsaid light means.
+  final bool? chamberHeaterSupported;
+  final bool? chamberLightSupported;
+
+  @JsonKey(fromJson: toDoubleOrNull)
+  final double? chamberTempMax;
+
+  /// The tools of a multi-tool Klipper (`tool_slots`): one entry per extruder,
+  /// with the sensors a filament feeder reports. Null where the printer has none
+  /// — the server sends `[]` on every frame of every printer, tools or not, so an
+  /// empty list is read as "no tools" rather than as news.
+  @JsonKey(fromJson: _toToolSlotsOrNull)
+  final List<ToolSlot>? toolSlots;
+
+  /// The toolhead's position in G-code coordinates (`position`) and the active Z
+  /// offset (`z_offset`), from Moonraker. Null on a Bambu, which reports neither.
+  @JsonKey(fromJson: _toPositionOrNull)
+  final ToolheadPosition? position;
+
+  @JsonKey(fromJson: toDoubleOrNull)
+  final double? zOffset;
+
+  /// Provider-specific details the server marks safe to show (`connection_details`).
+  /// Kept as the map it is: nothing reads a key of it yet.
+  @JsonKey(fromJson: _toDetailsOrNull)
+  final Map<String, dynamic>? connectionDetails;
 
   /// Fitted nozzles, index 0 first (left/primary). Read for the diameter, which
   /// the AMS slot configuration has to send and which nothing else reports.
@@ -428,6 +468,13 @@ class PrinterStatus {
     nextPause,
     pandaBreath,
     queuePreheat,
+    toolSlots,
+    position,
+    zOffset,
+    connectionDetails,
+    chamberHeaterSupported,
+    chamberLightSupported,
+    chamberTempMax,
   ];
 
   /// Value equality — `ingestPoll` uses this to skip publishing a merged
@@ -521,6 +568,15 @@ class PrinterStatus {
       nextPause: nextPause,
       pandaBreath: pandaBreath,
       queuePreheat: queuePreheat,
+      toolSlots: toolSlots ?? previous.toolSlots,
+      position: position ?? previous.position,
+      zOffset: zOffset ?? previous.zOffset,
+      connectionDetails: connectionDetails ?? previous.connectionDetails,
+      chamberHeaterSupported:
+          chamberHeaterSupported ?? previous.chamberHeaterSupported,
+      chamberLightSupported:
+          chamberLightSupported ?? previous.chamberLightSupported,
+      chamberTempMax: chamberTempMax ?? previous.chamberTempMax,
     )._clearedIfOffline();
   }
 
@@ -592,6 +648,11 @@ class PrinterStatus {
       hmsErrors: hmsErrors,
       awaitingPlateClear: awaitingPlateClear,
       pandaBreath: pandaBreath,
+      // Hardware, like the rest above; the position and Z offset are live.
+      toolSlots: toolSlots,
+      chamberHeaterSupported: chamberHeaterSupported,
+      chamberLightSupported: chamberLightSupported,
+      chamberTempMax: chamberTempMax,
     );
   }
 
@@ -931,12 +992,17 @@ class PrinterStatus {
 
   /// Whether there is any data to expand in details section (AMS, external
   /// spool, or connectivity/model metadata).
-  bool get hasDetails =>
+  bool get hasDetails => hasDetailsOf();
+
+  /// [hasDetails] for a printer whose door [doorSensor] may not mean anything: a
+  /// constant `door_open: false` is not data to expand.
+  bool hasDetailsOf({bool doorSensor = true}) =>
       (ams != null && ams!.isNotEmpty) ||
       (vtTray != null && vtTray!.isNotEmpty) ||
       model != null ||
       wifiSignal != null ||
-      doorOpen != null;
+      (doorSensor && doorOpen != null) ||
+      (toolSlots != null && toolSlots!.isNotEmpty);
 }
 
 /// Single AMS unit: humidity, temperature, and slots (trays).
@@ -951,6 +1017,7 @@ class AmsUnit with ValueEquality {
     this.dryTime,
     this.dryStatus,
     this.moduleType,
+    this.name,
     this.dryCountdownStalled = false,
     this.dryerSlots = const [],
     this.dryerHumidity,
@@ -1047,6 +1114,20 @@ class AmsUnit with ValueEquality {
       ((!dryCountdownStalled && (dryTime ?? 0) > 0) ||
           const [1, 2, 3, 4].contains(dryStatus));
 
+  /// What the server calls the unit (`name`, Printbuddy): `Snapmaker U1 Feeders`,
+  /// `CFS T1`. A Bambuddy sends none, and the unit is then named the way the web
+  /// names it ([nameAt]).
+  final String? name;
+
+  /// The name to show: the server's own where it gives one, else AMS-A, HT-A…
+  /// [position] is the unit's place in the list, for a unit with no id.
+  String nameAt(int position) {
+    final given = name?.trim();
+    return given != null && given.isNotEmpty
+        ? given
+        : amsUnitName(id ?? position, amsType: amsType);
+  }
+
   /// Module type: 'n3f' (AMS 2 Pro), 'n3s' (AMS-HT), 'ams' (original AMS), …
   /// Only the drying-capable modules ('n3f'/'n3s') accept dry commands.
   final String? moduleType;
@@ -1075,6 +1156,7 @@ class AmsUnit with ValueEquality {
   @override
   List<Object?> get props => [
     id,
+    name,
     isAmsHt,
     humidity,
     temp,
@@ -1236,6 +1318,65 @@ class NozzleInfo with ValueEquality {
 
   @override
   List<Object?> get props => [nozzleType, nozzleDiameter];
+}
+
+/// One tool of a multi-tool Klipper, from `tool_slots`
+/// (`printbuddy/services/printer_providers/moonraker.py::_generic_moonraker_tool_slots`).
+/// The sensors are tri-state: null is "this machine has no such sensor", which
+/// is not the same as "no filament".
+@JsonSerializable(createToJson: false, fieldRename: FieldRename.snake)
+class ToolSlot with ValueEquality {
+  const ToolSlot({
+    this.id,
+    this.extruder,
+    this.nozzleDiameter,
+    this.active,
+    this.filamentPresent,
+    this.docked,
+    this.pathPresent,
+  });
+
+  factory ToolSlot.fromJson(Map<String, dynamic> json) =>
+      _$ToolSlotFromJson(json);
+
+  @JsonKey(fromJson: toIntOrNull)
+  final int? id;
+
+  /// The Klipper object (`extruder`, `extruder1`…).
+  final String? extruder;
+
+  /// As a string, like [NozzleInfo.nozzleDiameter].
+  final String? nozzleDiameter;
+
+  /// The tool on the carriage now.
+  final bool? active;
+
+  final bool? filamentPresent;
+  final bool? docked;
+  final bool? pathPresent;
+
+  @override
+  List<Object?> get props => [
+    id,
+    extruder,
+    nozzleDiameter,
+    active,
+    filamentPresent,
+    docked,
+    pathPresent,
+  ];
+}
+
+/// The toolhead in G-code coordinates, millimetres.
+class ToolheadPosition with ValueEquality {
+  const ToolheadPosition({required this.x, required this.y, required this.z});
+
+  final double x;
+  final double y;
+  final double z;
+
+  @override
+  List<Object?> get props => [x, y, z];
 }
 
 /// The hotend a slot feeds: its 0-based rack position, and the nozzle there.
@@ -1642,6 +1783,25 @@ List<AmsUnit>? _toAmsListOrNull(dynamic value) =>
 /// Filament slots — AMS trays and external spools share one shape.
 List<AmsTray>? _toTrayListOrNull(dynamic value) =>
     parseJsonListOrNull(value, AmsTray.fromJson);
+
+List<ToolSlot>? _toToolSlotsOrNull(dynamic value) {
+  final slots = parseJsonListOrNull(value, ToolSlot.fromJson);
+  return (slots == null || slots.isEmpty) ? null : slots;
+}
+
+/// `{x, y, z}`, all three or nothing: a position with an axis missing is not one.
+ToolheadPosition? _toPositionOrNull(dynamic value) {
+  if (value is! Map) return null;
+  final x = toDoubleOrNull(value['x']);
+  final y = toDoubleOrNull(value['y']);
+  final z = toDoubleOrNull(value['z']);
+  return x == null || y == null || z == null
+      ? null
+      : ToolheadPosition(x: x, y: y, z: z);
+}
+
+Map<String, dynamic>? _toDetailsOrNull(dynamic value) =>
+    value is Map ? value.cast<String, dynamic>() : null;
 
 List<NozzleInfo>? _toNozzleListOrNull(dynamic value) =>
     parseJsonListOrNull(value, NozzleInfo.fromJson);

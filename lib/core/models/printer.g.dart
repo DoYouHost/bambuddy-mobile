@@ -28,4 +28,10 @@ Printer _$PrinterFromJson(Map<String, dynamic> json) => Printer(
           .toSet() ??
       const {},
   wledConfig: _wledFromJson(json['wled_config']),
+  provider: json['provider'] == null
+      ? PrinterProvider.bambu
+      : PrinterProvider.fromWire(json['provider']),
+  apiUrl: json['api_url'] as String?,
+  powerWatts: toDoubleOrNull(json['power_watts']),
+  customImageFilename: json['custom_image_filename'] as String?,
 );

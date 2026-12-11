@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
 import 'package:bambuddy_mobile/core/models/group_write.dart';
 import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
@@ -161,6 +162,8 @@ void main() {
             // reports nothing. The H2D (6) and the H3C (7) heat.
             1: false, 2: false, 3: null, 4: false, //
             5: false, 6: true, 7: true, 8: false,
+            // The three a Printbuddy adds heat nothing either.
+            9: false, 10: false, 11: false,
           },
         );
       },
@@ -175,9 +178,27 @@ void main() {
       test(
         'every printer serves the keys, so the editor offers the fields',
         () async {
-          for (final p in (await rows()).values) {
+          for (final p in (await rows()).values.where(
+            (p) => p.provider.isBambu,
+          )) {
             expect(p.servesPlateChanger, isTrue, reason: p.name);
             expect(p.servesRequirePlateClear, isTrue, reason: p.name);
+          }
+        },
+      );
+
+      test(
+        'a Printbuddy\'s machines serve none of it, as it does not',
+        () async {
+          final others = (await rows()).values.where(
+            (p) => !p.provider.isBambu,
+          );
+
+          expect(others, hasLength(3));
+          for (final p in others) {
+            expect(p.servesPlateChanger, isFalse, reason: p.name);
+            expect(p.servesRequirePlateClear, isFalse, reason: p.name);
+            expect(p.servesDispatchPriority, isFalse, reason: p.name);
           }
         },
       );
@@ -329,9 +350,10 @@ void main() {
       () async {
         final printers = await PrintersRepository(dio).fetchPrinters();
 
-        expect(printers.every((p) => p.servesDispatchPriority), isTrue);
+        final bambus = printers.where((p) => p.provider.isBambu).toList();
+        expect(bambus.every((p) => p.servesDispatchPriority), isTrue);
         expect(
-          {for (final p in printers) p.id: p.dispatchPriority},
+          {for (final p in bambus) p.id: p.dispatchPriority},
           {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null, 8: null},
         );
         expect(
@@ -383,8 +405,9 @@ void main() {
       // *class* and have more than one candidate — see `_statusSecondX1c`.
       // And a sixth, the H2D, for the one thing none of them has: two nozzles.
       // The seventh and eighth are the rack printers: the H3C (AMS 3H, nine
-      // inputs) and the P3C (AMS 3P, seven).
-      expect(all, hasLength(8));
+      // inputs) and the P3C (AMS 3P, seven). The last three are the machines a
+      // Printbuddy adds: a Klipper, an OctoPrint and a Snapmaker U1.
+      expect(all, hasLength(11));
       final dual = all.firstWhere((p) => p.printer.id == 6);
       expect(dual.printer.nozzleCount, 2);
       expect(dual.status!.temperatures, contains('nozzle_2'));
@@ -402,6 +425,76 @@ void main() {
       expect(p2s!.leftAuxFanSpeed, isNotNull);
       expect(p2s.usesExhaustFanLabel, isTrue);
       expect(p2s.chamberFanAvailable, isTrue);
+    });
+  });
+
+  group('the machines a Printbuddy adds', () {
+    // A Klipper, an OctoPrint and a Snapmaker U1, so the card has something that is
+    // not a Bambu to show: no chamber light, no door, no AMS, no fault panel.
+    Future<Map<int, PrinterWithStatus>> machines() async => {
+      for (final p in await PrintersRepository(dio).fetchAll())
+        if (!p.printer.provider.isBambu) p.printer.id: p,
+    };
+
+    test('three of them, each with the provider it is', () async {
+      final all = await machines();
+
+      expect(all.keys, [9, 10, 11]);
+      expect(all[9]!.printer.provider, PrinterProvider.klipper);
+      expect(all[10]!.printer.provider, PrinterProvider.octoprint);
+      expect(all[11]!.printer.provider, PrinterProvider.klipper);
+      expect(all[9]!.printer.apiUrl, 'http://192.168.4.31:7125');
+    });
+
+    test(
+      'they sit idle and never print: the demo\'s print cycle is untouched',
+      () async {
+        for (final p in (await machines()).values) {
+          expect(p.status!.state, 'IDLE', reason: p.printer.name);
+          expect(p.status!.connected, isTrue);
+          expect(p.status!.temperatures, contains('nozzle'));
+        }
+      },
+    );
+
+    test('a Klipper says where it is and that it has no light', () async {
+      final s = (await machines())[9]!.status!;
+
+      expect(s.position, const ToolheadPosition(x: 175, y: 175, z: 20));
+      expect(s.zOffset, 0.0);
+      expect(s.chamberLightSupported, isFalse);
+    });
+
+    test('an OctoPrint does not say, which is not a light', () async {
+      final s = (await machines())[10]!.status!;
+
+      expect(s.chamberLightSupported, isNull);
+      expect(s.position, isNull);
+    });
+
+    test('a Snapmaker U1 reports four feeders as one named unit', () async {
+      final s = (await machines())[11]!.status!;
+      final unit = s.ams!.single;
+
+      expect(unit.nameAt(0), 'Snapmaker U1 Feeders');
+      expect(unit.moduleType, 'snapmaker_u1');
+      expect(unit.trays, hasLength(4));
+      expect(
+        unit.trays!.where((t) => t.state == 9),
+        hasLength(1),
+        reason: 'one empty feeder',
+      );
+      expect(s.nozzles, hasLength(4));
+    });
+
+    test('none carries what only a Bambu has', () async {
+      for (final p in (await machines()).values) {
+        expect(p.status!.hmsErrors, isEmpty, reason: p.printer.name);
+        expect(p.status!.supportsChamberHeater, isFalse);
+        expect(p.status!.supportsDrying, isFalse);
+        expect(p.printer.platesLeft, isNull);
+        expect(p.printer.wledConfig, isNull);
+      }
     });
   });
 
@@ -1783,7 +1876,7 @@ void main() {
       final overview = await repo.fetchOverview();
       expect(
         overview,
-        hasLength(8),
+        hasLength(11),
         reason: 'one row per printer in the fleet',
       );
       final x1c = overview.firstWhere((o) => o.printerId == 1);
@@ -2397,10 +2490,10 @@ void main() {
       // REST poll, and the service isolate — which polls no statuses of its
       // own — never: the notification said "2 printing" while the dashboard
       // said three.
-      expect(DemoBackend.instance.printerIds, hasLength(8));
+      expect(DemoBackend.instance.printerIds, hasLength(11));
       expect(
         DemoBackend.instance.printerIds,
-        containsAll([1, 2, 3, 4, 5, 6, 7, 8]),
+        containsAll([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
       );
     });
 
@@ -3461,7 +3554,7 @@ void main() {
       final rows = await repo.list();
       final byName = {for (final l in rows) l.name: l};
 
-      expect(byName['Workshop']!.printerCount, 5);
+      expect(byName['Workshop']!.printerCount, 8);
       expect(byName['Workshop']!.icon, 'wrench');
       expect(byName['Office']!.printerCount, 3);
       expect(byName['Storage']!.printerCount, 0);

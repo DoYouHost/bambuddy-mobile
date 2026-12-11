@@ -203,6 +203,24 @@ void main() {
       expect(out['serial'], '[REDACTED]');
     });
 
+    test('a provider\'s API secret and its options are blanked by name', () {
+      // `auth_token` is what a Printbuddy returns for an OctoPrint or Moonraker
+      // printer to a caller with `printers:update`; `provider_options` is a free
+      // string of provider configuration. Neither may reach a bug report, in
+      // whatever shape the value comes.
+      final out = redactor.scrubFields(const {
+        'auth_token': 'ci-octoprint-key',
+        'authToken': 'looks-harmless',
+        'provider_options': '{"key":"x"}',
+        'method': 'GET',
+      });
+
+      expect(out['auth_token'], '[REDACTED]');
+      expect(out['authToken'], '[REDACTED]');
+      expect(out['provider_options'], '[REDACTED]');
+      expect(out['method'], 'GET');
+    });
+
     test('a username is a person, not a diagnosis', () {
       // Every queue and archive record the log samples carries
       // `created_by_username`; on a shared server that is somebody else's name

@@ -1,0 +1,241 @@
+import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/printers/printer_traits.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers.dart';
+
+Printer printer(PrinterProvider provider, {String? model}) =>
+    Printer(id: 1, name: 'p', provider: provider, model: model);
+
+PrinterStatus status(Map<String, dynamic> json) =>
+    PrinterStatus.fromJson({'id': 1, ...json});
+
+Map<String, dynamic> fixture(String name) =>
+    readFixture('printbuddy/status_$name.json') as Map<String, dynamic>;
+
+void main() {
+  group('a Bambu, from either server', () {
+    final p = printer(PrinterProvider.bambu, model: 'X1C');
+
+    test('has its light, its door and its HMS before anything is known', () {
+      final t = traitsOf(p, null);
+
+      expect(t.hasChamberLight, isTrue);
+      expect(t.hasDoorSensor, isTrue);
+      expect(t.hasHms, isTrue);
+      expect(t.bambuModel, 'X1C');
+    });
+
+    test('takes its hardware from the Bambu table', () {
+      expect(
+        traitsOf(printer(PrinterProvider.bambu, model: 'P2S'), null).hasAirduct,
+        isTrue,
+      );
+      expect(
+        traitsOf(printer(PrinterProvider.bambu, model: 'X1C'), null).hasAirduct,
+        isFalse,
+      );
+      expect(
+        traitsOf(printer(PrinterProvider.bambu, model: 'H2D'), null).dualNozzle,
+        isTrue,
+      );
+      expect(
+        traitsOf(
+          printer(PrinterProvider.bambu, model: 'A1 mini'),
+          null,
+        ).bedSlinger,
+        isTrue,
+      );
+    });
+
+    test('a model a frame names outranks the row\'s', () {
+      final t = traitsOf(
+        printer(PrinterProvider.bambu, model: 'X1C'),
+        status({'model': 'H2D'}),
+      );
+
+      expect(t.dualNozzle, isTrue);
+    });
+
+    test('a Bambuddy row (no provider at all) is the same', () {
+      final t = traitsOf(const Printer(id: 1, name: 'p', model: 'P1S'), null);
+
+      expect(t.provider, PrinterProvider.bambu);
+      expect(t.hasChamberLight, isTrue);
+    });
+
+    test('an explicit "no light" from the server is believed', () {
+      expect(
+        traitsOf(p, status({'chamber_light_supported': false})).hasChamberLight,
+        isFalse,
+      );
+    });
+  });
+
+  group('a machine that is not a Bambu', () {
+    test('its free-text model is never looked up in the Bambu table', () {
+      // "P2S" is a Bambu; a Voron someone named that is not one.
+      for (final provider in [
+        PrinterProvider.klipper,
+        PrinterProvider.octoprint,
+        PrinterProvider.prusalink,
+        PrinterProvider.fromWire('acme'),
+      ]) {
+        final t = traitsOf(printer(provider, model: 'P2S'), null);
+
+        expect(t.bambuModel, isNull, reason: provider.id);
+        expect(t.hasAirduct, isFalse, reason: provider.id);
+        expect(t.dualNozzle, isFalse, reason: provider.id);
+        expect(t.bedSlinger, isFalse, reason: provider.id);
+      }
+    });
+
+    test('has no door sensor, whatever the constant false says', () {
+      final t = traitsOf(
+        printer(PrinterProvider.klipper),
+        status({'door_open': false}),
+      );
+
+      expect(t.hasDoorSensor, isFalse);
+    });
+
+    test('has no light unless it says it does; null is not a yes', () {
+      final klipper = printer(PrinterProvider.klipper);
+
+      expect(traitsOf(klipper, null).hasChamberLight, isFalse);
+      expect(
+        traitsOf(
+          klipper,
+          status({'chamber_light_supported': null}),
+        ).hasChamberLight,
+        isFalse,
+      );
+      expect(
+        traitsOf(
+          klipper,
+          status({'chamber_light_supported': false}),
+        ).hasChamberLight,
+        isFalse,
+      );
+      expect(
+        traitsOf(
+          klipper,
+          status({'chamber_light_supported': true}),
+        ).hasChamberLight,
+        isTrue,
+      );
+    });
+
+    test('has an HMS panel only once it has a fault to put in it', () {
+      final klipper = printer(PrinterProvider.klipper);
+      final fault = status({
+        'hms_errors': [
+          {'code': '0x1', 'attr': 1, 'module': 1, 'severity': 1},
+        ],
+      });
+
+      expect(traitsOf(klipper, null).hasHms, isFalse);
+      expect(
+        traitsOf(klipper, status({'hms_errors': const []})).hasHms,
+        isFalse,
+      );
+      expect(traitsOf(klipper, fault).hasHms, isTrue);
+    });
+  });
+
+  group('the chamber heater', () {
+    test(
+      'is what the machine reports: Bambu\'s flag or the provider\'s detection',
+      () {
+        final klipper = printer(PrinterProvider.klipper);
+
+        expect(traitsOf(klipper, null).hasChamberHeater, isFalse);
+        expect(
+          traitsOf(
+            klipper,
+            status({'chamber_heater_supported': true}),
+          ).hasChamberHeater,
+          isTrue,
+        );
+        expect(
+          traitsOf(
+            klipper,
+            status({'supports_chamber_heater': true}),
+          ).hasChamberHeater,
+          isTrue,
+        );
+        expect(
+          traitsOf(
+            klipper,
+            status({
+              'chamber_heater_supported': false,
+              'supports_chamber_heater': false,
+            }),
+          ).hasChamberHeater,
+          isFalse,
+        );
+      },
+    );
+  });
+
+  group('filament units', () {
+    test('come from the payload, never from the provider', () {
+      final u1 = traitsOf(
+        printer(PrinterProvider.klipper),
+        PrinterStatus.fromJson(fixture('snapmaker_u1')),
+      );
+      final klipper = traitsOf(
+        printer(PrinterProvider.klipper),
+        PrinterStatus.fromJson(fixture('klipper')),
+      );
+      final bambu = traitsOf(
+        printer(PrinterProvider.bambu),
+        PrinterStatus.fromJson(fixture('bambu')),
+      );
+
+      expect(
+        u1.hasAms,
+        isTrue,
+        reason: 'a Snapmaker U1 reports its feeders there',
+      );
+      expect(klipper.hasAms, isFalse);
+      expect(bambu.hasAms, isTrue);
+      expect(traitsOf(printer(PrinterProvider.bambu), null).hasAms, isFalse);
+    });
+
+    test('tool slots and a Z offset are read off what was reported', () {
+      final t = traitsOf(
+        printer(PrinterProvider.klipper),
+        status({
+          'tool_slots': [
+            {'id': 0},
+          ],
+          'z_offset': 0.1,
+        }),
+      );
+
+      expect(t.usesToolSlots, isTrue);
+      expect(t.hasZOffset, isTrue);
+      expect(
+        traitsOf(printer(PrinterProvider.klipper), null).usesToolSlots,
+        isFalse,
+      );
+      expect(
+        traitsOf(printer(PrinterProvider.klipper), null).hasZOffset,
+        isFalse,
+      );
+    });
+  });
+
+  test('nothing known about either is a Bambu that has said nothing', () {
+    final t = traitsOf(null, null);
+
+    expect(t.provider, PrinterProvider.bambu);
+    expect(t.hasAms, isFalse);
+    expect(t.hasAirduct, isFalse);
+    expect(t.dualNozzle, isFalse);
+    expect(t.hasChamberHeater, isFalse);
+  });
+}

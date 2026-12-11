@@ -863,7 +863,7 @@ image the contract suite still runs (`bambuddy:1.2.5`), and the three new Printb
 smoke tests (acceptance, no `ServerVersion`, the bed-jog sentence) — both are in the CI
 contract job.
 
-### Stage 2 — Manifest and specs (done 2026-12-12)
+### Stage 2 — Manifest and specs (done 2026-12-11)
 `CapabilitySpec` for the 44 rows (41 are predicates; `amsHtLoad` and `archiveRuns` are
 flavor rules backed by source reading) and for what the stage 1 audit found,
 `ServerManifest` (fetch, isolate, reduce, persist, key with the flavor, TTL, a Riverpod
@@ -891,7 +891,7 @@ Printbuddy or fork document with neither sentence → `unknown`; the flip senten
 string; mutation check: treat "no flip sentence" as `direct` outside `bambuddy` and watch
 the fork case fail.
 
-**Stage 2 result (2026-12-12).**
+**Stage 2 result (2026-12-11).**
 
 Landed (`lib/core/api/capabilities/`): `capability_spec.dart` (the predicates and a
 three-valued evaluator over the document: `route`, `requestField`, `responseField`,
@@ -965,7 +965,7 @@ Deviations, each for a reason found while building:
 - **The watch** keeps its own `ServerVersionService` with no manifest handle: on a
   non-Bambuddy server its gates answer `whenUnknown`. A Bambuddy is untouched.
 
-### Stage 3 — Provider model and tolerant parsing (~3 days)
+### Stage 3 — Provider model and tolerant parsing (done 2026-12-11)
 `PrinterProvider`, `PrinterTraits`, `Printer`/`PrinterStatus` fields (`provider`,
 `api_url`, `provider_options`, `power_watts`, `tool_slots`, `position`, `z_offset`,
 `connection_details`, `chamber_*_supported`, `custom_image_filename`), regenerated
@@ -976,6 +976,46 @@ progress and state; a fixture of a Snapmaker U1 shows its feeders. Demo routes a
 for what the stage adds land **in the same PR** (AGENTS.md: the demo shows every
 feature, in the same branch).
 `PrinterStatus` is 1684 lines — touch it only through new fields, no rewrite.
+
+**Stage 3 result (2026-12-11).**
+
+Landed: `PrinterProvider` (open registry, `core/models/printer_provider.dart`: absent is a
+Bambu, an unknown id keeps its spelling); `Printer.provider`, `apiUrl`, `powerWatts`,
+`customImageFilename`; `PrinterStatus.toolSlots` (`ToolSlot`), `position`
+(`ToolheadPosition`), `zOffset`, `connectionDetails`, `chamberHeaterSupported`,
+`chamberLightSupported`, `chamberTempMax` (new fields only, merge and offline rules
+included; no rewrite), `AmsUnit.name`; `PrinterTraits` / `traitsOf`
+(`core/printers/printer_traits.dart`); the dashboard card (standard and dense) reading
+them for the chamber light, the door, the chamber heater, the Bambu model rules and the
+unit name; the demo's three machines; real fixtures; a source guard for the provider's
+secrets and a redaction rule for `provider_options`.
+
+**What the captured payloads showed** (live `printbuddy:dev`, a Bambu, a Klipper and an
+OctoPrint): the models already parsed all three without a crash — the gap was not parsing
+but *claims*. A Klipper or OctoPrint card said "chamber light" (a control that has no
+backing: the Klipper says `chamber_light_supported: false`, the OctoPrint says nothing) and
+"door closed" (a constant `false`). Both are gone; a Bambu behind a Printbuddy keeps both.
+The HMS block and an empty AMS block were already absent, because the card draws them from
+the lists, which are empty. The traps are in `docs/server-contract-traps.md`.
+
+Deviations, each for a reason found while building:
+- **`provider_options` and `auth_token` are not modelled** (the plan listed the first).
+  `provider_options` is a free string of up to 4000 characters of provider configuration
+  and the row's `auth_token` is the provider's API key; nothing on a card needs either, and
+  the first screen that does (stage 4's editor) writes them from what the user typed.
+  `printer_secret_guard_test` keeps every reader out of `lib/`.
+- **Only the traits a screen reads today exist.** The plan lists `cameraKind`,
+  `filesStorage`, `canCalibrate`, `canDry`, `canJog` and `canSendGcode` as well; each of
+  those mirrors a server route's preconditions branch by branch and belongs to stage 4, where
+  the route table is built. The movement sheet, the controller screens and the queue's
+  model-keyed rules still read `model` strings; they migrate with their features.
+- **A Snapmaker U1 fixture is constructed**, from the `filament_feed` branch of
+  `moonraker.py`, on top of the captured Klipper status. There is no U1 to capture; the
+  README of the fixtures says so. A print in progress on a non-Bambu printer is not
+  captured either (stage 4 starts one on the stand-ins).
+- **The demo holds a Klipper, an OctoPrint and a U1** (ids 9–11) with no location and none
+  of the Bambu-only keys; they never print, so the demo's print cycle, queue and statistics
+  are untouched. The demo's server is still a Bambuddy (a flavor switch for it is stage 7).
 
 ### Stage 4 — Printer features per provider (~5 days, the big one)
 Add/edit form per provider (secret fields: `auth_token` is write-only and must never

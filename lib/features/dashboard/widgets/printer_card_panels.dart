@@ -5,11 +5,15 @@ part of 'printer_card.dart';
 /// the server provides neither reading.
 /// The readings of the connectivity row: Wi-Fi strength and the door. Empty when
 /// the printer reports neither.
-List<Widget> _infoFigures(BuildContext context, PrinterStatus status) {
+List<Widget> _infoFigures(
+  BuildContext context,
+  PrinterStatus status, {
+  required bool doorSensor,
+}) {
   final t = DashTokens.of(context);
   final l10n = AppLocalizations.of(context);
   final dbm = status.wifiSignal;
-  final doorOpen = status.doorOpen;
+  final doorOpen = doorSensor ? status.doorOpen : null;
 
   Widget item(IconData icon, String text, Color color) => Row(
     mainAxisSize: MainAxisSize.min,
@@ -41,17 +45,18 @@ List<Widget> _infoFigures(BuildContext context, PrinterStatus status) {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.status});
+  const _InfoRow({required this.status, this.doorSensor = true});
 
   final PrinterStatus status;
+  final bool doorSensor;
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final dbm = status.wifiSignal;
-    final doorOpen = status.doorOpen;
+    final doorOpen = doorSensor ? status.doorOpen : null;
     if (dbm == null && doorOpen == null) return const SizedBox.shrink();
-    final figures = _infoFigures(context, status);
+    final figures = _infoFigures(context, status, doorSensor: doorSensor);
 
     return Container(
       margin: const EdgeInsets.only(top: DashSpace.lg),
