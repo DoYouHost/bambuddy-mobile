@@ -3363,5 +3363,6 @@
   "addPrinterErrOctoprintPermissions": "A chave do OctoPrint não tem as permissões: {permissions}.",
   "editPrinterPowerWatts": "Potência ao imprimir (W)",
   "editPrinterPowerWattsHelp": "Consumo médio, para a estimativa de energia. Deixe vazio para nenhum.",
-  "editPrinterPowerWattsInvalid": "Digite um número de 0 a 10000"
+  "editPrinterPowerWattsInvalid": "Digite um número de 0 a 10000",
+  "controllerMoveUnsupported": "O firmware desta impressora não aceita comandos de movimento."
 }

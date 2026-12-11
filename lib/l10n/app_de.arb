@@ -5430,5 +5430,6 @@
   "addPrinterErrOctoprintPermissions": "Dem OctoPrint-Schlüssel fehlen Berechtigungen: {permissions}.",
   "editPrinterPowerWatts": "Leistung beim Drucken (W)",
   "editPrinterPowerWattsHelp": "Durchschnittliche Aufnahme für die Energieschätzung. Leer lassen für keine.",
-  "editPrinterPowerWattsInvalid": "Gib eine Zahl von 0 bis 10000 ein"
+  "editPrinterPowerWattsInvalid": "Gib eine Zahl von 0 bis 10000 ein",
+  "controllerMoveUnsupported": "Die Firmware dieses Druckers nimmt keine Bewegungsbefehle an."
 }

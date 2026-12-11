@@ -12450,4 +12450,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get editPrinterPowerWattsInvalid =>
       'Gib eine Zahl von 0 bis 10000 ein';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'Die Firmware dieses Druckers nimmt keine Bewegungsbefehle an.';
 }

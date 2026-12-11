@@ -9274,5 +9274,6 @@
   },
   "editPrinterPowerWatts": "Power while printing (W)",
   "editPrinterPowerWattsHelp": "Average draw, for the energy estimate. Leave empty for none.",
-  "editPrinterPowerWattsInvalid": "Enter a number from 0 to 10000"
+  "editPrinterPowerWattsInvalid": "Enter a number from 0 to 10000",
+  "controllerMoveUnsupported": "This printer's firmware takes no movement commands."
 }

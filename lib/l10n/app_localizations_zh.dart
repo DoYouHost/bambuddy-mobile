@@ -11790,4 +11790,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editPrinterPowerWattsInvalid => '请输入 0 到 10000 之间的数字';
+
+  @override
+  String get controllerMoveUnsupported => '这台打印机的固件不接受移动指令。';
 }

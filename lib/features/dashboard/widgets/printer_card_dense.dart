@@ -95,7 +95,7 @@ class _DenseCard extends ConsumerWidget {
             panda: status?.pandaBreath,
             printerId: printerId,
             model: model,
-            chamberHeater: traits.hasChamberHeater,
+            traits: traits,
             activeExtruder: status?.activeExtruder,
             printing: printing,
             nozzles: status?.nozzleRack,
@@ -112,7 +112,7 @@ class _DenseCard extends ConsumerWidget {
             printing: printing,
             canMove: canMove,
             hasFans: hasFans,
-            hasLight: traits.hasChamberLight,
+            traits: traits,
           ),
           // The reason there is no light or move, as on the standard card. While
           // printing the strip says it, in place of Pause and Stop.
@@ -467,7 +467,7 @@ class _DenseTools extends ConsumerWidget {
     required this.printing,
     required this.canMove,
     required this.hasFans,
-    required this.hasLight,
+    required this.traits,
   });
 
   final int printerId;
@@ -478,8 +478,8 @@ class _DenseTools extends ConsumerWidget {
   final bool canMove;
   final bool hasFans;
 
-  /// Whether the machine has a chamber light at all (`PrinterTraits`).
-  final bool hasLight;
+  /// What the machine has and what its server can do for it.
+  final PrinterTraits traits;
 
   /// From this many tools the row is spread over the card's width.
   static const _spreadFrom = 5;
@@ -501,7 +501,7 @@ class _DenseTools extends ConsumerWidget {
     ).push(MaterialPageRoute<void>(builder: (_) => screen));
 
     final tools = <Widget>[
-      if (connected && !refused && hasLight)
+      if (connected && !refused && traits.hasChamberLight)
         _ToolButton(
           id: 'controls.light',
           icon: lightOn ? Icons.lightbulb : Icons.lightbulb_outline,
@@ -520,10 +520,14 @@ class _DenseTools extends ConsumerWidget {
           tooltip: l10n.ctrlFans,
           onPressed: () => dashSurfaceSheet<void>(
             context,
-            builder: (_) => _FansSheet(status: status, printerId: printerId),
+            builder: (_) => _FansSheet(
+              status: status,
+              printerId: printerId,
+              traits: traits,
+            ),
           ),
         ),
-      if (connected && !refused && printing)
+      if (connected && !refused && printing && traits.canSetSpeed)
         _SpeedToolButton(printerId: printerId, status: status)
       else if (canMove && !refused)
         _ToolButton(
@@ -535,7 +539,7 @@ class _DenseTools extends ConsumerWidget {
             builder: (_) => _MovementSheet(
               printerId: printerId,
               printerName: printerName,
-              model: model,
+              traits: traits,
             ),
           ),
         ),
@@ -572,7 +576,7 @@ class _DenseTools extends ConsumerWidget {
             );
           },
         ),
-        if (printing)
+        if (printing && traits.canSkipObjects)
           _ToolButton(
             id: 'printer.skip_objects',
             icon: Icons.layers_clear_outlined,
@@ -719,12 +723,17 @@ class _SpeedToolButton extends ConsumerWidget {
 /// The fans as a sheet: the cells the standard card lists under "Details", each
 /// opening its own speed sheet as it does there.
 class _FansSheet extends ConsumerWidget {
-  const _FansSheet({required this.status, required this.printerId});
+  const _FansSheet({
+    required this.status,
+    required this.printerId,
+    required this.traits,
+  });
 
   /// The status the sheet was opened with, for the moment the live map has no
   /// entry for this printer.
   final PrinterStatus status;
   final int printerId;
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -760,7 +769,11 @@ class _FansSheet extends ConsumerWidget {
                       ),
                     )
                   else
-                    _FansGrid(status: live ?? status, printerId: printerId),
+                    _FansGrid(
+                      status: live ?? status,
+                      printerId: printerId,
+                      traits: traits,
+                    ),
                 ],
               ),
             ),

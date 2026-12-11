@@ -1069,6 +1069,31 @@ forms are written from the server's source and the widget tests only; their crea
 replayed. A PrusaLink user name other than `maker` is untested against a real PrusaLink (the
 server's own connection test ignores it, see the traps).
 
+**Stage 4b result (2026-12-11).**
+
+Landed: the controls of the cards (standard and dense) and the single-printer controller read what the
+provider's route can do (`PrinterTraits.canSetSpeed`, `canSkipObjects`, `canSendGcode`,
+`canSetNozzleTemp`, `canSetBedTemp`, `canSetFan`/`canSetFanOf`) and no longer the printer's free-text
+model: the speed tile and the skip-objects button are Bambu-only (a bare 500 anywhere else), the
+movement tile and the controller's Move tab need G-code (not an Elegoo, whose tab says so), the
+temperature tiles and the fan cells are readings where the provider has no setter, and the chamber
+light and heater, the airduct switch and the dual-nozzle layout are looked up by `traits.bambuModel`
+only. The controller used to offer a Klipper a speed select, a light switch and a skip-objects row; it
+no longer does.
+
+Decided with measurements:
+- **The Z jog of a machine that is not a Bambu is G-code's own, labelled `Z+` and `Z−`** (the
+  maintainer's decision, 2026-12-11). The route sends `G1 Z` unchanged and `Z+` opens the
+  nozzle-to-bed gap on every machine, so the sign is `+step` / `−step` with nothing looked up. The
+  arrows are not called up and down because that is what the plate or the toolhead does, which is the
+  machine's kinematics and which nothing a Printbuddy row says. The jog is unguarded (a Marlin printer
+  moves before it is homed; a Klipper one answers a bare 500 when the axis is not homed), as a Bambu's
+  is.
+- **Only the part fan is offered on a provider that is not a Bambu**: it is the one measured to take
+  a name (`aux2` is a 400 there). The other fans are readings.
+- Printing a print on the stand-ins, the print-start flow and the files stay in 4c/4d, so the queue's
+  and the print dialog's model-keyed rules (`isGcodeCompatible`, snippets) still read `model`.
+
 ### Stage 5 — Parity sweep (~3 days)
 Walk §5 top to bottom on Printbuddy: queue, archives, library, inventory, projects,
 maintenance, stats, settings hub, users/groups/keys, notifications monitor, virtual

@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/controller/controller_prints.dart';
@@ -24,6 +25,7 @@ const controllerTestPrinterName = 'X1C Warsztat';
 Future<void> pumpControllerScreen(
   WidgetTester tester, {
   String? model = 'P1S',
+  PrinterProvider provider = PrinterProvider.bambu,
   Size size = landscapeRedmi,
   List<Override> overrides = const [],
 }) async {
@@ -37,7 +39,11 @@ Future<void> pumpControllerScreen(
       overrides: layerOverrides([
         sharedPreferencesProvider.overrideWithValue(sp),
         fixedDashboardOverride(
-          singlePrinterDashboard(name: controllerTestPrinterName, model: model),
+          singlePrinterDashboard(
+            name: controllerTestPrinterName,
+            model: model,
+            provider: provider,
+          ),
         ),
         inertStatusesOverride,
         ...inertDashboardPollOverrides,
@@ -54,11 +60,12 @@ DashboardState singlePrinterDashboard({
   PrinterStatus? status,
   String name = 'P',
   String? model,
+  PrinterProvider provider = PrinterProvider.bambu,
   int id = controllerTestPrinterId,
 }) => DashboardState(
   printers: [
     PrinterWithStatus(
-      printer: Printer(id: id, name: name, model: model),
+      printer: Printer(id: id, name: name, model: model, provider: provider),
       status: status ?? PrinterStatus(id: id, connected: true, state: 'IDLE'),
     ),
   ],
@@ -82,6 +89,7 @@ Future<void> pumpControllerPanel(
   PrinterStatus? status,
   String name = 'P',
   String? model,
+  PrinterProvider provider = PrinterProvider.bambu,
   Size size = const Size(844, 390),
   Map<String, Object> prefs = const {},
   List<Override> overrides = const [],
@@ -96,7 +104,12 @@ Future<void> pumpControllerPanel(
       sharedPreferencesProvider.overrideWithValue(sp),
       noServerProfileOverride,
       fixedDashboardOverride(
-        singlePrinterDashboard(status: status, name: name, model: model),
+        singlePrinterDashboard(
+          status: status,
+          name: name,
+          model: model,
+          provider: provider,
+        ),
       ),
       inertStatusesOverride,
     ], overrides),

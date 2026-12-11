@@ -44,12 +44,20 @@ bool bedJogDependsOnServer(String? model) =>
 /// On a bed-slinger "up" lifts the toolhead and opens the gap; everywhere else
 /// it raises the plate and closes it. Without a model neither is known, and
 /// the two answers are opposite gaps.
+///
+/// A machine that is not a Bambu ([bambu] false) is jogged in G-code's own terms:
+/// `Z+` is more clearance on every printer (the route sends `G1 Z` as it is), so
+/// "up" is `+step` and nothing is looked up, flipped or refused. Its arrows say
+/// `Z+` and `Z−`, not up and down, because whether the plate or the toolhead
+/// moves is its kinematics, which a row does not say.
 double? bedJogDistance({
   required bool up,
   required double step,
   required String? model,
   required BedJogConvention convention,
+  bool bambu = true,
 }) {
+  if (!bambu) return up ? step : -step;
   if (model == null || model.trim().isEmpty) return null;
   final opensGap = isBedSlinger(model) ? up : !up;
   final gap = opensGap ? step : -step;

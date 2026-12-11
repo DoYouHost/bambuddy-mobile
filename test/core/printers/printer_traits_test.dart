@@ -273,4 +273,78 @@ void main() {
     expect(t.dualNozzle, isFalse);
     expect(t.hasChamberHeater, isFalse);
   });
+
+  group(
+    'what the provider\'s route can do (server routes, measured on a Klipper and an OctoPrint)',
+    () {
+      // One row per provider: speed, skip objects, G-code (every jog and home),
+      // nozzle and bed targets, the part fan.
+      const table = <String, (bool, bool, bool, bool, bool, bool)>{
+        'bambu': (true, true, true, true, true, true),
+        'klipper': (false, false, true, true, true, true),
+        'mainsail': (false, false, true, true, true, true),
+        'fluidd': (false, false, true, true, true, true),
+        'octoprint': (false, false, true, true, true, true),
+        'prusalink': (false, false, true, true, true, false),
+        'prusaconnect': (false, false, true, true, true, false),
+        'elegoo_sdcp': (false, false, false, false, false, true),
+      };
+
+      for (final MapEntry(key: id, value: row) in table.entries) {
+        test(id, () {
+          final t = traitsOf(printer(PrinterProvider.fromWire(id)), null);
+          expect((
+            t.canSetSpeed,
+            t.canSkipObjects,
+            t.canSendGcode,
+            t.canSetNozzleTemp,
+            t.canSetBedTemp,
+            t.canSetFan,
+          ), row);
+        });
+      }
+
+      test('every provider this build knows has a row', () {
+        expect(
+          PrinterProvider.registry.map((p) => p.id).toSet(),
+          table.keys.toSet(),
+        );
+      });
+
+      test('a provider nobody measured is offered no control', () {
+        final t = traitsOf(
+          printer(PrinterProvider.fromWire('creality_cloud')),
+          null,
+        );
+        expect(t.canSetSpeed || t.canSkipObjects || t.canSendGcode, isFalse);
+        expect(t.canSetNozzleTemp || t.canSetBedTemp || t.canSetFan, isFalse);
+      });
+
+      test('a Bambu\'s four fans, a Klipper\'s part fan only', () {
+        final bambu = traitsOf(
+          printer(PrinterProvider.bambu, model: 'X1C'),
+          null,
+        );
+        for (final fan in ['part', 'aux', 'aux2', 'chamber']) {
+          expect(bambu.canSetFanOf(fan), isTrue, reason: fan);
+        }
+        final klipper = traitsOf(printer(PrinterProvider.klipper), null);
+        expect(klipper.canSetFanOf('part'), isTrue);
+        for (final fan in ['aux', 'aux2', 'chamber']) {
+          expect(klipper.canSetFanOf(fan), isFalse, reason: fan);
+        }
+        final prusa = traitsOf(printer(PrinterProvider.prusalink), null);
+        expect(prusa.canSetFanOf('part'), isFalse);
+      });
+
+      test('a Bambu behind a server that says nothing keeps them all', () {
+        // No provider on the row is a Bambu: a Bambuddy's every printer.
+        final t = traitsOf(
+          const Printer(id: 1, name: 'X1C', model: 'X1C'),
+          null,
+        );
+        expect(t.canSetSpeed && t.canSkipObjects && t.canSendGcode, isTrue);
+      });
+    },
+  );
 }

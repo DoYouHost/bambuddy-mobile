@@ -491,7 +491,7 @@ class _TempGrid extends StatelessWidget {
     required this.readings,
     required this.printerId,
     required this.model,
-    required this.chamberHeater,
+    required this.traits,
     required this.activeExtruder,
     required this.printing,
     this.panda,
@@ -515,7 +515,10 @@ class _TempGrid extends StatelessWidget {
   final PandaBreathState? panda;
   final int printerId;
   final String? model;
-  final bool chamberHeater;
+
+  /// What the machine has and what its server can do for it: which tiles take a
+  /// target.
+  final PrinterTraits traits;
   final int? activeExtruder;
   final bool printing;
 
@@ -586,7 +589,7 @@ class _TempGrid extends StatelessWidget {
       reading: r,
       printerId: printerId,
       model: model,
-      chamberHeater: chamberHeater,
+      traits: traits,
       nozzleIndex: hardwareIndex(r),
       dualNozzle: dual,
       activeExtruder: activeExtruder,
@@ -623,7 +626,7 @@ class _TempGrid extends StatelessWidget {
                       reading: readings[i],
                       printerId: printerId,
                       model: model,
-                      chamberHeater: chamberHeater,
+                      traits: traits,
                       nozzleIndex: hardwareIndex(readings[i]),
                       dualNozzle: dual,
                       activeExtruder: activeExtruder,
@@ -710,10 +713,17 @@ class _TempGrid extends StatelessWidget {
 /// auxiliary sits before the right-hand one. Most printers show three; only a
 /// P2S with both accessory kits, or an X2D, reaches four.
 class _FansGrid extends StatelessWidget {
-  const _FansGrid({required this.status, required this.printerId});
+  const _FansGrid({
+    required this.status,
+    required this.printerId,
+    required this.traits,
+  });
 
   final PrinterStatus status;
   final int printerId;
+
+  /// Which of the fans the provider's route can set; the others are readings.
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context) {
@@ -732,6 +742,7 @@ class _FansGrid extends StatelessWidget {
           sheetLabel: l10n.ctrlFanPart,
           value: status.coolingFanSpeed!,
           printerId: printerId,
+          controllable: traits.canSetFanOf('part'),
         ),
       if (status.leftAuxFanSpeed != null)
         _FanCell(
@@ -740,6 +751,7 @@ class _FansGrid extends StatelessWidget {
           sheetLabel: l10n.ctrlFanAux2,
           value: status.leftAuxFanSpeed!,
           printerId: printerId,
+          controllable: traits.canSetFanOf('aux2'),
         ),
       if (status.bigFan1Speed != null)
         _FanCell(
@@ -748,6 +760,7 @@ class _FansGrid extends StatelessWidget {
           sheetLabel: l10n.ctrlFanAux,
           value: status.bigFan1Speed!,
           printerId: printerId,
+          controllable: traits.canSetFanOf('aux'),
         ),
       if (status.chamberFanAvailable)
         _FanCell(
@@ -756,6 +769,7 @@ class _FansGrid extends StatelessWidget {
           sheetLabel: exhaust ? l10n.ctrlFanExhaust : l10n.ctrlFanChamber,
           value: status.bigFan2Speed!,
           printerId: printerId,
+          controllable: traits.canSetFanOf('chamber'),
         ),
     ];
     if (cells.isEmpty) return const SizedBox.shrink();
@@ -781,6 +795,7 @@ class _FanCell extends ConsumerWidget {
     required this.sheetLabel,
     required this.value,
     required this.printerId,
+    required this.controllable,
   });
 
   /// Fan id sent to the server ('part'/'aux'/'aux2'/'chamber').
@@ -789,6 +804,9 @@ class _FanCell extends ConsumerWidget {
   final String sheetLabel;
   final int value;
   final int printerId;
+
+  /// False where the provider has no route for this fan: a reading, not a button.
+  final bool controllable;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -834,7 +852,7 @@ class _FanCell extends ConsumerWidget {
       ),
     );
 
-    if (forbidden) return cell;
+    if (forbidden || !controllable) return cell;
 
     return Material(
       color: Colors.transparent,

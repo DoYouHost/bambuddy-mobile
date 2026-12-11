@@ -28,6 +28,12 @@ final class PrinterTraits {
     required this.hasDoorSensor,
     required this.usesToolSlots,
     required this.hasZOffset,
+    required this.canSetSpeed,
+    required this.canSkipObjects,
+    required this.canSendGcode,
+    required this.canSetNozzleTemp,
+    required this.canSetBedTemp,
+    required this.canSetFan,
   });
 
   final PrinterProvider provider;
@@ -73,7 +79,70 @@ final class PrinterTraits {
 
   /// The machine reports a Z offset (Moonraker).
   final bool hasZOffset;
+
+  // What the server's own route can do for this provider, read off the route
+  // (`printbuddy/routes/printers.py`) and the provider's client, and measured on
+  // a Klipper and an OctoPrint (docs/server-contract-traps.md, "Controls on a
+  // Klipper and an OctoPrint"). A control the route answers with a bare 500, for
+  // want of a method on the client, is not offered.
+
+  /// `print-speed`: Bambu's four levels. The other clients have no such method
+  /// (`AttributeError`, a bare 500).
+  final bool canSetSpeed;
+
+  /// `print/objects` and `skip-objects`: the object list is a Bambu's
+  /// (`skipped_objects` on its state), a bare 500 on the others.
+  final bool canSkipObjects;
+
+  /// The provider takes raw G-code, which is what every jog, home, extrude and
+  /// the stepper release are made of. Not an Elegoo.
+  final bool canSendGcode;
+
+  /// A nozzle temperature can be set (`temperature/nozzle`).
+  final bool canSetNozzleTemp;
+
+  /// A bed temperature can be set (`temperature/bed`).
+  final bool canSetBedTemp;
+
+  /// The part-cooling fan can be set (`fan-speed`): the client has a
+  /// `set_fan_speed`, which PrusaLink and Prusa Connect lack.
+  final bool canSetFan;
+
+  /// Whether [fan] ('part', 'aux', 'aux2', 'chamber') can be set. A Bambu's four
+  /// are; for any other provider only the part-cooling fan has been measured
+  /// to take it, and `aux2` is a 400 there.
+  bool canSetFanOf(String fan) =>
+      canSetFan && (provider.isBambu || fan == 'part');
 }
+
+/// Providers whose client has the method each route calls, from
+/// `printer_providers/*.py` (the Bambu client has them all).
+const _gcodeProviders = {
+  'bambu',
+  'klipper',
+  'mainsail',
+  'fluidd',
+  'octoprint',
+  'prusalink',
+  'prusaconnect',
+};
+const _fanProviders = {
+  'bambu',
+  'klipper',
+  'mainsail',
+  'fluidd',
+  'octoprint',
+  'elegoo_sdcp',
+};
+const _temperatureProviders = {
+  'bambu',
+  'klipper',
+  'mainsail',
+  'fluidd',
+  'octoprint',
+  'prusalink',
+  'prusaconnect',
+};
 
 /// [printer] and [status] may each be unknown (a row before its first status, a
 /// frame before the list); what is unknown answers conservatively.
@@ -101,6 +170,12 @@ PrinterTraits traitsOf(Printer? printer, PrinterStatus? status) {
     hasDoorSensor: provider.isBambu,
     usesToolSlots: (status?.toolSlots ?? const []).isNotEmpty,
     hasZOffset: status?.zOffset != null,
+    canSetSpeed: provider.isBambu,
+    canSkipObjects: provider.isBambu,
+    canSendGcode: _gcodeProviders.contains(provider.id),
+    canSetNozzleTemp: _temperatureProviders.contains(provider.id),
+    canSetBedTemp: _temperatureProviders.contains(provider.id),
+    canSetFan: _fanProviders.contains(provider.id),
   );
 }
 

@@ -4741,5 +4741,6 @@
   "addPrinterErrOctoprintPermissions": "Kluczowi OctoPrint brakuje uprawnień: {permissions}.",
   "editPrinterPowerWatts": "Pobór mocy podczas druku (W)",
   "editPrinterPowerWattsHelp": "Średni pobór, do szacowania energii. Puste oznacza brak.",
-  "editPrinterPowerWattsInvalid": "Wpisz liczbę od 0 do 10000"
+  "editPrinterPowerWattsInvalid": "Wpisz liczbę od 0 do 10000",
+  "controllerMoveUnsupported": "Firmware tej drukarki nie przyjmuje poleceń ruchu."
 }

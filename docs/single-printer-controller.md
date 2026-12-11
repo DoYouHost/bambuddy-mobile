@@ -214,6 +214,15 @@ full-screen camera.
   the web reads it) and an airduct switch on the models that have one
   (`supportsAirduct`).
 
+### A printer that is not a Bambu (Printbuddy)
+
+Every control above is offered by `traitsOf(printer, status)`, never by the row's model: a Klipper's
+model is free text and is not looked up in the Bambu table. Speed and Skip objects are Bambu-only (the
+server answers a bare 500 to them on any other provider), Move needs G-code (an Elegoo's tab says it has
+none) and keeps Z off with its own note, and Heat's targets, fans, chamber heater and airduct follow the
+provider's routes and what the status says. Why, and the table: `docs/printbuddy-support.md` (stage 4b),
+`docs/server-contract-traps.md`.
+
 ### Filament lock
 
 Load and unload are off while the printer is actively printing and on when it

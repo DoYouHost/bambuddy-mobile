@@ -48,6 +48,7 @@ import '../../../core/ams/color_names.dart';
 import '../../common/api_failure_snack.dart';
 import '../../common/color_catalog.dart';
 import '../../common/outcome_snack.dart';
+import '../../common/z_jog_note.dart';
 import '../../common/media_image.dart';
 import '../../common/fact_row.dart';
 import '../../common/filament_dot.dart';
@@ -304,7 +305,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             status.chamberFanAvailable);
     // Manual movement (jog/home) is offered while idle — it must not run during
     // a print (raw G-code would corrupt it).
-    final canMove = status != null && connected && !printing;
+    final canMove =
+        status != null && connected && !printing && traits.canSendGcode;
     // The "Details" toggle now governs fans, the speed selector, movement and
     // the AMS/spool/connectivity section — so it appears whenever any of those
     // has something to show (speed is only actionable while printing).
@@ -377,6 +379,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                     printerId: printerId,
                     printerName: name,
                     printing: printing,
+                    canSkipObjects: traits.canSkipObjects,
                   ),
                 ),
             ],
@@ -410,7 +413,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
               panda: status?.pandaBreath,
               printerId: printerId,
               model: model,
-              chamberHeater: traits.hasChamberHeater,
+              traits: traits,
               activeExtruder: status?.activeExtruder,
               printing: printing,
               nozzles: status?.nozzleRack,
@@ -441,7 +444,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (printing)
+                        if (printing && traits.canSetSpeed)
                           _SpeedControlTile(
                             printerId: printerId,
                             status: status,
@@ -450,10 +453,14 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                           _MovementTile(
                             printerId: printerId,
                             printerName: name,
-                            model: model,
+                            traits: traits,
                           ),
                         if (hasFans)
-                          _FansGrid(status: status, printerId: printerId),
+                          _FansGrid(
+                            status: status,
+                            printerId: printerId,
+                            traits: traits,
+                          ),
                         if (hasDetails)
                           _DetailsPanel(
                             status: status,
@@ -789,11 +796,16 @@ class _HeaderActions extends StatelessWidget {
     required this.printerId,
     required this.printerName,
     required this.printing,
+    required this.canSkipObjects,
   });
 
   final int printerId;
   final String printerName;
   final bool printing;
+
+  /// Only a Bambu lists the objects of a print; the route is a bare 500 on any
+  /// other provider.
+  final bool canSkipObjects;
 
   @override
   Widget build(BuildContext context) {
@@ -839,7 +851,7 @@ class _HeaderActions extends StatelessWidget {
           },
         ),
         // Skip objects only makes sense during an active print.
-        if (printing) ...[
+        if (printing && canSkipObjects) ...[
           const SizedBox(width: DashSpace.sm),
           _HeaderIconButton(
             id: 'printer.skip_objects',

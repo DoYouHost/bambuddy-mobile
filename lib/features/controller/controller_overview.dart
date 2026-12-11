@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/printers_repository.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_preheat.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/media_image.dart';
@@ -38,6 +39,7 @@ class ControllerOverview extends ConsumerWidget {
       return _LargeOverview(printerId: printerId, item: item);
     }
     final status = item?.status;
+    final traits = traitsOf(item?.printer, status);
     final printing = status?.isPrinting ?? false;
     final preheat = status?.shownPreheat;
     // A printer that does not answer cannot be told to pause: the card hides
@@ -45,7 +47,7 @@ class ControllerOverview extends ConsumerWidget {
     final controls = <Widget>[
       if (printing && status != null && (status.connected ?? false))
         _Lifecycle(printerId: printerId, status: status),
-      if (printing && item != null)
+      if (printing && item != null && traits.canSkipObjects)
         _SkipObjectsRow(printerId: printerId, printerName: item.printer.name),
       if (preheat != null && mayStartPreheated(ref, preheat))
         PreheatStartNowButton(preheat: preheat, id: 'controller.start_now'),
@@ -110,6 +112,10 @@ class _RightColumn extends ConsumerWidget {
     final hasPlug = ref.watch(
       smartPlugsProvider.select((s) => s.plugForPrinterCard(printerId) != null),
     );
+    final traits = traitsOf(
+      ref.watch(controllerPrinterProvider(printerId)).item?.printer,
+      status,
+    );
     final preheat = status.shownPreheat;
     final job = status.isPrinting || preheat != null;
     final sections = <({int share, Widget child})>[
@@ -125,12 +131,12 @@ class _RightColumn extends ConsumerWidget {
         (share: _jobShare, child: _JobCard(status: status)),
       if (controllerReadings(status).isNotEmpty)
         (share: _readingsShare, child: ControllerReadings(status: status)),
-      if (controllerSpeedVisible(status, refused: refused))
+      if (controllerSpeedVisible(status, traits, refused: refused))
         (
           share: _speedShare,
           child: ControllerSpeed(printerId: printerId, status: status),
         ),
-      if (controllerLightVisible(status, refused: refused) || hasPlug)
+      if (controllerLightVisible(status, traits, refused: refused) || hasPlug)
         (
           share: _switchesShare,
           child: ControllerSwitches(printerId: printerId, status: status),
@@ -179,6 +185,7 @@ class _LargeOverview extends ConsumerWidget {
     final hasPlug = ref.watch(
       smartPlugsProvider.select((s) => s.plugForPrinterCard(printerId) != null),
     );
+    final traits = traitsOf(item.printer, status);
     final printing = status?.isPrinting ?? false;
     final reachable = status != null && (status.connected ?? false);
     final readings = status != null && controllerReadings(status).isNotEmpty;
@@ -198,14 +205,15 @@ class _LargeOverview extends ConsumerWidget {
       ),
       if (printing && reachable)
         _Lifecycle(printerId: printerId, status: status),
-      if (printing)
+      if (printing && traits.canSkipObjects)
         _SkipObjectsRow(printerId: printerId, printerName: item.printer.name),
       if (status?.shownPreheat case final preheat?
           when mayStartPreheated(ref, preheat))
         PreheatStartNowButton(preheat: preheat, id: 'controller.start_now'),
       // The select's label sits on its top edge and, at this size, reaches
       // into the gap above it.
-      if (status != null && controllerSpeedVisible(status, refused: refused))
+      if (status != null &&
+          controllerSpeedVisible(status, traits, refused: refused))
         Padding(
           padding: const EdgeInsets.only(top: DashSpace.sm),
           child: ControllerSpeed(printerId: printerId, status: status),
@@ -218,7 +226,8 @@ class _LargeOverview extends ConsumerWidget {
             if (status.shownPreheat case final preheat?)
               _PreheatCard(preheat: preheat, temperatures: status.temperatures),
             if (readings) ControllerReadings(status: status),
-            if (controllerLightVisible(status, refused: refused) || hasPlug)
+            if (controllerLightVisible(status, traits, refused: refused) ||
+                hasPlug)
               ControllerSwitches(printerId: printerId, status: status),
           ]);
     return ControllerPage(

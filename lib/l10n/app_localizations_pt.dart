@@ -12453,6 +12453,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get editPrinterPowerWattsInvalid => 'Introduza um número de 0 a 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'O firmware desta impressora não aceita comandos de movimento.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24913,4 +24917,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get editPrinterPowerWattsInvalid => 'Digite um número de 0 a 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'O firmware desta impressora não aceita comandos de movimento.';
 }

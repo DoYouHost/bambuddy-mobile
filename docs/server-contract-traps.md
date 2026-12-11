@@ -491,6 +491,24 @@ that crashes for want of a method (`print-speed`, `print/objects`) is not worth 
 provider at all; whether a jog needs the axis to be known homed first is 4b's question (the
 status carries `position` but not a homed flag).
 
+The same table, by provider, for the ones with no stand-in (read off the clients in
+`printer_providers/*.py`, so unmeasured): PrusaLink and Prusa Connect have no `set_fan_speed`
+(`fan-speed` is a 400), an Elegoo has no `send_gcode`, no nozzle or bed setter (every jog is a
+400 or a 500), and `home-axes` falls back to a bare `G28` for the providers that are not a
+Klipper family or a PrusaLink. `PrinterTraits` carries each cell
+(`canSetSpeed`, `canSkipObjects`, `canSendGcode`, `canSetNozzleTemp`, `canSetBedTemp`,
+`canSetFan`/`canSetFanOf`), and `printbuddy_controls_contract_test.dart` asks the stand-ins whether
+the traits are still true.
+
+Two more things the stack taught:
+
+- **A Klipper in `shutdown` answers every G-code route with a bare 500.** The simulated one went
+  there ("MCU shutdown: Timer too close") under load, `state` in `/printer/info` said so, and only
+  `FIRMWARE_RESTART` (or restarting the container) brought it back. A card for it still reads the
+  last status; there is nothing in the printer row that says "needs a restart".
+- **A bare 500 resets the next request on the same keep-alive connection** (`Connection reset by
+  peer`), so a client that tries a route known to crash must expect its neighbour to fail once.
+
 ### Adding and editing a printer that is not a Bambu (measured 2026-12-11)
 
 `schemas/printer.py` fills in what a provider does not need and each provider keeps the same

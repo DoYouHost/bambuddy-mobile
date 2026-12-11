@@ -3412,5 +3412,6 @@
   "addPrinterErrOctoprintPermissions": "OctoPrint 密钥缺少权限：{permissions}。",
   "editPrinterPowerWatts": "打印时功率 (W)",
   "editPrinterPowerWattsHelp": "平均功耗，用于估算能耗。留空表示不设置。",
-  "editPrinterPowerWattsInvalid": "请输入 0 到 10000 之间的数字"
+  "editPrinterPowerWattsInvalid": "请输入 0 到 10000 之间的数字",
+  "controllerMoveUnsupported": "这台打印机的固件不接受移动指令。"
 }

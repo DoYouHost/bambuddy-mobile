@@ -64,4 +64,47 @@ void main() {
       },
     );
   });
+
+  group('a machine that is not a Bambu', () {
+    test('Z+ is +step and Z− is −step, whatever the model or the server', () {
+      for (final model in [null, '', 'A1', 'P1S', 'Voron 2.4']) {
+        for (final convention in BedJogConvention.values) {
+          expect(
+            bedJogDistance(
+              up: true,
+              step: 10,
+              model: model,
+              convention: convention,
+              bambu: false,
+            ),
+            10,
+            reason: '$model $convention',
+          );
+          expect(
+            bedJogDistance(
+              up: false,
+              step: 10,
+              model: model,
+              convention: convention,
+              bambu: false,
+            ),
+            -10,
+            reason: '$model $convention',
+          );
+        }
+      }
+    });
+
+    test('a Bambu is unchanged: no model, no answer', () {
+      expect(
+        bedJogDistance(
+          up: true,
+          step: 10,
+          model: null,
+          convention: BedJogConvention.direct,
+        ),
+        isNull,
+      );
+    });
+  });
 }

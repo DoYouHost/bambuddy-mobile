@@ -17,6 +17,7 @@ import '../../core/models/plate_list.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_capabilities.dart';
 import '../../core/models/printer_status.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/printers/gcode_compat.dart';
 import '../../core/settings/print_options.dart';
@@ -1025,7 +1026,9 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     _extras.costCenterId,
   )?.id;
 
-  bool get _dualNozzle => hasDualNozzle(_printer.model);
+  // Two nozzles is a Bambu's table row; a free-text model of any other machine
+  // is not looked up in it.
+  bool get _dualNozzle => hasDualNozzle(traitsOf(_printer, null).bambuModel);
 
   /// Only while the server holds snippets: the flag does nothing without them.
   bool? get _injectionPayload =>

@@ -20317,6 +20317,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a number from 0 to 10000'**
   String get editPrinterPowerWattsInvalid;
+
+  /// No description provided for @controllerMoveUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This printer\'s firmware takes no movement commands.'**
+  String get controllerMoveUnsupported;
 }
 
 class _AppLocalizationsDelegate

@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/action_outcome.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/printers/bed_jog.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../camera/camera_pane.dart';
 import '../common/outcome_snack.dart';
+import '../common/z_jog_note.dart';
 import '../dashboard/controls_providers.dart';
 import 'controller_controls.dart';
 import 'controller_providers.dart';
@@ -102,8 +104,11 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
     );
     final printing = status.isPrinting;
     final connected = status.connected ?? false;
-    final enabled = connected && !printing && !refused && !_busy;
-    final model = item.printer.model;
+    final traits = traitsOf(item.printer, status);
+    final enabled =
+        connected && !printing && !refused && !_busy && traits.canSendGcode;
+    final model = traits.bambuModel;
+    final bambu = traits.provider.isBambu;
     final dual = status.isDualNozzle(item.printer.nozzleCount);
     final page = controllerPaged(context);
     // The head in view while the buttons are pressed. Only the layout that fits
@@ -136,14 +141,21 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
         ] else if (refused) ...[
           const ControllerForbidden(),
           const SizedBox(height: DashSpace.sm),
+        ] else if (!traits.canSendGcode) ...[
+          Text(
+            l10n.controllerMoveUnsupported,
+            style: t.bodyBold.copyWith(color: t.warningInk),
+          ),
+          const SizedBox(height: DashSpace.sm),
         ],
         if (page)
-          _cards(status, model, dual, enabled, l10n, page: true)
+          _cards(status, model, bambu, dual, enabled, l10n, page: true)
         else
           Expanded(
             child: _cards(
               status,
               model,
+              bambu,
               dual,
               enabled,
               l10n,
@@ -158,6 +170,7 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
   Widget _cards(
     PrinterStatus status,
     String? model,
+    bool bambu,
     bool dual,
     bool enabled,
     AppLocalizations l10n, {
@@ -176,7 +189,7 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
           title: 'Z',
           flex: _zWidth.round(),
           shrink: page,
-          child: _zPair(model, enabled, l10n, page: page),
+          child: _zPair(model, bambu, enabled, l10n, page: page),
         ),
       ],
       // The step is the pad's and Z's, so it sits under them.
@@ -363,6 +376,7 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
   /// sign drives the plate into the nozzle.
   Widget _zPair(
     String? model,
+    bool bambu,
     bool enabled,
     AppLocalizations l10n, {
     bool page = false,
@@ -387,12 +401,11 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
             step: _step.toDouble(),
             model: model,
             convention: settled,
+            bambu: bambu,
           );
     if (settled != null && distance(true) == null) {
       return Text(
-        model == null || model.trim().isEmpty
-            ? l10n.ctrlMoveZNoModel
-            : l10n.ctrlMoveZUnknownDirection,
+        zJogNote(l10n, model: model),
         style: t.bodyPlain.copyWith(color: t.textTertiary),
         maxLines: 12,
         overflow: TextOverflow.ellipsis,
@@ -425,7 +438,7 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
           button(
             'z_up',
             Icons.vertical_align_top_rounded,
-            l10n.ctrlMoveZUp,
+            bambu ? l10n.ctrlMoveZUp : 'Z+',
             true,
           ),
         ),
@@ -434,7 +447,7 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
           button(
             'z_down',
             Icons.vertical_align_bottom_rounded,
-            l10n.ctrlMoveZDown,
+            bambu ? l10n.ctrlMoveZDown : 'Z\u2212',
             false,
           ),
         ),
