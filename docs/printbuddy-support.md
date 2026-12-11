@@ -1140,17 +1140,22 @@ printers (read-only list), Wear and widgets. One contract file per touched surfa
 parametrised by server. Hidden-feature copy checked (nothing says "update the server"
 where the cause is the flavor — a Printbuddy user cannot upgrade to a Bambuddy version).
 
-**Known from 4d, decided 2026-12-11: status consumers learn the provider here, not before.**
-A `PrinterStatus` does not know what machine it came from, and three consumers read a Klipper's or an
-OctoPrint's mid-print frame as a Bambu's (measured on the captured `status_*_printing.json`):
-- `etaRank` reads `remaining_time: 0` with a progress as "finishing right now" (`0`), so the machine
-  leads "Next available", the ongoing notification says "ETA soon" and the watch polls every 30 s;
-- `jobUnderway` needs `layer_num >= 1`, and a layerless machine reports `0` for the whole job, so the
+**Known from 4d, decided 2026-12-11: status consumers get what the machine says about itself, here.**
+The two captured prints are **dwell-only G-code with no slicer metadata**. A Moonraker fills `layer_num`,
+`total_layers` and `remaining_time` when the file has them (`printer_providers/moonraker.py`); an OctoPrint
+fills only `remaining_time` and **never layers** (`octoprint.py` leaves both at `0`). So for a Moonraker a
+layerless frame is a fact about the *job*, for an OctoPrint about the provider, and three readers still
+take it for a Bambu's (measured on the captured `status_*_printing.json`):
+- `etaRank` reads `remaining_time: 0` with a progress as "finishing right now" (`0`), so such a job leads
+  "Next available", the ongoing notification says "ETA soon" and the watch polls every 30 s; the dashboard's
+  `_nextSuffix` prints `0min` for the same zero;
+- `jobUnderway` needs `layer_num >= 1`, so a job that reports no layers never passes it and the
   25/50/75/90 % milestone alerts never fire (the finished and failed alerts do);
 - anything else that asks a status "is this a prep phase?" by its layer.
-The fix is to carry the provider to these readers (the statuses map joined with the printer list), so a
-Bambu's rules stay exactly as they are; a threshold on progress was considered and left out, since it
-would move Bambu's ordering too.
+The rule to build must read what the job reports (`totalLayers > 0`, a stage, an estimate seen) rather
+than assume a provider never reports them; the provider is the cheaper half of it where a caller already
+holds the printer (the dashboard, the watch's fleet, the monitor's task handler). A threshold on
+progress was considered and left out, since it would move a Bambu's ordering too.
 
 ### Stage 6 — Printbuddy's own features: backlog, not scheduled
 Out of the parity scope (decision 2), recorded so a later plan starts from facts.

@@ -34,7 +34,13 @@ class OfflinePlateClearNotifier extends Notifier<bool> {
 bool plateClearPending(
   PrinterStatus? status, {
   required bool Function() gateEnabled,
-}) => status?.awaitingPlateClear == true && gateEnabled();
+}) =>
+    status?.awaitingPlateClear == true &&
+    // A print under way is not waiting on the plate: a job started at the printer
+    // keeps the flag an earlier finish raised, and asking "is the plate clear?"
+    // then would clear the server's gate in the middle of it ([plateClearOffer]).
+    status?.isJobActive != true &&
+    gateEnabled();
 
 /// Whether the plate-clear control belongs on this screen, and whether it can
 /// be pressed yet.
@@ -58,10 +64,12 @@ ControlOffer plateClearOffer(
 }) {
   if (status?.awaitingPlateClear != true) return ControlOffer.hidden;
   // A print under way has a plate nobody is waiting to clear. The server raises
-  // the flag at a print's end and a Printbuddy's job started after an unconfirmed
-  // one still carries it (measured on both stand-ins); the web asks the same
-  // (`PrintersPage.tsx`: `needsPlateClear && !isPrintingOrPaused`).
-  if (status?.isPrinting == true) return ControlOffer.hidden;
+  // the flag at a print's end and a job started at the printer after an
+  // unconfirmed one still carries it (measured on both Printbuddy stand-ins); the
+  // web asks the same (`PrintersPage.tsx`: `needsPlateClear && !isPrintingOrPaused`).
+  // [PrinterStatus.isJobActive], not `isPrinting`: the watch gets a printer that
+  // has gone off with the state it had, and that one's plate is still to clear.
+  if (status?.isJobActive == true) return ControlOffer.hidden;
   final offer = switch (printerOverride ?? required) {
     true => ControlOffer.offered,
     false => ControlOffer.hidden,

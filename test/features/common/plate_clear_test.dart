@@ -64,6 +64,44 @@ void main() {
     });
   });
 
+  group('plateClearPending while a print is under way', () {
+    test('is not pending: nothing waits on the plate of a running job', () {
+      for (final state in ['RUNNING', 'PAUSE', 'PREPARE']) {
+        final printing = PrinterStatus(
+          id: 1,
+          connected: true,
+          state: state,
+          awaitingPlateClear: true,
+        );
+        expect(
+          plateClearPending(printing, gateEnabled: () => true),
+          isFalse,
+          reason: state,
+        );
+      }
+    });
+
+    test(
+      'is pending once the job is over, and for a printer that went off',
+      () {
+        const finished = PrinterStatus(
+          id: 1,
+          connected: true,
+          state: 'FINISH',
+          awaitingPlateClear: true,
+        );
+        const goneOff = PrinterStatus(
+          id: 1,
+          connected: false,
+          state: 'RUNNING',
+          awaitingPlateClear: true,
+        );
+        expect(plateClearPending(finished, gateEnabled: () => true), isTrue);
+        expect(plateClearPending(goneOff, gateEnabled: () => true), isTrue);
+      },
+    );
+  });
+
   group('plateClearPending', () {
     const dirty = PrinterStatus(
       id: 1,
@@ -254,6 +292,20 @@ void main() {
         );
       }
     });
+
+    testWidgets(
+      'a printer that went off keeps the state it had, and is offered it',
+      (tester) async {
+        // The watch is handed it so, unmerged: `RUNNING`, not connected.
+        const goneOff = PrinterStatus(
+          id: 1,
+          connected: false,
+          state: 'RUNNING',
+          awaitingPlateClear: true,
+        );
+        expect(await offered(tester, status: goneOff, gateOn: true), isTrue);
+      },
+    );
 
     testWidgets('a finished job still offers it', (tester) async {
       const finished = PrinterStatus(
