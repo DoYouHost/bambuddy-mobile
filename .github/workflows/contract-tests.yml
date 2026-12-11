@@ -427,12 +427,13 @@ jobs:
   # suite the Bambuddy images get. A file about a feature the fork lacks asks the
   # server (`contractServes`) and skips; a file about a printer takes the seeded
   # Bambu (`isSeededRow`), since the stack lists a Klipper and an OctoPrint too.
+  #
+  # What this stack does not carry, so those files skip: the slicer sidecar, the
+  # delayed-commit server (`commit_before_response`), the label printer and Manyfold.
   printbuddy-suite:
     name: every contract file (printbuddy)
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      CONTRACT_STACK_NO_SLICER: "1"
 
     steps:
       - uses: actions/checkout@v7

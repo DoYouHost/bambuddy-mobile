@@ -1159,7 +1159,7 @@ progress was considered and left out, since it would move a Bambu's ordering too
 
 **Stage 5 result (2026-12-11, first slice: the contract sweep).**
 
-Method: the whole Bambuddy contract suite (84 files besides the `printbuddy_*` ones), each file alone
+Method: the whole Bambuddy contract suite (83 files besides the seven `printbuddy_*` ones), each file alone
 against a fresh `printbuddy:dev` stack, in name order — the proof of §6 rather than another reading of
 the OpenAPI diff. First run: **27 files red**, which sorted into three causes and none of them was a
 screen:
@@ -1173,15 +1173,18 @@ screen:
   - the queue has **no model gate**: a library file sliced for another model is accepted for a printer
     (Bambuddy 1.3.3 refuses with 400). The test asks the server instead of the version; the app judges the
     pairing on the phone (`isGcodeCompatible`), which is the only guard a Printbuddy user has;
-  - **H3C support is partial**: the AMS 3H is typed but its status carries no dryer slots, an assignment
-    row names no printer model, and an AMS 3H unload comes out as slot 249, not 252;
+  - **H3C support is partial**: the drying zone is `dry_zone_slots` (and no zone humidity or
+    temperature), which the app now reads (`AmsUnit.dryerSlots`, an adapter in the model); an assignment row
+    names no printer model; and an AMS 3H **unload ignores the slot asked for** and unloads the one on the
+    toolhead (`ams_unload_filament`, `bambu_mqtt.py`: `tray_now`, so slot 249 where the app asked for 252) —
+    a Printbuddy bug, pinned in the contract test so a fix of it is noticed;
   - `GET /updates/version` of a fork is a label, not a Bambuddy number (`server_contract_test` now asks
     for a parsed version only of a flavor that trusts its numbering).
 
-Second run, fresh stack, all 90 files (the 84 and the six `printbuddy_*`): **all green**, a few tests
-skipped by `contractServes` where the fork lacks the route (camera access, label printer, queue preheat,
-variant plates, slice nozzles, 3DFP, inventory colours, maintenance log, queue duplicate, announcements,
-panda breath). The simulated Klipper can drop into `shutdown` under the load of the controls file; a
+Second run, fresh stack, all 90 files (the 83 and the seven `printbuddy_*`): **all green**, with tests
+skipped where the fork lacks the route (`contractServes`: camera access, queue preheat, variant plates,
+3DFP, inventory colours, maintenance log, queue duplicate, announcements, panda breath) or the stack lacks
+the sidecar (the slicer, the delayed-commit server, the label printer, Manyfold). The simulated Klipper can drop into `shutdown` under the load of the controls file; a
 restart cures it (`dev-environment.md`).
 
 Also landed: a CI job, `printbuddy-suite` in `contract-tests.yml`, that runs every contract file on the fork

@@ -207,15 +207,12 @@ void main() {
       expect(unit.canDry, isTrue);
       // The ambient zone is the unit's reading, the drying zone the dryer's.
       expect((unit.humidity, unit.temp), (33, 27.6));
-      // Printbuddy's H3C support is partial (measured 2026-12-11): the AMS 3H is
-      // typed, but its status carries no dryer slots.
-      if (contractFlavor == 'printbuddy') {
-        expect(unit.dryerSlots, isEmpty);
-        markTestSkipped('Printbuddy sends no AMS 3H dryer slots');
-        return;
-      }
+      // Printbuddy names the drying zone `dry_zone_slots` and sends no humidity
+      // or temperature for it (measured 2026-12-11).
       expect(unit.dryerSlots, [5, 7]);
-      expect((unit.dryerHumidity, unit.dryerTemp), (25, 55.5));
+      if (contractFlavor != 'printbuddy') {
+        expect((unit.dryerHumidity, unit.dryerTemp), (25, 55.5));
+      }
 
       // tray_now "6" is the raw slot; the server hands out global 34.
       expect(status.trayNow, 34);
@@ -225,6 +222,13 @@ void main() {
         [28, 29, 30, 31, 32, 33, 34, 36],
         reason: 'slot 7 (35) is empty',
       );
+
+      // Printbuddy sends the six-slot H2C rack, not the H3C's nine hotends, so
+      // there is no rack card to read (measured 2026-12-11).
+      if (contractFlavor == 'printbuddy') {
+        markTestSkipped('Printbuddy has no nine-hotend H3C rack');
+        return;
+      }
 
       // The rack card: nine positions, the toolhead's nozzle at its home 7.
       final rack = rackCardPositions(status.nozzleRack, rackPrinter: true)!;
@@ -320,12 +324,6 @@ void main() {
           markTestSkipped('server predates the H3C (#3442)');
           return;
         }
-        // Printbuddy turns the app's unload into slot 249, not 252 (measured
-        // 2026-12-11): its rack arithmetic is the older one.
-        if (contractFlavor == 'printbuddy' && recording == 'ams3h_unload') {
-          markTestSkipped('Printbuddy numbers the AMS 3H unload differently');
-          return;
-        }
         // Recorded by the card's AMS 3H slot tests in printer_card_test.dart.
         final command = (await replayToPrinter(
           dio,
@@ -337,7 +335,15 @@ void main() {
 
         expect(command['ams_id'], 32);
         expect(command['target'], target);
-        expect(command['slot_id'], slotId);
+        // Printbuddy's `ams_unload_filament` ignores the requested slot on a rack
+        // printer and unloads the one on the toolhead (`tray_now`, 6 here, so
+        // 255 - 6 = 249, not 255 - 3 = 252). Pinned, so a fix of it is noticed.
+        expect(
+          command['slot_id'],
+          contractFlavor == 'printbuddy' && recording == 'ams3h_unload'
+              ? 249
+              : slotId,
+        );
       });
     }
 

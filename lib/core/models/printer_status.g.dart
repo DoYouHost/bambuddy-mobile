@@ -75,9 +75,9 @@ AmsUnit _$AmsUnitFromJson(Map<String, dynamic> json) => AmsUnit(
   dryCountdownStalled: json['dry_countdown_stalled'] == null
       ? false
       : toBoolOrFalse(json['dry_countdown_stalled']),
-  dryerSlots: json['dryer_slots'] == null
+  dryerSlots: _dryerSlotsOf(json, 'dryer_slots') == null
       ? const []
-      : intListFromJson(json['dryer_slots']),
+      : intListFromJson(_dryerSlotsOf(json, 'dryer_slots')),
   dryerHumidity: toIntOrNull(json['dryer_humidity']),
   dryerTemp: toDoubleOrNull(json['dryer_temp']),
   amsType: toIntOrNull(json['ams_type']),

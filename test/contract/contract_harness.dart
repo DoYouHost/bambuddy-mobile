@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/api/api_client.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_identity.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_manifest.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
@@ -529,29 +530,38 @@ Future<T> pollUntil<T extends Object>(
   }
 }
 
-/// The version the server reports, for behaviour that no payload field gives
-/// away. Where a field does, read the field instead: a contract test that asks
-/// "does the answer carry it" survives a version string that is wrong or a
-/// feature that was backported.
-Future<ServerVersion> contractServerVersion() async {
-  final version = await ServerVersionService(
-    Dio(BaseOptions(baseUrl: contractBaseUrl)),
-  ).current();
-  return version!;
-}
-
 ServerVersionService _versionService() =>
     ServerVersionService(Dio(BaseOptions(baseUrl: contractBaseUrl)));
 
+ServerIdentity? _contractIdentity;
 ServerManifest? _manifest;
+
+/// Who the server under test is, read once, and refused when it is not who the
+/// stack says (`BAMBUDDY_CONTRACT_FLAVOR`) or when a Bambuddy's number does not
+/// parse: a helper below must never answer for a Bambuddy as though it were a
+/// fork because a read failed.
+Future<ServerIdentity> contractIdentity() async {
+  final known = _contractIdentity;
+  if (known != null) return known;
+  final identity = await _versionService().identity();
+  if (identity == null) throw StateError('the server did not say who it is');
+  if (identity.flavor.id != contractFlavor) {
+    throw StateError(
+      'the stack is $contractFlavor, the server says ${identity.flavor.id}',
+    );
+  }
+  if (identity.flavor.trustsVersionNumber && identity.version == null) {
+    throw StateError('${identity.rawVersion} is not a Bambuddy version number');
+  }
+  return _contractIdentity = identity;
+}
 
 /// Whether the server under test serves [feature]: a Bambuddy by its version
 /// table, any other flavor (a Printbuddy) by what its own OpenAPI document
 /// declares — the two ways the app itself asks (`ServerVersionService.declares`).
-/// Where a file asked `contractServerVersion().supports(...)`, a Printbuddy's
-/// answer was a null version and a crash.
+/// A document that cannot answer is an error here, not "no".
 Future<bool> contractServes(ServerFeature feature) async {
-  final version = await _versionService().current();
+  final version = (await contractIdentity()).version;
   if (version != null) return version.supports(feature);
   final manifest = _manifest ??= reduceManifest(
     (await Dio(BaseOptions(baseUrl: contractBaseUrl)).get<String>(
@@ -559,22 +569,28 @@ Future<bool> contractServes(ServerFeature feature) async {
       options: Options(responseType: ResponseType.plain),
     )).data!,
   );
-  return manifest?.declares(feature) ?? false;
+  final answer = manifest?.declares(feature);
+  if (answer == null) {
+    throw StateError(
+      'the document of the server cannot answer for ${feature.name}',
+    );
+  }
+  return answer;
 }
 
-/// [ServerVersion.baseBelow] for a server that has a version number; a flavor
-/// with none is as new as the newest, which is the conservative case here.
+/// [ServerVersion.baseBelow] for a Bambuddy; a flavor with no Bambuddy number is
+/// as new as the newest, which is the conservative case here.
 Future<bool> contractBaseBelow((int, int, int, int) version) async =>
-    (await _versionService().current())?.baseBelow(version) ?? false;
+    (await contractIdentity()).version?.baseBelow(version) ?? false;
 
 /// Whether the server's number is a Bambuddy's (so a table can answer for it).
 Future<bool> contractHasBambuddyNumber() async =>
-    (await _versionService().current()) != null;
+    (await contractIdentity()).version != null;
 
 /// Whether the server reports at least `major.minor.patch`; a flavor with no
 /// Bambuddy number counts as at least.
 Future<bool> contractAtLeast(int major, int minor, int patch) async {
-  final v = await _versionService().current();
+  final v = (await contractIdentity()).version;
   if (v == null) return true;
   return v.major > major ||
       (v.major == major &&

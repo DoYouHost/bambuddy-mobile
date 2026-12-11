@@ -1080,7 +1080,11 @@ class AmsUnit with ValueEquality {
   /// [humidity]/[temp]. Empty and null on every other unit and on a server
   /// older than the field (`_dryer_fields`, `printer_manager.py`), so
   /// [hasDryer] is false there.
-  @JsonKey(fromJson: intListFromJson)
+  ///
+  /// A Printbuddy names the slots `dry_zone_slots` and sends no humidity or
+  /// temperature of the zone ([_dryerSlotsOf]); a Bambuddy's key wins where both
+  /// are there.
+  @JsonKey(readValue: _dryerSlotsOf, fromJson: intListFromJson)
   final List<int> dryerSlots;
 
   @JsonKey(fromJson: toIntOrNull)
@@ -1854,3 +1858,6 @@ List<(int, int)>? _trayChangeLogOrNull(Object? json) => json is List
             (toIntOrNull(e[0])!, toIntOrNull(e[1])!),
       ]
     : null;
+
+Object? _dryerSlotsOf(Map<dynamic, dynamic> json, String _) =>
+    json['dryer_slots'] ?? json['dry_zone_slots'];
