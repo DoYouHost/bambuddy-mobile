@@ -1175,7 +1175,10 @@ screen:
     pairing on the phone (`isGcodeCompatible`), which is the only guard a Printbuddy user has;
   - **H3C support is partial**: the drying zone is `dry_zone_slots` (and no zone humidity or
     temperature), which the app now reads (`AmsUnit.dryerSlots`, an adapter in the model); an assignment row
-    names no printer model; and an AMS 3H **unload ignores the slot asked for** and unloads the one on the
+    names no printer model; the nine hotends reach `nozzle_rack` but **without `addr_id`**
+    (`NozzleRackSlot`), so the rack card shows eight docked and places none as mounted (the one on the
+    carriage has no home position; it could be inferred as the free one of nine, which is not done); and an
+    AMS 3H **unload ignores the slot asked for** and unloads the one on the
     toolhead (`ams_unload_filament`, `bambu_mqtt.py`: `tray_now`, so slot 249 where the app asked for 252) —
     a Printbuddy bug, pinned in the contract test so a fix of it is noticed;
   - `GET /updates/version` of a fork is a label, not a Bambuddy number (`server_contract_test` now asks

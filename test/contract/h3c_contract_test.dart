@@ -223,16 +223,17 @@ void main() {
         reason: 'slot 7 (35) is empty',
       );
 
-      // Printbuddy sends the six-slot H2C rack, not the H3C's nine hotends, so
-      // there is no rack card to read (measured 2026-12-11).
-      if (contractFlavor == 'printbuddy') {
-        markTestSkipped('Printbuddy has no nine-hotend H3C rack');
-        return;
-      }
-
       // The rack card: nine positions, the toolhead's nozzle at its home 7.
       final rack = rackCardPositions(status.nozzleRack, rackPrinter: true)!;
       expect(rack, hasLength(maxRackSlotCount));
+      // Printbuddy copies all nine hotends into `nozzle_rack` but drops `addr_id`
+      // (`NozzleRackSlot`), so the one on the carriage has no home position and is
+      // not placed: eight docked, none mounted (measured 2026-12-11).
+      if (contractFlavor == 'printbuddy') {
+        expect(rack.where((p) => p.mounted), isEmpty);
+        expect(rack.where((p) => p.slot == null), hasLength(1));
+        return;
+      }
       expect(
         [
           for (final p in rack)
