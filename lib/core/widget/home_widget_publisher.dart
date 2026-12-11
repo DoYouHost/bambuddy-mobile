@@ -221,10 +221,8 @@ class HomeWidgetPublisher {
   /// Layers as "X/Y" during printing, if server provides both fields. Otherwise empty.
   static String _layers(PrinterStatus s) {
     if (!WidgetStatus.isActive(s)) return '';
-    final cur = s.layerNum;
-    final total = s.totalLayers;
-    if (cur == null || total == null || total <= 0) return '';
-    return '$cur/$total';
+    if (!s.reportsLayers) return '';
+    return '${s.layerNum}/${s.totalLayers}';
   }
 
   /// Selects printer to show: first one actively printing (connected),

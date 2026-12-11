@@ -639,6 +639,38 @@ void main() {
       },
     );
 
+    group('when the demo is asked to print on them', () {
+      setUp(() {
+        DemoBackend.printingPrinters = DemoBackend.maxPrintingPrinters;
+        addTearDown(
+          () => DemoBackend.printingPrinters =
+              DemoBackend.defaultPrintingPrinters,
+        );
+      });
+
+      test('they print as the stand-ins report a print', () async {
+        final all = await machines();
+
+        for (final id in [9, 10]) {
+          final status = all[id]!.status!;
+          expect(status.state, 'RUNNING', reason: '$id');
+          expect(status.isPrinting, isTrue);
+          expect(status.gcodeFile, endsWith('.gcode'));
+          expect(status.currentPrint, status.gcodeFile);
+          expect(status.progress, greaterThan(0));
+          expect(status.reportsLayers, isFalse, reason: 'no layers: 0/0');
+          expect(status.remainingTime ?? 0, 0);
+        }
+      });
+
+      test('the default asks for none of them', () async {
+        DemoBackend.printingPrinters = DemoBackend.defaultPrintingPrinters;
+        for (final p in (await machines()).values) {
+          expect(p.status!.state, 'IDLE', reason: p.printer.name);
+        }
+      });
+    });
+
     test('a Klipper says where it is and that it has no light', () async {
       final s = (await machines())[9]!.status!;
 

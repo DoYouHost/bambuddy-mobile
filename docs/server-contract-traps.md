@@ -595,6 +595,28 @@ server does, not what the names suggest.
   Moonraker reports without one being set up (`_moonraker_discovered_camera_source`); the web ignores
   it and so does the app, so such a Klipper has no camera button until a URL is set.
 
+### A print in progress on a Klipper and an OctoPrint (measured 2026-12-11, `printbuddy:dev` + stand-ins)
+
+Started from storage with a long G-code (400 `G4 P500` dwells), so the stand-ins keep printing;
+`test/fixtures/printbuddy/status_klipper_printing.json` and `status_octoprint_printing.json` are the raw
+`GET /printers/{id}/status` of each, mid-print.
+
+- **No layers, no time left**: `layer_num: 0`, `total_layers: 0`, `remaining_time: 0`, `print_speed:
+  null`. A card that prints the pair shows `0/0`; the web shows layers only for `total_layers > 0`
+  (`PrintersPage.tsx`, `hasCompactLayers`), and so does `PrinterStatus.reportsLayers` now, on the cards,
+  the wall tile, the controller's saver, the watch and the home widget.
+- **What a status carries while it prints**: `state: RUNNING`, the file in `current_print`,
+  `subtask_name` and `gcode_file` (a bare name, no `/data/Metadata/` path), a float `progress`,
+  `cover_url` and `current_archive_id` (the server archives the print), and `awaiting_plate_clear:
+  true` during the print, where it is `false` idle.
+- **Pause, resume and stop work on both** (`POST print/{pause,resume,stop}` → 200); the state follows
+  one poll later (`PAUSE`, then `RUNNING`). A stopped Klipper job reads `FAILED`, an OctoPrint one
+  `IDLE`; the Klipper stand-in is also `FAILED` / `FINISH` after a short job. The Klipper stand-in
+  refuses a start while a job runs (the route's bare 500, see above), and a status can show `IDLE` a
+  poll after one has started, so a contract test asks again rather than trusting a state.
+- **The contract suite runs one file at a time** (`--concurrency=1`, as CI does): two files that
+  each start a job on the same stand-in fail each other.
+
 ## Deliberate deviations from the web
 
 The web is the default ([AGENTS.md](../AGENTS.md)); these are the places the app follows

@@ -142,6 +142,34 @@ void main() {
         });
       });
 
+      group('a print in progress, as the stand-ins report it', () {
+        // Captured from a Klipper and an OctoPrint mid-print, untouched: no
+        // layers (`0/0`), no time left, a cover and an archive.
+        for (final row in ['klipper', 'octoprint']) {
+          testWidgets('$row: the file and the percent, no layers, no 0/0', (
+            tester,
+          ) async {
+            final status = PrinterStatus.fromJson(
+              readFixture('printbuddy/status_${row}_printing.json')
+                  as Map<String, dynamic>,
+            );
+            await _pump(
+              tester,
+              PrinterWithStatus(
+                printer: Printer.fromJson(_row(row)),
+                status: status,
+              ),
+              layout: layout,
+            );
+            expect(find.textContaining('long4d.gcode'), findsWidgets);
+            expect(find.text('0/0'), findsNothing);
+            expect(find.textContaining('0 / 0'), findsNothing);
+            expect(byLogId('controls.pause'), findsOneWidget);
+            expect(byLogId('controls.stop'), findsOneWidget);
+          });
+        }
+      });
+
       group('the files', () {
         for (final (provider, offered) in [
           ('klipper', true),

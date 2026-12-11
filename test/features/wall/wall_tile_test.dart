@@ -309,6 +309,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a print that reads no layers shows no L 0/0', (tester) async {
+    await pumpTile(
+      tester,
+      const PrinterStatus(
+        id: 1,
+        connected: true,
+        state: 'RUNNING',
+        progress: 12,
+        layerNum: 0,
+        totalLayers: 0,
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('L 0/0'), findsNothing);
+    expect(find.text('12%'), findsOneWidget);
+  });
+
   group('a machine with no camera set up', () {
     Printer klipper({bool camera = false}) => Printer.fromJson({
       'id': 1,

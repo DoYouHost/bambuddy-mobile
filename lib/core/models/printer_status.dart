@@ -712,6 +712,16 @@ class PrinterStatus {
     _ => null,
   };
 
+  /// Both layer figures are here and there is something to count. A Klipper or an
+  /// OctoPrint that cannot read the layers out of its G-code reports `0/0` (the
+  /// stand-ins do, mid-print); the web shows the pair only for `total_layers > 0`
+  /// (`PrintersPage.tsx`, `hasCompactLayers`), and a card showing `0/0` says a
+  /// print has no layers.
+  bool get reportsLayers {
+    final total = totalLayers;
+    return layerNum != null && total != null && total > 0;
+  }
+
   /// Whether print job is running — including prep phases (heating, auto bed
   /// leveling, pause) where `progress`/`remainingTime` may be zero but server
   /// reports active state. Falls back to progress data if server omits state.

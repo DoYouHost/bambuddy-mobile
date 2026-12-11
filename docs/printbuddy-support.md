@@ -1094,7 +1094,7 @@ Decided with measurements:
 - Printing a print on the stand-ins, the print-start flow and the files stay in 4c/4d, so the queue's
   and the print dialog's model-keyed rules (`isGcodeCompatible`, snippets) still read `model`.
 
-**Stage 4c result (2026-12-11, in progress).**
+**Stage 4c result (2026-12-11).**
 
 Landed: the camera and the printer's storage read what the provider has. `Printer.hasExternalCamera`
 (the fact only, never the URL) and `PrinterTraits.hasCamera` follow the web's rule: a Bambu, a
@@ -1114,6 +1114,24 @@ whose client can (`canUploadFiles`, `canStartFromStorage`); a name that exists a
 bar's buttons sit right-aligned under the count, stacking against one edge at large text. The demo
 takes an upload (its own `DemoUploadAdapter`, since the shared adapter drops a form's URL) and answers
 a start, but **its machines still never print**: that is 4d.
+
+**Stage 4d result (2026-12-11).**
+
+Landed: a print in progress was captured on both stand-ins (`status_*_printing.json`, measured in
+`server-contract-traps.md`) and every card reads it: a Klipper and an OctoPrint report no layers
+(`0/0`) and no time left, so `PrinterStatus.reportsLayers` (the web's `total_layers > 0`) decides the
+layer figure on the cards, the wall tile, the controller's saver, the watch and the home widget;
+pause and stop are on a printing card (tested on the captured payloads, both layouts); pause, resume
+and stop were driven on the stand-ins (`printbuddy_print_contract_test.dart`). The demo's Voron and
+Ender print when the setting asks for more machines (they come last in the order, so the default two
+stay the X1 and the H2D) and report a print as the stand-ins do. Not done: the queue and the print
+dialog's model-keyed rules (`isGcodeCompatible`, snippets) and the archive rows of a non-Bambu print
+(stage 5); the demo's non-Bambu machines still do not react to pause and stop; Prusa and Elegoo have no
+stand-in, so their prints are source-derived only.
+
+**Exit of stage 4** (against the Klipper and OctoPrint rigs a user can add a printer, watch a print,
+pause, resume, stop, jog, set temperatures and open the camera and the files): met for the rigs, by
+contract tests for each step and by widget tests on the captured payloads.
 
 ### Stage 5 — Parity sweep (~3 days)
 Walk §5 top to bottom on Printbuddy: queue, archives, library, inventory, projects,

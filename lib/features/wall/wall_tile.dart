@@ -374,16 +374,17 @@ class _WallTileState extends ConsumerState<WallTile> {
 
   Widget _meta(DashTokens t, AppLocalizations l10n, PrinterStatus status) {
     final remaining = status.remainingTime;
-    final layer = status.layerNum;
-    final total = status.totalLayers;
     return Wrap(
       spacing: DashSpace.md,
       runSpacing: DashSpace.xs,
       children: [
         if (remaining != null && remaining > 0)
           Text(formatMinutes(l10n, remaining), style: t.monoValue),
-        if (layer != null && total != null)
-          Text('L $layer/$total', style: t.monoLabel),
+        if (status.reportsLayers)
+          Text(
+            'L ${status.layerNum}/${status.totalLayers}',
+            style: t.monoLabel,
+          ),
       ],
     );
   }

@@ -158,8 +158,8 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
     // percentage's place and the bar runs indeterminate, as on the phone's card.
     final stage = s?.preparingStage;
     final eta = formatEta(l10n, s?.remainingTime);
-    final layers = (s?.layerNum != null && s?.totalLayers != null)
-        ? 'L ${s!.layerNum}/${s.totalLayers}'
+    final layers = (s != null && s.reportsLayers)
+        ? 'L ${s.layerNum}/${s.totalLayers}'
         : '';
     final line = [
       stage ?? '$pct%',

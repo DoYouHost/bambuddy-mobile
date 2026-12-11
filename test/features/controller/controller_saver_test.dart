@@ -345,6 +345,25 @@ void main() {
       expect(find.textContaining(pl.eta('').trim()), findsOneWidget);
     });
 
+    testWidgets('a job that reads no layers shows no 0/0', (tester) async {
+      await pump(
+        tester,
+        status: const PrinterStatus(
+          id: 1,
+          connected: true,
+          state: 'RUNNING',
+          progress: 44.3,
+          layerNum: 0,
+          totalLayers: 0,
+          remainingTime: 51,
+        ),
+      );
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+
+      expect(find.text('44%'), findsOneWidget);
+      expect(find.text('0/0'), findsNothing);
+    });
+
     testWidgets('with nothing printing it shows the printer and its state', (
       tester,
     ) async {

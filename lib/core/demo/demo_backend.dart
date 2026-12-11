@@ -94,7 +94,11 @@ class DemoBackend {
   /// The order machines are taken in. Printer 3 is the offline fixture and is
   /// never one of them: something has to stay unreachable, or the offline card
   /// and its grace window have nothing to show.
-  static const _printOrder = [1, 6, 2, 5, 4];
+  ///
+  /// The Voron and the Ender come last: a Klipper and an OctoPrint print as the
+  /// stand-ins report them (no layers, no time left), which is a card the Bambu
+  /// ones never show.
+  static const _printOrder = [1, 6, 2, 5, 4, 9, 10];
 
   /// The most the setting can ask for.
   static final int maxPrintingPrinters = _printOrder.length;
@@ -2389,8 +2393,8 @@ class DemoBackend {
       6 => _maybePrinting(6, _statusDualNozzle(), 'Gear set'),
       7 => _statusH3c(),
       8 => _statusP3c(),
-      9 => _statusKlipper(),
-      10 => _statusOctoprint(),
+      9 => _maybePrinting(9, _statusKlipper(), 'Voron cube', http: true),
+      10 => _maybePrinting(10, _statusOctoprint(), 'Benchy', http: true),
       11 => _statusSnapmakerU1(),
       // Printer 3, and anything the fleet does not list. Written as the
       // fallback rather than as `3 =>` because an id that reached here at all
@@ -2566,13 +2570,34 @@ class DemoBackend {
   Map<String, dynamic> _maybePrinting(
     int id,
     Map<String, dynamic> idle,
-    String job,
-  ) {
+    String job, {
+    bool http = false,
+  }) {
     if (!_printsNow(id)) return idle;
     // Each machine sits at its own point in the cycle. Identical percentages
     // would hide the one thing several printers are here to show: a different
     // ETA on each, and an average that is none of them.
     final frac = ((_elapsedSec + id * 900) % _printCycleSec) / _printCycleSec;
+    if (http) {
+      // As a Klipper and an OctoPrint report a print (captured on the stand-ins,
+      // test/fixtures/printbuddy/status_*_printing.json): the file and the
+      // percent, no layers and no time left, no slicer pauses.
+      return {
+        ...idle,
+        'state': 'RUNNING',
+        'current_print': '$job.gcode',
+        'subtask_name': '$job.gcode',
+        'gcode_file': '$job.gcode',
+        'progress': _r1(frac * 100),
+        'temperatures': {
+          ...idle['temperatures'] as Map<String, dynamic>,
+          'nozzle': _r1(215 + _wiggle(1.2, phase: id * 20)),
+          'nozzle_target': _nozzleTarget[id] ?? 215.0,
+          'bed': _r1(60 + _wiggle(0.5, phase: 30 + id * 20)),
+          'bed_target': _bedTarget[id] ?? 60.0,
+        },
+      };
+    }
     return {
       ...idle,
       'state': 'RUNNING',
