@@ -4744,5 +4744,17 @@
   "editPrinterPowerWattsInvalid": "Wpisz liczbę od 0 do 10000",
   "controllerMoveUnsupported": "Firmware tej drukarki nie przyjmuje poleceń ruchu.",
   "controllerNoTargetControl": "Firmware tej drukarki nie przyjmuje tu temperatury docelowej.",
-  "cameraNotSetUp": "Ta drukarka nie ma skonfigurowanej kamery"
+  "cameraNotSetUp": "Ta drukarka nie ma skonfigurowanej kamery",
+  "pfmUpload": "Wyślij plik",
+  "pfmUploading": "Wysyłanie…",
+  "pfmUploadUnsupported": "Do drukarki można wysłać tylko pliki G-code, BGCode i 3MF",
+  "pfmUploaded": "Wysłano {name}",
+  "pfmUploadExistsTitle": "Już jest na drukarce",
+  "pfmUploadExistsBody": "{name} już jest w tym folderze. „Zachowaj oba” zapisze nowy plik jako kopię z numerem.",
+  "pfmKeepBoth": "Zachowaj oba",
+  "pfmReplace": "Zastąp",
+  "pfmPrint": "Drukuj",
+  "pfmPrintConfirmTitle": "Rozpocząć drukowanie?",
+  "pfmPrintConfirmBody": "Wydrukować {file} na {printer}? Drukarka zacznie od razu po potwierdzeniu.",
+  "pfmPrintStarted": "Drukowanie: {file}"
 }

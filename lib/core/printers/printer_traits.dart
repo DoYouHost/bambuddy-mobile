@@ -38,6 +38,8 @@ final class PrinterTraits {
     required this.canBrowseFiles,
     required this.canDownloadFiles,
     required this.canDeleteFiles,
+    required this.canUploadFiles,
+    required this.canStartFromStorage,
   });
 
   final PrinterProvider provider;
@@ -138,6 +140,15 @@ final class PrinterTraits {
   /// answers a bare 500, on a real Klipper as on the stand-in.
   final bool canDeleteFiles;
 
+  /// A file can be sent to the printer's storage (`files/upload`, Printbuddy's).
+  /// Not a Prusa Connect (its client refuses) and not an Elegoo (its
+  /// `upload_file` takes no `storage`, which the route passes: a `TypeError`).
+  final bool canUploadFiles;
+
+  /// A file on the printer's storage can be printed (`files/start`). Not a Prusa
+  /// Connect, whose `start_print` is a plain `False`.
+  final bool canStartFromStorage;
+
   /// Whether [fan] ('part', 'aux', 'aux2', 'chamber') can be set. A Bambu's four
   /// are; for any other provider only the part-cooling fan has been measured
   /// to take it, and `aux2` is a 400 there.
@@ -173,6 +184,23 @@ const _downloadProviders = {
   'fluidd',
   'octoprint',
   'prusalink',
+};
+const _uploadProviders = {
+  'bambu',
+  'klipper',
+  'mainsail',
+  'fluidd',
+  'octoprint',
+  'prusalink',
+};
+const _startProviders = {
+  'bambu',
+  'klipper',
+  'mainsail',
+  'fluidd',
+  'octoprint',
+  'prusalink',
+  'elegoo_sdcp',
 };
 const _deleteProviders = {'bambu', 'octoprint', 'prusalink'};
 const _fanProviders = {
@@ -228,6 +256,8 @@ PrinterTraits traitsOf(Printer? printer, PrinterStatus? status) {
     canBrowseFiles: provider.id != 'prusaconnect',
     canDownloadFiles: _downloadProviders.contains(provider.id),
     canDeleteFiles: _deleteProviders.contains(provider.id),
+    canUploadFiles: _uploadProviders.contains(provider.id),
+    canStartFromStorage: _startProviders.contains(provider.id),
     hasCamera: hasCameraOf(
       provider,
       externalCamera: printer?.hasExternalCamera ?? false,

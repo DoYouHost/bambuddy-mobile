@@ -1,13 +1,17 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_file.dart';
 import 'package:bambuddy_mobile/core/printers/printer_traits.dart';
+import 'package:bambuddy_mobile/data/printer_files_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// The printer's own storage on the stand-ins of `tool/contract_stack.sh up
 /// printbuddy`: what the listing carries (`PrinterFile`), and whether the routes
@@ -48,21 +52,28 @@ void main() {
           return PrinterFileListing.fromJson(res.data!);
         }
 
-        Future<Response<Object>> upload(String path, {String? strategy}) =>
-            dio.post<Object>(
-              '${Endpoints.printerFiles(printer.id)}/upload',
-              queryParameters: {'path': path, 'conflict_strategy': ?strategy},
-              data: FormData.fromMap({
-                'file': MultipartFile.fromBytes(
-                  utf8.encode('G28\nM104 S0\n'),
-                  filename: name,
-                ),
-              }),
-              options: Options(validateStatus: (_) => true),
-            );
+        late File phone;
+        setUpAll(() {
+          final dir = Directory.systemTemp.createTempSync('contract-upload');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          phone = File('${dir.path}/$name')
+            ..writeAsStringSync('G28\nM104 S0\n');
+        });
+
+        /// Through the app's own repository: the request it really builds.
+        Future<UploadedPrinterFile> upload(
+          String path, {
+          UploadConflict? onConflict,
+        }) => PrinterFilesRepository(dio).uploadFile(
+          printer.id,
+          directory: path,
+          filePath: phone.path,
+          filename: name,
+          onConflict: onConflict,
+        );
 
         test('an upload is listed, with a size and a date', () async {
-          expect((await upload('/')).statusCode, 200);
+          expect((await upload('/')).path, '/$name');
 
           final file = (await list(
             '/',
@@ -79,20 +90,42 @@ void main() {
         });
 
         test('uploading it again is a 409 unless told what to do', () async {
-          expect((await upload('/')).statusCode, 409);
-          final copy = await upload('/', strategy: 'rename');
-          expect(copy.statusCode, 200);
-          expect((copy.data! as Map)['renamed'], isTrue);
+          await expectLater(
+            upload('/'),
+            throwsA(
+              isA<ApiException>().having((e) => e.statusCode, 'status', 409),
+            ),
+          );
+          final copy = await upload('/', onConflict: UploadConflict.keepBoth);
+          expect(copy.renamed, isTrue);
+          expect(copy.path, isNot('/$name'));
         });
 
         test('a folder is made by uploading into it, and listed', () async {
-          expect((await upload('/sub-$stamp')).statusCode, 200);
+          await upload('/sub-$stamp');
 
           final dir = (await list(
             '/',
           )).files.singleWhere((f) => f.name == 'sub-$stamp');
           expect(dir.isDirectory, isTrue);
           expect((await list('/sub-$stamp')).files.single.name, name);
+        });
+
+        test('a print is started as the recorded button sent it', () async {
+          final writes = recordedWrites('start_print_from_storage');
+          final answers = await replayWrites(dio, [
+            (
+              method: writes.single.method,
+              path: Endpoints.printerFileStart(printer.id),
+              body: writes.single.body,
+              query: {'path': '/$name'},
+            ),
+          ]);
+          expect(
+            answers.single.statusCode,
+            traits.canStartFromStorage ? 200 : 400,
+          );
+          expect(answers.single.data, containsPair('status', 'started'));
         });
 
         test('a file of another kind is refused', () async {

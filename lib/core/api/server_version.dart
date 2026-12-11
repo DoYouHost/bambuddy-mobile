@@ -169,6 +169,11 @@ enum ServerFeature {
   /// server that has it says so (`provider` on its printer rows, or its schema).
   printerProviders,
 
+  /// `POST /printers/{id}/files/upload` and `…/files/start`: send a G-code file to
+  /// the printer's storage and print it from there (Printbuddy). No Bambuddy
+  /// release has either, so the row is a threshold none reaches.
+  printerFileUpload,
+
   /// `GET /queue/todo`: what the queue waits on, by printer. An older server
   /// answers 422: `todo` is read as a job id.
   queueTodo,
@@ -258,7 +263,10 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
   /// Capabilities no release number answers: a flavor that has them says so
   /// itself (rows, or its schema). A test that asks whether a version supports
   /// every feature skips these, and says why.
-  static const flavorOnly = {ServerFeature.printerProviders};
+  static const flavorOnly = {
+    ServerFeature.printerProviders,
+    ServerFeature.printerFileUpload,
+  };
 
   /// Which release introduced each capability. Values are the **numeric base
   /// only**, because that is all [supports] compares: a feature ships during
@@ -317,6 +325,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.queueTodo: (1, 3, 3, 0),
     // No Bambuddy has `provider`; the declared rung and the rows say yes where it is.
     ServerFeature.printerProviders: (999, 0, 0, 0),
+    ServerFeature.printerFileUpload: (999, 0, 0, 0),
     ServerFeature.queueLabel: (1, 3, 3, 0),
     ServerFeature.groupFilamentRules: (1, 3, 3, 0),
     ServerFeature.projectFileStatus: (1, 3, 3, 0),

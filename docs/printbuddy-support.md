@@ -1107,9 +1107,13 @@ seconds) is read. The demo lists G-code (not Bambu folders) for its three machin
 a camera. Contract tests: `printbuddy_camera_contract_test.dart`, `printbuddy_files_contract_test.dart`;
 measurements in `server-contract-traps.md`.
 
-Not yet: uploading a file to the printer and starting a print from its storage (`files/upload`,
-`files/start`; the routes work on both stand-ins). They are new controls in the file manager and wait
-for a decision on how they look.
+Then the files themselves (the maintainer picked layout A of the mock-up): **Upload** in the file
+manager's app bar and **Print** in its selection bar, both only on a server that has `files/upload`
+and `files/start` (`ServerFeature.printerFileUpload`, observed from the listing) and for a provider
+whose client can (`canUploadFiles`, `canStartFromStorage`); a name that exists asks what to do; the
+bar's buttons sit right-aligned under the count, stacking against one edge at large text. The demo
+takes an upload (its own `DemoUploadAdapter`, since the shared adapter drops a form's URL) and answers
+a start, but **its machines still never print**: that is 4d.
 
 ### Stage 5 — Parity sweep (~3 days)
 Walk §5 top to bottom on Printbuddy: queue, archives, library, inventory, projects,

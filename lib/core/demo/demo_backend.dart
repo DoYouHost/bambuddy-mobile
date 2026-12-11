@@ -6,10 +6,12 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:app_util/app_util.dart';
+import 'package:dio/dio.dart' show FormData;
 
 import '../ams/filament_naming.dart';
 import '../ams/slot_addressing.dart';
 import '../models/json_utils.dart';
+import '../models/printer_file.dart' show isPrintablePrinterFile;
 import '../models/printer_provider_options.dart';
 import '../models/queue_item.dart' show queueLabelMatches, queueLabelMaxLength;
 import '../printers/model_registry.dart';
@@ -576,6 +578,17 @@ class DemoBackend {
               return demoRefuse(400, 'No files specified');
             }
             return _file(_emptyZip(), 'application/zip');
+          }
+          if (s.length == 4 && at(3, 'upload') && m == 'POST') {
+            return _uploadPrinterFile(pid, q, uploadInFlight);
+          }
+          // No print starts in the demo yet: its non-Bambu machines never print
+          // (stage 4d gives them a job), so the answer is the server's and the
+          // card stays as it was.
+          if (s.length == 4 && at(3, 'start') && m == 'POST') {
+            final path = q['path'] ?? '';
+            if (path.isEmpty) return demoRefuse(422, 'path: field required');
+            return demoOk({'status': 'started', 'path': path});
           }
           if (s.length == 4 && at(3, 'download-job') && m == 'POST') {
             return _startDownloadJob(pid, body);
@@ -3648,7 +3661,113 @@ class DemoBackend {
     };
   }
 
+  /// The multipart body of the upload being answered right now, put here by
+  /// `DemoUploadAdapter` because the shared adapter hands the backend no body
+  /// for a form.
+  FormData? uploadInFlight;
+
+  /// Files the demo's user sent to a printer's storage, by printer: `name`,
+  /// `path`, `size` and `mtime` of each, listed beside the seeded ones.
+  final Map<int, List<Map<String, dynamic>>> _uploadedFiles = {};
+
+  /// `POST files/upload`: stores the name and size of what was sent, with the
+  /// server's answers for a name that is already there (409 unless told to keep
+  /// both or replace) and for a file that is not printable (400).
+  DemoResult _uploadPrinterFile(
+    int printerId,
+    Map<String, String> q,
+    Object? rawBody,
+  ) {
+    final file = rawBody is FormData
+        ? rawBody.files.where((f) => f.key == 'file').firstOrNull?.value
+        : null;
+    if (file == null) return demoRefuse(422, 'file: field required');
+    final name = (file.filename ?? 'upload.gcode').split('/').last;
+    if (!isPrintablePrinterFile(name)) {
+      return demoRefuse(400, 'Unsupported printer file type');
+    }
+    final dir =
+        '/${(q['path'] ?? '/').split('/').where((p) => p.isNotEmpty).join('/')}'
+            .replaceAll(RegExp(r'/$'), '');
+    String join(String n) => '$dir/$n';
+    final existing =
+        _printerFiles(dir.isEmpty ? '/' : dir, printerId)
+            as Map<String, dynamic>;
+    final names = {
+      for (final f in existing['files'] as List) (f as Map)['name'] as String,
+    };
+    var target = name;
+    var renamed = false;
+    var replaced = false;
+    if (names.contains(name)) {
+      switch (q['conflict_strategy']) {
+        case 'rename':
+          final dot = name.lastIndexOf('.');
+          final stem = dot < 0 ? name : name.substring(0, dot);
+          final ext = dot < 0 ? '' : name.substring(dot);
+          var i = 1;
+          while (names.contains('$stem($i)$ext')) {
+            i++;
+          }
+          target = '$stem($i)$ext';
+          renamed = true;
+        case 'delete_replace':
+          _uploadedFiles[printerId]?.removeWhere((f) => f['name'] == name);
+          replaced = true;
+        default:
+          return demoRefuse(
+            409,
+            'File already exists on the printer: ${join(name)}. '
+            'Choose upload as copy, delete the existing file, or cancel.',
+          );
+      }
+    }
+    (_uploadedFiles[printerId] ??= []).add({
+      'name': target,
+      'path': join(target),
+      'is_directory': false,
+      'size': file.length,
+      'mtime': isoUtc(DateTime.now()),
+    });
+    return demoOk({
+      'status': 'uploaded',
+      'path': join(target),
+      'filename': target,
+      'renamed': ?(renamed ? true : null),
+      'replaced': ?(replaced ? true : null),
+    });
+  }
+
   Object _printerFiles(String path, int printerId) {
+    final listing =
+        _seededPrinterFiles(path, printerId) as Map<String, dynamic>;
+    final dir = '/${path.split('/').where((p) => p.isNotEmpty).join('/')}'
+        .replaceAll(RegExp(r'/$'), '');
+    return {
+      ...listing,
+      // The key a Printbuddy's listing carries and a Bambuddy's does not: what
+      // the app reads to know uploads and starts exist.
+      'supported_print_extensions': const [
+        '.3mf',
+        '.bgcode',
+        '.g',
+        '.gco',
+        '.gcode',
+      ],
+      'files': [
+        ...listing['files'] as List,
+        for (final f in _uploadedFiles[printerId] ?? const [])
+          if ((f['path'] as String).substring(
+                0,
+                (f['path'] as String).lastIndexOf('/'),
+              ) ==
+              dir)
+            f,
+      ],
+    };
+  }
+
+  Object _seededPrinterFiles(String path, int printerId) {
     final provider = rowById(_printers, printerId)?['provider'];
     if (provider is String && provider != 'bambu') {
       return {'path': path, 'files': _gcodeStorage(path, provider)};

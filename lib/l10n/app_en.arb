@@ -9277,5 +9277,48 @@
   "editPrinterPowerWattsInvalid": "Enter a number from 0 to 10000",
   "controllerMoveUnsupported": "This printer's firmware takes no movement commands.",
   "controllerNoTargetControl": "This printer's firmware takes no target here.",
-  "cameraNotSetUp": "No camera is set up for this printer"
+  "cameraNotSetUp": "No camera is set up for this printer",
+  "pfmUpload": "Upload file",
+  "pfmUploading": "Uploading…",
+  "pfmUploadUnsupported": "Only G-code, BGCode and 3MF files can be sent to a printer",
+  "pfmUploaded": "{name} uploaded",
+  "@pfmUploaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmUploadExistsTitle": "Already on the printer",
+  "pfmUploadExistsBody": "{name} is already in this folder. Keep both saves the new file as a numbered copy.",
+  "@pfmUploadExistsBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmKeepBoth": "Keep both",
+  "pfmReplace": "Replace",
+  "pfmPrint": "Print",
+  "pfmPrintConfirmTitle": "Start printing?",
+  "pfmPrintConfirmBody": "Print {file} on {printer} now? It starts as soon as you confirm.",
+  "@pfmPrintConfirmBody": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmPrintStarted": "Printing {file}",
+  "@pfmPrintStarted": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  }
 }

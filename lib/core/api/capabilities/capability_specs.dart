@@ -69,6 +69,12 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     RequestFieldSpec('POST', _labels, 'format'),
     RequestFieldSpec('POST', _labels, 'dpi'),
   ]),
+  // Both arrive together; offering an upload with no way to print it, or the
+  // reverse, would be half a feature.
+  ServerFeature.printerFileUpload: AllSpec([
+    RouteSpec('POST', '/printers/{}/files/upload'),
+    RouteSpec('POST', '/printers/{}/files/start'),
+  ]),
   ServerFeature.printerFilesDownloadJob: RouteSpec(
     'POST',
     '/printers/{}/files/download-job',

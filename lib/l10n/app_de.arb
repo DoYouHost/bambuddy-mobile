@@ -5433,5 +5433,17 @@
   "editPrinterPowerWattsInvalid": "Gib eine Zahl von 0 bis 10000 ein",
   "controllerMoveUnsupported": "Die Firmware dieses Druckers nimmt keine Bewegungsbefehle an.",
   "controllerNoTargetControl": "Die Firmware dieses Druckers nimmt hier keine Zieltemperatur an.",
-  "cameraNotSetUp": "Für diesen Drucker ist keine Kamera eingerichtet"
+  "cameraNotSetUp": "Für diesen Drucker ist keine Kamera eingerichtet",
+  "pfmUpload": "Datei hochladen",
+  "pfmUploading": "Hochladen…",
+  "pfmUploadUnsupported": "Nur G-Code-, BGCode- und 3MF-Dateien können an einen Drucker gesendet werden",
+  "pfmUploaded": "{name} hochgeladen",
+  "pfmUploadExistsTitle": "Schon auf dem Drucker",
+  "pfmUploadExistsBody": "{name} liegt schon in diesem Ordner. „Beide behalten“ speichert die neue Datei als nummerierte Kopie.",
+  "pfmKeepBoth": "Beide behalten",
+  "pfmReplace": "Ersetzen",
+  "pfmPrint": "Drucken",
+  "pfmPrintConfirmTitle": "Druck starten?",
+  "pfmPrintConfirmBody": "{file} jetzt auf {printer} drucken? Der Druck startet sofort nach der Bestätigung.",
+  "pfmPrintStarted": "{file} wird gedruckt"
 }

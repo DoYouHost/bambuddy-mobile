@@ -89,3 +89,42 @@ class PrinterStorage {
     freeBytes: toIntOrNull(json['free_bytes']),
   );
 }
+
+/// What an upload to a printer's storage does with a name that is already there
+/// (`conflict_strategy`). Without one the server answers 409.
+enum UploadConflict {
+  /// Save the new file as a numbered copy: `part(1).gcode`.
+  keepBoth('rename'),
+
+  /// Delete the old file, then save the new one.
+  replace('delete_replace');
+
+  const UploadConflict(this.wire);
+  final String wire;
+}
+
+/// The answer to `POST /printers/{id}/files/upload`.
+class UploadedPrinterFile {
+  const UploadedPrinterFile({required this.path, this.renamed = false});
+
+  /// Where the file is now. After a rename this is the numbered copy's path.
+  final String path;
+  final bool renamed;
+
+  factory UploadedPrinterFile.fromJson(Map<String, dynamic> json) =>
+      UploadedPrinterFile(
+        path: toStringOrNull(json['path']) ?? '',
+        renamed: json['renamed'] == true,
+      );
+}
+
+/// What the server prints from a printer's own storage: the extensions it lists
+/// as `supported_print_extensions` (`.gcode`, `.gco`, `.g`, `.bgcode`, `.3mf`),
+/// and a `.gcode.` in the middle of a name (`part.gcode.3mf`). The server's rule
+/// (`_is_printable_printer_file`), so the app offers a print for what it would
+/// not refuse.
+bool isPrintablePrinterFile(String name) {
+  final lower = name.toLowerCase();
+  const extensions = ['.gcode', '.gco', '.g', '.bgcode', '.3mf'];
+  return extensions.any(lower.endsWith) || lower.contains('.gcode.');
+}

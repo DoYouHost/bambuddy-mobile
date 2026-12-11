@@ -574,7 +574,18 @@ server does, not what the names suggest.
   `upload_file` takes no `storage`, which the route passes, so the upload is a `TypeError` (502).
   `canBrowseFiles`, `canDownloadFiles` and `canDeleteFiles` encode that.
 - **Start** (`files/start?path=`) answers `{"status":"started"}` on both stand-ins; they finish the job
-  at once, so no print in progress was captured (stage 4d).
+  at once (the Klipper one ends `FAILED`, the OctoPrint one `100 %`), so no print in progress was
+  captured (stage 4d). A **second** start on the Klipper stand-in is a bare 500: the route does not
+  catch Moonraker's `HTTPStatusError` (400 *Unknown*), so any refusal from the firmware reads as a 500.
+  The simulated Klipper also drops into `shutdown` (*Timer too close*) on this machine within minutes;
+  restart `contract-<user>-printbuddy-klipper` and wait for `/printer/info` to say `"state":"ready"`
+  before a contract run.
+- **Upload and Print in the app** (`printer_file_manager_screen.dart`): Upload is an app-bar action
+  that opens the phone's file picker and sends the file into the folder being browsed (a name the
+  server would refuse is not sent: `isPrintablePrinterFile`, the server's own rule). A 409 asks
+  Cancel / Replace / Keep both (`conflict_strategy`); Replace is not offered where the provider
+  cannot delete (a Klipper, whose `delete_replace` is the same bare 500). Print is in the selection
+  bar for exactly one printable file, behind the `printers:control` gate and a confirmation.
 - **The camera has no flag**; the same `camera/stream` and `camera/snapshot` routes serve every
   provider, and a machine with no camera answers an error frame inside a 200 stream
   (`Error: Camera connection failed…`) and a 503 snapshot. The web opens the camera for a Bambu, for

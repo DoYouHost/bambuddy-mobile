@@ -15,6 +15,8 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
+import '../common/dash_async.dart';
+import '../dashboard/controls_providers.dart';
 import '../common/device_files.dart';
 import '../common/file_export.dart';
 import 'printer_download_job.dart';
@@ -64,7 +66,11 @@ class _PrinterFileManagerScreenState
   PrinterFileSort _sort = PrinterFileSort.nameAsc;
   String _query = '';
   final Set<String> _selected = {}; // full paths of selected files
-  bool _busy = false; // download/delete in progress
+  bool _busy = false; // download/delete/upload in progress
+  // Fraction of the running upload; null while nothing is being sent or the
+  // size is unknown. [_uploading] is what says one is running.
+  bool _uploading = false;
+  double? _uploadProgress;
   // Fraction of the running download, or null while the server has not said how
   // much there is to come.
   double? _downloadProgress;
@@ -438,6 +444,168 @@ class _PrinterFileManagerScreenState
     }
   }
 
+  /// Whether this printer takes an upload and a print start from this server.
+  bool get _canUpload =>
+      (widget.traits?.canUploadFiles ?? true) &&
+      ref.watch(printerFileUploadProvider).orFalse;
+
+  /// Sends a file from the phone into the folder being browsed. A name that is
+  /// already there asks what to do (the server's 409), and only offers Replace
+  /// where the provider can delete the old file.
+  Future<void> _upload() async {
+    if (_busy) return;
+    final l10n = AppLocalizations.of(context);
+    final picked = await pickFileFromDevice();
+    if (!mounted || picked.outcome == DeviceFileOutcome.cancelled) return;
+    final file = picked.file;
+    if (picked.outcome == DeviceFileOutcome.failed ||
+        file == null ||
+        file.path.isEmpty) {
+      _snack(l10n.filePickerFailed);
+      return;
+    }
+    if (!isPrintablePrinterFile(file.name)) {
+      _snack(l10n.pfmUploadUnsupported);
+      return;
+    }
+    final repo = ref.read(printerFilesRepositoryProvider);
+    setState(() {
+      _busy = true;
+      _uploading = true;
+      _uploadProgress = null;
+    });
+    try {
+      UploadConflict? onConflict;
+      for (;;) {
+        try {
+          final sent = await repo.uploadFile(
+            widget.printerId,
+            directory: _path,
+            filePath: file.path,
+            filename: file.name,
+            onConflict: onConflict,
+            onProgress: (p) {
+              if (mounted) setState(() => _uploadProgress = p);
+            },
+          );
+          if (!mounted) return;
+          _snack(l10n.pfmUploaded(sent.path.split('/').last));
+          break;
+        } on AppApiException catch (e) {
+          if (e.statusCode != 409 || onConflict != null) rethrow;
+          if (!mounted) return;
+          // Nothing is moving while the question is open.
+          setState(() => _uploading = false);
+          onConflict = await _askConflict(file.name);
+          if (onConflict == null || !mounted) return;
+          setState(() {
+            _uploading = true;
+            _uploadProgress = null;
+          });
+        }
+      }
+      setState(() {
+        _busy = false;
+        _uploading = false;
+      });
+      await _load();
+      await _loadStorage();
+    } on AppApiException catch (e) {
+      recordActionFailure(e, action: 'printer_files.upload', shown: mounted);
+      if (mounted) _snack(e.localized(l10n));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _uploading = false;
+        });
+      }
+    }
+  }
+
+  Future<UploadConflict?> _askConflict(String name) {
+    final l10n = AppLocalizations.of(context);
+    final canReplace = widget.traits?.canDeleteFiles ?? true;
+    return showDialog<UploadConflict>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.pfmUploadExistsTitle),
+        content: Text(l10n.pfmUploadExistsBody(name)),
+        actions: [
+          logTag(
+            'printer_files_upload_conflict.cancel',
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.cancel),
+            ),
+          ),
+          if (canReplace)
+            logTag(
+              'printer_files_upload_conflict.replace',
+              TextButton(
+                onPressed: () =>
+                    Navigator.of(context).pop(UploadConflict.replace),
+                child: Text(l10n.pfmReplace),
+              ),
+            ),
+          logTag(
+            'printer_files_upload_conflict.keep_both',
+            FilledButton(
+              onPressed: () =>
+                  Navigator.of(context).pop(UploadConflict.keepBoth),
+              child: Text(l10n.pfmKeepBoth),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Print needs the upload gate's server (the route is Printbuddy's), a provider
+  /// that can start a file from its storage, and permission to control.
+  bool get _canPrint =>
+      (widget.traits?.canStartFromStorage ?? true) &&
+      ref.watch(printerFileUploadProvider).orFalse &&
+      !ref.watch(controlRefusedProvider(ControlPermission.control));
+
+  /// The one printable file that is selected, or null: Print is offered for
+  /// exactly one, and only for what the server would not refuse by its name.
+  PrinterFile? get _printable {
+    if (_selected.length != 1) return null;
+    final file = (_files ?? const <PrinterFile>[])
+        .where((f) => f.path == _selected.single)
+        .firstOrNull;
+    if (file == null || file.isDirectory) return null;
+    return isPrintablePrinterFile(file.name) ? file : null;
+  }
+
+  Future<void> _startPrint() async {
+    final file = _printable;
+    if (file == null || _busy) return;
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await confirmDialog(
+      context,
+      title: l10n.pfmPrintConfirmTitle,
+      message: l10n.pfmPrintConfirmBody(file.name, widget.printerName),
+      confirmLabel: l10n.pfmPrint,
+      id: 'printer_files_print',
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(printerFilesRepositoryProvider)
+          .startPrint(widget.printerId, file.path);
+      if (!mounted) return;
+      _snack(l10n.pfmPrintStarted(file.name));
+    } on AppApiException catch (e) {
+      recordActionFailure(e, action: 'printer_files.print', shown: mounted);
+      if (mounted) _snack(e.localized(l10n));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   void _snack(String message) =>
       ScaffoldMessenger.of(context).snack(message, replaceCurrent: true);
 
@@ -474,6 +642,15 @@ class _PrinterFileManagerScreenState
                   ),
                 ),
               ),
+            if (_canUpload)
+              logTag(
+                'printer_files.upload',
+                IconButton(
+                  icon: Icon(Icons.upload_file, color: t.textSecondary),
+                  tooltip: l10n.pfmUpload,
+                  onPressed: _busy ? null : _upload,
+                ),
+              ),
             logTag(
               'printer_files.sort',
               PopupMenuButton<PrinterFileSort>(
@@ -507,6 +684,12 @@ class _PrinterFileManagerScreenState
           children: [
             _quickNav(t, l10n),
             _breadcrumb(t, l10n),
+            if (_uploading)
+              Semantics(
+                liveRegion: true,
+                label: l10n.pfmUploading,
+                child: LinearProgressIndicator(value: _uploadProgress),
+              ),
             Expanded(
               child: _content(l10n, t, selectable.isNotEmpty, allSelected),
             ),
@@ -785,89 +968,120 @@ class _PrinterFileManagerScreenState
           horizontal: DashSpace.gutter,
           vertical: DashSpace.sm,
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              // A live region so a screen reader says the phase changed:
-              // the row is the only place that distinguishes waiting for
-              // the server from waiting for the transfer, and a change of
-              // text alone is announced to nobody.
-              child: Semantics(
-                liveRegion: _busy,
-                child: Text(
-                  _phaseLabel(l10n) ?? l10n.pfmSelected(_selected.length),
-                  style: t.body.copyWith(color: t.textSecondary),
-                  // Two lines because the phase wording is a sentence, not
-                  // a count: "Przygotowywanie na serwerze…" is cut to
-                  // "Przygotowywa…" on one line at the larger system text
-                  // sizes, and the bar can afford the height.
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+            Row(
+              children: [
+                Expanded(
+                  // A live region so a screen reader says the phase changed:
+                  // the row is the only place that distinguishes waiting for
+                  // the server from waiting for the transfer, and a change of
+                  // text alone is announced to nobody.
+                  child: Semantics(
+                    liveRegion: _busy,
+                    child: Text(
+                      _phaseLabel(l10n) ?? l10n.pfmSelected(_selected.length),
+                      style: t.body.copyWith(color: t.textSecondary),
+                      // Two lines because the phase wording is a sentence, not
+                      // a count: "Przygotowywanie na serwerze…" is cut to
+                      // "Przygotowywa…" on one line at the larger system text
+                      // sizes, and the bar can afford the height.
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 ),
-              ),
+                if (_busy)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: DashSpace.sm,
+                      right: _preparing ? 0 : DashSpace.lg,
+                    ),
+                    child: Row(
+                      children: [
+                        if (_progressLabel() case final label?)
+                          Padding(
+                            padding: const EdgeInsets.only(right: DashSpace.sm),
+                            child: Text(label, style: t.monoLabel),
+                          ),
+                        DashSpinner(
+                          size: DashSize.d20,
+                          value: _downloadProgress,
+                        ),
+                        // Only while the server is still pulling files. Once
+                        // the transfer starts there is nothing worth stopping:
+                        // the bytes are coming off the server's own disk, and
+                        // the token is already spent.
+                        //
+                        // Disabled rather than removed once pressed. It has to
+                        // stop looking pressable straight away — the DELETE and
+                        // the poll it interrupts both take a moment — but a
+                        // control that vanishes under the finger takes screen-
+                        // reader focus with it, back to the top of the route.
+                        if (_preparing)
+                          logTag(
+                            'printer_files.download_cancel',
+                            IconButton(
+                              onPressed: _cancelRequested
+                                  ? null
+                                  : _cancelPreparation,
+                              tooltip: l10n.cancel,
+                              icon: const Icon(Icons.close),
+                              color: t.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-            if (_busy)
-              Padding(
-                padding: EdgeInsets.only(
-                  left: DashSpace.sm,
-                  right: _preparing ? 0 : DashSpace.lg,
-                ),
-                child: Row(
+            // On a line of their own, right-aligned as a block: at a large text
+            // size the buttons stack against the same edge rather than each
+            // finding its own, and the count above them keeps its place.
+            if (!_busy)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: DashSpace.xs,
+                  runSpacing: DashSpace.xs,
                   children: [
-                    if (_progressLabel() case final label?)
-                      Padding(
-                        padding: const EdgeInsets.only(right: DashSpace.sm),
-                        child: Text(label, style: t.monoLabel),
-                      ),
-                    DashSpinner(size: DashSize.d20, value: _downloadProgress),
-                    // Only while the server is still pulling files. Once
-                    // the transfer starts there is nothing worth stopping:
-                    // the bytes are coming off the server's own disk, and
-                    // the token is already spent.
-                    //
-                    // Disabled rather than removed once pressed. It has to
-                    // stop looking pressable straight away — the DELETE and
-                    // the poll it interrupts both take a moment — but a
-                    // control that vanishes under the finger takes screen-
-                    // reader focus with it, back to the top of the route.
-                    if (_preparing)
+                    if (widget.traits?.canDownloadFiles ?? true)
                       logTag(
-                        'printer_files.download_cancel',
-                        IconButton(
-                          onPressed: _cancelRequested
-                              ? null
-                              : _cancelPreparation,
-                          tooltip: l10n.cancel,
-                          icon: const Icon(Icons.close),
-                          color: t.textSecondary,
+                        'printer_files.download',
+                        TextButton.icon(
+                          onPressed: _download,
+                          icon: const Icon(Icons.download),
+                          label: Text(l10n.pfmDownload),
+                        ),
+                      ),
+                    if (_printable != null && _canPrint)
+                      logTag(
+                        'printer_files.print',
+                        FilledButton.icon(
+                          onPressed: _startPrint,
+                          icon: const Icon(Icons.play_arrow),
+                          label: Text(l10n.pfmPrint),
+                        ),
+                      ),
+                    if (widget.traits?.canDeleteFiles ?? true)
+                      logTag(
+                        'printer_files.delete',
+                        TextButton.icon(
+                          onPressed: _delete,
+                          style: TextButton.styleFrom(
+                            foregroundColor: t.dangerInk,
+                          ),
+                          icon: const Icon(Icons.delete_outline),
+                          label: Text(l10n.pfmDelete),
                         ),
                       ),
                   ],
                 ),
-              )
-            else ...[
-              if (widget.traits?.canDownloadFiles ?? true)
-                logTag(
-                  'printer_files.download',
-                  TextButton.icon(
-                    onPressed: _download,
-                    icon: const Icon(Icons.download),
-                    label: Text(l10n.pfmDownload),
-                  ),
-                ),
-              if (widget.traits?.canDeleteFiles ?? true) ...[
-                const SizedBox(width: DashSpace.xs),
-                logTag(
-                  'printer_files.delete',
-                  TextButton.icon(
-                    onPressed: _delete,
-                    style: TextButton.styleFrom(foregroundColor: t.dangerInk),
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(l10n.pfmDelete),
-                  ),
-                ),
-              ],
-            ],
+              ),
           ],
         ),
       ),

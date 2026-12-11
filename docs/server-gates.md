@@ -1047,6 +1047,18 @@ from the commit on names the count fields on every task, null on the clock types
 with no task leaves the version to decide. Being early costs one refused save on a
 1.3.3b1 daily older than the commit, until the overview has been read.
 
+### printerFileUpload — no Bambuddy release (Printbuddy, #80)
+
+`POST /printers/{id}/files/upload` (send a G-code file into the printer's storage) and
+`POST /printers/{id}/files/start` (print a file from it). No Bambuddy release has either, so the
+row is `(999, 0, 0, 0)` and the feature is `flavorOnly`. What says yes: the declared rung (both
+routes in the schema, for a flavor that answers from its manifest) or the observation
+`PrinterFilesRepository.listFiles` makes: a Printbuddy's listing carries `supported_print_extensions`
+and a Bambuddy's does not. The demo is a Bambuddy by version, so the observation is what turns it
+on there (its listing carries the key). The file manager shows **Upload** and **Print** only when
+this is true **and** the provider can (`PrinterTraits.canUploadFiles`, `canStartFromStorage`).
+Being wrong costs a button whose route answers 404.
+
 ### printerProviders — no Bambuddy release (Printbuddy, #80)
 
 `provider` on `POST /printers/`: a printer that is a Klipper, an OctoPrint, a PrusaLink and

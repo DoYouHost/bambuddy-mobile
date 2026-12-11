@@ -20335,6 +20335,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No camera is set up for this printer'**
   String get cameraNotSetUp;
+
+  /// No description provided for @pfmUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload file'**
+  String get pfmUpload;
+
+  /// No description provided for @pfmUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading…'**
+  String get pfmUploading;
+
+  /// No description provided for @pfmUploadUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Only G-code, BGCode and 3MF files can be sent to a printer'**
+  String get pfmUploadUnsupported;
+
+  /// No description provided for @pfmUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} uploaded'**
+  String pfmUploaded(String name);
+
+  /// No description provided for @pfmUploadExistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already on the printer'**
+  String get pfmUploadExistsTitle;
+
+  /// No description provided for @pfmUploadExistsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is already in this folder. Keep both saves the new file as a numbered copy.'**
+  String pfmUploadExistsBody(String name);
+
+  /// No description provided for @pfmKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get pfmKeepBoth;
+
+  /// No description provided for @pfmReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get pfmReplace;
+
+  /// No description provided for @pfmPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get pfmPrint;
+
+  /// No description provided for @pfmPrintConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start printing?'**
+  String get pfmPrintConfirmTitle;
+
+  /// No description provided for @pfmPrintConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Print {file} on {printer} now? It starts as soon as you confirm.'**
+  String pfmPrintConfirmBody(String file, String printer);
+
+  /// No description provided for @pfmPrintStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing {file}'**
+  String pfmPrintStarted(String file);
 }
 
 class _AppLocalizationsDelegate

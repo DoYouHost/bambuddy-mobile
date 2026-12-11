@@ -3415,5 +3415,17 @@
   "editPrinterPowerWattsInvalid": "请输入 0 到 10000 之间的数字",
   "controllerMoveUnsupported": "这台打印机的固件不接受移动指令。",
   "controllerNoTargetControl": "这台打印机的固件不接受在此设置目标温度。",
-  "cameraNotSetUp": "此打印机尚未设置摄像头"
+  "cameraNotSetUp": "此打印机尚未设置摄像头",
+  "pfmUpload": "上传文件",
+  "pfmUploading": "正在上传…",
+  "pfmUploadUnsupported": "只能向打印机发送 G-code、BGCode 和 3MF 文件",
+  "pfmUploaded": "已上传 {name}",
+  "pfmUploadExistsTitle": "打印机上已有此文件",
+  "pfmUploadExistsBody": "此文件夹中已有 {name}。“保留两者”会把新文件保存为带编号的副本。",
+  "pfmKeepBoth": "保留两者",
+  "pfmReplace": "替换",
+  "pfmPrint": "打印",
+  "pfmPrintConfirmTitle": "开始打印？",
+  "pfmPrintConfirmBody": "现在在 {printer} 上打印 {file}？确认后立即开始。",
+  "pfmPrintStarted": "正在打印 {file}"
 }

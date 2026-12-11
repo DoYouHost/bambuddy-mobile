@@ -12338,4 +12338,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cameraNotSetUp => 'No camera is set up for this printer';
+
+  @override
+  String get pfmUpload => 'Upload file';
+
+  @override
+  String get pfmUploading => 'Uploading…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Only G-code, BGCode and 3MF files can be sent to a printer';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name uploaded';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Already on the printer';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name is already in this folder. Keep both saves the new file as a numbered copy.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Keep both';
+
+  @override
+  String get pfmReplace => 'Replace';
+
+  @override
+  String get pfmPrint => 'Print';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Start printing?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Print $file on $printer now? It starts as soon as you confirm.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Printing $file';
+  }
 }

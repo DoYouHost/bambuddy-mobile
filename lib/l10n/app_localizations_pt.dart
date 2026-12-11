@@ -12464,6 +12464,51 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get cameraNotSetUp => 'Esta impressora não tem câmara configurada';
+
+  @override
+  String get pfmUpload => 'Enviar ficheiro';
+
+  @override
+  String get pfmUploading => 'A enviar…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Só é possível enviar ficheiros G-code, BGCode e 3MF para a impressora';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name enviado';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Já está na impressora';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name já está nesta pasta. «Manter ambos» guarda o novo ficheiro como cópia numerada.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Manter ambos';
+
+  @override
+  String get pfmReplace => 'Substituir';
+
+  @override
+  String get pfmPrint => 'Imprimir';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Iniciar a impressão?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Imprimir $file em $printer agora? Começa assim que confirmar.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'A imprimir $file';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24935,4 +24980,49 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get cameraNotSetUp => 'Esta impressora não tem câmera configurada';
+
+  @override
+  String get pfmUpload => 'Enviar arquivo';
+
+  @override
+  String get pfmUploading => 'Enviando…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Só é possível enviar arquivos G-code, BGCode e 3MF para a impressora';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name enviado';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Já está na impressora';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name já está nesta pasta. “Manter ambos” salva o novo arquivo como cópia numerada.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Manter ambos';
+
+  @override
+  String get pfmReplace => 'Substituir';
+
+  @override
+  String get pfmPrint => 'Imprimir';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Iniciar a impressão?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Imprimir $file em $printer agora? Começa assim que você confirmar.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Imprimindo $file';
+  }
 }

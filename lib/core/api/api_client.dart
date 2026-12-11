@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import '../auth/auth_headers.dart';
 import '../auth/credentials_store.dart';
 import '../demo/demo_backend.dart';
+import '../demo/demo_upload_adapter.dart';
 import '../diagnostics/report_config.dart';
 import '../settings/server_profile.dart';
 import '../usage/usage_stats.dart';
@@ -65,9 +66,7 @@ class ApiClient {
     // here covers every ApiClient construction site (providers, background
     // isolate, wear transport) with a single branch.
     if (profile.isDemo) {
-      this.dio.httpClientAdapter = DemoHttpClientAdapter(
-        DemoBackend.instance.handle,
-      );
+      this.dio.httpClientAdapter = DemoUploadAdapter(DemoBackend.instance);
     }
     this.dio.interceptors.add(
       AuthInterceptor(

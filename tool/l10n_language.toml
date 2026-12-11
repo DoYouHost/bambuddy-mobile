@@ -20,6 +20,9 @@ ignored_rules = [
   "UPPERCASE_SENTENCE_START",
   "COMMA_PARENTHESIS_WHITESPACE",
   "NIETYPOWA_KOMBINACJA_DUZYCH_I_MALYCH_LITER",
+  # "BGCode" is the name of a file format (Prusa's binary G-code), not an
+  # abbreviation to be inflected with a hyphen.
+  "SKROTOWCE_BEZ_DYWIZU",
   # German UI conventions: no non-breaking space required before ellipsis,
   # units or in abbreviations.
   "AUSLASSUNGSPUNKTE_LEERZEICHEN",

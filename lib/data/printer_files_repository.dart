@@ -38,6 +38,14 @@ class PrinterFilesRepository {
 
   Future<bool> supportsDownloadJobs() => _downloadJobs.supported;
 
+  /// Whether the server takes an upload to the printer's storage and starts a
+  /// print from it (Printbuddy). Nothing observes it: the server's own schema
+  /// declares both routes, and there is no Bambuddy that has either.
+  late final uploadCapability = ObservedCapability(
+    ServerFeature.printerFileUpload,
+    _serverVersion,
+  );
+
   /// Entries at [path], directories and files mixed, for the caller to sort.
   /// The listing rather than the bare list because an empty `files` has two
   /// meanings and only the response tells them apart.
@@ -49,6 +57,9 @@ class PrinterFilesRepository {
       );
       return res.data;
     });
+    // The key a Printbuddy's listing carries (next to the routes that send a file
+    // and start it) and a Bambuddy's does not.
+    uploadCapability.observeKey(data, 'supported_print_extensions');
     return PrinterFileListing.fromJson(data ?? const {});
   }
 
@@ -216,6 +227,42 @@ class PrinterFilesRepository {
       cancelToken: cancelToken,
     );
   }
+
+  /// Sends the local file [filePath] into the directory [directory] of the
+  /// printer's storage as [filename], and answers where it landed.
+  ///
+  /// A name that exists is an [ApiException] with status 409 unless [onConflict]
+  /// says what to do: keep both (the server numbers the copy) or replace. The
+  /// result names the path the file really has, which differs from the one asked
+  /// for after a rename.
+  Future<UploadedPrinterFile> uploadFile(
+    int printerId, {
+    required String directory,
+    required String filePath,
+    required String filename,
+    UploadConflict? onConflict,
+    void Function(double? progress)? onProgress,
+  }) async {
+    final res = await guard(
+      () => postFile<Map<String, dynamic>>(
+        _dio,
+        Endpoints.printerFileUpload(printerId),
+        filePath: filePath,
+        filename: filename,
+        query: {'path': directory, 'conflict_strategy': ?onConflict?.wire},
+        onProgress: onProgress,
+      ),
+    );
+    return UploadedPrinterFile.fromJson(res.data ?? const {});
+  }
+
+  /// Starts printing [path], a file already on the printer's storage.
+  Future<void> startPrint(int printerId, String path) => guard(
+    () => _dio.post<dynamic>(
+      Endpoints.printerFileStart(printerId),
+      queryParameters: {'path': path},
+    ),
+  );
 
   /// Delete a single file. 404/500 surface as [ApiException] via [guard].
   Future<void> deleteFile(int printerId, String path) => guard(

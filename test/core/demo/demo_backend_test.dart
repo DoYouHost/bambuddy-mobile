@@ -17,6 +17,7 @@ import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/core/api/ws_messages.dart';
 import 'package:collection/collection.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
+import 'package:bambuddy_mobile/core/demo/demo_upload_adapter.dart';
 import 'package:bambuddy_mobile/core/models/queue_settings.dart';
 import 'package:bambuddy_mobile/core/models/wled_config.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
@@ -55,6 +56,7 @@ import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
 import 'package:bambuddy_mobile/core/models/printer_location.dart';
 import 'package:bambuddy_mobile/data/printer_locations_repository.dart';
 import 'package:bambuddy_mobile/core/models/printer_download_job.dart';
+import 'package:bambuddy_mobile/core/models/printer_file.dart';
 import 'package:bambuddy_mobile/data/printer_files_repository.dart';
 import 'package:bambuddy_mobile/data/print_log_repository.dart';
 import 'package:bambuddy_mobile/core/models/pipeline_run.dart';
@@ -2584,6 +2586,117 @@ void main() {
 
       final history = await AmsHistoryRepository(dio).fetch(1, 0, hours: 6);
       expect(history.points, isNotEmpty);
+    });
+
+    group('sending a file to a printer and printing it', () {
+      late PrinterFilesRepository repo;
+      late String phoneFile;
+
+      setUp(() {
+        // Its own demo: what is sent here must not show in the shared one.
+        repo = PrinterFilesRepository(
+          Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+            ..httpClientAdapter = DemoUploadAdapter(
+              DemoBackend.fresh(),
+              latency: Duration.zero,
+            ),
+        );
+        final dir = Directory.systemTemp.createTempSync('demo-upload');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        phoneFile = '${dir.path}/Benchy.gcode';
+        File(phoneFile).writeAsStringSync('G28\n' * 100);
+      });
+
+      Future<UploadedPrinterFile> send({
+        int printer = 9,
+        String dir = '/',
+        UploadConflict? onConflict,
+        String name = 'Benchy.gcode',
+      }) => repo.uploadFile(
+        printer,
+        directory: dir,
+        filePath: phoneFile,
+        filename: name,
+        onConflict: onConflict,
+      );
+
+      Future<List<String>> names(int printer, [String dir = '/']) async => [
+        for (final f in (await repo.listFiles(printer, dir)).files) f.name,
+      ];
+
+      test('the listing says the server has it', () async {
+        await repo.listFiles(9, '/');
+        expect(repo.uploadCapability.observedAnswer, isTrue);
+      });
+
+      test('what is sent is listed, with its size', () async {
+        final sent = await send();
+        expect(sent.path, '/Benchy.gcode');
+
+        final listing = await repo.listFiles(9, '/');
+        final file = listing.files.singleWhere((f) => f.name == 'Benchy.gcode');
+        expect(file.size, 400);
+        expect(file.modifiedAt, isNotNull);
+      });
+
+      test('a folder is listed where it was sent, and not elsewhere', () async {
+        await send(dir: '/calibration');
+        expect(await names(9, '/calibration'), contains('Benchy.gcode'));
+        expect(await names(9, '/'), isNot(contains('Benchy.gcode')));
+        expect(
+          await names(10, '/calibration'),
+          isNot(contains('Benchy.gcode')),
+        );
+      });
+
+      test('a Bambu\'s storage takes one too', () async {
+        await send(printer: 1);
+        expect(await names(1, '/'), contains('Benchy.gcode'));
+      });
+
+      test('a name that is there is a 409 until told what to do', () async {
+        await send();
+        await expectLater(
+          send(),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 409),
+          ),
+        );
+
+        final copy = await send(onConflict: UploadConflict.keepBoth);
+        expect(copy.path, '/Benchy(1).gcode');
+        expect(copy.renamed, isTrue);
+        expect((await names(9)).where((n) => n.startsWith('Benchy')), [
+          'Benchy.gcode',
+          'Benchy(1).gcode',
+        ]);
+
+        await send(onConflict: UploadConflict.replace);
+        expect(
+          (await names(9)).where((n) => n == 'Benchy.gcode'),
+          hasLength(1),
+        );
+      });
+
+      test('a file that is not printable is a 400', () async {
+        await expectLater(
+          send(name: 'photo.png'),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 400),
+          ),
+        );
+      });
+
+      test(
+        'a print is started by the path of what is on the printer',
+        () async {
+          await repo.startPrint(9, '/Voron cube.gcode');
+          await expectLater(
+            repo.startPrint(9, ''),
+            throwsA(isA<ApiException>()),
+          );
+        },
+      );
     });
 
     test('a download the server prepares first runs end to end', () async {

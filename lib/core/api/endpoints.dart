@@ -235,6 +235,17 @@ abstract final class Endpoints {
       '$apiPrefix/printers/$printerId/files/dl/'
       '${Uri.encodeComponent(token)}/${Uri.encodeComponent(filename)}';
 
+  /// `POST` a multipart `file` into the directory `?path=` of the printer's own
+  /// storage (Printbuddy only). A name that exists is a 409 unless
+  /// `conflict_strategy` is `rename` or `delete_replace`.
+  static String printerFileUpload(int printerId) =>
+      '$apiPrefix/printers/$printerId/files/upload';
+
+  /// `POST ?path=` starts printing a file already on the printer's storage
+  /// (Printbuddy only).
+  static String printerFileStart(int printerId) =>
+      '$apiPrefix/printers/$printerId/files/start';
+
   /// `DELETE ?path=` removes one file. Same route as [printerFiles].
   static String printerFileDelete(int printerId) =>
       '$apiPrefix/printers/$printerId/files';

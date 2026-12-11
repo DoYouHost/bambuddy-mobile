@@ -454,4 +454,30 @@ void main() {
       ], everyElement(isTrue));
     });
   });
+
+  group('uploading to the printer and printing from it', () {
+    Printer row(String provider) =>
+        Printer.fromJson({'id': 1, 'name': 'p', 'provider': provider});
+
+    // upload, start — `files/upload` and `files/start` over each provider's
+    // client: an Elegoo's `upload_file` takes no `storage` (the route passes it),
+    // a Prusa Connect's refuses both.
+    for (final (provider, upload, start) in [
+      ('bambu', true, true),
+      ('klipper', true, true),
+      ('mainsail', true, true),
+      ('fluidd', true, true),
+      ('octoprint', true, true),
+      ('prusalink', true, true),
+      ('elegoo_sdcp', false, true),
+      ('prusaconnect', false, false),
+      ('somethingnew', false, false),
+    ]) {
+      test('$provider: upload $upload, start $start', () {
+        final traits = traitsOf(row(provider), null);
+        expect(traits.canUploadFiles, upload);
+        expect(traits.canStartFromStorage, start);
+      });
+    }
+  });
 }

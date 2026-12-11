@@ -11799,4 +11799,48 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cameraNotSetUp => '此打印机尚未设置摄像头';
+
+  @override
+  String get pfmUpload => '上传文件';
+
+  @override
+  String get pfmUploading => '正在上传…';
+
+  @override
+  String get pfmUploadUnsupported => '只能向打印机发送 G-code、BGCode 和 3MF 文件';
+
+  @override
+  String pfmUploaded(String name) {
+    return '已上传 $name';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => '打印机上已有此文件';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '此文件夹中已有 $name。“保留两者”会把新文件保存为带编号的副本。';
+  }
+
+  @override
+  String get pfmKeepBoth => '保留两者';
+
+  @override
+  String get pfmReplace => '替换';
+
+  @override
+  String get pfmPrint => '打印';
+
+  @override
+  String get pfmPrintConfirmTitle => '开始打印？';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return '现在在 $printer 上打印 $file？确认后立即开始。';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return '正在打印 $file';
+  }
 }

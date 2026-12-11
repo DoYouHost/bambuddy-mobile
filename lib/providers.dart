@@ -871,6 +871,12 @@ final printerProvidersProvider = capabilityGate(
   (ref) => ref.watch(printersRepositoryProvider).printerProvidersCapability,
 );
 
+/// Whether the server takes an upload to a printer's storage and prints from it.
+/// See `PrinterFilesRepository.uploadCapability`.
+final printerFileUploadProvider = capabilityGate(
+  (ref) => ref.watch(printerFilesRepositoryProvider).uploadCapability,
+);
+
 /// Every printer's configuration, without statuses: the pickers and filters
 /// that name printers. `autoDispose`, so each one that opens reads the fleet
 /// afresh. A queue item's target picker keeps a busy printer listed, since

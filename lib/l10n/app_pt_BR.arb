@@ -3366,5 +3366,17 @@
   "editPrinterPowerWattsInvalid": "Digite um número de 0 a 10000",
   "controllerMoveUnsupported": "O firmware desta impressora não aceita comandos de movimento.",
   "controllerNoTargetControl": "O firmware desta impressora não aceita aqui uma temperatura alvo.",
-  "cameraNotSetUp": "Esta impressora não tem câmera configurada"
+  "cameraNotSetUp": "Esta impressora não tem câmera configurada",
+  "pfmUpload": "Enviar arquivo",
+  "pfmUploading": "Enviando…",
+  "pfmUploadUnsupported": "Só é possível enviar arquivos G-code, BGCode e 3MF para a impressora",
+  "pfmUploaded": "{name} enviado",
+  "pfmUploadExistsTitle": "Já está na impressora",
+  "pfmUploadExistsBody": "{name} já está nesta pasta. “Manter ambos” salva o novo arquivo como cópia numerada.",
+  "pfmKeepBoth": "Manter ambos",
+  "pfmReplace": "Substituir",
+  "pfmPrint": "Imprimir",
+  "pfmPrintConfirmTitle": "Iniciar a impressão?",
+  "pfmPrintConfirmBody": "Imprimir {file} em {printer} agora? Começa assim que você confirmar.",
+  "pfmPrintStarted": "Imprimindo {file}"
 }

@@ -12462,4 +12462,49 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get cameraNotSetUp =>
       'Für diesen Drucker ist keine Kamera eingerichtet';
+
+  @override
+  String get pfmUpload => 'Datei hochladen';
+
+  @override
+  String get pfmUploading => 'Hochladen…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Nur G-Code-, BGCode- und 3MF-Dateien können an einen Drucker gesendet werden';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name hochgeladen';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Schon auf dem Drucker';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name liegt schon in diesem Ordner. „Beide behalten“ speichert die neue Datei als nummerierte Kopie.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Beide behalten';
+
+  @override
+  String get pfmReplace => 'Ersetzen';
+
+  @override
+  String get pfmPrint => 'Drucken';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Druck starten?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return '$file jetzt auf $printer drucken? Der Druck startet sofort nach der Bestätigung.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return '$file wird gedruckt';
+  }
 }
