@@ -220,6 +220,51 @@ void main() {
       expect(await offered(tester, status: dirty, gateOn: true), isTrue);
     });
 
+    testWidgets('not while a print is under way, whatever the flag says', (
+      tester,
+    ) async {
+      for (final state in ['RUNNING', 'PAUSE', 'PREPARE']) {
+        final printing = PrinterStatus(
+          id: 1,
+          connected: true,
+          state: state,
+          awaitingPlateClear: true,
+        );
+        expect(
+          await offered(tester, status: printing, gateOn: true),
+          isFalse,
+          reason: state,
+        );
+      }
+    });
+
+    testWidgets('not on a Klipper and an OctoPrint mid-print, as captured', (
+      tester,
+    ) async {
+      for (final provider in ['klipper', 'octoprint']) {
+        final status = PrinterStatus.fromJson(
+          readFixture('printbuddy/status_${provider}_printing.json')
+              as Map<String, dynamic>,
+        );
+        expect(status.awaitingPlateClear, isTrue, reason: 'as the server sent');
+        expect(
+          await offered(tester, status: status, gateOn: true),
+          isFalse,
+          reason: provider,
+        );
+      }
+    });
+
+    testWidgets('a finished job still offers it', (tester) async {
+      const finished = PrinterStatus(
+        id: 1,
+        connected: true,
+        state: 'FINISH',
+        awaitingPlateClear: true,
+      );
+      expect(await offered(tester, status: finished, gateOn: true), isTrue);
+    });
+
     testWidgets('an unreachable printer is offered it too', (tester) async {
       // Releasing the gate sends nothing to the machine — it is bambuddy's own
       // flag — and under Auto Power Off "plate dirty, printer off" is how every

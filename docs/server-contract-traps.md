@@ -601,8 +601,8 @@ Started from storage with a long G-code (400 `G4 P500` dwells), so the stand-ins
 `test/fixtures/printbuddy/status_klipper_printing.json` and `status_octoprint_printing.json` are the raw
 `GET /printers/{id}/status` of each, mid-print.
 
-- **No layers, no time left**: `layer_num: 0`, `total_layers: 0`, `remaining_time: 0`, `print_speed:
-  null`. A card that prints the pair shows `0/0`; the web shows layers only for `total_layers > 0`
+- **No layers, no time left**: `layer_num: 0`, `total_layers: 0`, `remaining_time: 0`, `speed_level: 2` (a constant,
+  not a reading: speed stays gated by `canSetSpeed`). A card that prints the pair shows `0/0`; the web shows layers only for `total_layers > 0`
   (`PrintersPage.tsx`, `hasCompactLayers`), and so does `PrinterStatus.reportsLayers` now, on the cards,
   the wall tile, the controller's saver, the watch and the home widget.
 - **What a status carries while it prints**: `state: RUNNING`, the file in `current_print`,

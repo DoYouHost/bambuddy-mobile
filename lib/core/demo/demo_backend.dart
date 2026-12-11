@@ -586,9 +586,9 @@ class DemoBackend {
           if (s.length == 4 && at(3, 'upload') && m == 'POST') {
             return _uploadPrinterFile(pid, q, uploadInFlight);
           }
-          // No print starts in the demo yet: its non-Bambu machines never print
-          // (stage 4d gives them a job), so the answer is the server's and the
-          // card stays as it was.
+          // A start is answered as the server does and changes nothing: what
+          // prints is the "printing machines" setting's (`_printOrder`), not a
+          // file the user picked.
           if (s.length == 4 && at(3, 'start') && m == 'POST') {
             final path = q['path'] ?? '';
             if (path.isEmpty) return demoRefuse(422, 'path: field required');
@@ -1986,8 +1986,9 @@ class DemoBackend {
     // panel and — except the Snapmaker U1, whose feeders arrive as one named unit —
     // no AMS.
     // Their rows carry none of the Bambu-only keys (plate changer, dispatch
-    // priority), as a Printbuddy's do not, and they never print — the demo's
-    // print cycle, queue and statistics stay as they were.
+    // priority), as a Printbuddy's do not. They print only when the "printing
+    // machines" setting asks for more than the default, and the demo's print
+    // cycle, queue and statistics stay as they were.
     {
       'id': 9,
       'name': 'Voron 2.4',
@@ -2579,6 +2580,9 @@ class DemoBackend {
     // ETA on each, and an average that is none of them.
     final frac = ((_elapsedSec + id * 900) % _printCycleSec) / _printCycleSec;
     if (http) {
+      // Its own point in the cycle: `id * 900` puts the Ender where the P2S is.
+      final httpFrac =
+          ((_elapsedSec + id * 900 + 450) % _printCycleSec) / _printCycleSec;
       // As a Klipper and an OctoPrint report a print (captured on the stand-ins,
       // test/fixtures/printbuddy/status_*_printing.json): the file and the
       // percent, no layers and no time left, no slicer pauses.
@@ -2588,7 +2592,7 @@ class DemoBackend {
         'current_print': '$job.gcode',
         'subtask_name': '$job.gcode',
         'gcode_file': '$job.gcode',
-        'progress': _r1(frac * 100),
+        'progress': _r1(httpFrac * 100),
         'temperatures': {
           ...idle['temperatures'] as Map<String, dynamic>,
           'nozzle': _r1(215 + _wiggle(1.2, phase: id * 20)),

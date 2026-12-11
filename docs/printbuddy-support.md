@@ -1140,6 +1140,18 @@ printers (read-only list), Wear and widgets. One contract file per touched surfa
 parametrised by server. Hidden-feature copy checked (nothing says "update the server"
 where the cause is the flavor — a Printbuddy user cannot upgrade to a Bambuddy version).
 
+**Known from 4d, decided 2026-12-11: status consumers learn the provider here, not before.**
+A `PrinterStatus` does not know what machine it came from, and three consumers read a Klipper's or an
+OctoPrint's mid-print frame as a Bambu's (measured on the captured `status_*_printing.json`):
+- `etaRank` reads `remaining_time: 0` with a progress as "finishing right now" (`0`), so the machine
+  leads "Next available", the ongoing notification says "ETA soon" and the watch polls every 30 s;
+- `jobUnderway` needs `layer_num >= 1`, and a layerless machine reports `0` for the whole job, so the
+  25/50/75/90 % milestone alerts never fire (the finished and failed alerts do);
+- anything else that asks a status "is this a prep phase?" by its layer.
+The fix is to carry the provider to these readers (the statuses map joined with the printer list), so a
+Bambu's rules stay exactly as they are; a threshold on progress was considered and left out, since it
+would move Bambu's ordering too.
+
 ### Stage 6 — Printbuddy's own features: backlog, not scheduled
 Out of the parity scope (decision 2), recorded so a later plan starts from facts.
 Ranked by what a user of the fork would most miss; each is its own feature with its

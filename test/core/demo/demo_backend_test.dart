@@ -616,7 +616,7 @@ void main() {
     });
 
     test(
-      'they sit idle and never print: the demo\'s print cycle is untouched',
+      'they sit idle by default: the demo\'s print cycle is untouched',
       () async {
         for (final p in (await machines()).values) {
           expect(p.status!.state, 'IDLE', reason: p.printer.name);
@@ -660,6 +660,23 @@ void main() {
           expect(status.progress, greaterThan(0));
           expect(status.reportsLayers, isFalse, reason: 'no layers: 0/0');
           expect(status.remainingTime ?? 0, 0);
+        }
+      });
+
+      test('each is at a point of its own in the cycle', () async {
+        final byId = {
+          for (final p in (await PrintersRepository(dio).fetchAll()))
+            if (p.status?.isPrinting ?? false) p.printer.id: p.status!.progress,
+        };
+        expect(byId.keys, containsAll([1, 2, 4, 5, 6, 9, 10]));
+        // Two of the older machines already share a point (ids 1 and 6); the new
+        // ones must not add to that.
+        for (final id in [9, 10]) {
+          final others = [
+            for (final e in byId.entries)
+              if (e.key != id) e.value,
+          ];
+          expect(others, isNot(contains(byId[id])), reason: 'printer $id');
         }
       });
 

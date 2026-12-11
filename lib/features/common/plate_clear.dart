@@ -57,6 +57,11 @@ ControlOffer plateClearOffer(
   bool? printerOverride,
 }) {
   if (status?.awaitingPlateClear != true) return ControlOffer.hidden;
+  // A print under way has a plate nobody is waiting to clear. The server raises
+  // the flag at a print's end and a Printbuddy's job started after an unconfirmed
+  // one still carries it (measured on both stand-ins); the web asks the same
+  // (`PrintersPage.tsx`: `needsPlateClear && !isPrintingOrPaused`).
+  if (status?.isPrinting == true) return ControlOffer.hidden;
   final offer = switch (printerOverride ?? required) {
     true => ControlOffer.offered,
     false => ControlOffer.hidden,
