@@ -380,7 +380,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                     printerId: printerId,
                     printerName: name,
                     printing: printing,
-                    canSkipObjects: traits.canSkipObjects,
+                    traits: traits,
                   ),
                 ),
             ],
@@ -797,16 +797,16 @@ class _HeaderActions extends StatelessWidget {
     required this.printerId,
     required this.printerName,
     required this.printing,
-    required this.canSkipObjects,
+    required this.traits,
   });
 
   final int printerId;
   final String printerName;
   final bool printing;
 
-  /// Only a Bambu lists the objects of a print; the route is a bare 500 on any
-  /// other provider.
-  final bool canSkipObjects;
+  /// What the machine's provider offers: files, a camera, skipping objects (only
+  /// a Bambu lists the objects of a print; the route is a bare 500 elsewhere).
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context) {
@@ -814,25 +814,29 @@ class _HeaderActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _HeaderIconButton(
-          id: 'printer.files',
-          tooltip: l10n.pfmTooltip,
-          icon: Icons.folder_outlined,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => PrinterFileManagerScreen(
-                printerId: printerId,
-                printerName: printerName,
+        if (traits.canBrowseFiles) ...[
+          _HeaderIconButton(
+            id: 'printer.files',
+            tooltip: l10n.pfmTooltip,
+            icon: Icons.folder_outlined,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PrinterFileManagerScreen(
+                  printerId: printerId,
+                  printerName: printerName,
+                  traits: traits,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: DashSpace.sm),
+          const SizedBox(width: DashSpace.sm),
+        ],
         Consumer(
           builder: (context, ref, _) {
             final refusal = cameraRefusal(
               l10n,
               ref.watch(cameraAccessProvider(printerId)),
+              hasCamera: traits.hasCamera,
             );
             return _HeaderIconButton(
               id: 'printer.camera',
@@ -852,7 +856,7 @@ class _HeaderActions extends StatelessWidget {
           },
         ),
         // Skip objects only makes sense during an active print.
-        if (printing && canSkipObjects) ...[
+        if (printing && traits.canSkipObjects) ...[
           const SizedBox(width: DashSpace.sm),
           _HeaderIconButton(
             id: 'printer.skip_objects',

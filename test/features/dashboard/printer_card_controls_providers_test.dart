@@ -25,6 +25,7 @@ PrinterWithStatus _item(
   String? provider,
   String state = 'IDLE',
   int? fan,
+  bool camera = false,
 }) {
   final status = {
     ...readFixture('printbuddy/status_$rowProvider.json')
@@ -42,7 +43,14 @@ PrinterWithStatus _item(
     'cooling_fan_speed': ?fan,
   };
   return PrinterWithStatus(
-    printer: Printer.fromJson({..._row(rowProvider), 'provider': ?provider}),
+    printer: Printer.fromJson({
+      ..._row(rowProvider),
+      'provider': ?provider,
+      if (camera) ...{
+        'external_camera_enabled': true,
+        'external_camera_url': 'http://cam.local/stream',
+      },
+    }),
     status: PrinterStatus.fromJson(status),
   );
 }
@@ -131,6 +139,62 @@ void main() {
           );
           expect(byLogId('controls.speed'), findsOneWidget);
           expect(byLogId('printer.skip_objects'), findsOneWidget);
+        });
+      });
+
+      group('the files', () {
+        for (final (provider, offered) in [
+          ('klipper', true),
+          ('octoprint', true),
+          ('prusalink', true),
+          ('elegoo_sdcp', true),
+          ('prusaconnect', false),
+        ]) {
+          testWidgets(
+            'of a $provider ${offered ? 'open' : 'have nothing behind them'}',
+            (tester) async {
+              await _pump(
+                tester,
+                _item('klipper', provider: provider),
+                layout: layout,
+                expand: true,
+              );
+              expect(
+                byLogId('printer.files'),
+                offered ? findsOneWidget : findsNothing,
+              );
+            },
+          );
+        }
+      });
+
+      group('the camera', () {
+        // The web's rule: a Klipper's or an OctoPrint's address is not a stream,
+        // so the button is there only for a camera somebody set up.
+        for (final row in ['klipper', 'octoprint']) {
+          testWidgets('of a $row with none set up is closed, and says why', (
+            tester,
+          ) async {
+            await _pump(tester, _item(row), layout: layout, expand: true);
+            expect(find.byTooltip(pl.cameraNotSetUp), findsOneWidget);
+            expect(find.byTooltip(pl.cameraTooltip), findsNothing);
+          });
+
+          testWidgets('of a $row with one set up opens', (tester) async {
+            await _pump(
+              tester,
+              _item(row, camera: true),
+              layout: layout,
+              expand: true,
+            );
+            expect(find.byTooltip(pl.cameraTooltip), findsOneWidget);
+            expect(find.byTooltip(pl.cameraNotSetUp), findsNothing);
+          });
+        }
+
+        testWidgets('of a Bambu needs nothing set up', (tester) async {
+          await _pump(tester, _item('bambu'), layout: layout, expand: true);
+          expect(find.byTooltip(pl.cameraTooltip), findsOneWidget);
         });
       });
 

@@ -8,6 +8,7 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/models/printer_download_job.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/models/printer_file.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -33,10 +34,15 @@ class PrinterFileManagerScreen extends ConsumerStatefulWidget {
     super.key,
     required this.printerId,
     required this.printerName,
+    this.traits,
   });
 
   final int printerId;
   final String printerName;
+
+  /// What the printer's provider can do with its storage; null reads as a Bambu,
+  /// which can do all of it.
+  final PrinterTraits? traits;
 
   @override
   ConsumerState<PrinterFileManagerScreen> createState() =>
@@ -840,24 +846,27 @@ class _PrinterFileManagerScreenState
                 ),
               )
             else ...[
-              logTag(
-                'printer_files.download',
-                TextButton.icon(
-                  onPressed: _download,
-                  icon: const Icon(Icons.download),
-                  label: Text(l10n.pfmDownload),
+              if (widget.traits?.canDownloadFiles ?? true)
+                logTag(
+                  'printer_files.download',
+                  TextButton.icon(
+                    onPressed: _download,
+                    icon: const Icon(Icons.download),
+                    label: Text(l10n.pfmDownload),
+                  ),
                 ),
-              ),
-              const SizedBox(width: DashSpace.xs),
-              logTag(
-                'printer_files.delete',
-                TextButton.icon(
-                  onPressed: _delete,
-                  style: TextButton.styleFrom(foregroundColor: t.dangerInk),
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(l10n.pfmDelete),
+              if (widget.traits?.canDeleteFiles ?? true) ...[
+                const SizedBox(width: DashSpace.xs),
+                logTag(
+                  'printer_files.delete',
+                  TextButton.icon(
+                    onPressed: _delete,
+                    style: TextButton.styleFrom(foregroundColor: t.dangerInk),
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(l10n.pfmDelete),
+                  ),
                 ),
-              ),
+              ],
             ],
           ],
         ),

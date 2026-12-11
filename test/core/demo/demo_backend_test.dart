@@ -624,6 +624,19 @@ void main() {
       },
     );
 
+    test(
+      'the Voron has a camera set up, the OctoPrint and the U1 none',
+      () async {
+        final all = await machines();
+
+        expect(all[9]!.printer.hasExternalCamera, isTrue);
+        expect(all[10]!.printer.hasExternalCamera, isFalse);
+        expect(all[11]!.printer.hasExternalCamera, isFalse);
+        expect(DemoBackend.instance.cameraFrames(9), isNotEmpty);
+        expect(DemoBackend.instance.cameraFrames(10), isEmpty);
+      },
+    );
+
     test('a Klipper says where it is and that it has no light', () async {
       final s = (await machines())[9]!.status!;
 

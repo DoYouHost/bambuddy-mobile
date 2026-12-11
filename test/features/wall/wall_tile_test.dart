@@ -309,6 +309,41 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('a machine with no camera set up', () {
+    Printer klipper({bool camera = false}) => Printer.fromJson({
+      'id': 1,
+      'name': 'X1C-01',
+      'provider': 'klipper',
+      if (camera) ...{
+        'external_camera_enabled': true,
+        'external_camera_url': 'http://cam.local/stream',
+      },
+    });
+
+    testWidgets('gets the tile without a picture, camera wall or not', (
+      tester,
+    ) async {
+      await pumpTile(tester, _printing, camera: true, printer: klipper());
+      await tester.pump();
+
+      expect(find.byType(WallCamera), findsNothing);
+      expect(find.text('X1C-01'), findsOneWidget);
+      expect(find.text('64%'), findsOneWidget);
+    });
+
+    testWidgets('gets its picture once one is set up', (tester) async {
+      await pumpTile(
+        tester,
+        _printing,
+        camera: true,
+        printer: klipper(camera: true),
+      );
+      await tester.pump();
+
+      expect(find.byType(WallCamera), findsOneWidget);
+    });
+  });
+
   group('with a camera', () {
     testWidgets('keeps the status on the picture, without the big percent', (
       tester,

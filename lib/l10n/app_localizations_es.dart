@@ -12503,4 +12503,7 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get controllerNoTargetControl =>
       'El firmware de esta impresora no permite fijar aquí una temperatura.';
+
+  @override
+  String get cameraNotSetUp => 'Esta impresora no tiene una cámara configurada';
 }

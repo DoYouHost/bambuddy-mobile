@@ -347,4 +347,111 @@ void main() {
       });
     },
   );
+
+  group('the camera', () {
+    Printer row(String provider, {bool? enabled, String? url}) =>
+        Printer.fromJson({
+          'id': 1,
+          'name': 'p',
+          'provider': provider,
+          'external_camera_enabled': ?enabled,
+          'external_camera_url': ?url,
+        });
+    const online = PrinterStatus(id: 1, connected: true);
+    const offline = PrinterStatus(id: 1, connected: false);
+
+    test('a Bambu has its own, set up or not', () {
+      expect(traitsOf(row('bambu'), null).hasCamera, isTrue);
+      expect(traitsOf(null, null).hasCamera, isTrue);
+    });
+
+    for (final provider in [
+      'klipper',
+      'mainsail',
+      'fluidd',
+      'octoprint',
+      'prusalink',
+      'prusaconnect',
+      'somethingnew',
+    ]) {
+      test('a $provider has what was set up and nothing more', () {
+        expect(traitsOf(row(provider), online).hasCamera, isFalse);
+        expect(
+          traitsOf(
+            row(provider, enabled: true, url: 'http://c'),
+            null,
+          ).hasCamera,
+          isTrue,
+        );
+      });
+    }
+
+    test('a URL switched off, blank or missing is no camera', () {
+      expect(
+        traitsOf(
+          row('klipper', enabled: false, url: 'http://c'),
+          online,
+        ).hasCamera,
+        isFalse,
+      );
+      expect(
+        traitsOf(row('klipper', enabled: true, url: '  '), online).hasCamera,
+        isFalse,
+      );
+      expect(
+        traitsOf(row('klipper', enabled: true), online).hasCamera,
+        isFalse,
+      );
+    });
+
+    test('an Elegoo has its own stream while connected, not before', () {
+      expect(traitsOf(row('elegoo_sdcp'), online).hasCamera, isTrue);
+      expect(traitsOf(row('elegoo_sdcp'), offline).hasCamera, isFalse);
+      expect(traitsOf(row('elegoo_sdcp'), null).hasCamera, isFalse);
+    });
+
+    test('the URL is never kept, userinfo and all', () {
+      final printer = row(
+        'octoprint',
+        enabled: true,
+        url: 'http://user:secret@cam/stream',
+      );
+      expect(printer.hasExternalCamera, isTrue);
+      expect(printer.toString(), isNot(contains('secret')));
+    });
+  });
+
+  group('the printer\'s files', () {
+    Printer row(String provider) =>
+        Printer.fromJson({'id': 1, 'name': 'p', 'provider': provider});
+
+    // browse, download, delete — per provider's client in `printer_providers/`.
+    for (final (provider, browse, download, delete) in [
+      ('bambu', true, true, true),
+      ('klipper', true, true, false),
+      ('mainsail', true, true, false),
+      ('fluidd', true, true, false),
+      ('octoprint', true, true, true),
+      ('prusalink', true, true, true),
+      ('elegoo_sdcp', true, false, false),
+      ('prusaconnect', false, false, false),
+      ('somethingnew', true, false, false),
+    ]) {
+      test('$provider: browse $browse, download $download, delete $delete', () {
+        final traits = traitsOf(row(provider), null);
+        expect(traits.canBrowseFiles, browse);
+        expect(traits.canDownloadFiles, download);
+        expect(traits.canDeleteFiles, delete);
+      });
+    }
+
+    test('nothing known is a Bambu, which can do all of it', () {
+      final traits = traitsOf(null, null);
+      expect([
+        traits.canBrowseFiles,
+        traits.canDownloadFiles,
+        traits.canDeleteFiles,
+      ], everyElement(isTrue));
+    });
+  });
 }

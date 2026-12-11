@@ -30,9 +30,18 @@ class PrinterFile {
     // Server key is `is_directory`; treat only an explicit true as a dir.
     isDirectory: json['is_directory'] == true,
     size: toInt(json['size']),
-    modifiedAt: dateTimeFromJson(json['mtime']),
+    modifiedAt: _mtimeFromJson(json['mtime']),
   );
 }
+
+/// Seconds since the epoch (an OctoPrint's `mtime`, which the server passes on as
+/// it got it) or the ISO text the rest send.
+DateTime? _mtimeFromJson(Object? value) => value is num
+    ? DateTime.fromMillisecondsSinceEpoch(
+        (value * 1000).round(),
+        isUtc: true,
+      ).toLocal()
+    : dateTimeFromJson(value);
 
 /// One directory listing from `GET /printers/{id}/files`, plus whether the
 /// server managed to talk to the printer at all.

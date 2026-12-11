@@ -159,7 +159,7 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
               dual,
               enabled,
               l10n,
-              cameraOf: camera ? item.printer.name : null,
+              cameraOf: camera && traits.hasCamera ? item.printer.name : null,
             ),
           ),
       ],

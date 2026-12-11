@@ -12461,6 +12461,9 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get controllerNoTargetControl =>
       'O firmware desta impressora não aceita aqui uma temperatura alvo.';
+
+  @override
+  String get cameraNotSetUp => 'Esta impressora não tem câmara configurada';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24929,4 +24932,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get controllerNoTargetControl =>
       'O firmware desta impressora não aceita aqui uma temperatura alvo.';
+
+  @override
+  String get cameraNotSetUp => 'Esta impressora não tem câmera configurada';
 }

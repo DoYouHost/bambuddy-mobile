@@ -5432,5 +5432,6 @@
   "editPrinterPowerWattsHelp": "Durchschnittliche Aufnahme für die Energieschätzung. Leer lassen für keine.",
   "editPrinterPowerWattsInvalid": "Gib eine Zahl von 0 bis 10000 ein",
   "controllerMoveUnsupported": "Die Firmware dieses Druckers nimmt keine Bewegungsbefehle an.",
-  "controllerNoTargetControl": "Die Firmware dieses Druckers nimmt hier keine Zieltemperatur an."
+  "controllerNoTargetControl": "Die Firmware dieses Druckers nimmt hier keine Zieltemperatur an.",
+  "cameraNotSetUp": "Für diesen Drucker ist keine Kamera eingerichtet"
 }

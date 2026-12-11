@@ -62,10 +62,17 @@ DashboardState singlePrinterDashboard({
   String? model,
   PrinterProvider provider = PrinterProvider.bambu,
   int id = controllerTestPrinterId,
+  bool externalCamera = false,
 }) => DashboardState(
   printers: [
     PrinterWithStatus(
-      printer: Printer(id: id, name: name, model: model, provider: provider),
+      printer: Printer(
+        id: id,
+        name: name,
+        model: model,
+        provider: provider,
+        hasExternalCamera: externalCamera,
+      ),
       status: status ?? PrinterStatus(id: id, connected: true, state: 'IDLE'),
     ),
   ],
@@ -90,6 +97,7 @@ Future<void> pumpControllerPanel(
   String name = 'P',
   String? model,
   PrinterProvider provider = PrinterProvider.bambu,
+  bool externalCamera = false,
   Size size = const Size(844, 390),
   Map<String, Object> prefs = const {},
   List<Override> overrides = const [],
@@ -109,6 +117,7 @@ Future<void> pumpControllerPanel(
           name: name,
           model: model,
           provider: provider,
+          externalCamera: externalCamera,
         ),
       ),
       inertStatusesOverride,

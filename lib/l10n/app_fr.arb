@@ -5432,5 +5432,6 @@
   "editPrinterPowerWattsHelp": "Consommation moyenne, pour l'estimation d'énergie. Laisser vide si aucune.",
   "editPrinterPowerWattsInvalid": "Saisissez un nombre de 0 à 10000",
   "controllerMoveUnsupported": "Le firmware de cette imprimante n'accepte aucune commande de déplacement.",
-  "controllerNoTargetControl": "Le firmware de cette imprimante n'accepte pas de consigne ici."
+  "controllerNoTargetControl": "Le firmware de cette imprimante n'accepte pas de consigne ici.",
+  "cameraNotSetUp": "Aucune caméra n'est configurée pour cette imprimante"
 }

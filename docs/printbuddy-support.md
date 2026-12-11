@@ -1094,6 +1094,23 @@ Decided with measurements:
 - Printing a print on the stand-ins, the print-start flow and the files stay in 4c/4d, so the queue's
   and the print dialog's model-keyed rules (`isGcodeCompatible`, snippets) still read `model`.
 
+**Stage 4c result (2026-12-11, in progress).**
+
+Landed: the camera and the printer's storage read what the provider has. `Printer.hasExternalCamera`
+(the fact only, never the URL) and `PrinterTraits.hasCamera` follow the web's rule: a Bambu, a
+connected Elegoo, or any machine with a camera set up; the cards, the wall tile and the controller
+(overview and Move tab) all ask the traits, and a closed camera says "No camera is set up for this
+printer". `canBrowseFiles` / `canDownloadFiles` / `canDeleteFiles` hide the files button of a Prusa
+Connect and the download and delete of what a provider's client cannot do — notably **delete on a
+Klipper, which is a bare 500 in Printbuddy** (wrong Moonraker route). An OctoPrint's `mtime` (epoch
+seconds) is read. The demo lists G-code (not Bambu folders) for its three machines and gives the Voron
+a camera. Contract tests: `printbuddy_camera_contract_test.dart`, `printbuddy_files_contract_test.dart`;
+measurements in `server-contract-traps.md`.
+
+Not yet: uploading a file to the printer and starting a print from its storage (`files/upload`,
+`files/start`; the routes work on both stand-ins). They are new controls in the file manager and wait
+for a decision on how they look.
+
 ### Stage 5 — Parity sweep (~3 days)
 Walk §5 top to bottom on Printbuddy: queue, archives, library, inventory, projects,
 maintenance, stats, settings hub, users/groups/keys, notifications monitor, virtual

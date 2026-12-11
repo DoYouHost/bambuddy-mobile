@@ -5432,5 +5432,6 @@
   "editPrinterPowerWattsHelp": "Consumo medio, para la estimación de energía. Déjalo vacío si no hay.",
   "editPrinterPowerWattsInvalid": "Introduce un número de 0 a 10000",
   "controllerMoveUnsupported": "El firmware de esta impresora no acepta comandos de movimiento.",
-  "controllerNoTargetControl": "El firmware de esta impresora no permite fijar aquí una temperatura."
+  "controllerNoTargetControl": "El firmware de esta impresora no permite fijar aquí una temperatura.",
+  "cameraNotSetUp": "Esta impresora no tiene una cámara configurada"
 }

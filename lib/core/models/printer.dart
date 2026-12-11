@@ -34,6 +34,7 @@ class Printer {
     this.apiUrl,
     this.providerOptions,
     this.powerWatts,
+    this.hasExternalCamera = false,
     this.customImageFilename,
   });
 
@@ -143,6 +144,13 @@ class Printer {
   @JsonKey(fromJson: toDoubleOrNull)
   final double? powerWatts;
 
+  /// A camera was set up for this machine by hand: `external_camera_enabled` with
+  /// a URL behind it, which is how the web decides a Klipper or an OctoPrint has
+  /// one (`printerCamera.ts`). Only the fact is kept, never the URL: the server
+  /// returns it as typed, with any `user:pass@` in it.
+  @JsonKey(readValue: _externalCameraOf)
+  final bool hasExternalCamera;
+
   /// The file name of the picture the user chose for this printer
   /// (`custom_image_filename`), or null for the model's own.
   final String? customImageFilename;
@@ -155,6 +163,13 @@ class Printer {
 
 WledConfig? _wledFromJson(Object? json) =>
     json is Map<String, dynamic> ? WledConfig.fromJson(json) : null;
+
+Object? _externalCameraOf(Map<dynamic, dynamic> json, String _) {
+  final url = json['external_camera_url'];
+  return json['external_camera_enabled'] == true &&
+      url is String &&
+      url.trim().isNotEmpty;
+}
 
 Object? _keysOf(Map<dynamic, dynamic> json, String _) =>
     json.keys.cast<String>().toList();

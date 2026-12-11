@@ -4743,5 +4743,6 @@
   "editPrinterPowerWattsHelp": "Średni pobór, do szacowania energii. Puste oznacza brak.",
   "editPrinterPowerWattsInvalid": "Wpisz liczbę od 0 do 10000",
   "controllerMoveUnsupported": "Firmware tej drukarki nie przyjmuje poleceń ruchu.",
-  "controllerNoTargetControl": "Firmware tej drukarki nie przyjmuje tu temperatury docelowej."
+  "controllerNoTargetControl": "Firmware tej drukarki nie przyjmuje tu temperatury docelowej.",
+  "cameraNotSetUp": "Ta drukarka nie ma skonfigurowanej kamery"
 }

@@ -550,6 +550,40 @@ server does, not what the names suggest.
   results say `needs_auth: true`. The `/16` that `/discovery/info` reports in Docker would take
   minutes to walk; the contract test scans a `/24`.
 
+### Files and the camera on a Klipper and an OctoPrint (measured 2026-12-11, `printbuddy:dev` + stand-ins)
+
+- **The routes are the Bambu's, answered from the provider's own client** (`_provider_for_printer`
+  in `printers.py`): `files`, `files/download`, `DELETE files`, `files/download-zip` and `storage`
+  all work for both; `files/upload` and `files/start` are Printbuddy's own (a Bambuddy has neither).
+  What differs is the data and what each client has behind the route.
+- **`mtime` is not always text.** A Klipper's is ISO (`2026-12-11T18:02:06+00:00`), an OctoPrint's
+  is **seconds since the epoch** (`"mtime": 1797012126`), passed on as the client had it. A reader that
+  takes text only loses every OctoPrint date (`PrinterFile._mtimeFromJson`). A directory has no date on
+  a Klipper (`null`) and a size on an OctoPrint.
+- **A folder is made by uploading into it** (`path=/sub`); there is no mkdir route. Uploading a name
+  that exists is a **409** unless `conflict_strategy` is `rename` (answers `renamed: true`) or
+  `delete_replace`; a file that is not `.gcode/.gco/.g/.bgcode/.3mf` is a 400.
+- **A Moonraker cannot delete a file.** `delete_file` posts to `server/files/delete_file`, a route
+  Moonraker does not have (its own is `DELETE /server/files/{root}/{path}`,
+  [file manager docs](https://moonraker.readthedocs.io/en/latest/external_api/file_manager/)),
+  so `DELETE files` is a **bare 500** on a Klipper, a Mainsail and a Fluidd, and so is
+  `conflict_strategy=delete_replace`. The app does not offer delete there
+  (`PrinterTraits.canDeleteFiles`). An OctoPrint deletes files and folders; a missing file is a 500.
+- **Source only** (no stand-in): a Prusa Connect's client lists nothing and refuses upload, start and
+  delete (`printer_providers/prusaconnect.py`); an Elegoo has no download or delete and its
+  `upload_file` takes no `storage`, which the route passes, so the upload is a `TypeError` (502).
+  `canBrowseFiles`, `canDownloadFiles` and `canDeleteFiles` encode that.
+- **Start** (`files/start?path=`) answers `{"status":"started"}` on both stand-ins; they finish the job
+  at once, so no print in progress was captured (stage 4d).
+- **The camera has no flag**; the same `camera/stream` and `camera/snapshot` routes serve every
+  provider, and a machine with no camera answers an error frame inside a 200 stream
+  (`Error: Camera connection failed…`) and a 503 snapshot. The web opens the camera for a Bambu, for
+  an Elegoo that is connected and for any other machine **only with `external_camera_enabled` and a
+  URL** (`utils/printerCamera.ts`), so `Printer.hasExternalCamera` keeps that one fact and **never the
+  URL**, which the server returns as typed, userinfo included. The server would also serve a webcam
+  Moonraker reports without one being set up (`_moonraker_discovered_camera_source`); the web ignores
+  it and so does the app, so such a Klipper has no camera button until a URL is set.
+
 ## Deliberate deviations from the web
 
 The web is the default ([AGENTS.md](../AGENTS.md)); these are the places the app follows

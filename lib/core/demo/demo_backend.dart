@@ -296,6 +296,9 @@ class DemoBackend {
     2: 'photos/mop-station',
     4: 'photos/rack-plate-17',
     5: 'photos/rack-plate-21',
+    // The Voron has a webcam set up; the OctoPrint and the U1 have none, which
+    // is what the camera button then says.
+    9: 'photos/mop-station',
   };
 
   /// Six seconds of the maintainer's chamber camera recording this very job,
@@ -1976,6 +1979,8 @@ class DemoBackend {
       'access_code': 'moonraker',
       'provider': 'klipper',
       'api_url': 'http://192.168.4.31:7125',
+      'external_camera_enabled': true,
+      'external_camera_url': 'http://192.168.4.31/webcam/?action=stream',
       'model': null,
       'location': 'Workshop',
       'is_active': true,
@@ -3618,7 +3623,36 @@ class DemoBackend {
     return 'application/octet-stream';
   }
 
+  /// What a Klipper's or an OctoPrint's storage lists: G-code files and a folder,
+  /// not a Bambu's `cache` / `timelapse` / `ipcam`. A Klipper dates a file in ISO
+  /// text, an OctoPrint in seconds since the epoch, as the real servers do.
+  List<Map<String, dynamic>> _gcodeStorage(String path, String provider) {
+    Object? mtime(int days) => provider == 'octoprint'
+        ? _daysAgo(days).millisecondsSinceEpoch ~/ 1000
+        : isoUtc(_daysAgo(days));
+    Map<String, dynamic> file(String dir, String name, int size, int days) => {
+      'name': name,
+      'path': '$dir/$name',
+      'is_directory': false,
+      'size': size,
+      'mtime': mtime(days),
+    };
+    return switch (path) {
+      '/' => [
+        {'name': 'calibration', 'path': '/calibration', 'is_directory': true},
+        file('', 'Voron cube.gcode', 1843200, 1),
+        file('', 'Cable chain.gcode', 3276800, 4),
+      ],
+      '/calibration' => [file('/calibration', 'Temp tower.gcode', 912384, 9)],
+      _ => const [],
+    };
+  }
+
   Object _printerFiles(String path, int printerId) {
+    final provider = rowById(_printers, printerId)?['provider'];
+    if (provider is String && provider != 'bambu') {
+      return {'path': path, 'files': _gcodeStorage(path, provider)};
+    }
     final files = switch (path) {
       '/' => [
         {'name': 'cache', 'path': '/cache', 'is_directory': true, 'size': 0},

@@ -12593,4 +12593,8 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get controllerNoTargetControl =>
       'Le firmware de cette imprimante n\'accepte pas de consigne ici.';
+
+  @override
+  String get cameraNotSetUp =>
+      'Aucune caméra n\'est configurée pour cette imprimante';
 }

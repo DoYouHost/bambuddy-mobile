@@ -34,5 +34,7 @@ Printer _$PrinterFromJson(Map<String, dynamic> json) => Printer(
   apiUrl: json['api_url'] as String?,
   providerOptions: json['provider_options'] as String?,
   powerWatts: toDoubleOrNull(json['power_watts']),
+  hasExternalCamera:
+      _externalCameraOf(json, 'has_external_camera') as bool? ?? false,
   customImageFilename: json['custom_image_filename'] as String?,
 );

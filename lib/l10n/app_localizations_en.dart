@@ -12335,4 +12335,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get controllerNoTargetControl =>
       'This printer\'s firmware takes no target here.';
+
+  @override
+  String get cameraNotSetUp => 'No camera is set up for this printer';
 }

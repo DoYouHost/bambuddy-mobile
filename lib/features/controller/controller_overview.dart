@@ -61,7 +61,11 @@ class ControllerOverview extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: _ViewCard(printerId: printerId, status: status),
+                child: _ViewCard(
+                  printerId: printerId,
+                  status: status,
+                  hasCamera: traits.hasCamera,
+                ),
               ),
               for (final control in controls) ...[
                 const SizedBox(height: DashSpace.md),
@@ -201,7 +205,11 @@ class _LargeOverview extends ConsumerWidget {
     final left = column([
       SizedBox(
         height: _stripHeight,
-        child: _ViewCard(printerId: printerId, status: status),
+        child: _ViewCard(
+          printerId: printerId,
+          status: status,
+          hasCamera: traits.hasCamera,
+        ),
       ),
       if (printing && reachable)
         _Lifecycle(printerId: printerId, status: status),
@@ -249,10 +257,18 @@ class _LargeOverview extends ConsumerWidget {
 /// The camera, or — with "Live camera" off — the cover of the file being
 /// printed. Without a cover, an icon and "No preview".
 class _ViewCard extends ConsumerWidget {
-  const _ViewCard({required this.printerId, required this.status});
+  const _ViewCard({
+    required this.printerId,
+    required this.status,
+    required this.hasCamera,
+  });
 
   final int printerId;
   final PrinterStatus? status;
+
+  /// `PrinterTraits.hasCamera`: with none, the cover takes the place of the
+  /// stream, as it does for a camera the account may not watch.
+  final bool hasCamera;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -267,6 +283,7 @@ class _ViewCard extends ConsumerWidget {
     // So does a camera this account may not watch.
     final live =
         liveSetting &&
+        hasCamera &&
         (status?.connected ?? false) &&
         ref.watch(cameraAccessProvider(printerId)) == CameraAccess.allowed;
     return Container(

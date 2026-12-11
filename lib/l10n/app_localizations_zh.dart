@@ -11796,4 +11796,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get controllerNoTargetControl => '这台打印机的固件不接受在此设置目标温度。';
+
+  @override
+  String get cameraNotSetUp => '此打印机尚未设置摄像头';
 }

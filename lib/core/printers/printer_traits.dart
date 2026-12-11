@@ -34,6 +34,10 @@ final class PrinterTraits {
     required this.canSetNozzleTemp,
     required this.canSetBedTemp,
     required this.canSetFan,
+    required this.hasCamera,
+    required this.canBrowseFiles,
+    required this.canDownloadFiles,
+    required this.canDeleteFiles,
   });
 
   final PrinterProvider provider;
@@ -108,12 +112,48 @@ final class PrinterTraits {
   /// `set_fan_speed`, which PrusaLink and Prusa Connect lack.
   final bool canSetFan;
 
+  /// The camera button has something behind it. The web's rule
+  /// (`printerCamera.ts`, `canOpenPrinterCamera`): a Bambu has its own, an Elegoo
+  /// has the stream it serves once connected, any other machine only the camera
+  /// somebody set up for it. [hasCameraOf] is the same rule for a caller that has
+  /// no whole printer to hand.
+  final bool hasCamera;
+
+  // The printer's own storage, as `printers.py` reaches it for each provider
+  // (`list_files`, `download_file`, `delete_file` of `printer_providers/*.py`)
+  // and as measured on a Klipper and an OctoPrint (docs/server-contract-traps.md,
+  // "Files on a Klipper and an OctoPrint"). A Prusa Connect's client lists
+  // nothing and refuses the rest; an Elegoo's has no download or delete.
+
+  /// The storage can be listed (`files`).
+  final bool canBrowseFiles;
+
+  /// A file can be fetched (`files/download`). Where the client has none, the
+  /// route is a 404 for a file that is there.
+  final bool canDownloadFiles;
+
+  /// A file can be removed (`DELETE files`). A Moonraker is **not** among them:
+  /// Printbuddy posts to `server/files/delete_file`, which Moonraker does not
+  /// have (its route is `DELETE /server/files/{root}/{path}`), so the server
+  /// answers a bare 500, on a real Klipper as on the stand-in.
+  final bool canDeleteFiles;
+
   /// Whether [fan] ('part', 'aux', 'aux2', 'chamber') can be set. A Bambu's four
   /// are; for any other provider only the part-cooling fan has been measured
   /// to take it, and `aux2` is a 400 there.
   bool canSetFanOf(String fan) =>
       canSetFan && (provider.isBambu || fan == 'part');
 }
+
+/// See [PrinterTraits.hasCamera]. An unknown provider has only what was set up.
+bool hasCameraOf(
+  PrinterProvider provider, {
+  required bool externalCamera,
+  bool? connected,
+}) =>
+    provider.isBambu ||
+    externalCamera ||
+    (provider == PrinterProvider.elegooSdcp && connected == true);
 
 /// Providers whose client has the method each route calls, from
 /// `printer_providers/*.py` (the Bambu client has them all).
@@ -126,6 +166,15 @@ const _gcodeProviders = {
   'prusalink',
   'prusaconnect',
 };
+const _downloadProviders = {
+  'bambu',
+  'klipper',
+  'mainsail',
+  'fluidd',
+  'octoprint',
+  'prusalink',
+};
+const _deleteProviders = {'bambu', 'octoprint', 'prusalink'};
 const _fanProviders = {
   'bambu',
   'klipper',
@@ -176,6 +225,14 @@ PrinterTraits traitsOf(Printer? printer, PrinterStatus? status) {
     canSetNozzleTemp: _temperatureProviders.contains(provider.id),
     canSetBedTemp: _temperatureProviders.contains(provider.id),
     canSetFan: _fanProviders.contains(provider.id),
+    canBrowseFiles: provider.id != 'prusaconnect',
+    canDownloadFiles: _downloadProviders.contains(provider.id),
+    canDeleteFiles: _deleteProviders.contains(provider.id),
+    hasCamera: hasCameraOf(
+      provider,
+      externalCamera: printer?.hasExternalCamera ?? false,
+      connected: status?.connected,
+    ),
   );
 }
 

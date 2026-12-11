@@ -544,22 +544,25 @@ class _DenseTools extends ConsumerWidget {
           ),
         ),
       if (connected) ...[
-        _ToolButton(
-          id: 'printer.files',
-          icon: Icons.folder_outlined,
-          tooltip: l10n.pfmTooltip,
-          onPressed: () => push(
-            PrinterFileManagerScreen(
-              printerId: printerId,
-              printerName: printerName,
+        if (traits.canBrowseFiles)
+          _ToolButton(
+            id: 'printer.files',
+            icon: Icons.folder_outlined,
+            tooltip: l10n.pfmTooltip,
+            onPressed: () => push(
+              PrinterFileManagerScreen(
+                printerId: printerId,
+                printerName: printerName,
+                traits: traits,
+              ),
             ),
           ),
-        ),
         Consumer(
           builder: (context, ref, _) {
             final refusal = cameraRefusal(
               l10n,
               ref.watch(cameraAccessProvider(printerId)),
+              hasCamera: traits.hasCamera,
             );
             return _ToolButton(
               id: 'printer.camera',

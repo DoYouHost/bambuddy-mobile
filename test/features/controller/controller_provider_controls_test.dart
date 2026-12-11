@@ -2,7 +2,9 @@ import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/features/controller/controller_heat.dart';
 import 'package:bambuddy_mobile/features/controller/controller_move.dart';
+import 'package:bambuddy_mobile/features/camera/camera_pane.dart';
 import 'package:bambuddy_mobile/features/controller/controller_overview.dart';
+import 'package:bambuddy_mobile/features/wall/wall_camera.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,6 +44,7 @@ void main() {
     PrinterStatus status, {
     required PrinterProvider provider,
     String? model,
+    bool externalCamera = false,
   }) async {
     commands = RecordingCommands();
     await pumpControllerPanel(
@@ -50,6 +53,7 @@ void main() {
       status: status,
       model: model,
       provider: provider,
+      externalCamera: externalCamera,
       size: _phone,
       overrides: [
         printerCommandsRepositoryProvider.overrideWithValue(commands),
@@ -57,6 +61,58 @@ void main() {
       ],
     );
   }
+
+  group('the camera of a Klipper', () {
+    // The live camera setting is on by default. A Klipper's address is not a
+    // stream, so the picture appears only for a camera somebody set up.
+    testWidgets('is not streamed on the overview with none set up', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const ControllerOverview(printerId: 1),
+        _printing(),
+        provider: PrinterProvider.klipper,
+      );
+      expect(find.byType(WallCamera), findsNothing);
+    });
+
+    testWidgets('is streamed on the overview once one is set up', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const ControllerOverview(printerId: 1),
+        _printing(),
+        provider: PrinterProvider.klipper,
+        externalCamera: true,
+      );
+      expect(find.byType(WallCamera), findsOneWidget);
+    });
+
+    testWidgets('has no card on the move tab with none set up', (tester) async {
+      await pump(
+        tester,
+        const ControllerMove(printerId: 1),
+        _idle(),
+        provider: PrinterProvider.klipper,
+      );
+      expect(find.byType(CameraPane), findsNothing);
+    });
+
+    testWidgets('has its card on the move tab once one is set up', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const ControllerMove(printerId: 1),
+        _idle(),
+        provider: PrinterProvider.klipper,
+        externalCamera: true,
+      );
+      expect(find.byType(CameraPane), findsOneWidget);
+    });
+  });
 
   group('the overview while printing', () {
     for (final provider in [

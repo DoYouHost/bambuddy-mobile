@@ -3414,5 +3414,6 @@
   "editPrinterPowerWattsHelp": "平均功耗，用于估算能耗。留空表示不设置。",
   "editPrinterPowerWattsInvalid": "请输入 0 到 10000 之间的数字",
   "controllerMoveUnsupported": "这台打印机的固件不接受移动指令。",
-  "controllerNoTargetControl": "这台打印机的固件不接受在此设置目标温度。"
+  "controllerNoTargetControl": "这台打印机的固件不接受在此设置目标温度。",
+  "cameraNotSetUp": "此打印机尚未设置摄像头"
 }

@@ -20329,6 +20329,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This printer\'s firmware takes no target here.'**
   String get controllerNoTargetControl;
+
+  /// No description provided for @cameraNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'No camera is set up for this printer'**
+  String get cameraNotSetUp;
 }
 
 class _AppLocalizationsDelegate

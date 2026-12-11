@@ -12557,4 +12557,7 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get controllerNoTargetControl =>
       'Firmware tej drukarki nie przyjmuje tu temperatury docelowej.';
+
+  @override
+  String get cameraNotSetUp => 'Ta drukarka nie ma skonfigurowanej kamery';
 }
