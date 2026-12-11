@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/capabilities/capability_specs.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_identity.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_manifest.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_manifest_repository.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,7 +30,7 @@ ServerManifest manifest(bool Function(ServerFeature f) says) => ServerManifest(
 ServerVersionService service({
   required String repo,
   required String version,
-  Future<ServerManifest?> Function()? manifest,
+  Future<ServerManifest?> Function(ServerIdentity)? manifest,
   bool reachable = true,
 }) {
   final dio = Dio()
@@ -78,7 +81,7 @@ void main() {
           final s = service(
             repo: 'maziggy/bambuddy',
             version: version,
-            manifest: () async {
+            manifest: (_) async {
               asked++;
               return entry.value;
             },
@@ -101,7 +104,7 @@ void main() {
       final s = service(
         repo: 'maziggy/bambuddy',
         version: 'nightly',
-        manifest: () async => manifest((_) => true),
+        manifest: (_) async => manifest((_) => true),
       );
 
       expect(await s.declares(ServerFeature.queueTodo), isNull);
@@ -118,7 +121,8 @@ void main() {
           final s = service(
             repo: repo,
             version: '1.3.3',
-            manifest: () async => manifest((f) => f != ServerFeature.queueTodo),
+            manifest: (_) async =>
+                manifest((f) => f != ServerFeature.queueTodo),
           );
 
           expect(await s.declares(ServerFeature.queueTodo), isFalse);
@@ -132,7 +136,7 @@ void main() {
           final s = service(
             repo: repo,
             version: '0.2.5.7b1',
-            manifest: () async => manifest((_) => true),
+            manifest: (_) async => manifest((_) => true),
           );
 
           expect(await s.declares(ServerFeature.queueTodo), isTrue);
@@ -144,7 +148,7 @@ void main() {
       final s = service(
         repo: 'vmhomelab/Printbuddy',
         version: '0.2.5.7b1',
-        manifest: () async => null,
+        manifest: (_) async => null,
       );
 
       expect(await s.declares(ServerFeature.usersSlimListing), isNull);
@@ -163,7 +167,7 @@ void main() {
       final s = service(
         repo: 'vmhomelab/Printbuddy',
         version: '0.2.5.7b1',
-        manifest: () async => const ServerManifest(declared: {}),
+        manifest: (_) async => const ServerManifest(declared: {}),
       );
 
       expect(await s.declares(ServerFeature.queueTodo), isNull);
@@ -175,7 +179,7 @@ void main() {
         repo: 'vmhomelab/Printbuddy',
         version: '0.2.5.7b1',
         reachable: false,
-        manifest: () async {
+        manifest: (_) async {
           asked++;
           return manifest((_) => true);
         },
@@ -191,7 +195,7 @@ void main() {
       final s = service(
         repo: 'vmhomelab/Printbuddy',
         version: '0.2.5.7b1',
-        manifest: () async => manifest((_) => true),
+        manifest: (_) async => manifest((_) => true),
       );
       final latch = ObservedCapability(ServerFeature.queueTodo, s);
 
@@ -207,7 +211,7 @@ void main() {
           final s = service(
             repo: 'vmhomelab/Printbuddy',
             version: '0.2.5.7b1',
-            manifest: () async => null,
+            manifest: (_) async => null,
           );
           final latch = ObservedCapability(
             ServerFeature.queueTodo,
@@ -299,4 +303,209 @@ void main() {
       },
     );
   });
+
+  group('the manifest handle of a service', () {
+    test('is read once for every capability that asks', () async {
+      var reads = 0;
+      final s = service(
+        repo: 'vmhomelab/Printbuddy',
+        version: '0.2.5.7b1',
+        manifest: (_) async {
+          reads++;
+          return manifest((_) => true);
+        },
+      );
+
+      for (final f in ServerFeature.values) {
+        await s.declares(f);
+      }
+      await Future.wait([for (final f in ServerFeature.values) s.declares(f)]);
+
+      expect(reads, 1, reason: 'dozens of latches ask, on every call');
+    });
+
+    test('and is not read at all by a Bambuddy', () async {
+      var reads = 0;
+      final s = service(
+        repo: 'maziggy/bambuddy',
+        version: '1.3.3',
+        manifest: (_) async {
+          reads++;
+          return null;
+        },
+      );
+
+      await s.declares(ServerFeature.queueTodo);
+
+      expect(reads, 0);
+    });
+
+    test(
+      'keeps an answer, and asks again for none only after the retry window',
+      () async {
+        var reads = 0;
+        var answer = false;
+        final s = service(
+          repo: 'vmhomelab/Printbuddy',
+          version: '0.2.5.7b1',
+          manifest: (_) async {
+            reads++;
+            return answer ? manifest((_) => true) : null;
+          },
+        );
+        final start = DateTime(2026, 12, 12, 9);
+
+        Future<bool?> at(Duration after) => withClock(
+          Clock.fixed(start.add(after)),
+          () => s.declares(ServerFeature.queueTodo),
+        );
+
+        expect(await at(Duration.zero), isNull);
+        expect(await at(const Duration(minutes: 4)), isNull);
+        expect(reads, 1, reason: 'inside the window it does not ask again');
+
+        answer = true;
+        expect(await at(const Duration(minutes: 6)), isTrue);
+        expect(reads, 2);
+
+        expect(await at(const Duration(days: 2)), isTrue);
+        expect(
+          reads,
+          2,
+          reason: 'an answer is kept for the life of the service',
+        );
+      },
+    );
+
+    test('a read that is slow does not make a second one', () async {
+      final landing = Completer<ServerManifest?>();
+      var reads = 0;
+      final s = service(
+        repo: 'vmhomelab/Printbuddy',
+        version: '0.2.5.7b1',
+        manifest: (_) {
+          reads++;
+          return landing.future;
+        },
+      );
+
+      final asks = [
+        s.declares(ServerFeature.queueTodo),
+        s.declares(ServerFeature.wled),
+      ];
+      await pumpEventQueue();
+      landing.complete(manifest((_) => true));
+
+      expect(await Future.wait(asks), [true, true]);
+      expect(reads, 1);
+    });
+  });
+
+  group('the provider while the user moves on', () {
+    ProviderContainer watched(
+      Completer<ServerIdentity?> identity,
+      _CountingRepository repository,
+    ) {
+      final container = ProviderContainer(
+        retry: neverRetry,
+        overrides: [
+          serverProfileProvider.overrideWith(_SwitchableProfile.new),
+          serverIdentityProvider.overrideWith((ref) => identity.future),
+          serverManifestRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+      // Watched, as a gate on screen does: a rebuild is then run, not dropped.
+      container.listen(serverManifestProvider, (_, _) {});
+      return container;
+    }
+
+    const printbuddyA = ServerProfile(
+      baseUrl: 'http://a',
+      authMode: AuthMode.none,
+      flavor: ServerFlavor.printbuddy,
+    );
+    const printbuddyB = ServerProfile(
+      baseUrl: 'http://b',
+      authMode: AuthMode.none,
+      flavor: ServerFlavor.printbuddy,
+    );
+    ServerIdentity? whoever() => ServerIdentity.tryParse({
+      'version': '1',
+      'repo': 'vmhomelab/Printbuddy',
+    });
+
+    test('asks nothing for a profile that is gone', () async {
+      final identity = Completer<ServerIdentity?>();
+      final repository = _CountingRepository();
+      final container = watched(identity, repository);
+      final profile =
+          container.read(serverProfileProvider.notifier) as _SwitchableProfile;
+      profile.swap(printbuddyA);
+      await pumpEventQueue();
+
+      profile.swap(null);
+      identity.complete(whoever());
+      await pumpEventQueue();
+
+      expect(
+        repository.loads,
+        0,
+        reason: 'the server it was started for is not the one now',
+      );
+      expect(container.read(serverManifestProvider).value, isNull);
+    });
+
+    test(
+      'asks nothing of the server it moved to for the one it left',
+      () async {
+        final identity = Completer<ServerIdentity?>();
+        final repository = _CountingRepository();
+        final container = watched(identity, repository);
+        final profile =
+            container.read(serverProfileProvider.notifier)
+                as _SwitchableProfile;
+        profile.swap(printbuddyA);
+        await pumpEventQueue();
+
+        profile.swap(printbuddyB);
+        identity.complete(whoever());
+        await pumpEventQueue();
+
+        expect(repository.addresses, [
+          'http://b',
+        ], reason: 'never the address it began with');
+      },
+    );
+  });
+}
+
+class _SwitchableProfile extends ServerProfileNotifier {
+  @override
+  ServerProfile? build() => null;
+
+  void swap(ServerProfile? next) => state = next;
+}
+
+class _CountingRepository implements ServerManifestRepository {
+  int loads = 0;
+  final addresses = <String>[];
+
+  @override
+  Future<ServerManifest?> load({
+    required String baseUrl,
+    required ServerFlavor flavor,
+    ServerIdentity? identity,
+  }) async {
+    loads++;
+    addresses.add(baseUrl);
+    return null;
+  }
+
+  @override
+  void dispose() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName}');
 }

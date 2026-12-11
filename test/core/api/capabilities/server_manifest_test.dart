@@ -167,35 +167,44 @@ void main() {
       },
     );
 
-    test(
-      'every row is answered by its own questions, not by another row\'s',
-      () {
-        // Remove what one row asks for and only rows that share it may change.
-        final base = capabilitySpecs.entries.toList();
-        for (final dropped in base) {
-          final doc = documentSatisfying([
-            for (final e in base)
-              if (e.key != dropped.key) e.value,
-          ]);
-          final manifest = ServerManifest.fromDocument(
-            OpenApiDocument.tryParse(doc)!,
-          );
-          // The dropped row is no unless the others already cover all it needs
-          // (rows that ask for a route or field another row also asks for).
-          final others = documentSatisfying([
-            for (final e in base)
-              if (e.key != dropped.key) e.value,
-          ]);
-          final covered =
-              dropped.value.evaluate(OpenApiDocument.tryParse(others)!) == true;
-          expect(
-            manifest.declares(dropped.key),
-            covered,
-            reason: dropped.key.name,
-          );
-        }
-      },
-    );
+    test('no two rows ask the same question', () {
+      final seen = <String, String>{};
+      for (final e in capabilitySpecs.entries) {
+        final other = seen[e.value.canonical];
+        expect(other, isNull, reason: '${e.key.name} repeats $other');
+        seen[e.value.canonical] = e.key.name;
+      }
+    });
+
+    test('a row is answered by its own questions, not by another row\'s', () {
+      // Take away what one row asks for. It must turn to no — unless every
+      // question it asks is also asked by another row, which is then the only
+      // way it can stay yes. The shared questions are computed from the specs,
+      // not from evaluating them.
+      Set<String> atoms(CapabilitySpec spec) => switch (spec) {
+        AllSpec(:final parts) => {for (final p in parts) ...atoms(p)},
+        AnySpec(:final parts) => {for (final p in parts) ...atoms(p)},
+        _ => {spec.canonical},
+      };
+      for (final dropped in capabilitySpecs.entries) {
+        final others = [
+          for (final e in capabilitySpecs.entries)
+            if (e.key != dropped.key) e.value,
+        ];
+        final covered = atoms(
+          dropped.value,
+        ).every((a) => others.any((o) => atoms(o).contains(a)));
+        final manifest = ServerManifest.fromDocument(
+          OpenApiDocument.tryParse(documentSatisfying(others))!,
+        );
+
+        expect(
+          manifest.declares(dropped.key),
+          covered,
+          reason: dropped.key.name,
+        );
+      }
+    });
   });
 
   group('ServerManifest', () {
@@ -288,6 +297,12 @@ void main() {
     test('a document becomes answers', () {
       final text = jsonEncode(documentSatisfying(capabilitySpecs.values));
       expect(reduceManifest(text)?.declares(ServerFeature.queueTodo), isTrue);
+    });
+
+    test('a document that lists no routes answers nothing: no manifest', () {
+      // A server still starting, or a stub. An empty manifest would read as a
+      // server with none of the features, and replace a good cache with that.
+      expect(reduceManifest('{"openapi":"3.1.0","paths":{}}'), isNull);
     });
 
     test('what is not a document is no manifest, not an empty one', () {

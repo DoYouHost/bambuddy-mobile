@@ -640,4 +640,138 @@ void main() {
       expect(AllSpec([yes, no]).canonical, isNot(AnySpec([yes, no]).canonical));
     });
   });
+
+  group('what cannot be read is unknown, never no', () {
+    OpenApiDocument post(
+      Map<String, Object?> operation, {
+      Map<String, Object?> components = const {},
+    }) => parse({
+      'paths': {
+        '/api/v1/x': {'post': operation},
+      },
+      'components': components,
+    });
+
+    test('a parameter that is a dangling reference, for an enum', () {
+      final d = post({
+        'parameters': [
+          {r'$ref': '#/components/parameters/Missing'},
+        ],
+      });
+
+      expect(const EnumValueSpec('POST', '/x', 'a', 'b').evaluate(d), isNull);
+    });
+
+    test(
+      'a request body that is a reference nothing resolves, for a field and an enum',
+      () {
+        final d = post({
+          'requestBody': {r'$ref': '#/components/requestBodies/Gone'},
+        });
+
+        expect(const RequestFieldSpec('POST', '/x', 'a').evaluate(d), isNull);
+        expect(const EnumValueSpec('POST', '/x', 'a', 'b').evaluate(d), isNull);
+      },
+    );
+
+    test('a request body that is a reference something resolves is read', () {
+      final d = post(
+        {
+          'requestBody': {r'$ref': '#/components/requestBodies/Create'},
+        },
+        components: {
+          'requestBodies': {
+            'Create': {
+              'content': {
+                'application/json': {
+                  'schema': {
+                    'properties': {
+                      'label': {'type': 'string'},
+                      'kind': {
+                        'enum': ['a', 'b'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      );
+
+      expect(const RequestFieldSpec('POST', '/x', 'label').evaluate(d), isTrue);
+      expect(const RequestFieldSpec('POST', '/x', 'nope').evaluate(d), isFalse);
+      expect(
+        const EnumValueSpec('POST', '/x', 'kind', 'b').evaluate(d),
+        isTrue,
+      );
+    });
+
+    test('a body with no content map cannot be read either', () {
+      final d = post({
+        'requestBody': {'required': true},
+      });
+
+      expect(const RequestFieldSpec('POST', '/x', 'a').evaluate(d), isNull);
+    });
+
+    test('nesting past the depth that is followed', () {
+      Map<String, Object?> deep(int n) => n == 0
+          ? {
+              'properties': {
+                'a': {'type': 'string'},
+              },
+            }
+          : {
+              'allOf': [deep(n - 1)],
+            };
+      final d = post({
+        'requestBody': {
+          'content': {
+            'application/json': {'schema': deep(12)},
+          },
+        },
+      });
+
+      expect(const RequestFieldSpec('POST', '/x', 'a').evaluate(d), isNull);
+    });
+  });
+
+  group('a route listed twice', () {
+    Map<String, Object?> real() => {
+      'requestBody': {
+        'content': {
+          'application/json': {
+            'schema': {
+              'properties': {
+                'label': {'type': 'string'},
+              },
+            },
+          },
+        },
+      },
+    };
+
+    for (final bareFirst in [true, false]) {
+      test(
+        'the one that says more is the route, bare redirect ${bareFirst ? 'first' : 'last'}',
+        () {
+          final bare = {'post': <String, Object?>{}};
+          final full = {'post': real()};
+          final d = parse(
+            doc(
+              paths: bareFirst
+                  ? {'/api/v1/queue': bare, '/api/v1/queue/': full}
+                  : {'/api/v1/queue/': full, '/api/v1/queue': bare},
+            ),
+          );
+
+          expect(
+            const RequestFieldSpec('POST', '/queue/', 'label').evaluate(d),
+            isTrue,
+          );
+        },
+      );
+    }
+  });
 }

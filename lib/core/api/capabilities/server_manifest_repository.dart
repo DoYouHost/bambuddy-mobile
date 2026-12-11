@@ -47,6 +47,18 @@ class ServerManifestRepository {
   static Future<ServerManifest?> _reduceInIsolate(String text) =>
       Isolate.run(() => reduceManifest(text));
 
+  bool _disposed = false;
+
+  /// One read per key at a time: a regained contact rebuilds the provider while
+  /// the first read is still on the wire, and two fetches of 180 KB that race to
+  /// write the cache help nobody.
+  final _inFlight = <String, Future<ServerManifest?>>{};
+
+  /// After this, a read that is still out answers its caller and writes nothing:
+  /// the client it was made for belongs to a server the user has since left, and
+  /// its answers must not land in the cache of the next one (or of none).
+  void dispose() => _disposed = true;
+
   /// The manifest of the server at [baseUrl], or `null` when none can be had (the
   /// document is disabled, unreachable or not a document): that is *unknown*, and
   /// each gate resolves it with its own `whenUnknown`.
@@ -56,6 +68,24 @@ class ServerManifestRepository {
   /// stored for this address and flavor is offered, which is what an offline
   /// start has.
   Future<ServerManifest?> load({
+    required String baseUrl,
+    required ServerFlavor flavor,
+    ServerIdentity? identity,
+  }) {
+    final key = '$baseUrl|${flavor.id}|${identity?.buildId}';
+    return _inFlight[key] ??=
+        _load(
+          baseUrl: baseUrl,
+          flavor: flavor,
+          identity: identity,
+        ).whenComplete(() {
+          // A block: `remove` returns the very future being completed, and a
+          // callback that returns a future is awaited.
+          _inFlight.remove(key);
+        });
+  }
+
+  Future<ServerManifest?> _load({
     required String baseUrl,
     required ServerFlavor flavor,
     ServerIdentity? identity,
@@ -80,18 +110,20 @@ class ServerManifestRepository {
     final manifest = await _reduce(text);
     if (manifest == null) return matches ? cached.manifest : null;
 
-    await _store.write(
-      jsonEncode(
-        _Cached(
-          baseUrl: baseUrl,
-          flavor: flavor.id,
-          build: identity.buildId,
-          spec: spec,
-          fetchedAt: clock.now(),
-          manifest: manifest,
-        ).toJson(),
-      ),
-    );
+    if (!_disposed) {
+      await _store.write(
+        jsonEncode(
+          _Cached(
+            baseUrl: baseUrl,
+            flavor: flavor.id,
+            build: identity.buildId,
+            spec: spec,
+            fetchedAt: clock.now(),
+            manifest: manifest,
+          ).toJson(),
+        ),
+      );
+    }
     return manifest;
   }
 

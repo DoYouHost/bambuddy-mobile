@@ -305,6 +305,62 @@ void main() {
     });
   });
 
+  group('a read that must not do harm', () {
+    test('a document with no routes does not replace a good cache', () async {
+      await load(who: identity());
+      final before = store.value;
+      server.body = jsonEncode({
+        'openapi': '3.1.0',
+        'paths': <String, Object?>{},
+      });
+      now = now.add(const Duration(hours: 25));
+
+      final again = await load(who: identity());
+
+      expect(
+        again?.declares(ServerFeature.queueTodo),
+        isTrue,
+        reason: 'the good one stands',
+      );
+      expect(store.value, before, reason: 'nothing was written over it');
+    });
+
+    test('two reads of one server at once fetch once', () async {
+      // A regained contact rebuilds the provider while the first read is out.
+      final both = await Future.wait([
+        load(who: identity()),
+        load(who: identity()),
+      ]);
+
+      expect(server.asked, 1);
+      expect(store.writes, 1);
+      expect(both.first?.declared, both.last?.declared);
+    });
+
+    test('a read of another key is not folded into it', () async {
+      await Future.wait([
+        load(who: identity(ref: 'aaaaaaa')),
+        load(who: identity(ref: 'bbbbbbb')),
+      ]);
+
+      expect(server.asked, 2);
+    });
+
+    test(
+      'a client that has been let go answers its caller and writes nothing',
+      () async {
+        // The user logged out or moved to another server while it was on the wire.
+        final pending = load(who: identity());
+        repository.dispose();
+        final manifest = await pending;
+
+        expect(manifest?.declares(ServerFeature.queueTodo), isTrue);
+        expect(store.writes, 0);
+        expect(store.value, isNull);
+      },
+    );
+  });
+
   test(
     'goes through the client it was given, so its interceptors see the request',
     () async {

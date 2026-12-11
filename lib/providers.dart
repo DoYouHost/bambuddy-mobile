@@ -1029,22 +1029,33 @@ serverVersionServiceProvider = Provider<ServerVersionService>((ref) {
         );
       }
     },
-    // Read when a gate asks, never at construction: the manifest provider reads
-    // this service's identity, so a watch here would be a cycle.
-    manifest: () =>
-        alive ? ref.read(serverManifestProvider.future) : Future.value(),
+    // Read when a gate asks, through the repository and not the provider: a
+    // provider that is read and not watched is ended by a rebuild without ever
+    // answering. The repository folds this read into the provider's own.
+    manifest: (identity) async {
+      if (!alive || heardAt == null) return null;
+      // Taken when asked, and only a non-Bambuddy server ever asks: a Bambuddy
+      // must not need the settings store to be built at all.
+      return ref
+          .read(serverManifestRepositoryProvider)
+          .load(baseUrl: heardAt, flavor: identity.flavor, identity: identity);
+    },
   );
 });
 
 /// The cached manifest store and the repository that fills it. The client is the
 /// app's own, so a server behind a private CA, mutual TLS or Cloudflare Access is
 /// asked the way every other request is.
-final serverManifestRepositoryProvider = Provider<ServerManifestRepository>(
-  (ref) => ServerManifestRepository(
+final serverManifestRepositoryProvider = Provider<ServerManifestRepository>((
+  ref,
+) {
+  final repository = ServerManifestRepository(
     ref.watch(apiClientProvider).dio,
     ref.watch(settingsRepositoryProvider).manifestStore,
-  ),
-);
+  );
+  ref.onDispose(repository.dispose);
+  return repository;
+});
 
 /// What the connected server's own OpenAPI document says it can do, for a flavor
 /// whose capabilities are the document's (`CapabilityPolicy.manifest`); `null`
@@ -1059,17 +1070,22 @@ serverManifestProvider = FutureProvider<ServerManifest?>((ref) async {
     ),
   );
   if (profile == null) return null;
+  // Both before the first await: a provider that was rebuilt while the identity
+  // was being read may no longer be used.
+  final repository = ref.watch(serverManifestRepositoryProvider);
   final identity = await ref.watch(serverIdentityProvider.future);
-  // The profile may be gone by now (a logout during the read): then there is
-  // nothing to ask, and a Bambuddy reads nothing.
-  final flavor =
-      identity?.flavor ??
-      ref.read(serverProfileProvider)?.effectiveFlavor ??
-      ServerFlavor.bambuddy;
+  // The user may have logged out or moved to another server during the read:
+  // what was started for the one they left asks nothing of the next.
+  if (!ref.mounted) return null;
+  final current = ref.read(serverProfileProvider);
+  if (current == null || current.baseUrl != profile.$1) return null;
+  final flavor = identity?.flavor ?? current.effectiveFlavor;
   if (flavor.policy != CapabilityPolicy.manifest) return null;
-  return ref
-      .watch(serverManifestRepositoryProvider)
-      .load(baseUrl: profile.$1, flavor: flavor, identity: identity);
+  return repository.load(
+    baseUrl: profile.$1,
+    flavor: flavor,
+    identity: identity,
+  );
 });
 
 /// How many times contact with the server has been regained — the signal for

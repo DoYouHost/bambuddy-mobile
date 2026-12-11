@@ -31,7 +31,12 @@ final class OpenApiDocument {
       // entries; they are one route, and one of them may be the bare redirect.
       final merged = byShape.putIfAbsent(_shapeOf(key), () => {});
       for (final method in item.entries) {
-        merged.putIfAbsent(method.key, () => method.value);
+        final had = merged[method.key];
+        // Two entries for one method: the one that says more is the route, the
+        // other a bare redirect, whichever is listed first.
+        if (had == null || _weight(method.value) > _weight(had)) {
+          merged[method.key] = method.value;
+        }
       }
     }
     return OpenApiDocument._(byShape, json.cast<Object?, Object?>());
@@ -41,6 +46,8 @@ final class OpenApiDocument {
   final Map<Object?, Object?> _root;
 
   static const _prefix = '/api/v1';
+
+  static int _weight(Object? operation) => jsonEncode(operation).length;
 
   /// A route as the specs name it: no `/api/v1`, no trailing slash, and every
   /// path parameter as `{}` — FastAPI names them per route (`{printer_id}`,
@@ -98,7 +105,14 @@ final class OpenApiDocument {
       return;
     }
     yield schema;
-    if (depth > 8) return;
+    if (depth > 8) {
+      // Nesting this deep is not followed; a schema that goes on past it cannot
+      // be said to lack a field.
+      if (const ['allOf', 'anyOf', 'oneOf'].any(schema.containsKey)) {
+        unreadable();
+      }
+      return;
+    }
     for (final key in const ['allOf', 'anyOf', 'oneOf']) {
       final branches = schema[key];
       if (branches is! List) continue;
@@ -165,8 +179,8 @@ final class RequestFieldSpec extends CapabilitySpec {
   bool? evaluate(OpenApiDocument doc) {
     final op = doc.operation(method, path);
     if (op == null) return doc.hasRoutes ? false : null;
-    final body = op['requestBody'];
-    if (body is! Map) return false;
+    final body = _requestBody(doc, op);
+    if (body == null) return op['requestBody'] == null ? false : null;
     final content = body['content'];
     if (content is! Map) return null;
     return _fieldIn(doc, _jsonSchema(content), field);
@@ -246,17 +260,26 @@ final class EnumValueSpec extends CapabilitySpec {
 
     final candidates = <Object?>[];
     final params = _parameters(doc, op);
-    if (params != null) {
+    if (params == null) {
+      unreadable();
+    } else {
       for (final p in params) {
         if (p['name'] == field) candidates.add(p['schema']);
       }
     }
-    final body = op['requestBody'];
-    if (body is Map && body['content'] is Map) {
-      final schema = _jsonSchema(body['content'] as Map);
-      for (final part in doc.parts(schema, unreadable: unreadable)) {
-        final props = part['properties'];
-        if (props is Map && props[field] != null) candidates.add(props[field]);
+    if (op['requestBody'] != null) {
+      final body = _requestBody(doc, op);
+      final content = body?['content'];
+      if (content is! Map) {
+        unreadable();
+      } else {
+        final schema = _jsonSchema(content);
+        for (final part in doc.parts(schema, unreadable: unreadable)) {
+          final props = part['properties'];
+          if (props is Map && props[field] != null) {
+            candidates.add(props[field]);
+          }
+        }
       }
     }
     for (final candidate in candidates) {
@@ -386,6 +409,16 @@ final class ParamMaxSpec {
   }
 
   String get canonical => 'paramMax($method $path $name)';
+}
+
+/// The request body of [op], with a `$ref` to `components/requestBodies`
+/// followed; `null` when there is none or it cannot be read.
+Map<Object?, Object?>? _requestBody(
+  OpenApiDocument doc,
+  Map<Object?, Object?> op,
+) {
+  final raw = op['requestBody'];
+  return raw == null ? null : doc.resolve(raw);
 }
 
 /// The JSON schema of a `content` map, or null.

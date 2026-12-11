@@ -78,7 +78,8 @@ final class ServerManifest {
 
 /// Decodes and reduces a document in one go, for an isolate: a top-level
 /// function over a string, so it can be handed across. `null` for something
-/// that is not an OpenAPI document (a proxy's page, a disabled `/openapi.json`).
+/// that is not an OpenAPI document (a proxy's page, a disabled `/openapi.json`) or
+/// one that answers none of the questions.
 ServerManifest? reduceManifest(String documentText) {
   final Object? json;
   try {
@@ -87,7 +88,14 @@ ServerManifest? reduceManifest(String documentText) {
     return null;
   }
   final doc = OpenApiDocument.tryParse(json);
-  return doc == null ? null : ServerManifest.fromDocument(doc);
+  if (doc == null) return null;
+  final manifest = ServerManifest.fromDocument(doc);
+  // A document that lists no routes (a server still starting, a stub) answers
+  // nothing, and an empty manifest is not "a server with none of these": it must
+  // not replace one that was good.
+  final answersNothing =
+      manifest.declared.isEmpty && manifest.chamberTargetMaxC == null;
+  return answersNothing ? null : manifest;
 }
 
 /// A digest of every question the app asks. The cache key carries it, so a build

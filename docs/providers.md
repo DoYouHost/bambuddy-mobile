@@ -106,7 +106,11 @@ isolate takes over in the background.
   latch: a gate **watches** it, so a synchronous screen rebuilds when it lands, and
   nothing pushes into a latch (`ObservedCapability` has no `dispose()`, and
   `apiClientProvider` recreates its 55 instances). The latch's async `supported`
-  reaches it through `ServerVersionService.declares`, a read-only handle. Until it
+  reaches the same answers through `ServerVersionService.declares`, a read-only
+  handle that goes to the *repository* (one read per service, shared by every
+  capability) and **not** through this provider: a provider that is read and not
+  watched is ended by a rebuild without ever answering, and the capability waiting
+  on it would wait for good. Until it
   lands a gate on such a server is loading (or its `whenUnknown` where that is
   `true`), and a server whose document cannot be read answers each gate's
   `whenUnknown`.

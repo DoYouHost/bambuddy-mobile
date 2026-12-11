@@ -948,6 +948,20 @@ Deviations, each for a reason found while building:
   oracle proves the document says what the app believes; the existing Bambuddy contract
   files round-trip the writes of most silent-drop rows (`expectSentAsRecorded`), and none
   of those has been run against Printbuddy. That is stage 5's parity sweep, per row.
+- **The async path does not go through the provider.** `ServerVersionService.declares`
+  reads the manifest through the repository, once per service (an answer kept, no answer
+  asked again after 5 minutes). A first draft read `serverManifestProvider.future`, and
+  the review found that a provider that is read and not watched is ended by a rebuild
+  without ever answering: a capability awaiting it would have waited for good.
+- **Found by the stage 2 review** (agy neon high, six findings, all measured before
+  fixing): an empty-routes document replaced a good cache for 24 h (a document that
+  answers nothing is now no manifest); two entries for one route (with and without the
+  slash) kept the first, which may be the bare redirect (the one that says more wins);
+  `EnumValueSpec`, a `requestBody` that is a `$ref`, and nesting past the followed depth
+  read as *no* where they cannot be read (now unknown); a read in flight could write the
+  cache of the server the user had left (writes are dropped once the client is gone,
+  concurrent reads of one key fold into one, and the provider reads the profile again
+  after its await); and one test that compared a thing with itself.
 - **The watch** keeps its own `ServerVersionService` with no manifest handle: on a
   non-Bambuddy server its gates answer `whenUnknown`. A Bambuddy is untouched.
 

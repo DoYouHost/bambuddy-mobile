@@ -27,11 +27,40 @@ class ServerVersionService {
   final Dio _dio;
   final void Function(ServerFlavor flavor)? onFlavor;
 
-  /// The server's manifest, for a flavor whose capabilities are the document's
-  /// (`CapabilityPolicy.manifest`). A read-only handle, not a subscription: the
-  /// service asks when a gate asks, and never pushes into a latch. `null` where
-  /// the app has none to give (the watch's own service, a test).
-  final Future<ServerManifest?> Function()? manifest;
+  /// The server's manifest for [identity], for a flavor whose capabilities are the
+  /// document's (`CapabilityPolicy.manifest`). A read-only handle, not a
+  /// subscription: the service asks when a gate asks, and never pushes into a
+  /// latch. `null` where the app has none to give (the watch's own service, a
+  /// test).
+  ///
+  /// It does not go through a provider: a provider that is read and not watched is
+  /// ended by a rebuild without ever answering, and the capability awaiting it
+  /// would wait for good.
+  final Future<ServerManifest?> Function(ServerIdentity identity)? manifest;
+
+  Future<ServerManifest?>? _manifestRead;
+  DateTime? _manifestUnknownAt;
+
+  /// One read of the manifest per service, shared by every capability that asks —
+  /// there are dozens, each asking on every call. An answer is kept for the life
+  /// of the service (a new server, or a flavor that flipped, builds a new one);
+  /// no answer is asked again after [_retryAfter], like a failed version read.
+  Future<ServerManifest?> _manifestFor(ServerIdentity identity) {
+    final ask = manifest;
+    if (ask == null) return Future.value();
+    final running = _manifestRead;
+    final unknownAt = _manifestUnknownAt;
+    if (running != null &&
+        (unknownAt == null ||
+            clock.now().difference(unknownAt) < _retryAfter)) {
+      return running;
+    }
+    _manifestUnknownAt = null;
+    return _manifestRead = ask(identity).then((read) {
+      if (read == null) _manifestUnknownAt = clock.now();
+      return read;
+    });
+  }
 
   /// A read that failed is retried rather than remembered forever: a probe that
   /// ran while the network was down must not disable `auto` for the session. A
@@ -110,7 +139,7 @@ class ServerVersionService {
       case CapabilityPolicy.table:
         return id.version?.supports(feature);
       case CapabilityPolicy.manifest:
-        return (await manifest?.call())?.declares(feature);
+        return (await _manifestFor(id))?.declares(feature);
     }
   }
 
