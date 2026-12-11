@@ -39,8 +39,9 @@ class PrinterFilesRepository {
   Future<bool> supportsDownloadJobs() => _downloadJobs.supported;
 
   /// Whether the server takes an upload to the printer's storage and starts a
-  /// print from it (Printbuddy). Nothing observes it: the server's own schema
-  /// declares both routes, and there is no Bambuddy that has either.
+  /// print from it (Printbuddy). Settled by what [listFiles] sees (a Printbuddy's
+  /// listing carries `supported_print_extensions`), and for a flavor that answers
+  /// from its schema by the two routes it declares; no Bambuddy has either.
   late final uploadCapability = ObservedCapability(
     ServerFeature.printerFileUpload,
     _serverVersion,

@@ -49,6 +49,21 @@ class _FakeRepo extends PrinterFilesRepository {
   }
 }
 
+/// A job that is accepted and then gone: the download ends as lost, leaving the
+/// job it last saw (`preparing`) behind. A delete is then held until released.
+class _LostJobRepo extends _JobRepo {
+  _LostJobRepo(super.listing, {required super.started, required super.poll});
+
+  final deleteGate = Completer<void>();
+
+  @override
+  Future<PrinterDownloadJob?> downloadJob(int printerId, String jobId) async =>
+      null;
+
+  @override
+  Future<void> deleteFile(int printerId, String path) => deleteGate.future;
+}
+
 /// The printer answers with something the app cannot read: a delete fails with
 /// something that is not an `AppApiException`.
 class _UnreadableRepo extends _FakeRepo {
@@ -550,6 +565,34 @@ void main() {
         const Size(48, 48),
       );
       await abandonScreen(tester, repo);
+    });
+
+    testWidgets('a delete after a lost job shows no Cancel of that download', (
+      tester,
+    ) async {
+      final repo = _LostJobRepo(
+        oneFile,
+        started: _job(PrinterDownloadJobState.preparing, requested: 3),
+        poll: () => _job(PrinterDownloadJobState.preparing, requested: 3),
+      );
+      await pumpWith(tester, oneFile, repo: repo);
+      await startDownload(
+        tester,
+        pl,
+        budget: const Duration(seconds: 3),
+        until: () => find.byType(SnackBar).evaluate().isNotEmpty,
+      );
+      await tester.pumpAndSettle();
+
+      // The selection is still there; delete it and stay in the middle of that.
+      await tester.tap(find.text(pl.pfmDelete));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('printer_files_delete.confirm'));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byIcon(Icons.close), findsNothing);
+      repo.deleteGate.complete();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('a bundle short of the selection says what was left out', (

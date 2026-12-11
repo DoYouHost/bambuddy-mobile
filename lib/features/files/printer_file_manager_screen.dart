@@ -71,6 +71,12 @@ class _PrinterFileManagerScreenState
   // size is unknown. [_uploading] is what says one is running.
   bool _uploading = false;
   double? _uploadProgress;
+  // The system picker is open: a second tap must not open another, and the
+  // busy flag is not what says so (nothing is being transferred yet).
+  bool _picking = false;
+  // The busy work is a download, which is what the bar's transfer wording
+  // describes; a delete or a print start is busy too and says nothing of it.
+  bool _downloading = false;
   // Fraction of the running download, or null while the server has not said how
   // much there is to come.
   double? _downloadProgress;
@@ -137,6 +143,7 @@ class _PrinterFileManagerScreenState
   }
 
   Future<void> _loadStorage() async {
+    if (!mounted) return;
     final storage = await ref
         .read(printerFilesRepositoryProvider)
         .fetchStorage(widget.printerId);
@@ -229,6 +236,7 @@ class _PrinterFileManagerScreenState
     final paths = _selected.toList();
     setState(() {
       _busy = true;
+      _downloading = true;
       _downloadProgress = null;
       _job = null;
       _cancelRequested = false;
@@ -300,10 +308,11 @@ class _PrinterFileManagerScreenState
       _run = null;
       if (mounted) {
         // [_job] deliberately survives: the record above is written from it,
-        // and the next download clears it. Nothing reads it once [_busy] is
-        // false — the row is back to the selection count.
+        // and the next download clears it. Nothing reads it once [_downloading]
+        // is false — the row is back to the selection count.
         setState(() {
           _busy = false;
+          _downloading = false;
           _downloadProgress = null;
         });
       }
@@ -444,7 +453,8 @@ class _PrinterFileManagerScreenState
     }
   }
 
-  /// Whether this printer takes an upload and a print start from this server.
+  /// Whether this printer takes an upload from this server. Print has its own
+  /// question, [_canPrint].
   bool get _canUpload =>
       (widget.traits?.canUploadFiles ?? true) &&
       ref.watch(printerFileUploadProvider).orFalse;
@@ -453,10 +463,19 @@ class _PrinterFileManagerScreenState
   /// already there asks what to do (the server's 409), and only offers Replace
   /// where the provider can delete the old file.
   Future<void> _upload() async {
-    if (_busy) return;
+    if (_busy || _picking) return;
     final l10n = AppLocalizations.of(context);
-    final picked = await pickFileFromDevice();
-    if (!mounted || picked.outcome == DeviceFileOutcome.cancelled) return;
+    setState(() => _picking = true);
+    final PickedFileResult picked;
+    try {
+      picked = await pickFileFromDevice();
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+    // Something else may have started while the picker was open.
+    if (!mounted || _busy || picked.outcome == DeviceFileOutcome.cancelled) {
+      return;
+    }
     final file = picked.file;
     if (picked.outcome == DeviceFileOutcome.failed ||
         file == null ||
@@ -469,18 +488,22 @@ class _PrinterFileManagerScreenState
       return;
     }
     final repo = ref.read(printerFilesRepositoryProvider);
+    // The folder the user chose it for, kept for every attempt: browsing on while
+    // the upload runs must not send the retry after a 409 somewhere else.
+    final directory = _path;
     setState(() {
       _busy = true;
       _uploading = true;
       _uploadProgress = null;
     });
+    var uploaded = false;
     try {
       UploadConflict? onConflict;
       for (;;) {
         try {
           final sent = await repo.uploadFile(
             widget.printerId,
-            directory: _path,
+            directory: directory,
             filePath: file.path,
             filename: file.name,
             onConflict: onConflict,
@@ -490,6 +513,7 @@ class _PrinterFileManagerScreenState
           );
           if (!mounted) return;
           _snack(l10n.pfmUploaded(sent.path.split('/').last));
+          uploaded = true;
           break;
         } on AppApiException catch (e) {
           if (e.statusCode != 409 || onConflict != null) rethrow;
@@ -504,12 +528,6 @@ class _PrinterFileManagerScreenState
           });
         }
       }
-      setState(() {
-        _busy = false;
-        _uploading = false;
-      });
-      await _load();
-      await _loadStorage();
     } on AppApiException catch (e) {
       recordActionFailure(e, action: 'printer_files.upload', shown: mounted);
       if (mounted) _snack(e.localized(l10n));
@@ -520,6 +538,12 @@ class _PrinterFileManagerScreenState
           _uploading = false;
         });
       }
+    }
+    // After the flags are down, so the refresh cannot lower those of an action
+    // the user started meanwhile.
+    if (uploaded && mounted) {
+      await _load();
+      await _loadStorage();
     }
   }
 
@@ -648,7 +672,7 @@ class _PrinterFileManagerScreenState
                 IconButton(
                   icon: Icon(Icons.upload_file, color: t.textSecondary),
                   tooltip: l10n.pfmUpload,
-                  onPressed: _busy ? null : _upload,
+                  onPressed: _busy || _picking ? null : _upload,
                 ),
               ),
             logTag(
@@ -929,6 +953,9 @@ class _PrinterFileManagerScreenState
   /// can be cancelled, and the one where the counts mean files rather than
   /// bytes.
   bool get _preparing {
+    // [_job] outlives a download that ended early (a lost job, a failed poll):
+    // it describes nothing once another action is the one that is busy.
+    if (!_downloading) return false;
     final state = _job?.state;
     return state != null && !state.isTerminal;
   }
@@ -941,6 +968,8 @@ class _PrinterFileManagerScreenState
   /// this screen can tell.
   String? _phaseLabel(AppLocalizations l10n) {
     if (!_busy) return null;
+    if (_uploading) return l10n.pfmUploading;
+    if (!_downloading) return null;
     return _preparing ? l10n.pfmPreparingOnServer : l10n.pfmDownloading;
   }
 

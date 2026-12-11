@@ -2678,6 +2678,76 @@ void main() {
         );
       });
 
+      test('two uploads at once each land where they were sent', () async {
+        final other = File('${File(phoneFile).parent.path}/Other.gcode')
+          ..writeAsStringSync('G28\n');
+        await Future.wait([
+          send(printer: 9),
+          repo.uploadFile(
+            10,
+            directory: '/',
+            filePath: other.path,
+            filename: 'Other.gcode',
+          ),
+        ]);
+
+        expect(await names(9), contains('Benchy.gcode'));
+        expect(await names(9), isNot(contains('Other.gcode')));
+        expect(await names(10), contains('Other.gcode'));
+        expect(await names(10), isNot(contains('Benchy.gcode')));
+      });
+
+      test(
+        'replacing a file leaves the same name in another folder alone',
+        () async {
+          await send();
+          await send(dir: '/calibration');
+          await send(dir: '/calibration', onConflict: UploadConflict.replace);
+
+          expect(await names(9, '/'), contains('Benchy.gcode'));
+          expect(
+            (await names(9, '/calibration')).where((n) => n == 'Benchy.gcode'),
+            hasLength(1),
+          );
+        },
+      );
+
+      test(
+        'replacing a file that was there already leaves one, not two',
+        () async {
+          await send(
+            name: 'Voron cube.gcode',
+            onConflict: UploadConflict.replace,
+          );
+
+          final files = (await repo.listFiles(9, '/')).files;
+          expect(
+            files.where((f) => f.name == 'Voron cube.gcode'),
+            hasLength(1),
+          );
+          // The new one, with the size of what was sent.
+          expect(
+            files.singleWhere((f) => f.name == 'Voron cube.gcode').size,
+            400,
+          );
+        },
+      );
+
+      test(
+        'a folder asked for with a stray slash lists what is in it',
+        () async {
+          await send(dir: '/calibration');
+          for (final path in ['/calibration/', 'calibration']) {
+            final listed = await names(9, path);
+            expect(
+              listed,
+              containsAll(['Temp tower.gcode', 'Benchy.gcode']),
+              reason: path,
+            );
+          }
+        },
+      );
+
       test('a file that is not printable is a 400', () async {
         await expectLater(
           send(name: 'photo.png'),

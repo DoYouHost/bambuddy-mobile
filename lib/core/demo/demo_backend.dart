@@ -3666,6 +3666,10 @@ class DemoBackend {
   /// for a form.
   FormData? uploadInFlight;
 
+  /// Seeded files a replace took away, by printer, so the listing does not show
+  /// the old one beside the new.
+  final Map<int, Set<String>> _removedFiles = {};
+
   /// Files the demo's user sent to a printer's storage, by printer: `name`,
   /// `path`, `size` and `mtime` of each, listed beside the seeded ones.
   final Map<int, List<Map<String, dynamic>>> _uploadedFiles = {};
@@ -3712,7 +3716,11 @@ class DemoBackend {
           target = '$stem($i)$ext';
           renamed = true;
         case 'delete_replace':
-          _uploadedFiles[printerId]?.removeWhere((f) => f['name'] == name);
+          // This path only: the same name in another folder is another file.
+          _uploadedFiles[printerId]?.removeWhere(
+            (f) => f['path'] == join(name),
+          );
+          (_removedFiles[printerId] ??= {}).add(join(name));
           replaced = true;
         default:
           return demoRefuse(
@@ -3739,10 +3747,12 @@ class DemoBackend {
   }
 
   Object _printerFiles(String path, int printerId) {
-    final listing =
-        _seededPrinterFiles(path, printerId) as Map<String, dynamic>;
     final dir = '/${path.split('/').where((p) => p.isNotEmpty).join('/')}'
         .replaceAll(RegExp(r'/$'), '');
+    final listing =
+        _seededPrinterFiles(dir.isEmpty ? '/' : dir, printerId)
+            as Map<String, dynamic>;
+    final removed = _removedFiles[printerId] ?? const <String>{};
     return {
       ...listing,
       // The key a Printbuddy's listing carries and a Bambuddy's does not: what
@@ -3755,7 +3765,8 @@ class DemoBackend {
         '.gcode',
       ],
       'files': [
-        ...listing['files'] as List,
+        for (final f in listing['files'] as List)
+          if (!removed.contains((f as Map)['path'])) f,
         for (final f in _uploadedFiles[printerId] ?? const [])
           if ((f['path'] as String).substring(
                 0,

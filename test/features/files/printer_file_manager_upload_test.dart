@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_file.dart';
@@ -28,8 +30,16 @@ class _Repo extends PrinterFilesRepository {
   /// What each upload attempt answers, in turn; an empty queue succeeds.
   final answers = <Object>[];
 
+  /// Holds the next start / the next listing until completed.
+  Completer<void>? uploadGate;
+  Completer<void>? startGate;
+  Completer<void>? listGate;
+  int listings = 0;
+
   @override
   Future<PrinterFileListing> listFiles(int printerId, String path) async {
+    listings++;
+    if (listings > 1) await listGate?.future;
     uploadCapability.observe(present: printbuddy);
     return const PrinterFileListing(
       files: [
@@ -69,6 +79,9 @@ class _Repo extends PrinterFilesRepository {
     void Function(double? progress)? onProgress,
   }) async {
     uploads.add((dir: directory, name: filename, conflict: onConflict));
+    final gate = uploadGate;
+    uploadGate = null;
+    await gate?.future;
     if (answers.isNotEmpty) {
       final next = answers.removeAt(0);
       if (next is Exception) throw next;
@@ -82,6 +95,7 @@ class _Repo extends PrinterFilesRepository {
   @override
   Future<void> startPrint(int printerId, String path) async {
     starts.add(path);
+    await startGate?.future;
     if (answers.isNotEmpty) {
       final next = answers.removeAt(0);
       if (next is Exception) throw next;
@@ -290,6 +304,100 @@ void main() {
       await tester.tap(byLogId('printer_files.upload'));
       await tester.pumpAndSettle();
       expect(repo.uploads, hasLength(2));
+    });
+  });
+
+  group('Upload while the user keeps browsing', () {
+    testWidgets('a retry after a 409 goes where the upload was started', (
+      tester,
+    ) async {
+      picker.answer = pick('part.gcode');
+      final held = Completer<void>();
+      repo.answers.add(_exists);
+      await open(tester);
+      // Held on the first attempt, so the user can walk away from the folder.
+      repo.uploadGate = held;
+      await tester.tap(byLogId('printer_files.upload'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('calibration'));
+      await tester.pump(const Duration(milliseconds: 100));
+      held.complete();
+      await tester.pumpAndSettle();
+
+      await tester.tap(byLogId('printer_files_upload_conflict.replace'));
+      await tester.pumpAndSettle();
+
+      expect(repo.uploads.map((u) => u.dir), ['/', '/']);
+      expect(repo.uploads.last.conflict, UploadConflict.replace);
+    });
+
+    testWidgets('a second tap while the picker is open opens no second one', (
+      tester,
+    ) async {
+      picker.gate = Completer<void>();
+      picker.answer = pick('cube.gcode');
+      await open(tester);
+      await tester.tap(byLogId('printer_files.upload'));
+      await tester.pump();
+      await tester.tap(byLogId('printer_files.upload'), warnIfMissed: false);
+      await tester.pump();
+
+      expect(picker.opened, 1);
+      picker.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(repo.uploads, hasLength(1));
+    });
+
+    testWidgets('leaving while the list is read again raises nothing', (
+      tester,
+    ) async {
+      picker.answer = pick('cube.gcode');
+      await open(tester);
+      repo.listGate = Completer<void>();
+      await tester.tap(byLogId('printer_files.upload'));
+      await tester.pump(const Duration(milliseconds: 100));
+      // The upload is done and the listing is being read again: leave.
+      await tester.pumpWidget(const SizedBox());
+      repo.listGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('the bar while something else is busy', () {
+    testWidgets('does not say Downloading while a print is being started', (
+      tester,
+    ) async {
+      repo.startGate = Completer<void>();
+      await open(tester);
+      await select(tester, 'part.gcode');
+      await tester.tap(byLogId('printer_files.print'));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('printer_files_print.confirm'));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text(pl.pfmDownloading), findsNothing);
+      expect(find.text(pl.pfmSelected(1)), findsOneWidget);
+      repo.startGate!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('says Uploading, not Downloading, with a file selected', (
+      tester,
+    ) async {
+      picker.answer = pick('cube.gcode');
+      final gate = Completer<void>();
+      repo.uploadGate = gate;
+      await open(tester);
+      await select(tester, 'part.gcode');
+      await tester.tap(byLogId('printer_files.upload'));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text(pl.pfmDownloading), findsNothing);
+      expect(find.text(pl.pfmUploading), findsWidgets);
+      gate.complete();
+      await tester.pumpAndSettle();
     });
   });
 

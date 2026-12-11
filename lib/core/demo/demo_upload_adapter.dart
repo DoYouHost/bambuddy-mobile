@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:app_util/app_util.dart';
@@ -11,17 +13,20 @@ import 'demo_backend.dart';
 /// The shared [DemoHttpClientAdapter] answers a `FormData` request either by a
 /// callback that never sees the URL, or by [DemoBackend.handle] with the body
 /// dropped. An upload to a printer needs both its query (`path`,
-/// `conflict_strategy`) and the file's name, so the form is left where the backend
-/// reads it for the one request and the rest goes through the shared adapter
-/// unchanged.
+/// `conflict_strategy`) and the file's name, so an upload is answered here: after
+/// the latency, in one synchronous step that leaves the form where the backend
+/// reads it and takes it away again, so two uploads in flight never see each
+/// other's. Every other request goes through the shared adapter unchanged.
 class DemoUploadAdapter implements HttpClientAdapter {
   DemoUploadAdapter(this._backend, {Duration? latency})
-    : _inner = DemoHttpClientAdapter(
+    : _latency = latency ?? const Duration(milliseconds: 120),
+      _inner = DemoHttpClientAdapter(
         _backend.handle,
         latency: latency ?? const Duration(milliseconds: 120),
       );
 
   final DemoBackend _backend;
+  final Duration _latency;
   final DemoHttpClientAdapter _inner;
 
   @override
@@ -29,15 +34,34 @@ class DemoUploadAdapter implements HttpClientAdapter {
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
-  ) {
+  ) async {
     final data = options.data;
     if (data is! FormData) {
       return _inner.fetch(options, requestStream, cancelFuture);
     }
+    var cancelled = false;
+    unawaited(cancelFuture?.whenComplete(() => cancelled = true));
+    await Future<void>.delayed(_latency);
+    if (cancelled) {
+      throw DioException.requestCancelled(
+        requestOptions: options,
+        reason: 'cancelled before the demo backend answered',
+      );
+    }
+    final DemoResult result;
     _backend.uploadInFlight = data;
-    return _inner
-        .fetch(options.copyWith(data: null), null, cancelFuture)
-        .whenComplete(() => _backend.uploadInFlight = null);
+    try {
+      result = _backend.handle(options.method.toUpperCase(), options.uri, null);
+    } finally {
+      _backend.uploadInFlight = null;
+    }
+    return ResponseBody.fromString(
+      jsonEncode(result.body),
+      result.status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
   }
 
   @override
