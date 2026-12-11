@@ -210,6 +210,20 @@ void main() {
       expect(byLogId('controller.airduct'), findsNothing);
     });
 
+    testWidgets('an Elegoo\'s nozzle and bed are not "no chamber heater"', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const ControllerHeat(printerId: 1),
+        _idle(),
+        provider: PrinterProvider.elegooSdcp,
+      );
+      // The chamber is the one reading that says it; the others say what is true.
+      expect(find.text(pl.controllerNoChamberHeater), findsOneWidget);
+      expect(find.text(pl.controllerNoTargetControl), findsNWidgets(2));
+    });
+
     testWidgets('a P2S behind a Printbuddy keeps it', (tester) async {
       await pump(
         tester,

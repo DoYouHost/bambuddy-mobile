@@ -304,6 +304,62 @@ void main() {
       expect(log.statuses, [201]);
     });
 
+    testWidgets('a field of the provider left behind is not sent', (
+      tester,
+    ) async {
+      await pump(tester);
+      // A Klipper's host, URL, token and power typed, then the type changed to
+      // an OctoPrint, whose form shows only a URL and a key.
+      await choose(tester, 'klipper');
+      await type(tester, pl.addPrinterHost, '192.168.1.50');
+      await type(tester, pl.addPrinterApiUrl, 'http://192.168.1.50:7125');
+      await type(tester, pl.addPrinterTokenOptional, 'moon-token');
+      await tester.enterText(field(pl.editPrinterPowerWatts), '150');
+      await choose(tester, 'octoprint');
+      await type(tester, pl.addPrinterName, 'Ender');
+      await type(tester, pl.addPrinterOctoprintUrl, 'octopi.local');
+      await type(tester, pl.addPrinterApiKey, 'octo-key');
+      server.onPost(
+        Endpoints.printers,
+        (s) => s.reply(201, _created),
+        data: {
+          'name': 'Ender',
+          'auto_archive': true,
+          'provider': 'octoprint',
+          'api_url': 'octopi.local',
+          'auth_token': 'octo-key',
+          'power_watts': 150.0,
+        },
+      );
+      await submit(tester);
+      expect(log.statuses, [201]);
+    });
+
+    testWidgets('a Prusa Connect printer does not inherit a Klipper\'s URL', (
+      tester,
+    ) async {
+      await pump(tester);
+      await choose(tester, 'klipper');
+      await type(tester, pl.addPrinterApiUrl, 'http://192.168.4.92:7125');
+      await choose(tester, 'prusaconnect');
+      await type(tester, pl.addPrinterName, 'Core');
+      await type(tester, pl.addPrinterPrinterUuid, 'uuid-1');
+      await type(tester, pl.addPrinterAccessToken, 'jwt');
+      server.onPost(
+        Endpoints.printers,
+        (s) => s.reply(201, _created),
+        data: {
+          'name': 'Core',
+          'ip_address': 'uuid-1',
+          'auto_archive': true,
+          'provider': 'prusaconnect',
+          'auth_token': 'jwt',
+        },
+      );
+      await submit(tester);
+      expect(log.statuses, [201]);
+    });
+
     testWidgets('what is missing stops in the form, before the server', (
       tester,
     ) async {

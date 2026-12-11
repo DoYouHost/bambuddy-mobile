@@ -20323,6 +20323,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This printer\'s firmware takes no movement commands.'**
   String get controllerMoveUnsupported;
+
+  /// No description provided for @controllerNoTargetControl.
+  ///
+  /// In en, this message translates to:
+  /// **'This printer\'s firmware takes no target here.'**
+  String get controllerNoTargetControl;
 }
 
 class _AppLocalizationsDelegate

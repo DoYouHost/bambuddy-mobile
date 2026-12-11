@@ -229,6 +229,33 @@ void main() {
     });
 
     test(
+      'an api_url sent as null is stored as null, the default again',
+      () async {
+        await addAs(
+          'add_printer_klipper',
+          {'ip_address': 'klipper-replay', 'api_url': klipperUrl},
+          drop: ['auth_token'],
+        );
+        final id = created.single;
+        await printers.updatePrinter(
+          id,
+          const PrinterUpdate(
+            name: 'Voron',
+            ipAddress: 'klipper-replay',
+            autoArchive: true,
+            isActive: true,
+            location: null,
+            clearApiUrl: true,
+          ),
+        );
+        final row = (await printers.fetchPrinters()).singleWhere(
+          (p) => p.id == id,
+        );
+        expect(row.apiUrl, isNull);
+      },
+    );
+
+    test(
       'the key is stored, and the app never carries it out of a row',
       () async {
         await addAs('add_printer_octoprint', {

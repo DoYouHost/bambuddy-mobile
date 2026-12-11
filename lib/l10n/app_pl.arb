@@ -4742,5 +4742,6 @@
   "editPrinterPowerWatts": "Pobór mocy podczas druku (W)",
   "editPrinterPowerWattsHelp": "Średni pobór, do szacowania energii. Puste oznacza brak.",
   "editPrinterPowerWattsInvalid": "Wpisz liczbę od 0 do 10000",
-  "controllerMoveUnsupported": "Firmware tej drukarki nie przyjmuje poleceń ruchu."
+  "controllerMoveUnsupported": "Firmware tej drukarki nie przyjmuje poleceń ruchu.",
+  "controllerNoTargetControl": "Firmware tej drukarki nie przyjmuje tu temperatury docelowej."
 }

@@ -106,6 +106,20 @@ void main() {
           });
         }
 
+        testWidgets('the card has no Details toggle with nothing under it', (
+          tester,
+        ) async {
+          // A printing OctoPrint: no speed (Bambu only), nothing to move, no
+          // fans, no AMS. An expander that opens on nothing is a dead button.
+          if (layout != PrinterCardLayout.standard) return;
+          await _pump(
+            tester,
+            _item('octoprint', state: 'RUNNING'),
+            layout: layout,
+          );
+          expect(find.text(pl.detailsShow), findsNothing);
+        });
+
         testWidgets('a Bambu keeps its speed and its skip objects', (
           tester,
         ) async {

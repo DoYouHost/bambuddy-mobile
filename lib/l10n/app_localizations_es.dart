@@ -12499,4 +12499,8 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get controllerMoveUnsupported =>
       'El firmware de esta impresora no acepta comandos de movimiento.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'El firmware de esta impresora no permite fijar aquí una temperatura.';
 }

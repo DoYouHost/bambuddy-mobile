@@ -11793,4 +11793,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get controllerMoveUnsupported => '这台打印机的固件不接受移动指令。';
+
+  @override
+  String get controllerNoTargetControl => '这台打印机的固件不接受在此设置目标温度。';
 }

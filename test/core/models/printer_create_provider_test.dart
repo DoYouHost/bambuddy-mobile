@@ -106,6 +106,36 @@ void main() {
       expect(typed.toJson()['provider_options'], '{"username":"u"}');
     });
 
+    test('clearing the URL sends an explicit null, an empty one nothing', () {
+      const base = PrinterUpdate(
+        name: 'V',
+        ipAddress: 'h',
+        autoArchive: true,
+        isActive: true,
+        location: null,
+      );
+      expect(base.toJson().containsKey('api_url'), isFalse);
+      const cleared = PrinterUpdate(
+        name: 'V',
+        ipAddress: 'h',
+        autoArchive: true,
+        isActive: true,
+        location: null,
+        clearApiUrl: true,
+      );
+      expect(cleared.toJson().containsKey('api_url'), isTrue);
+      expect(cleared.toJson()['api_url'], isNull);
+      const empty = PrinterUpdate(
+        name: 'V',
+        ipAddress: 'h',
+        autoArchive: true,
+        isActive: true,
+        location: null,
+        apiUrl: ' ',
+      );
+      expect(empty.toJson().containsKey('api_url'), isFalse);
+    });
+
     test('a null address is not sent: an OctoPrint follows its URL', () {
       const octo = PrinterUpdate(
         name: 'Ender',

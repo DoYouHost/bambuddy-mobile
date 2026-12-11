@@ -311,7 +311,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
     // the AMS/spool/connectivity section — so it appears whenever any of those
     // has something to show (speed is only actionable while printing).
     final showDetailsToggle =
-        status != null && (hasDetails || hasFans || printing || canMove);
+        status != null &&
+        (hasDetails || hasFans || (printing && traits.canSetSpeed) || canMove);
     final hmsErrors = displayableHmsErrors(
       status,
       describe: HmsCatalog.instance.describe,

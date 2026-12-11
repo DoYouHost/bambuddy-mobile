@@ -12331,4 +12331,8 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get controllerMoveUnsupported =>
       'This printer\'s firmware takes no movement commands.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'This printer\'s firmware takes no target here.';
 }

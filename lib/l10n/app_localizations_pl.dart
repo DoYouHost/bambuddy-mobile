@@ -12553,4 +12553,8 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get controllerMoveUnsupported =>
       'Firmware tej drukarki nie przyjmuje poleceń ruchu.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'Firmware tej drukarki nie przyjmuje tu temperatury docelowej.';
 }

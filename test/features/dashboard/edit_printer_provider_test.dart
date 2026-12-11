@@ -163,6 +163,35 @@ void main() {
       expect(log.statuses, [200]);
     });
 
+    testWidgets('emptying the optional URL sends null: the server falls back', (
+      tester,
+    ) async {
+      // A Klipper behind a proxy, put back to the default: the server reads a
+      // null `api_url` as `http://<ip>:7125` when it connects.
+      await pump(
+        tester,
+        _printer(
+          provider: 'klipper',
+          apiUrl: 'https://voron.lan/moonraker',
+          options: null,
+        ),
+      );
+      await type(tester, pl.addPrinterApiUrl, '');
+      await save(tester, _body(more: {'api_url': null}));
+      expect(log.statuses, [200]);
+    });
+
+    testWidgets('an URL that was empty and stays empty sends nothing', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _printer(provider: 'klipper', apiUrl: null, options: null),
+      );
+      await save(tester, _body());
+      expect(log.statuses, [200]);
+    });
+
     testWidgets('a new address alone lets the server move the URL with it', (
       tester,
     ) async {

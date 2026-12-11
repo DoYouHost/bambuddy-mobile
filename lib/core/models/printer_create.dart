@@ -92,6 +92,7 @@ class PrinterUpdate {
     this.plateChangerShowCount = true,
     this.served = const {},
     this.apiUrl,
+    this.clearApiUrl = false,
     this.authToken,
     this.providerOptions,
     this.powerWatts,
@@ -139,6 +140,12 @@ class PrinterUpdate {
   /// beside a new address it stops the server moving the stored URL to it.
   final String? apiUrl;
 
+  /// Sends `api_url: null`, which puts an optional URL back to the default the
+  /// server derives from the address when it connects (`http://host:7125` for a
+  /// Moonraker, `http://host` for a PrusaLink). An empty [apiUrl] sends nothing,
+  /// so this says it outright.
+  final bool clearApiUrl;
+
   /// Write-only, as on create.
   final String? authToken;
   final String? providerOptions;
@@ -158,7 +165,10 @@ class PrinterUpdate {
     // Always sent, as the web does: null or empty clears it.
     'location': (location == null || location!.isEmpty) ? null : location,
     if (accessCode != null && accessCode!.isNotEmpty) 'access_code': accessCode,
-    if (_has(apiUrl)) 'api_url': apiUrl!.trim(),
+    if (clearApiUrl)
+      'api_url': null
+    else if (_has(apiUrl))
+      'api_url': apiUrl!.trim(),
     if (_has(authToken)) 'auth_token': authToken,
     if (_has(providerOptions)) 'provider_options': providerOptions,
     if (served.contains(PrinterKey.powerWatts))

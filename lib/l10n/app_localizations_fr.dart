@@ -12589,4 +12589,8 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get controllerMoveUnsupported =>
       'Le firmware de cette imprimante n\'accepte aucune commande de déplacement.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'Le firmware de cette imprimante n\'accepte pas de consigne ici.';
 }

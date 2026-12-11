@@ -376,7 +376,11 @@ class _HeaterCard extends ConsumerWidget {
                 const SizedBox(width: DashSpace.sm),
                 Expanded(
                   child: Text(
-                    l10n.controllerNoChamberHeater,
+                    // The chamber is the one heater whose absence this says; a
+                    // nozzle or a bed that cannot be set says that instead.
+                    reading.kind == TempKind.chamber
+                        ? l10n.controllerNoChamberHeater
+                        : l10n.controllerNoTargetControl,
                     style: t.bodySoft,
                     // The box is one button tall: a second line would spill out.
                     maxLines: controllerLargeText(context) ? 1 : 2,

@@ -347,16 +347,24 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
             PrinterCreate(
               name: _name.text.trim(),
               serialNumber: _serial.text.trim(),
-              ipAddress: _ip.text.trim(),
+              // Only what this provider's form shows: a field of the type that
+              // was chosen before would otherwise go along (a Klipper's address
+              // beside an OctoPrint's URL stops the server taking its host from
+              // the URL).
+              ipAddress: _spec?.address == ProviderAddress.fromUrl
+                  ? ''
+                  : _ip.text.trim(),
               accessCode: _accessCode.text,
               model: _modelValue,
               location: _location.text.trim(),
               autoArchive: _autoArchive,
               provider: _provider,
-              apiUrl: _apiUrl.text,
-              authToken: _authToken.text,
+              apiUrl: _spec?.showsUrl == true ? _apiUrl.text : null,
+              authToken: _spec?.showsSecret == true ? _authToken.text : null,
               providerOptions: _newProviderOptions(null),
-              powerWatts: parseUserDecimal(_powerWatts.text),
+              powerWatts: _showsPowerWatts
+                  ? parseUserDecimal(_powerWatts.text)
+                  : null,
             ),
           );
       await ref.read(dashboardProvider.notifier).refresh();
@@ -441,9 +449,10 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                   ? null
                   : _ip.text.trim(),
               accessCode: _accessCode.text,
-              apiUrl: _apiUrl.text.trim() == (printer.apiUrl ?? '').trim()
-                  ? null
-                  : _apiUrl.text,
+              apiUrl: _urlChanged(printer) && !_urlCleared(printer)
+                  ? _apiUrl.text
+                  : null,
+              clearApiUrl: _urlCleared(printer),
               authToken: _authToken.text,
               providerOptions: _newProviderOptions(printer.providerOptions),
               powerWatts: parseUserDecimal(_powerWatts.text),
@@ -482,6 +491,15 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     }
     return _model == _modelNone ? null : _model;
   }
+
+  bool _urlChanged(Printer printer) =>
+      _apiUrl.text.trim() != (printer.apiUrl ?? '').trim();
+
+  /// An optional URL (Moonraker's, PrusaLink's) emptied: back to the default.
+  bool _urlCleared(Printer printer) =>
+      _spec?.urlOptional == true &&
+      _urlChanged(printer) &&
+      _apiUrl.text.trim().isEmpty;
 
   /// `provider_options` to send, or null for "leave it". Only the keys this
   /// form edits change, so a PrusaLink's modes survive a save; an [existing]

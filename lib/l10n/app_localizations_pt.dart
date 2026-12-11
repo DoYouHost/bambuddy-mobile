@@ -12457,6 +12457,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get controllerMoveUnsupported =>
       'O firmware desta impressora não aceita comandos de movimento.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'O firmware desta impressora não aceita aqui uma temperatura alvo.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -24921,4 +24925,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get controllerMoveUnsupported =>
       'O firmware desta impressora não aceita comandos de movimento.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'O firmware desta impressora não aceita aqui uma temperatura alvo.';
 }

@@ -12454,4 +12454,8 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get controllerMoveUnsupported =>
       'Die Firmware dieses Druckers nimmt keine Bewegungsbefehle an.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'Die Firmware dieses Druckers nimmt hier keine Zieltemperatur an.';
 }
