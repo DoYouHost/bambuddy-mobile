@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart';
 import 'package:bambuddy_mobile/core/api/api_client.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_identity.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
@@ -208,7 +209,7 @@ void main() {
         overrides: [
           usageReporterProvider.overrideWithValue(reporter),
           usageAvailableProvider.overrideWithValue(available),
-          serverVersionProvider.overrideWith((ref) async => null),
+          serverIdentityProvider.overrideWith((ref) async => null),
           serverProfileOverride(
             profile ??
                 ServerProfile(
@@ -394,7 +395,12 @@ void main() {
     late ProviderContainer container;
     var reads = 0;
     ServerVersion? reported;
+
+    /// Wins over [reported] when a test needs a flavor other than a Bambuddy.
+    ServerIdentity? reportedIdentity;
     var disposed = false;
+
+    tearDown(() => reportedIdentity = null);
 
     ProviderContainer build({bool demo = false}) {
       reads = 0;
@@ -403,9 +409,9 @@ void main() {
         overrides: [
           usageReporterProvider.overrideWithValue(reporter),
           usageAvailableProvider.overrideWithValue(true),
-          serverVersionProvider.overrideWith((ref) async {
+          serverIdentityProvider.overrideWith((ref) async {
             reads++;
-            return reported;
+            return reportedIdentity ?? bambuddyIdentity(reported);
           }),
           serverProfileOverride(
             ServerProfile(
@@ -450,6 +456,35 @@ void main() {
       close();
     });
 
+    testWidgets('a Printbuddy is counted as one, never as a Bambuddy', (
+      tester,
+    ) async {
+      reportedIdentity = ServerIdentity.tryParse({
+        'version': '0.2.5.7b1',
+        'display_version': '0.2.5.7b1 (6df5941)',
+        'repo': 'vmhomelab/Printbuddy',
+      });
+      build();
+      await withClock(Clock.fixed(monday), () => grant(tester));
+
+      expect(await nextDay(), ['server:printbuddy:0.2.5.7']);
+      close();
+    });
+
+    testWidgets('a fork nobody has measured is counted as `other`', (
+      tester,
+    ) async {
+      reportedIdentity = ServerIdentity.tryParse({
+        'version': '3.1.0',
+        'repo': 'acme/farmhand',
+      });
+      build();
+      await withClock(Clock.fixed(monday), () => grant(tester));
+
+      expect(await nextDay(), ['server:other:3.1.0']);
+      close();
+    });
+
     testWidgets('after the user agrees, its numbers are counted once', (
       tester,
     ) async {
@@ -472,7 +507,7 @@ void main() {
       reported = ServerVersion.tryParse('1.4.0');
       final readsBefore = reads;
       await withClock(Clock.fixed(monday), () async {
-        container.invalidate(serverVersionProvider);
+        container.invalidate(serverIdentityProvider);
         // A refresh is scheduled on a timer, which only elapsed time runs.
         await tester.pump(const Duration(milliseconds: 10));
       });
@@ -587,9 +622,9 @@ void main() {
         overrides: [
           usageReporterProvider.overrideWithValue(reporter),
           usageAvailableProvider.overrideWithValue(true),
-          serverVersionProvider.overrideWith((ref) async {
+          serverIdentityProvider.overrideWith((ref) async {
             ref.watch(serverProfileProvider);
-            return reported;
+            return bambuddyIdentity(reported);
           }),
           serverProfileProvider.overrideWith(_SwitchableProfile.new),
         ],
@@ -633,10 +668,10 @@ void main() {
         overrides: [
           usageReporterProvider.overrideWithValue(reporter),
           usageAvailableProvider.overrideWithValue(true),
-          serverVersionProvider.overrideWith((ref) async {
+          serverIdentityProvider.overrideWith((ref) async {
             ref.watch(serverProfileProvider);
             if (!answers) throw StateError('no answer');
-            return reported;
+            return bambuddyIdentity(reported);
           }),
           serverProfileProvider.overrideWith(_SwitchableProfile.new),
         ],

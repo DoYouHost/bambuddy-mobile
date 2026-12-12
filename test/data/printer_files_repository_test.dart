@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
+import 'package:bambuddy_mobile/core/models/printer_file.dart';
 import 'package:bambuddy_mobile/data/printer_files_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -273,7 +274,7 @@ void main() {
       // false from the start and the 404 would prove nothing.
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'maziggy/bambuddy'}),
       );
       adapter.onPost(
         '/api/v1/printers/1/files/download-job',
@@ -400,6 +401,160 @@ void main() {
       // `whenUnknown: false`: the fallback downloads the same bytes, so the
       // cost of guessing wrong is the progress bar, not the file.
       expect(await repo.supportsDownloadJobs(), isFalse);
+    });
+  });
+
+  group('uploadFile', () {
+    late File local;
+
+    setUp(() {
+      local = File('${scratch.path}/part.gcode')..writeAsStringSync('G28\n');
+    });
+
+    void accept(Map<String, dynamic> query, {Map<String, dynamic>? answer}) =>
+        adapter.onPost(
+          '/api/v1/printers/1/files/upload',
+          (s) => s.reply(
+            200,
+            answer ?? {'status': 'uploaded', 'path': '/part.gcode'},
+          ),
+          data: Matchers.any,
+          queryParameters: query,
+        );
+
+    test(
+      'sends the file into the folder, with no conflict rule asked',
+      () async {
+        accept({'path': '/'});
+
+        final result = await repo.uploadFile(
+          1,
+          directory: '/',
+          filePath: local.path,
+          filename: 'part.gcode',
+        );
+
+        expect(result.path, '/part.gcode');
+        expect(result.renamed, isFalse);
+        final request = sent.last;
+        expect(request.queryParameters, {'path': '/'});
+        final form = request.data as FormData;
+        expect(form.files.single.key, 'file');
+        expect(form.files.single.value.filename, 'part.gcode');
+      },
+    );
+
+    test(
+      'says what to do with a name that is there, and what came of it',
+      () async {
+        accept(
+          {'path': '/sub', 'conflict_strategy': 'rename'},
+          answer: {
+            'status': 'uploaded',
+            'path': '/sub/part(1).gcode',
+            'renamed': true,
+          },
+        );
+
+        final result = await repo.uploadFile(
+          1,
+          directory: '/sub',
+          filePath: local.path,
+          filename: 'part.gcode',
+          onConflict: UploadConflict.keepBoth,
+        );
+
+        expect(result.path, '/sub/part(1).gcode');
+        expect(result.renamed, isTrue);
+      },
+    );
+
+    test('replace is the server\'s delete_replace', () async {
+      accept({'path': '/', 'conflict_strategy': 'delete_replace'});
+
+      await repo.uploadFile(
+        1,
+        directory: '/',
+        filePath: local.path,
+        filename: 'part.gcode',
+        onConflict: UploadConflict.replace,
+      );
+
+      expect(sent.last.queryParameters['conflict_strategy'], 'delete_replace');
+    });
+
+    test('a name that is there is a 409 the caller can read', () async {
+      adapter.onPost(
+        '/api/v1/printers/1/files/upload',
+        (s) => s.reply(409, {'detail': 'File already exists'}),
+        data: Matchers.any,
+        queryParameters: {'path': '/'},
+      );
+
+      await expectLater(
+        repo.uploadFile(
+          1,
+          directory: '/',
+          filePath: local.path,
+          filename: 'part.gcode',
+        ),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 409)),
+      );
+    });
+  });
+
+  group('startPrint', () {
+    test('posts the path of a file on the printer', () async {
+      adapter.onPost(
+        '/api/v1/printers/1/files/start',
+        (s) => s.reply(200, {'status': 'started', 'path': '/a b.gcode'}),
+        queryParameters: {'path': '/a b.gcode'},
+      );
+
+      await repo.startPrint(1, '/a b.gcode');
+
+      expect(sent.last.method, 'POST');
+      expect(sent.last.queryParameters, {'path': '/a b.gcode'});
+    });
+
+    test('a refusal is an exception, not a silent success', () async {
+      adapter.onPost(
+        '/api/v1/printers/1/files/start',
+        (s) => s.reply(400, {'detail': 'Failed to start print'}),
+        queryParameters: {'path': '/a.gcode'},
+      );
+
+      await expectLater(
+        repo.startPrint(1, '/a.gcode'),
+        throwsA(isA<ApiException>()),
+      );
+    });
+  });
+
+  group('the upload gate', () {
+    void listing(Map<String, dynamic> body) => adapter.onGet(
+      '/api/v1/printers/1/files',
+      (s) => s.reply(200, body),
+      queryParameters: {'path': '/'},
+    );
+
+    test(
+      'a listing that carries the extensions says the server has it',
+      () async {
+        listing({
+          'path': '/',
+          'files': [],
+          'supported_print_extensions': ['.gcode'],
+        });
+        await repo.listFiles(1, '/');
+        expect(repo.uploadCapability.observedAnswer, isTrue);
+      },
+    );
+
+    test('a listing without them says it has not (a Bambuddy)', () async {
+      listing({'path': '/', 'files': []});
+      await repo.listFiles(1, '/');
+      expect(repo.uploadCapability.observedAnswer, isFalse);
     });
   });
 }

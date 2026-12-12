@@ -1,0 +1,13 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/printers/",
+    "body": {
+      "name": "Ender",
+      "auto_archive": true,
+      "provider": "octoprint",
+      "api_url": "octopi.local",
+      "auth_token": "octo-key"
+    }
+  }
+]

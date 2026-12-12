@@ -1,4 +1,6 @@
 import 'package:bambuddy_mobile/core/api/api_client.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/bed_jog_resolver.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/core/printers/bed_jog.dart';
@@ -22,12 +24,10 @@ void main() {
       dio = await authenticatedDio();
       commands = PrinterCommandsRepository(dio);
       // Resolved the way bedJogConventionProvider does it.
-      convention = bedJogConventionFor(
-        await ServerVersionService(dio).current(),
+      convention = await resolveBedJogConvention(
+        identity: await ServerVersionService(dio).identity(),
+        fetchOpenApi: commands.fetchOpenApi,
       );
-      if (convention == BedJogConvention.unknown) {
-        convention = bedJogConventionFromOpenApi(await commands.fetchOpenApi());
-      }
     });
 
     tearDownAll(() async {
@@ -42,7 +42,7 @@ void main() {
         final bare = createBareDio()..options.baseUrl = contractBaseUrl;
         final res = await bare.get<Object>(Endpoints.openApi);
         expect(
-          bedJogConventionFromOpenApi(res.data),
+          bedJogConventionFromOpenApi(res.data, flavor: ServerFlavor.bambuddy),
           isNot(BedJogConvention.unknown),
         );
       },
@@ -52,10 +52,13 @@ void main() {
       'the schema and the version table agree wherever both answer',
       () async {
         final version = await ServerVersionService(dio).current();
-        final byVersion = bedJogConventionFor(version);
+        final byVersion = bedJogConventionForBambuddy(version);
         if (byVersion == BedJogConvention.unknown) return;
         expect(
-          bedJogConventionFromOpenApi(await commands.fetchOpenApi()),
+          bedJogConventionFromOpenApi(
+            await commands.fetchOpenApi(),
+            flavor: ServerFlavor.bambuddy,
+          ),
           byVersion,
           reason: 'server ${version?.raw}',
         );

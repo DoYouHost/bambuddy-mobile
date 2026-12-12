@@ -1,5 +1,8 @@
+import 'package:app_util/app_util.dart';
 import 'package:json_annotation/json_annotation.dart';
 
+import 'printer_provider.dart';
+import 'printer_provider_options.dart';
 import 'wled_config.dart';
 
 part 'printer.g.dart';
@@ -27,6 +30,12 @@ class Printer {
     this.plateChangerShowCount = true,
     this.servedKeys = const {},
     this.wledConfig,
+    this.provider = PrinterProvider.bambu,
+    this.apiUrl,
+    this.providerOptions,
+    this.powerWatts,
+    this.hasExternalCamera = false,
+    this.customImageFilename,
   });
 
   factory Printer.fromJson(Map<String, dynamic> json) =>
@@ -93,6 +102,9 @@ class Printer {
   /// fields landed with it.
   bool get servesPlateChanger => servedKeys.contains(PrinterKey.plateCapacity);
 
+  /// `power_watts` is sent, null or not, by a Printbuddy.
+  bool get servesPowerWatts => servedKeys.contains(PrinterKey.powerWatts);
+
   /// Plates left, floored at zero; null where nothing is counted. A capacity
   /// below 1 is no changer: the server refuses to store one, but a row read back
   /// is not checked, and `clamp` throws on an upper bound under the lower.
@@ -103,6 +115,46 @@ class Printer {
         : (platesRemaining ?? 0).clamp(0, capacity);
   }
 
+  /// What kind of machine this is (`provider`, Printbuddy only). A Bambuddy sends
+  /// none and every printer of it is a Bambu, so absent is [PrinterProvider.bambu];
+  /// a value this build has never seen is kept, unknown, rather than guessed.
+  /// Read what a printer has through `traitsOf`, not from this.
+  @JsonKey(fromJson: PrinterProvider.fromWire)
+  final PrinterProvider provider;
+
+  /// Where an HTTP provider's firmware is reached (`api_url`): the machine's own
+  /// address, as the user typed it. Null for a Bambu, which is reached by
+  /// [ipAddress] over MQTT.
+  final String? apiUrl;
+
+  /// `host[:port]` of [apiUrl], for a title or a line of text: the URL may carry
+  /// a login (`http://user:pass@host`), which the server stores and returns as it
+  /// was typed. The URL itself is shown only in the editor that changes it.
+  String? get apiAddress => addressOfUrl(apiUrl);
+
+  /// The provider's own settings (`provider_options`), JSON text as stored: a
+  /// PrusaLink keeps its user name and modes here. Not a secret (the server
+  /// returns it to every reader and takes it back on `PATCH`), so the editor
+  /// changes keys in it and leaves the others as they were
+  /// ([withProviderOption]).
+  final String? providerOptions;
+
+  /// Average draw while printing, in watts (`power_watts`), for the energy
+  /// estimate. Null = not set.
+  @JsonKey(fromJson: toDoubleOrNull)
+  final double? powerWatts;
+
+  /// A camera was set up for this machine by hand: `external_camera_enabled` with
+  /// a URL behind it, which is how the web decides a Klipper or an OctoPrint has
+  /// one (`printerCamera.ts`). Only the fact is kept, never the URL: the server
+  /// returns it as typed, with any `user:pass@` in it.
+  @JsonKey(readValue: _externalCameraOf)
+  final bool hasExternalCamera;
+
+  /// The file name of the picture the user chose for this printer
+  /// (`custom_image_filename`), or null for the model's own.
+  final String? customImageFilename;
+
   /// Null both for a printer with no WLED mapping and for a server older than
   /// it; `PrintersRepository.wledCapability` tells the two apart.
   @JsonKey(fromJson: _wledFromJson)
@@ -111,6 +163,13 @@ class Printer {
 
 WledConfig? _wledFromJson(Object? json) =>
     json is Map<String, dynamic> ? WledConfig.fromJson(json) : null;
+
+Object? _externalCameraOf(Map<dynamic, dynamic> json, String _) {
+  final url = json['external_camera_url'];
+  return json['external_camera_enabled'] == true &&
+      url is String &&
+      url.trim().isNotEmpty;
+}
 
 Object? _keysOf(Map<dynamic, dynamic> json, String _) =>
     json.keys.cast<String>().toList();
@@ -123,6 +182,7 @@ abstract final class PrinterKey {
   static const requirePlateClear = 'require_plate_clear';
   static const plateCapacity = 'plate_capacity';
   static const plateChangerShowCount = 'plate_changer_show_count';
+  static const powerWatts = 'power_watts';
 }
 
 /// The distinct models of [printers], sorted, spelled exactly as the server

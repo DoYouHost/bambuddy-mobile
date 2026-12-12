@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/action_outcome.dart';
 import '../../core/models/printer_capabilities.dart';
 import '../../core/models/printer_status.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -52,6 +53,7 @@ class ControllerHeat extends ConsumerWidget {
     final refused = ref.watch(
       controlRefusedProvider(ControlPermission.control),
     );
+    final traits = traitsOf(item.printer, status);
     final readings = controllerReadings(status);
     // A second nozzle key is what says the printer has two heads.
     final dual = readings.any(
@@ -67,7 +69,7 @@ class ControllerHeat extends ConsumerWidget {
       fan: fan.key,
       label: fan.label,
       value: fan.value,
-      refused: refused,
+      locked: refused || !traits.canSetFanOf(fan.key),
     );
     final fansRow = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,7 +103,7 @@ class ControllerHeat extends ConsumerWidget {
                       child: _HeaterCard(
                         printerId: printerId,
                         status: status,
-                        model: item.printer.model,
+                        traits: traits,
                         reading: r,
                         dual: dual,
                         stacked: true,
@@ -153,7 +155,7 @@ class ControllerHeat extends ConsumerWidget {
                     child: _HeaterCard(
                       printerId: printerId,
                       status: status,
-                      model: item.printer.model,
+                      traits: traits,
                       reading: r,
                       dual: dual,
                       stacked: stacked,
@@ -214,7 +216,7 @@ class _HeaterCard extends ConsumerWidget {
   const _HeaterCard({
     required this.printerId,
     required this.status,
-    required this.model,
+    required this.traits,
     required this.reading,
     required this.dual,
     required this.stacked,
@@ -224,7 +226,7 @@ class _HeaterCard extends ConsumerWidget {
 
   final int printerId;
   final PrinterStatus status;
-  final String? model;
+  final PrinterTraits traits;
   final TempReading reading;
   final bool dual;
 
@@ -267,8 +269,9 @@ class _HeaterCard extends ConsumerWidget {
       : (dual ? 1 : 0);
 
   bool get _editable => switch (reading.kind) {
-    TempKind.nozzle || TempKind.bed => true,
-    TempKind.chamber => status.supportsChamberHeater == true,
+    TempKind.nozzle => traits.canSetNozzleTemp,
+    TempKind.bed => traits.canSetBedTemp,
+    TempKind.chamber => traits.hasChamberHeater,
     TempKind.unknown => false,
   };
 
@@ -373,7 +376,11 @@ class _HeaterCard extends ConsumerWidget {
                 const SizedBox(width: DashSpace.sm),
                 Expanded(
                   child: Text(
-                    l10n.controllerNoChamberHeater,
+                    // The chamber is the one heater whose absence this says; a
+                    // nozzle or a bed that cannot be set says that instead.
+                    reading.kind == TempKind.chamber
+                        ? l10n.controllerNoChamberHeater
+                        : l10n.controllerNoTargetControl,
                     style: t.bodySoft,
                     // The box is one button tall: a second line would spill out.
                     maxLines: controllerLargeText(context) ? 1 : 2,
@@ -403,7 +410,8 @@ class _HeaterCard extends ConsumerWidget {
               pending: pending,
               refused: refused,
             )
-          : reading.kind == TempKind.chamber && supportsAirduct(model)
+          : reading.kind == TempKind.chamber &&
+                supportsAirduct(traits.bambuModel)
           ? _AirductSwitch(
               compact: stacked,
               printing: status.isPrinting,
@@ -1016,7 +1024,7 @@ class _FanCard extends ConsumerStatefulWidget {
     required this.fan,
     required this.label,
     required this.value,
-    required this.refused,
+    required this.locked,
   });
 
   final int printerId;
@@ -1025,7 +1033,10 @@ class _FanCard extends ConsumerStatefulWidget {
   final String fan;
   final String label;
   final int value;
-  final bool refused;
+
+  /// The session may not control the printer, or the provider has no route for
+  /// this fan: a reading, not a slider.
+  final bool locked;
 
   @override
   ConsumerState<_FanCard> createState() => _FanCardState();
@@ -1132,8 +1143,8 @@ class _FanCardState extends ConsumerState<_FanCard> {
       value: shown,
       max: 100,
       divisions: 20,
-      onChanged: widget.refused ? null : (v) => setState(() => _drag = v),
-      onChangeEnd: widget.refused ? null : _send,
+      onChanged: widget.locked ? null : (v) => setState(() => _drag = v),
+      onChangeEnd: widget.locked ? null : _send,
     ),
   );
 

@@ -142,7 +142,7 @@ void main() {
       // pass on a repository that never asked anything.
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'maziggy/bambuddy'}),
       );
       adapter.onGet(
         '/api/v1/archives/7/printer-media',

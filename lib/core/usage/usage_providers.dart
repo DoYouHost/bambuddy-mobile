@@ -5,8 +5,9 @@ import 'package:app_usage/app_usage.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../providers.dart' show serverProfileProvider, serverVersionProvider;
-import '../api/server_version.dart';
+import '../../providers.dart'
+    show serverIdentityProvider, serverProfileProvider;
+import '../api/capabilities/server_identity.dart';
 import '../diagnostics/report_config.dart' show bambuddyIdFields;
 import 'usage_server.dart';
 import 'usage_stats.dart';
@@ -32,7 +33,7 @@ final usageControllerProvider = NotifierProvider<UsageController, UsageConsent>(
 class UsageController extends Notifier<UsageConsent> {
   InteractionProbe? _taps;
   AppLifecycleListener? _lifecycle;
-  ProviderSubscription<AsyncValue<ServerVersion?>>? _server;
+  ProviderSubscription<AsyncValue<ServerIdentity?>>? _server;
   UsageDayTicker? _midnight;
   void Function()? _forgetServer;
 
@@ -82,7 +83,7 @@ class UsageController extends Notifier<UsageConsent> {
     _forgetServer ??= _reporter.keep(() => _serverId);
     _midnight ??= UsageDayTicker(() => unawaited(_reporter.newDay()))..start();
     _server ??= ref.listen(
-      serverVersionProvider,
+      serverIdentityProvider,
       (_, next) => _noteServer(next),
       fireImmediately: true,
     );
@@ -99,19 +100,23 @@ class UsageController extends Notifier<UsageConsent> {
     _serverId = null;
   }
 
-  void _noteServer(AsyncValue<ServerVersion?> value) {
+  void _noteServer(AsyncValue<ServerIdentity?> value) {
     // Nothing stands for a demo or a server that did not answer: an id left over
     // from the last server would be counted for the next one at midnight. While
     // loading or after an error Riverpod still hands out the last good value, so
     // only an answer is read.
-    final version = _reporter.isPaused()
+    final server = _reporter.isPaused()
         ? null
-        : usageServerVersion(switch (value) {
+        : usageServer(switch (value) {
             AsyncData(:final value) => value,
             _ => null,
           });
-    _serverId = version == null ? null : UsageServerTracker.idOf(version);
-    if (version != null) UsageServerTracker(_reporter).note(version);
+    _serverId = server == null
+        ? null
+        : UsageServerTracker.idOf(server.version, family: server.family);
+    if (server != null) {
+      UsageServerTracker(_reporter).note(server.version, family: server.family);
+    }
   }
 
   /// A resume may be the first moment of a new day, which has not seen the
@@ -119,7 +124,7 @@ class UsageController extends Notifier<UsageConsent> {
   void _onResume() {
     unawaited(_reporter.flush());
     if (state == UsageConsent.granted) {
-      _noteServer(ref.read(serverVersionProvider));
+      _noteServer(ref.read(serverIdentityProvider));
     }
   }
 

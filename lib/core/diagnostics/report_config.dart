@@ -80,11 +80,14 @@ final Map<String, RegExp> _ourKeys = {
   'limit': RegExp(r'^[a-z]+$'),
 };
 
-/// Printer credentials, plus the smart-plug wiring, which describes a house
+/// Printer credentials (`auth_token`, a provider's API secret, is caught by the
+/// package's own `token` rule), plus the smart-plug wiring, which describes a house
 /// rather than bambuddy. `entity`/`topic` fenced so `identity` survives; the
 /// `*_path` selectors stay readable on purpose.
 final RegExp _secretKey = RegExp(
-  r'(access_?code|serial'
+  // `provider_options`: a Printbuddy printer's provider configuration (a free
+  // string that can hold a username).
+  r'(access_?code|serial|provider_?options'
   r'|(?:^|[^a-z0-9])entity|(?:^|[^a-z0-9])topic|headers|rest_\w*(?:url|body))',
   caseSensitive: false,
 );

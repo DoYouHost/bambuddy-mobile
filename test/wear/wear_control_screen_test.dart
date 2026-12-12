@@ -73,7 +73,12 @@ WearFleet _offlineAwaiting() => WearFleet(
 );
 
 /// A printer that is printing, or still preparing when [progress] is zero.
-WearFleet _running({double progress = 0, String? stage}) => WearFleet(
+WearFleet _running({
+  double progress = 0,
+  String? stage,
+  int? layer,
+  int? total,
+}) => WearFleet(
   printers: [
     PrinterWithStatus(
       printer: const Printer(id: 7, name: 'X2D-3DP'),
@@ -83,6 +88,8 @@ WearFleet _running({double progress = 0, String? stage}) => WearFleet(
         state: 'RUNNING',
         progress: progress,
         remainingTime: 12,
+        layerNum: layer,
+        totalLayers: total,
         stgCurName: stage,
       ),
     ),
@@ -113,6 +120,17 @@ Future<void> _pump(
 );
 
 void main() {
+  testWidgets('a print with layers says which', (tester) async {
+    await _pump(tester, _running(progress: 40, layer: 12, total: 80));
+    expect(find.textContaining('L 12/80'), findsOneWidget);
+  });
+
+  testWidgets('a print that reads no layers says no L 0/0', (tester) async {
+    await _pump(tester, _running(progress: 40, layer: 0, total: 0));
+    expect(find.textContaining('L 0/0'), findsNothing);
+    expect(find.textContaining('40%'), findsOneWidget);
+  });
+
   for (final face in [wearFaceSmall, wearFaceLarge]) {
     testWidgets('a printer that has gone says so on the glass of a '
         '${face.width.toInt()} px face', (tester) async {

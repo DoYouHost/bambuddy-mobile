@@ -344,6 +344,49 @@ void main() {
       expect(log.statuses, [200, 200]);
     });
 
+    group('a printer that is not a Bambu', () {
+      final klipper = Printer.fromJson({
+        'id': 1,
+        'name': 'Voron',
+        'provider': 'klipper',
+        'api_url': 'http://192.168.4.30:7125',
+        'ip_address': '192.168.4.30',
+        'serial_number': 'KLIPPER-192-168-4-30',
+        'location': 'Workshop',
+        'is_active': true,
+        'auto_archive': true,
+      });
+
+      testWidgets('saves without the Bambu connection check', (tester) async {
+        await pump(tester, klipper);
+        server
+          ..onPost(Endpoints.printersDiagnostic, (s) => s.reply(200, _failing))
+          ..onPatch(
+            Endpoints.printer(1),
+            (s) => s.reply(200, {'id': 1, 'name': 'Voron'}),
+          );
+        await tester.tap(find.text(pl.editPrinterSubmit));
+        await tester.pumpAndSettle();
+
+        expect(find.text(pl.editPrinterPreflightWarning), findsNothing);
+        expect(
+          log.requests.where((r) => r.path == Endpoints.printersDiagnostic),
+          isEmpty,
+        );
+        expect(patched(), isNotNull);
+      });
+
+      testWidgets('has no button for the Bambu diagnostic', (tester) async {
+        await pump(tester, klipper);
+        expect(find.text(pl.addPrinterDiagnostic), findsNothing);
+      });
+
+      testWidgets('a Bambu keeps it', (tester) async {
+        await pump(tester, _printer());
+        expect(find.text(pl.addPrinterDiagnostic), findsOneWidget);
+      });
+    });
+
     testWidgets('a refused save keeps the warning to retry from', (
       tester,
     ) async {

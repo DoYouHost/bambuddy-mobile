@@ -15,6 +15,15 @@ This app is a companion to the bambuddy server — get and set it up here first:
 - **Documentation / wiki:** https://wiki.bambuddy.cool
 - **Live demo:** https://demo.bambuddy.cool
 
+## Printbuddy
+
+The app also works with [Printbuddy](https://github.com/vmhomelab/Printbuddy), a fork of bambuddy
+that adds Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect and Elegoo printers next to
+Bambu Lab ones. It asks the server who it is and hides what a Printbuddy does not have, such as the
+maintenance log or the queue's to-do list. Klipper and OctoPrint were tried against real servers with
+simulated machines; PrusaLink, Prusa Connect and Elegoo follow the server's source and have not run
+on hardware. "Try the demo" on the sign-in screen asks which of the two servers the demo should play.
+
 ## Distribution
 
 - **[Google Play](https://play.google.com/store/apps/details?id=page.codeberg.morganmlgman.bambuddy_mobile)** *(testing — early access)*

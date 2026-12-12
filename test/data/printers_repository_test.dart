@@ -128,6 +128,64 @@ void main() {
     await expectLater(repo.fetchPrinters(), throwsA(isA<NetworkException>()));
   });
 
+  group('printer providers', () {
+    setUp(() => repo = PrintersRepository(dio, ServerVersionService(dio)));
+
+    void replyPrinters(List<Map<String, dynamic>> rows) =>
+        adapter.onGet('/api/v1/printers/', (s) => s.reply(200, rows));
+
+    test('no Bambuddy release offers them, however new', () async {
+      stubServerVersion(adapter, '1.3.3');
+      expect(await repo.printerProvidersCapability.supported, isFalse);
+    });
+
+    test(
+      'a row that carries provider opens it, whatever the version',
+      () async {
+        stubServerVersion(adapter, '1.3.3');
+        replyPrinters([
+          {'id': 1, 'name': 'Voron', 'provider': 'klipper'},
+        ]);
+
+        await repo.fetchPrinters();
+
+        expect(await repo.printerProvidersCapability.supported, isTrue);
+      },
+    );
+
+    test('one row among others is enough', () async {
+      stubServerVersion(adapter, '1.3.3');
+      replyPrinters([
+        {'id': 1, 'name': 'X1C'},
+        {'id': 2, 'name': 'Voron', 'provider': 'klipper'},
+      ]);
+
+      await repo.fetchPrinters();
+
+      expect(await repo.printerProvidersCapability.supported, isTrue);
+    });
+
+    test('an empty fleet says nothing', () async {
+      stubServerVersion(adapter, '1.3.3');
+      replyPrinters([]);
+
+      await repo.fetchPrinters();
+
+      expect(repo.printerProvidersCapability.observedAnswer, isNull);
+    });
+
+    test('a row without it keeps it closed', () async {
+      stubServerVersion(adapter, '1.3.3');
+      replyPrinters([
+        {'id': 1, 'name': 'X1C'},
+      ]);
+
+      await repo.fetchPrinters();
+
+      expect(await repo.printerProvidersCapability.supported, isFalse);
+    });
+  });
+
   group('WLED', () {
     setUp(() => repo = PrintersRepository(dio, ServerVersionService(dio)));
 

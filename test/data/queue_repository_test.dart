@@ -827,7 +827,8 @@ void main() {
     QueueRepository repoFor(String version) {
       adapter.onGet(
         '/api/v1/updates/version',
-        (server) => server.reply(200, {'version': version, 'repo': 'x/y'}),
+        (server) =>
+            server.reply(200, {'version': version, 'repo': 'maziggy/bambuddy'}),
       );
       return QueueRepository(dio, ServerVersionService(dio));
     }

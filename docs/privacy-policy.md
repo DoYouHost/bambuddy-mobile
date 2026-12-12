@@ -140,9 +140,11 @@ once each**:
 - **A change was accepted by your server**, as the kind of request and its path with every
   identifier replaced (for example `POST /api/v1/queue/:id/start`). Reads, failed
   requests and signing in are not counted.
-- **The version of your bambuddy server**, as numbers only (for example `1.3.3`), so that
-  the developer can tell which server versions are still in use. Nothing else your server
-  says about itself is sent.
+- **The version of your server**, as numbers only (for example `1.3.3`), and, when it is
+  not Bambuddy itself, one word for the kind of server (`printbuddy`, or `other` for a fork
+  the app does not know), so that the developer can tell which servers and versions are
+  still in use. The word comes from a fixed list in the app, never from what your server
+  says about itself. Nothing else your server says about itself is sent.
 
 After the day is over the list is sent, sorted, **without how often, at what time it was
 used or in what order**. With it go the properties the statistics software adds itself:

@@ -37,7 +37,7 @@ PrinterStatus _$PrinterStatusFromJson(Map<String, dynamic> json) =>
       activeExtruder: toIntOrNull(json['active_extruder']),
       amsExtruderMap: _toExtruderMapOrNull(json['ams_extruder_map']),
       amsSwitchInlet: _toInletMapOrNull(json['ams_switch_inlet']),
-      model: json['model'] as String?,
+      model: toStringOrNull(json['model']),
       wifiSignal: toIntOrNull(json['wifi_signal']),
       doorOpen: json['door_open'] as bool?,
       awaitingPlateClear: json['awaiting_plate_clear'] as bool?,
@@ -53,6 +53,13 @@ PrinterStatus _$PrinterStatusFromJson(Map<String, dynamic> json) =>
       nextPause: nextPauseFromJson(json['next_pause']),
       queuePreheat: queuePreheatFromJson(json['queue_preheat']),
       pandaBreath: pandaBreathFromJson(json['panda_breath']),
+      toolSlots: _toToolSlotsOrNull(json['tool_slots']),
+      position: _toPositionOrNull(json['position']),
+      zOffset: toDoubleOrNull(json['z_offset']),
+      connectionDetails: _toDetailsOrNull(json['connection_details']),
+      chamberHeaterSupported: json['chamber_heater_supported'] as bool?,
+      chamberLightSupported: json['chamber_light_supported'] as bool?,
+      chamberTempMax: toDoubleOrNull(json['chamber_temp_max']),
     );
 
 AmsUnit _$AmsUnitFromJson(Map<String, dynamic> json) => AmsUnit(
@@ -64,12 +71,13 @@ AmsUnit _$AmsUnitFromJson(Map<String, dynamic> json) => AmsUnit(
   dryTime: toIntOrNull(json['dry_time']),
   dryStatus: toIntOrNull(json['dry_status']),
   moduleType: json['module_type'] as String?,
+  name: json['name'] as String?,
   dryCountdownStalled: json['dry_countdown_stalled'] == null
       ? false
       : toBoolOrFalse(json['dry_countdown_stalled']),
-  dryerSlots: json['dryer_slots'] == null
+  dryerSlots: _dryerSlotsOf(json, 'dryer_slots') == null
       ? const []
-      : intListFromJson(json['dryer_slots']),
+      : intListFromJson(_dryerSlotsOf(json, 'dryer_slots')),
   dryerHumidity: toIntOrNull(json['dryer_humidity']),
   dryerTemp: toDoubleOrNull(json['dryer_temp']),
   amsType: toIntOrNull(json['ams_type']),
@@ -94,6 +102,16 @@ AmsTray _$AmsTrayFromJson(Map<String, dynamic> json) => AmsTray(
 NozzleInfo _$NozzleInfoFromJson(Map<String, dynamic> json) => NozzleInfo(
   nozzleType: json['nozzle_type'] as String?,
   nozzleDiameter: json['nozzle_diameter'] as String?,
+);
+
+ToolSlot _$ToolSlotFromJson(Map<String, dynamic> json) => ToolSlot(
+  id: toIntOrNull(json['id']),
+  extruder: json['extruder'] as String?,
+  nozzleDiameter: json['nozzle_diameter'] as String?,
+  active: json['active'] as bool?,
+  filamentPresent: json['filament_present'] as bool?,
+  docked: json['docked'] as bool?,
+  pathPresent: json['path_present'] as bool?,
 );
 
 NozzleRackSlot _$NozzleRackSlotFromJson(Map<String, dynamic> json) =>

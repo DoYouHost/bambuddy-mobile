@@ -29,7 +29,7 @@ void main() {
       dio = await authenticatedDio();
       locations = PrinterLocationsRepository(dio, ServerVersionService(dio));
       printers = PrintersRepository(dio);
-      printer = (await printers.fetchPrinters()).first;
+      printer = seededPrinterOf(await printers.fetchPrinters());
       final probe = await dio.get<dynamic>(
         Endpoints.printerLocations,
         options: Options(validateStatus: (_) => true),

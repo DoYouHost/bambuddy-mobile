@@ -87,7 +87,9 @@ void main() {
         // the grams the "prefer lowest" sort reads and the setting itself.
         final printers = PrintersRepository(dio);
         final printerId =
-            ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+            ((await dio.get<List<dynamic>>(
+                      '/api/v1/printers/',
+                    )).data!.firstWhere(isSeededRow)
                     as Map<String, dynamic>)['id']
                 as int;
         final item = (await queue.fetch()).firstWhere(
@@ -152,7 +154,9 @@ void main() {
       // like the web, it sends no mapping then, and that must not clear it.
       // On a printer job — a model job keeps no mapping at all (#3239).
       final printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       final item = (await queue.fetch()).firstWhere(
@@ -179,7 +183,9 @@ void main() {
       // on the web). The server narrows the list to the slots the plate
       // prints, so the slot comes from the plate's own requirements.
       final printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       final item = (await queue.fetch()).firstWhere(
@@ -228,7 +234,9 @@ void main() {
       // A tick over a hand-picked tray (#3445): the tray's own filament, on a
       // job for one printer.
       final printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       final file = (await LibraryRepository(
@@ -256,8 +264,7 @@ void main() {
       }
       // Before #3133 (1.2.x) only a job for "any model" kept its overrides: the
       // create is accepted and they are dropped.
-      final version = await contractServerVersion();
-      if (version.major == 1 && version.minor < 3) {
+      if (!await contractAtLeast(1, 3, 0)) {
         expect(job.filamentOverrides, isNull);
         return;
       }
@@ -275,7 +282,9 @@ void main() {
       // What the mapping's rack picker writes (#1784): every group once one is
       // picked, as `{group: position}` with the keys stringified on the wire.
       final printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       final item = (await queue.fetch()).firstWhere(

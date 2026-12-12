@@ -18,7 +18,7 @@ class _GaugeTile extends ConsumerWidget {
     required this.reading,
     required this.printerId,
     required this.model,
-    required this.chamberHeater,
+    required this.traits,
     required this.nozzleIndex,
     required this.dualNozzle,
     required this.activeExtruder,
@@ -42,8 +42,9 @@ class _GaugeTile extends ConsumerWidget {
   final NozzleRackSlot? nozzle;
   final String? model;
 
-  /// The server says the chamber takes a target.
-  final bool chamberHeater;
+  /// The chamber takes a target when the server says it has a heater; the
+  /// nozzle and the bed when the provider's route can set them.
+  final PrinterTraits traits;
 
   /// Hardware nozzle index (0=right/default, 1=left) for nozzle tiles; null for
   /// non-nozzle sensors.
@@ -59,8 +60,9 @@ class _GaugeTile extends ConsumerWidget {
   final bool printing;
 
   bool get _isEditable => switch (reading.kind) {
-    TempKind.nozzle || TempKind.bed => true,
-    TempKind.chamber => chamberHeater,
+    TempKind.nozzle => traits.canSetNozzleTemp,
+    TempKind.bed => traits.canSetBedTemp,
+    TempKind.chamber => traits.hasChamberHeater,
     TempKind.unknown => false,
   };
 

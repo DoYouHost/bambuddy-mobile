@@ -60,11 +60,46 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     super.dispose();
   }
 
-  /// Fill the fields with the demo credentials (store-review mode) and probe
-  /// right away — the user only has to tap "Sign in and connect" afterwards.
-  void _fillDemo() {
+  /// Ask which server the demo should play, then fill the fields with the demo
+  /// credentials (store-review mode) and probe right away — the user only has to
+  /// tap "Sign in and connect" afterwards. A reviewer who types `demo` into the
+  /// address never meets the question: that address is the Bambuddy.
+  Future<void> _fillDemo() async {
+    final l10n = AppLocalizations.of(context);
+    final address = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.demoServerTitle),
+        content: Text(l10n.demoServerBody),
+        actions: [
+          logTag(
+            'setup.demo_cancel',
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.cancel),
+            ),
+          ),
+          for (final (i, choice) in DemoConfig.choices.indexed)
+            logTag(
+              'setup.demo_${choice.name.toLowerCase()}',
+              i == DemoConfig.choices.length - 1
+                  ? FilledButton(
+                      onPressed: () =>
+                          Navigator.of(context).pop(choice.address),
+                      child: Text(choice.name),
+                    )
+                  : TextButton(
+                      onPressed: () =>
+                          Navigator.of(context).pop(choice.address),
+                      child: Text(choice.name),
+                    ),
+            ),
+        ],
+      ),
+    );
+    if (address == null || !mounted) return;
     setState(() {
-      _url.text = 'demo';
+      _url.text = address;
       _username.text = DemoConfig.username;
       _password.text = DemoConfig.password;
       _useLogin = true;

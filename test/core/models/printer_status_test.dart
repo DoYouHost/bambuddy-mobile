@@ -1826,4 +1826,54 @@ void main() {
       },
     );
   });
+
+  group('AmsUnit.dryerSlots', () {
+    AmsUnit unit(Map<String, dynamic> extra) =>
+        AmsUnit.fromJson({'id': 32, ...extra});
+
+    test('a Bambuddy names them dryer_slots', () {
+      expect(
+        unit({
+          'dryer_slots': [5, 7],
+        }).dryerSlots,
+        [5, 7],
+      );
+      expect(
+        unit({
+          'dryer_slots': [5, 7],
+        }).hasDryer,
+        isTrue,
+      );
+    });
+
+    test(
+      'a Printbuddy names them dry_zone_slots, and sends no zone reading',
+      () {
+        final u = unit({
+          'dry_zone_slots': [5, 7],
+        });
+        expect(u.dryerSlots, [5, 7]);
+        expect(u.hasDryer, isTrue);
+        expect(u.dryerHumidity, isNull);
+        expect(u.dryerTemp, isNull);
+      },
+    );
+
+    test('where both are sent the Bambuddy key wins', () {
+      expect(
+        unit({
+          'dryer_slots': [1],
+          'dry_zone_slots': [5, 7],
+        }).dryerSlots,
+        [1],
+      );
+    });
+
+    test('neither, null and nonsense are no dryer', () {
+      expect(unit({}).hasDryer, isFalse);
+      expect(unit({'dry_zone_slots': null}).hasDryer, isFalse);
+      expect(unit({'dry_zone_slots': 'x'}).hasDryer, isFalse);
+      expect(unit({'dry_zone_slots': const []}).hasDryer, isFalse);
+    });
+  });
 }

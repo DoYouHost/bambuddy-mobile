@@ -207,8 +207,12 @@ void main() {
       expect(unit.canDry, isTrue);
       // The ambient zone is the unit's reading, the drying zone the dryer's.
       expect((unit.humidity, unit.temp), (33, 27.6));
+      // Printbuddy names the drying zone `dry_zone_slots` and sends no humidity
+      // or temperature for it (measured 2026-12-11).
       expect(unit.dryerSlots, [5, 7]);
-      expect((unit.dryerHumidity, unit.dryerTemp), (25, 55.5));
+      if (contractFlavor != 'printbuddy') {
+        expect((unit.dryerHumidity, unit.dryerTemp), (25, 55.5));
+      }
 
       // tray_now "6" is the raw slot; the server hands out global 34.
       expect(status.trayNow, 34);
@@ -222,6 +226,14 @@ void main() {
       // The rack card: nine positions, the toolhead's nozzle at its home 7.
       final rack = rackCardPositions(status.nozzleRack, rackPrinter: true)!;
       expect(rack, hasLength(maxRackSlotCount));
+      // Printbuddy copies all nine hotends into `nozzle_rack` but drops `addr_id`
+      // (`NozzleRackSlot`), so the one on the carriage has no home position and is
+      // not placed: eight docked, none mounted (measured 2026-12-11).
+      if (contractFlavor == 'printbuddy') {
+        expect(rack.where((p) => p.mounted), isEmpty);
+        expect(rack.where((p) => p.slot == null), hasLength(1));
+        return;
+      }
       expect(
         [
           for (final p in rack)
@@ -271,7 +283,10 @@ void main() {
         expect((held.amsId, held.trayId), (externalHolderUnit, 5));
         expect(held.isRackExternal, isTrue);
         expect(held.extruder, isNull);
-        if (knowsH3c) expect(held.printerModel, 'H3C');
+        // A Printbuddy's assignment row names no printer model.
+        if (knowsH3c && contractFlavor != 'printbuddy') {
+          expect(held.printerModel, 'H3C');
+        }
       },
     );
 
@@ -321,7 +336,15 @@ void main() {
 
         expect(command['ams_id'], 32);
         expect(command['target'], target);
-        expect(command['slot_id'], slotId);
+        // Printbuddy's `ams_unload_filament` ignores the requested slot on a rack
+        // printer and unloads the one on the toolhead (`tray_now`, 6 here, so
+        // 255 - 6 = 249, not 255 - 3 = 252). Pinned, so a fix of it is noticed.
+        expect(
+          command['slot_id'],
+          contractFlavor == 'printbuddy' && recording == 'ams3h_unload'
+              ? 249
+              : slotId,
+        );
       });
     }
 
@@ -333,9 +356,7 @@ void main() {
         if (!knowsH3c) {
           return markTestSkipped('server predates the H3C (#3442)');
         }
-        final served = (await contractServerVersion()).supports(
-          ServerFeature.ams3hUnloadAll,
-        );
+        final served = await contractServes(ServerFeature.ams3hUnloadAll);
         // Recorded by the card's Unload all test in printer_card_test.dart.
         if (!served) {
           final refused = await replayWrites(
@@ -370,9 +391,7 @@ void main() {
     );
 
     test('Unload all on a printer without an AMS 3H is a 400', () async {
-      if (!(await contractServerVersion()).supports(
-        ServerFeature.ams3hUnloadAll,
-      )) {
+      if (!await contractServes(ServerFeature.ams3hUnloadAll)) {
         return markTestSkipped('the server predates Unload all');
       }
       final printers = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
@@ -406,9 +425,7 @@ void main() {
 
     // Last: it takes the filament out of every hotend of the report.
     test('Unload all with no slot in a hotend is a 409', () async {
-      if (!(await contractServerVersion()).supports(
-        ServerFeature.ams3hUnloadAll,
-      )) {
+      if (!await contractServes(ServerFeature.ams3hUnloadAll)) {
         return markTestSkipped('the server predates Unload all');
       }
       // The inlet is state 26; the same report with every slot held there.

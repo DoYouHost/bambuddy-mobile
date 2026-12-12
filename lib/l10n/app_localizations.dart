@@ -2152,7 +2152,7 @@ abstract class AppLocalizations {
   /// No description provided for @archiveFilamentUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This server doesn\'t store a typed-in filament weight yet. Update bambuddy.'**
+  /// **'This server doesn\'t store a typed-in filament weight yet. Update the server.'**
   String get archiveFilamentUnsupported;
 
   /// No description provided for @archiveHasTimelapse.
@@ -3724,7 +3724,7 @@ abstract class AppLocalizations {
   /// No description provided for @errNotBambuddy.
   ///
   /// In en, this message translates to:
-  /// **'This address is not a Bambuddy server — check the port and remove any path after it.'**
+  /// **'This address is not a Bambuddy-compatible server — check the port and remove any path after it.'**
   String get errNotBambuddy;
 
   /// No description provided for @errInvalidCredentials.
@@ -5770,7 +5770,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryBulkEditUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'This server is too old for mass edit. Update bambuddy, or edit the spools one at a time.'**
+  /// **'This server is too old for mass edit. Update the server, or edit the spools one at a time.'**
   String get inventoryBulkEditUnsupported;
 
   /// No description provided for @inventoryBulkEditConfirmSuppliers.
@@ -10733,7 +10733,7 @@ abstract class AppLocalizations {
   /// No description provided for @plateClearNeedsOnline.
   ///
   /// In en, this message translates to:
-  /// **'This server releases the plate only while the printer is connected. Update bambuddy to do it on a printer that is switched off.'**
+  /// **'This server releases the plate only while the printer is connected. Update the server to do it on a printer that is switched off.'**
   String get plateClearNeedsOnline;
 
   /// No description provided for @pfmTitle.
@@ -14009,7 +14009,7 @@ abstract class AppLocalizations {
   /// Shown when the server answered but did not store the verdict (a server older than the feature)
   ///
   /// In en, this message translates to:
-  /// **'The server did not store the verdict. Update bambuddy to record print outcomes.'**
+  /// **'The server did not store the verdict. Update the server to record print outcomes.'**
   String get outcomeUnsupported;
 
   /// Print form switch: ask how the print came out once it completes
@@ -20191,6 +20191,234 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Counted with Aptabase, open-source software, on the developer\'s own server.'**
   String get usageServerNote;
+
+  /// No description provided for @addPrinterType.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer type'**
+  String get addPrinterType;
+
+  /// No description provided for @addPrinterHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host name or IP address'**
+  String get addPrinterHost;
+
+  /// No description provided for @addPrinterPrinterUuid.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer UUID'**
+  String get addPrinterPrinterUuid;
+
+  /// No description provided for @addPrinterOctoprintUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'OctoPrint URL'**
+  String get addPrinterOctoprintUrl;
+
+  /// No description provided for @addPrinterApiUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'API URL (optional)'**
+  String get addPrinterApiUrl;
+
+  /// No description provided for @addPrinterApiUrlHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Only for another port or a reverse proxy.'**
+  String get addPrinterApiUrlHelp;
+
+  /// No description provided for @addPrinterTokenOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'API token (optional)'**
+  String get addPrinterTokenOptional;
+
+  /// No description provided for @addPrinterApiKey.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get addPrinterApiKey;
+
+  /// No description provided for @addPrinterPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password or API key'**
+  String get addPrinterPassword;
+
+  /// No description provided for @addPrinterAccessToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Access token'**
+  String get addPrinterAccessToken;
+
+  /// No description provided for @addPrinterUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get addPrinterUsername;
+
+  /// No description provided for @addPrinterUsernameHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty for maker.'**
+  String get addPrinterUsernameHelp;
+
+  /// No description provided for @addPrinterRevealSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Show key or token'**
+  String get addPrinterRevealSecret;
+
+  /// No description provided for @addPrinterHideSecret.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide key or token'**
+  String get addPrinterHideSecret;
+
+  /// No description provided for @addPrinterConnectionNoteHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.'**
+  String get addPrinterConnectionNoteHttp;
+
+  /// No description provided for @addPrinterErrConnectionHttp.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to the printer. Check the address and the key or token.'**
+  String get addPrinterErrConnectionHttp;
+
+  /// No description provided for @addPrinterErrOctoprintKey.
+  ///
+  /// In en, this message translates to:
+  /// **'OctoPrint did not accept the API key. Copy a user or application key from its settings.'**
+  String get addPrinterErrOctoprintKey;
+
+  /// No description provided for @addPrinterErrOctoprintPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'The OctoPrint key lacks permissions: {permissions}.'**
+  String addPrinterErrOctoprintPermissions(String permissions);
+
+  /// No description provided for @editPrinterPowerWatts.
+  ///
+  /// In en, this message translates to:
+  /// **'Power while printing (W)'**
+  String get editPrinterPowerWatts;
+
+  /// No description provided for @editPrinterPowerWattsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Average draw, for the energy estimate. Leave empty for none.'**
+  String get editPrinterPowerWattsHelp;
+
+  /// No description provided for @editPrinterPowerWattsInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from 0 to 10000'**
+  String get editPrinterPowerWattsInvalid;
+
+  /// No description provided for @controllerMoveUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This printer\'s firmware takes no movement commands.'**
+  String get controllerMoveUnsupported;
+
+  /// No description provided for @controllerNoTargetControl.
+  ///
+  /// In en, this message translates to:
+  /// **'This printer\'s firmware takes no target here.'**
+  String get controllerNoTargetControl;
+
+  /// No description provided for @cameraNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'No camera is set up for this printer'**
+  String get cameraNotSetUp;
+
+  /// No description provided for @pfmUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload file'**
+  String get pfmUpload;
+
+  /// No description provided for @pfmUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading…'**
+  String get pfmUploading;
+
+  /// No description provided for @pfmUploadUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Only G-code, BGCode and 3MF files can be sent to a printer'**
+  String get pfmUploadUnsupported;
+
+  /// No description provided for @pfmUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} uploaded'**
+  String pfmUploaded(String name);
+
+  /// No description provided for @pfmUploadExistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already on the printer'**
+  String get pfmUploadExistsTitle;
+
+  /// No description provided for @pfmUploadExistsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is already in this folder. Keep both saves the new file as a numbered copy.'**
+  String pfmUploadExistsBody(String name);
+
+  /// No description provided for @pfmKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep both'**
+  String get pfmKeepBoth;
+
+  /// No description provided for @pfmReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get pfmReplace;
+
+  /// No description provided for @pfmPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Print'**
+  String get pfmPrint;
+
+  /// No description provided for @pfmPrintConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start printing?'**
+  String get pfmPrintConfirmTitle;
+
+  /// No description provided for @pfmPrintConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Print {file} on {printer} now? It starts as soon as you confirm.'**
+  String pfmPrintConfirmBody(String file, String printer);
+
+  /// No description provided for @pfmPrintStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Printing {file}'**
+  String pfmPrintStarted(String file);
+
+  /// No description provided for @demoServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo server'**
+  String get demoServerTitle;
+
+  /// No description provided for @demoServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Which server should the demo play? A Printbuddy shows only what that fork has.'**
+  String get demoServerBody;
 }
 
 class _AppLocalizationsDelegate

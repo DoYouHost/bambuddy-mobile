@@ -185,14 +185,19 @@ test-device avd=avd:
 # clone, so a stale one fails `just test` for a symbol the server has had for days.
 # Fetches dev by name: a clone whose fetch refspec lists only `main` never moves
 # origin/dev on a bare `git fetch` (docs/dev-environment.md).
-[doc("clone or fast-forward reference/bambuddy to the server's dev branch")]
+[doc("clone or fast-forward reference/<server> (bambuddy or printbuddy) to its dev branch")]
 [group('1-develop')]
-reference-pull:
+reference-pull server='bambuddy':
     #!/usr/bin/env bash
     set -euo pipefail
-    ref=reference/bambuddy
+    case "{{server}}" in
+        bambuddy) url=https://github.com/maziggy/bambuddy.git ;;
+        printbuddy) url=https://github.com/vmhomelab/Printbuddy.git ;;
+        *) echo "reference-pull: unknown server '{{server}}' (bambuddy or printbuddy)" >&2; exit 64 ;;
+    esac
+    ref=reference/{{server}}
     if [ ! -d "$ref/.git" ]; then
-        git clone --depth 200 --branch dev https://github.com/maziggy/bambuddy.git "$ref"
+        git clone --depth 200 --branch dev "$url" "$ref"
         grep -qxF '/reference/' .git/info/exclude 2>/dev/null || echo '/reference/' >> .git/info/exclude
     else
         if [ -n "$(git -C "$ref" status --porcelain)" ]; then

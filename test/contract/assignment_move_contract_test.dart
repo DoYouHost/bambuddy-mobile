@@ -40,10 +40,10 @@ void main() {
       final printers = (await dio.get<List<dynamic>>(
         '/api/v1/printers/',
       )).data!;
-      printerId = (printers.first as Map<String, dynamic>)['id'] as int;
-      hasMove = (await contractServerVersion()).supports(
-        ServerFeature.assignmentMove,
-      );
+      printerId =
+          (printers.firstWhere(isSeededRow) as Map<String, dynamic>)['id']
+              as int;
+      hasMove = await contractServes(ServerFeature.assignmentMove);
     });
 
     setUp(() async {

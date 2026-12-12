@@ -7,6 +7,7 @@ import '../../core/models/queue_preheat.dart';
 import '../common/queue_preheat_view.dart';
 import '../../core/format/duration_format.dart';
 import '../../core/models/printer_status.dart';
+import '../../core/printers/printer_traits.dart';
 import '../../core/notifications/hms_catalog.dart';
 import '../../core/printers/offline_debounce.dart';
 import '../../core/theme/dash_theme.dart';
@@ -92,9 +93,11 @@ class _WallTileState extends ConsumerState<WallTile> {
     final printing = !offline && (status?.isPrinting ?? false);
     final preheat = offline ? null : status?.shownPreheat;
     final progress = status?.progress;
-    // An account that may not watch gets the tile without a picture.
+    // An account that may not watch, or a machine with no camera set up, gets the
+    // tile without a picture.
     if (widget.camera &&
         !offline &&
+        traitsOf(widget.item.printer, status).hasCamera &&
         ref.watch(cameraAccessProvider(widget.item.printer.id)) ==
             CameraAccess.allowed) {
       return _cameraTile(context, status: status, fault: fault);
@@ -371,16 +374,17 @@ class _WallTileState extends ConsumerState<WallTile> {
 
   Widget _meta(DashTokens t, AppLocalizations l10n, PrinterStatus status) {
     final remaining = status.remainingTime;
-    final layer = status.layerNum;
-    final total = status.totalLayers;
     return Wrap(
       spacing: DashSpace.md,
       runSpacing: DashSpace.xs,
       children: [
         if (remaining != null && remaining > 0)
           Text(formatMinutes(l10n, remaining), style: t.monoValue),
-        if (layer != null && total != null)
-          Text('L $layer/$total', style: t.monoLabel),
+        if (status.reportsLayers)
+          Text(
+            'L ${status.layerNum}/${status.totalLayers}',
+            style: t.monoLabel,
+          ),
       ],
     );
   }

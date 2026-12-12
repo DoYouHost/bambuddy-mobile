@@ -1,0 +1,142 @@
+import 'dart:io';
+
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/data/printer_files_repository.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'contract_harness.dart';
+
+/// A print in progress on the Klipper and the OctoPrint stand-ins of
+/// `tool/contract_stack.sh up printbuddy`: what the status says while it runs
+/// (`test/fixtures/printbuddy/status_*_printing.json` were captured from it) and
+/// what pause, resume and stop do. The stand-ins report no layers and no time
+/// left, so the app must not draw `0/0`; and a state lags a command by one poll.
+/// A stand-in can take a minute to finish the job an earlier file left on it.
+const _slowStandIn = Timeout(Duration(minutes: 3));
+
+void main() {
+  group('printbuddy print in progress', skip: flavorSkipReason('printbuddy'), () {
+    late Dio dio;
+    late List<Printer> printers;
+    late File longJob;
+
+    setUpAll(() async {
+      dio = await authenticatedDio();
+      final res = await dio.get<List<dynamic>>(Endpoints.printers);
+      printers = [
+        for (final row in res.data!.cast<Map<String, dynamic>>())
+          Printer.fromJson(row),
+      ];
+      // Dwell commands, so the stand-in has something that takes a while.
+      final dir = Directory.systemTemp.createTempSync('contract-print');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      longJob =
+          File(
+            '${dir.path}/contract-print-${DateTime.now().millisecondsSinceEpoch}.gcode',
+          )..writeAsStringSync(
+            '${['; long print', for (var i = 0; i < 400; i++) 'G4 P500'].join('\n')}\n',
+          );
+    });
+
+    for (final provider in ['klipper', 'octoprint']) {
+      group(provider, () {
+        late Printer printer;
+        late String name;
+
+        setUpAll(() {
+          printer = printers.singleWhere((p) => p.provider.id == provider);
+          name = longJob.uri.pathSegments.last;
+        });
+
+        Future<PrinterStatus> status() async {
+          final res = await dio.get<Map<String, dynamic>>(
+            '${Endpoints.printer(printer.id)}/status',
+          );
+          return PrinterStatus.fromJson(res.data!);
+        }
+
+        /// Polls until [done] holds or 40 s pass: a command shows in the next poll.
+        Future<PrinterStatus> until(bool Function(PrinterStatus s) done) async {
+          final deadline = DateTime.now().add(const Duration(seconds: 40));
+          var last = await status();
+          while (!done(last) && DateTime.now().isBefore(deadline)) {
+            await Future<void>.delayed(const Duration(milliseconds: 500));
+            last = await status();
+          }
+          return last;
+        }
+
+        Future<void> command(String path) async {
+          final res = await dio.post<Object>(
+            '${Endpoints.printer(printer.id)}/print/$path',
+            options: Options(validateStatus: (_) => true),
+          );
+          expect(res.statusCode, 200, reason: path);
+        }
+
+        test(
+          "a job started from the printer's storage runs, with no layers",
+          () async {
+            // The files test starts a job of its own on the same stand-in; end it,
+            // and wait until the printer says it is free.
+            await dio.post<Object>(
+              '${Endpoints.printer(printer.id)}/print/stop',
+              options: Options(validateStatus: (_) => true),
+            );
+            await until((s) => !s.isPrinting);
+            await PrinterFilesRepository(dio).uploadFile(
+              printer.id,
+              directory: '/',
+              filePath: longJob.path,
+              filename: name,
+            );
+            // A state shows a poll late, so a start can still be refused (a bare
+            // 500) for a moment: ask again for up to 60 s.
+            final deadline = DateTime.now().add(const Duration(seconds: 60));
+            for (;;) {
+              try {
+                await PrinterFilesRepository(
+                  dio,
+                ).startPrint(printer.id, '/$name');
+                break;
+              } on AppApiException {
+                if (DateTime.now().isAfter(deadline)) rethrow;
+                await Future<void>.delayed(const Duration(seconds: 1));
+              }
+            }
+
+            final s = await until((s) => s.isPrinting && (s.progress ?? 0) > 0);
+            expect(s.state, 'RUNNING');
+            expect(s.isPrinting, isTrue);
+            expect(s.gcodeFile, endsWith(name));
+            expect(s.progress, greaterThan(0));
+            expect(
+              s.reportsLayers,
+              isFalse,
+              reason: 'the stand-ins report 0/0',
+            );
+            expect(s.remainingTime ?? 0, 0);
+          },
+          timeout: _slowStandIn,
+        );
+
+        test('pause and resume show in the state', () async {
+          await command('pause');
+          expect((await until((s) => s.state == 'PAUSE')).state, 'PAUSE');
+          await command('resume');
+          expect((await until((s) => s.state == 'RUNNING')).state, 'RUNNING');
+        }, timeout: _slowStandIn);
+
+        test('stop ends it', () async {
+          await command('stop');
+          final s = await until((s) => !s.isPrinting);
+          expect(s.isPrinting, isFalse);
+        }, timeout: _slowStandIn);
+      });
+    }
+  });
+}

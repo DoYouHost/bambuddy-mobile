@@ -18,18 +18,30 @@ class DiscoveryRepository {
   });
 
   /// Start a background subnet scan; poll [scanStatus] until `running` is false.
-  Future<ScanStatus> startScan(String subnet, {double timeout = 1.0}) =>
-      guard(() async {
-        return _dio.postObject(
-          Endpoints.discoveryScan,
-          ScanStatus.fromJson,
-          data: {'subnet': subnet, 'timeout': timeout},
-        );
-      });
-
-  Future<ScanStatus> scanStatus() => guard(() async {
-    return _dio.getObject(Endpoints.discoveryScanStatus, ScanStatus.fromJson);
+  Future<ScanStatus> startScan(
+    String subnet, {
+    double timeout = 1.0,
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) => guard(() async {
+    return _dio.postObject(
+      switch (kind) {
+        DiscoveryKind.bambu => Endpoints.discoveryScan,
+        DiscoveryKind.moonraker => Endpoints.discoveryMoonrakerScan,
+        DiscoveryKind.octoprint => Endpoints.discoveryOctoprintScan,
+      },
+      ScanStatus.fromJson,
+      data: {'subnet': subnet, 'timeout': timeout},
+    );
   });
+
+  Future<ScanStatus> scanStatus({DiscoveryKind kind = DiscoveryKind.bambu}) =>
+      guard(() async {
+        return _dio.getObject(switch (kind) {
+          DiscoveryKind.bambu => Endpoints.discoveryScanStatus,
+          DiscoveryKind.moonraker => Endpoints.discoveryMoonrakerScanStatus,
+          DiscoveryKind.octoprint => Endpoints.discoveryOctoprintScanStatus,
+        }, ScanStatus.fromJson);
+      });
 
   /// Start SSDP multicast discovery (native installs). Poll [discoveredPrinters]
   /// and call [stopSsdp] when done.
@@ -44,8 +56,14 @@ class DiscoveryRepository {
     await _dio.post<Map<String, dynamic>>(Endpoints.discoveryStop);
   });
 
-  Future<List<DiscoveredPrinter>> discoveredPrinters() => guard(() async {
-    final res = await _dio.get<List<dynamic>>(Endpoints.discoveryPrinters);
+  Future<List<DiscoveredPrinter>> discoveredPrinters({
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) => guard(() async {
+    final res = await _dio.get<List<dynamic>>(switch (kind) {
+      DiscoveryKind.bambu => Endpoints.discoveryPrinters,
+      DiscoveryKind.moonraker => Endpoints.discoveryMoonrakerPrinters,
+      DiscoveryKind.octoprint => Endpoints.discoveryOctoprintPrinters,
+    });
     return [
       for (final e in res.data ?? const [])
         if (e is Map) DiscoveredPrinter.fromJson(Map<String, dynamic>.from(e)),

@@ -71,7 +71,10 @@ void main() {
 
   // A version that has the feature, so only what the rows say can shut it.
   const version = '/api/v1/updates/version';
-  const claiming = <String, Object>{'version': '1.3.3'};
+  const claiming = <String, Object>{
+    'version': '1.3.3',
+    'repo': 'maziggy/bambuddy',
+  };
 
   test('a row without the key shuts it, whatever the version says', () async {
     final c = _container({version: claiming, files: _rows(carries: false)});
@@ -93,7 +96,7 @@ void main() {
 
   test('stays shut on a version from before the feature', () async {
     final c = _container({
-      version: <String, Object>{'version': '1.3.2'},
+      version: <String, Object>{'version': '1.3.2', 'repo': 'maziggy/bambuddy'},
       files: <Object>[],
     });
 

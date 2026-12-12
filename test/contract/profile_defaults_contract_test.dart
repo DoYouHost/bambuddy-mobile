@@ -65,7 +65,9 @@ void main() {
       );
       hasRoutes = probe.statusCode == 200;
       final printers = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
-      printerId = (printers.first as Map<String, dynamic>)['id'] as int;
+      printerId =
+          (printers.firstWhere(isSeededRow) as Map<String, dynamic>)['id']
+              as int;
     });
 
     tearDownAll(() async {

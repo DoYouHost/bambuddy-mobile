@@ -461,6 +461,58 @@ void main() {
     shows: byLogId('add_printer.discovered'),
   );
 
+  // A server with providers asks what kind of printer first (Printbuddy).
+  final providers = [
+    printerProvidersProvider.overrideWithValue(const AsyncData(true)),
+  ];
+
+  a11ySurface(
+    'add printer, type menu',
+    overrides: providers,
+    home: () => const AddPrinterScreen(),
+    arrange: (tester) => a11yTap(tester, byLogId('add_printer.provider')),
+    shows: byLogId('add_printer.provider.klipper'),
+  );
+
+  a11ySurface(
+    'add printer, Klipper',
+    overrides: providers,
+    home: () => const AddPrinterScreen(),
+    arrange: (tester) => _chooseProvider(tester, 'klipper'),
+    shows: find.text(pl.addPrinterApiUrl),
+  );
+
+  a11ySurface(
+    'add printer, OctoPrint, validation errors',
+    overrides: providers,
+    home: () => const AddPrinterScreen(),
+    arrange: (tester) async {
+      await _chooseProvider(tester, 'octoprint');
+      await a11yTap(tester, byLogId('add_printer.submit'));
+    },
+    shows: find.text(pl.addPrinterRequiredField),
+  );
+
+  a11ySurface(
+    'add printer, found a Klipper',
+    overrides: [
+      ...providers,
+      _discovery(isDocker: true, subnets: _subnets, found: _found),
+    ],
+    home: () => const AddPrinterScreen(),
+    arrange: (tester) async {
+      await _chooseProvider(tester, 'klipper');
+      await _scan(tester);
+    },
+    shows: byLogId('add_printer.discovered'),
+  );
+
+  a11ySurface(
+    'edit printer, PrusaLink',
+    home: () => AddPrinterScreen(printer: _editedPrusaLink),
+    shows: find.text(pl.addPrinterUsername),
+  );
+
   a11ySurface(
     'edit printer',
     home: () => AddPrinterScreen(printer: _editedPrinter),
@@ -562,6 +614,25 @@ final _editedPrinter = Printer.fromJson(const {
   'dispatch_priority': 2,
 });
 
+final _editedPrusaLink = Printer.fromJson(const {
+  'id': 12,
+  'name': 'Prusa MK4',
+  'provider': 'prusalink',
+  'ip_address': '192.168.4.40',
+  'api_url': 'http://192.168.4.40',
+  'provider_options': '{"username":"maker"}',
+  'serial_number': 'PRUSALINK-192-168-4-40',
+  'location': 'Workshop',
+  'is_active': true,
+  'auto_archive': true,
+  'power_watts': 90,
+});
+
+Future<void> _chooseProvider(WidgetTester tester, String id) async {
+  await a11yTap(tester, byLogId('add_printer.provider'));
+  await a11yTap(tester, byLogId('add_printer.provider.$id').last);
+}
+
 /// Name, address, serial and access code, in the order the form lays them out.
 Future<void> _fillForm(WidgetTester tester) async {
   final fields = find.byType(TextFormField);
@@ -618,7 +689,11 @@ class _StubDiscovery extends DiscoveryRepository {
   Future<DiscoveryInfo> info() async => _info;
 
   @override
-  Future<ScanStatus> startScan(String subnet, {double timeout = 1.0}) async {
+  Future<ScanStatus> startScan(
+    String subnet, {
+    double timeout = 1.0,
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) async {
     if (_scanFails) {
       throw const NetworkException(AppErrorCode.serverUnreachable);
     }
@@ -626,8 +701,9 @@ class _StubDiscovery extends DiscoveryRepository {
   }
 
   @override
-  Future<ScanStatus> scanStatus() async =>
-      const ScanStatus(running: false, scanned: 254, total: 254);
+  Future<ScanStatus> scanStatus({
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) async => const ScanStatus(running: false, scanned: 254, total: 254);
 
   @override
   Future<void> startSsdp({double duration = 10.0}) async {
@@ -640,7 +716,9 @@ class _StubDiscovery extends DiscoveryRepository {
   Future<void> stopSsdp() async {}
 
   @override
-  Future<List<DiscoveredPrinter>> discoveredPrinters() async => _found;
+  Future<List<DiscoveredPrinter>> discoveredPrinters({
+    DiscoveryKind kind = DiscoveryKind.bambu,
+  }) async => _found;
 }
 
 /// Printers repository whose connection check reports one failure, one warning

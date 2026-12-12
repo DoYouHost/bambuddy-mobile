@@ -19,13 +19,22 @@ enum CameraAccess {
   forbidden,
 }
 
-/// Why the camera is closed, null while it is open.
-String? cameraRefusal(AppLocalizations l10n, CameraAccess access) =>
-    switch (access) {
-      CameraAccess.allowed => null,
-      CameraAccess.notOwnPrint => l10n.cameraOwnPrintOnly,
-      CameraAccess.forbidden => l10n.cameraNoPermission,
-    };
+/// Why the camera is closed, null while it is open. [hasCamera] is the
+/// printer's own answer (`PrinterTraits.hasCamera`): a machine with no camera set
+/// up has nothing to open, whatever the account may do, and that is what it is
+/// told first.
+String? cameraRefusal(
+  AppLocalizations l10n,
+  CameraAccess access, {
+  bool hasCamera = true,
+}) {
+  if (!hasCamera) return l10n.cameraNotSetUp;
+  return switch (access) {
+    CameraAccess.allowed => null,
+    CameraAccess.notOwnPrint => l10n.cameraOwnPrintOnly,
+    CameraAccess.forbidden => l10n.cameraNoPermission,
+  };
+}
 
 /// How often the server is asked again while a print runs, as the web does: the
 /// print's run is written a moment after the print starts.

@@ -7014,7 +7014,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(commands.calls, ['clearPlate:4']);
-        expect(find.textContaining('Zaktualizuj bambuddy'), findsOneWidget);
+        expect(find.text(pl.plateClearNeedsOnline), findsOneWidget);
         // The reachable printer keeps it: that half worked on every server.
         expect(find.text(pl.plateClearBadge), findsOneWidget);
         expect(find.byTooltip(pl.plateClearAction), findsOneWidget);

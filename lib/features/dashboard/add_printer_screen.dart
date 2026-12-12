@@ -12,6 +12,9 @@ import '../../core/models/current_user.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_create.dart';
 import '../../core/models/printer_diagnostic.dart';
+import '../../core/models/printer_provider.dart';
+import '../../core/models/printer_provider_options.dart';
+import '../../core/printers/provider_form.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -82,6 +85,13 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   final _serial = TextEditingController();
   final _accessCode = TextEditingController();
   final _location = TextEditingController();
+  final _apiUrl = TextEditingController();
+  final _authToken = TextEditingController();
+  final _username = TextEditingController();
+  final _modelText = TextEditingController();
+  final _powerWatts = TextEditingController();
+  PrinterProvider _provider = PrinterProvider.bambu;
+  bool _obscureToken = true;
   final _wearCost = TextEditingController();
   final _dispatchPriority = TextEditingController();
   final _plateCapacity = TextEditingController();
@@ -96,6 +106,15 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   PrinterDiagnosticResult? _saveWarning;
 
   bool get _editing => widget.printer != null;
+
+  /// The connection check is a Bambu's (MQTT, FTPS and RTSPS ports plus the
+  /// access code). Run against a Klipper or an OctoPrint it can only fail on the
+  /// MQTT port, so every edit of one would end in "save anyway".
+  bool get _bambuChecks => _provider.isBambu;
+
+  /// What this provider asks for; null for a Bambu and for a provider this
+  /// build has no form for.
+  ProviderFormSpec? get _spec => formSpecOf(_provider);
   bool _busy = false;
   String? _error;
 
@@ -116,6 +135,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   /// Subnet scanning is used for Docker (no multicast) or a custom subnet on a
   /// different L3 segment; otherwise a native install uses SSDP discovery.
   bool get _wantsSubnetScan =>
+      !_provider.isBambu ||
       (_discovery?.isDocker ?? false) ||
       _useCustomSubnet ||
       (_discovery?.subnets.isEmpty ?? true);
@@ -133,8 +153,14 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       _loadDiscoveryInfo();
       return;
     }
+    _provider = p.provider;
     _name.text = p.name;
     _ip.text = p.ipAddress ?? '';
+    _apiUrl.text = p.apiUrl ?? '';
+    _username.text = providerOption(p.providerOptions, 'username') ?? '';
+    _modelText.text = p.model ?? '';
+    final watts = p.powerWatts;
+    if (watts != null) _powerWatts.text = fmtRate(watts);
     _serial.text = p.serialNumber ?? '';
     _location.text = p.location ?? '';
     _model = p.model ?? _modelNone;
@@ -155,6 +181,11 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     _serial.dispose();
     _accessCode.dispose();
     _location.dispose();
+    _apiUrl.dispose();
+    _authToken.dispose();
+    _username.dispose();
+    _modelText.dispose();
+    _powerWatts.dispose();
     _wearCost.dispose();
     _dispatchPriority.dispose();
     _plateCapacity.dispose();
@@ -190,6 +221,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       return;
     }
     final repo = ref.read(discoveryRepositoryProvider);
+    final kind = scanKindOf(_provider) ?? DiscoveryKind.bambu;
     setState(() {
       _scanning = true;
       _hasScanned = false;
@@ -199,14 +231,14 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     });
     try {
       if (_wantsSubnetScan) {
-        await repo.startScan(cidr!);
+        await repo.startScan(cidr!, kind: kind);
         // Poll progress + accumulate found printers until the scan stops (cap
         // the loop so a stuck backend can't spin forever).
         for (var i = 0; i < 300 && mounted; i++) {
           await Future<void>.delayed(const Duration(seconds: 1));
           if (!mounted) return;
-          final status = await repo.scanStatus();
-          final found = await repo.discoveredPrinters();
+          final status = await repo.scanStatus(kind: kind);
+          final found = await repo.discoveredPrinters(kind: kind);
           if (!mounted) return;
           setState(() {
             _scanProgress = status;
@@ -248,6 +280,15 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   void _applyDiscovered(DiscoveredPrinter p) {
     setState(() {
       if (p.name.isNotEmpty) _name.text = p.name;
+      if (!_provider.isBambu) {
+        // The serial is made by the server from the address; an OctoPrint is
+        // known by its URL alone.
+        if (_spec?.address != ProviderAddress.fromUrl) {
+          _ip.text = p.ipAddress;
+        }
+        _apiUrl.text = p.apiUrl ?? '';
+        return;
+      }
       _ip.text = p.ipAddress;
       _serial.text = p.serial;
       final model = p.model == null ? null : mapModelCode(p.model!);
@@ -306,11 +347,24 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
             PrinterCreate(
               name: _name.text.trim(),
               serialNumber: _serial.text.trim(),
-              ipAddress: _ip.text.trim(),
+              // Only what this provider's form shows: a field of the type that
+              // was chosen before would otherwise go along (a Klipper's address
+              // beside an OctoPrint's URL stops the server taking its host from
+              // the URL).
+              ipAddress: _spec?.address == ProviderAddress.fromUrl
+                  ? ''
+                  : _ip.text.trim(),
               accessCode: _accessCode.text,
-              model: _model == _modelNone ? null : _model,
+              model: _modelValue,
               location: _location.text.trim(),
               autoArchive: _autoArchive,
+              provider: _provider,
+              apiUrl: _spec?.showsUrl == true ? _apiUrl.text : null,
+              authToken: _spec?.showsSecret == true ? _authToken.text : null,
+              providerOptions: _newProviderOptions(null),
+              powerWatts: _showsPowerWatts
+                  ? parseUserDecimal(_powerWatts.text)
+                  : null,
             ),
           );
       await ref.read(dashboardProvider.notifier).refresh();
@@ -319,7 +373,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       navigator.pop();
     } on CreatePrinterException catch (e) {
       if (!mounted) return;
-      setState(() => _error = _failureText(l10n, e.reason));
+      setState(() => _error = _failureText(l10n, e));
     } on AuthException {
       if (!mounted) return;
       setState(() => _error = l10n.addPrinterErrForbidden);
@@ -336,6 +390,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   /// IP) is caught here rather than as an offline card. A check that cannot
   /// run at all never blocks the save.
   Future<void> _checkThenSave() async {
+    if (!_bambuChecks) return _saveEdit();
     setState(() {
       _busy = true;
       _error = null;
@@ -388,9 +443,20 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
             printer.id,
             PrinterUpdate(
               name: _name.text.trim(),
-              ipAddress: _ip.text.trim(),
+              // An OctoPrint's address is its URL: the server keeps the host in
+              // step, and an old one sent beside a new URL would undo that.
+              ipAddress: _spec?.address == ProviderAddress.fromUrl
+                  ? null
+                  : _ip.text.trim(),
               accessCode: _accessCode.text,
-              model: _model == _modelNone ? null : _model,
+              apiUrl: _urlChanged(printer) && !_urlCleared(printer)
+                  ? _apiUrl.text
+                  : null,
+              clearApiUrl: _urlCleared(printer),
+              authToken: _authToken.text,
+              providerOptions: _newProviderOptions(printer.providerOptions),
+              powerWatts: parseUserDecimal(_powerWatts.text),
+              model: _modelValue,
               location: _location.text.trim(),
               autoArchive: _autoArchive,
               isActive: _isActive,
@@ -416,9 +482,45 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     }
   }
 
-  String _failureText(AppLocalizations l10n, CreatePrinterFailure reason) =>
-      switch (reason) {
-        CreatePrinterFailure.connectionFailed => l10n.addPrinterErrConnection,
+  /// The model as the server stores it: a Bambu's from the list, any other
+  /// machine's as typed (a free-text name nothing looks up).
+  String? get _modelValue {
+    if (!_provider.isBambu) {
+      final typed = _modelText.text.trim();
+      return typed.isEmpty ? null : typed;
+    }
+    return _model == _modelNone ? null : _model;
+  }
+
+  bool _urlChanged(Printer printer) =>
+      _apiUrl.text.trim() != (printer.apiUrl ?? '').trim();
+
+  /// An optional URL (Moonraker's, PrusaLink's) emptied: back to the default.
+  bool _urlCleared(Printer printer) =>
+      _spec?.urlOptional == true &&
+      _urlChanged(printer) &&
+      _apiUrl.text.trim().isEmpty;
+
+  /// `provider_options` to send, or null for "leave it". Only the keys this
+  /// form edits change, so a PrusaLink's modes survive a save; an [existing]
+  /// value that is not a JSON object is never replaced.
+  String? _newProviderOptions(String? existing) {
+    if (_spec?.username != true) return null;
+    final typed = _username.text.trim();
+    if (typed == (providerOption(existing, 'username') ?? '')) return null;
+    return withProviderOption(existing, 'username', typed);
+  }
+
+  String _failureText(AppLocalizations l10n, CreatePrinterException e) =>
+      switch (e.reason) {
+        CreatePrinterFailure.connectionFailed =>
+          _provider.isBambu
+              ? l10n.addPrinterErrConnection
+              : l10n.addPrinterErrConnectionHttp,
+        CreatePrinterFailure.octoprintKeyRejected =>
+          l10n.addPrinterErrOctoprintKey,
+        CreatePrinterFailure.octoprintPermissions =>
+          l10n.addPrinterErrOctoprintPermissions(e.missing.join(', ')),
         CreatePrinterFailure.duplicateSerial => l10n.addPrinterErrDuplicate,
         CreatePrinterFailure.forbidden => l10n.addPrinterErrForbidden,
         CreatePrinterFailure.generic => l10n.addPrinterErrGeneric,
@@ -453,7 +555,14 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                   children: [
                     // Only when the server supports discovery (info request
                     // succeeded — needs the DISCOVERY_SCAN permission).
-                    if (_discovery != null && !_editing) ...[
+                    if (!_editing &&
+                        ref.watch(printerProvidersProvider).orFalse) ...[
+                      _providerSelect(t, l10n),
+                      const SizedBox(height: DashSpace.md),
+                    ],
+                    if (_discovery != null &&
+                        !_editing &&
+                        scanKindOf(_provider) != null) ...[
                       _scanSection(t, l10n),
                       const Divider(height: DashSize.d32),
                     ],
@@ -464,52 +573,18 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                       validator: required,
                       textInputAction: TextInputAction.next,
                     ),
+                    ..._addressFields(t, l10n, required),
                     const SizedBox(height: DashSpace.md),
-                    _field(
-                      t,
-                      controller: _ip,
-                      label: l10n.addPrinterIp,
-                      hint: '192.168.1.50',
-                      keyboardType: TextInputType.url,
-                      validator: required,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: DashSpace.md),
-                    _field(
-                      t,
-                      controller: _serial,
-                      label: l10n.addPrinterSerial,
-                      validator: _editing ? null : required,
-                      textInputAction: TextInputAction.next,
-                      readOnly: _editing,
-                      helper: _editing ? l10n.editPrinterSerialLocked : null,
-                    ),
-                    const SizedBox(height: DashSpace.md),
-                    _field(
-                      t,
-                      controller: _accessCode,
-                      label: l10n.addPrinterAccessCode,
-                      obscureText: _obscureAccessCode,
-                      keyboardType: TextInputType.number,
-                      hint: _editing ? l10n.editPrinterAccessCodeKeep : null,
-                      validator: _editing ? null : required,
-                      suffixIcon: IconButton(
-                        tooltip: _obscureAccessCode
-                            ? l10n.addPrinterRevealAccessCode
-                            : l10n.addPrinterHideAccessCode,
-                        onPressed: () => setState(
-                          () => _obscureAccessCode = !_obscureAccessCode,
-                        ),
-                        icon: Icon(
-                          _obscureAccessCode
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          color: t.textSecondary,
-                        ),
-                      ).tagged('add_printer.reveal_access_code'),
-                    ),
-                    const SizedBox(height: DashSpace.md),
-                    _modelDropdown(t, l10n),
+                    if (_provider.isBambu)
+                      _modelDropdown(t, l10n)
+                    else
+                      _field(
+                        t,
+                        controller: _modelText,
+                        label: l10n.addPrinterModel,
+                        helper: l10n.addPrinterModelOptional,
+                        textInputAction: TextInputAction.next,
+                      ),
                     const SizedBox(height: DashSpace.md),
                     _locationField(t, l10n),
                     const SizedBox(height: DashSpace.xs),
@@ -527,9 +602,25 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                         style: t.bodyStrong,
                       ),
                     ).tagged('add_printer.auto_archive'),
+                    if (_showsPowerWatts) ...[
+                      const SizedBox(height: DashSpace.md),
+                      _field(
+                        t,
+                        controller: _powerWatts,
+                        label: l10n.editPrinterPowerWatts,
+                        hint: '0',
+                        helper: l10n.editPrinterPowerWattsHelp,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        validator: (v) => powerWattsAreValid(v ?? '')
+                            ? null
+                            : l10n.editPrinterPowerWattsInvalid,
+                      ),
+                    ],
                     if (_editing) ..._editFields(t, l10n),
                     const SizedBox(height: DashSpace.xs),
-                    _diagnosticSection(t, l10n),
+                    if (_bambuChecks) _diagnosticSection(t, l10n),
                     const SizedBox(height: DashSpace.lg),
                     if (_error != null)
                       Padding(
@@ -556,7 +647,9 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                     if (!_editing) ...[
                       const SizedBox(height: DashSpace.md),
                       Text(
-                        l10n.addPrinterConnectionNote,
+                        _provider.isBambu
+                            ? l10n.addPrinterConnectionNote
+                            : l10n.addPrinterConnectionNoteHttp,
                         style: TextStyle(
                           fontFamily: DashTokens.fontUi,
                           fontSize: DashFontSize.label,
@@ -573,6 +666,171 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       ),
     );
   }
+
+  // --- Provider -----------------------------------------------------------
+
+  /// Where the machine is reached and how it signs in, which depends on what it
+  /// is (`provider_form.dart`). A Bambu keeps the original three fields.
+  List<Widget> _addressFields(
+    DashTokens t,
+    AppLocalizations l10n,
+    String? Function(String?) required,
+  ) {
+    const gap = SizedBox(height: DashSpace.md);
+    if (_provider.isBambu) {
+      return [
+        gap,
+        _field(
+          t,
+          controller: _ip,
+          label: l10n.addPrinterIp,
+          hint: '192.168.1.50',
+          keyboardType: TextInputType.url,
+          validator: required,
+          textInputAction: TextInputAction.next,
+        ),
+        gap,
+        _field(
+          t,
+          controller: _serial,
+          label: l10n.addPrinterSerial,
+          validator: _editing ? null : required,
+          textInputAction: TextInputAction.next,
+          readOnly: _editing,
+          helper: _editing ? l10n.editPrinterSerialLocked : null,
+        ),
+        gap,
+        _field(
+          t,
+          controller: _accessCode,
+          label: l10n.addPrinterAccessCode,
+          obscureText: _obscureAccessCode,
+          keyboardType: TextInputType.number,
+          hint: _editing ? l10n.editPrinterAccessCodeKeep : null,
+          validator: _editing ? null : required,
+          suffixIcon: IconButton(
+            tooltip: _obscureAccessCode
+                ? l10n.addPrinterRevealAccessCode
+                : l10n.addPrinterHideAccessCode,
+            onPressed: () =>
+                setState(() => _obscureAccessCode = !_obscureAccessCode),
+            icon: Icon(
+              _obscureAccessCode
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              color: t.textSecondary,
+            ),
+          ).tagged('add_printer.reveal_access_code'),
+        ),
+      ];
+    }
+    final spec = _spec;
+    return [
+      if (spec?.address != ProviderAddress.fromUrl) ...[
+        gap,
+        _field(
+          t,
+          controller: _ip,
+          label: spec?.address == ProviderAddress.uuid
+              ? l10n.addPrinterPrinterUuid
+              : l10n.addPrinterHost,
+          hint: spec?.address == ProviderAddress.uuid ? null : '192.168.1.50',
+          keyboardType: TextInputType.url,
+          validator: required,
+          textInputAction: TextInputAction.next,
+        ),
+      ],
+      if (spec != null && spec.showsUrl) ...[
+        gap,
+        _field(
+          t,
+          controller: _apiUrl,
+          label: spec.urlRequired
+              ? l10n.addPrinterOctoprintUrl
+              : l10n.addPrinterApiUrl,
+          hint: spec.urlRequired ? 'http://octopi.local' : null,
+          helper: spec.urlRequired ? null : l10n.addPrinterApiUrlHelp,
+          keyboardType: TextInputType.url,
+          validator: spec.urlRequired ? required : null,
+          textInputAction: TextInputAction.next,
+        ),
+      ],
+      if (spec != null && spec.username) ...[
+        gap,
+        _field(
+          t,
+          controller: _username,
+          label: l10n.addPrinterUsername,
+          helper: l10n.addPrinterUsernameHelp,
+          textInputAction: TextInputAction.next,
+        ),
+      ],
+      if (spec != null && spec.showsSecret) ...[
+        gap,
+        _field(
+          t,
+          controller: _authToken,
+          label: switch (spec.secret) {
+            ProviderSecret.apiKey => l10n.addPrinterApiKey,
+            ProviderSecret.password => l10n.addPrinterPassword,
+            ProviderSecret.accessToken => l10n.addPrinterAccessToken,
+            _ => l10n.addPrinterTokenOptional,
+          },
+          obscureText: _obscureToken,
+          hint: _editing ? l10n.editPrinterAccessCodeKeep : null,
+          validator: _editing || !spec.secretRequired ? null : required,
+          suffixIcon: IconButton(
+            tooltip: _obscureToken
+                ? l10n.addPrinterRevealSecret
+                : l10n.addPrinterHideSecret,
+            onPressed: () => setState(() => _obscureToken = !_obscureToken),
+            icon: Icon(
+              _obscureToken
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined,
+              color: t.textSecondary,
+            ),
+          ).tagged('add_printer.reveal_token'),
+        ),
+      ],
+    ];
+  }
+
+  Widget _providerSelect(DashTokens t, AppLocalizations l10n) =>
+      dashCombo<PrinterProvider>(
+        context,
+        id: 'add_printer.provider',
+        label: Text(l10n.addPrinterType),
+        textStyle: _fieldTextStyle(t),
+        initialSelection: _provider,
+        enabled: !_busy && !_scanning,
+        onSelected: (p) {
+          if (p == null || p == _provider) return;
+          // What a scan found belongs to the kind it looked for.
+          setState(() {
+            _provider = p;
+            _found = const [];
+            _hasScanned = false;
+            _scanError = null;
+          });
+        },
+        entries: [
+          for (final p in offeredProviders)
+            DropdownMenuEntry(
+              value: p,
+              label: providerName(p),
+              labelWidget: logTag(
+                'add_printer.provider.${p.id}',
+                Text(providerName(p)),
+              ),
+            ),
+        ],
+      );
+
+  /// The power field is a Printbuddy one: a new non-Bambu printer, or one whose
+  /// row carried the key.
+  bool get _showsPowerWatts =>
+      _editing ? widget.printer!.servesPowerWatts : !_provider.isBambu;
 
   // --- Location -----------------------------------------------------------
 
@@ -882,13 +1140,17 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           ).tagged('add_printer.custom_subnet'),
         ],
         const SizedBox(height: DashSpace.sm),
-        Text(
-          isDocker
-              ? l10n.addPrinterSubnetDockerNote
-              : l10n.addPrinterSubnetCustomNote,
-          style: t.microSoft,
-        ),
-        const SizedBox(height: DashSpace.md),
+        // The second note is about a Bambu's FTP and MQTT ports.
+        if (isDocker || _provider.isBambu) ...[
+          Text(
+            isDocker
+                ? l10n.addPrinterSubnetDockerNote
+                : l10n.addPrinterSubnetCustomNote,
+            style: t.microSoft,
+          ),
+          const SizedBox(height: DashSpace.md),
+        ] else
+          const SizedBox(height: DashSpace.xs),
         OutlinedButton.icon(
           onPressed: _scanning ? null : _scan,
           icon: _scanning
@@ -1226,6 +1488,13 @@ enum _PlateClearPolicy {
     on => true,
     off => false,
   };
+}
+
+/// The server's own bound for `power_watts` (`ge=0, le=10000`); empty is none.
+bool powerWattsAreValid(String text) {
+  if (text.trim().isEmpty) return true;
+  final v = parseUserDecimal(text);
+  return v != null && v >= 0 && v <= 10000;
 }
 
 /// A stored rate back into the field, without a trailing `.0`.

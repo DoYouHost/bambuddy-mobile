@@ -1,0 +1,518 @@
+[
+ {
+  "kind": "a-only",
+  "route": [
+   "/settings",
+   "/settings/",
+   "/settings/ui-flags",
+   "/settings/ui-preferences",
+   "/settings/spoolman"
+  ],
+  "paths": [
+   "*.announcements_all_users",
+   "*.announcements_enabled",
+   "*.bambuddy_internal_url",
+   "*.billing_completed_energy",
+   "*.billing_completed_wear",
+   "*.billing_failed_energy",
+   "*.billing_failed_filament",
+   "*.billing_failed_wear",
+   "*.filament_override_inventory",
+   "*.label_printer_configured",
+   "*.label_printer_host",
+   "*.label_printer_model",
+   "*.label_printer_tape",
+   "*.label_printer_type",
+   "*.mcp_enabled",
+   "*.model_dispatch_order",
+   "*.mqtt_ha_discovery_enabled",
+   "*.mqtt_ha_discovery_prefix",
+   "*.notification_submitter_email_enabled",
+   "*.queue_loaded_filament_first",
+   "*.queue_max_wait_hours",
+   "*.queue_reread_unidentified_spools",
+   "*.virtual_printer_connect_instructions"
+  ],
+  "why": "Bambuddy settings Printbuddy 0.2.5.7b1 does not have (AppSettings schema, printbuddy-support section 3.3); the app hides what they drive"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/archives/",
+   "/archives/{archive_id}",
+   "/library/files",
+   "/library/files/",
+   "/library/files/{file_id}",
+   "/queue/",
+   "/queue/{item_id}",
+   "/queue/history"
+  ],
+  "paths": [
+   "*.clears_plate"
+  ],
+  "why": "clears_plate (ServerFeature.clearsPlate, Bambuddy 1.3.3): absent from Printbuddy's queue, library and archive schemas"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/queue/",
+   "/queue/{item_id}",
+   "/queue/history"
+  ],
+  "paths": [
+   "*.label",
+   "*.preheat_note",
+   "*.slicer_ams_mapping"
+  ],
+  "why": "queue job fields of Bambuddy 1.3.3 (queueLabel, the #3839 preheat note, the slicer AMS mapping) that Printbuddy lacks"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/{printer_id}/status"
+  ],
+  "paths": [
+   "*.queue_preheat",
+   "*.panda_breath"
+  ],
+  "why": "Bambuddy-only status blocks: queue preheat (#3839) and the per-printer Panda Breath"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/",
+   "/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.dispatch_priority",
+   "*.plate_capacity",
+   "*.plate_changer_show_count",
+   "*.plates_remaining",
+   "*.require_plate_clear"
+  ],
+  "why": "plate policy and plate changer (#2915, #2860, #3575): not in Printbuddy's PrinterResponse"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/",
+   "/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.wled_config"
+  ],
+  "why": "WLED (ServerFeature.wled): not in Printbuddy"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/auth/me",
+   "/users",
+   "/users/",
+   "/users/{user_id}",
+   "/groups",
+   "/groups/",
+   "/groups/{group_id}"
+  ],
+  "paths": [
+   "*.filament_policies",
+   "*.filament_rule_mode",
+   "*.filament_rules",
+   "*.restrict_filaments"
+  ],
+  "why": "group filament rules (ServerFeature.groupFilamentRules, Bambuddy 1.3.3)"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/archives/",
+   "/archives/{archive_id}"
+  ],
+  "paths": [
+   "*.total_cost",
+   "*.total_energy_cost",
+   "*.total_energy_kwh",
+   "*.total_wear_cost"
+  ],
+  "why": "archive cost totals: not in Printbuddy's ArchiveResponse"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/archives/{archive_id}/plates",
+   "/library/files/{file_id}/plates",
+   "/archives/{archive_id}/filament-requirements",
+   "/library/files/{file_id}/filament-requirements"
+  ],
+  "paths": [
+   "*.mixed_filaments",
+   "*.build_volume",
+   "*.design_filament_setting_overrides"
+  ],
+  "why": "plate metadata added to Bambuddy's plate and filament-requirement answers; Printbuddy has not taken it"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/library/files",
+   "/library/files/",
+   "/library/files/{file_id}"
+  ],
+  "paths": [
+   "*.folder_name",
+   "*.variant_elsewhere",
+   "*.variant_group_editable",
+   "*.variant_group_name",
+   "*.variant_position"
+  ],
+  "why": "library variant groups and folder name on a file listing (the crossModelVariants listing extras): not in Printbuddy"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/maintenance/overview",
+   "/maintenance/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.maintenance_items[].count_since_maintenance",
+   "*.maintenance_items[].count_until_due"
+  ],
+  "why": "counted maintenance intervals (ServerFeature.maintenanceCountedIntervals): not in Printbuddy"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/slicer/loaded-spools"
+  ],
+  "paths": [
+   ".printers[].nozzles",
+   ".printers[].nozzles[]",
+   ".printers[].nozzles[].*",
+   ".printers[].rack"
+  ],
+  "why": "per-nozzle and rack detail of the loaded-spools answer (the sliceNozzles era): not in Printbuddy"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/{printer_id}/status"
+  ],
+  "paths": [
+   ".ams[].dryer_humidity",
+   ".ams[].dryer_slots",
+   ".ams[].dryer_temp",
+   ".ams[].tray[].in_hotend"
+  ],
+  "why": "SAME FEATURE, OTHER NAMES: Bambuddy's AMS drying zone and in_hotend flag. Printbuddy sends dry_zone_slots, name and per-tray filament_* instead (printbuddy-support section 3.3). Needs the normalising reader of section 4.5 row 4"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/notifications/",
+   "/notifications/{provider_id}"
+  ],
+  "paths": [
+   "*.on_filament_out_of_stock",
+   "*.on_plate_changer_empty",
+   "*.photo_skip_events"
+  ],
+  "why": "notification provider events of Bambuddy 1.3.x that Printbuddy lacks"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/local-backup/status"
+  ],
+  "paths": [
+   ".last_missing_files"
+  ],
+  "why": "local backup detail Printbuddy lacks"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/virtual-printers"
+  ],
+  "paths": [
+   ".model_serial_prefixes",
+   ".model_serial_prefixes.{}"
+  ],
+  "why": "virtual printer serial prefixes: Bambuddy only"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/printers/",
+   "/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.provider",
+   "*.api_url",
+   "*.auth_token",
+   "*.provider_options",
+   "*.power_watts",
+   "*.reconnect_interval_seconds",
+   "*.custom_image_filename"
+  ],
+  "why": "multi-provider printers (printer_providers/factory.py::SUPPORTED_PROVIDERS). auth_token is returned to printers:update callers (PrinterResponseWithSecret) and must never be modelled or logged"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/printers/{printer_id}/status"
+  ],
+  "paths": [
+   ".tool_slots",
+   ".position",
+   ".z_offset",
+   ".connection_details",
+   ".chamber_heater_supported",
+   ".chamber_light_supported",
+   ".chamber_temp_max"
+  ],
+  "why": "provider-detected state of non-Bambu printers (printbuddy-support section 3.3)"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/printers/{printer_id}/status"
+  ],
+  "paths": [
+   ".ams[].name",
+   ".ams[].dry_zone_slots",
+   ".ams[].tray[].active",
+   ".ams[].tray[].channel_*",
+   ".ams[].tray[].filament_*",
+   ".ams[].tray[].loaded_to_*",
+   ".ams[].tray[].remaining_weight"
+  ],
+  "why": "Printbuddy's AMS unit and tray fields (Snapmaker U1 feeders, the AMS 3H drying zone); the other half of the renames above"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/printers/{printer_id}/files"
+  ],
+  "paths": [
+   ".storage",
+   ".supported_print_extensions",
+   ".supported_print_extensions[]"
+  ],
+  "why": "file storage and the extensions a provider accepts"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/settings",
+   "/settings/",
+   "/settings/ui-flags",
+   "/settings/ui-preferences",
+   "/settings/spoolman"
+  ],
+  "paths": [
+   "*.gyroidvault_enabled",
+   "*.makerworld_archive_details_default",
+   "*.makerworld_cover_thumbnail_default",
+   "*.moonraker_archive_gcode_max_mb",
+   "*.open_filament_database_enabled",
+   "*.panda_breath_printer_assignments",
+   "*.panda_breath_topic_prefix",
+   "*.print_farm_monitor_refresh_interval",
+   "*.printbuddy_internal_url",
+   "*.progress_milestone_mode",
+   "*.remember_me_extended_session",
+   "*.spoolman_sync_location",
+   "*.warn_on_missing_spool_assignment"
+  ],
+  "why": "Printbuddy's own settings (printbuddy-support section 3.3, backlog stage 6)"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/settings/panda-breath/status"
+  ],
+  "paths": [
+   "*"
+  ],
+  "why": "A DIFFERENT DESIGN, not a field: Printbuddy answers the bridge's device state (state, topic_prefix, broker), Bambuddy a devices list. The app's panda_breath.dart reads Bambuddy's. Parity-sweep item"
+ },
+ {
+  "kind": "type",
+  "route": [
+   "/settings/panda-breath/status"
+  ],
+  "paths": [
+   "*"
+  ],
+  "why": "A DIFFERENT DESIGN, not a field: Printbuddy answers the bridge's device state (state, topic_prefix, broker), Bambuddy a devices list. The app's panda_breath.dart reads Bambuddy's. Parity-sweep item"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/projects",
+   "/projects/",
+   "/projects/{project_id}"
+  ],
+  "paths": [
+   "*.estimated_costs",
+   "*.order_number",
+   "*.plan_completed_plates",
+   "*.plan_total_plates",
+   "*.stats.plan_*",
+   "*.stats.planned_*",
+   "*.waste_percent"
+  ],
+  "why": "Printbuddy's job plan on projects (backlog stage 6)"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/queue/",
+   "/queue/{item_id}",
+   "/queue/history"
+  ],
+  "paths": [
+   "*.plan_item_id",
+   "*.print_platform_type",
+   "*.project_id",
+   "*.project_name",
+   ".limit",
+   ".offset"
+  ],
+  "why": "Printbuddy queue fields: job-plan link, platform type, project link, paging of the history"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/notifications/",
+   "/notifications/{provider_id}"
+  ],
+  "paths": [
+   "*.on_print_almost_done",
+   "*.printer_ids"
+  ],
+  "why": "Printbuddy notification provider fields"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/library/files",
+   "/library/files/",
+   "/library/files/{file_id}"
+  ],
+  "paths": [
+   "*.filament_type",
+   "*.source_snapshot_available",
+   "*.source_type"
+  ],
+  "why": "Printbuddy library file fields (source snapshot)"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/maintenance/overview",
+   "/maintenance/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.printer_location"
+  ],
+  "why": "Printbuddy adds the printer's location to the maintenance overview"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/updates/version"
+  ],
+  "paths": [
+   ".display_version",
+   ".source_ref",
+   ".source_ref_short"
+  ],
+  "why": "build identity of the fork; the app reads version and repo only"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/discovery/info"
+  ],
+  "paths": [
+   ".moonraker_scan_running",
+   ".octoprint_scan_running"
+  ],
+  "why": "Printbuddy discovers Klipper and OctoPrint printers"
+ },
+ {
+  "kind": "status",
+  "route": [
+   "/printers/{printer_id}/kprofiles/"
+  ],
+  "paths": [
+   ""
+  ],
+  "why": "both servers answer 504 (the stand-in printer never answers a K-profile request on MQTT): the route cannot be read here, which is not a difference between them"
+ },
+ {
+  "kind": "status",
+  "route": [
+   "/auth/oidc/callback"
+  ],
+  "paths": [
+   ""
+  ],
+  "why": "an OIDC callback answers a redirect to an identity provider that is not configured here, and the tool does not follow it: neither server can be read on this route, which is not a difference between them"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/archives/{archive_id}/filament-requirements",
+   "/library/files/{file_id}/filament-requirements"
+  ],
+  "paths": [
+   "*.variable_layer_height"
+  ],
+  "why": "Bambuddy daily after 1.3.3b1 (#3919, #3924, 2026-12-10): slicing and tuning Bambu Studio mixed-colour projects; Printbuddy lacks it. Not followed by the app yet (server-drift list)"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/archives/{archive_id}/plates",
+   "/library/files/{file_id}/plates"
+  ],
+  "paths": [
+   "*.has_mixed_filaments"
+  ],
+  "why": "the same mixed-colour projects change (#3924): a plate says it has mixed filaments"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/notifications/",
+   "/notifications/{provider_id}"
+  ],
+  "paths": [
+   "*.on_ams_drying_complete"
+  ],
+  "why": "Bambuddy daily after 1.3.3b1 (#3714, #3885, 2026-12-11): AMS drying completion notifications; Printbuddy lacks the toggle. Not followed by the app yet"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/",
+   "/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.abrasive_wear_cost_per_hour"
+  ],
+  "why": "Bambuddy daily after 1.3.3b1 (#3911, #3941, 2026-12-11): a second wear rate for abrasive filaments; Printbuddy lacks it. Not followed by the app yet"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/{printer_id}/status"
+  ],
+  "paths": [
+   "*.ams[].dry_duration_hours"
+  ],
+  "why": "Bambuddy daily after 1.3.3b1 (#3892, #3912, 2026-12-11): the drying popover shows a dryer slot's settings from the drying plan; Printbuddy's status lacks the field. Not followed by the app yet"
+ }
+]

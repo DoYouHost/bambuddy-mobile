@@ -168,10 +168,20 @@ void main() {
       // calibrations and other feature flags.
       final unauthedDio = Dio(BaseOptions(baseUrl: contractBaseUrl));
       final service = ServerVersionService(unauthedDio);
-      final version = await service.current();
+      final identity = await service.identity();
 
-      expect(version, isNotNull, reason: 'server version could not be parsed');
-      expect(version!.raw, isNotEmpty);
+      expect(identity, isNotNull, reason: 'the server did not say who it is');
+      expect(identity!.flavor.id, contractFlavor);
+      // Only a Bambuddy's number is a Bambuddy number; a fork's is its own, and
+      // is read as a label (docs/printbuddy-support.md §4.1).
+      if (identity.flavor.trustsVersionNumber) {
+        expect(
+          identity.version,
+          isNotNull,
+          reason: 'server version could not be parsed',
+        );
+        expect(identity.version!.raw, isNotEmpty);
+      }
       expect(await service.reportedVersion(), isNotEmpty);
     });
 

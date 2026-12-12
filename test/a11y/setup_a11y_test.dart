@@ -58,8 +58,22 @@ void main() {
     arrange: (tester) async {
       await tester.tap(byLogId('setup.demo'));
       await settle(tester);
+      await tester.tap(byLogId('setup.demo_bambuddy'));
+      await settle(tester);
     },
     shows: find.text(pl.signInAndConnect),
+  );
+
+  // The question the shortcut asks first.
+  a11ySurface(
+    'setup, demo server question',
+    demo: false,
+    home: () => const SetupScreen(),
+    arrange: (tester) async {
+      await tester.tap(byLogId('setup.demo'));
+      await settle(tester);
+    },
+    shows: find.text(pl.demoServerTitle),
   );
 
   a11ySurface(
@@ -167,6 +181,7 @@ const _authRequired = SetupState(
     authEnabled: true,
     requiresSetup: false,
     baseUrl: 'http://printers.lan:8000',
+    flavor: null,
   ),
   baseUrl: 'http://printers.lan:8000',
 );
