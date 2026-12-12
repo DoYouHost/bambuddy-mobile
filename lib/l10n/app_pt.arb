@@ -3378,5 +3378,7 @@
   "pfmPrint": "Imprimir",
   "pfmPrintConfirmTitle": "Iniciar a impressão?",
   "pfmPrintConfirmBody": "Imprimir {file} em {printer} agora? Começa assim que confirmar.",
-  "pfmPrintStarted": "A imprimir {file}"
+  "pfmPrintStarted": "A imprimir {file}",
+  "demoServerTitle": "Servidor de demonstração",
+  "demoServerBody": "Que servidor deve a demonstração representar? Um Printbuddy mostra apenas o que esse fork tem."
 }

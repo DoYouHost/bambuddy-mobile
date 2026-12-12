@@ -33,6 +33,10 @@ or endorsed by Bambu Lab.
 IMPORTANT: Bambuddy mobile requires your own running bambuddy server. It does not connect to
 Bambu Lab cloud on its own and will not work without a server to point it at.
 
+It also works with Printbuddy, a fork of bambuddy that adds Klipper, Mainsail, Fluidd, OctoPrint,
+PrusaLink, Prusa Connect and Elegoo printers next to Bambu Lab ones. What that server does not
+have is hidden in the app.
+
 MONITOR YOUR PRINTS
 • Live printer status: state, progress, layer, ETA and temperatures
 • Live camera view
@@ -96,6 +100,10 @@ z Bambu Lab powiązana ani przez nią wspierana.
 WAŻNE: Bambuddy mobile wymaga własnego, działającego serwera bambuddy. Nie łączy się sama
 z chmurą Bambu Lab i bez serwera, do którego ją skierujesz, nie działa.
 
+Działa też z Printbuddy, forkiem bambuddy, który obok drukarek Bambu Lab obsługuje Klippera,
+Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect i Elegoo. Czego ten serwer nie ma, tego
+aplikacja nie pokazuje.
+
 MONITOROWANIE
 • Status drukarki na żywo: stan, postęp, warstwa, ETA i temperatury
 • Podgląd z kamery na żywo
@@ -157,6 +165,10 @@ in keiner Verbindung zu Bambu Lab.
 WICHTIG: Bambuddy mobile erfordert deinen eigenen, laufenden bambuddy-Server. Die App
 verbindet sich nicht eigenständig mit der Bambu-Lab-Cloud und funktioniert ohne einen
 konfigurierten Server nicht.
+
+Sie funktioniert auch mit Printbuddy, einem Fork von bambuddy, der neben Bambu-Lab-Druckern
+Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect und Elegoo unterstützt. Was dieser
+Server nicht hat, blendet die App aus.
 
 DRUCKER ÜBERWACHEN
 • Live-Druckerstatus: Zustand, Fortschritt, Schicht, ETA und Temperaturen
@@ -224,6 +236,10 @@ IMPORTANTE: Bambuddy mobile requiere tu propio servidor bambuddy en funcionamien
 conecta por sí sola a la nube de Bambu Lab y no funcionará sin un servidor al que
 conectarse.
 
+También funciona con Printbuddy, una bifurcación de bambuddy que, además de las impresoras Bambu
+Lab, admite Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect y Elegoo. Lo que ese
+servidor no tiene, la app lo oculta.
+
 MONITORIZACIÓN
 • Estado de la impresora en directo: estado, progreso, capa, tiempo restante (ETA) y temperaturas
 • Vista en directo de la cámara
@@ -289,6 +305,10 @@ de Bambu Lab et elle n'est ni affiliée à Bambu Lab ni approuvée par celle-ci.
 IMPORTANT : Bambuddy mobile nécessite votre propre serveur bambuddy en fonctionnement.
 L'application ne se connecte pas au cloud Bambu Lab de manière autonome et ne fonctionnera
 pas sans serveur vers lequel pointer.
+
+Elle fonctionne aussi avec Printbuddy, un fork de bambuddy qui prend en charge, en plus des
+imprimantes Bambu Lab, Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect et Elegoo. Ce
+que ce serveur n'a pas est masqué dans l'application.
 
 SURVEILLANCE
 • État de l'imprimante en direct : statut, progression, couche, temps restant (ETA) et températures
@@ -374,6 +394,9 @@ A1、H2 和 P2 系列。
 重要：Bambuddy mobile 需要你自己运行一台 bambuddy 服务器。它不会自行连接 Bambu Lab
 云端，没有可指向的服务器就无法使用。
 
+它也适用于 Printbuddy（bambuddy 的一个分支），除 Bambu Lab 打印机外还支持 Klipper、Mainsail、Fluidd、
+OctoPrint、PrusaLink、Prusa Connect 和 Elegoo。该服务器没有的功能会在应用中隐藏。
+
 监控打印
 • 打印机实时状态：状态、进度、层数、预计剩余时间与温度
 • 实时摄像头画面
@@ -434,6 +457,10 @@ associada nem é apoiada pela Bambu Lab.
 
 IMPORTANTE: o Bambuddy mobile precisa de um servidor bambuddy seu, em funcionamento. Não se
 liga sozinho à cloud da Bambu Lab e não funciona sem um servidor para onde o apontar.
+
+Funciona também com o Printbuddy, um fork do bambuddy que, além das impressoras Bambu Lab,
+suporta Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect e Elegoo. O que esse servidor
+não tem fica oculto na app.
 
 MONITORIZAÇÃO DAS IMPRESSÕES
 • Estado da impressora em direto: estado, progresso, camada, ETA e temperaturas
@@ -497,6 +524,10 @@ apoio da Bambu Lab.
 
 IMPORTANTE: o Bambuddy mobile precisa de um servidor bambuddy seu, em funcionamento. Ele não
 se conecta sozinho à nuvem da Bambu Lab e não funciona sem um servidor para apontar.
+
+Funciona também com o Printbuddy, um fork do bambuddy que, além das impressoras Bambu Lab, é
+compatível com Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect e Elegoo. O que esse
+servidor não tem fica oculto no app.
 
 MONITORE AS IMPRESSÕES
 • Status da impressora ao vivo: estado, progresso, camada, ETA e temperaturas

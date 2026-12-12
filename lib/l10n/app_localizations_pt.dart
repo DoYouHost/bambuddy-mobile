@@ -12509,6 +12509,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String pfmPrintStarted(String file) {
     return 'A imprimir $file';
   }
+
+  @override
+  String get demoServerTitle => 'Servidor de demonstração';
+
+  @override
+  String get demoServerBody =>
+      'Que servidor deve a demonstração representar? Um Printbuddy mostra apenas o que esse fork tem.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25025,4 +25032,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String pfmPrintStarted(String file) {
     return 'Imprimindo $file';
   }
+
+  @override
+  String get demoServerTitle => 'Servidor de demonstração';
+
+  @override
+  String get demoServerBody =>
+      'Qual servidor a demonstração deve representar? Um Printbuddy mostra apenas o que esse fork tem.';
 }

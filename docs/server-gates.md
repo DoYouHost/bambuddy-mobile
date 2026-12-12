@@ -622,6 +622,14 @@ included, because it is what a reviewer, the guided tour and a first-time user s
   route the gate observes.
 - **Demo copy must be true.** Describe the feature; never invent claims about firmware or
   hardware.
+- **The demo can play a Printbuddy** (`DemoBackend.flavor`, set from the profile's address:
+  `http://demo-printbuddy`, offered by the question "Try the demo" asks on the sign-in screen).
+  It then answers `/updates/version` as a Printbuddy, serves an OpenAPI document that answers
+  every question as the measured Printbuddy does (`demo_openapi.dart`, built by the same code
+  the capability tests use, minus `demoPrintbuddyLacks`), and sends printer rows without the keys
+  a Bambuddy added. `demo_flavor_test.dart` holds both to `expected_capabilities.json`, so a
+  feature the fork lacks is hidden in the demo by the same gate that hides it on a real one. The
+  address a reviewer types (`demo`) is still the Bambuddy.
 - Read the real demo data before writing a fixture that points at its ids; the ids below
   are what the fixtures use.
 - Stateful features get a stateful demo (`DemoFinance` in

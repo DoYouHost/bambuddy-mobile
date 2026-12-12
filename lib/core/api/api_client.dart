@@ -5,6 +5,8 @@ import 'package:dio/dio.dart';
 
 import '../auth/auth_headers.dart';
 import '../auth/credentials_store.dart';
+import '../app_context.dart';
+import 'capabilities/server_flavor.dart';
 import '../demo/demo_backend.dart';
 import '../demo/demo_upload_adapter.dart';
 import '../diagnostics/report_config.dart';
@@ -66,6 +68,10 @@ class ApiClient {
     // here covers every ApiClient construction site (providers, background
     // isolate, wear transport) with a single branch.
     if (profile.isDemo) {
+      DemoBackend.instance.flavor =
+          DemoConfig.isPrintbuddyDemoUrl(profile.baseUrl)
+          ? ServerFlavor.printbuddy
+          : ServerFlavor.bambuddy;
       this.dio.httpClientAdapter = DemoUploadAdapter(DemoBackend.instance);
     }
     this.dio.interceptors.add(

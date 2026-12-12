@@ -12551,4 +12551,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String pfmPrintStarted(String file) {
     return 'Imprimiendo $file';
   }
+
+  @override
+  String get demoServerTitle => 'Servidor de demostración';
+
+  @override
+  String get demoServerBody =>
+      '¿Qué servidor debe representar la demostración? Un Printbuddy muestra solo lo que tiene esa bifurcación.';
 }

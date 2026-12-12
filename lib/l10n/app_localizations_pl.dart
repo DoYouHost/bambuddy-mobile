@@ -12605,4 +12605,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String pfmPrintStarted(String file) {
     return 'Drukowanie: $file';
   }
+
+  @override
+  String get demoServerTitle => 'Serwer demo';
+
+  @override
+  String get demoServerBody =>
+      'Którym serwerem ma być demo? Printbuddy pokazuje tylko to, co ma ten fork.';
 }

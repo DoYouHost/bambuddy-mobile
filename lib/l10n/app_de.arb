@@ -5445,5 +5445,7 @@
   "pfmPrint": "Drucken",
   "pfmPrintConfirmTitle": "Druck starten?",
   "pfmPrintConfirmBody": "{file} jetzt auf {printer} drucken? Der Druck startet sofort nach der Bestätigung.",
-  "pfmPrintStarted": "{file} wird gedruckt"
+  "pfmPrintStarted": "{file} wird gedruckt",
+  "demoServerTitle": "Demo-Server",
+  "demoServerBody": "Welchen Server soll die Demo darstellen? Ein Printbuddy zeigt nur, was dieser Fork hat."
 }

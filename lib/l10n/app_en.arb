@@ -9320,5 +9320,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "demoServerTitle": "Demo server",
+  "demoServerBody": "Which server should the demo play? A Printbuddy shows only what that fork has."
 }

@@ -20407,6 +20407,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Printing {file}'**
   String pfmPrintStarted(String file);
+
+  /// No description provided for @demoServerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo server'**
+  String get demoServerTitle;
+
+  /// No description provided for @demoServerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Which server should the demo play? A Printbuddy shows only what that fork has.'**
+  String get demoServerBody;
 }
 
 class _AppLocalizationsDelegate

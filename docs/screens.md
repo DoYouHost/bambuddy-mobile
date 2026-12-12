@@ -648,3 +648,28 @@ touches how it is mounted: it is placed in `MaterialApp.builder`, **above the
 `Navigator`**, so there is no `Overlay` there and a `tooltip:` inside it throws.
 Use a `Semantics` label, and in a test mount the widget through `builder:`, not
 `home:`.
+
+## Printers that are not Bambus (Printbuddy)
+
+A Printbuddy server lists Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect and
+Elegoo machines beside Bambus. The full plan is [printbuddy-support.md](printbuddy-support.md); what a
+screen has to know is this.
+
+- **A screen asks `traitsOf(printer, status)`, never the model or the provider.** The model of a
+  Klipper is free text and is never looked up in the Bambu table. Speed, skip objects, the camera, the
+  files and what can be sent as G-code each have a trait that mirrors the route's own preconditions
+  (`printer_traits.dart`); a control the route would answer with a bare 500 is not offered.
+- **The camera is the web's rule**: a Bambu has its own, an Elegoo has the stream it serves once connected,
+  any other machine only the camera somebody set up (`Printer.hasExternalCamera`, the fact, never the URL,
+  which the server returns with any `user:pass@` in it). A closed camera says so ("No camera is set up")
+  instead of showing an error frame.
+- **Layers and time are shown only when the machine reports them**: `PrinterStatus.reportsLayers` is
+  `total_layers > 0`. A Klipper or an OctoPrint with a file that carries no slicer metadata reports `0/0`
+  and no time left, and the card then shows the file and the percent alone.
+- **A print under way has no plate to clear**, whatever `awaiting_plate_clear` says: a job started at the
+  printer keeps the flag an earlier finish raised (`plate_clear.dart`).
+- **The file manager adds Upload and Print** on a server that has `files/upload` and `files/start`
+  (`ServerFeature.printerFileUpload`), for the providers whose client can take them; Delete is not offered
+  on a Moonraker, whose delete route Printbuddy gets wrong.
+- **What is deliberately not done yet** (stage 5 of the plan): ETA and progress alerts for a job that
+  reports neither, which need the provider carried to the readers of a status.

@@ -1229,6 +1229,31 @@ provider changes a permission gate, `docs/screens.md`; l10n through `just l10n-a
 anything user-visible about the store listing changes; release note. (The privacy
 policy and `docs/usage-stats.md` are already done in stage 1.)
 
+**Stage 7 — what changed for the Play Data Safety form (listed once, as the maintainer asked; the form
+itself is not touched).** Compared with the last published release, the only thing that leaves the phone
+differently is **the server family in the usage counts and the bug-report header**: `server:printbuddy:<version>`
+beside `server:bambuddy:<version>` (`usage_server.dart`, `session_facts.dart`; `docs/usage-stats.md`,
+`docs/privacy-policy.md` and `site/privacy.html` already say so). No new data type, no new recipient, no new
+permission and no new SDK: the answers for "app activity" and "app info and performance" keep their
+categories, and a free-text field in them should say the server family travels with the version.
+Everything else of stages 3 to 5 is traffic to the user's own server.
+
+**Stage 7 — the demo (2026-12-12).** The audit: every feature the stages added shows in the demo — the
+provider picker and the scans of the add form (`ServerFeature.printerProviders`, observed from the rows), a
+Klipper, an OctoPrint and a Snapmaker U1 in the fleet, their cards, files, upload and Print
+(`ServerFeature.printerFileUpload`, observed from the listing key), the Voron's camera, and a printing Voron
+and Ender when the demo is asked for more machines. What it did not show was a server that is a Printbuddy.
+Now **"Try the demo" asks which server the demo should play** (the maintainer's choice: a question on the
+sign-in screen, not a setting): Bambuddy fills `demo`, as the store review has always typed it; Printbuddy
+fills `demo-printbuddy`. The demo then answers as a Printbuddy (identity, an OpenAPI document that says what
+the measured one says, printer rows without a Bambuddy's keys), so the features a fork lacks are hidden in it
+by the same gates. Mock-up not made: the question is an `AlertDialog` with two choices and a cancel, tested
+at text 1.0, 1.5 and 2.0 and in the a11y suite. The watch's demo is still the Bambuddy.
+
+**Stage 7 — store listing and README.** The README has a Printbuddy paragraph, and the full description of
+every language in `docs/play-store-listing.md` says the app also works with Printbuddy; the short
+description and the title are unchanged. Nothing was sent to Play (`docs/play-compliance.md`).
+
 ## 8. Stop-and-ask points (AGENTS.md) this plan touches
 
 | Rule | Where | Plan |

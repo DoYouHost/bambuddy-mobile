@@ -11842,4 +11842,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String pfmPrintStarted(String file) {
     return '正在打印 $file';
   }
+
+  @override
+  String get demoServerTitle => '演示服务器';
+
+  @override
+  String get demoServerBody => '演示要扮演哪种服务器？Printbuddy 只显示该分支具备的功能。';
 }

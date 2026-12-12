@@ -126,14 +126,15 @@ class SetupController extends Notifier<SetupState> {
     // Demo mode (store review): recognized locally, no network probe.
     // Present the login form; credentials are validated in connectWith*.
     if (DemoConfig.isDemoUrl(url)) {
+      final demo = DemoConfig.canonical(url);
       state = SetupState(
         probe: (
           authEnabled: true,
           requiresSetup: false,
-          baseUrl: DemoConfig.baseUrl,
+          baseUrl: demo,
           flavor: null,
         ),
-        baseUrl: DemoConfig.baseUrl,
+        baseUrl: demo,
       );
       return;
     }
@@ -203,11 +204,11 @@ class SetupController extends Notifier<SetupState> {
       return;
     }
     state = state.copyWith(busy: true, error: null);
-    if (url == DemoConfig.baseUrl) {
+    if (DemoConfig.isDemoUrl(url)) {
       // Demo accepts its password as an "API key" too, so the reviewer
       // succeeds regardless of which auth tab they pick.
       if (apiKey.trim() == DemoConfig.password) {
-        await _saveDemoProfile();
+        await _saveDemoProfile(url);
         if (!ref.mounted) return;
       } else {
         _failed(
@@ -239,9 +240,9 @@ class SetupController extends Notifier<SetupState> {
       return;
     }
     state = state.copyWith(busy: true, error: null);
-    if (url == DemoConfig.baseUrl) {
+    if (DemoConfig.isDemoUrl(url)) {
       if (username == DemoConfig.username && password == DemoConfig.password) {
-        await _saveDemoProfile();
+        await _saveDemoProfile(url);
         if (!ref.mounted) return;
       } else {
         _failed(
@@ -412,13 +413,16 @@ class SetupController extends Notifier<SetupState> {
     );
   }
 
-  Future<void> _saveDemoProfile() => ref
+  /// The demo that [url] names: a Bambuddy, or a Printbuddy by its own address.
+  Future<void> _saveDemoProfile(String url) => ref
       .read(serverProfileProvider.notifier)
       .save(
-        const ServerProfile(
-          baseUrl: DemoConfig.baseUrl,
+        ServerProfile(
+          baseUrl: DemoConfig.canonical(url),
           authMode: AuthMode.none,
-          label: 'Demo',
+          label: DemoConfig.isPrintbuddyDemoUrl(url)
+              ? 'Demo (Printbuddy)'
+              : 'Demo',
         ),
       );
 }

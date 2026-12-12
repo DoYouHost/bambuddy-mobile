@@ -5445,5 +5445,7 @@
   "pfmPrint": "Imprimir",
   "pfmPrintConfirmTitle": "¿Iniciar la impresión?",
   "pfmPrintConfirmBody": "¿Imprimir {file} en {printer} ahora? Empieza en cuanto confirmes.",
-  "pfmPrintStarted": "Imprimiendo {file}"
+  "pfmPrintStarted": "Imprimiendo {file}",
+  "demoServerTitle": "Servidor de demostración",
+  "demoServerBody": "¿Qué servidor debe representar la demostración? Un Printbuddy muestra solo lo que tiene esa bifurcación."
 }

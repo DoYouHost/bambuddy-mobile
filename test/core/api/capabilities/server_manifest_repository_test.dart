@@ -7,10 +7,9 @@ import 'package:bambuddy_mobile/core/api/capabilities/server_manifest.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_manifest_repository.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:clock/clock.dart';
+import 'package:bambuddy_mobile/core/demo/demo_openapi.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'server_manifest_test.dart' show documentSatisfying;
 
 class _MemoryStore implements ManifestStore {
   String? value;

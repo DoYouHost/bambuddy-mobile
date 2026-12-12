@@ -19,11 +19,13 @@ import '../models/pipeline_run.dart';
 import '../models/print_run.dart';
 import '../models/queue_item.dart'
     show kModelGateWaitReason, kPreviousFailureGate;
+import '../api/capabilities/server_flavor.dart';
 import '../models/server_label_printer.dart';
 import '../models/label_template.dart';
 import '../models/panda_breath.dart';
 import '../models/spool_label.dart';
 import '../app_context.dart';
+import 'demo_openapi.dart';
 import 'demo_result.dart';
 import 'demo_label_templates.dart';
 import 'demo_labels.dart';
@@ -50,6 +52,30 @@ class DemoBackend {
   }
 
   static DemoBackend instance = DemoBackend._();
+
+  /// The server the demo plays, taken from the address of the profile when the
+  /// client is built (`DemoConfig.flavorOf`). A Printbuddy answers with its own
+  /// identity and its own document, and its printer rows carry none of what a
+  /// Bambuddy added, so the app hides what the fork lacks as it does for the real
+  /// one.
+  ServerFlavor flavor = ServerFlavor.bambuddy;
+
+  /// What a Printbuddy's printer row does not carry: the keys whose presence
+  /// tells the app a Bambuddy feature is there.
+  static const _bambuddyOnlyRowKeys = {
+    'wear_cost_per_hour',
+    'dispatch_priority',
+    'require_plate_clear',
+    'plate_capacity',
+    'plates_remaining',
+    'plate_changer_show_count',
+    'wled_config',
+  };
+
+  Map<String, dynamic> _asServed(Map<String, dynamic> row) =>
+      flavor == ServerFlavor.printbuddy
+      ? ({...row}..removeWhere((key, _) => _bambuddyOnlyRowKeys.contains(key)))
+      : row;
 
   /// A demo in its opening state, for the guided tour: everything a tour step
   /// does to it is dropped with it instead of showing up in the demo mode the
@@ -372,13 +398,19 @@ class DemoBackend {
     // Asked because the demo reports 1.2.6b1 and has an A1 mini; answering like
     // a post-#1334 server keeps its Z jog on the direct sign.
     if (path == '/openapi.json') {
-      return demoOk(const {
-        'paths': {
-          '/api/v1/printers/{printer_id}/bed-jog': {
-            'post': {'summary': 'Bed Jog'},
-          },
+      const bedJog = {
+        '/api/v1/printers/{printer_id}/bed-jog': {
+          'post': {'summary': 'Bed Jog'},
         },
-      });
+      };
+      if (flavor == ServerFlavor.printbuddy) {
+        final document = demoPrintbuddyDocument();
+        return demoOk({
+          ...document,
+          'paths': {...document['paths']! as Map<String, Object?>, ...bedJog},
+        });
+      }
+      return demoOk(const {'paths': bedJog});
     }
     const prefix = '/api/v1';
     if (!path.startsWith(prefix)) return demoNotFound();
@@ -439,6 +471,13 @@ class DemoBackend {
         // today. Every older row is below it, so no gate hides a demo feature —
         // the users listing is the one thing decided by probing instead.
         if (at(1, 'version')) {
+          if (flavor == ServerFlavor.printbuddy) {
+            return demoOk(const {
+              'version': '0.2.5.7b1',
+              'display_version': '0.2.5.7b1 (demo)',
+              'repo': 'vmhomelab/Printbuddy',
+            });
+          }
           return demoOk(const {
             'version': '1.3.3b1',
             'repo': 'maziggy/bambuddy',
@@ -448,7 +487,9 @@ class DemoBackend {
 
       case 'printers':
         if (s.length == 1) {
-          return m == 'POST' ? _createPrinter(body) : demoOk(_printers);
+          return m == 'POST'
+              ? _createPrinter(body)
+              : demoOk([for (final row in _printers) _asServed(row)]);
         }
         if (at(1, 'camera')) return demoOk({'token': 'demo-camera-token'});
         if (at(1, 'available-filaments')) return demoOk(_availableFilaments());
@@ -460,7 +501,7 @@ class DemoBackend {
           if (p == null) return demoNotFound();
           // The access code is write-only on the real server too.
           if (m == 'PATCH') return _patchPrinter(p, body);
-          return demoOk(p);
+          return demoOk(_asServed(p));
         }
         if (at(2, 'status')) return demoOk(statusJson(pid));
         // The demo's user holds camera:view, so the app never asks; kept for the

@@ -617,6 +617,53 @@ void main() {
       expect(state().error, isNull);
     });
 
+    test(
+      'the Printbuddy demo is its own address, saved as it was typed',
+      () async {
+        await controller().probe('demo-printbuddy');
+        expect(state().baseUrl, DemoConfig.printbuddyBaseUrl);
+
+        await controller().connectWithLogin(
+          username: DemoConfig.username,
+          password: DemoConfig.password,
+          remember: true,
+        );
+
+        final profile = savedProfile();
+        expect(profile?.baseUrl, DemoConfig.printbuddyBaseUrl);
+        expect(profile?.isDemo, isTrue);
+        expect(DemoConfig.isPrintbuddyDemoUrl(profile!.baseUrl), isTrue);
+      },
+    );
+
+    test('the address a reviewer types is still the Bambuddy demo', () async {
+      // Play Console's instructions: address `demo`, `demo` / `demo1234`.
+      await controller().probe('demo');
+      await controller().connectWithLogin(
+        username: 'demo',
+        password: 'demo1234',
+        remember: true,
+      );
+
+      expect(savedProfile()?.baseUrl, DemoConfig.baseUrl);
+      expect(DemoConfig.isPrintbuddyDemoUrl(savedProfile()!.baseUrl), isFalse);
+    });
+
+    test(
+      'a wrong password on the Printbuddy demo is refused like any',
+      () async {
+        await controller().probe('demo-printbuddy');
+        await controller().connectWithLogin(
+          username: DemoConfig.username,
+          password: 'not-it',
+          remember: false,
+        );
+
+        expect(await failedAction(), 'setup.connect_login');
+        expect(savedProfile(), isNull);
+      },
+    );
+
     test('a wrong demo password is recorded like a real one', () async {
       await controller().probe(DemoConfig.baseUrl);
       await controller().connectWithLogin(
