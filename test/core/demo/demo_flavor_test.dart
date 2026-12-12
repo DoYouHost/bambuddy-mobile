@@ -362,7 +362,56 @@ void main() {
     });
   });
 
+  group('what a fork has no part of', () {
+    Future<int?> status(Dio dio, String path) async => (await dio.get<Object>(
+      path,
+      options: Options(validateStatus: (_) => true),
+    )).statusCode;
+
+    test(
+      'announcements and 3DFP are a 404, in a Bambuddy demo a 200',
+      () async {
+        final fork = demo(ServerFlavor.printbuddy);
+        final bambuddy = demo(ServerFlavor.bambuddy);
+        for (final path in [
+          '/api/v1/announcements',
+          '/api/v1/threedfp/status',
+        ]) {
+          expect(await status(fork, path), 404, reason: path);
+          expect(await status(bambuddy, path), 200, reason: path);
+        }
+      },
+    );
+
+    test('its settings carry neither billing nor a label printer', () async {
+      Future<Map<String, dynamic>> settings(Dio dio) async =>
+          (await dio.get<Map<String, dynamic>>('/api/v1/settings')).data!;
+
+      final fork = await settings(demo(ServerFlavor.printbuddy));
+      expect(fork.containsKey('billing_enabled'), isFalse);
+      expect(fork.containsKey('label_printer_configured'), isFalse);
+
+      final bambuddy = await settings(demo(ServerFlavor.bambuddy));
+      expect(bambuddy['billing_enabled'], isTrue);
+      expect(bambuddy.containsKey('label_printer_configured'), isTrue);
+    });
+  });
+
   group('two clients of one backend', () {
+    test('a request leaves the backend as it found it', () async {
+      final backend = DemoBackend.fresh();
+      final fork = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoUploadAdapter(
+          backend,
+          flavor: ServerFlavor.printbuddy,
+          latency: Duration.zero,
+        );
+
+      await fork.get<Object>('/api/v1/updates/version');
+
+      expect(backend.flavor, ServerFlavor.bambuddy);
+    });
+
     test('are each answered as the server they were built for', () async {
       final backend = DemoBackend.fresh();
       Dio client(ServerFlavor flavor) =>

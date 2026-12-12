@@ -633,8 +633,9 @@ included, because it is what a reviewer, the guided tour and a first-time user s
   back on). The demo profile of a Printbuddy carries no stored flavor, so `effectiveFlavor` reads it
   off the address. `demo_flavor_test.dart` holds both to `expected_capabilities.json`, so a
   feature the fork lacks is hidden in the demo by the same gate that hides it on a real one. The
-  address a reviewer types (`demo`) is still the Bambuddy. Not stripped, as no gate reads them:
-  `billing_enabled`, `label_printer_configured`, `/threedfp/status` and `/announcements`.
+  address a reviewer types (`demo`) is still the Bambuddy. A fork has no billing, no label printer of its own,
+  no 3DFP and no announcements, so the settings answer carries neither flag and `/threedfp` and
+  `/announcements` are a 404 there (`_bambuddyOnlyRoutes`).
 - Read the real demo data before writing a fixture that points at its ids; the ids below
   are what the fixtures use.
 - Stateful features get a stateful demo (`DemoFinance` in

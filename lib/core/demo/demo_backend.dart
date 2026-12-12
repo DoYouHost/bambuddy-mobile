@@ -86,9 +86,20 @@ class DemoBackend {
     'maintenance': {'count_since_maintenance', 'count_until_due'},
     'slicer': {'rack'},
     'printers': _bambuddyOnlyRowKeys,
+    // Billing and the server's own label printer are Bambuddy's: a fork's settings
+    // carry neither flag, so the app reads both as off.
+    'settings': {'billing_enabled', 'label_printer_configured'},
   };
 
+  /// Route families a Printbuddy does not have at all (docs/printbuddy-support.md
+  /// §3.1): announcements and the 3D Filament Profiles stand-in. A client that
+  /// asks is told 404, which is what hides them.
+  static const _bambuddyOnlyRoutes = {'announcements', 'threedfp'};
+
   DemoResult _asPrintbuddy(List<String> segments, DemoResult result) {
+    if (segments.isNotEmpty && _bambuddyOnlyRoutes.contains(segments.first)) {
+      return demoNotFound();
+    }
     final keys = segments.isEmpty ? null : _bambuddyOnlyKeys[segments.first];
     final body = result.body;
     if (keys == null || (body is! Map && body is! List)) return result;
