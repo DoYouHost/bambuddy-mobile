@@ -16,7 +16,10 @@ import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/bed_jog_resolver.dart';
 import 'package:bambuddy_mobile/core/printers/bed_jog.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
+import 'package:bambuddy_mobile/data/library_repository.dart';
+import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/data/maintenance_repository.dart';
 import 'package:bambuddy_mobile/data/projects_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
@@ -389,11 +392,43 @@ void main() {
 
       final fork = await settings(demo(ServerFlavor.printbuddy));
       expect(fork.containsKey('billing_enabled'), isFalse);
-      expect(fork.containsKey('label_printer_configured'), isFalse);
+      expect(
+        [
+          for (final key in fork.keys)
+            if (key.startsWith('label_printer')) key,
+        ],
+        isEmpty,
+        reason:
+            'the settings screen asks for the type to show the label printer',
+      );
 
       final bambuddy = await settings(demo(ServerFlavor.bambuddy));
       expect(bambuddy['billing_enabled'], isTrue);
       expect(bambuddy.containsKey('label_printer_configured'), isTrue);
+    });
+  });
+
+  group('a print form in the Printbuddy demo', () {
+    // The demo's own billing is on; a fork has none, so a job sent with no cost
+    // center must go through.
+    Future<void> queueOne(Dio dio) async {
+      final file = (await LibraryRepository(dio).listFiles()).first;
+      final printer = (await PrintersRepository(dio).fetchPrinters()).first;
+      await QueueRepository(
+        dio,
+        ServerVersionService(dio),
+      ).addFromLibraryFile(file.id, printerId: printer.id);
+    }
+
+    test('is not refused for want of a cost center', () async {
+      await queueOne(demo(ServerFlavor.printbuddy));
+    });
+
+    test('and in a Bambuddy demo still is', () async {
+      await expectLater(
+        queueOne(demo(ServerFlavor.bambuddy)),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 400)),
+      );
     });
   });
 

@@ -88,7 +88,14 @@ class DemoBackend {
     'printers': _bambuddyOnlyRowKeys,
     // Billing and the server's own label printer are Bambuddy's: a fork's settings
     // carry neither flag, so the app reads both as off.
-    'settings': {'billing_enabled', 'label_printer_configured'},
+    'settings': {
+      'billing_enabled',
+      'label_printer_configured',
+      'label_printer_type',
+      'label_printer_host',
+      'label_printer_model',
+      'label_printer_tape',
+    },
   };
 
   /// Route families a Printbuddy does not have at all (docs/printbuddy-support.md
@@ -975,7 +982,10 @@ class DemoBackend {
   /// `validate_print_budget` for a job of [cost] booked to [costCenterId], when
   /// the server has billing on (it does, in the demo).
   DemoResult? _budgetRefusal(Object? costCenterId, double cost) =>
-      {..._settings, ..._settingsWrites}['billing_enabled'] == true
+      // A fork has no billing: its settings carry no flag and its print form
+      // sends no cost center, so nothing is refused for the want of one.
+      flavor != ServerFlavor.printbuddy &&
+          {..._settings, ..._settingsWrites}['billing_enabled'] == true
       ? _finance.budgetRefusal(costCenterId, cost)
       : null;
 
