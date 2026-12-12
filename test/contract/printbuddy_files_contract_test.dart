@@ -127,6 +127,13 @@ void main() {
             reason: '${answers.single.data}',
           );
           expect(answers.single.data, containsPair('status', 'started'));
+          // Leaves the stand-in free for the next file, which starts a job too.
+          addTearDown(
+            () => dio.post<Object>(
+              '${Endpoints.printer(printer.id)}/print/stop',
+              options: Options(validateStatus: (_) => true),
+            ),
+          );
         });
 
         test('a file of another kind is refused', () async {

@@ -15,6 +15,9 @@ import 'contract_harness.dart';
 /// (`test/fixtures/printbuddy/status_*_printing.json` were captured from it) and
 /// what pause, resume and stop do. The stand-ins report no layers and no time
 /// left, so the app must not draw `0/0`; and a state lags a command by one poll.
+/// A stand-in can take a minute to finish the job an earlier file left on it.
+const _slowStandIn = Timeout(Duration(minutes: 3));
+
 void main() {
   group('printbuddy print in progress', skip: flavorSkipReason('printbuddy'), () {
     late Dio dio;
@@ -78,16 +81,22 @@ void main() {
         test(
           "a job started from the printer's storage runs, with no layers",
           () async {
+            // The files test starts a job of its own on the same stand-in; end it,
+            // and wait until the printer says it is free.
+            await dio.post<Object>(
+              '${Endpoints.printer(printer.id)}/print/stop',
+              options: Options(validateStatus: (_) => true),
+            );
+            await until((s) => !s.isPrinting);
             await PrinterFilesRepository(dio).uploadFile(
               printer.id,
               directory: '/',
               filePath: longJob.path,
               filename: name,
             );
-            // The files test starts a job of its own on the same stand-in, and a
-            // state shows a poll late, so a start is refused (a bare 500) until that
-            // job is over: ask again for up to 40 s.
-            final deadline = DateTime.now().add(const Duration(seconds: 40));
+            // A state shows a poll late, so a start can still be refused (a bare
+            // 500) for a moment: ask again for up to 60 s.
+            final deadline = DateTime.now().add(const Duration(seconds: 60));
             for (;;) {
               try {
                 await PrinterFilesRepository(
@@ -112,6 +121,7 @@ void main() {
             );
             expect(s.remainingTime ?? 0, 0);
           },
+          timeout: _slowStandIn,
         );
 
         test('pause and resume show in the state', () async {
@@ -119,13 +129,13 @@ void main() {
           expect((await until((s) => s.state == 'PAUSE')).state, 'PAUSE');
           await command('resume');
           expect((await until((s) => s.state == 'RUNNING')).state, 'RUNNING');
-        });
+        }, timeout: _slowStandIn);
 
         test('stop ends it', () async {
           await command('stop');
           final s = await until((s) => !s.isPrinting);
           expect(s.isPrinting, isFalse);
-        });
+        }, timeout: _slowStandIn);
       });
     }
   });
