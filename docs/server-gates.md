@@ -627,9 +627,14 @@ included, because it is what a reviewer, the guided tour and a first-time user s
   It then answers `/updates/version` as a Printbuddy, serves an OpenAPI document that answers
   every question as the measured Printbuddy does (`demo_openapi.dart`, built by the same code
   the capability tests use, minus `demoPrintbuddyLacks`), and sends printer rows without the keys
-  a Bambuddy added. `demo_flavor_test.dart` holds both to `expected_capabilities.json`, so a
+  a Bambuddy added, and from the answers of the queue, library, archives, projects, groups,
+  maintenance and slicer the keys a repository reads to learn a Bambuddy feature is there
+  (`_bambuddyOnlyKeys`: an observed key outranks the document, so one left in turned the feature
+  back on). The demo profile of a Printbuddy carries no stored flavor, so `effectiveFlavor` reads it
+  off the address. `demo_flavor_test.dart` holds both to `expected_capabilities.json`, so a
   feature the fork lacks is hidden in the demo by the same gate that hides it on a real one. The
-  address a reviewer types (`demo`) is still the Bambuddy.
+  address a reviewer types (`demo`) is still the Bambuddy. Not stripped, as no gate reads them:
+  `billing_enabled`, `label_printer_configured`, `/threedfp/status` and `/announcements`.
 - Read the real demo data before writing a fixture that points at its ids; the ids below
   are what the fixtures use.
 - Stateful features get a stateful demo (`DemoFinance` in

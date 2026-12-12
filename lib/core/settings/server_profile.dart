@@ -41,7 +41,13 @@ class ServerProfile with ValueEquality {
   /// every install made before Printbuddy support talks to. The client is
   /// rebuilt on a change of *this*, so storing `bambuddy` over a `null` after the
   /// first answer rebuilds nothing.
-  ServerFlavor get effectiveFlavor => flavor ?? ServerFlavor.bambuddy;
+  ServerFlavor get effectiveFlavor =>
+      flavor ??
+      // The demo that plays a Printbuddy has no server to ask, and `observeFlavor`
+      // never writes a flavor over a demo profile: the address says it.
+      (DemoConfig.isPrintbuddyDemoUrl(baseUrl)
+          ? ServerFlavor.printbuddy
+          : ServerFlavor.bambuddy);
 
   ServerProfile withFlavor(ServerFlavor? flavor) => ServerProfile(
     baseUrl: baseUrl,

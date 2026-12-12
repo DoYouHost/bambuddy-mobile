@@ -11,9 +11,19 @@ import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/demo/demo_openapi.dart';
 import 'package:bambuddy_mobile/core/demo/demo_upload_adapter.dart';
-import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:dio/dio.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/bed_jog_resolver.dart';
+import 'package:bambuddy_mobile/core/printers/bed_jog.dart';
+import 'package:bambuddy_mobile/core/api/server_version_service.dart';
+import 'package:bambuddy_mobile/data/groups_repository.dart';
+import 'package:bambuddy_mobile/data/maintenance_repository.dart';
+import 'package:bambuddy_mobile/data/projects_repository.dart';
+import 'package:bambuddy_mobile/data/queue_repository.dart';
+import 'package:bambuddy_mobile/data/slicer_repository.dart';
+import 'package:bambuddy_mobile/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The demo can play a Printbuddy. What that has to mean: the app, asking the
@@ -209,5 +219,179 @@ void main() {
         );
       },
     );
+  });
+
+  group('the profile of the Printbuddy demo', () {
+    test('is a Printbuddy to the app, with no flavor stored on it', () {
+      const profile = ServerProfile(
+        baseUrl: DemoConfig.printbuddyBaseUrl,
+        authMode: AuthMode.none,
+      );
+      expect(profile.flavor, isNull);
+      expect(profile.effectiveFlavor, ServerFlavor.printbuddy);
+      expect(profile.isDemo, isTrue);
+    });
+
+    test('the Bambuddy demo and a saved flavor are read as they were', () {
+      expect(
+        const ServerProfile(
+          baseUrl: DemoConfig.baseUrl,
+          authMode: AuthMode.none,
+        ).effectiveFlavor,
+        ServerFlavor.bambuddy,
+      );
+      expect(
+        const ServerProfile(
+          baseUrl: 'http://printers.lan',
+          authMode: AuthMode.none,
+          flavor: ServerFlavor.printbuddy,
+        ).effectiveFlavor,
+        ServerFlavor.printbuddy,
+      );
+    });
+  });
+
+  group('the app asking the Printbuddy demo, with its own code', () {
+    late Dio dio;
+    late ServerVersionService service;
+    late ProviderContainer container;
+
+    setUp(() async {
+      dio = demo(ServerFlavor.printbuddy);
+      service = ServerVersionService(dio);
+      final doc = (await dio.get<Object>('/openapi.json')).data;
+      final manifest = reduceManifest(jsonEncode(doc));
+      container = ProviderContainer(
+        retry: neverRetry,
+        overrides: [
+          serverProfileOverride(
+            const ServerProfile(
+              baseUrl: DemoConfig.printbuddyBaseUrl,
+              authMode: AuthMode.none,
+            ),
+          ),
+          serverVersionProvider.overrideWith((ref) async => null),
+          serverManifestProvider.overrideWith((ref) async => manifest),
+          queueRepositoryProvider.overrideWithValue(
+            QueueRepository(dio, service),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+    });
+
+    Future<bool?> gate(dynamic p) async {
+      container.listen(p as dynamic, (_, _) {});
+      await pumpEventQueue();
+      return (container.read(p) as AsyncValue<bool>).value;
+    }
+
+    test('the gates answer as the measured Printbuddy: yes and no', () async {
+      expect(await gate(triStateCalibrationProvider), isTrue);
+      expect(await gate(queueTodoSupportedProvider), isFalse);
+      expect(await gate(queueDuplicateProvider), isFalse);
+    });
+
+    test('the chamber ceiling is the document\'s', () async {
+      container.listen(chamberMaxTargetProvider, (_, _) {});
+      await pumpEventQueue();
+      expect(container.read(chamberMaxTargetProvider), 65);
+    });
+
+    test(
+      'the Z jog of a fork is on the direct sign, its own sentence says so',
+      () async {
+        final doc = (await dio.get<Map<String, dynamic>>(
+          '/openapi.json',
+        )).data!;
+        expect(
+          bedJogConventionFromOpenApi(doc, flavor: ServerFlavor.printbuddy),
+          BedJogConvention.direct,
+        );
+      },
+    );
+  });
+
+  group('what a repository sees in the Printbuddy demo', () {
+    // A key a repository reads to learn a Bambuddy feature is there outranks the
+    // document; the demo must not send one the fork does not.
+    late Dio dio;
+    late ServerVersionService service;
+
+    setUp(() {
+      dio = demo(ServerFlavor.printbuddy);
+      service = ServerVersionService(dio);
+    });
+
+    test('the queue carries no label and no clears_plate', () async {
+      final queue = QueueRepository(dio, service);
+      expect(await queue.fetch(), isNotEmpty);
+      expect(queue.labelCapability.observedAnswer, isFalse);
+      expect(queue.clearsPlateCapability.observedAnswer, isNot(isTrue));
+    });
+
+    test('a group has no filament rules', () async {
+      final groups = GroupsRepository(dio, service);
+      expect(await groups.list(), isNotEmpty);
+      expect(groups.filamentRulesCapability.observedAnswer, isFalse);
+    });
+
+    test('a maintenance item counts nothing', () async {
+      final maintenance = MaintenanceRepository(dio, service);
+      expect(await maintenance.fetchOverview(), isNotEmpty);
+      expect(maintenance.countedCapability.observedAnswer, isFalse);
+    });
+
+    test('the loaded spools report no rack', () async {
+      final slicer = SlicerRepository(dio, service);
+      await slicer.loadedSpools();
+      expect(slicer.nozzlesCapability.observedAnswer, isNot(isTrue));
+    });
+
+    test('a project\'s files carry no counts', () async {
+      final projects = ProjectsRepository(dio, service);
+      await projects.fileProgress(1);
+      expect(projects.fileStatusCapability.observedAnswer, isNot(isTrue));
+    });
+
+    test('and a Bambuddy demo still sends them all', () async {
+      final bambuddy = demo(ServerFlavor.bambuddy);
+      final queue = QueueRepository(bambuddy, ServerVersionService(bambuddy));
+      await queue.fetch();
+      expect(queue.labelCapability.observedAnswer, isTrue);
+    });
+  });
+
+  group('two clients of one backend', () {
+    test('are each answered as the server they were built for', () async {
+      final backend = DemoBackend.fresh();
+      Dio client(ServerFlavor flavor) =>
+          Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+            ..httpClientAdapter = DemoUploadAdapter(
+              backend,
+              flavor: flavor,
+              latency: Duration.zero,
+            );
+      final printbuddy = client(ServerFlavor.printbuddy);
+      final bambuddy = client(ServerFlavor.bambuddy);
+
+      Future<String> repoOf(Dio dio) async =>
+          ((await dio.get<Map<String, dynamic>>(
+                '/api/v1/updates/version',
+              )).data!['repo']!
+              as String);
+
+      // Interleaved, the way a notification's client and the screen's are.
+      final answers = [
+        await repoOf(printbuddy),
+        await repoOf(bambuddy),
+        await repoOf(printbuddy),
+      ];
+      expect(answers, [
+        'vmhomelab/Printbuddy',
+        'maziggy/bambuddy',
+        'vmhomelab/Printbuddy',
+      ]);
+    });
   });
 }

@@ -53,8 +53,9 @@ class DemoBackend {
 
   static DemoBackend instance = DemoBackend._();
 
-  /// The server the demo plays, taken from the address of the profile when the
-  /// client is built (`DemoConfig.flavorOf`). A Printbuddy answers with its own
+  /// The server the demo plays, set by the client that is talking to it before
+  /// each request (`DemoUploadAdapter`, from the address of the profile). A
+  /// Printbuddy answers with its own
   /// identity and its own document, and its printer rows carry none of what a
   /// Bambuddy added, so the app hides what the fork lacks as it does for the real
   /// one.
@@ -70,6 +71,37 @@ class DemoBackend {
     'plates_remaining',
     'plate_changer_show_count',
     'wled_config',
+  };
+
+  /// Keys a Printbuddy's answers do not carry, by the first segment of the route:
+  /// each is a key a repository reads to learn a Bambuddy feature is there, and an
+  /// observed key outranks what the document declares, so one left in would turn
+  /// the feature back on in a demo that plays the fork.
+  static const _bambuddyOnlyKeys = <String, Set<String>>{
+    'queue': {'clears_plate', 'label'},
+    'library': {'clears_plate'},
+    'archives': {'clears_plate'},
+    'projects': {'queued_count'},
+    'groups': {'restrict_filaments'},
+    'maintenance': {'count_since_maintenance', 'count_until_due'},
+    'slicer': {'rack'},
+    'printers': _bambuddyOnlyRowKeys,
+  };
+
+  DemoResult _asPrintbuddy(List<String> segments, DemoResult result) {
+    final keys = segments.isEmpty ? null : _bambuddyOnlyKeys[segments.first];
+    final body = result.body;
+    if (keys == null || (body is! Map && body is! List)) return result;
+    return (status: result.status, body: _withoutKeys(body, keys));
+  }
+
+  static Object? _withoutKeys(Object? body, Set<String> keys) => switch (body) {
+    final Map<dynamic, dynamic> map => {
+      for (final e in map.entries)
+        if (!keys.contains(e.key)) e.key: _withoutKeys(e.value, keys),
+    },
+    final List<dynamic> list => [for (final v in list) _withoutKeys(v, keys)],
+    _ => body,
   };
 
   Map<String, dynamic> _asServed(Map<String, dynamic> row) =>
@@ -395,8 +427,8 @@ class DemoBackend {
 
   DemoResult handle(String method, Uri uri, Object? requestBody) {
     var path = uri.path;
-    // Asked because the demo reports 1.2.6b1 and has an A1 mini; answering like
-    // a post-#1334 server keeps its Z jog on the direct sign.
+    // Asked because the demo has an A1 mini; answering like a post-#1334 server
+    // (and a Printbuddy in its own words) keeps its Z jog on the direct sign.
     if (path == '/openapi.json') {
       const bedJog = {
         '/api/v1/printers/{printer_id}/bed-jog': {
@@ -407,7 +439,18 @@ class DemoBackend {
         final document = demoPrintbuddyDocument();
         return demoOk({
           ...document,
-          'paths': {...document['paths']! as Map<String, Object?>, ...bedJog},
+          'paths': {
+            ...document['paths']! as Map<String, Object?>,
+            // A fork's route says in its own words that no sign is translated;
+            // that sentence is all the app takes for a Z jog it may offer there.
+            '/api/v1/printers/{printer_id}/bed-jog': {
+              'post': {
+                'summary': 'Bed Jog',
+                'description':
+                    'Z moves as sent: no per-model sign translation exists.',
+              },
+            },
+          },
         });
       }
       return demoOk(const {'paths': bedJog});
@@ -422,7 +465,11 @@ class DemoBackend {
         : const <String, dynamic>{};
 
     try {
-      return _route(method, seg, q, body, requestBody) ?? _fallback(method);
+      final result =
+          _route(method, seg, q, body, requestBody) ?? _fallback(method);
+      return flavor == ServerFlavor.printbuddy
+          ? _asPrintbuddy(seg, result)
+          : result;
     } on Object {
       return demoRefuse(500, 'demo backend error');
     }
