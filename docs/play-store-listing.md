@@ -2,8 +2,8 @@
 
 Copy-paste source for the Play Console "Main store listing" page.
 Default language: **English (en-US)**. Polish (pl-PL), German (de-DE), Spanish
-(es-ES), French (fr-FR), Simplified Chinese (zh-CN), European Portuguese (pt-PT) and
-Brazilian Portuguese (pt-BR) provided as additional translations — the eight
+(es-ES), French (fr-FR), Czech (cs-CZ), Simplified Chinese (zh-CN), European Portuguese (pt-PT) and
+Brazilian Portuguese (pt-BR) provided as additional translations — the nine
 languages the app ships in.
 
 ---
@@ -538,6 +538,70 @@ Código-fonte: https://github.com/DoYouHost/bambuddy-mobile
 
 "Bambu Lab" e "Bambu" são marcas registradas de seus respectivos proprietários. O Bambuddy
 mobile é um app independente, feito pela comunidade, e não tem vínculo com a Bambu Lab.
+```
+
+---
+
+## Czech translation (cs-CZ) — optional
+
+### Short description (max 80 chars)
+```
+Neoficiální aplikace pro správu tiskáren Bambu Lab přes vlastní server bambuddy.
+```
+
+### Full description (max 4000 chars)
+```
+Bambuddy mobile je aplikace pro Android a Wear OS ke sledování a ovládání 3D tiskáren
+Bambu Lab přes vlastní server „bambuddy“. Funguje s tiskárnami podporovanými vaším
+serverem včetně řad X1, P1, A1, H2 a P2.
+
+Jde o neoficiální aplikaci s otevřeným zdrojovým kódem. NENÍ oficiální aplikací
+Bambu Lab a není s touto společností propojena ani jí schválena.
+
+Důležité: Bambuddy mobile vyžaduje váš vlastní běžící server bambuddy. Sama se
+nepřipojuje ke cloudu Bambu Lab a bez připojení k serveru nefunguje.
+
+Sledování tisků
+• Živý stav tiskáren: stav, průběh, vrstva, odhad dokončení a teploty
+• Živý náhled z kamery
+• Trvalé oznámení během tisku s aktuálním průběhem
+• Nastavitelná upozornění na události tisku a hardwarové chyby (HMS)
+
+Ovládání tiskáren
+• Pozastavení, pokračování a zastavení tisku
+• Potvrzení prázdné podložky a spuštění další úlohy ve frontě
+• Změna pořadí a správa tiskové fronty
+• Slicování souborů slicerem na vašem serveru
+
+Správa filamentu a vybavení
+• Přehled zásob cívek a jejich přiřazení ke slotům AMS
+• Skenování QR kódů cívek kamerou pro rychlé otevření cívky
+• Ovládání chytrých zásuvek a sledování příkonu
+• Záznam údržby s připomenutím
+
+Další možnosti
+• Archiv tisků a statistiky
+• Knihovna souborů s importem z MakerWorld a Manyfold
+• Přehled projektů, podložek a dílů
+• Nástěnný režim: trvale zapnutý přehled na šířku pro telefon či tablet ve stojánku,
+  živá kamera, dlaždice stavů a boční panel s aktivními chybami a tiskovou frontou
+• Widget na domovské obrazovce se stavem tiskárny a zkratkou ke skenování cívek
+• Doprovodná aplikace pro Wear OS: sledování stavu a ovládání tisku z hodinek
+
+Soukromí
+Při používání komunikuje Bambuddy mobile pouze se serverem bambuddy, který si nastavíte.
+Neobsahuje analytiku, reklamy ani cloudovou službu. Přihlašovací údaje ukládá do šifrovaného
+úložiště chráněného Android Keystore ve vašem zařízení a posílá je pouze vašemu serveru.
+Pokud se rozhodnete nahlásit chybu z aplikace, váš popis a diagnostický záznam, který si
+předem přečtete, budou zveřejněny jako veřejné hlášení na GitHubu. Nic se neodešle, dokud
+se k tomu sami nerozhodnete.
+
+Otevřený zdrojový kód
+Bambuddy mobile je svobodný software pod licencí AGPL-3.0.
+Zdrojový kód: https://github.com/DoYouHost/bambuddy-mobile
+
+„Bambu Lab“ a „Bambu“ jsou ochranné známky příslušného vlastníka. Bambuddy mobile
+je nezávislá komunitní doprovodná aplikace a není propojena se společností Bambu Lab.
 ```
 
 ---
