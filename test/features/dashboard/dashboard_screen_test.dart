@@ -136,9 +136,13 @@ class _SettingsServer extends ServerSettingsRepository {
   _SettingsServer() : super(testDio());
 
   Map<String, dynamic> answer = const {'require_plate_clear': false};
+  Map<String, dynamic> preferences = const {};
 
   @override
   Future<Map<String, dynamic>> fetch() async => answer;
+
+  @override
+  Future<Map<String, dynamic>> fetchUiPreferences() async => preferences;
 }
 
 class _PluggedIn extends SmartPlugsNotifier {
@@ -496,6 +500,36 @@ void main() {
       await settle(tester);
 
       expect(byLogId('printer.plate_clear'), findsOneWidget);
+    });
+
+    testWidgets('shows the plate button to a session that may not read the '
+        'settings, and keeps up with the web', (tester) async {
+      // `GET /settings` answers it 403, which `fetch` reads as empty.
+      final server = _SettingsServer()
+        ..answer = const {}
+        ..preferences = {'require_plate_clear': true};
+      await tester.pumpWidget(
+        _app(
+          awaiting,
+          extra: [serverSettingsRepositoryProvider.overrideWithValue(server)],
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      Future<void> pull() async {
+        await tester.fling(find.text('X1C'), const Offset(0, 400), 1000);
+        await settle(tester);
+      }
+
+      // A read that fails keeps what is known.
+      server.preferences = const {};
+      await pull();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      server.preferences = {'require_plate_clear': false};
+      await pull();
+      expect(byLogId('printer.plate_clear'), findsNothing);
     });
 
     testWidgets('shows the plate button after a return to the app, and a '

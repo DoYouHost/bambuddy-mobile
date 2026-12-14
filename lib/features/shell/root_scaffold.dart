@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
@@ -68,8 +66,7 @@ class _RootScaffoldState extends ConsumerState<RootScaffold> {
     // A setting changed on the web while the app was away has no other way in:
     // the settings are read once and no socket frame announces a change.
     _lifecycle = AppLifecycleListener(
-      onResume: () =>
-          unawaited(ref.read(serverSettingsProvider.notifier).refresh()),
+      onResume: () => refreshServerSettings(ref),
     );
   }
 

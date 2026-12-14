@@ -669,7 +669,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ref.invalidate(scheduledDryingsProvider);
         // What was changed on the web: a setting decides which controls a
         // card has.
-        unawaited(ref.read(serverSettingsProvider.notifier).refresh());
+        refreshServerSettings(ref);
         // Detection that was off when the print started is asked about only
         // here and on regained contact. No print panel, no provider to ask.
         if (ref.exists(aiDetectionProvider)) {
