@@ -177,6 +177,7 @@ void main() {
 
   a11ySurface(
     'archive list',
+    alsoIn: const ['de'],
     home: () => const ArchiveScreen(),
     shows: find.text(_bag),
   );

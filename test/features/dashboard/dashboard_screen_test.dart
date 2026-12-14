@@ -14,6 +14,7 @@ import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_service.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:bambuddy_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
@@ -130,6 +131,19 @@ List<Override> _overrides(DashboardState state) => [
     (ref) => Stream.value(WsConnectionState.connected),
   ),
 ];
+
+class _SettingsServer extends ServerSettingsRepository {
+  _SettingsServer() : super(testDio());
+
+  Map<String, dynamic> answer = const {'require_plate_clear': false};
+  Map<String, dynamic> preferences = const {};
+
+  @override
+  Future<Map<String, dynamic>> fetch() async => answer;
+
+  @override
+  Future<Map<String, dynamic>> fetchUiPreferences() async => preferences;
+}
 
 class _PluggedIn extends SmartPlugsNotifier {
   @override
@@ -451,6 +465,125 @@ void main() {
     await settle(tester);
 
     expect(container.read(refusalsForgottenProvider), 1);
+  });
+
+  group('a setting switched on in the web while the app runs', () {
+    const awaiting = DashboardState(
+      printers: [
+        PrinterWithStatus(
+          printer: Printer(id: 1, name: 'X1C'),
+          status: PrinterStatus(
+            id: 1,
+            connected: true,
+            state: 'FINISH',
+            awaitingPlateClear: true,
+          ),
+        ),
+      ],
+    );
+
+    testWidgets('shows the plate button after a pull-to-refresh', (
+      tester,
+    ) async {
+      final server = _SettingsServer();
+      await tester.pumpWidget(
+        _app(
+          awaiting,
+          extra: [serverSettingsRepositoryProvider.overrideWithValue(server)],
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsNothing);
+
+      server.answer = {'require_plate_clear': true};
+      await tester.fling(find.text('X1C'), const Offset(0, 400), 1000);
+      await settle(tester);
+
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+    });
+
+    testWidgets('shows the plate button to a session that may not read the '
+        'settings, and keeps up with the web', (tester) async {
+      // `GET /settings` answers it 403, which `fetch` reads as empty.
+      final server = _SettingsServer()
+        ..answer = const {}
+        ..preferences = {'require_plate_clear': true};
+      await tester.pumpWidget(
+        _app(
+          awaiting,
+          extra: [serverSettingsRepositoryProvider.overrideWithValue(server)],
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      Future<void> pull() async {
+        await tester.fling(find.text('X1C'), const Offset(0, 400), 1000);
+        await settle(tester);
+      }
+
+      // A read that fails keeps what is known.
+      server.preferences = const {};
+      await pull();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      server.preferences = {'require_plate_clear': false};
+      await pull();
+      expect(byLogId('printer.plate_clear'), findsNothing);
+    });
+
+    testWidgets('shows the plate button after a return to the app, and a '
+        'later lost connection does not take it away', (tester) async {
+      final server = _SettingsServer();
+      final router = GoRouter(
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, shell) => RootScaffold(navigationShell: shell),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (_, _) => const DashboardScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: neverRetry,
+          overrides: layerOverrides(
+            [..._overrides(awaiting)],
+            [serverSettingsRepositoryProvider.overrideWithValue(server)],
+          ),
+          child: plRouterApp(router),
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsNothing);
+
+      Future<void> leaveAndReturn() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await settle(tester);
+      }
+
+      server.answer = {'require_plate_clear': true};
+      await leaveAndReturn();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      // What `fetch` answers when the request fails.
+      server.answer = const {};
+      await leaveAndReturn();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+    });
   });
 
   testWidgets('the drawer icon decodes to its tile, not to 1024 px', (

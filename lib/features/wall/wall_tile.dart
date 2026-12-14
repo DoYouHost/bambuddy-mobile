@@ -112,19 +112,24 @@ class _WallTileState extends ConsumerState<WallTile> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.item.printer.name,
-                    style: t.titleMd,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            LayoutBuilder(
+              builder: (context, row) => Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.item.printer.name,
+                      style: t.titleMd,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
-                ),
-                const SizedBox(width: DashSpace.sm),
-                printerStatePill(t, l10n, status, offline: offline),
-              ],
+                  const SizedBox(width: DashSpace.sm),
+                  _statePillBox(
+                    row,
+                    printerStatePill(t, l10n, status, offline: offline),
+                  ),
+                ],
+              ),
             ),
             if (fault != null) ...[
               const SizedBox(height: DashSpace.sm),
@@ -266,11 +271,14 @@ class _WallTileState extends ConsumerState<WallTile> {
                                             ),
                                           ),
                                           const SizedBox(width: DashSpace.sm),
-                                          printerStatePill(
-                                            t,
-                                            l10n,
-                                            status,
-                                            offline: false,
+                                          _statePillBox(
+                                            box,
+                                            printerStatePill(
+                                              t,
+                                              l10n,
+                                              status,
+                                              offline: false,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -385,3 +393,9 @@ class _WallTileState extends ConsumerState<WallTile> {
     );
   }
 }
+
+/// A long state name shrinks: a tile has no height for a second line.
+Widget _statePillBox(BoxConstraints row, Widget pill) => ConstrainedBox(
+  constraints: BoxConstraints(maxWidth: row.maxWidth * 0.65),
+  child: FittedBox(fit: BoxFit.scaleDown, child: pill),
+);

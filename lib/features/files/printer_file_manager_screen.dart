@@ -839,26 +839,38 @@ class _PrinterFileManagerScreenState
                   ],
                 ),
               )
-            else ...[
-              logTag(
-                'printer_files.download',
-                TextButton.icon(
-                  onPressed: _download,
-                  icon: const Icon(Icons.download),
-                  label: Text(l10n.pfmDownload),
+            else
+              // Capped so the count keeps room; the buttons then stack.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.65,
+                ),
+                child: OverflowBar(
+                  spacing: DashSpace.xs,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  children: [
+                    logTag(
+                      'printer_files.download',
+                      TextButton.icon(
+                        onPressed: _download,
+                        icon: const Icon(Icons.download),
+                        label: Text(l10n.pfmDownload),
+                      ),
+                    ),
+                    logTag(
+                      'printer_files.delete',
+                      TextButton.icon(
+                        onPressed: _delete,
+                        style: TextButton.styleFrom(
+                          foregroundColor: t.dangerInk,
+                        ),
+                        icon: const Icon(Icons.delete_outline),
+                        label: Text(l10n.pfmDelete),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: DashSpace.xs),
-              logTag(
-                'printer_files.delete',
-                TextButton.icon(
-                  onPressed: _delete,
-                  style: TextButton.styleFrom(foregroundColor: t.dangerInk),
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(l10n.pfmDelete),
-                ),
-              ),
-            ],
           ],
         ),
       ),

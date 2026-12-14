@@ -440,9 +440,14 @@ void main() {
           fakeServerProfileOverride(),
           queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
           requirePlateClearProvider.overrideWithValue(const AsyncData(false)),
+          // Both filaments of `contract-probe.3mf`, which the recording is
+          // replayed on: a mapping that leaves one out is matched again by the
+          // server. Trays the other way round from the seeded printer's, so a
+          // mapping the server worked out itself would differ.
           printRequirementsProvider.overrideWith(
             (ref, key) async => const [
               FilamentRequirement(slotId: 1, type: 'PLA', color: '#FF0000'),
+              FilamentRequirement(slotId: 2, type: 'PLA', color: '#00FF00'),
             ],
           ),
           mappingStatusProvider.overrideWith(
@@ -452,7 +457,7 @@ void main() {
                 AmsUnit(
                   id: 0,
                   trays: [
-                    AmsTray(id: 0, trayType: 'PETG', trayColor: '00FF00FF'),
+                    AmsTray(id: 0, trayType: 'PLA', trayColor: '00FF00FF'),
                     AmsTray(id: 1, trayType: 'PLA', trayColor: 'FF0000FF'),
                   ],
                 ),

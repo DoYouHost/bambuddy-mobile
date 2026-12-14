@@ -77,6 +77,7 @@ void _wall(
   List<Override> overrides = const [],
   Future<void> Function(WidgetTester tester)? arrange,
   required Finder shows,
+  List<String> alsoIn = const [],
 }) => a11ySurface(
   'wall, $name',
   window: landscapeRedmi,
@@ -84,6 +85,7 @@ void _wall(
   overrides: overrides,
   arrange: arrange,
   shows: shows,
+  alsoIn: alsoIn,
 );
 
 void main() {
@@ -102,6 +104,7 @@ void main() {
   );
   _wall(
     'status tiles, live camera off',
+    alsoIn: const ['es'],
     arrange: (tester) async {
       await a11yTap(tester, byLogId('wall.settings'));
       await a11yTap(tester, byLogId('wall.live_camera'));

@@ -15,6 +15,7 @@ import 'package:bambuddy_mobile/features/queue/queue_history.dart';
 import 'package:bambuddy_mobile/features/queue/queue_mapping_sheet.dart';
 import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_screen.dart';
+import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -468,13 +469,16 @@ Future<void> main() async {
 
   a11ySurface(
     'bulk edit, a change picked',
+    alsoIn: const ['fr'],
     home: () => const QueueBulkEditScreen(itemIds: [101, 102]),
     arrange: (tester) async {
+      final row = byLogId('queue_bulk.timelapse');
+      // Read off the screen: this surface also runs in French.
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(Scaffold).first),
+      );
       await tester.tap(
-        find.descendant(
-          of: byLogId('queue_bulk.timelapse'),
-          matching: find.text(pl.commonOn),
-        ),
+        find.descendant(of: row, matching: find.text(l10n.commonOn)),
       );
       await tester.pumpAndSettle();
     },

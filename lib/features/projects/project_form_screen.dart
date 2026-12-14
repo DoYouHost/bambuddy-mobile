@@ -322,14 +322,20 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
             tooltip: l10n.projectDueDateClear,
             onPressed: () => setState(() => _dueDate = null),
           ).tagged('project_form.clear_due_date'),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: t.textPrimary,
-            side: BorderSide(color: t.cardBorder),
+        // Capped so a long translation wraps inside the button.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.4,
           ),
-          onPressed: _pickDueDate,
-          child: Text(l10n.projectDueDate),
-        ).tagged('project_form.due_date'),
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: t.textPrimary,
+              side: BorderSide(color: t.cardBorder),
+            ),
+            onPressed: _pickDueDate,
+            child: Text(l10n.projectDueDate, textAlign: TextAlign.center),
+          ).tagged('project_form.due_date'),
+        ),
       ],
     );
   }

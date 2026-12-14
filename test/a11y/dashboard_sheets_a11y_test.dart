@@ -338,6 +338,7 @@ void main() {
   );
   _card(
     'movement sheet, dual nozzle',
+    alsoIn: const ['de'],
     status: _status(6, _idle),
     arrange: (tester) async {
       await _openDetails(tester);
@@ -871,6 +872,7 @@ void _card(
   List<Override> overrides = const [],
   Future<void> Function(WidgetTester tester)? arrange,
   required Finder shows,
+  List<String> alsoIn = const [],
 }) {
   assert((demoId == null) != (status == null && printer == null));
   a11ySurface(
@@ -888,6 +890,7 @@ void _card(
     ),
     arrange: arrange,
     shows: shows,
+    alsoIn: alsoIn,
   );
 }
 

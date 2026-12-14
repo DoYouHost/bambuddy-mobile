@@ -587,9 +587,12 @@ class _DetailsToggle extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    expanded ? l10n.detailsHide : l10n.detailsShow,
-                    style: t.label.copyWith(color: t.textSecondary),
+                  Flexible(
+                    child: Text(
+                      expanded ? l10n.detailsHide : l10n.detailsShow,
+                      textAlign: TextAlign.center,
+                      style: t.label.copyWith(color: t.textSecondary),
+                    ),
                   ),
                   const SizedBox(width: DashSpace.sm),
                   AnimatedRotation(

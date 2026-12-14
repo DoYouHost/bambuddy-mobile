@@ -92,11 +92,13 @@ void main() {
     WidgetTester tester,
     _Ledger ledger, {
     double dp = 2400,
+    double scale = 1,
   }) async {
     usePhoneWindow(tester, dp: dp);
     await pumpPhone(
       tester,
       const FinanceScreen(),
+      builder: textScaled(scale),
       overrides: [
         noServerProfileOverride,
         financeRepositoryProvider.overrideWithValue(ledger),
@@ -141,6 +143,23 @@ void main() {
     expect(find.text(pl.financeBalanceAfter(r'-$4.25')), findsOneWidget);
     expect(find.text('Top-up'), findsOneWidget);
   });
+
+  for (final scale in const [1.0, 1.5, 2.0]) {
+    testWidgets('large sums wrap beside the entry at ${scale * 100}% text', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        _Ledger(rows: [_tx(1, amount: -1234567.89, after: 123456789.01)]),
+        scale: scale,
+      );
+      // A narrow phone: the sums column is what has to give way.
+      useLogicalWindow(tester, const Size(320, 2400));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a partial charge is badged and its tag lifted out of the text', (
     tester,

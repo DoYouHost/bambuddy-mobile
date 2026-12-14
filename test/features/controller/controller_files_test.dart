@@ -13,6 +13,7 @@ import 'package:bambuddy_mobile/features/controller/controller_screen.dart';
 import 'package:bambuddy_mobile/features/files/file_manager_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -387,6 +388,33 @@ void main() {
 
       expect(find.textContaining('45 g'), findsOneWidget);
       expect(find.textContaining(formatSeconds(pl, 11520)), findsOneWidget);
+    });
+
+    testWidgets('a short model badge leaves long facts their room', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        lib: _Library(
+          filesByFolder: {
+            null: [
+              _file(
+                1,
+                'x.gcode.3mf',
+                model: 'P1S',
+                seconds: 4445940,
+                grams: 12500,
+              ),
+            ],
+          },
+        ),
+      );
+      await openFiles(tester);
+
+      final facts = tester.renderObject<RenderParagraph>(
+        find.textContaining(formatSeconds(pl, 4445940)),
+      );
+      expect(facts.didExceedMaxLines, isFalse);
     });
 
     testWidgets('a print name stands in for the file name', (tester) async {

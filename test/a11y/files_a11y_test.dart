@@ -749,6 +749,7 @@ void main() {
 
   a11ySurface(
     'bulk tags sheet',
+    alsoIn: const ['de'],
     overrides: _withTags,
     home: () => const FileManagerScreen(),
     arrange: (tester) async {
@@ -971,6 +972,7 @@ void main() {
 
   a11ySurface(
     'printer files, selection and action bar',
+    alsoIn: const ['de'],
     home: () => printerScreen,
     arrange: (tester) async {
       await a11yTap(tester, find.text(pl.pfmTabCache));
