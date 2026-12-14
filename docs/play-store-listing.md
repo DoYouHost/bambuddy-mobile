@@ -60,12 +60,13 @@ MORE
 • Wear OS companion: check status and control prints from your watch
 
 PRIVACY
-While you use it, Bambuddy mobile talks only to the bambuddy server you configure. There
-is no analytics, no advertising and no cloud service. Your credentials are stored in
-encrypted, Keystore-backed storage on your device and are only ever sent to your own
-server. If you choose to report a bug from inside the app, your description and a
-diagnostic log — which you read through first — are published as a public GitHub issue.
-Nothing is sent unless you decide to send it.
+While you use it, Bambuddy mobile works with the bambuddy server you configure. It also
+fetches DoYouHost news from the developer's server, which you can switch off, and sends
+anonymous usage statistics only if you agree to them. There is no advertising and no cloud
+account. Your credentials are stored in encrypted, Keystore-backed storage on your device
+and are only ever sent to your own server. If you choose to report a bug from inside the
+app, your description and a diagnostic log — which you read through first — are published
+as a public GitHub issue. No report is sent unless you send it yourself.
 
 OPEN SOURCE
 Bambuddy mobile is free software under the AGPL-3.0 license.
@@ -122,11 +123,13 @@ WIĘCEJ
 • Wersja na Wear OS
 
 PRYWATNOŚĆ
-W codziennym użyciu Bambuddy mobile łączy się wyłącznie z serwerem bambuddy, który
-skonfigurujesz. Brak analityki, reklam i chmury. Dane logowania trzymane są w szyfrowanym
-magazynie (Keystore) na urządzeniu. Jeśli sam zgłosisz błąd z aplikacji, Twój opis i
-dziennik diagnostyczny — który wcześniej przeglądasz — trafiają jako publiczne zgłoszenie
-na GitHubie. Bez Twojej decyzji nic nie jest wysyłane.
+W codziennym użyciu Bambuddy mobile pracuje z serwerem bambuddy, który skonfigurujesz.
+Pobiera też nowości DoYouHost z serwera autora (można to wyłączyć), a anonimowe statystyki
+użycia wysyła tylko za Twoją zgodą. Nie ma reklam ani konta w chmurze. Dane logowania
+trzymane są w szyfrowanym magazynie (Keystore) na urządzeniu i trafiają wyłącznie na Twój
+serwer. Jeśli sam zgłosisz błąd z aplikacji, Twój opis i dziennik diagnostyczny — który
+wcześniej przeglądasz — trafiają jako publiczne zgłoszenie na GitHubie. Żadne zgłoszenie
+nie jest wysyłane bez Twojej decyzji.
 
 OPEN SOURCE (AGPL-3.0):
 https://github.com/DoYouHost/bambuddy-mobile
@@ -185,13 +188,14 @@ WEITERES
 • Wear-OS-Begleiter: Status prüfen und Drucke direkt von der Uhr steuern
 
 DATENSCHUTZ
-Im alltäglichen Gebrauch kommuniziert Bambuddy mobile ausschließlich mit dem von dir
-konfigurierten bambuddy-Server. Es gibt weder Analysedienste, Werbung noch eigene
-Cloud-Dienste. Deine Anmeldedaten werden verschlüsselt im Keystore auf deinem Gerät
-gespeichert und nur an deinen eigenen Server übertragen. Wenn du dich entscheidest, einen
-Fehler aus der App zu melden, werden deine Beschreibung und ein Diagnoseprotokoll — das
-du vorher einsehen kannst — als öffentliches GitHub-Issue veröffentlicht. Ohne deine
-Entscheidung wird nichts übertragen.
+Im alltäglichen Gebrauch arbeitet Bambuddy mobile mit dem von dir konfigurierten
+bambuddy-Server. Außerdem lädt die App DoYouHost-Neuigkeiten vom Server des Entwicklers
+(abschaltbar) und sendet anonyme Nutzungsstatistiken nur, wenn du zustimmst. Es gibt
+keine Werbung und kein Cloud-Konto. Deine Anmeldedaten werden verschlüsselt im Keystore
+auf deinem Gerät gespeichert und nur an deinen eigenen Server übertragen. Wenn du dich
+entscheidest, einen Fehler aus der App zu melden, werden deine Beschreibung und ein
+Diagnoseprotokoll — das du vorher einsehen kannst — als öffentliches GitHub-Issue
+veröffentlicht. Ohne deine Entscheidung wird kein Bericht übertragen.
 
 OPEN SOURCE (AGPL-3.0)
 Bambuddy mobile ist freie Software unter der AGPL-3.0-Lizenz.
@@ -251,12 +255,14 @@ MÁS
 • App para Wear OS: consulta el estado y controla las impresiones desde tu reloj
 
 PRIVACIDAD
-En el uso cotidiano, Bambuddy mobile solo se comunica con el servidor bambuddy que
-configures. No hay analíticas, publicidad ni servicios en la nube. Tus credenciales se
-guardan cifradas en el almacenamiento protegido por Keystore de tu dispositivo y solo se
-envían a tu propio servidor. Si decides notificar un error desde la app, tu descripción y
-un registro de diagnóstico — que puedes revisar antes — se publican como una incidencia
-abierta en GitHub. No se envía nada sin tu decisión.
+En el uso cotidiano, Bambuddy mobile trabaja con el servidor bambuddy que configures.
+También descarga las noticias de DoYouHost desde el servidor del desarrollador (se puede
+desactivar) y solo envía estadísticas de uso anónimas si las aceptas. No hay publicidad
+ni cuenta en la nube. Tus credenciales se guardan cifradas en el almacenamiento protegido
+por Keystore de tu dispositivo y solo se envían a tu propio servidor. Si decides
+notificar un error desde la app, tu descripción y un registro de diagnóstico — que puedes
+revisar antes — se publican como una incidencia abierta en GitHub. No se envía ningún
+informe sin tu decisión.
 
 OPEN SOURCE (AGPL-3.0)
 Bambuddy mobile es software libre bajo licencia AGPL-3.0.
@@ -317,13 +323,14 @@ AUTRES FONCTIONNALITÉS
 • Application Wear OS : vérification de l'état et contrôle des impressions depuis votre montre
 
 CONFIDENTIALITÉ
-Lors de son utilisation, Bambuddy mobile communique uniquement avec le serveur bambuddy
-que vous configurez. Il n'y a pas d'outils d'analyse, pas de publicité et pas de service
-cloud. Vos identifiants sont stockés de manière chiffrée dans le Keystore de votre
-appareil et ne sont jamais envoyés qu'à votre propre serveur. Si vous choisissez de
-signaler une anomalie depuis l'application, votre description et un journal de
-diagnostic — que vous consultez d'abord — sont publiés sous forme de ticket GitHub
-public. Rien n'est envoyé sans votre décision.
+Lors de son utilisation, Bambuddy mobile travaille avec le serveur bambuddy que vous
+configurez. L'application récupère aussi les actualités DoYouHost sur le serveur du
+développeur (désactivable) et n'envoie des statistiques d'utilisation anonymes que si
+vous l'acceptez. Il n'y a ni publicité ni compte cloud. Vos identifiants sont stockés de
+manière chiffrée dans le Keystore de votre appareil et ne sont jamais envoyés qu'à votre
+propre serveur. Si vous choisissez de signaler une anomalie depuis l'application, votre
+description et un journal de diagnostic — que vous consultez d'abord — sont publiés sous
+forme de ticket GitHub public. Aucun rapport n'est envoyé sans votre décision.
 
 OPEN SOURCE (AGPL-3.0)
 Bambuddy mobile est un logiciel libre sous licence AGPL-3.0.
@@ -401,10 +408,11 @@ A1、H2 和 P2 系列。
 • Wear OS 伴生应用：在手表上查看状态并控制打印
 
 隐私
-使用过程中，Bambuddy mobile 只与你配置的 bambuddy 服务器通信。没有统计分析，没有广告，
-也没有云服务。你的凭据以加密形式保存在设备基于 Keystore 的存储中，只会发送给你自己的
-服务器。如果你选择在应用内提交问题反馈，你所写的描述与一份诊断日志（你可以先自行查看）
-会作为公开的 GitHub issue 发布。除非你决定发送，否则什么都不会上传。
+使用过程中，Bambuddy mobile 与你配置的 bambuddy 服务器通信。它还会从开发者的服务器获取
+DoYouHost 资讯（可以关闭），并且只有在你同意后才发送匿名使用统计。没有广告，也没有云账户。
+你的凭据以加密形式保存在设备基于 Keystore 的存储中，只会发送给你自己的服务器。如果你选择
+在应用内提交问题反馈，你所写的描述与一份诊断日志（你可以先自行查看）会作为公开的 GitHub
+issue 发布。除非你决定发送，否则不会提交任何反馈。
 
 开源
 Bambuddy mobile 是遵循 AGPL-3.0 许可证的自由软件。
@@ -462,12 +470,13 @@ E MAIS
 • Companheiro para Wear OS: veja o estado e controle as impressões no relógio
 
 PRIVACIDADE
-Enquanto o utiliza, o Bambuddy mobile comunica apenas com o servidor bambuddy que configurar.
-Não há análises de utilização, publicidade nem serviço na cloud. As suas credenciais ficam
-guardadas no dispositivo, em armazenamento cifrado com Keystore, e só são enviadas ao seu
-próprio servidor. Se decidir comunicar um erro a partir da aplicação, a sua descrição e um
-registo de diagnóstico — que lê antes — são publicados como um issue público no GitHub. Nada é
-enviado sem a sua decisão.
+Enquanto o utiliza, o Bambuddy mobile trabalha com o servidor bambuddy que configurar.
+Obtém também as novidades DoYouHost do servidor do programador (pode desligar) e só envia
+estatísticas de utilização anónimas se concordar. Não há publicidade nem conta na cloud.
+As suas credenciais ficam guardadas no dispositivo, em armazenamento cifrado com
+Keystore, e só são enviadas ao seu próprio servidor. Se decidir comunicar um erro a
+partir da aplicação, a sua descrição e um registo de diagnóstico — que lê antes — são
+publicados como um issue público no GitHub. Nenhum relatório é enviado sem a sua decisão.
 
 CÓDIGO ABERTO
 O Bambuddy mobile é software livre sob a licença AGPL-3.0.
@@ -525,12 +534,13 @@ E MAIS
 • Companheiro para Wear OS: veja o status e controle as impressões pelo relógio
 
 PRIVACIDADE
-Enquanto você usa, o Bambuddy mobile se comunica apenas com o servidor bambuddy que você
-configurar. Não há análise de uso, publicidade nem serviço na nuvem. Suas credenciais ficam
-guardadas no dispositivo, em armazenamento criptografado com Keystore, e só são enviadas ao seu
-próprio servidor. Se você decidir relatar um erro pelo app, sua descrição e um log de
-diagnóstico — que você lê antes — são publicados como um issue público no GitHub. Nada é enviado
-sem a sua decisão.
+Enquanto você usa, o Bambuddy mobile trabalha com o servidor bambuddy que você
+configurar. Ele também baixa as novidades DoYouHost do servidor do desenvolvedor (dá para
+desativar) e só envia estatísticas de uso anônimas se você concordar. Não há publicidade
+nem conta na nuvem. Suas credenciais ficam guardadas no dispositivo, em armazenamento
+criptografado com Keystore, e só são enviadas ao seu próprio servidor. Se você decidir
+relatar um erro pelo app, sua descrição e um log de diagnóstico — que você lê antes — são
+publicados como um issue público no GitHub. Nenhum relatório é enviado sem a sua decisão.
 
 CÓDIGO ABERTO
 O Bambuddy mobile é software livre sob a licença AGPL-3.0.
