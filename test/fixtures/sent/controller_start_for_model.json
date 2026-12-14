@@ -12,7 +12,8 @@
     "path": "/api/v1/queue/12",
     "body": {
       "ams_mapping": [
-        1
+        1,
+        0
       ]
     }
   },
