@@ -516,7 +516,13 @@ class _LifecycleButton extends StatelessWidget {
               children: [
                 busy ? _btnSpinner : Icon(icon, size: DashIcon.md, color: fg),
                 const SizedBox(width: DashSpace.sm),
-                Text(label, style: t.bodyBold.copyWith(color: fg)),
+                Flexible(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: t.bodyBold.copyWith(color: fg),
+                  ),
+                ),
               ],
             ),
           ),

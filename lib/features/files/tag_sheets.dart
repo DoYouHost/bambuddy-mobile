@@ -502,8 +502,10 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
               DashSpace.gutter,
               DashSpace.sm,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            child: OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: DashSpace.xs,
               children: [
                 logTag(
                   'bulk_tags.replace',
@@ -514,7 +516,6 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
                     child: Text(l10n.fmTagsReplace),
                   ),
                 ),
-                const SizedBox(width: DashSpace.xs),
                 logTag(
                   'bulk_tags.remove',
                   TextButton(
@@ -524,7 +525,6 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
                     child: Text(l10n.fmTagsRemove),
                   ),
                 ),
-                const SizedBox(width: DashSpace.xs),
                 logTag(
                   'bulk_tags.add',
                   FilledButton(

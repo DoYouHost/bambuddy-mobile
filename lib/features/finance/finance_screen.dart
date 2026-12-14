@@ -656,27 +656,37 @@ class _TransactionTile extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: DashSpace.md),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _money(currency, tx.amount, plus: true),
-                style: t.bodyBold.copyWith(
-                  color: tx.amount == 0
-                      ? null
-                      : tx.amount > 0
-                      ? t.accentGreenInk
-                      : t.dangerInk,
-                ),
-              ),
-              if (tx.balanceAfter != null) ...[
-                const SizedBox(height: DashSpace.xs),
+          // Capped so a long "balance after" wraps and the entry keeps room.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
                 Text(
-                  l10n.financeBalanceAfter(_money(currency, tx.balanceAfter!)),
-                  style: t.labelSoft,
+                  _money(currency, tx.amount, plus: true),
+                  textAlign: TextAlign.end,
+                  style: t.bodyBold.copyWith(
+                    color: tx.amount == 0
+                        ? null
+                        : tx.amount > 0
+                        ? t.accentGreenInk
+                        : t.dangerInk,
+                  ),
                 ),
+                if (tx.balanceAfter != null) ...[
+                  const SizedBox(height: DashSpace.xs),
+                  Text(
+                    l10n.financeBalanceAfter(
+                      _money(currency, tx.balanceAfter!),
+                    ),
+                    textAlign: TextAlign.end,
+                    style: t.labelSoft,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
           if (canModify)
             logTag(

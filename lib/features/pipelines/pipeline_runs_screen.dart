@@ -356,8 +356,9 @@ class _RunCard extends ConsumerWidget {
               for (final job in run.jobs) _jobLine(theme, l10n, job),
             ],
             if (canRun)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
                 children: [
                   if (!run.status.isTerminal)
                     logTag(

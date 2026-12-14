@@ -175,6 +175,7 @@ void main() {
   ]) {
     a11ySurface(
       'print log run sheet, $name ($what)',
+      alsoIn: const ['de'],
       home: () => const PrintLogScreen(),
       arrange: (tester) => a11yTap(tester, find.text(name)),
       shows: byLogId('sheet.print_log_classify'),

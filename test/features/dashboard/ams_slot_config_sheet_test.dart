@@ -175,13 +175,14 @@ void main() {
     Future<List<ColorEntry>>? loadingColours,
     AuthMode authMode = AuthMode.jwt,
     double scale = 1,
+    double? dp,
   }) async {
     final fake = repo ?? _FakeRepo();
     // A phone, not the 800x600 default: the sheet is 75% of the window with a
     // pinned action bar, so on the default surface almost no list rows are
     // built and the tests would be measuring the test window rather than the
     // sheet.
-    usePhoneWindow(tester);
+    dp == null ? usePhoneWindow(tester) : usePhoneWindow(tester, dp: dp);
     await pumpPhone(
       tester,
       Scaffold(
@@ -217,8 +218,7 @@ void main() {
       await tester.scrollUntilVisible(
         finder,
         120,
-        // The list, not the search field's own horizontal Scrollable, which is
-        // the first one in the tree.
+        // The list: the last vertical one, below the form band's own.
         scrollable: find
             .descendant(
               of: find.byType(AmsSlotConfigSheet),
@@ -226,7 +226,7 @@ void main() {
                 (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
               ),
             )
-            .first,
+            .last,
       );
     }
     await tester.ensureVisible(finder);
@@ -1306,6 +1306,19 @@ void main() {
       expect(find.text('eSUN PETG dry'), findsWidgets);
       expect(find.text('K\u00A00,048'), findsWidgets);
     });
+  });
+
+  testWidgets('on a short screen at large text the form scrolls, not spills', (
+    tester,
+  ) async {
+    await openSheet(tester, scale: 2, dp: 560);
+
+    // The overflow is a FlutterError; reaching here without one is the point.
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(byLogId('ams_slot_config.apply')).bottom,
+      lessThanOrEqualTo(560),
+    );
   });
 
   group('the colour picker', () {

@@ -493,10 +493,16 @@ class _PlateRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: DashSpace.sm),
-          _PlateAction(
-            importing: importing,
-            imported: imported,
-            onImport: onImport,
+          // Capped so a long translation wraps inside the button.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.5,
+            ),
+            child: _PlateAction(
+              importing: importing,
+              imported: imported,
+              onImport: onImport,
+            ),
           ),
         ],
       ),

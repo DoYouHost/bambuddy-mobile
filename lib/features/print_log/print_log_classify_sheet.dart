@@ -286,7 +286,9 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
             ],
             const SizedBox(height: DashSpace.xl),
 
-            Row(
+            OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              overflowAlignment: OverflowBarAlignment.end,
               children: [
                 logTag(
                   'print_log.classify.delete',
@@ -303,7 +305,6 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
                     ),
                   ),
                 ),
-                const Spacer(),
                 logTag(
                   'print_log.classify.save',
                   FilledButton(
@@ -344,7 +345,13 @@ class _RunDetailRow extends StatelessWidget {
         children: [
           Expanded(child: Text(label, style: t.label)),
           const SizedBox(width: DashSpace.md),
-          Text(text, style: t.monoValue),
+          // Capped so a long value wraps beside its label.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: MediaQuery.sizeOf(context).width * 0.6,
+            ),
+            child: Text(text, textAlign: TextAlign.end, style: t.monoValue),
+          ),
         ],
       ),
     );

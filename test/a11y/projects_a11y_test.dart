@@ -106,6 +106,7 @@ void main() {
 
   a11ySurface(
     'project form, edit',
+    alsoIn: const ['fr'],
     home: () => ProjectFormScreen(existing: _richProject),
     shows: find.text(pl.projectEdit),
   );
@@ -139,6 +140,7 @@ void main() {
 
   a11ySurface(
     'project detail, active',
+    alsoIn: const ['fr'],
     home: () => const ProjectDetailScreen(projectId: 1),
     shows: find.text(pl.projectNotes),
   );
