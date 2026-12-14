@@ -490,7 +490,8 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                       controller: _accessCode,
                       label: l10n.addPrinterAccessCode,
                       obscureText: _obscureAccessCode,
-                      keyboardType: TextInputType.number,
+                      // Access codes have letters in them.
+                      keyboardType: TextInputType.visiblePassword,
                       hint: _editing ? l10n.editPrinterAccessCodeKeep : null,
                       validator: _editing ? null : required,
                       suffixIcon: IconButton(

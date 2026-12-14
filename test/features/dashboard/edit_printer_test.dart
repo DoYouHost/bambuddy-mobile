@@ -174,6 +174,56 @@ void main() {
         .map((r) => r.data as Map<String, dynamic>)
         .firstOrNull;
 
+    testWidgets('the access code asks for a keyboard with letters, shown or '
+        'hidden, and saves them as typed', (tester) async {
+      await pump(tester, _printer());
+      final field = find.widgetWithText(TextFormField, pl.addPrinterAccessCode);
+      Object? keyboard() =>
+          (tester.testTextInput.setClientArgs!['inputType'] as Map)['name'];
+
+      await tester.tap(field);
+      await tester.pump();
+      expect(keyboard(), 'TextInputType.visiblePassword');
+
+      await tester.tap(byLogId('add_printer.reveal_access_code'));
+      await tester.pump();
+      await tester.showKeyboard(field);
+      expect(keyboard(), 'TextInputType.visiblePassword');
+
+      // With a code typed the connection check carries it too.
+      server
+        ..onPost(
+          Endpoints.printersDiagnostic,
+          (s) => s.reply(200, {
+            'overall': 'ok',
+            'checks': [
+              {'id': 'port_mqtt', 'status': 'pass'},
+            ],
+          }),
+          data: {..._diagnoseBody, 'access_code': 'aB3dE9xZ'},
+        )
+        ..onPatch(
+          Endpoints.printer(1),
+          (s) => s.reply(200, {'id': 1, 'name': 'X1 Carbon'}),
+          data: {
+            'name': 'X1 Carbon',
+            'ip_address': '192.168.4.21',
+            'auto_archive': true,
+            'is_active': true,
+            'model': 'X1C',
+            'location': 'Workshop',
+            'access_code': 'aB3dE9xZ',
+            'wear_cost_per_hour': 0.25,
+          },
+        );
+      await tester.enterText(field, 'aB3dE9xZ');
+      await tester.tap(find.text(pl.editPrinterSubmit));
+      await tester.pumpAndSettle();
+
+      expect(log.statuses, [200, 200]);
+      expect(patched()!['access_code'], 'aB3dE9xZ');
+    });
+
     testWidgets('opens filled in, and saves the rate the user typed', (
       tester,
     ) async {
