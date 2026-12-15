@@ -80,11 +80,8 @@ dependencies:
       url: https://github.com/DoYouHost/app-shared.git
       ref: v0.16.4
       path: packages/app_news_ui
-  # Opt-in, anonymous usage counts sent to a self-hosted Aptabase. Not released
-  # yet: v0.16.0 is the tag that will carry it together with `onTap` on
-  # `InteractionProbe`, and every ref above moves to it with that release (see
-  # dependency-upgrades.md). Until then `pub get` only works against a local
-  # checkout, through a git-excluded `pubspec_overrides.yaml`.
+  # Opt-in, anonymous usage counts sent to a self-hosted Aptabase, shared with
+  # lubelogger-mobile. Its ref moves with the others (see dependency-upgrades.md).
   app_usage:
     git:
       url: https://github.com/DoYouHost/app-shared.git
