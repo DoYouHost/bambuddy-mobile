@@ -599,12 +599,13 @@ Další možnosti
 • Doprovodná aplikace pro Wear OS: sledování stavu a ovládání tisku z hodinek
 
 Soukromí
-Při používání komunikuje Bambuddy mobile pouze se serverem bambuddy, který si nastavíte.
-Neobsahuje analytiku, reklamy ani cloudovou službu. Přihlašovací údaje ukládá do šifrovaného
-úložiště chráněného Android Keystore ve vašem zařízení a posílá je pouze vašemu serveru.
-Pokud se rozhodnete nahlásit chybu z aplikace, váš popis a diagnostický záznam, který si
-předem přečtete, budou zveřejněny jako veřejné hlášení na GitHubu. Nic se neodešle, dokud
-se k tomu sami nerozhodnete.
+Při používání Bambuddy mobile spolupracuje se serverem bambuddy, který si nastavíte. Ze
+serveru vývojáře také stahuje novinky DoYouHost (lze je vypnout) a anonymní statistiky
+používání odesílá, jen když s nimi souhlasíte. Neobsahuje reklamy ani cloudový účet.
+Přihlašovací údaje ukládá do šifrovaného úložiště chráněného Android Keystore ve vašem
+zařízení a posílá je pouze vašemu serveru. Pokud se rozhodnete nahlásit chybu z aplikace,
+váš popis a diagnostický záznam, který si předem přečtete, budou zveřejněny jako veřejné
+hlášení na GitHubu. Žádné hlášení se neodešle, dokud se k tomu sami nerozhodnete.
 
 Otevřený zdrojový kód
 Bambuddy mobile je svobodný software pod licencí AGPL-3.0.
