@@ -14,7 +14,8 @@ import '../../helpers.dart';
 
 /// The report screen's words come from a shared package with translations of its
 /// own. A language the app ships and the package does not left the screen
-/// unbuildable (`ReportLocalizations.of` is null).
+/// unbuildable (no `ReportLocalizations` loaded, so `ReportLocalizations.of`
+/// throws).
 void main() {
   late SharedPreferences prefs;
 
@@ -62,18 +63,23 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // The package must carry the region too: its delegate matches on the
+        // language alone, so a missing pt_BR would fall back to pt unnoticed.
+        expect(ReportLocalizations.supportedLocales, contains(locale));
         final words = lookupReportLocalizations(locale);
         expect(find.text(words.bugReportTitle), findsOneWidget);
         if (locale.languageCode != 'en') {
           expect(words.bugReportTitle, isNot(english.bugReportTitle));
         }
         // The request forms carry other strings than the bug's.
-        for (final kind in [
-          words.bugReportKindChange,
-          words.bugReportKindFeature,
+        for (final (kind, header) in [
+          (words.bugReportKindChange, words.bugReportChangeHeader),
+          (words.bugReportKindFeature, words.bugReportFeatureHeader),
         ]) {
           await tester.tap(find.text(kind));
           await tester.pumpAndSettle();
+          // A tap that misses only warns, so the form that opened is asserted.
+          expect(find.text(header), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       });
