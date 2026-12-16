@@ -16,7 +16,8 @@ import 'contract_harness.dart';
 /// what pause, resume and stop do. The stand-ins report no layers and no time
 /// left, so the app must not draw `0/0`; and a state lags a command by one poll.
 /// A stand-in can take a minute to finish the job an earlier file left on it.
-const _slowStandIn = Timeout(Duration(minutes: 3));
+/// Longer than the waits of the longest test added up (100 + 60 + 40 s).
+const _slowStandIn = Timeout(Duration(minutes: 4));
 
 void main() {
   group('printbuddy print in progress', skip: flavorSkipReason('printbuddy'), () {
@@ -26,6 +27,9 @@ void main() {
 
     setUpAll(() async {
       dio = await authenticatedDio();
+      // A refused start is a bare 500, after which the server drops the
+      // connection (see printbuddy_controls_contract_test.dart).
+      dio.options.persistentConnection = false;
       final res = await dio.get<List<dynamic>>(Endpoints.printers);
       printers = [
         for (final row in res.data!.cast<Map<String, dynamic>>())
@@ -78,16 +82,37 @@ void main() {
           expect(res.statusCode, 200, reason: path);
         }
 
+        /// Waits until the printer has read as free for longer than one poll,
+        /// stopping whatever shows up. Printbuddy polls both stand-ins every 5 s
+        /// (`printer_manager.py::DEFAULT_HTTP_POLL_INTERVAL_SECONDS`) and until
+        /// then answers a stop with 200 without sending it, so the job the files
+        /// test started a moment ago reads as no job and runs on.
+        Future<void> freePrinter() async {
+          final deadline = DateTime.now().add(const Duration(seconds: 100));
+          DateTime? freeSince;
+          while (DateTime.now().isBefore(deadline)) {
+            if ((await status()).isPrinting) {
+              await dio.post<Object>(
+                '${Endpoints.printer(printer.id)}/print/stop',
+                options: Options(validateStatus: (_) => true),
+              );
+              freeSince = null;
+            } else {
+              freeSince ??= DateTime.now();
+              if (DateTime.now().difference(freeSince) >=
+                  const Duration(seconds: 10)) {
+                return;
+              }
+            }
+            await Future<void>.delayed(const Duration(seconds: 1));
+          }
+          fail('$provider never came free');
+        }
+
         test(
           "a job started from the printer's storage runs, with no layers",
           () async {
-            // The files test starts a job of its own on the same stand-in; end it,
-            // and wait until the printer says it is free.
-            await dio.post<Object>(
-              '${Endpoints.printer(printer.id)}/print/stop',
-              options: Options(validateStatus: (_) => true),
-            );
-            await until((s) => !s.isPrinting);
+            await freePrinter();
             await PrinterFilesRepository(dio).uploadFile(
               printer.id,
               directory: '/',

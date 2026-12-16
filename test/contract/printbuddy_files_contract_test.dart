@@ -127,7 +127,8 @@ void main() {
             reason: '${answers.single.data}',
           );
           expect(answers.single.data, containsPair('status', 'started'));
-          // Leaves the stand-in free for the next file, which starts a job too.
+          // Best effort: sent before the server's poll sees the job, the stop
+          // does nothing, so the print file frees the printer itself.
           addTearDown(
             () => dio.post<Object>(
               '${Endpoints.printer(printer.id)}/print/stop',

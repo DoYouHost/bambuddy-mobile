@@ -1,10 +1,7 @@
-import 'dart:io';
-
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/printers/printer_traits.dart';
 import 'package:dio/dio.dart';
-import 'package:dio/io.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
@@ -22,11 +19,11 @@ void main() {
 
     setUpAll(() async {
       dio = await authenticatedDio();
-      // No connection is kept for the next request: the server resets a
-      // keep-alive connection after one of its bare 500s, and a test that asks
-      // right after one (the nozzle and the bed, after the speed) would meet it.
-      (dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () =>
-          HttpClient()..idleTimeout = Duration.zero;
+      // No connection is used twice: the server drops a keep-alive connection
+      // after one of its bare 500s, and the next request on it (the nozzle and
+      // the bed, after the speed) is never read. A zero idle timeout was not
+      // enough, the pool hands it out before the timer runs.
+      dio.options.persistentConnection = false;
       final res = await dio.get<List<dynamic>>(Endpoints.printers);
       printers = [
         for (final row in res.data!.cast<Map<String, dynamic>>())
