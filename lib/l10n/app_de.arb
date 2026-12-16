@@ -5439,13 +5439,16 @@
   "pfmUploadUnsupported": "Nur G-Code-, BGCode- und 3MF-Dateien können an einen Drucker gesendet werden",
   "pfmUploaded": "{name} hochgeladen",
   "pfmUploadExistsTitle": "Schon auf dem Drucker",
-  "pfmUploadExistsBody": "{name} liegt schon in diesem Ordner. „Beide behalten“ speichert die neue Datei als nummerierte Kopie.",
+  "pfmUploadExistsBody": "{name} liegt schon in diesem Ordner.",
   "pfmKeepBoth": "Beide behalten",
   "pfmReplace": "Ersetzen",
+  "pfmKeepBothDesc": "Speichert die neue Datei als nummerierte Kopie.",
+  "pfmReplaceDesc": "Überschreibt die Datei auf dem Drucker.",
   "pfmPrint": "Drucken",
   "pfmPrintConfirmTitle": "Druck starten?",
   "pfmPrintConfirmBody": "{file} jetzt auf {printer} drucken? Der Druck startet sofort nach der Bestätigung.",
   "pfmPrintStarted": "{file} wird gedruckt",
-  "demoServerTitle": "Demo-Server",
-  "demoServerBody": "Welchen Server soll die Demo darstellen? Ein Printbuddy zeigt nur, was dieser Fork hat."
+  "demoServerBody": "Welchen Server nutzt du?",
+  "demoBambuddyDesc": "Bambu-Lab-Drucker",
+  "demoPrintbuddyDesc": "Auch Klipper und OctoPrint"
 }

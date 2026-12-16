@@ -12483,7 +12483,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String pfmUploadExistsBody(String name) {
-    return '$name liegt schon in diesem Ordner. „Beide behalten“ speichert die neue Datei als nummerierte Kopie.';
+    return '$name liegt schon in diesem Ordner.';
   }
 
   @override
@@ -12491,6 +12491,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get pfmReplace => 'Ersetzen';
+
+  @override
+  String get pfmKeepBothDesc =>
+      'Speichert die neue Datei als nummerierte Kopie.';
+
+  @override
+  String get pfmReplaceDesc => 'Überschreibt die Datei auf dem Drucker.';
 
   @override
   String get pfmPrint => 'Drucken';
@@ -12509,9 +12516,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get demoServerTitle => 'Demo-Server';
+  String get demoServerBody => 'Welchen Server nutzt du?';
 
   @override
-  String get demoServerBody =>
-      'Welchen Server soll die Demo darstellen? Ein Printbuddy zeigt nur, was dieser Fork hat.';
+  String get demoBambuddyDesc => 'Bambu-Lab-Drucker';
+
+  @override
+  String get demoPrintbuddyDesc => 'Auch Klipper und OctoPrint';
 }

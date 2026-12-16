@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart' show UsageConsent;
 import 'package:material_ui/material_ui.dart';
@@ -142,7 +144,8 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
       ),
       // Demo only: on a real server the number of printing machines is
       // the server's business, and this row would be a lie.
-      if (ref.watch(serverProfileProvider)?.isDemo ?? false) ...[
+      if (ref.watch(serverProfileProvider) case final profile?
+          when profile.isDemo) ...[
         const SizedBox(height: DashSpace.xl),
         SettingsSectionHeader(l10n.demoSettingsSection),
         SettingsCard(
@@ -151,9 +154,13 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
               tag: 'app_settings.demo_printing_count',
               label: l10n.demoPrintingCountTitle,
               subtitle: l10n.demoPrintingCountDesc,
-              value: ref.watch(demoPrintingCountProvider),
+              // A count picked in the other demo may be past this one's end.
+              value: math.min(
+                ref.watch(demoPrintingCountProvider),
+                DemoBackend.instance.maxPrintingFor(profile.baseUrl),
+              ),
               min: 0,
-              max: DemoBackend.maxPrintingPrinters,
+              max: DemoBackend.instance.maxPrintingFor(profile.baseUrl),
               enabled: true,
               onChanged: (v) =>
                   ref.read(demoPrintingCountProvider.notifier).preview(v),

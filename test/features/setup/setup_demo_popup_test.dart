@@ -39,8 +39,9 @@ void main() {
     await open(tester);
     await askDemo(tester);
 
-    expect(find.text(pl.demoServerTitle), findsOneWidget);
     expect(find.text(pl.demoServerBody), findsOneWidget);
+    expect(find.text(pl.demoBambuddyDesc), findsOneWidget);
+    expect(find.text(pl.demoPrintbuddyDesc), findsOneWidget);
     expect(byLogId('setup.demo_bambuddy'), findsOneWidget);
     expect(byLogId('setup.demo_printbuddy'), findsOneWidget);
     expect(find.text(DemoConfig.username), findsNothing);
@@ -90,7 +91,7 @@ void main() {
         final rect = tester.getRect(byLogId(id));
         expect(rect.left, greaterThanOrEqualTo(0), reason: id);
         expect(rect.right, lessThanOrEqualTo(360), reason: id);
-        expect(rect.height, greaterThanOrEqualTo(40), reason: id);
+        expect(rect.height, greaterThanOrEqualTo(48), reason: id);
       }
     });
   }

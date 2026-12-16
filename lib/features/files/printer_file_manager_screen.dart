@@ -22,6 +22,7 @@ import '../common/file_export.dart';
 import 'printer_download_job.dart';
 import 'printer_selection_download.dart';
 import '../../data/streamed_download.dart';
+import '../common/choice_dialog.dart';
 
 /// Client-side sort keys for the printer file list (the endpoint doesn't sort).
 enum PrinterFileSort { nameAsc, nameDesc, sizeAsc, sizeDesc, dateAsc, dateDesc }
@@ -550,38 +551,26 @@ class _PrinterFileManagerScreenState
   Future<UploadConflict?> _askConflict(String name) {
     final l10n = AppLocalizations.of(context);
     final canReplace = widget.traits?.canDeleteFiles ?? true;
-    return showDialog<UploadConflict>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.pfmUploadExistsTitle),
-        content: Text(l10n.pfmUploadExistsBody(name)),
-        actions: [
-          logTag(
-            'printer_files_upload_conflict.cancel',
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.cancel),
-            ),
+    return choiceDialog<UploadConflict>(
+      context,
+      title: l10n.pfmUploadExistsTitle,
+      message: l10n.pfmUploadExistsBody(name),
+      cancelId: 'printer_files_upload_conflict.cancel',
+      choices: [
+        (
+          id: 'printer_files_upload_conflict.keep_both',
+          value: UploadConflict.keepBoth,
+          title: l10n.pfmKeepBoth,
+          description: l10n.pfmKeepBothDesc,
+        ),
+        if (canReplace)
+          (
+            id: 'printer_files_upload_conflict.replace',
+            value: UploadConflict.replace,
+            title: l10n.pfmReplace,
+            description: l10n.pfmReplaceDesc,
           ),
-          if (canReplace)
-            logTag(
-              'printer_files_upload_conflict.replace',
-              TextButton(
-                onPressed: () =>
-                    Navigator.of(context).pop(UploadConflict.replace),
-                child: Text(l10n.pfmReplace),
-              ),
-            ),
-          logTag(
-            'printer_files_upload_conflict.keep_both',
-            FilledButton(
-              onPressed: () =>
-                  Navigator.of(context).pop(UploadConflict.keepBoth),
-              child: Text(l10n.pfmKeepBoth),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 

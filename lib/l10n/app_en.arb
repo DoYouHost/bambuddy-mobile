@@ -9290,7 +9290,7 @@
     }
   },
   "pfmUploadExistsTitle": "Already on the printer",
-  "pfmUploadExistsBody": "{name} is already in this folder. Keep both saves the new file as a numbered copy.",
+  "pfmUploadExistsBody": "{name} is already in this folder.",
   "@pfmUploadExistsBody": {
     "placeholders": {
       "name": {
@@ -9300,6 +9300,8 @@
   },
   "pfmKeepBoth": "Keep both",
   "pfmReplace": "Replace",
+  "pfmKeepBothDesc": "Saves the new file as a numbered copy.",
+  "pfmReplaceDesc": "Overwrites the file on the printer.",
   "pfmPrint": "Print",
   "pfmPrintConfirmTitle": "Start printing?",
   "pfmPrintConfirmBody": "Print {file} on {printer} now? It starts as soon as you confirm.",
@@ -9321,6 +9323,7 @@
       }
     }
   },
-  "demoServerTitle": "Demo server",
-  "demoServerBody": "Which server should the demo play? A Printbuddy shows only what that fork has."
+  "demoServerBody": "Which server do you run?",
+  "demoBambuddyDesc": "Bambu Lab printers",
+  "demoPrintbuddyDesc": "Klipper and OctoPrint too"
 }

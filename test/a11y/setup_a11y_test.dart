@@ -73,7 +73,7 @@ void main() {
       await tester.tap(byLogId('setup.demo'));
       await settle(tester);
     },
-    shows: find.text(pl.demoServerTitle),
+    shows: find.text(pl.demoServerBody),
   );
 
   a11ySurface(

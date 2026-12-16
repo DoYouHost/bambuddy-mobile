@@ -26,28 +26,10 @@ class DemoUploadAdapter implements HttpClientAdapter {
   DemoUploadAdapter(this._backend, {this.flavor, Duration? latency})
     : _latency = latency ?? const Duration(milliseconds: 120),
       _inner = DemoHttpClientAdapter(
-        (method, uri, body) => _dispatch(_backend, flavor, method, uri, body),
+        (method, uri, body) =>
+            _backend.asFlavor(flavor, () => _backend.handle(method, uri, body)),
         latency: latency ?? const Duration(milliseconds: 120),
       );
-
-  /// Answers one request as [flavor] and puts the backend's own back after it,
-  /// so a caller with no flavor of its own (or a direct `handle`) never inherits
-  /// the last client's.
-  static DemoResult _dispatch(
-    DemoBackend backend,
-    ServerFlavor? flavor,
-    String method,
-    Uri uri,
-    Object? body,
-  ) {
-    final previous = backend.flavor;
-    if (flavor != null) backend.flavor = flavor;
-    try {
-      return backend.handle(method, uri, body);
-    } finally {
-      backend.flavor = previous;
-    }
-  }
 
   final ServerFlavor? flavor;
   final DemoBackend _backend;
@@ -76,12 +58,9 @@ class DemoUploadAdapter implements HttpClientAdapter {
     final DemoResult result;
     _backend.uploadInFlight = data;
     try {
-      result = _dispatch(
-        _backend,
+      result = _backend.asFlavor(
         flavor,
-        options.method.toUpperCase(),
-        options.uri,
-        null,
+        () => _backend.handle(options.method.toUpperCase(), options.uri, null),
       );
     } finally {
       _backend.uploadInFlight = null;

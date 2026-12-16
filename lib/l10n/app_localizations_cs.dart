@@ -12481,7 +12481,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String pfmUploadExistsBody(String name) {
-    return '$name už v této složce je. Volba „Ponechat oba“ uloží nový soubor jako očíslovanou kopii.';
+    return '$name už v této složce je.';
   }
 
   @override
@@ -12489,6 +12489,12 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get pfmReplace => 'Nahradit';
+
+  @override
+  String get pfmKeepBothDesc => 'Uloží nový soubor jako očíslovanou kopii.';
+
+  @override
+  String get pfmReplaceDesc => 'Přepíše soubor v tiskárně.';
 
   @override
   String get pfmPrint => 'Tisknout';
@@ -12507,9 +12513,11 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get demoServerTitle => 'Ukázkový server';
+  String get demoServerBody => 'Který server používáte?';
 
   @override
-  String get demoServerBody =>
-      'Který server má ukázka napodobit? Printbuddy ukazuje jen to, co tento fork má.';
+  String get demoBambuddyDesc => 'Tiskárny Bambu Lab';
+
+  @override
+  String get demoPrintbuddyDesc => 'Také Klipper a OctoPrint';
 }

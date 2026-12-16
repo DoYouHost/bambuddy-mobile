@@ -12485,7 +12485,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String pfmUploadExistsBody(String name) {
-    return '$name já está nesta pasta. «Manter ambos» guarda o novo ficheiro como cópia numerada.';
+    return '$name já está nesta pasta.';
   }
 
   @override
@@ -12493,6 +12493,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get pfmReplace => 'Substituir';
+
+  @override
+  String get pfmKeepBothDesc => 'Guarda o novo ficheiro como cópia numerada.';
+
+  @override
+  String get pfmReplaceDesc => 'Substitui o ficheiro na impressora.';
 
   @override
   String get pfmPrint => 'Imprimir';
@@ -12511,11 +12517,13 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get demoServerTitle => 'Servidor de demonstração';
+  String get demoServerBody => 'Que servidor utiliza?';
 
   @override
-  String get demoServerBody =>
-      'Que servidor deve a demonstração representar? Um Printbuddy mostra apenas o que esse fork tem.';
+  String get demoBambuddyDesc => 'Impressoras Bambu Lab';
+
+  @override
+  String get demoPrintbuddyDesc => 'Também Klipper e OctoPrint';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25008,7 +25016,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String pfmUploadExistsBody(String name) {
-    return '$name já está nesta pasta. “Manter ambos” salva o novo arquivo como cópia numerada.';
+    return '$name já está nesta pasta.';
   }
 
   @override
@@ -25016,6 +25024,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get pfmReplace => 'Substituir';
+
+  @override
+  String get pfmKeepBothDesc => 'Salva o novo arquivo como cópia numerada.';
+
+  @override
+  String get pfmReplaceDesc => 'Substitui o arquivo na impressora.';
 
   @override
   String get pfmPrint => 'Imprimir';
@@ -25034,9 +25048,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get demoServerTitle => 'Servidor de demonstração';
+  String get demoServerBody => 'Qual servidor você usa?';
 
   @override
-  String get demoServerBody =>
-      'Qual servidor a demonstração deve representar? Um Printbuddy mostra apenas o que esse fork tem.';
+  String get demoBambuddyDesc => 'Impressoras Bambu Lab';
+
+  @override
+  String get demoPrintbuddyDesc => 'Também Klipper e OctoPrint';
 }

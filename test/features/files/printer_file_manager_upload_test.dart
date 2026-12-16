@@ -276,6 +276,28 @@ void main() {
       );
     });
 
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('the question and both answers fit at text $scale', (
+        tester,
+      ) async {
+        picker.answer = pick('part.gcode');
+        repo.answers.add(_exists);
+        await open(tester, provider: 'octoprint', scale: scale);
+        await tester.tap(byLogId('printer_files.upload'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text(pl.pfmKeepBothDesc), findsOneWidget);
+        expect(find.text(pl.pfmReplaceDesc), findsOneWidget);
+        for (final answer in ['keep_both', 'replace', 'cancel']) {
+          final size = tester.getSize(
+            byLogId('printer_files_upload_conflict.$answer'),
+          );
+          expect(size.height, greaterThanOrEqualTo(48), reason: answer);
+        }
+      });
+    }
+
     testWidgets('Cancel on the question sends nothing more', (tester) async {
       picker.answer = pick('part.gcode');
       repo.answers.add(_exists);

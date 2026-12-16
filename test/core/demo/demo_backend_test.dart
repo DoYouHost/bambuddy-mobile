@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_util/app_util.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/core/api/ws_messages.dart';
@@ -98,6 +99,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// Contract test: every repository the app uses must parse DemoBackend's
 /// responses into non-empty, sensible models. Guards the fabricated dataset
 /// against drifting away from the real parsers.
+/// The shared demo as a Printbuddy for the rest of the running test.
+void playPrintbuddy() {
+  DemoBackend.instance.flavor = ServerFlavor.printbuddy;
+  addTearDown(() => DemoBackend.instance.flavor = ServerFlavor.bambuddy);
+}
+
 void main() {
   final dio = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
     ..httpClientAdapter = DemoHttpClientAdapter(
@@ -166,8 +173,6 @@ void main() {
             // reports nothing. The H2D (6) and the H3C (7) heat.
             1: false, 2: false, 3: null, 4: false, //
             5: false, 6: true, 7: true, 8: false,
-            // The three a Printbuddy adds heat nothing either.
-            9: false, 10: false, 11: false,
           },
         );
       },
@@ -194,6 +199,7 @@ void main() {
       test(
         'a Printbuddy\'s machines serve none of it, as it does not',
         () async {
+          playPrintbuddy();
           final others = (await rows()).values.where(
             (p) => !p.provider.isBambu,
           );
@@ -409,9 +415,10 @@ void main() {
       // *class* and have more than one candidate — see `_statusSecondX1c`.
       // And a sixth, the H2D, for the one thing none of them has: two nozzles.
       // The seventh and eighth are the rack printers: the H3C (AMS 3H, nine
-      // inputs) and the P3C (AMS 3P, seven). The last three are the machines a
-      // Printbuddy adds: a Klipper, an OctoPrint and a Snapmaker U1.
-      expect(all, hasLength(11));
+      // inputs) and the P3C (AMS 3P, seven). No Klipper or OctoPrint: a
+      // Bambuddy has none.
+      expect(all, hasLength(8));
+      expect(all.every((p) => p.printer.provider.isBambu), isTrue);
       final dual = all.firstWhere((p) => p.printer.id == 6);
       expect(dual.printer.nozzleCount, 2);
       expect(dual.status!.temperatures, contains('nozzle_2'));
@@ -432,13 +439,139 @@ void main() {
     });
   });
 
+  group('the fleet each demo plays', () {
+    List<String> names(DemoBackend backend, ServerFlavor flavor) =>
+        backend.asFlavor(flavor, () {
+          final rows =
+              backend.handle('GET', Uri.parse('/api/v1/printers/'), null).body!
+                  as List<dynamic>;
+          return [
+            for (final row in rows) (row as Map<dynamic, dynamic>)['name']!,
+          ].cast<String>();
+        });
+
+    const others = ['Voron 2.4', 'Ender 3 (OctoPrint)', 'Snapmaker U1'];
+
+    test('only a Printbuddy has what is not a Bambu', () {
+      final backend = DemoBackend.fresh();
+      final bambuddy = names(backend, ServerFlavor.bambuddy);
+      final printbuddy = names(backend, ServerFlavor.printbuddy);
+
+      expect(bambuddy, hasLength(8));
+      expect(printbuddy, [...bambuddy, ...others]);
+      expect(backend.flavor, ServerFlavor.bambuddy, reason: 'put back');
+    });
+
+    test('a Bambuddy does not answer for one of them by id', () {
+      final backend = DemoBackend.fresh();
+
+      for (final route in [
+        'printers/9',
+        'printers/9/status',
+        'printers/10/files',
+        'maintenance/printers/9',
+      ]) {
+        final answer = backend.handle('GET', Uri.parse('/api/v1/$route'), null);
+        expect(answer.status, 404, reason: route);
+      }
+    });
+
+    test('a Bambuddy names none of them among the watched prints', () {
+      final previous = DemoBackend.printingPrinters;
+      addTearDown(() => DemoBackend.printingPrinters = previous);
+      DemoBackend.printingPrinters = DemoBackend.maxPrintingPrinters;
+      final backend = DemoBackend.fresh();
+
+      final answer = backend.handle(
+        'GET',
+        Uri.parse('/api/v1/octoeverywhere/printer-status'),
+        null,
+      );
+
+      final watched = (answer.body! as Map)['per_printer'] as Map;
+      expect(watched.keys, ['1', '6', '2', '5', '4']);
+    });
+
+    test('the printing setting goes as far as the demo has machines', () {
+      final backend = DemoBackend.fresh();
+
+      expect(backend.maxPrintingFor(DemoConfig.baseUrl), 5);
+      expect(backend.maxPrintingFor(DemoConfig.printbuddyBaseUrl), 7);
+    });
+
+    test('a Bambuddy adds a Bambu whatever provider it is sent', () {
+      final backend = DemoBackend.fresh();
+
+      final answer = backend.handle('POST', Uri.parse('/api/v1/printers/'), {
+        'name': 'Added',
+        'serial_number': 'NEW-SERIAL',
+        'ip_address': '192.168.1.99',
+        'provider': 'klipper',
+      });
+
+      expect(answer.status, 200);
+      expect((answer.body! as Map)['provider'], anyOf(isNull, 'bambu'));
+    });
+
+    test('renaming a location in one demo renames it in the other', () {
+      final backend = DemoBackend.fresh();
+
+      final answer = backend.handle(
+        'PATCH',
+        Uri.parse('/api/v1/printer-locations/'),
+        {'name': 'Workshop', 'new_name': 'Garage'},
+      );
+      expect(answer.status, 200);
+
+      final places = backend.asFlavor(ServerFlavor.printbuddy, () {
+        final rows =
+            backend.handle('GET', Uri.parse('/api/v1/printers/'), null).body!
+                as List<dynamic>;
+        return {for (final row in rows) (row as Map)['location']};
+      });
+      expect(places, isNot(contains('Workshop')));
+    });
+
+    for (final (flavor, count) in [
+      (ServerFlavor.bambuddy, 8),
+      (ServerFlavor.printbuddy, 11),
+    ]) {
+      test('the socket of a ${flavor.name} reports its own $count', () async {
+        final conn = DemoWsConnection(flavor: flavor);
+        final ids = <Object?>{};
+        final sub = conn.stream.listen((frame) {
+          final decoded = jsonDecode(frame as String) as Map<String, dynamic>;
+          if (decoded['type'] == 'printer_status') {
+            ids.add(decoded['printer_id']);
+          }
+        });
+        await pumpEventQueue();
+
+        expect(ids, hasLength(count));
+        await sub.cancel();
+        await conn.close();
+      });
+    }
+
+    test('the connector reads the server off the address', () {
+      DemoWsConnection connect(String url) =>
+          demoWsConnector(Uri.parse(url), const {}) as DemoWsConnection;
+
+      expect(
+        connect('ws://demo-printbuddy/api/v1/ws').flavor,
+        ServerFlavor.printbuddy,
+      );
+      expect(connect('ws://demo/api/v1/ws').flavor, ServerFlavor.bambuddy);
+    });
+  });
+
   group('adding and editing a printer of another provider', () {
     // Its own demo: what is added here must not show in the shared one.
     late Dio own;
     setUp(() {
-      own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+      own = Dio(BaseOptions(baseUrl: DemoConfig.printbuddyBaseUrl))
         ..httpClientAdapter = DemoHttpClientAdapter(
-          DemoBackend.fresh().handle,
+          (DemoBackend.fresh()..flavor = ServerFlavor.printbuddy).handle,
           latency: Duration.zero,
         );
     });
@@ -597,6 +730,8 @@ void main() {
   });
 
   group('the machines a Printbuddy adds', () {
+    setUp(playPrintbuddy);
+
     // A Klipper, an OctoPrint and a Snapmaker U1, so the card has something that is
     // not a Bambu to show: no chamber light, no door, no fault panel, and no AMS
     // but the U1's feeders.
@@ -2107,7 +2242,7 @@ void main() {
       final overview = await repo.fetchOverview();
       expect(
         overview,
-        hasLength(11),
+        hasLength(8),
         reason: 'one row per printer in the fleet',
       );
       final x1c = overview.firstWhere((o) => o.printerId == 1);
@@ -2644,9 +2779,9 @@ void main() {
       setUp(() {
         // Its own demo: what is sent here must not show in the shared one.
         repo = PrinterFilesRepository(
-          Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+          Dio(BaseOptions(baseUrl: DemoConfig.printbuddyBaseUrl))
             ..httpClientAdapter = DemoUploadAdapter(
-              DemoBackend.fresh(),
+              DemoBackend.fresh()..flavor = ServerFlavor.printbuddy,
               latency: Duration.zero,
             ),
         );
@@ -2902,10 +3037,10 @@ void main() {
       // REST poll, and the service isolate — which polls no statuses of its
       // own — never: the notification said "2 printing" while the dashboard
       // said three.
-      expect(DemoBackend.instance.printerIds, hasLength(11));
+      expect(DemoBackend.instance.printerIds, hasLength(8));
       expect(
         DemoBackend.instance.printerIds,
-        containsAll([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
+        containsAll([1, 2, 3, 4, 5, 6, 7, 8]),
       );
     });
 
@@ -3968,7 +4103,7 @@ void main() {
       final rows = await repo.list();
       final byName = {for (final l in rows) l.name: l};
 
-      expect(byName['Workshop']!.printerCount, 8);
+      expect(byName['Workshop']!.printerCount, 5);
       expect(byName['Workshop']!.icon, 'wrench');
       expect(byName['Office']!.printerCount, 3);
       expect(byName['Storage']!.printerCount, 0);

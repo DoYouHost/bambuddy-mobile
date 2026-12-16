@@ -84,7 +84,8 @@ void main() {
 
         /// Waits until the printer has read as free for longer than one poll,
         /// stopping whatever shows up. Printbuddy polls both stand-ins every 5 s
-        /// (`printer_manager.py::DEFAULT_HTTP_POLL_INTERVAL_SECONDS`) and until
+        /// (`printbuddy/services/printer_manager.py::DEFAULT_HTTP_POLL_INTERVAL_SECONDS`)
+        /// and until
         /// then answers a stop with 200 without sending it, so the job the files
         /// test started a moment ago reads as no job and runs on.
         Future<void> freePrinter() async {

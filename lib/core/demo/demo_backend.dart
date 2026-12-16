@@ -61,6 +61,18 @@ class DemoBackend {
   /// one.
   ServerFlavor flavor = ServerFlavor.bambuddy;
 
+  /// Runs [read] as [flavor] and puts the backend's own back after it, so a
+  /// caller with no flavor of its own never inherits the last client's.
+  T asFlavor<T>(ServerFlavor? flavor, T Function() read) {
+    final previous = this.flavor;
+    if (flavor != null) this.flavor = flavor;
+    try {
+      return read();
+    } finally {
+      this.flavor = previous;
+    }
+  }
+
   /// What a Printbuddy's printer row does not carry: the keys whose presence
   /// tells the app a Bambuddy feature is there.
   static const _bambuddyOnlyRowKeys = {
@@ -178,6 +190,18 @@ class DemoBackend {
 
   /// The most the setting can ask for.
   static final int maxPrintingPrinters = _printOrder.length;
+
+  /// [maxPrintingPrinters] of the demo at [baseUrl]: a Bambuddy has none of the
+  /// machines at the end of the order.
+  int maxPrintingFor(String baseUrl) => asFlavor(
+    DemoConfig.isPrintbuddyDemoUrl(baseUrl)
+        ? ServerFlavor.printbuddy
+        : ServerFlavor.bambuddy,
+    () {
+      final known = printerIds.toSet();
+      return _printOrder.where(known.contains).length;
+    },
+  );
 
   bool _printsNow(int id) {
     final at = _printOrder.indexOf(id);
@@ -561,9 +585,10 @@ class DemoBackend {
         if (at(1, 'inventory-filaments')) return demoOk(_inventoryFilaments());
         final pid = id(1);
         if (pid == null) return demoNotFound();
+        final row = rowById(_printers, pid);
+        if (row == null) return demoNotFound();
         if (s.length == 2) {
-          final p = rowById(_printers, pid);
-          if (p == null) return demoNotFound();
+          final p = row;
           // The access code is write-only on the real server too.
           if (m == 'PATCH') return _patchPrinter(p, body);
           return demoOk(_asServed(p));
@@ -1939,7 +1964,7 @@ class DemoBackend {
   /// A printer deleted on the server, which the app cannot do itself (the web
   /// UI does): for the test that watches the background service find out.
   @visibleForTesting
-  void removePrinter(int id) => _printers.removeWhere((p) => p['id'] == id);
+  void removePrinter(int id) => _fleet.removeWhere((p) => p['id'] == id);
 
   /// What the demo's WLED controller answers to `/presets.json`, as the server
   /// lists it. Preset 4, mapped to Failed on the X1 Carbon, is missing on
@@ -1951,7 +1976,18 @@ class DemoBackend {
     {'id': 5, 'name': 'Night off'},
   ];
 
-  final List<Map<String, dynamic>> _printers = [
+  /// The printers this demo's server has: only a Printbuddy runs anything but a
+  /// Bambu. The rows are the ones in [_fleet], so editing one edits it there.
+  List<Map<String, dynamic>> get _printers => flavor == ServerFlavor.printbuddy
+      ? _fleet
+      : [
+          for (final row in _fleet)
+            if ((row['provider'] ?? 'bambu') == 'bambu') row,
+        ];
+
+  /// Every machine of either demo. Add to it, remove from it and number new
+  /// rows off it; read [_printers].
+  final List<Map<String, dynamic>> _fleet = [
     {
       'id': 1,
       'name': 'X1 Carbon',
@@ -2401,7 +2437,10 @@ class DemoBackend {
   /// 400. The secret (`access_code`, `auth_token`) is never kept. The demo does
   /// not run the connection test, so every address answers.
   DemoResult _createPrinter(Map<String, dynamic> body) {
-    final provider = (body['provider'] as String?) ?? 'bambu';
+    // A Bambuddy knows no `provider` and adds a Bambu whatever it is sent.
+    final provider = flavor == ServerFlavor.printbuddy
+        ? (body['provider'] as String?) ?? 'bambu'
+        : 'bambu';
     final bambu = provider == 'bambu';
     final typedHost = (body['ip_address'] as String?)?.trim() ?? '';
     final url = (body['api_url'] as String?)?.trim() ?? '';
@@ -2430,11 +2469,11 @@ class DemoBackend {
       serial = '$prefix-$tail';
     }
     if (serial.isEmpty) return demoRefuse(422, 'serial_number is required');
-    if (_printers.any((p) => p['serial_number'] == serial)) {
+    if (_fleet.any((p) => p['serial_number'] == serial)) {
       return demoRefuse(400, 'Printer with this serial number already exists');
     }
     final id =
-        _printers.fold<int>(0, (top, p) => math.max(top, p['id'] as int)) + 1;
+        _fleet.fold<int>(0, (top, p) => math.max(top, p['id'] as int)) + 1;
     final row = <String, dynamic>{
       'id': id,
       'name': name,
@@ -2454,7 +2493,7 @@ class DemoBackend {
       'nozzle_count': 1,
       'custom_image_filename': null,
     };
-    _printers.add(row);
+    _fleet.add(row);
     return demoOk(row);
   }
 
@@ -7550,6 +7589,7 @@ class DemoBackend {
     }
     if (s.length >= 3 && s[1] == 'printers') {
       final pid = int.tryParse(s[2]);
+      if (pid != null && rowById(_printers, pid) == null) return demoNotFound();
       if (pid == null) return demoNotFound();
       if (s.length >= 5 && s[3] == 'assign') {
         final typeId = int.tryParse(s[4]);
@@ -8129,7 +8169,8 @@ class DemoBackend {
         if (_locationNameTaken(newName, except: name)) {
           return _duplicateLocation;
         }
-        for (final p in _printers) {
+        // The other demo's machines keep their place in step.
+        for (final p in _fleet) {
           if (p['location'] == name) p['location'] = newName;
         }
         final row = _locationRows.remove(name);
@@ -8151,11 +8192,9 @@ class DemoBackend {
       for (final n in names) {
         final existed = _locationRows.remove(n) != null || _printersAt(n) > 0;
         if (existed) deleted++;
-        for (final p in _printers) {
-          if (p['location'] == n) {
-            p['location'] = null;
-            ungrouped++;
-          }
+        ungrouped += _printersAt(n);
+        for (final p in _fleet) {
+          if (p['location'] == n) p['location'] = null;
         }
       }
       return demoOk({'deleted': deleted, 'printers_ungrouped': ungrouped});
@@ -9387,9 +9426,10 @@ class DemoBackend {
   /// well; the second machine carries a warning, so both colours are on screen
   /// with the default two printers printing.
   Map<String, dynamic> _aiDetectionStatus() {
+    final known = printerIds.toSet();
     final running = [
       for (final id in _printOrder)
-        if (_printsNow(id) && !(id == 1 && _stopped)) id,
+        if (known.contains(id) && _printsNow(id) && !(id == 1 && _stopped)) id,
     ];
     return {
       'enabled': true,

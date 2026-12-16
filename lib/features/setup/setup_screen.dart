@@ -12,6 +12,7 @@ import '../../providers.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/qr_scanner_screen.dart';
+import '../common/choice_dialog.dart';
 import 'api_key_qr.dart';
 import 'certificate_rows.dart';
 import 'edge_access_sheet.dart';
@@ -66,36 +67,22 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   /// address never meets the question: that address is the Bambuddy.
   Future<void> _fillDemo() async {
     final l10n = AppLocalizations.of(context);
-    final address = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.demoServerTitle),
-        content: Text(l10n.demoServerBody),
-        actions: [
-          logTag(
-            'setup.demo_cancel',
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l10n.cancel),
-            ),
+    final address = await choiceDialog<String>(
+      context,
+      title: l10n.tryDemo,
+      message: l10n.demoServerBody,
+      cancelId: 'setup.demo_cancel',
+      choices: [
+        for (final choice in DemoConfig.choices)
+          (
+            id: 'setup.demo_${choice.name.toLowerCase()}',
+            value: choice.address,
+            title: choice.name,
+            description: choice.address == DemoConfig.choices.first.address
+                ? l10n.demoBambuddyDesc
+                : l10n.demoPrintbuddyDesc,
           ),
-          for (final (i, choice) in DemoConfig.choices.indexed)
-            logTag(
-              'setup.demo_${choice.name.toLowerCase()}',
-              i == DemoConfig.choices.length - 1
-                  ? FilledButton(
-                      onPressed: () =>
-                          Navigator.of(context).pop(choice.address),
-                      child: Text(choice.name),
-                    )
-                  : TextButton(
-                      onPressed: () =>
-                          Navigator.of(context).pop(choice.address),
-                      child: Text(choice.name),
-                    ),
-            ),
-        ],
-      ),
+      ],
     );
     if (address == null || !mounted) return;
     setState(() {

@@ -3435,7 +3435,7 @@
     }
   },
   "pfmUploadExistsTitle": "Už je v tiskárně",
-  "pfmUploadExistsBody": "{name} už v této složce je. Volba „Ponechat oba“ uloží nový soubor jako očíslovanou kopii.",
+  "pfmUploadExistsBody": "{name} už v této složce je.",
   "@pfmUploadExistsBody": {
     "placeholders": {
       "name": {
@@ -3445,6 +3445,8 @@
   },
   "pfmKeepBoth": "Ponechat oba",
   "pfmReplace": "Nahradit",
+  "pfmKeepBothDesc": "Uloží nový soubor jako očíslovanou kopii.",
+  "pfmReplaceDesc": "Přepíše soubor v tiskárně.",
   "pfmPrint": "Tisknout",
   "pfmPrintConfirmTitle": "Spustit tisk?",
   "pfmPrintConfirmBody": "Vytisknout {file} na tiskárně {printer} hned? Tisk začne po potvrzení.",
@@ -3466,6 +3468,7 @@
       }
     }
   },
-  "demoServerTitle": "Ukázkový server",
-  "demoServerBody": "Který server má ukázka napodobit? Printbuddy ukazuje jen to, co tento fork má."
+  "demoServerBody": "Který server používáte?",
+  "demoBambuddyDesc": "Tiskárny Bambu Lab",
+  "demoPrintbuddyDesc": "Také Klipper a OctoPrint"
 }

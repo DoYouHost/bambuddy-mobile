@@ -169,6 +169,8 @@ known_words = [
   # The fork this app also talks to, and what it is called in Polish.
   "printbuddy",
   "fork",
+  # The firmwares it runs beside Bambu's.
+  "Klipper", "OctoPrint",
   # Additional brands, products, technical terms and UI acronyms.
   "Lab", "Studio", "Cloud", "Brother", "Authenticator", "Ludicrous",
   # BIQU's chamber heater, which the copy names as its maker does.

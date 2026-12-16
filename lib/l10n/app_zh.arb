@@ -3421,13 +3421,16 @@
   "pfmUploadUnsupported": "只能向打印机发送 G-code、BGCode 和 3MF 文件",
   "pfmUploaded": "已上传 {name}",
   "pfmUploadExistsTitle": "打印机上已有此文件",
-  "pfmUploadExistsBody": "此文件夹中已有 {name}。“保留两者”会把新文件保存为带编号的副本。",
+  "pfmUploadExistsBody": "此文件夹中已有 {name}。",
   "pfmKeepBoth": "保留两者",
   "pfmReplace": "替换",
+  "pfmKeepBothDesc": "将新文件保存为带编号的副本。",
+  "pfmReplaceDesc": "覆盖打印机上的文件。",
   "pfmPrint": "打印",
   "pfmPrintConfirmTitle": "开始打印？",
   "pfmPrintConfirmBody": "现在在 {printer} 上打印 {file}？确认后立即开始。",
   "pfmPrintStarted": "正在打印 {file}",
-  "demoServerTitle": "演示服务器",
-  "demoServerBody": "演示要扮演哪种服务器？Printbuddy 只显示该分支具备的功能。"
+  "demoServerBody": "你使用哪种服务器？",
+  "demoBambuddyDesc": "Bambu Lab 打印机",
+  "demoPrintbuddyDesc": "还支持 Klipper 和 OctoPrint"
 }

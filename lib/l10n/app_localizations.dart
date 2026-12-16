@@ -20371,7 +20371,7 @@ abstract class AppLocalizations {
   /// No description provided for @pfmUploadExistsBody.
   ///
   /// In en, this message translates to:
-  /// **'{name} is already in this folder. Keep both saves the new file as a numbered copy.'**
+  /// **'{name} is already in this folder.'**
   String pfmUploadExistsBody(String name);
 
   /// No description provided for @pfmKeepBoth.
@@ -20385,6 +20385,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Replace'**
   String get pfmReplace;
+
+  /// No description provided for @pfmKeepBothDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves the new file as a numbered copy.'**
+  String get pfmKeepBothDesc;
+
+  /// No description provided for @pfmReplaceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Overwrites the file on the printer.'**
+  String get pfmReplaceDesc;
 
   /// No description provided for @pfmPrint.
   ///
@@ -20410,17 +20422,23 @@ abstract class AppLocalizations {
   /// **'Printing {file}'**
   String pfmPrintStarted(String file);
 
-  /// No description provided for @demoServerTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Demo server'**
-  String get demoServerTitle;
-
   /// No description provided for @demoServerBody.
   ///
   /// In en, this message translates to:
-  /// **'Which server should the demo play? A Printbuddy shows only what that fork has.'**
+  /// **'Which server do you run?'**
   String get demoServerBody;
+
+  /// No description provided for @demoBambuddyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Bambu Lab printers'**
+  String get demoBambuddyDesc;
+
+  /// No description provided for @demoPrintbuddyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Klipper and OctoPrint too'**
+  String get demoPrintbuddyDesc;
 }
 
 class _AppLocalizationsDelegate

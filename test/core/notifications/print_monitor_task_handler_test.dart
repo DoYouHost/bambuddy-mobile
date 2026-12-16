@@ -164,6 +164,17 @@ void main() {
     bool showsTwoPrinting() => now()?['title'] == '2 printing';
 
     test('the monitor is told each listed printer\'s firmware', () async {
+      // Only a Printbuddy's demo has a printer that is not a Bambu.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'server_profile',
+        jsonEncode(
+          const ServerProfile(
+            baseUrl: DemoConfig.printbuddyBaseUrl,
+            authMode: AuthMode.none,
+          ).toJson(),
+        ),
+      );
       handler = PrintMonitorTaskHandler();
       await handler!.onStart(DateTime.now(), TaskStarter.developer);
 

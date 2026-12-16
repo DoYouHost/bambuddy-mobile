@@ -11818,7 +11818,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String pfmUploadExistsBody(String name) {
-    return '此文件夹中已有 $name。“保留两者”会把新文件保存为带编号的副本。';
+    return '此文件夹中已有 $name。';
   }
 
   @override
@@ -11826,6 +11826,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pfmReplace => '替换';
+
+  @override
+  String get pfmKeepBothDesc => '将新文件保存为带编号的副本。';
+
+  @override
+  String get pfmReplaceDesc => '覆盖打印机上的文件。';
 
   @override
   String get pfmPrint => '打印';
@@ -11844,8 +11850,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get demoServerTitle => '演示服务器';
+  String get demoServerBody => '你使用哪种服务器？';
 
   @override
-  String get demoServerBody => '演示要扮演哪种服务器？Printbuddy 只显示该分支具备的功能。';
+  String get demoBambuddyDesc => 'Bambu Lab 打印机';
+
+  @override
+  String get demoPrintbuddyDesc => '还支持 Klipper 和 OctoPrint';
 }

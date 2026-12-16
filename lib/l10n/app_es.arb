@@ -5439,13 +5439,16 @@
   "pfmUploadUnsupported": "Solo se pueden enviar a la impresora archivos G-code, BGCode y 3MF",
   "pfmUploaded": "Subido: {name}",
   "pfmUploadExistsTitle": "Ya está en la impresora",
-  "pfmUploadExistsBody": "{name} ya está en esta carpeta. «Conservar ambos» guarda el nuevo archivo como copia numerada.",
+  "pfmUploadExistsBody": "{name} ya está en esta carpeta.",
   "pfmKeepBoth": "Conservar ambos",
   "pfmReplace": "Reemplazar",
+  "pfmKeepBothDesc": "Guarda el nuevo archivo como copia numerada.",
+  "pfmReplaceDesc": "Sobrescribe el archivo de la impresora.",
   "pfmPrint": "Imprimir",
   "pfmPrintConfirmTitle": "¿Iniciar la impresión?",
   "pfmPrintConfirmBody": "¿Imprimir {file} en {printer} ahora? Empieza en cuanto confirmes.",
   "pfmPrintStarted": "Imprimiendo {file}",
-  "demoServerTitle": "Servidor de demostración",
-  "demoServerBody": "¿Qué servidor debe representar la demostración? Un Printbuddy muestra solo lo que tiene esa bifurcación."
+  "demoServerBody": "¿Qué servidor usas?",
+  "demoBambuddyDesc": "Impresoras Bambu Lab",
+  "demoPrintbuddyDesc": "También Klipper y OctoPrint"
 }
