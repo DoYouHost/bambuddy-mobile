@@ -37,6 +37,9 @@ QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
       json['archive_has_slicer_ams_mapping'] as bool? ?? false,
   errorMessage: json['error_message'] as String?,
   waitingReason: json['waiting_reason'] as String?,
+  gateFailedModels: (json['gate_failed_models'] as List<dynamic>?)
+      ?.map((e) => e as String)
+      .toList(),
   createdAt: dateTimeFromJson(json['created_at']),
   startedAt: dateTimeFromJson(json['started_at']),
   completedAt: dateTimeFromJson(json['completed_at']),

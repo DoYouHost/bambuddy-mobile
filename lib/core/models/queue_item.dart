@@ -53,6 +53,7 @@ class QueueItem {
     this.archiveHasSlicerAmsMapping = false,
     this.errorMessage,
     this.waitingReason,
+    this.gateFailedModels,
     this.createdAt,
     this.startedAt,
     this.completedAt,
@@ -212,6 +213,12 @@ class QueueItem {
 
   final String? errorMessage;
   final String? waitingReason;
+
+  /// The models the scheduler's last pass found held by a failed print, kept per
+  /// job (#3965): a job with several model alternatives names on its row only the
+  /// version it checked last. Null from a server that predates it, which is not
+  /// the same as `[]`, "held by nothing" — see [gateBlockedModels].
+  final List<String>? gateFailedModels;
 
   @JsonKey(fromJson: dateTimeFromJson)
   final DateTime? createdAt;
@@ -512,24 +519,33 @@ const kModelGateWaitReason =
 /// A printer model whose "any printer" jobs wait behind [kModelGateWaitReason].
 typedef GateBlockedModel = ({String model, int waiting});
 
-/// The models [items] show as held by [kModelGateWaitReason] — the web's
-/// `gateBlockedModels` (`QueuePage.tsx`), branch by branch: pending, no printer
-/// yet, a target model.
+/// The models [items] show as held by a failed print — the web's
+/// `gateBlockedModels` (`QueuePage.tsx`): pending, no printer yet, and each model
+/// in the job's own [QueueItem.gateFailedModels] counts it once. A server that
+/// sends no such list (before #3965) gets the older reading, the job's target
+/// model together with [kModelGateWaitReason].
 List<GateBlockedModel> gateBlockedModels(Iterable<QueueItem> items) {
   final counts = <String, int>{};
   for (final item in items) {
-    final model = item.targetModel;
     if (item.statusKind != QueueItemStatusKind.pending ||
-        item.printerId != null ||
-        model == null ||
-        model.isEmpty ||
-        item.waitingReason != kModelGateWaitReason) {
+        item.printerId != null) {
       continue;
     }
-    counts[model] = (counts[model] ?? 0) + 1;
+    final named = item.gateFailedModels;
+    final models = named ?? _legacyGateModels(item);
+    for (final model in models) {
+      if (model.isNotEmpty) counts[model] = (counts[model] ?? 0) + 1;
+    }
   }
   return [for (final e in counts.entries) (model: e.key, waiting: e.value)]
     ..sort((a, b) => compareIgnoringCase(a.model, b.model));
+}
+
+List<String> _legacyGateModels(QueueItem item) {
+  final model = item.targetModel;
+  return model != null && item.waitingReason == kModelGateWaitReason
+      ? [model]
+      : const [];
 }
 
 /// The longest label the server takes (`QueueLabel`, a 422 past it).

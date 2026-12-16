@@ -4328,6 +4328,7 @@ class DemoBackend {
       libraryFileId: 4,
       slicedForModel: 'P1S',
       waitingReason: kModelGateWaitReason,
+      gateFailedModels: const ['P1S'],
     ),
     // One job offered in two versions (#671), each in its own colour: what the
     // card spells out per model.
@@ -4480,6 +4481,8 @@ class DemoBackend {
     int? costCenterId = 1,
     String? errorMessage,
     String? waitingReason,
+    // What the scheduler holds the job on (#3965), as the server lists it.
+    List<String> gateFailedModels = const [],
     // The job clears its own plate (#3576).
     bool clearsPlate = false,
     // The user's own label, such as an order number (#3847).
@@ -4491,6 +4494,7 @@ class DemoBackend {
     'preheat_note': preheatNote,
     'error_message': errorMessage,
     'waiting_reason': waitingReason,
+    'gate_failed_models': gateFailedModels,
     'cost_center_id': costCenterId,
     'batch_id': batchId,
     'batch_name': batchName,
@@ -5080,6 +5084,7 @@ class DemoBackend {
       if (item['target_model'] == model &&
           item['waiting_reason'] == kModelGateWaitReason) {
         item['waiting_reason'] = null;
+        item['gate_failed_models'] = <String>[];
       }
     }
     return demoOk({'acknowledged': acknowledged, 'printers': ids.length});
