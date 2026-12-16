@@ -59,11 +59,14 @@ void main() {
         },
         options: Options(validateStatus: (_) => true),
       );
-      // An older server refuses a job with neither file nor archive.
-      if (created.statusCode != 200) {
+      // An older server refuses a job with neither file nor archive; any other
+      // refusal is a failure, not a missing feature.
+      if (created.statusCode == 400 &&
+          '${created.data}'.contains('Either archive_id or library_file_id')) {
         markTestSkipped('server has no cross-model jobs (#671)');
         return;
       }
+      expect(created.statusCode, 200, reason: '${created.data}');
       final id = created.data!['id'] as int;
       addTearDown(() => queue.delete(id));
       // The create answer carries `variants: []` even for a job that has them

@@ -51,7 +51,8 @@ String queueStagedLabel(
 /// been picked yet (#3823); null when the server gave no time.
 String? queueTimeLabel(AppLocalizations l10n, QueueItem item) {
   final seconds = item.printTimeSeconds;
-  if (seconds == null) return null;
+  // No time, or a zero one, is unknown: the web shows nothing for it either.
+  if (seconds == null || seconds <= 0) return null;
   final time = formatMinutes(l10n, seconds ~/ 60);
   return item.printTimeIsUpTo ? l10n.queueTimeUpTo(time) : time;
 }

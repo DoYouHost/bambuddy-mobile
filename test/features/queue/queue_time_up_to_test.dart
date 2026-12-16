@@ -139,6 +139,16 @@ void main() {
       expect(queueTimeLabel(pl, none), isNull);
     });
 
+    test('a zero time is unknown, not "0 min"', () {
+      final zero = QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'pending',
+        'print_time_seconds': 0,
+      });
+      expect(queueTimeLabel(pl, zero), isNull);
+    });
+
     test('an exact time carries no "up to"', () {
       final exact = job([version('P1S', 1), version('X1C', 2)]);
       expect(queueTimeLabel(pl, exact), formatMinutes(pl, 45));
