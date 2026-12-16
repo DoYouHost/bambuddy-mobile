@@ -40,7 +40,6 @@ void main() {
     'Przywróć',
     'Slot',
     'Pokazujemy wartości domyślne', // opens four different messages
-    'Zaktualizuj bambuddy', // closes two different messages
     // Fragment of a message that takes a parameter ("Brak wyników dla „x”").
     'Brak wyników',
     'Brak filamentów', // opens two messages, one of them parameterised

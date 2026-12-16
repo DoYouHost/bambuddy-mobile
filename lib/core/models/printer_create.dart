@@ -1,4 +1,5 @@
 import 'printer.dart' show PrinterKey;
+import 'printer_provider.dart';
 
 /// Request body for `POST /printers/` (PrinterCreate). Write-only shape — the
 /// server tests the MQTT connection with these before persisting, so a wrong
@@ -9,17 +10,30 @@ import 'printer.dart' show PrinterKey;
 class PrinterCreate {
   const PrinterCreate({
     required this.name,
-    required this.serialNumber,
     required this.ipAddress,
-    required this.accessCode,
+    this.serialNumber = '',
+    this.accessCode = '',
     this.model,
     this.location,
     this.autoArchive = true,
+    this.provider = PrinterProvider.bambu,
+    this.apiUrl,
+    this.authToken,
+    this.providerOptions,
+    this.powerWatts,
   });
 
   final String name;
-  final String serialNumber;
+
+  /// What the server stores as the machine's address. A Prusa Connect printer
+  /// has no address of its own and keeps its UUID here; an OctoPrint one may
+  /// leave it empty, the server takes it from [apiUrl].
   final String ipAddress;
+
+  /// A Bambu's. Any other provider leaves both blank: the server writes a serial
+  /// of its own and a placeholder code, and a duplicate serial means the same
+  /// address was added before.
+  final String serialNumber;
   final String accessCode;
   final String? model;
   final String? location;
@@ -27,16 +41,37 @@ class PrinterCreate {
   /// Auto-archive completed prints (server default is true).
   final bool autoArchive;
 
+  /// Sent only when it is not a Bambu: a Bambuddy has no such field.
+  final PrinterProvider provider;
+  final String? apiUrl;
+
+  /// The provider's API key or password. Write-only: the server returns it to
+  /// whoever may update the printer, and this app never reads it back
+  /// (`printer_secret_guard_test`).
+  final String? authToken;
+  final String? providerOptions;
+  final double? powerWatts;
+
   Map<String, dynamic> toJson() => {
     'name': name,
-    'serial_number': serialNumber,
-    'ip_address': ipAddress,
-    'access_code': accessCode,
+    if (ipAddress.isNotEmpty || provider.isBambu) 'ip_address': ipAddress,
     'auto_archive': autoArchive,
+    if (provider.isBambu) ...{
+      'serial_number': serialNumber,
+      'access_code': accessCode,
+    } else ...{
+      'provider': provider.id,
+    },
+    if (_has(apiUrl)) 'api_url': apiUrl!.trim(),
+    if (_has(authToken)) 'auth_token': authToken,
+    if (_has(providerOptions)) 'provider_options': providerOptions,
+    if (powerWatts != null) 'power_watts': powerWatts,
     if (model != null && model!.isNotEmpty) 'model': model,
     if (location != null && location!.isNotEmpty) 'location': location,
   };
 }
+
+bool _has(String? value) => value != null && value.trim().isNotEmpty;
 
 /// Request body for `PATCH /printers/{id}` (PrinterUpdate), shaped like the
 /// web's edit dialog sends it (`EditPrinterModal.doSave`): every field each
@@ -44,7 +79,7 @@ class PrinterCreate {
 class PrinterUpdate {
   const PrinterUpdate({
     required this.name,
-    required this.ipAddress,
+    this.ipAddress,
     required this.autoArchive,
     required this.isActive,
     required this.location,
@@ -56,10 +91,17 @@ class PrinterUpdate {
     this.plateCapacity,
     this.plateChangerShowCount = true,
     this.served = const {},
+    this.apiUrl,
+    this.clearApiUrl = false,
+    this.authToken,
+    this.providerOptions,
+    this.powerWatts,
   });
 
   final String name;
-  final String ipAddress;
+
+  /// Null leaves it: an OctoPrint's follows its URL.
+  final String? ipAddress;
   final bool autoArchive;
 
   /// False puts the printer in maintenance mode (#1476).
@@ -93,9 +135,28 @@ class PrinterUpdate {
   /// each one its current value unless the edit means to clear it.
   final Set<String> served;
 
+  /// Each of these is sent only when set, so an edit that leaves it alone sends
+  /// nothing and the server keeps the value. `api_url` in particular: sent
+  /// beside a new address it stops the server moving the stored URL to it.
+  final String? apiUrl;
+
+  /// Sends `api_url: null`, which puts an optional URL back to the default the
+  /// server derives from the address when it connects (`http://host:7125` for a
+  /// Moonraker, `http://host` for a PrusaLink). An empty [apiUrl] sends nothing,
+  /// so this says it outright.
+  final bool clearApiUrl;
+
+  /// Write-only, as on create.
+  final String? authToken;
+  final String? providerOptions;
+
+  /// Null leaves the value; the key is sent only to a server that served it
+  /// ([PrinterKey.powerWatts]), and null there clears it.
+  final double? powerWatts;
+
   Map<String, dynamic> toJson() => {
     'name': name,
-    'ip_address': ipAddress,
+    if (ipAddress != null) 'ip_address': ipAddress,
     'auto_archive': autoArchive,
     'is_active': isActive,
     // Null clears it. The web leaves the key out instead, so its "not set"
@@ -104,6 +165,14 @@ class PrinterUpdate {
     // Always sent, as the web does: null or empty clears it.
     'location': (location == null || location!.isEmpty) ? null : location,
     if (accessCode != null && accessCode!.isNotEmpty) 'access_code': accessCode,
+    if (clearApiUrl)
+      'api_url': null
+    else if (_has(apiUrl))
+      'api_url': apiUrl!.trim(),
+    if (_has(authToken)) 'auth_token': authToken,
+    if (_has(providerOptions)) 'provider_options': providerOptions,
+    if (served.contains(PrinterKey.powerWatts))
+      PrinterKey.powerWatts: powerWatts,
     if (served.contains(PrinterKey.wearCostPerHour))
       PrinterKey.wearCostPerHour: (wearCostPerHour ?? 0) > 0
           ? wearCostPerHour

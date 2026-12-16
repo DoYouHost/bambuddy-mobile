@@ -1261,7 +1261,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'This server doesn\'t store a typed-in filament weight yet. Update bambuddy.';
+      'This server doesn\'t store a typed-in filament weight yet. Update the server.';
 
   @override
   String get archiveHasTimelapse => 'Has a timelapse';
@@ -2216,7 +2216,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'This address is not a Bambuddy server — check the port and remove any path after it.';
+      'This address is not a Bambuddy-compatible server — check the port and remove any path after it.';
 
   @override
   String get errInvalidCredentials => 'Invalid username or password';
@@ -3520,7 +3520,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'This server is too old for mass edit. Update bambuddy, or edit the spools one at a time.';
+      'This server is too old for mass edit. Update the server, or edit the spools one at a time.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -6455,7 +6455,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'This server releases the plate only while the printer is connected. Update bambuddy to do it on a printer that is switched off.';
+      'This server releases the plate only while the printer is connected. Update the server to do it on a printer that is switched off.';
 
   @override
   String get pfmTitle => 'File Manager';
@@ -8402,7 +8402,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'The server did not store the verdict. Update bambuddy to record print outcomes.';
+      'The server did not store the verdict. Update the server to record print outcomes.';
 
   @override
   String get queueOptConfirmOutcome => 'Ask for outcome';
@@ -12257,4 +12257,137 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Counted with Aptabase, open-source software, on the developer\'s own server.';
+
+  @override
+  String get addPrinterType => 'Printer type';
+
+  @override
+  String get addPrinterHost => 'Host name or IP address';
+
+  @override
+  String get addPrinterPrinterUuid => 'Printer UUID';
+
+  @override
+  String get addPrinterOctoprintUrl => 'OctoPrint URL';
+
+  @override
+  String get addPrinterApiUrl => 'API URL (optional)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Only for another port or a reverse proxy.';
+
+  @override
+  String get addPrinterTokenOptional => 'API token (optional)';
+
+  @override
+  String get addPrinterApiKey => 'API key';
+
+  @override
+  String get addPrinterPassword => 'Password or API key';
+
+  @override
+  String get addPrinterAccessToken => 'Access token';
+
+  @override
+  String get addPrinterUsername => 'Username';
+
+  @override
+  String get addPrinterUsernameHelp => 'Leave empty for maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Show key or token';
+
+  @override
+  String get addPrinterHideSecret => 'Hide key or token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Could not connect to the printer. Check the address and the key or token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint did not accept the API key. Copy a user or application key from its settings.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'The OctoPrint key lacks permissions: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Power while printing (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Average draw, for the energy estimate. Leave empty for none.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Enter a number from 0 to 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'This printer\'s firmware takes no movement commands.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'This printer\'s firmware takes no target here.';
+
+  @override
+  String get cameraNotSetUp => 'No camera is set up for this printer';
+
+  @override
+  String get pfmUpload => 'Upload file';
+
+  @override
+  String get pfmUploading => 'Uploading…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Only G-code, BGCode and 3MF files can be sent to a printer';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name uploaded';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Already on the printer';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name is already in this folder. Keep both saves the new file as a numbered copy.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Keep both';
+
+  @override
+  String get pfmReplace => 'Replace';
+
+  @override
+  String get pfmPrint => 'Print';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Start printing?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Print $file on $printer now? It starts as soon as you confirm.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Printing $file';
+  }
+
+  @override
+  String get demoServerTitle => 'Demo server';
+
+  @override
+  String get demoServerBody =>
+      'Which server should the demo play? A Printbuddy shows only what that fork has.';
 }

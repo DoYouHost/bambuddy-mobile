@@ -474,7 +474,7 @@ class _SaverBox extends ConsumerWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (status.layerNum != null && status.totalLayers != null) ...[
+                if (status.reportsLayers) ...[
                   fact(
                     Icons.layers_outlined,
                     '${status.layerNum}/${status.totalLayers}',

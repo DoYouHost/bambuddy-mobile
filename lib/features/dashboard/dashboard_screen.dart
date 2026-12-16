@@ -1725,7 +1725,8 @@ class _SummaryHeader extends ConsumerWidget {
     final r = next.status?.remainingTime;
     final parts = [
       if (p != null) '${next.status!.progressPercent}%',
-      if (r != null) formatMinutes(l10n, r),
+      // No "0 min": the cards and the web print no time at zero either.
+      if (r != null && r > 0) formatMinutes(l10n, r),
     ];
     return parts.isEmpty ? '' : ' (${parts.join(' · ')})';
   }

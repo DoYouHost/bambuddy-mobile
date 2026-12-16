@@ -624,7 +624,13 @@ class _DetailsPanel extends ConsumerStatefulWidget {
     this.printerName,
     this.dense = false,
     this.quickLook = false,
+    this.doorSensor = true,
   });
+
+  /// Whether `door_open` means anything on this printer (`PrinterTraits`): a
+  /// machine with no door sensor sends a constant `false`, which is not a closed
+  /// door.
+  final bool doorSensor;
 
   /// The printer's name, for the quick look's title.
   final String? printerName;
@@ -894,7 +900,8 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
               ),
             ),
           // Connectivity row (has its own top hairline + spacing).
-          if (!widget.dense) _InfoRow(status: status),
+          if (!widget.dense)
+            _InfoRow(status: status, doorSensor: widget.doorSensor),
         ],
       ),
     );
@@ -1166,7 +1173,7 @@ class _AmsSection extends ConsumerWidget {
             context,
             printerId: printerId,
             amsId: unit.id ?? unitIndex,
-            amsLabel: amsUnitName(unit.id ?? unitIndex, amsType: unit.amsType),
+            amsLabel: unit.nameAt(unitIndex),
             initialMetric: metric,
           )
         : null;
@@ -1245,8 +1252,13 @@ class _AmsSection extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SectionLabel(
-                    amsUnitName(unit.id ?? unitIndex, amsType: unit.amsType),
+                  // Flexible: a server names its own units (`Snapmaker U1 Feeders`),
+                  // and at 200 % text that is wider than the card.
+                  Flexible(
+                    child: SectionLabel(
+                      unit.nameAt(unitIndex),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   if (extruder != null) ...[
                     const SizedBox(width: DashSpace.sm),
@@ -1272,10 +1284,7 @@ class _AmsSection extends ConsumerWidget {
                       _AmsDryControl(
                         printerId: printerId,
                         amsId: unit.id ?? unitIndex,
-                        amsLabel: amsUnitName(
-                          unit.id ?? unitIndex,
-                          amsType: unit.amsType,
-                        ),
+                        amsLabel: unit.nameAt(unitIndex),
                         unit: unit,
                       ),
                     if (onQuickLook != null)
@@ -1323,7 +1332,7 @@ class _AmsSection extends ConsumerWidget {
             !ref.watch(controlRefusedProvider(ControlPermission.control)))
           _AmsUnloadAllButton(
             printerId: printerId,
-            unitName: amsUnitName(unit.id ?? unitIndex, amsType: unit.amsType),
+            unitName: unit.nameAt(unitIndex),
             locked: printing || !connected,
           ),
       ],

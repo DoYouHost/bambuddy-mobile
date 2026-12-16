@@ -1218,7 +1218,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get archiveFilamentSaved => '耗材重量已保存';
 
   @override
-  String get archiveFilamentUnsupported => '该服务器尚不支持手动填写耗材重量，请更新 bambuddy。';
+  String get archiveFilamentUnsupported => '该服务器尚不支持手动填写耗材重量，请更新服务器。';
 
   @override
   String get archiveHasTimelapse => '有延时摄影';
@@ -2129,7 +2129,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errMalformedResponse => '服务器返回内容格式错误';
 
   @override
-  String get errNotBambuddy => '该地址不是 Bambuddy 服务器——请检查端口，并去掉地址后面的路径。';
+  String get errNotBambuddy => '该地址不是兼容 Bambuddy 的服务器——请检查端口，并去掉地址后面的路径。';
 
   @override
   String get errInvalidCredentials => '用户名或密码错误';
@@ -3375,8 +3375,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get inventoryBulkEditUnsupported =>
-      '该服务器版本过旧，不支持批量编辑。请更新 bambuddy，或逐个编辑料盘。';
+  String get inventoryBulkEditUnsupported => '该服务器版本过旧，不支持批量编辑。请更新服务器，或逐个编辑料盘。';
 
   @override
   String get inventoryBulkEditConfirmSuppliers => '供应商会添加到每个所选料盘。';
@@ -6221,7 +6220,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      '该服务器仅在打印机连接时才能释放打印板状态。请更新 bambuddy，以便在打印机断电时也能操作。';
+      '该服务器仅在打印机连接时才能释放打印板状态。请更新服务器，以便在打印机断电时也能操作。';
 
   @override
   String get pfmTitle => '文件管理';
@@ -8066,7 +8065,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outcomeCleared => '判定已移除';
 
   @override
-  String get outcomeUnsupported => '服务器未保存该判定。请更新 bambuddy 以记录打印结果。';
+  String get outcomeUnsupported => '服务器未保存该判定。请更新服务器以记录打印结果。';
 
   @override
   String get queueOptConfirmOutcome => '询问打印结果';
@@ -11723,4 +11722,130 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get usageServerNote => '使用开源软件 Aptabase 统计，数据保存在开发者自己的服务器上。';
+
+  @override
+  String get addPrinterType => '打印机类型';
+
+  @override
+  String get addPrinterHost => '主机名或 IP 地址';
+
+  @override
+  String get addPrinterPrinterUuid => '打印机 UUID';
+
+  @override
+  String get addPrinterOctoprintUrl => 'OctoPrint 网址';
+
+  @override
+  String get addPrinterApiUrl => 'API 网址（可选）';
+
+  @override
+  String get addPrinterApiUrlHelp => '仅在使用其他端口或反向代理时填写。';
+
+  @override
+  String get addPrinterTokenOptional => 'API 令牌（可选）';
+
+  @override
+  String get addPrinterApiKey => 'API 密钥';
+
+  @override
+  String get addPrinterPassword => '密码或 API 密钥';
+
+  @override
+  String get addPrinterAccessToken => '访问令牌';
+
+  @override
+  String get addPrinterUsername => '用户名';
+
+  @override
+  String get addPrinterUsernameHelp => '留空则使用 maker。';
+
+  @override
+  String get addPrinterRevealSecret => '显示密钥或令牌';
+
+  @override
+  String get addPrinterHideSecret => '隐藏密钥或令牌';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      '服务器会在保存前验证连接，因此地址或密钥有误时会报错，且不会创建任何内容。';
+
+  @override
+  String get addPrinterErrConnectionHttp => '无法连接到打印机。请检查地址以及密钥或令牌。';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint 未接受该 API 密钥。请从其设置中复制用户或应用密钥。';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'OctoPrint 密钥缺少权限：$permissions。';
+  }
+
+  @override
+  String get editPrinterPowerWatts => '打印时功率 (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp => '平均功耗，用于估算能耗。留空表示不设置。';
+
+  @override
+  String get editPrinterPowerWattsInvalid => '请输入 0 到 10000 之间的数字';
+
+  @override
+  String get controllerMoveUnsupported => '这台打印机的固件不接受移动指令。';
+
+  @override
+  String get controllerNoTargetControl => '这台打印机的固件不接受在此设置目标温度。';
+
+  @override
+  String get cameraNotSetUp => '此打印机尚未设置摄像头';
+
+  @override
+  String get pfmUpload => '上传文件';
+
+  @override
+  String get pfmUploading => '正在上传…';
+
+  @override
+  String get pfmUploadUnsupported => '只能向打印机发送 G-code、BGCode 和 3MF 文件';
+
+  @override
+  String pfmUploaded(String name) {
+    return '已上传 $name';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => '打印机上已有此文件';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '此文件夹中已有 $name。“保留两者”会把新文件保存为带编号的副本。';
+  }
+
+  @override
+  String get pfmKeepBoth => '保留两者';
+
+  @override
+  String get pfmReplace => '替换';
+
+  @override
+  String get pfmPrint => '打印';
+
+  @override
+  String get pfmPrintConfirmTitle => '开始打印？';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return '现在在 $printer 上打印 $file？确认后立即开始。';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return '正在打印 $file';
+  }
+
+  @override
+  String get demoServerTitle => '演示服务器';
+
+  @override
+  String get demoServerBody => '演示要扮演哪种服务器？Printbuddy 只显示该分支具备的功能。';
 }

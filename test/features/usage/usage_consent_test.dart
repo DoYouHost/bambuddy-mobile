@@ -50,7 +50,7 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         usageReporterProvider.overrideWithValue(reporter),
         usageAvailableProvider.overrideWithValue(available),
-        serverVersionProvider.overrideWith((ref) async => null),
+        serverIdentityProvider.overrideWith((ref) async => null),
         serverProfileOverride(
           ServerProfile(
             baseUrl: demo ? DemoConfig.baseUrl : fakeServerBaseUrl,

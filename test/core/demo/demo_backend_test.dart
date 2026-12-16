@@ -1,3 +1,6 @@
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
+import 'package:bambuddy_mobile/core/models/discovery.dart';
+import 'package:bambuddy_mobile/data/discovery_repository.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
 import 'package:bambuddy_mobile/core/models/group_write.dart';
 import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
@@ -14,6 +17,7 @@ import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/core/api/ws_messages.dart';
 import 'package:collection/collection.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
+import 'package:bambuddy_mobile/core/demo/demo_upload_adapter.dart';
 import 'package:bambuddy_mobile/core/models/queue_settings.dart';
 import 'package:bambuddy_mobile/core/models/wled_config.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
@@ -52,6 +56,7 @@ import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
 import 'package:bambuddy_mobile/core/models/printer_location.dart';
 import 'package:bambuddy_mobile/data/printer_locations_repository.dart';
 import 'package:bambuddy_mobile/core/models/printer_download_job.dart';
+import 'package:bambuddy_mobile/core/models/printer_file.dart';
 import 'package:bambuddy_mobile/data/printer_files_repository.dart';
 import 'package:bambuddy_mobile/data/print_log_repository.dart';
 import 'package:bambuddy_mobile/core/models/pipeline_run.dart';
@@ -161,6 +166,8 @@ void main() {
             // reports nothing. The H2D (6) and the H3C (7) heat.
             1: false, 2: false, 3: null, 4: false, //
             5: false, 6: true, 7: true, 8: false,
+            // The three a Printbuddy adds heat nothing either.
+            9: false, 10: false, 11: false,
           },
         );
       },
@@ -175,9 +182,27 @@ void main() {
       test(
         'every printer serves the keys, so the editor offers the fields',
         () async {
-          for (final p in (await rows()).values) {
+          for (final p in (await rows()).values.where(
+            (p) => p.provider.isBambu,
+          )) {
             expect(p.servesPlateChanger, isTrue, reason: p.name);
             expect(p.servesRequirePlateClear, isTrue, reason: p.name);
+          }
+        },
+      );
+
+      test(
+        'a Printbuddy\'s machines serve none of it, as it does not',
+        () async {
+          final others = (await rows()).values.where(
+            (p) => !p.provider.isBambu,
+          );
+
+          expect(others, hasLength(3));
+          for (final p in others) {
+            expect(p.servesPlateChanger, isFalse, reason: p.name);
+            expect(p.servesRequirePlateClear, isFalse, reason: p.name);
+            expect(p.servesDispatchPriority, isFalse, reason: p.name);
           }
         },
       );
@@ -329,9 +354,10 @@ void main() {
       () async {
         final printers = await PrintersRepository(dio).fetchPrinters();
 
-        expect(printers.every((p) => p.servesDispatchPriority), isTrue);
+        final bambus = printers.where((p) => p.provider.isBambu).toList();
+        expect(bambus.every((p) => p.servesDispatchPriority), isTrue);
         expect(
-          {for (final p in printers) p.id: p.dispatchPriority},
+          {for (final p in bambus) p.id: p.dispatchPriority},
           {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null, 8: null},
         );
         expect(
@@ -383,8 +409,9 @@ void main() {
       // *class* and have more than one candidate — see `_statusSecondX1c`.
       // And a sixth, the H2D, for the one thing none of them has: two nozzles.
       // The seventh and eighth are the rack printers: the H3C (AMS 3H, nine
-      // inputs) and the P3C (AMS 3P, seven).
-      expect(all, hasLength(8));
+      // inputs) and the P3C (AMS 3P, seven). The last three are the machines a
+      // Printbuddy adds: a Klipper, an OctoPrint and a Snapmaker U1.
+      expect(all, hasLength(11));
       final dual = all.firstWhere((p) => p.printer.id == 6);
       expect(dual.printer.nozzleCount, 2);
       expect(dual.status!.temperatures, contains('nozzle_2'));
@@ -402,6 +429,303 @@ void main() {
       expect(p2s!.leftAuxFanSpeed, isNotNull);
       expect(p2s.usesExhaustFanLabel, isTrue);
       expect(p2s.chamberFanAvailable, isTrue);
+    });
+  });
+
+  group('adding and editing a printer of another provider', () {
+    // Its own demo: what is added here must not show in the shared one.
+    late Dio own;
+    setUp(() {
+      own = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(
+          DemoBackend.fresh().handle,
+          latency: Duration.zero,
+        );
+    });
+
+    PrintersRepository repo() => PrintersRepository(own);
+
+    Future<Printer> add(PrinterCreate c) => repo().createPrinter(c);
+
+    test(
+      'the printer rows open the provider form, whatever the version',
+      () async {
+        final printers = repo();
+        await printers.fetchPrinters();
+        expect(printers.printerProvidersCapability.observedAnswer, isTrue);
+      },
+    );
+
+    test(
+      'each kind has a scan, and finds one machine to fill the form with',
+      () async {
+        final discovery = DiscoveryRepository(own);
+        expect((await discovery.info()).subnets, isNotEmpty);
+        for (final kind in DiscoveryKind.values) {
+          await discovery.startScan('192.168.4.0/24', kind: kind);
+          expect((await discovery.scanStatus(kind: kind)).running, isFalse);
+          final found = await discovery.discoveredPrinters(kind: kind);
+          expect(found, hasLength(1), reason: '$kind');
+          expect(
+            found.single.apiUrl,
+            kind == DiscoveryKind.bambu
+                ? isNull
+                : startsWith('http://192.168.4.'),
+          );
+        }
+      },
+    );
+
+    test(
+      'a Klipper is added, listed and reports idle under its name',
+      () async {
+        final p = await add(
+          const PrinterCreate(
+            name: 'Blue Voron',
+            ipAddress: '192.168.4.80',
+            provider: PrinterProvider.klipper,
+            authToken: 'secret-token',
+            powerWatts: 140,
+          ),
+        );
+
+        expect(p.provider, PrinterProvider.klipper);
+        expect(p.serialNumber, 'KLIPPER-192-168-4-80');
+        expect(p.powerWatts, 140);
+        final listed = (await repo().fetchAll()).singleWhere(
+          (r) => r.printer.id == p.id,
+        );
+        expect(listed.status!.state, 'IDLE');
+        expect(listed.status!.name, 'Blue Voron');
+        expect(listed.status!.chamberLightSupported, isFalse);
+      },
+    );
+
+    test('an OctoPrint takes its address from its URL', () async {
+      final p = await add(
+        const PrinterCreate(
+          name: 'Ender 5',
+          ipAddress: '',
+          provider: PrinterProvider.octoprint,
+          apiUrl: 'http://octopi5.local:5000',
+          authToken: 'key',
+        ),
+      );
+      expect(p.ipAddress, 'octopi5.local');
+      expect(p.serialNumber, 'OCTOPRINT-OCTOPI5-LOCAL');
+      final listed = (await repo().fetchAll()).singleWhere(
+        (r) => r.printer.id == p.id,
+      );
+      expect(listed.status!.connected, isTrue);
+    });
+
+    test('the same address twice is the server\'s duplicate refusal', () async {
+      const klipper = PrinterCreate(
+        name: 'Voron',
+        ipAddress: '192.168.4.81',
+        provider: PrinterProvider.klipper,
+      );
+      await add(klipper);
+      await expectLater(
+        add(klipper),
+        throwsA(
+          isA<CreatePrinterException>().having(
+            (e) => e.reason,
+            'reason',
+            CreatePrinterFailure.duplicateSerial,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a Bambu is added as it always was, with no provider on the row',
+      () async {
+        final p = await add(
+          const PrinterCreate(
+            name: 'Spare X1',
+            serialNumber: '01s00c000000001',
+            ipAddress: '192.168.4.82',
+            accessCode: '12345678',
+            model: 'X1C',
+          ),
+        );
+        expect(p.provider, PrinterProvider.bambu);
+        expect(p.serialNumber, '01S00C000000001');
+      },
+    );
+
+    test('no secret is ever listed back', () async {
+      await add(
+        const PrinterCreate(
+          name: 'Voron',
+          ipAddress: '192.168.4.83',
+          provider: PrinterProvider.klipper,
+          authToken: 'secret-token',
+        ),
+      );
+      final res = await own.get<List<dynamic>>('/api/v1/printers/');
+      expect(jsonEncode(res.data), isNot(contains('secret-token')));
+      expect(jsonEncode(res.data), isNot(contains('auth_token')));
+    });
+
+    test(
+      'an edit with a token stores no token, and keeps the options',
+      () async {
+        final voron = (await repo().fetchPrinters()).singleWhere(
+          (p) => p.id == 9,
+        );
+        final saved = await repo().updatePrinter(
+          9,
+          PrinterUpdate(
+            name: voron.name,
+            ipAddress: voron.ipAddress,
+            autoArchive: true,
+            isActive: true,
+            location: voron.location,
+            authToken: 'new-token',
+            providerOptions: '{"username":"op"}',
+            apiUrl: 'http://192.168.4.31:7126',
+          ),
+        );
+        expect(saved.providerOptions, '{"username":"op"}');
+        expect(saved.apiUrl, 'http://192.168.4.31:7126');
+        final res = await own.get<List<dynamic>>('/api/v1/printers/');
+        expect(jsonEncode(res.data), isNot(contains('new-token')));
+      },
+    );
+  });
+
+  group('the machines a Printbuddy adds', () {
+    // A Klipper, an OctoPrint and a Snapmaker U1, so the card has something that is
+    // not a Bambu to show: no chamber light, no door, no fault panel, and no AMS
+    // but the U1's feeders.
+    Future<Map<int, PrinterWithStatus>> machines() async => {
+      for (final p in await PrintersRepository(dio).fetchAll())
+        if (!p.printer.provider.isBambu) p.printer.id: p,
+    };
+
+    test('three of them, each with the provider it is', () async {
+      final all = await machines();
+
+      expect(all.keys, [9, 10, 11]);
+      expect(all[9]!.printer.provider, PrinterProvider.klipper);
+      expect(all[10]!.printer.provider, PrinterProvider.octoprint);
+      expect(all[11]!.printer.provider, PrinterProvider.klipper);
+      expect(all[9]!.printer.apiUrl, 'http://192.168.4.31:7125');
+    });
+
+    test(
+      'they sit idle by default: the demo\'s print cycle is untouched',
+      () async {
+        for (final p in (await machines()).values) {
+          expect(p.status!.state, 'IDLE', reason: p.printer.name);
+          expect(p.status!.connected, isTrue);
+          expect(p.status!.temperatures, contains('nozzle'));
+        }
+      },
+    );
+
+    test(
+      'the Voron has a camera set up, the OctoPrint and the U1 none',
+      () async {
+        final all = await machines();
+
+        expect(all[9]!.printer.hasExternalCamera, isTrue);
+        expect(all[10]!.printer.hasExternalCamera, isFalse);
+        expect(all[11]!.printer.hasExternalCamera, isFalse);
+        expect(DemoBackend.instance.cameraFrames(9), isNotEmpty);
+        expect(DemoBackend.instance.cameraFrames(10), isEmpty);
+      },
+    );
+
+    group('when the demo is asked to print on them', () {
+      setUp(() {
+        DemoBackend.printingPrinters = DemoBackend.maxPrintingPrinters;
+        addTearDown(
+          () => DemoBackend.printingPrinters =
+              DemoBackend.defaultPrintingPrinters,
+        );
+      });
+
+      test('they print as the stand-ins report a print', () async {
+        final all = await machines();
+
+        for (final id in [9, 10]) {
+          final status = all[id]!.status!;
+          expect(status.state, 'RUNNING', reason: '$id');
+          expect(status.isPrinting, isTrue);
+          expect(status.gcodeFile, endsWith('.gcode'));
+          expect(status.currentPrint, status.gcodeFile);
+          expect(status.progress, greaterThan(0));
+          expect(status.reportsLayers, isFalse, reason: 'no layers: 0/0');
+          expect(status.remainingTime ?? 0, 0);
+        }
+      });
+
+      test('each is at a point of its own in the cycle', () async {
+        final byId = {
+          for (final p in (await PrintersRepository(dio).fetchAll()))
+            if (p.status?.isPrinting ?? false) p.printer.id: p.status!.progress,
+        };
+        expect(byId.keys, containsAll([1, 2, 4, 5, 6, 9, 10]));
+        // Two of the older machines already share a point (ids 1 and 6); the new
+        // ones must not add to that.
+        for (final id in [9, 10]) {
+          final others = [
+            for (final e in byId.entries)
+              if (e.key != id) e.value,
+          ];
+          expect(others, isNot(contains(byId[id])), reason: 'printer $id');
+        }
+      });
+
+      test('the default asks for none of them', () async {
+        DemoBackend.printingPrinters = DemoBackend.defaultPrintingPrinters;
+        for (final p in (await machines()).values) {
+          expect(p.status!.state, 'IDLE', reason: p.printer.name);
+        }
+      });
+    });
+
+    test('a Klipper says where it is and that it has no light', () async {
+      final s = (await machines())[9]!.status!;
+
+      expect(s.position, const ToolheadPosition(x: 175, y: 175, z: 20));
+      expect(s.zOffset, 0.0);
+      expect(s.chamberLightSupported, isFalse);
+    });
+
+    test('an OctoPrint does not say, which is not a light', () async {
+      final s = (await machines())[10]!.status!;
+
+      expect(s.chamberLightSupported, isNull);
+      expect(s.position, isNull);
+    });
+
+    test('a Snapmaker U1 reports four feeders as one named unit', () async {
+      final s = (await machines())[11]!.status!;
+      final unit = s.ams!.single;
+
+      expect(unit.nameAt(0), 'Snapmaker U1 Feeders');
+      expect(unit.moduleType, 'snapmaker_u1');
+      expect(unit.trays, hasLength(4));
+      expect(
+        unit.trays!.where((t) => t.state == 9),
+        hasLength(1),
+        reason: 'one empty feeder',
+      );
+      expect(s.nozzles, hasLength(4));
+    });
+
+    test('none carries what only a Bambu has', () async {
+      for (final p in (await machines()).values) {
+        expect(p.status!.hmsErrors, isEmpty, reason: p.printer.name);
+        expect(p.status!.supportsChamberHeater, isFalse);
+        expect(p.status!.supportsDrying, isFalse);
+        expect(p.printer.platesLeft, isNull);
+        expect(p.printer.wledConfig, isNull);
+      }
     });
   });
 
@@ -1783,7 +2107,7 @@ void main() {
       final overview = await repo.fetchOverview();
       expect(
         overview,
-        hasLength(8),
+        hasLength(11),
         reason: 'one row per printer in the fleet',
       );
       final x1c = overview.firstWhere((o) => o.printerId == 1);
@@ -2313,6 +2637,187 @@ void main() {
       expect(history.points, isNotEmpty);
     });
 
+    group('sending a file to a printer and printing it', () {
+      late PrinterFilesRepository repo;
+      late String phoneFile;
+
+      setUp(() {
+        // Its own demo: what is sent here must not show in the shared one.
+        repo = PrinterFilesRepository(
+          Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+            ..httpClientAdapter = DemoUploadAdapter(
+              DemoBackend.fresh(),
+              latency: Duration.zero,
+            ),
+        );
+        final dir = Directory.systemTemp.createTempSync('demo-upload');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        phoneFile = '${dir.path}/Benchy.gcode';
+        File(phoneFile).writeAsStringSync('G28\n' * 100);
+      });
+
+      Future<UploadedPrinterFile> send({
+        int printer = 9,
+        String dir = '/',
+        UploadConflict? onConflict,
+        String name = 'Benchy.gcode',
+      }) => repo.uploadFile(
+        printer,
+        directory: dir,
+        filePath: phoneFile,
+        filename: name,
+        onConflict: onConflict,
+      );
+
+      Future<List<String>> names(int printer, [String dir = '/']) async => [
+        for (final f in (await repo.listFiles(printer, dir)).files) f.name,
+      ];
+
+      test('the listing says the server has it', () async {
+        await repo.listFiles(9, '/');
+        expect(repo.uploadCapability.observedAnswer, isTrue);
+      });
+
+      test('what is sent is listed, with its size', () async {
+        final sent = await send();
+        expect(sent.path, '/Benchy.gcode');
+
+        final listing = await repo.listFiles(9, '/');
+        final file = listing.files.singleWhere((f) => f.name == 'Benchy.gcode');
+        expect(file.size, 400);
+        expect(file.modifiedAt, isNotNull);
+      });
+
+      test('a folder is listed where it was sent, and not elsewhere', () async {
+        await send(dir: '/calibration');
+        expect(await names(9, '/calibration'), contains('Benchy.gcode'));
+        expect(await names(9, '/'), isNot(contains('Benchy.gcode')));
+        expect(
+          await names(10, '/calibration'),
+          isNot(contains('Benchy.gcode')),
+        );
+      });
+
+      test('a Bambu\'s storage takes one too', () async {
+        await send(printer: 1);
+        expect(await names(1, '/'), contains('Benchy.gcode'));
+      });
+
+      test('a name that is there is a 409 until told what to do', () async {
+        await send();
+        await expectLater(
+          send(),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 409),
+          ),
+        );
+
+        final copy = await send(onConflict: UploadConflict.keepBoth);
+        expect(copy.path, '/Benchy(1).gcode');
+        expect(copy.renamed, isTrue);
+        expect((await names(9)).where((n) => n.startsWith('Benchy')), [
+          'Benchy.gcode',
+          'Benchy(1).gcode',
+        ]);
+
+        await send(onConflict: UploadConflict.replace);
+        expect(
+          (await names(9)).where((n) => n == 'Benchy.gcode'),
+          hasLength(1),
+        );
+      });
+
+      test('two uploads at once each land where they were sent', () async {
+        final other = File('${File(phoneFile).parent.path}/Other.gcode')
+          ..writeAsStringSync('G28\n');
+        await Future.wait([
+          send(printer: 9),
+          repo.uploadFile(
+            10,
+            directory: '/',
+            filePath: other.path,
+            filename: 'Other.gcode',
+          ),
+        ]);
+
+        expect(await names(9), contains('Benchy.gcode'));
+        expect(await names(9), isNot(contains('Other.gcode')));
+        expect(await names(10), contains('Other.gcode'));
+        expect(await names(10), isNot(contains('Benchy.gcode')));
+      });
+
+      test(
+        'replacing a file leaves the same name in another folder alone',
+        () async {
+          await send();
+          await send(dir: '/calibration');
+          await send(dir: '/calibration', onConflict: UploadConflict.replace);
+
+          expect(await names(9, '/'), contains('Benchy.gcode'));
+          expect(
+            (await names(9, '/calibration')).where((n) => n == 'Benchy.gcode'),
+            hasLength(1),
+          );
+        },
+      );
+
+      test(
+        'replacing a file that was there already leaves one, not two',
+        () async {
+          await send(
+            name: 'Voron cube.gcode',
+            onConflict: UploadConflict.replace,
+          );
+
+          final files = (await repo.listFiles(9, '/')).files;
+          expect(
+            files.where((f) => f.name == 'Voron cube.gcode'),
+            hasLength(1),
+          );
+          // The new one, with the size of what was sent.
+          expect(
+            files.singleWhere((f) => f.name == 'Voron cube.gcode').size,
+            400,
+          );
+        },
+      );
+
+      test(
+        'a folder asked for with a stray slash lists what is in it',
+        () async {
+          await send(dir: '/calibration');
+          for (final path in ['/calibration/', 'calibration']) {
+            final listed = await names(9, path);
+            expect(
+              listed,
+              containsAll(['Temp tower.gcode', 'Benchy.gcode']),
+              reason: path,
+            );
+          }
+        },
+      );
+
+      test('a file that is not printable is a 400', () async {
+        await expectLater(
+          send(name: 'photo.png'),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 400),
+          ),
+        );
+      });
+
+      test(
+        'a print is started by the path of what is on the printer',
+        () async {
+          await repo.startPrint(9, '/Voron cube.gcode');
+          await expectLater(
+            repo.startPrint(9, ''),
+            throwsA(isA<ApiException>()),
+          );
+        },
+      );
+    });
+
     test('a download the server prepares first runs end to end', () async {
       final repo = PrinterFilesRepository(dio);
       final paths = const [
@@ -2397,10 +2902,10 @@ void main() {
       // REST poll, and the service isolate — which polls no statuses of its
       // own — never: the notification said "2 printing" while the dashboard
       // said three.
-      expect(DemoBackend.instance.printerIds, hasLength(8));
+      expect(DemoBackend.instance.printerIds, hasLength(11));
       expect(
         DemoBackend.instance.printerIds,
-        containsAll([1, 2, 3, 4, 5, 6, 7, 8]),
+        containsAll([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]),
       );
     });
 
@@ -3322,7 +3827,9 @@ void main() {
     expect(version, isNotNull);
     expect([
       for (final f in ServerFeature.values)
-        if (!version!.supports(f)) f.name,
+        // No number can say yes to these; the demo's printer rows say it (below).
+        if (!ServerVersion.flavorOnly.contains(f) && !version!.supports(f))
+          f.name,
     ], isEmpty);
   });
 
@@ -3461,7 +3968,7 @@ void main() {
       final rows = await repo.list();
       final byName = {for (final l in rows) l.name: l};
 
-      expect(byName['Workshop']!.printerCount, 5);
+      expect(byName['Workshop']!.printerCount, 8);
       expect(byName['Workshop']!.icon, 'wrench');
       expect(byName['Office']!.printerCount, 3);
       expect(byName['Storage']!.printerCount, 0);

@@ -6,21 +6,26 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:app_util/app_util.dart';
+import 'package:dio/dio.dart' show FormData;
 
 import '../ams/filament_naming.dart';
 import '../ams/slot_addressing.dart';
 import '../models/json_utils.dart';
+import '../models/printer_file.dart' show isPrintablePrinterFile;
+import '../models/printer_provider_options.dart';
 import '../models/queue_item.dart' show queueLabelMatches, queueLabelMaxLength;
 import '../printers/model_registry.dart';
 import '../models/pipeline_run.dart';
 import '../models/print_run.dart';
 import '../models/queue_item.dart'
     show kModelGateWaitReason, kPreviousFailureGate;
+import '../api/capabilities/server_flavor.dart';
 import '../models/server_label_printer.dart';
 import '../models/label_template.dart';
 import '../models/panda_breath.dart';
 import '../models/spool_label.dart';
 import '../app_context.dart';
+import 'demo_openapi.dart';
 import 'demo_result.dart';
 import 'demo_label_templates.dart';
 import 'demo_labels.dart';
@@ -47,6 +52,80 @@ class DemoBackend {
   }
 
   static DemoBackend instance = DemoBackend._();
+
+  /// The server the demo plays, set by the client that is talking to it before
+  /// each request (`DemoUploadAdapter`, from the address of the profile). A
+  /// Printbuddy answers with its own
+  /// identity and its own document, and its printer rows carry none of what a
+  /// Bambuddy added, so the app hides what the fork lacks as it does for the real
+  /// one.
+  ServerFlavor flavor = ServerFlavor.bambuddy;
+
+  /// What a Printbuddy's printer row does not carry: the keys whose presence
+  /// tells the app a Bambuddy feature is there.
+  static const _bambuddyOnlyRowKeys = {
+    'wear_cost_per_hour',
+    'dispatch_priority',
+    'require_plate_clear',
+    'plate_capacity',
+    'plates_remaining',
+    'plate_changer_show_count',
+    'wled_config',
+  };
+
+  /// Keys a Printbuddy's answers do not carry, by the first segment of the route:
+  /// each is a key a repository reads to learn a Bambuddy feature is there, and an
+  /// observed key outranks what the document declares, so one left in would turn
+  /// the feature back on in a demo that plays the fork.
+  static const _bambuddyOnlyKeys = <String, Set<String>>{
+    'queue': {'clears_plate', 'label'},
+    'library': {'clears_plate'},
+    'archives': {'clears_plate'},
+    'projects': {'queued_count'},
+    'groups': {'restrict_filaments'},
+    'maintenance': {'count_since_maintenance', 'count_until_due'},
+    'slicer': {'rack'},
+    'printers': _bambuddyOnlyRowKeys,
+    // Billing and the server's own label printer are Bambuddy's: a fork's settings
+    // carry neither flag, so the app reads both as off.
+    'settings': {
+      'billing_enabled',
+      'label_printer_configured',
+      'label_printer_type',
+      'label_printer_host',
+      'label_printer_model',
+      'label_printer_tape',
+    },
+  };
+
+  /// Route families a Printbuddy does not have at all (docs/printbuddy-support.md
+  /// §3.1): announcements and the 3D Filament Profiles stand-in. A client that
+  /// asks is told 404, which is what hides them.
+  static const _bambuddyOnlyRoutes = {'announcements', 'threedfp'};
+
+  DemoResult _asPrintbuddy(List<String> segments, DemoResult result) {
+    if (segments.isNotEmpty && _bambuddyOnlyRoutes.contains(segments.first)) {
+      return demoNotFound();
+    }
+    final keys = segments.isEmpty ? null : _bambuddyOnlyKeys[segments.first];
+    final body = result.body;
+    if (keys == null || (body is! Map && body is! List)) return result;
+    return (status: result.status, body: _withoutKeys(body, keys));
+  }
+
+  static Object? _withoutKeys(Object? body, Set<String> keys) => switch (body) {
+    final Map<dynamic, dynamic> map => {
+      for (final e in map.entries)
+        if (!keys.contains(e.key)) e.key: _withoutKeys(e.value, keys),
+    },
+    final List<dynamic> list => [for (final v in list) _withoutKeys(v, keys)],
+    _ => body,
+  };
+
+  Map<String, dynamic> _asServed(Map<String, dynamic> row) =>
+      flavor == ServerFlavor.printbuddy
+      ? ({...row}..removeWhere((key, _) => _bambuddyOnlyRowKeys.contains(key)))
+      : row;
 
   /// A demo in its opening state, for the guided tour: everything a tour step
   /// does to it is dropped with it instead of showing up in the demo mode the
@@ -91,7 +170,11 @@ class DemoBackend {
   /// The order machines are taken in. Printer 3 is the offline fixture and is
   /// never one of them: something has to stay unreachable, or the offline card
   /// and its grace window have nothing to show.
-  static const _printOrder = [1, 6, 2, 5, 4];
+  ///
+  /// The Voron and the Ender come last: a Klipper and an OctoPrint print as the
+  /// stand-ins report them (no layers, no time left), which is a card the Bambu
+  /// ones never show.
+  static const _printOrder = [1, 6, 2, 5, 4, 9, 10];
 
   /// The most the setting can ask for.
   static final int maxPrintingPrinters = _printOrder.length;
@@ -295,6 +378,9 @@ class DemoBackend {
     2: 'photos/mop-station',
     4: 'photos/rack-plate-17',
     5: 'photos/rack-plate-21',
+    // The Voron has a webcam set up; the OctoPrint and the U1 have none, which
+    // is what the camera button then says.
+    9: 'photos/mop-station',
   };
 
   /// Six seconds of the maintainer's chamber camera recording this very job,
@@ -359,16 +445,33 @@ class DemoBackend {
 
   DemoResult handle(String method, Uri uri, Object? requestBody) {
     var path = uri.path;
-    // Asked because the demo reports 1.2.6b1 and has an A1 mini; answering like
-    // a post-#1334 server keeps its Z jog on the direct sign.
+    // Asked because the demo has an A1 mini; answering like a post-#1334 server
+    // (and a Printbuddy in its own words) keeps its Z jog on the direct sign.
     if (path == '/openapi.json') {
-      return demoOk(const {
-        'paths': {
-          '/api/v1/printers/{printer_id}/bed-jog': {
-            'post': {'summary': 'Bed Jog'},
-          },
+      const bedJog = {
+        '/api/v1/printers/{printer_id}/bed-jog': {
+          'post': {'summary': 'Bed Jog'},
         },
-      });
+      };
+      if (flavor == ServerFlavor.printbuddy) {
+        final document = demoPrintbuddyDocument();
+        return demoOk({
+          ...document,
+          'paths': {
+            ...document['paths']! as Map<String, Object?>,
+            // A fork's route says in its own words that no sign is translated;
+            // that sentence is all the app takes for a Z jog it may offer there.
+            '/api/v1/printers/{printer_id}/bed-jog': {
+              'post': {
+                'summary': 'Bed Jog',
+                'description':
+                    'Z moves as sent: no per-model sign translation exists.',
+              },
+            },
+          },
+        });
+      }
+      return demoOk(const {'paths': bedJog});
     }
     const prefix = '/api/v1';
     if (!path.startsWith(prefix)) return demoNotFound();
@@ -380,7 +483,11 @@ class DemoBackend {
         : const <String, dynamic>{};
 
     try {
-      return _route(method, seg, q, body, requestBody) ?? _fallback(method);
+      final result =
+          _route(method, seg, q, body, requestBody) ?? _fallback(method);
+      return flavor == ServerFlavor.printbuddy
+          ? _asPrintbuddy(seg, result)
+          : result;
     } on Object {
       return demoRefuse(500, 'demo backend error');
     }
@@ -429,6 +536,13 @@ class DemoBackend {
         // today. Every older row is below it, so no gate hides a demo feature —
         // the users listing is the one thing decided by probing instead.
         if (at(1, 'version')) {
+          if (flavor == ServerFlavor.printbuddy) {
+            return demoOk(const {
+              'version': '0.2.5.7b1',
+              'display_version': '0.2.5.7b1 (demo)',
+              'repo': 'vmhomelab/Printbuddy',
+            });
+          }
           return demoOk(const {
             'version': '1.3.3b1',
             'repo': 'maziggy/bambuddy',
@@ -437,7 +551,11 @@ class DemoBackend {
         return demoNotFound();
 
       case 'printers':
-        if (s.length == 1) return demoOk(_printers);
+        if (s.length == 1) {
+          return m == 'POST'
+              ? _createPrinter(body)
+              : demoOk([for (final row in _printers) _asServed(row)]);
+        }
         if (at(1, 'camera')) return demoOk({'token': 'demo-camera-token'});
         if (at(1, 'available-filaments')) return demoOk(_availableFilaments());
         if (at(1, 'inventory-filaments')) return demoOk(_inventoryFilaments());
@@ -448,7 +566,7 @@ class DemoBackend {
           if (p == null) return demoNotFound();
           // The access code is write-only on the real server too.
           if (m == 'PATCH') return _patchPrinter(p, body);
-          return demoOk(p);
+          return demoOk(_asServed(p));
         }
         if (at(2, 'status')) return demoOk(statusJson(pid));
         // The demo's user holds camera:view, so the app never asks; kept for the
@@ -571,6 +689,17 @@ class DemoBackend {
             }
             return _file(_emptyZip(), 'application/zip');
           }
+          if (s.length == 4 && at(3, 'upload') && m == 'POST') {
+            return _uploadPrinterFile(pid, q, uploadInFlight);
+          }
+          // A start is answered as the server does and changes nothing: what
+          // prints is the "printing machines" setting's (`_printOrder`), not a
+          // file the user picked.
+          if (s.length == 4 && at(3, 'start') && m == 'POST') {
+            final path = q['path'] ?? '';
+            if (path.isEmpty) return demoRefuse(422, 'path: field required');
+            return demoOk({'status': 'started', 'path': path});
+          }
           if (s.length == 4 && at(3, 'download-job') && m == 'POST') {
             return _startDownloadJob(pid, body);
           }
@@ -622,6 +751,8 @@ class DemoBackend {
         }
         return _fallback(m);
 
+      case 'discovery':
+        return _discovery(m, s);
       case 'ams-history':
         return demoOk(
           _amsHistory(id(1) ?? 1, id(2) ?? 0, intQuery(q, 'hours', 24)),
@@ -851,7 +982,10 @@ class DemoBackend {
   /// `validate_print_budget` for a job of [cost] booked to [costCenterId], when
   /// the server has billing on (it does, in the demo).
   DemoResult? _budgetRefusal(Object? costCenterId, double cost) =>
-      {..._settings, ..._settingsWrites}['billing_enabled'] == true
+      // A fork has no billing: its settings carry no flag and its print form
+      // sends no cost center, so nothing is refused for the want of one.
+      flavor != ServerFlavor.printbuddy &&
+          {..._settings, ..._settingsWrites}['billing_enabled'] == true
       ? _finance.budgetRefusal(costCenterId, cost)
       : null;
 
@@ -1956,6 +2090,61 @@ class DemoBackend {
       ..._demoPlateFields,
       'nozzle_count': 1,
     },
+    // The three machines a Printbuddy adds, so the card shows what it must not
+    // claim for a printer that is not a Bambu: no chamber light, no door, no fault
+    // panel and — except the Snapmaker U1, whose feeders arrive as one named unit —
+    // no AMS.
+    // Their rows carry none of the Bambu-only keys (plate changer, dispatch
+    // priority), as a Printbuddy's do not. They print only when the "printing
+    // machines" setting asks for more than the default, and the demo's print
+    // cycle, queue and statistics stay as they were.
+    {
+      'id': 9,
+      'name': 'Voron 2.4',
+      'serial_number': 'KLIPPER-192-168-4-31',
+      'ip_address': '192.168.4.31',
+      'access_code': 'moonraker',
+      'provider': 'klipper',
+      'api_url': 'http://192.168.4.31:7125',
+      'external_camera_enabled': true,
+      'external_camera_url': 'http://192.168.4.31/webcam/?action=stream',
+      'model': null,
+      'location': 'Workshop',
+      'is_active': true,
+      'nozzle_count': 1,
+      'power_watts': 180.0,
+      'custom_image_filename': null,
+    },
+    {
+      'id': 10,
+      'name': 'Ender 3 (OctoPrint)',
+      'serial_number': 'OCTOPRINT-192-168-4-32',
+      'ip_address': '192.168.4.32',
+      'access_code': 'octoprint',
+      'provider': 'octoprint',
+      'api_url': 'http://192.168.4.32:5000',
+      'model': null,
+      'location': 'Workshop',
+      'is_active': true,
+      'nozzle_count': 1,
+      'power_watts': null,
+      'custom_image_filename': null,
+    },
+    {
+      'id': 11,
+      'name': 'Snapmaker U1',
+      'serial_number': 'KLIPPER-192-168-4-33',
+      'ip_address': '192.168.4.33',
+      'access_code': 'moonraker',
+      'provider': 'klipper',
+      'api_url': 'http://192.168.4.33:7125',
+      'model': 'Snapmaker U1',
+      'location': 'Workshop',
+      'is_active': true,
+      'nozzle_count': 4,
+      'power_watts': null,
+      'custom_image_filename': null,
+    },
   ];
 
   /// Printers whose last print is done and whose plate nobody has confirmed.
@@ -2110,7 +2299,11 @@ class DemoBackend {
     Map<String, dynamic> row,
     Map<String, dynamic> body,
   ) {
-    final update = {...body}..remove('access_code');
+    // `auth_token` is write-only here as well: the real server would hand it
+    // back to an updater, and nothing in the demo should ever show one.
+    final update = {...body}
+      ..remove('access_code')
+      ..remove('auth_token');
     if (update.containsKey('plate_changer_show_count') &&
         update['plate_changer_show_count'] == null) {
       update.remove('plate_changer_show_count');
@@ -2143,6 +2336,156 @@ class DemoBackend {
     return demoOk(row);
   }
 
+  /// `/discovery/*`: a subnet scan that is over by the time it is asked about,
+  /// and one machine of each kind on it. The demo runs "in Docker", which is the
+  /// mode that scans by subnet for every kind. The machines found are not in the
+  /// fleet: tapping one fills the add form, whose submit then adds it.
+  DemoResult? _discovery(String m, List<String> s) {
+    // `discovery/<kind>/<what>` or `discovery/<what>`: the kind is the Bambu
+    // scan when there is none.
+    final kind = s.length > 1 && (s[1] == 'moonraker' || s[1] == 'octoprint')
+        ? s[1]
+        : 'bambu';
+    final what = s.skip(kind == 'bambu' ? 1 : 2).join('/');
+    switch (what) {
+      case 'info':
+        return demoOk(const {
+          'is_docker': true,
+          'ssdp_running': false,
+          'scan_running': false,
+          'subnets': ['192.168.4.0/24'],
+        });
+      case 'scan' when m == 'POST':
+      case 'scan/stop' when m == 'POST':
+        return demoOk(const {'running': false, 'scanned': 0, 'total': 0});
+      case 'scan/status':
+        return demoOk(const {'running': false, 'scanned': 254, 'total': 254});
+      case 'printers':
+        return demoOk(switch (kind) {
+          'moonraker' => [
+            {
+              'serial': 'KLIPPER-192-168-4-92',
+              'name': 'Moonraker (192.168.4.92)',
+              'ip_address': '192.168.4.92',
+              'model': null,
+              'api_url': 'http://192.168.4.92:7125',
+              'needs_auth': false,
+            },
+          ],
+          'octoprint' => [
+            {
+              'serial': 'OCTOPRINT-192-168-4-93',
+              'name': 'OctoPrint instance on octopi',
+              'ip_address': '192.168.4.93',
+              'model': null,
+              'api_url': 'http://192.168.4.93:5000',
+              'needs_auth': true,
+            },
+          ],
+          _ => [
+            {
+              'serial': '01P00A390800099',
+              'name': 'Spare X1 Carbon',
+              'ip_address': '192.168.4.90',
+              'model': 'BL-P001',
+            },
+          ],
+        });
+    }
+    return demoNotFound();
+  }
+
+  /// `POST /printers/` as `schemas/printer.py` fills it in: a provider that is
+  /// not a Bambu gets a serial made of its address and a placeholder code, an
+  /// OctoPrint takes its address from its URL, and a serial already in use is a
+  /// 400. The secret (`access_code`, `auth_token`) is never kept. The demo does
+  /// not run the connection test, so every address answers.
+  DemoResult _createPrinter(Map<String, dynamic> body) {
+    final provider = (body['provider'] as String?) ?? 'bambu';
+    final bambu = provider == 'bambu';
+    final typedHost = (body['ip_address'] as String?)?.trim() ?? '';
+    final url = (body['api_url'] as String?)?.trim() ?? '';
+    final host = typedHost.isNotEmpty
+        ? typedHost
+        : (addressOfUrl(url)?.split(':').first ?? '');
+    final name = (body['name'] as String?)?.trim() ?? '';
+    if (name.isEmpty || host.isEmpty && provider != 'octoprint') {
+      return demoRefuse(422, 'name and address are required');
+    }
+    final String serial;
+    if (bambu) {
+      serial = ((body['serial_number'] as String?) ?? '').trim().toUpperCase();
+    } else {
+      final prefix = switch (provider) {
+        'prusalink' => 'PRUSALINK',
+        'prusaconnect' => 'PRUSACONNECT',
+        'elegoo_sdcp' => 'ELEGOO-SDCP',
+        'octoprint' => 'OCTOPRINT',
+        _ => 'KLIPPER',
+      };
+      final tail = host
+          .toUpperCase()
+          .replaceAll(RegExp(r'[^A-Z0-9]'), '-')
+          .replaceAll(RegExp(r'^-+|-+$'), '');
+      serial = '$prefix-$tail';
+    }
+    if (serial.isEmpty) return demoRefuse(422, 'serial_number is required');
+    if (_printers.any((p) => p['serial_number'] == serial)) {
+      return demoRefuse(400, 'Printer with this serial number already exists');
+    }
+    final id =
+        _printers.fold<int>(0, (top, p) => math.max(top, p['id'] as int)) + 1;
+    final row = <String, dynamic>{
+      'id': id,
+      'name': name,
+      'serial_number': serial,
+      'ip_address': host,
+      'access_code': bambu ? '' : provider,
+      if (!bambu) ...{
+        'provider': provider,
+        'api_url': url.isEmpty ? null : url,
+        'provider_options': body['provider_options'],
+        'power_watts': body['power_watts'],
+      },
+      'model': body['model'],
+      'location': body['location'],
+      'auto_archive': body['auto_archive'] ?? true,
+      'is_active': true,
+      'nozzle_count': 1,
+      'custom_image_filename': null,
+    };
+    _printers.add(row);
+    return demoOk(row);
+  }
+
+  /// A printer added in the demo: what a machine of its provider reports idle,
+  /// under the name it was given. A Bambu has no stand-in status to borrow, so it
+  /// reads as not connected, as an unreachable one does. An id nothing lists is
+  /// the A1 mini every unknown id has always been.
+  Map<String, dynamic> _statusAdded(Map<String, dynamic>? row) {
+    if (row == null) {
+      return const {
+        'name': 'A1 mini',
+        'model': 'A1 mini',
+        'connected': false,
+        'state': null,
+      };
+    }
+    final name = row['name'] as String? ?? '';
+    return switch (row['provider']) {
+      'klipper' ||
+      'mainsail' ||
+      'fluidd' => {..._statusKlipper(), 'name': name},
+      'octoprint' => {..._statusOctoprint(), 'name': name},
+      _ => {
+        'name': name,
+        'model': row['model'],
+        'connected': false,
+        'state': null,
+      },
+    };
+  }
+
   /// Full status for the REST endpoint (`id`+`name` included).
   /// For WS frames use [statusData] (id travels as `printer_id`).
   Map<String, dynamic> statusJson(int printerId) => {
@@ -2160,15 +2503,13 @@ class DemoBackend {
       6 => _maybePrinting(6, _statusDualNozzle(), 'Gear set'),
       7 => _statusH3c(),
       8 => _statusP3c(),
+      9 => _maybePrinting(9, _statusKlipper(), 'Voron cube', http: true),
+      10 => _maybePrinting(10, _statusOctoprint(), 'Benchy', http: true),
+      11 => _statusSnapmakerU1(),
       // Printer 3, and anything the fleet does not list. Written as the
       // fallback rather than as `3 =>` because an id that reached here at all
       // is one nothing should have asked about.
-      _ => const {
-        'name': 'A1 mini',
-        'model': 'A1 mini',
-        'connected': false,
-        'state': null,
-      },
+      _ => _statusAdded(rowById(_printers, printerId)),
     },
     // Written for every printer, null where none is bound, as the server does.
     'panda_breath': printerId == 2 ? _pandaBreathJson() : null,
@@ -2339,13 +2680,37 @@ class DemoBackend {
   Map<String, dynamic> _maybePrinting(
     int id,
     Map<String, dynamic> idle,
-    String job,
-  ) {
+    String job, {
+    bool http = false,
+  }) {
     if (!_printsNow(id)) return idle;
     // Each machine sits at its own point in the cycle. Identical percentages
     // would hide the one thing several printers are here to show: a different
     // ETA on each, and an average that is none of them.
     final frac = ((_elapsedSec + id * 900) % _printCycleSec) / _printCycleSec;
+    if (http) {
+      // Its own point in the cycle: `id * 900` puts the Ender where the P2S is.
+      final httpFrac =
+          ((_elapsedSec + id * 900 + 450) % _printCycleSec) / _printCycleSec;
+      // As a Klipper and an OctoPrint report a print (captured on the stand-ins,
+      // test/fixtures/printbuddy/status_*_printing.json): the file and the
+      // percent, no layers and no time left, no slicer pauses.
+      return {
+        ...idle,
+        'state': 'RUNNING',
+        'current_print': '$job.gcode',
+        'subtask_name': '$job.gcode',
+        'gcode_file': '$job.gcode',
+        'progress': _r1(httpFrac * 100),
+        'temperatures': {
+          ...idle['temperatures'] as Map<String, dynamic>,
+          'nozzle': _r1(215 + _wiggle(1.2, phase: id * 20)),
+          'nozzle_target': _nozzleTarget[id] ?? 215.0,
+          'bed': _r1(60 + _wiggle(0.5, phase: 30 + id * 20)),
+          'bed_target': _bedTarget[id] ?? 60.0,
+        },
+      };
+    }
     return {
       ...idle,
       'state': 'RUNNING',
@@ -2762,6 +3127,121 @@ class DemoBackend {
   /// the card shows four fan tiles with the enclosure one labelled "Exhaust".
   /// A base P2S sends the same payload with `left_aux_fan_speed: null` and
   /// `exhaust_fan_present: false`, which hides both.
+  /// What a Printbuddy reports for a machine that is not a Bambu, idle: temperatures
+  /// and a state, and **none** of what a Bambu has (no AMS, no HMS, no door — the
+  /// server sends a constant `door_open: false` — and a light it either says it
+  /// lacks or says nothing about).
+  Map<String, dynamic> _httpPrinterIdle({
+    required String name,
+    required double nozzle,
+    required double bed,
+    bool? chamberLightSupported,
+  }) => {
+    'name': name,
+    'connected': true,
+    'state': 'IDLE',
+    'current_print': null,
+    'gcode_file': null,
+    'progress': 0.0,
+    'remaining_time': 0,
+    'layer_num': 0,
+    'total_layers': 0,
+    'temperatures': {
+      'nozzle': _r1(nozzle + _wiggle(0.3, phase: 20)),
+      'nozzle_target': 0.0,
+      'bed': _r1(bed + _wiggle(0.2, phase: 55)),
+      'bed_target': 0.0,
+    },
+    'cover_url': null,
+    'hms_errors': const <Object>[],
+    'ams': const <Object>[],
+    'ams_exists': false,
+    'vt_tray': const <Object>[],
+    'door_open': false,
+    'chamber_light': false,
+    'chamber_light_supported': chamberLightSupported,
+    'chamber_heater_supported': false,
+    'supports_chamber_heater': false,
+    'supports_drying': false,
+    'awaiting_plate_clear': false,
+    'tool_slots': const <Object>[],
+    'wifi_signal': null,
+  };
+
+  /// A Moonraker: it reports where the toolhead is and the Z offset, and says
+  /// it has no chamber light.
+  Map<String, dynamic> _statusKlipper() => {
+    ..._httpPrinterIdle(
+      name: 'Voron 2.4',
+      nozzle: 24.1,
+      bed: 23.7,
+      chamberLightSupported: false,
+    ),
+    'position': {'x': 175.0, 'y': 175.0, 'z': 20.0},
+    'z_offset': 0.0,
+  };
+
+  /// An OctoPrint: temperatures and a state, and a light it does not say anything
+  /// about (`null`, which is not a light).
+  Map<String, dynamic> _statusOctoprint() =>
+      _httpPrinterIdle(name: 'Ender 3 (OctoPrint)', nozzle: 22.4, bed: 22.0);
+
+  /// A Snapmaker U1: four tool heads whose feeders arrive as one `ams` unit,
+  /// named by the server (`Snapmaker U1 Feeders`), colours as `#RRGGBB` and an
+  /// unknown remaining amount as -1 — the shape the Printbuddy source builds.
+  Map<String, dynamic> _statusSnapmakerU1() {
+    Map<String, dynamic> feeder(
+      int i,
+      String type,
+      String sub,
+      String color, {
+      bool loaded = true,
+      bool active = false,
+    }) => {
+      'id': i,
+      'slot': 'U1-E$i',
+      'tray_type': loaded ? type : '',
+      'tray_sub_brands': loaded ? sub : '',
+      'tray_color': loaded ? color : null,
+      'remain': -1,
+      'active': active,
+      'state': loaded ? 11 : 9,
+      'tray_uuid': 'snapmaker-u1-e$i',
+      'tag_uid': '',
+      'filament_detected': loaded,
+      'loaded_to_feeder': loaded,
+      'loaded_to_extruder': active,
+    };
+    return {
+      ..._httpPrinterIdle(
+        name: 'Snapmaker U1',
+        nozzle: 25.0,
+        bed: 24.0,
+        chamberLightSupported: false,
+      ),
+      'ams_exists': true,
+      'tray_now': 1,
+      'active_extruder': 1,
+      'nozzles': [
+        for (var i = 0; i < 4; i++)
+          {'nozzle_type': '', 'nozzle_diameter': '0.4'},
+      ],
+      'ams': [
+        {
+          'id': 0,
+          'name': 'Snapmaker U1 Feeders',
+          'module_type': 'snapmaker_u1',
+          'tray': [
+            feeder(0, 'PLA', 'Snapmaker PLA', '#E72F1D'),
+            feeder(1, 'PETG', '', '#1D6FE7', active: true),
+            feeder(2, '', '', '', loaded: false),
+            feeder(3, 'PLA', 'Silk', '#F2C500'),
+          ],
+        },
+      ],
+    };
+  }
+
   Map<String, dynamic> _statusAccessoryFans() => {
     ..._idleReport(4),
     'name': 'P2S',
@@ -3294,7 +3774,153 @@ class DemoBackend {
     return 'application/octet-stream';
   }
 
+  /// What a Klipper's or an OctoPrint's storage lists: G-code files and a folder,
+  /// not a Bambu's `cache` / `timelapse` / `ipcam`. A Klipper dates a file in ISO
+  /// text, an OctoPrint in seconds since the epoch, as the real servers do.
+  List<Map<String, dynamic>> _gcodeStorage(String path, String provider) {
+    Object? mtime(int days) => provider == 'octoprint'
+        ? _daysAgo(days).millisecondsSinceEpoch ~/ 1000
+        : isoUtc(_daysAgo(days));
+    Map<String, dynamic> file(String dir, String name, int size, int days) => {
+      'name': name,
+      'path': '$dir/$name',
+      'is_directory': false,
+      'size': size,
+      'mtime': mtime(days),
+    };
+    return switch (path) {
+      '/' => [
+        {'name': 'calibration', 'path': '/calibration', 'is_directory': true},
+        file('', 'Voron cube.gcode', 1843200, 1),
+        file('', 'Cable chain.gcode', 3276800, 4),
+      ],
+      '/calibration' => [file('/calibration', 'Temp tower.gcode', 912384, 9)],
+      _ => const [],
+    };
+  }
+
+  /// The multipart body of the upload being answered right now, put here by
+  /// `DemoUploadAdapter` because the shared adapter hands the backend no body
+  /// for a form.
+  FormData? uploadInFlight;
+
+  /// Seeded files a replace took away, by printer, so the listing does not show
+  /// the old one beside the new.
+  final Map<int, Set<String>> _removedFiles = {};
+
+  /// Files the demo's user sent to a printer's storage, by printer: `name`,
+  /// `path`, `size` and `mtime` of each, listed beside the seeded ones.
+  final Map<int, List<Map<String, dynamic>>> _uploadedFiles = {};
+
+  /// `POST files/upload`: stores the name and size of what was sent, with the
+  /// server's answers for a name that is already there (409 unless told to keep
+  /// both or replace) and for a file that is not printable (400).
+  DemoResult _uploadPrinterFile(
+    int printerId,
+    Map<String, String> q,
+    Object? rawBody,
+  ) {
+    final file = rawBody is FormData
+        ? rawBody.files.where((f) => f.key == 'file').firstOrNull?.value
+        : null;
+    if (file == null) return demoRefuse(422, 'file: field required');
+    final name = (file.filename ?? 'upload.gcode').split('/').last;
+    if (!isPrintablePrinterFile(name)) {
+      return demoRefuse(400, 'Unsupported printer file type');
+    }
+    final dir =
+        '/${(q['path'] ?? '/').split('/').where((p) => p.isNotEmpty).join('/')}'
+            .replaceAll(RegExp(r'/$'), '');
+    String join(String n) => '$dir/$n';
+    final existing =
+        _printerFiles(dir.isEmpty ? '/' : dir, printerId)
+            as Map<String, dynamic>;
+    final names = {
+      for (final f in existing['files'] as List) (f as Map)['name'] as String,
+    };
+    var target = name;
+    var renamed = false;
+    var replaced = false;
+    if (names.contains(name)) {
+      switch (q['conflict_strategy']) {
+        case 'rename':
+          final dot = name.lastIndexOf('.');
+          final stem = dot < 0 ? name : name.substring(0, dot);
+          final ext = dot < 0 ? '' : name.substring(dot);
+          var i = 1;
+          while (names.contains('$stem($i)$ext')) {
+            i++;
+          }
+          target = '$stem($i)$ext';
+          renamed = true;
+        case 'delete_replace':
+          // This path only: the same name in another folder is another file.
+          _uploadedFiles[printerId]?.removeWhere(
+            (f) => f['path'] == join(name),
+          );
+          (_removedFiles[printerId] ??= {}).add(join(name));
+          replaced = true;
+        default:
+          return demoRefuse(
+            409,
+            'File already exists on the printer: ${join(name)}. '
+            'Choose upload as copy, delete the existing file, or cancel.',
+          );
+      }
+    }
+    (_uploadedFiles[printerId] ??= []).add({
+      'name': target,
+      'path': join(target),
+      'is_directory': false,
+      'size': file.length,
+      'mtime': isoUtc(DateTime.now()),
+    });
+    return demoOk({
+      'status': 'uploaded',
+      'path': join(target),
+      'filename': target,
+      'renamed': ?(renamed ? true : null),
+      'replaced': ?(replaced ? true : null),
+    });
+  }
+
   Object _printerFiles(String path, int printerId) {
+    final dir = '/${path.split('/').where((p) => p.isNotEmpty).join('/')}'
+        .replaceAll(RegExp(r'/$'), '');
+    final listing =
+        _seededPrinterFiles(dir.isEmpty ? '/' : dir, printerId)
+            as Map<String, dynamic>;
+    final removed = _removedFiles[printerId] ?? const <String>{};
+    return {
+      ...listing,
+      // The key a Printbuddy's listing carries and a Bambuddy's does not: what
+      // the app reads to know uploads and starts exist.
+      'supported_print_extensions': const [
+        '.3mf',
+        '.bgcode',
+        '.g',
+        '.gco',
+        '.gcode',
+      ],
+      'files': [
+        for (final f in listing['files'] as List)
+          if (!removed.contains((f as Map)['path'])) f,
+        for (final f in _uploadedFiles[printerId] ?? const [])
+          if ((f['path'] as String).substring(
+                0,
+                (f['path'] as String).lastIndexOf('/'),
+              ) ==
+              dir)
+            f,
+      ],
+    };
+  }
+
+  Object _seededPrinterFiles(String path, int printerId) {
+    final provider = rowById(_printers, printerId)?['provider'];
+    if (provider is String && provider != 'bambu') {
+      return {'path': path, 'files': _gcodeStorage(path, provider)};
+    }
     final files = switch (path) {
       '/' => [
         {'name': 'cache', 'path': '/cache', 'is_directory': true, 'size': 0},

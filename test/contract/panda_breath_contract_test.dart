@@ -27,7 +27,7 @@ void main() {
     if (contractSkipReason != null) return;
     dio = await authenticatedDio();
     final printers = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
-    final first = printers.first as Map<String, dynamic>;
+    final first = printers.firstWhere(isSeededRow) as Map<String, dynamic>;
     printerId = first['id'] as int;
     serial = first['serial_number'] as String;
     final raw = (await dio.get<Map<String, dynamic>>(

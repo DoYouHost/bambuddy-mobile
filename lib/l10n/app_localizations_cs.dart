@@ -1284,7 +1284,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Tento server zatím neukládá ručně zadanou hmotnost filamentu. Aktualizujte bambuddy.';
+      'Tento server zatím neukládá ručně zadanou hmotnost filamentu. Aktualizujte server.';
 
   @override
   String get archiveHasTimelapse => 'Má časosběr';
@@ -2246,7 +2246,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'Na této adrese není server Bambuddy. Zkontrolujte port a odstraňte cestu za ním.';
+      'Na této adrese není server kompatibilní s Bambuddy. Zkontrolujte port a odstraňte cestu za ním.';
 
   @override
   String get errInvalidCredentials => 'Nesprávné uživatelské jméno nebo heslo';
@@ -3571,7 +3571,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Tento server je pro hromadné úpravy příliš starý. Aktualizujte bambuddy nebo upravujte cívky jednotlivě.';
+      'Tento server je pro hromadné úpravy příliš starý. Aktualizujte server nebo upravujte cívky jednotlivě.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -6522,7 +6522,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'Tento server uvolní podložku pouze u připojené tiskárny. Pro použití u vypnuté tiskárny aktualizujte bambuddy.';
+      'Tento server uvolní podložku pouze u připojené tiskárny. Pro použití u vypnuté tiskárny aktualizujte server.';
 
   @override
   String get pfmTitle => 'Správce souborů';
@@ -8487,7 +8487,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'Server hodnocení neuložil. Pro zaznamenávání výsledků tisku aktualizujte bambuddy.';
+      'Server hodnocení neuložil. Pro zaznamenávání výsledků tisku aktualizujte server.';
 
   @override
   String get queueOptConfirmOutcome => 'Zeptat se na výsledek';
@@ -12380,4 +12380,136 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Počítáno pomocí otevřeného softwaru Aptabase na vlastním serveru vývojáře.';
+
+  @override
+  String get addPrinterType => 'Typ tiskárny';
+
+  @override
+  String get addPrinterHost => 'Název hostitele nebo IP adresa';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID tiskárny';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL OctoPrintu';
+
+  @override
+  String get addPrinterApiUrl => 'URL rozhraní API (volitelné)';
+
+  @override
+  String get addPrinterApiUrlHelp => 'Jen pro jiný port nebo reverzní proxy.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token API (volitelný)';
+
+  @override
+  String get addPrinterApiKey => 'Klíč API';
+
+  @override
+  String get addPrinterPassword => 'Heslo nebo klíč API';
+
+  @override
+  String get addPrinterAccessToken => 'Přístupový token';
+
+  @override
+  String get addPrinterUsername => 'Uživatelské jméno';
+
+  @override
+  String get addPrinterUsernameHelp => 'Prázdné pole znamená maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Zobrazit klíč nebo token';
+
+  @override
+  String get addPrinterHideSecret => 'Skrýt klíč nebo token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'Server před uložením ověří spojení. Při chybné adrese nebo klíči zobrazí chybu a nic nevytvoří.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Nepodařilo se připojit k tiskárně. Zkontrolujte adresu a klíč nebo token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint klíč API nepřijal. Zkopírujte uživatelský nebo aplikační klíč z jeho nastavení.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'Klíči OctoPrintu chybí oprávnění: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Příkon při tisku (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Průměrný odběr pro odhad energie. Bez odhadu ponechte prázdné.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Zadejte číslo od 0 do 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'Firmware této tiskárny nepřijímá příkazy pohybu.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'Firmware této tiskárny tady nepřijímá cílovou hodnotu.';
+
+  @override
+  String get cameraNotSetUp => 'Pro tuto tiskárnu není nastavená kamera';
+
+  @override
+  String get pfmUpload => 'Nahrát soubor';
+
+  @override
+  String get pfmUploading => 'Nahrávání…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Do tiskárny lze posílat jen soubory G-code, BGCode a 3MF';
+
+  @override
+  String pfmUploaded(String name) {
+    return 'Soubor $name nahrán';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Už je v tiskárně';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name už v této složce je. Volba „Ponechat oba“ uloží nový soubor jako očíslovanou kopii.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Ponechat oba';
+
+  @override
+  String get pfmReplace => 'Nahradit';
+
+  @override
+  String get pfmPrint => 'Tisknout';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Spustit tisk?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Vytisknout $file na tiskárně $printer hned? Tisk začne po potvrzení.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Tiskne se $file';
+  }
+
+  @override
+  String get demoServerTitle => 'Ukázkový server';
+
+  @override
+  String get demoServerBody =>
+      'Který server má ukázka napodobit? Printbuddy ukazuje jen to, co tento fork má.';
 }

@@ -21,7 +21,7 @@ void main() {
     setUpAll(() async {
       dio = await authenticatedDio();
       final printers = (await dio.get<List<dynamic>>(Endpoints.printers)).data!;
-      final first = printers.first as Map;
+      final first = printers.firstWhere(isSeededRow) as Map;
       printerId = first['id'] as int;
       serial = first['serial_number'] as String;
     });

@@ -118,14 +118,14 @@ void main() {
       final newer = HeaterHistoryRepository(dio, ServerVersionService(dio));
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '0.2.4.8', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '0.2.4.8', 'repo': 'maziggy/bambuddy'}),
       );
       expect(await newer.historyCapability.supported, isTrue);
 
       final current = HeaterHistoryRepository(dio, ServerVersionService(dio));
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '1.2.5.1', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '1.2.5.1', 'repo': 'maziggy/bambuddy'}),
       );
       expect(await current.historyCapability.supported, isTrue);
     });

@@ -20,6 +20,13 @@ import '../core/models/wled_config.dart';
 /// response body (`detail.code`), which the generic [mapDioException] discards.
 enum CreatePrinterFailure {
   connectionFailed,
+
+  /// An OctoPrint that answered but did not accept the key.
+  octoprintKeyRejected,
+
+  /// An OctoPrint that took the key, which lacks permissions
+  /// ([CreatePrinterException.missing]).
+  octoprintPermissions,
   duplicateSerial,
   forbidden,
   generic,
@@ -28,9 +35,12 @@ enum CreatePrinterFailure {
 /// Thrown by [PrintersRepository.createPrinter]. Auth (401) still bubbles as an
 /// [AuthException] so the app redirects to setup as usual.
 class CreatePrinterException implements Exception {
-  const CreatePrinterException(this.reason);
+  const CreatePrinterException(this.reason, {this.missing = const []});
 
   final CreatePrinterFailure reason;
+
+  /// The permissions an OctoPrint key lacks, as the server names them.
+  final List<String> missing;
 
   @override
   String toString() => 'CreatePrinterException($reason)';
@@ -69,6 +79,13 @@ class PrintersRepository {
     _serverVersion,
   );
 
+  /// Whether a printer can be something other than a Bambu (`provider`, Printbuddy).
+  /// Every row of a server that has it carries the key; a Bambuddy's rows never do.
+  late final printerProvidersCapability = ObservedCapability(
+    ServerFeature.printerProviders,
+    _serverVersion,
+  );
+
   /// Whether the server holds the jobs of a user without
   /// `queue:start_unreviewed` for review (#1620). Every daily of the cycle
   /// reports `1.2.6b1`, so no version can answer, and nothing on the queue
@@ -92,6 +109,13 @@ class PrintersRepository {
     });
     reviewGateCapability.observeKey(body.firstOrNull, 'wear_cost_per_hour');
     wledCapability.observeKey(body.firstOrNull, 'wled_config');
+    // Any row: a server that has providers sends the key on every one, and a
+    // list that mixes shapes (the demo's) must not be settled by its first.
+    if (body.isNotEmpty) {
+      printerProvidersCapability.observe(
+        present: body.any((r) => r is Map && r.containsKey('provider')),
+      );
+    }
     return parseJsonList(body, Printer.fromJson);
   }
 
@@ -318,6 +342,18 @@ class PrintersRepository {
   /// string, e.g. duplicate serial).
   CreatePrinterException _classify400(dynamic body) {
     final detail = body is Map ? body['detail'] : null;
+    if (detail is Map && detail['code'] == 'octoprint_api_key_invalid') {
+      return const CreatePrinterException(
+        CreatePrinterFailure.octoprintKeyRejected,
+      );
+    }
+    if (detail is Map && detail['code'] == 'octoprint_permissions_missing') {
+      final names = detail['missing_permissions'];
+      return CreatePrinterException(
+        CreatePrinterFailure.octoprintPermissions,
+        missing: [if (names is List) ...names.whereType<String>()],
+      );
+    }
     if (detail is Map && detail['code'] == 'printer_connection_failed') {
       return const CreatePrinterException(
         CreatePrinterFailure.connectionFailed,

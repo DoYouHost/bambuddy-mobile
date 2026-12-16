@@ -64,6 +64,44 @@ void main() {
     });
   });
 
+  group('plateClearPending while a print is under way', () {
+    test('is not pending: nothing waits on the plate of a running job', () {
+      for (final state in ['RUNNING', 'PAUSE', 'PREPARE']) {
+        final printing = PrinterStatus(
+          id: 1,
+          connected: true,
+          state: state,
+          awaitingPlateClear: true,
+        );
+        expect(
+          plateClearPending(printing, gateEnabled: () => true),
+          isFalse,
+          reason: state,
+        );
+      }
+    });
+
+    test(
+      'is pending once the job is over, and for a printer that went off',
+      () {
+        const finished = PrinterStatus(
+          id: 1,
+          connected: true,
+          state: 'FINISH',
+          awaitingPlateClear: true,
+        );
+        const goneOff = PrinterStatus(
+          id: 1,
+          connected: false,
+          state: 'RUNNING',
+          awaitingPlateClear: true,
+        );
+        expect(plateClearPending(finished, gateEnabled: () => true), isTrue);
+        expect(plateClearPending(goneOff, gateEnabled: () => true), isTrue);
+      },
+    );
+  });
+
   group('plateClearPending', () {
     const dirty = PrinterStatus(
       id: 1,
@@ -218,6 +256,65 @@ void main() {
       tester,
     ) async {
       expect(await offered(tester, status: dirty, gateOn: true), isTrue);
+    });
+
+    testWidgets('not while a print is under way, whatever the flag says', (
+      tester,
+    ) async {
+      for (final state in ['RUNNING', 'PAUSE', 'PREPARE']) {
+        final printing = PrinterStatus(
+          id: 1,
+          connected: true,
+          state: state,
+          awaitingPlateClear: true,
+        );
+        expect(
+          await offered(tester, status: printing, gateOn: true),
+          isFalse,
+          reason: state,
+        );
+      }
+    });
+
+    testWidgets('not on a Klipper and an OctoPrint mid-print, as captured', (
+      tester,
+    ) async {
+      for (final provider in ['klipper', 'octoprint']) {
+        final status = PrinterStatus.fromJson(
+          readFixture('printbuddy/status_${provider}_printing.json')
+              as Map<String, dynamic>,
+        );
+        expect(status.awaitingPlateClear, isTrue, reason: 'as the server sent');
+        expect(
+          await offered(tester, status: status, gateOn: true),
+          isFalse,
+          reason: provider,
+        );
+      }
+    });
+
+    testWidgets(
+      'a printer that went off keeps the state it had, and is offered it',
+      (tester) async {
+        // The watch is handed it so, unmerged: `RUNNING`, not connected.
+        const goneOff = PrinterStatus(
+          id: 1,
+          connected: false,
+          state: 'RUNNING',
+          awaitingPlateClear: true,
+        );
+        expect(await offered(tester, status: goneOff, gateOn: true), isTrue);
+      },
+    );
+
+    testWidgets('a finished job still offers it', (tester) async {
+      const finished = PrinterStatus(
+        id: 1,
+        connected: true,
+        state: 'FINISH',
+        awaitingPlateClear: true,
+      );
+      expect(await offered(tester, status: finished, gateOn: true), isTrue);
     });
 
     testWidgets('an unreachable printer is offered it too', (tester) async {

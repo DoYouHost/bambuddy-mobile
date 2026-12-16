@@ -75,6 +75,26 @@ void main() {
         if (!seededJobs.contains(i.id)) i,
     ];
 
+    /// A Bambuddy's rule comes with its number (1.3.3). A server with no such
+    /// number (a Printbuddy, which has none of it) is asked: a job for a model the
+    /// file was not sliced for, and what it answers.
+    Future<bool> serverGates() async {
+      if (await contractHasBambuddyNumber()) return contractAtLeast(1, 3, 3);
+      try {
+        await queue.addFromLibraryFile(
+          other.id,
+          printerId: printerId,
+          options: const QueueCreateOptions(manualStart: true),
+        );
+        for (final job in await added()) {
+          await queue.delete(job.id);
+        }
+        return false;
+      } on AppApiException catch (e) {
+        return e.statusCode == 400;
+      }
+    }
+
     /// A refusal of the model, and no other 400.
     final refused = throwsA(
       isA<AppApiException>()
@@ -96,11 +116,10 @@ void main() {
         Endpoints.printer(printerId),
         data: {'is_active': false},
       );
-      final v = await contractServerVersion();
-      gated = v.major > 1 || v.minor > 3 || (v.minor == 3 && v.patch >= 3);
       seededJobs = {for (final i in await queue.fetch()) i.id};
       other = await upload('N1');
       family = await upload('C12');
+      gated = await serverGates();
     });
 
     // The suite runs on one server: nothing of this file stays behind.

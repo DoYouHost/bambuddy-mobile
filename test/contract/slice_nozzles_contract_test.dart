@@ -171,9 +171,7 @@ void main() {
       dio = await authenticatedDio();
       slicer = SlicerRepository(dio);
       library = LibraryRepository(dio);
-      served = (await contractServerVersion()).supports(
-        ServerFeature.sliceNozzles,
-      );
+      served = await contractServes(ServerFeature.sliceNozzles);
       final settings = (await dio.get<Map<String, dynamic>>(_settings)).data!;
       settingsBefore = {for (final k in settingKeys) k: settings[k]};
       await dio.patch<dynamic>(

@@ -21,7 +21,9 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: reads == 1 ? 500 : 200,
-              data: reads == 1 ? null : {'version': '1.2.6', 'repo': 'x/y'},
+              data: reads == 1
+                  ? null
+                  : {'version': '1.2.6', 'repo': 'maziggy/bambuddy'},
             ),
           );
         },

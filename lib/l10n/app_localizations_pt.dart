@@ -1270,7 +1270,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Este servidor ainda não guarda um peso de filamento introduzido. Atualize o bambuddy.';
+      'Este servidor ainda não guarda um peso de filamento introduzido. Atualize o servidor.';
 
   @override
   String get archiveHasTimelapse => 'Tem timelapse';
@@ -2236,7 +2236,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'Este endereço não é de um servidor Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
+      'Este endereço não é de um servidor compatível com o Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
 
   @override
   String get errInvalidCredentials => 'Utilizador ou palavra-passe inválidos';
@@ -3550,7 +3550,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Este servidor é demasiado antigo para edição em massa. Atualize o bambuddy ou edite as bobinas uma a uma.';
+      'Este servidor é demasiado antigo para edição em massa. Atualize o servidor ou edite as bobinas uma a uma.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -6510,7 +6510,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'Este servidor só liberta a placa com a impressora online. Atualize o bambuddy para o fazer numa impressora desligada.';
+      'Este servidor só liberta a placa com a impressora online. Atualize o servidor para o fazer numa impressora desligada.';
 
   @override
   String get pfmTitle => 'Gestor de ficheiros';
@@ -8471,7 +8471,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'O servidor não guardou o veredicto. Atualize o bambuddy para registar os resultados das impressões.';
+      'O servidor não guardou o veredicto. Atualize o servidor para registar os resultados das impressões.';
 
   @override
   String get queueOptConfirmOutcome => 'Perguntar o resultado';
@@ -12384,6 +12384,138 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Contado com o Aptabase, software de código aberto, no servidor do próprio programador.';
+
+  @override
+  String get addPrinterType => 'Tipo de impressora';
+
+  @override
+  String get addPrinterHost => 'Nome do anfitrião ou endereço IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID da impressora';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL do OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'URL da API (opcional)';
+
+  @override
+  String get addPrinterApiUrlHelp => 'Só para outra porta ou um proxy inverso.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token da API (opcional)';
+
+  @override
+  String get addPrinterApiKey => 'Chave da API';
+
+  @override
+  String get addPrinterPassword => 'Palavra-passe ou chave da API';
+
+  @override
+  String get addPrinterAccessToken => 'Token de acesso';
+
+  @override
+  String get addPrinterUsername => 'Nome de utilizador';
+
+  @override
+  String get addPrinterUsernameHelp => 'Deixe vazio para usar maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Mostrar chave ou token';
+
+  @override
+  String get addPrinterHideSecret => 'Ocultar chave ou token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'O servidor verifica a ligação antes de guardar, por isso um endereço ou uma chave errados são comunicados e nada é criado.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Não foi possível ligar à impressora. Verifique o endereço e a chave ou o token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'O OctoPrint não aceitou a chave da API. Copie uma chave de utilizador ou de aplicação das suas definições.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'À chave do OctoPrint faltam permissões: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Potência ao imprimir (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Consumo médio, para a estimativa de energia. Deixe vazio para nenhum.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Introduza um número de 0 a 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'O firmware desta impressora não aceita comandos de movimento.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'O firmware desta impressora não aceita aqui uma temperatura alvo.';
+
+  @override
+  String get cameraNotSetUp => 'Esta impressora não tem câmara configurada';
+
+  @override
+  String get pfmUpload => 'Enviar ficheiro';
+
+  @override
+  String get pfmUploading => 'A enviar…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Só é possível enviar ficheiros G-code, BGCode e 3MF para a impressora';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name enviado';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Já está na impressora';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name já está nesta pasta. «Manter ambos» guarda o novo ficheiro como cópia numerada.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Manter ambos';
+
+  @override
+  String get pfmReplace => 'Substituir';
+
+  @override
+  String get pfmPrint => 'Imprimir';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Iniciar a impressão?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Imprimir $file em $printer agora? Começa assim que confirmar.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'A imprimir $file';
+  }
+
+  @override
+  String get demoServerTitle => 'Servidor de demonstração';
+
+  @override
+  String get demoServerBody =>
+      'Que servidor deve a demonstração representar? Um Printbuddy mostra apenas o que esse fork tem.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -13655,7 +13787,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Este servidor ainda não salva um peso de filamento digitado. Atualize o bambuddy.';
+      'Este servidor ainda não salva um peso de filamento digitado. Atualize o servidor.';
 
   @override
   String get archiveHasTimelapse => 'Tem timelapse';
@@ -14613,7 +14745,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get errNotBambuddy =>
-      'Este endereço não é de um servidor Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
+      'Este endereço não é de um servidor compatível com o Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
 
   @override
   String get errInvalidCredentials => 'Usuário ou senha inválidos';
@@ -15938,7 +16070,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Este servidor é antigo demais para edição em massa. Atualize o bambuddy ou edite as bobinas uma a uma.';
+      'Este servidor é antigo demais para edição em massa. Atualize o servidor ou edite as bobinas uma a uma.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -18900,7 +19032,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get plateClearNeedsOnline =>
-      'Este servidor só libera a placa com a impressora conectada. Atualize o bambuddy para fazer isso em uma impressora desligada.';
+      'Este servidor só libera a placa com a impressora conectada. Atualize o servidor para fazer isso em uma impressora desligada.';
 
   @override
   String get pfmTitle => 'Gerenciador de arquivos';
@@ -20862,7 +20994,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get outcomeUnsupported =>
-      'O servidor não armazenou o veredito. Atualize o bambuddy para registrar os resultados das impressões.';
+      'O servidor não armazenou o veredito. Atualize o servidor para registrar os resultados das impressões.';
 
   @override
   String get queueOptConfirmOutcome => 'Perguntar o resultado';
@@ -24775,4 +24907,136 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get usageServerNote =>
       'Contado com o Aptabase, software de código aberto, no servidor do próprio desenvolvedor.';
+
+  @override
+  String get addPrinterType => 'Tipo de impressora';
+
+  @override
+  String get addPrinterHost => 'Nome do host ou endereço IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID da impressora';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL do OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'URL da API (opcional)';
+
+  @override
+  String get addPrinterApiUrlHelp => 'Só para outra porta ou um proxy reverso.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token da API (opcional)';
+
+  @override
+  String get addPrinterApiKey => 'Chave da API';
+
+  @override
+  String get addPrinterPassword => 'Senha ou chave da API';
+
+  @override
+  String get addPrinterAccessToken => 'Token de acesso';
+
+  @override
+  String get addPrinterUsername => 'Nome de usuário';
+
+  @override
+  String get addPrinterUsernameHelp => 'Deixe vazio para usar maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Mostrar chave ou token';
+
+  @override
+  String get addPrinterHideSecret => 'Ocultar chave ou token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'O servidor verifica a conexão antes de salvar, então um endereço ou uma chave errados são informados e nada é criado.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Não foi possível conectar à impressora. Verifique o endereço e a chave ou o token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'O OctoPrint não aceitou a chave da API. Copie uma chave de usuário ou de aplicativo das configurações dele.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'A chave do OctoPrint não tem as permissões: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Potência ao imprimir (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Consumo médio, para a estimativa de energia. Deixe vazio para nenhum.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Digite um número de 0 a 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'O firmware desta impressora não aceita comandos de movimento.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'O firmware desta impressora não aceita aqui uma temperatura alvo.';
+
+  @override
+  String get cameraNotSetUp => 'Esta impressora não tem câmera configurada';
+
+  @override
+  String get pfmUpload => 'Enviar arquivo';
+
+  @override
+  String get pfmUploading => 'Enviando…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Só é possível enviar arquivos G-code, BGCode e 3MF para a impressora';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name enviado';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Já está na impressora';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name já está nesta pasta. “Manter ambos” salva o novo arquivo como cópia numerada.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Manter ambos';
+
+  @override
+  String get pfmReplace => 'Substituir';
+
+  @override
+  String get pfmPrint => 'Imprimir';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Iniciar a impressão?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Imprimir $file em $printer agora? Começa assim que você confirmar.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Imprimindo $file';
+  }
+
+  @override
+  String get demoServerTitle => 'Servidor de demonstração';
+
+  @override
+  String get demoServerBody =>
+      'Qual servidor a demonstração deve representar? Um Printbuddy mostra apenas o que esse fork tem.';
 }

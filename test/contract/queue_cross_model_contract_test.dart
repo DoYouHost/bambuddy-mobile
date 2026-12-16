@@ -39,9 +39,9 @@ void main() {
       );
       otherFileId = uploaded.data!['id'] as int;
       printerId =
-          (await dio.get<List<dynamic>>(
-                Endpoints.printers,
-              )).data!.cast<Map<String, dynamic>>().first['id']
+          (await dio.get<List<dynamic>>(Endpoints.printers)).data!
+                  .cast<Map<String, dynamic>>()
+                  .firstWhere(isSeededRow)['id']
               as int;
     });
 

@@ -1298,7 +1298,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Ten serwer nie zapisuje jeszcze ręcznie podanej masy filamentu. Zaktualizuj bambuddy.';
+      'Ten serwer nie zapisuje jeszcze ręcznie podanej masy filamentu. Zaktualizuj serwer.';
 
   @override
   String get archiveHasTimelapse => 'Ma timelapse';
@@ -2275,7 +2275,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'Pod tym adresem nie ma serwera Bambuddy — sprawdź port i usuń ewentualną ścieżkę za nim.';
+      'Pod tym adresem nie ma serwera zgodnego z Bambuddy — sprawdź port i usuń ewentualną ścieżkę za nim.';
 
   @override
   String get errInvalidCredentials => 'Nieprawidłowy login lub hasło';
@@ -3591,7 +3591,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Ten serwer jest za stary na edycję masową. Zaktualizuj bambuddy albo edytuj szpule pojedynczo.';
+      'Ten serwer jest za stary na edycję masową. Zaktualizuj serwer albo edytuj szpule pojedynczo.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -6578,7 +6578,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'Ten serwer zwalnia płytę tylko przy podłączonej drukarce. Zaktualizuj bambuddy, aby robić to na wyłączonej.';
+      'Ten serwer zwalnia płytę tylko przy podłączonej drukarce. Zaktualizuj serwer, aby robić to na wyłączonej.';
 
   @override
   String get pfmTitle => 'Menedżer plików';
@@ -8559,7 +8559,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'Serwer nie zapisał oceny. Zaktualizuj bambuddy, aby zapisywać oceny wydruków.';
+      'Serwer nie zapisał oceny. Zaktualizuj serwer, aby zapisywać oceny wydruków.';
 
   @override
   String get queueOptConfirmOutcome => 'Zapytaj o wynik';
@@ -12479,4 +12479,137 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Liczymy to w Aptabase, otwartym oprogramowaniu, na serwerze dewelopera.';
+
+  @override
+  String get addPrinterType => 'Typ drukarki';
+
+  @override
+  String get addPrinterHost => 'Nazwa hosta lub adres IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID drukarki';
+
+  @override
+  String get addPrinterOctoprintUrl => 'Adres URL OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'Adres API (opcjonalnie)';
+
+  @override
+  String get addPrinterApiUrlHelp =>
+      'Tylko dla innego portu albo zwrotnego proxy.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token API (opcjonalnie)';
+
+  @override
+  String get addPrinterApiKey => 'Klucz API';
+
+  @override
+  String get addPrinterPassword => 'Hasło lub klucz API';
+
+  @override
+  String get addPrinterAccessToken => 'Token dostępu';
+
+  @override
+  String get addPrinterUsername => 'Nazwa użytkownika';
+
+  @override
+  String get addPrinterUsernameHelp => 'Zostaw puste, aby użyć maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Pokaż klucz lub token';
+
+  @override
+  String get addPrinterHideSecret => 'Ukryj klucz lub token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'Serwer sprawdza połączenie przed zapisem, więc błędny adres lub klucz zostanie zgłoszony i nic nie powstanie.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Nie udało się połączyć z drukarką. Sprawdź adres oraz klucz lub token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint nie przyjął klucza API. Skopiuj klucz użytkownika lub aplikacji z jego ustawień.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'Kluczowi OctoPrint brakuje uprawnień: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Pobór mocy podczas druku (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Średni pobór, do szacowania energii. Puste oznacza brak.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Wpisz liczbę od 0 do 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'Firmware tej drukarki nie przyjmuje poleceń ruchu.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'Firmware tej drukarki nie przyjmuje tu temperatury docelowej.';
+
+  @override
+  String get cameraNotSetUp => 'Ta drukarka nie ma skonfigurowanej kamery';
+
+  @override
+  String get pfmUpload => 'Wyślij plik';
+
+  @override
+  String get pfmUploading => 'Wysyłanie…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Do drukarki można wysłać tylko pliki G-code, BGCode i 3MF';
+
+  @override
+  String pfmUploaded(String name) {
+    return 'Wysłano $name';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Już jest na drukarce';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name już jest w tym folderze. „Zachowaj oba” zapisze nowy plik jako kopię z numerem.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Zachowaj oba';
+
+  @override
+  String get pfmReplace => 'Zastąp';
+
+  @override
+  String get pfmPrint => 'Drukuj';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Rozpocząć drukowanie?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Wydrukować $file na $printer? Drukarka zacznie od razu po potwierdzeniu.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Drukowanie: $file';
+  }
+
+  @override
+  String get demoServerTitle => 'Serwer demo';
+
+  @override
+  String get demoServerBody =>
+      'Którym serwerem ma być demo? Printbuddy pokazuje tylko to, co ma ten fork.';
 }

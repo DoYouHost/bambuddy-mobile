@@ -1,0 +1,14 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/printers/",
+    "body": {
+      "name": "Voron",
+      "ip_address": "192.168.4.30",
+      "auto_archive": true,
+      "provider": "klipper",
+      "auth_token": "moon-token",
+      "power_watts": 150.0
+    }
+  }
+]

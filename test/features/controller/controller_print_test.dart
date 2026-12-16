@@ -554,6 +554,18 @@ void main() {
       expect(capturedBody?.containsKey('nozzle_offset_cali'), isTrue);
     });
 
+    testWidgets('and to a printer with a hotend rack', (tester) async {
+      await pump(
+        tester,
+        printer: const Printer(id: 1, name: 'Rack', model: 'H3C'),
+        file: _file(model: 'H3C'),
+      );
+
+      await send(tester);
+
+      expect(capturedBody?.containsKey('nozzle_offset_cali'), isTrue);
+    });
+
     testWidgets('and to no other', (tester) async {
       await pump(tester);
 

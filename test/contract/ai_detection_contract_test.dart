@@ -106,7 +106,9 @@ void main() {
       if (skipOld()) return;
       // The server refuses an id that is no printer (`ensure_printers_exist`).
       final printers = await dio.get<List<dynamic>>(Endpoints.printers);
-      final id = (printers.data!.first as Map<String, dynamic>)['id'] as int;
+      final id =
+          (printers.data!.firstWhere(isSeededRow) as Map<String, dynamic>)['id']
+              as int;
       await patch({'obico_enabled': true, 'obico_enabled_printers': '[$id]'});
 
       final status = (await repo.fetch())!;

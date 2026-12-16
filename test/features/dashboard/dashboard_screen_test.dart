@@ -1068,6 +1068,52 @@ void main() {
     );
   });
 
+  testWidgets('a job with no estimate is not next free and shows no 0 min', (
+    tester,
+  ) async {
+    PrinterWithStatus printing(int id, String name, int minutes, int layers) =>
+        PrinterWithStatus(
+          printer: Printer(id: id, name: name),
+          status: PrinterStatus(
+            id: id,
+            connected: true,
+            state: 'RUNNING',
+            progress: 40,
+            remainingTime: minutes,
+            totalLayers: layers,
+          ),
+        );
+    Finder header(String text) => find.textContaining(
+      '${pl.nextAvailableLabel}$text',
+      findRichText: true,
+    );
+
+    await tester.pumpWidget(
+      _app(
+        DashboardState(
+          printers: [
+            printing(1, 'Voron', 0, 0),
+            printing(2, 'A1 mini', 12, 100),
+          ],
+        ),
+      ),
+    );
+    expect(header('A1 mini'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _app(DashboardState(printers: [printing(1, 'Voron', 0, 0)])),
+    );
+    expect(header('Voron (40%)'), findsOneWidget);
+
+    // A Bambu in its last minute: same zero, layers counted, still no figure.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _app(DashboardState(printers: [printing(2, 'A1 mini', 0, 100)])),
+    );
+    expect(header('A1 mini (40%)'), findsOneWidget);
+  });
+
   testWidgets('a refused permission does not spend the one-time onboarding', (
     tester,
   ) async {

@@ -20,6 +20,9 @@ ignored_rules = [
   "UPPERCASE_SENTENCE_START",
   "COMMA_PARENTHESIS_WHITESPACE",
   "NIETYPOWA_KOMBINACJA_DUZYCH_I_MALYCH_LITER",
+  # "BGCode" is the name of a file format (Prusa's binary G-code), not an
+  # abbreviation to be inflected with a hyphen.
+  "SKROTOWCE_BEZ_DYWIZU",
   # German UI conventions: no non-breaking space required before ellipsis,
   # units or in abbreviations.
   "AUSLASSUNGSPUNKTE_LEERZEICHEN",
@@ -161,6 +164,11 @@ known_words = [
   "h", "gcode", "dpi",
   # Brands and licences the copy names outright, and the US paper size.
   "Dymo", "Affero", "Keystore", "Letter", "Handy",
+  # PrusaLink's own default user name, quoted as the printer's firmware spells it.
+  "maker",
+  # The fork this app also talks to, and what it is called in Polish.
+  "printbuddy",
+  "fork",
   # Additional brands, products, technical terms and UI acronyms.
   "Lab", "Studio", "Cloud", "Brother", "Authenticator", "Ludicrous",
   # BIQU's chamber heater, which the copy names as its maker does.

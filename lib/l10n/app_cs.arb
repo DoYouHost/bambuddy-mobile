@@ -340,7 +340,7 @@
   "archiveFilamentNotANumber": "Zadejte číslo nebo ponechte prázdné pro vymazání hmotnosti.",
   "archiveFilamentOutOfRange": "Hmotnost od 0 do {max} g.",
   "archiveFilamentSaved": "Hmotnost filamentu uložena",
-  "archiveFilamentUnsupported": "Tento server zatím neukládá ručně zadanou hmotnost filamentu. Aktualizujte bambuddy.",
+  "archiveFilamentUnsupported": "Tento server zatím neukládá ručně zadanou hmotnost filamentu. Aktualizujte server.",
   "archiveHasTimelapse": "Má časosběr",
   "archiveHasPhotos": "{count, plural, =1{Má fotografii} few{Má {count} fotografie} other{Má {count} fotografií}}",
   "timelapseTitle": "Časosběr",
@@ -602,7 +602,7 @@
   "errClientCertRefused": "Server vyžaduje platný klientský certifikát",
   "errConnection": "Chyba spojení",
   "errMalformedResponse": "Nesprávný formát odpovědi serveru",
-  "errNotBambuddy": "Na této adrese není server Bambuddy. Zkontrolujte port a odstraňte cestu za ním.",
+  "errNotBambuddy": "Na této adrese není server kompatibilní s Bambuddy. Zkontrolujte port a odstraňte cestu za ním.",
   "errInvalidCredentials": "Nesprávné uživatelské jméno nebo heslo",
   "errTwoFactorUnsupported": "Účet vyžaduje dvoufázové ověření, které tato verze nepodporuje. Použijte klíč API (na serveru Nastavení → Klíče API).",
   "errTwoFactorCodeRejected": "Nesprávný kód – zkontrolujte ho a zkuste to znovu.",
@@ -943,7 +943,7 @@
   "inventoryBulkEditApply": "Použít na {count} {count, plural, one{cívku} few{cívky} other{cívek}}",
   "inventoryBulkEditConfirmTitle": "Změnit {count} {count, plural, one{cívku} few{cívky} other{cívek}}?",
   "inventoryBulkEditConfirmBody": "{fields, plural, one{U každé vybrané cívky se přepíše {fields} pole.} few{U každé vybrané cívky se přepíší {fields} pole.} other{U každé vybrané cívky se přepíše {fields} polí.}}",
-  "inventoryBulkEditUnsupported": "Tento server je pro hromadné úpravy příliš starý. Aktualizujte bambuddy nebo upravujte cívky jednotlivě.",
+  "inventoryBulkEditUnsupported": "Tento server je pro hromadné úpravy příliš starý. Aktualizujte server nebo upravujte cívky jednotlivě.",
   "inventoryBulkEditConfirmSuppliers": "Dodavatelé budou přidáni ke všem vybraným cívkám.",
   "inventoryApply": "Použít",
   "inventoryLabelsTitle": "Tisk štítků cívek",
@@ -1769,7 +1769,7 @@
   "plateClearAction": "Označit podložku jako prázdnou",
   "plateClearBadge": "Podložka není vyprázdněná",
   "plateClearedSnack": "Podložka označena jako prázdná",
-  "plateClearNeedsOnline": "Tento server uvolní podložku pouze u připojené tiskárny. Pro použití u vypnuté tiskárny aktualizujte bambuddy.",
+  "plateClearNeedsOnline": "Tento server uvolní podložku pouze u připojené tiskárny. Pro použití u vypnuté tiskárny aktualizujte server.",
   "pfmTitle": "Správce souborů",
   "pfmTooltip": "Soubory v tiskárně",
   "pfmStorageUsed": "Využito: {size}",
@@ -2315,7 +2315,7 @@
   "outcomeSavedGood": "Označeno jako dobrý výtisk",
   "outcomeSavedReject": "Označeno jako zmetek",
   "outcomeCleared": "Hodnocení odstraněno",
-  "outcomeUnsupported": "Server hodnocení neuložil. Pro zaznamenávání výsledků tisku aktualizujte bambuddy.",
+  "outcomeUnsupported": "Server hodnocení neuložil. Pro zaznamenávání výsledků tisku aktualizujte server.",
   "queueOptConfirmOutcome": "Zeptat se na výsledek",
   "queueOptConfirmOutcomeDesc": "Po dokončení se zeptat, zda tisk dopadl dobře",
   "queueSettingsOutcomeHeader": "Výsledek tisku",
@@ -3391,5 +3391,81 @@
   "usageNotSentSecrets": "Adresa serveru, hesla a klíče",
   "usageNotSentDevice": "Model telefonu",
   "usageSentServer": "Verze vašeho serveru bambuddy, pouze čísla",
-  "usageServerNote": "Počítáno pomocí otevřeného softwaru Aptabase na vlastním serveru vývojáře."
+  "usageServerNote": "Počítáno pomocí otevřeného softwaru Aptabase na vlastním serveru vývojáře.",
+  "addPrinterType": "Typ tiskárny",
+  "addPrinterHost": "Název hostitele nebo IP adresa",
+  "addPrinterPrinterUuid": "UUID tiskárny",
+  "addPrinterOctoprintUrl": "URL OctoPrintu",
+  "addPrinterApiUrl": "URL rozhraní API (volitelné)",
+  "addPrinterApiUrlHelp": "Jen pro jiný port nebo reverzní proxy.",
+  "addPrinterTokenOptional": "Token API (volitelný)",
+  "addPrinterApiKey": "Klíč API",
+  "addPrinterPassword": "Heslo nebo klíč API",
+  "addPrinterAccessToken": "Přístupový token",
+  "addPrinterUsername": "Uživatelské jméno",
+  "addPrinterUsernameHelp": "Prázdné pole znamená maker.",
+  "addPrinterRevealSecret": "Zobrazit klíč nebo token",
+  "addPrinterHideSecret": "Skrýt klíč nebo token",
+  "addPrinterConnectionNoteHttp": "Server před uložením ověří spojení. Při chybné adrese nebo klíči zobrazí chybu a nic nevytvoří.",
+  "addPrinterErrConnectionHttp": "Nepodařilo se připojit k tiskárně. Zkontrolujte adresu a klíč nebo token.",
+  "addPrinterErrOctoprintKey": "OctoPrint klíč API nepřijal. Zkopírujte uživatelský nebo aplikační klíč z jeho nastavení.",
+  "addPrinterErrOctoprintPermissions": "Klíči OctoPrintu chybí oprávnění: {permissions}.",
+  "@addPrinterErrOctoprintPermissions": {
+    "placeholders": {
+      "permissions": {
+        "type": "String"
+      }
+    }
+  },
+  "editPrinterPowerWatts": "Příkon při tisku (W)",
+  "editPrinterPowerWattsHelp": "Průměrný odběr pro odhad energie. Bez odhadu ponechte prázdné.",
+  "editPrinterPowerWattsInvalid": "Zadejte číslo od 0 do 10000",
+  "controllerMoveUnsupported": "Firmware této tiskárny nepřijímá příkazy pohybu.",
+  "controllerNoTargetControl": "Firmware této tiskárny tady nepřijímá cílovou hodnotu.",
+  "cameraNotSetUp": "Pro tuto tiskárnu není nastavená kamera",
+  "pfmUpload": "Nahrát soubor",
+  "pfmUploading": "Nahrávání…",
+  "pfmUploadUnsupported": "Do tiskárny lze posílat jen soubory G-code, BGCode a 3MF",
+  "pfmUploaded": "Soubor {name} nahrán",
+  "@pfmUploaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmUploadExistsTitle": "Už je v tiskárně",
+  "pfmUploadExistsBody": "{name} už v této složce je. Volba „Ponechat oba“ uloží nový soubor jako očíslovanou kopii.",
+  "@pfmUploadExistsBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmKeepBoth": "Ponechat oba",
+  "pfmReplace": "Nahradit",
+  "pfmPrint": "Tisknout",
+  "pfmPrintConfirmTitle": "Spustit tisk?",
+  "pfmPrintConfirmBody": "Vytisknout {file} na tiskárně {printer} hned? Tisk začne po potvrzení.",
+  "@pfmPrintConfirmBody": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmPrintStarted": "Tiskne se {file}",
+  "@pfmPrintStarted": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "demoServerTitle": "Ukázkový server",
+  "demoServerBody": "Který server má ukázka napodobit? Printbuddy ukazuje jen to, co tento fork má."
 }

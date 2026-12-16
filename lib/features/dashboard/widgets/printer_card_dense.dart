@@ -41,7 +41,8 @@ class _DenseCard extends ConsumerWidget {
     final printerId = item.printer.id;
     final name = item.printer.name;
     final status = this.status;
-    final model = item.printer.model ?? status?.model;
+    final traits = traitsOf(item.printer, status);
+    final model = traits.bambuModel;
     const gap = SizedBox(height: DashSpace.md);
     final refused = ref.watch(
       controlRefusedProvider(ControlPermission.control),
@@ -94,7 +95,7 @@ class _DenseCard extends ConsumerWidget {
             panda: status?.pandaBreath,
             printerId: printerId,
             model: model,
-            chamberHeater: status?.supportsChamberHeater == true,
+            traits: traits,
             activeExtruder: status?.activeExtruder,
             printing: printing,
             nozzles: status?.nozzleRack,
@@ -111,13 +112,18 @@ class _DenseCard extends ConsumerWidget {
             printing: printing,
             canMove: canMove,
             hasFans: hasFans,
+            traits: traits,
           ),
           // The reason there is no light or move, as on the standard card. While
           // printing the strip says it, in place of Pause and Stop.
           if (refused && !printing && (status.connected ?? false))
             const _ForbiddenNote(),
           _DenseFilament(item: item, status: status),
-          _DenseFooter(printerId: printerId, status: status),
+          _DenseFooter(
+            printerId: printerId,
+            status: status,
+            doorSensor: traits.hasDoorSensor,
+          ),
         ],
       ],
     );
@@ -461,6 +467,7 @@ class _DenseTools extends ConsumerWidget {
     required this.printing,
     required this.canMove,
     required this.hasFans,
+    required this.traits,
   });
 
   final int printerId;
@@ -470,6 +477,9 @@ class _DenseTools extends ConsumerWidget {
   final bool printing;
   final bool canMove;
   final bool hasFans;
+
+  /// What the machine has and what its server can do for it.
+  final PrinterTraits traits;
 
   /// From this many tools the row is spread over the card's width.
   static const _spreadFrom = 5;
@@ -491,7 +501,7 @@ class _DenseTools extends ConsumerWidget {
     ).push(MaterialPageRoute<void>(builder: (_) => screen));
 
     final tools = <Widget>[
-      if (connected && !refused)
+      if (connected && !refused && traits.hasChamberLight)
         _ToolButton(
           id: 'controls.light',
           icon: lightOn ? Icons.lightbulb : Icons.lightbulb_outline,
@@ -510,10 +520,14 @@ class _DenseTools extends ConsumerWidget {
           tooltip: l10n.ctrlFans,
           onPressed: () => dashSurfaceSheet<void>(
             context,
-            builder: (_) => _FansSheet(status: status, printerId: printerId),
+            builder: (_) => _FansSheet(
+              status: status,
+              printerId: printerId,
+              traits: traits,
+            ),
           ),
         ),
-      if (connected && !refused && printing)
+      if (connected && !refused && printing && traits.canSetSpeed)
         _SpeedToolButton(printerId: printerId, status: status)
       else if (canMove && !refused)
         _ToolButton(
@@ -525,27 +539,30 @@ class _DenseTools extends ConsumerWidget {
             builder: (_) => _MovementSheet(
               printerId: printerId,
               printerName: printerName,
-              model: model,
+              traits: traits,
             ),
           ),
         ),
       if (connected) ...[
-        _ToolButton(
-          id: 'printer.files',
-          icon: Icons.folder_outlined,
-          tooltip: l10n.pfmTooltip,
-          onPressed: () => push(
-            PrinterFileManagerScreen(
-              printerId: printerId,
-              printerName: printerName,
+        if (traits.canBrowseFiles)
+          _ToolButton(
+            id: 'printer.files',
+            icon: Icons.folder_outlined,
+            tooltip: l10n.pfmTooltip,
+            onPressed: () => push(
+              PrinterFileManagerScreen(
+                printerId: printerId,
+                printerName: printerName,
+                traits: traits,
+              ),
             ),
           ),
-        ),
         Consumer(
           builder: (context, ref, _) {
             final refusal = cameraRefusal(
               l10n,
               ref.watch(cameraAccessProvider(printerId)),
+              hasCamera: traits.hasCamera,
             );
             return _ToolButton(
               id: 'printer.camera',
@@ -562,7 +579,7 @@ class _DenseTools extends ConsumerWidget {
             );
           },
         ),
-        if (printing)
+        if (printing && traits.canSkipObjects)
           _ToolButton(
             id: 'printer.skip_objects',
             icon: Icons.layers_clear_outlined,
@@ -709,12 +726,17 @@ class _SpeedToolButton extends ConsumerWidget {
 /// The fans as a sheet: the cells the standard card lists under "Details", each
 /// opening its own speed sheet as it does there.
 class _FansSheet extends ConsumerWidget {
-  const _FansSheet({required this.status, required this.printerId});
+  const _FansSheet({
+    required this.status,
+    required this.printerId,
+    required this.traits,
+  });
 
   /// The status the sheet was opened with, for the moment the live map has no
   /// entry for this printer.
   final PrinterStatus status;
   final int printerId;
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -750,7 +772,11 @@ class _FansSheet extends ConsumerWidget {
                       ),
                     )
                   else
-                    _FansGrid(status: live ?? status, printerId: printerId),
+                    _FansGrid(
+                      status: live ?? status,
+                      printerId: printerId,
+                      traits: traits,
+                    ),
                 ],
               ),
             ),
@@ -783,14 +809,19 @@ class _DenseFilament extends StatelessWidget {
 /// dp button here with its power draw, and not an icon among the header's, so
 /// the tools stay one row on any printer.
 class _DenseFooter extends ConsumerWidget {
-  const _DenseFooter({required this.printerId, required this.status});
+  const _DenseFooter({
+    required this.printerId,
+    required this.status,
+    required this.doorSensor,
+  });
 
   final int printerId;
   final PrinterStatus status;
+  final bool doorSensor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final figures = _infoFigures(context, status);
+    final figures = _infoFigures(context, status, doorSensor: doorSensor);
     final hasPlug = ref.watch(
       smartPlugsProvider.select((s) => s.plugForPrinterCard(printerId) != null),
     );

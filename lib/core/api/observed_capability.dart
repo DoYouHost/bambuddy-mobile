@@ -204,7 +204,9 @@ class ObservedCapability {
     }
   }
 
-  /// Whether to offer the capability, resolved in the order documented above.
+  /// Whether to offer the capability, resolved in the order documented above. The
+  /// third rung is the flavor's own (`ServerVersionService.declares`): the
+  /// version table for a Bambuddy, the server's manifest for any other.
   Future<bool> get supported async {
     if (_refused) return false;
     final observed = _observed;
@@ -212,6 +214,6 @@ class ObservedCapability {
     final feature = _feature;
     final version = _version;
     if (feature == null || version == null) return whenUnknown;
-    return (await version.current())?.supports(feature) ?? whenUnknown;
+    return await version.declares(feature) ?? whenUnknown;
   }
 }

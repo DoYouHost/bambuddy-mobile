@@ -206,6 +206,28 @@ void main() {
     expect(capturedBody?['nozzle_offset_cali'], true);
   });
 
+  for (final (model, offered) in [
+    ('H3C', true),
+    ('P3C', true),
+    ('P1S', false),
+  ]) {
+    testWidgets('a job sliced for $model: nozzle offset offered $offered', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        queueFormScreen(
+          archiveDraft(model: model),
+          printers: [Printer(id: 1, name: model, model: model)],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await submitQueueForm(tester);
+
+      expect(capturedBody?.containsKey('nozzle_offset_cali'), offered);
+    });
+  }
+
   testWidgets('the next print starts from the options last used', (
     tester,
   ) async {

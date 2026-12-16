@@ -124,4 +124,53 @@ void main() {
       expect(saved['error_text'], hmsX2dChamberHeater.description);
     });
   });
+
+  group(
+    'HomeWidgetPublisher.publish for a Klipper and an OctoPrint mid-print',
+    () {
+      // The payloads the stand-ins really sent, untouched: no layers (`0/0`), no
+      // time left. What the home screen is told to draw.
+      for (final provider in ['klipper', 'octoprint']) {
+        test(
+          'a $provider shows its file and percent, and no layers or time',
+          () async {
+            TestWidgetsFlutterBinding.ensureInitialized();
+            final saved = <String, Object?>{};
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                .setMockMethodCallHandler(const MethodChannel('home_widget'), (
+                  call,
+                ) async {
+                  if (call.method == 'saveWidgetData') {
+                    final args = call.arguments as Map;
+                    saved[args['id'] as String] = args['data'];
+                  }
+                  return true;
+                });
+            addTearDown(
+              () => TestDefaultBinaryMessengerBinding
+                  .instance
+                  .defaultBinaryMessenger
+                  .setMockMethodCallHandler(
+                    const MethodChannel('home_widget'),
+                    null,
+                  ),
+            );
+            final status = PrinterStatus.fromJson(
+              readFixture('printbuddy/status_${provider}_printing.json')
+                  as Map<String, dynamic>,
+            );
+
+            await HomeWidgetPublisher.publish({status.id: status}, pl);
+
+            expect(saved['status_key'], 'printing');
+            expect(saved['printing'], isTrue);
+            expect(saved['progress'], status.progressPercent);
+            expect(saved['print_name'], contains('long4d'));
+            expect(saved['layers'], '', reason: 'the stand-in reports 0/0');
+            expect(saved['eta'], '', reason: 'and no time left');
+          },
+        );
+      }
+    },
+  );
 }

@@ -25,7 +25,7 @@ void main() {
       ).listFiles()).firstWhere((f) => f.filename == 'contract-probe.3mf').id;
       final printer = (await dio.get<List<dynamic>>(
         Endpoints.printers,
-      )).data!.cast<Map<String, dynamic>>().first;
+      )).data!.cast<Map<String, dynamic>>().firstWhere(isSeededRow);
       printerId = printer['id'] as int;
       printerModel = printer['model'] as String;
     });

@@ -21,9 +21,7 @@ void main() {
       // Android answers the zone in the app; here a zone the server must
       // accept stands in, so `tz` reaches the server as it does from a phone.
       repo = ArchiveRepository(dio, null, const _Warsaw());
-      served = (await contractServerVersion()).supports(
-        ServerFeature.archiveCalendar,
-      );
+      served = await contractServes(ServerFeature.archiveCalendar);
     });
 
     test(

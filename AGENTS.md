@@ -29,8 +29,7 @@ Read the logs of the failed job (`gh run list --branch <branch>`,
 behave for the user, which trade-off is wanted. Those are the only questions the
 CI cannot answer.
 
-**No full local suite before a commit.** While you work, run the tests of what you
-touched. The gate is the GitHub run: after a push to `release/*`, **monitor it**
+**The gate is the GitHub run.** After a push to `release/*`, **monitor it**
 (`gh run list --branch release/X.Y.Z`, `gh run watch <id>`) until it is green, and
 do not `just ship` before it is. The same checks, when you want one sooner:
 
@@ -259,6 +258,11 @@ do not stay silent because it was not part of the task.
 - [docs/tv-flavor.md](docs/tv-flavor.md) — plan and decisions for a TV flavor and
   the always-on wall mode. There is **no `tv` flavor** (only `mobile` and `wear`);
   the wall mode lives in `lib/features/wall/`. **Read it before touching either.**
+- [docs/printbuddy-support.md](docs/printbuddy-support.md) — the plan for supporting the
+  Printbuddy server fork (#80): the measured differences, the capability layer that asks
+  the server first, the bed-jog safety rule, the stages and what each decided.
+  **Read it before touching server identity, `ServerVersion`, capability gates or
+  anything that assumes a printer is a Bambu.**
 - [docs/dev-environment.md](docs/dev-environment.md) — the maintainer's local setup:
   toolchain, emulators (narrow AVD, locale, font scale), on-device tests, the local
   contract-test stack, the server reference clone, LanguageTool endpoint.

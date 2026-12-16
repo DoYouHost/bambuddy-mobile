@@ -819,7 +819,7 @@
     }
   },
   "archiveFilamentSaved": "Filament weight saved",
-  "archiveFilamentUnsupported": "This server doesn't store a typed-in filament weight yet. Update bambuddy.",
+  "archiveFilamentUnsupported": "This server doesn't store a typed-in filament weight yet. Update the server.",
   "archiveHasTimelapse": "Has a timelapse",
   "archiveHasPhotos": "{count, plural, =1{Has a photo} other{Has {count} photos}}",
   "@archiveHasPhotos": {
@@ -1417,7 +1417,7 @@
   "errClientCertRefused": "The server needs a valid client certificate",
   "errConnection": "Connection error",
   "errMalformedResponse": "Malformed server response",
-  "errNotBambuddy": "This address is not a Bambuddy server — check the port and remove any path after it.",
+  "errNotBambuddy": "This address is not a Bambuddy-compatible server — check the port and remove any path after it.",
   "errInvalidCredentials": "Invalid username or password",
   "errTwoFactorUnsupported": "Account requires 2FA — not supported in this version. Use an API key (Settings → API Keys on the server).",
   "errTwoFactorCodeRejected": "Wrong code — check it and try again.",
@@ -2335,7 +2335,7 @@
       }
     }
   },
-  "inventoryBulkEditUnsupported": "This server is too old for mass edit. Update bambuddy, or edit the spools one at a time.",
+  "inventoryBulkEditUnsupported": "This server is too old for mass edit. Update the server, or edit the spools one at a time.",
   "inventoryBulkEditConfirmSuppliers": "The suppliers are added to every selected spool.",
   "inventoryApply": "Apply",
   "inventoryLabelsTitle": "Print spool labels",
@@ -4515,7 +4515,7 @@
     "description": "Sentence beside that checkmark button. It is what lets the button be an icon alone — shorten this and the banner stops saying what it is about."
   },
   "plateClearedSnack": "Plate marked as cleared",
-  "plateClearNeedsOnline": "This server releases the plate only while the printer is connected. Update bambuddy to do it on a printer that is switched off.",
+  "plateClearNeedsOnline": "This server releases the plate only while the printer is connected. Update the server to do it on a printer that is switched off.",
   "pfmTitle": "File Manager",
   "pfmTooltip": "Files on printer",
   "pfmStorageUsed": "Used: {size}",
@@ -5609,7 +5609,7 @@
   "@outcomeCleared": {
     "description": "Confirmation after a print's verdict was removed"
   },
-  "outcomeUnsupported": "The server did not store the verdict. Update bambuddy to record print outcomes.",
+  "outcomeUnsupported": "The server did not store the verdict. Update the server to record print outcomes.",
   "@outcomeUnsupported": {
     "description": "Shown when the server answered but did not store the verdict (a server older than the feature)"
   },
@@ -9246,5 +9246,81 @@
   "usageNotSentSecrets": "Server address, passwords and keys",
   "usageNotSentDevice": "Phone model",
   "usageSentServer": "Version of your bambuddy server, numbers only",
-  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server."
+  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server.",
+  "addPrinterType": "Printer type",
+  "addPrinterHost": "Host name or IP address",
+  "addPrinterPrinterUuid": "Printer UUID",
+  "addPrinterOctoprintUrl": "OctoPrint URL",
+  "addPrinterApiUrl": "API URL (optional)",
+  "addPrinterApiUrlHelp": "Only for another port or a reverse proxy.",
+  "addPrinterTokenOptional": "API token (optional)",
+  "addPrinterApiKey": "API key",
+  "addPrinterPassword": "Password or API key",
+  "addPrinterAccessToken": "Access token",
+  "addPrinterUsername": "Username",
+  "addPrinterUsernameHelp": "Leave empty for maker.",
+  "addPrinterRevealSecret": "Show key or token",
+  "addPrinterHideSecret": "Hide key or token",
+  "addPrinterConnectionNoteHttp": "The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.",
+  "addPrinterErrConnectionHttp": "Could not connect to the printer. Check the address and the key or token.",
+  "addPrinterErrOctoprintKey": "OctoPrint did not accept the API key. Copy a user or application key from its settings.",
+  "addPrinterErrOctoprintPermissions": "The OctoPrint key lacks permissions: {permissions}.",
+  "@addPrinterErrOctoprintPermissions": {
+    "placeholders": {
+      "permissions": {
+        "type": "String"
+      }
+    }
+  },
+  "editPrinterPowerWatts": "Power while printing (W)",
+  "editPrinterPowerWattsHelp": "Average draw, for the energy estimate. Leave empty for none.",
+  "editPrinterPowerWattsInvalid": "Enter a number from 0 to 10000",
+  "controllerMoveUnsupported": "This printer's firmware takes no movement commands.",
+  "controllerNoTargetControl": "This printer's firmware takes no target here.",
+  "cameraNotSetUp": "No camera is set up for this printer",
+  "pfmUpload": "Upload file",
+  "pfmUploading": "Uploading…",
+  "pfmUploadUnsupported": "Only G-code, BGCode and 3MF files can be sent to a printer",
+  "pfmUploaded": "{name} uploaded",
+  "@pfmUploaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmUploadExistsTitle": "Already on the printer",
+  "pfmUploadExistsBody": "{name} is already in this folder. Keep both saves the new file as a numbered copy.",
+  "@pfmUploadExistsBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmKeepBoth": "Keep both",
+  "pfmReplace": "Replace",
+  "pfmPrint": "Print",
+  "pfmPrintConfirmTitle": "Start printing?",
+  "pfmPrintConfirmBody": "Print {file} on {printer} now? It starts as soon as you confirm.",
+  "@pfmPrintConfirmBody": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmPrintStarted": "Printing {file}",
+  "@pfmPrintStarted": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "demoServerTitle": "Demo server",
+  "demoServerBody": "Which server should the demo play? A Printbuddy shows only what that fork has."
 }

@@ -44,6 +44,21 @@ that answers this, and it stays open for the rest of the print once answered.
 The one frame turned down is recorded once per print (`previousJob`), with no
 `event`, because the reading gates both the first layer and the milestones.
 
+## A printer that is not a Bambu
+
+A status frame names no provider, so the background service reads each printer's
+from the roster and hands it to the monitor. Unknown is a Bambu, so a Bambuddy is
+judged as before. The monitor never waits for the roster: when a printer's
+provider changes under it, the thresholds already past are recorded unannounced.
+
+For any other provider the milestones wait for no layer, only for no named stage:
+the server's `main.py` asks `_in_print_preparation` of a Bambu alone. A PrusaLink
+threshold also needs a second frame (`_should_send_progress_milestone`).
+
+A job that counts no layers (`total_layers: 0`: every OctoPrint, some Klipper
+jobs) sends `remaining_time: 0` for "no estimate", which
+`PrinterStatus.minutesLeft` reads as unknown: no ETA, last in "next available".
+
 ## First layer
 
 Parity with bambuddy's `on_layer_change` (server #1837):
@@ -189,7 +204,8 @@ faking an end.
 
 ## The ongoing notification
 
-- The lead is the printer that **finishes earliest** (`PrinterStatus.etaRank`);
+- The lead is the printer that **finishes earliest** (`PrinterStatus.etaRank`,
+  over `minutesLeft`);
   the ETA line branches in the same order so it cannot name a printer the
   ranking would not have picked. It is a concrete finish time ("21:20"), not
   "in X", and carries the date when the print runs past midnight. The system

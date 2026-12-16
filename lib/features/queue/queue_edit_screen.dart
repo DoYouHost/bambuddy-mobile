@@ -300,7 +300,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       _pickedSlots.contains(i + 1) ? tray : -1,
   ];
 
-  bool get _showNozzleOffset => hasDualNozzle(widget.item.slicedForModel);
+  bool get _showNozzleOffset =>
+      supportsNozzleOffsetCali(widget.item.slicedForModel);
 
   /// Printer models the server has auto-print snippets for. Empty while
   /// `/settings` has not answered (or could not be read) — the injection

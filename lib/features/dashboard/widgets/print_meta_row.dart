@@ -120,12 +120,14 @@ List<PrintMetaItem> timeMetaItems(
   ];
 }
 
-/// The `layer/total` item, or null until the printer reports both figures.
+/// The `layer/total` item, or null until the printer reports both figures and
+/// has layers to count ([PrinterStatus.reportsLayers]).
 PrintMetaItem? layerMetaItem(PrinterStatus status) {
-  final layer = status.layerNum;
-  final total = status.totalLayers;
-  if (layer == null || total == null) return null;
-  return PrintMetaItem(icon: Icons.layers_outlined, text: '$layer/$total');
+  if (!status.reportsLayers) return null;
+  return PrintMetaItem(
+    icon: Icons.layers_outlined,
+    text: '${status.layerNum}/${status.totalLayers}',
+  );
 }
 
 /// The metadata line under the progress bar, placed by measurement.

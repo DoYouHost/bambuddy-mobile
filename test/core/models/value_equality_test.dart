@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
@@ -242,7 +243,9 @@ void main() {
     String url = 'http://a.local',
     AuthMode mode = AuthMode.jwt,
     String? label = 'L',
-  }) => ServerProfile(baseUrl: url, authMode: mode, label: label);
+    ServerFlavor? flavor,
+  }) =>
+      ServerProfile(baseUrl: url, authMode: mode, label: label, flavor: flavor);
 
   final cases = <_Case>[
     _Case('AmsTray', tray, {
@@ -514,6 +517,7 @@ void main() {
       'baseUrl': () => profile(url: 'http://b.local'),
       'authMode': () => profile(mode: AuthMode.apiKey),
       'label': () => profile(label: null),
+      'effectiveFlavor': () => profile(flavor: ServerFlavor.printbuddy),
     }),
     _Case('WidgetPublishKey', key, {
       'printerId': () => key(printer: 2),

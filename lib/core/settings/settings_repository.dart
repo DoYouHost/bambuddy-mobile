@@ -4,6 +4,7 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:material_ui/material_ui.dart' show Color, DynamicSchemeVariant;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../api/capabilities/server_manifest_repository.dart' show ManifestStore;
 import '../api/custom_ca.dart';
 import '../demo/demo_backend.dart';
 import '../models/swatch_code.dart';
@@ -148,11 +149,19 @@ class SettingsRepository {
   /// reuses the numbers. Not the user's own choices keyed the same way (the
   /// wall's hidden printers), which a sign-out must not cost them.
   Future<void> _forgetServerState() async {
+    await _prefs.remove(_manifestKey);
     await _prefs.remove(_maintNotifiedKey);
     await _prefs.remove(_filamentWaitNotifiedKey);
     await _prefs.remove(finishAlertKey);
     await _prefs.remove(_maintLogPrinterKey);
   }
+
+  static const _manifestKey = 'server_manifest_v1';
+
+  /// The one cached manifest (the answers of the server's own OpenAPI document,
+  /// no secret in them). Dropped with the rest of what belongs to a server when
+  /// the address changes or the user signs out.
+  ManifestStore get manifestStore => _PrefsManifestStore(_prefs);
 
   /// Not a secret: a CA certificate is public by design. Kept across "change
   /// server" — the setup screen shows it and offers to remove it.
@@ -675,4 +684,18 @@ class SettingsRepository {
 
   Future<void> saveWearFleetCache(String value) =>
       _prefs.setString(_wearFleetCacheKey, value);
+}
+
+class _PrefsManifestStore implements ManifestStore {
+  _PrefsManifestStore(this._prefs);
+
+  final SharedPreferences _prefs;
+
+  @override
+  String? read() => _prefs.getString(SettingsRepository._manifestKey);
+
+  @override
+  Future<void> write(String? value) => value == null
+      ? _prefs.remove(SettingsRepository._manifestKey)
+      : _prefs.setString(SettingsRepository._manifestKey, value);
 }
