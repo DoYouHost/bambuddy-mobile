@@ -514,5 +514,28 @@
    "*.ams[].dry_duration_hours"
   ],
   "why": "Bambuddy daily after 1.3.3b1 (#3892, #3912, 2026-12-11): the drying popover shows a dryer slot's settings from the drying plan; Printbuddy's status lacks the field. Not followed by the app yet"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/queue/",
+   "/queue/{item_id}",
+   "/queue/history"
+  ],
+  "paths": [
+   "*.gate_failed_models"
+  ],
+  "why": "Bambuddy daily 1.4.1b1 (#3965, 2026-12): the models holding a waiting model job; Printbuddy lacks it. Not followed by the app yet"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/settings",
+   "/settings/"
+  ],
+  "paths": [
+   "*.external_url_from_env"
+  ],
+  "why": "Printbuddy 0.2.5.7b3 (#92): the External URL is pinned by an environment variable; the app does not read the External URL"
  }
 ]

@@ -1178,9 +1178,7 @@ screen:
     names no printer model; the nine hotends reach `nozzle_rack` but **without `addr_id`**
     (`NozzleRackSlot`), so the rack card shows eight docked and places none as mounted (the one on the
     carriage has no home position; it could be inferred as the free one of nine, which is not done); and an
-    AMS 3H **unload ignores the slot asked for** and unloads the one on the
-    toolhead (`ams_unload_filament`, `bambu_mqtt.py`: `tray_now`, so slot 249 where the app asked for 252) —
-    a Printbuddy bug, pinned in the contract test so a fix of it is noticed;
+    AMS 3H unload ignored the slot asked for until 0.2.5.7b3, which fixed it;
   - `GET /updates/version` of a fork is a label, not a Bambuddy number (`server_contract_test` now asks
     for a parsed version only of a flavor that trusts its numbering).
 
@@ -1200,6 +1198,11 @@ on either server, so those two rows of §5 ask nothing of it.
 
 Stage 5 closed: the watch and home-widget test of a Klipper (`wear_provider_printing_test.dart`,
 2026-12-12) and the status-consumer rules above (2026-12-16, `notification-rules.md`, "A printer that is not a Bambu").
+
+Measured again on 2026-12-16 against 0.2.5.7b3 (`a3e3b4b8`, the image and the reference at the same
+commit): every contract file green once the unload fix was taken into its test, and two new fields in the
+shape diff, both explained (`gate_failed_models` of Bambuddy 1.4.1b1, `external_url_from_env` here). The
+release added the P3C with its AMS 3P, which the app already models.
 
 ### Stage 6 — Printbuddy's own features: backlog, not scheduled
 Out of the parity scope (decision 2), recorded so a later plan starts from facts.

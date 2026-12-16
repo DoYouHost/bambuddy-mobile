@@ -336,15 +336,8 @@ void main() {
 
         expect(command['ams_id'], 32);
         expect(command['target'], target);
-        // Printbuddy's `ams_unload_filament` ignores the requested slot on a rack
-        // printer and unloads the one on the toolhead (`tray_now`, 6 here, so
-        // 255 - 6 = 249, not 255 - 3 = 252). Pinned, so a fix of it is noticed.
-        expect(
-          command['slot_id'],
-          contractFlavor == 'printbuddy' && recording == 'ams3h_unload'
-              ? 249
-              : slotId,
-        );
+        // A Printbuddy before 0.2.5.7b3 unloads the slot on the toolhead instead.
+        expect(command['slot_id'], slotId);
       });
     }
 

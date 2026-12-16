@@ -235,7 +235,9 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
     final held = ref.watch(awaitingReviewProvider);
     final snippets = ref.watch(gcodeSnippetModelsProvider).value ?? {};
     final model = widget.printer.model;
-    final dualNozzle = hasDualNozzle(traitsOf(widget.printer, null).bambuModel);
+    final offersNozzleOffset = supportsNozzleOffsetCali(
+      traitsOf(widget.printer, null).bambuModel,
+    );
     final chamberMax = ref.watch(chamberMaxTargetProvider);
     final target = _extras.chamberTarget;
     String onOff(bool v) => v ? l10n.commonOn : l10n.commonOff;
@@ -269,7 +271,7 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
       ),
       if (ref.watch(queueOutcomeProvider).orFalse) _confirmOutcomeRow(l10n),
       if (ref.watch(clearsPlateProvider).orFalse) _clearsPlateRow(l10n),
-      if (dualNozzle)
+      if (offersNozzleOffset)
         PrintOptionRow(
           id: 'controller.print.more.nozzle_offset',
           label: l10n.queueOptNozzleOffset,

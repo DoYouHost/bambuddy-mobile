@@ -981,7 +981,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
                 vibrationCali: _options.vibrationCali,
                 layerInspect: _options.layerInspect,
                 timelapse: _options.timelapse,
-                nozzleOffsetCali: _dualNozzle
+                nozzleOffsetCali: _offersNozzleOffset
                     ? _options.nozzleOffsetCali
                     : null,
                 gcodeInjection: _injectionPayload,
@@ -1026,9 +1026,10 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     _extras.costCenterId,
   )?.id;
 
-  // Two nozzles is a Bambu's table row; a free-text model of any other machine
-  // is not looked up in it.
-  bool get _dualNozzle => hasDualNozzle(traitsOf(_printer, null).bambuModel);
+  // Two nozzles and the hotend rack are a Bambu's table rows; a free-text model
+  // of any other machine is not looked up in them.
+  bool get _offersNozzleOffset =>
+      supportsNozzleOffsetCali(traitsOf(_printer, null).bambuModel);
 
   /// Only while the server holds snippets: the flag does nothing without them.
   bool? get _injectionPayload =>
