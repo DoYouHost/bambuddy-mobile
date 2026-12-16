@@ -1570,9 +1570,13 @@ final printableCostCentersProvider =
     });
 
 class ServerSettingsNotifier extends AsyncNotifier<Map<String, dynamic>> {
+  /// The one request behind this map.
+  Future<Map<String, dynamic>> _read(ServerSettingsRepository repository) =>
+      repository.fetch();
+
   @override
   Future<Map<String, dynamic>> build() =>
-      ref.watch(serverSettingsRepositoryProvider).fetch();
+      _read(ref.watch(serverSettingsRepositoryProvider));
 
   /// Takes the map a write answered with, instead of asking for it again: the reply
   /// to `PUT /settings/` is the whole of `AppSettings`, and a second `GET` could fail
@@ -1583,11 +1587,32 @@ class ServerSettingsNotifier extends AsyncNotifier<Map<String, dynamic>> {
   /// Re-reads the settings, keeping what is known if the read fails: an empty map can
   /// only mean the read did not land (docs/providers.md, "Server settings").
   Future<void> refresh() async {
-    final fresh = await ref.read(serverSettingsRepositoryProvider).fetch();
+    final fresh = await _read(ref.read(serverSettingsRepositoryProvider));
     if (!ref.mounted) return;
     if (fresh.isNotEmpty || (state.value ?? const {}).isEmpty) {
       state = AsyncValue.data(fresh);
     }
+  }
+}
+
+/// [Endpoints.uiPreferences], kept and re-read as [serverSettingsProvider] is.
+final serverUiPreferencesProvider =
+    AsyncNotifierProvider<ServerUiPreferencesNotifier, Map<String, dynamic>>(
+      ServerUiPreferencesNotifier.new,
+    );
+
+class ServerUiPreferencesNotifier extends ServerSettingsNotifier {
+  @override
+  Future<Map<String, dynamic>> _read(ServerSettingsRepository repository) =>
+      repository.fetchUiPreferences();
+}
+
+/// Reads again what the web may have changed since the app last asked.
+void refreshServerSettings(WidgetRef ref) {
+  unawaited(ref.read(serverSettingsProvider.notifier).refresh());
+  // Only a session that has needed them: most never do.
+  if (ref.exists(serverUiPreferencesProvider)) {
+    unawaited(ref.read(serverUiPreferencesProvider.notifier).refresh());
   }
 }
 
@@ -1751,11 +1776,25 @@ final defaultFilamentCostProvider = serverValue<double>(
   (settings) => settings.settingDouble('default_filament_cost', 25),
 );
 
+/// Where the plate-clear setting is read from: `GET /settings`, or for a session
+/// that may not read that (no `settings:read`, while still allowed to clear a
+/// plate) the UI preferences. Asked only when the first has no answer.
+final _plateClearSourceProvider = Provider<AsyncValue<Map<String, dynamic>>>((
+  ref,
+) {
+  final asked = ref.watch(serverSettingsProvider);
+  if (asked.value?.containsKey('require_plate_clear') ?? false) return asked;
+  if (asked.isLoading && !asked.hasValue) return const AsyncLoading();
+  return ref.watch(serverUiPreferencesProvider);
+});
+
 /// Whether the scheduler requires per-printer plate-clear confirmation before
 /// starting queued prints. Gates the plate badge / "clear plate" button and the
 /// pre-start confirmation.
-final requirePlateClearProvider = serverGate<bool>(
-  (settings) => settings.settingBool('require_plate_clear'),
+final requirePlateClearProvider = Provider<AsyncValue<bool>>(
+  (ref) => ref
+      .watch(_plateClearSourceProvider)
+      .whenData((settings) => settings.settingBool('require_plate_clear')),
 );
 
 /// "Prefer lowest remaining filament": among equal matches the mapping picks

@@ -146,11 +146,11 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
                 ],
                 if (canChoose) ...[
                   const SizedBox(height: DashSpace.lg),
-                  Row(
+                  OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    overflowAlignment: OverflowBarAlignment.end,
                     children: [
-                      Expanded(
-                        child: Text(l10n.labelFieldsTitle, style: t.bodyBold),
-                      ),
+                      Text(l10n.labelFieldsTitle, style: t.bodyBold),
                       _TextAction(
                         label: l10n.labelFieldsReset,
                         onPressed: setEquals(fields, SpoolLabelField.defaults)

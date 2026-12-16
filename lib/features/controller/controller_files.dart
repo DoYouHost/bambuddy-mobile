@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'scale_to_fit.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
@@ -604,38 +605,51 @@ class _FileTile extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: DashSpace.xs),
-        Row(
-          children: [
-            Flexible(
-              child: Text(
-                (meta.isEmpty ? [formatBytes(file.fileSize)] : meta).join(
-                  ' · ',
+        // The facts come first: the badge is a server's model name as often as
+        // not, and takes what is left.
+        LayoutBuilder(
+          builder: (context, row) {
+            final badge = !printable
+                ? ControllerChip(
+                    label: l10n.controllerFileNotSliced,
+                    ink: t.warningInk,
+                    icon: Icons.warning_amber_rounded,
+                  )
+                : file.slicedForModel == null
+                ? null
+                : ControllerChip(
+                    label: file.slicedForModel!,
+                    ink: compatible ? t.accentInk : t.warningInk,
+                    icon: compatible ? null : Icons.warning_amber_rounded,
+                  );
+            return Row(
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // Room is kept for the badge's icon and a few letters.
+                    maxWidth: badge == null
+                        ? row.maxWidth
+                        : math.max(
+                            0,
+                            row.maxWidth - DashSpace.sm - DashSize.d48,
+                          ),
+                  ),
+                  child: Text(
+                    (meta.isEmpty ? [formatBytes(file.fileSize)] : meta).join(
+                      ' · ',
+                    ),
+                    style: t.monoLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                style: t.monoLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (!printable) ...[
-              const SizedBox(width: DashSpace.sm),
-              Flexible(
-                child: ControllerChip(
-                  label: l10n.controllerFileNotSliced,
-                  ink: t.warningInk,
-                  icon: Icons.warning_amber_rounded,
-                ),
-              ),
-            ] else if (file.slicedForModel case final model?) ...[
-              const SizedBox(width: DashSpace.sm),
-              Flexible(
-                child: ControllerChip(
-                  label: model,
-                  ink: compatible ? t.accentInk : t.warningInk,
-                  icon: compatible ? null : Icons.warning_amber_rounded,
-                ),
-              ),
-            ],
-          ],
+                if (badge != null) ...[
+                  const SizedBox(width: DashSpace.sm),
+                  Flexible(child: badge),
+                ],
+              ],
+            );
+          },
         ),
       ],
     );

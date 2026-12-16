@@ -504,13 +504,13 @@ class _Pane extends ConsumerWidget {
       );
     }
 
-    // An AMS 3H has nine slots: in one row a card is too narrow to name its
-    // material, so it gets two, 2-4-6-8 half a slot in behind 1-3-5-7-9, as on
-    // the unit (`amsHelpers.ts::rackSlotGridPlacement`).
-    final ams3h = unit != null && unit.isAms3h && trays.length > 4;
+    // A rack AMS (3H nine slots, 3P seven) is too wide for one row, so it gets
+    // two, the even slots half a slot in behind the odd ones, as on the unit
+    // (`amsHelpers.ts::rackSlotGridPlacement`).
+    final staggered = unit != null && trays.length > 4;
     final back = [
       for (var i = 0; i < trays.length; i++)
-        if (ams3h && unit.slotAt(i).isOdd) i,
+        if (staggered && unit.slotAt(i).isOdd) i,
     ];
     final front = [
       for (var i = 0; i < trays.length; i++)
@@ -658,7 +658,7 @@ class _Pane extends ConsumerWidget {
           context,
           t,
           large,
-          rows: ams3h ? 2 : 1,
+          rows: staggered ? 2 : 1,
           // A rack printer with none of its inputs loaded, as the card says it.
           trays.isEmpty
               ? Center(
@@ -670,7 +670,7 @@ class _Pane extends ConsumerWidget {
                     textAlign: TextAlign.center,
                   ),
                 )
-              : ams3h
+              : staggered
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

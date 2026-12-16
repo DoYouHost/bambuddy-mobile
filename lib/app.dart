@@ -29,6 +29,15 @@ import 'l10n/error_messages.dart';
 import 'providers.dart';
 import 'router.dart';
 
+/// What the phone app draws its own and the shared screens' words with.
+/// Not AppLocalizations.localizationsDelegates: gen-l10n still fills it from
+/// flutter_localizations, whose Material strings material_ui widgets do not find.
+const appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  AppLocalizations.delegate,
+  ReportLocalizations.delegate,
+  ...GlobalMaterialLocalizations.delegates,
+];
+
 class BambuddyApp extends ConsumerStatefulWidget {
   const BambuddyApp({super.key});
 
@@ -278,14 +287,7 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
       darkTheme: buildDashThemeData(Brightness.dark, brand: brand),
       themeMode: ref.watch(appearanceProvider.select((p) => p.mode)),
       // Locale auto-detected from system; en = fallback.
-      // Not AppLocalizations.localizationsDelegates: gen-l10n still fills it
-      // from flutter_localizations, whose Material strings material_ui
-      // widgets do not find.
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        ReportLocalizations.delegate,
-        ...GlobalMaterialLocalizations.delegates,
-      ],
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
       // Recording controls have to outlive the report screen — the bug gets

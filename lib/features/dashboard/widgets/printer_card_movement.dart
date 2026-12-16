@@ -199,10 +199,11 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
+                    OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.end,
                       children: [
                         Text(l10n.ctrlMove, style: t.titleLg),
-                        const Spacer(),
                         _JogAction(
                           icon: Icons.home_outlined,
                           label: l10n.ctrlMoveHome,
@@ -742,7 +743,13 @@ class _JogWideButton extends StatelessWidget {
                   ? const DashSpinner(size: DashSize.d16)
                   : Icon(icon, size: DashIcon.md, color: fg),
               const SizedBox(width: DashSpace.sm),
-              Text(label, style: t.bodyBold.copyWith(color: fg)),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: t.bodyBold.copyWith(color: fg),
+                ),
+              ),
             ],
           ),
         ),

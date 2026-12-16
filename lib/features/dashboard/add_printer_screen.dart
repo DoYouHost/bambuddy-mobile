@@ -553,13 +553,13 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Only when the server supports discovery (info request
-                    // succeeded — needs the DISCOVERY_SCAN permission).
                     if (!_editing &&
                         ref.watch(printerProvidersProvider).orFalse) ...[
                       _providerSelect(t, l10n),
                       const SizedBox(height: DashSpace.md),
                     ],
+                    // Only when the server supports discovery (info request
+                    // succeeded — needs the DISCOVERY_SCAN permission).
                     if (_discovery != null &&
                         !_editing &&
                         scanKindOf(_provider) != null) ...[
@@ -705,7 +705,8 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           controller: _accessCode,
           label: l10n.addPrinterAccessCode,
           obscureText: _obscureAccessCode,
-          keyboardType: TextInputType.number,
+          // Access codes have letters in them.
+          keyboardType: TextInputType.visiblePassword,
           hint: _editing ? l10n.editPrinterAccessCodeKeep : null,
           validator: _editing ? null : required,
           suffixIcon: IconButton(

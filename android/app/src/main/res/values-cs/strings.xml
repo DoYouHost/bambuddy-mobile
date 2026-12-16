@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Bambuddy</string>
+    <string name="widget_description">Stav tiskárny se zkratkou pro skenování filamentu</string>
+    <string name="widget_scan">Naskenovat filament</string>
+    <string name="widget_multi_name">Bambuddy · Tiskárny</string>
+    <string name="widget_multi_description">Všechny tiskárny na první pohled</string>
+
+    <!-- Original Czech idle quips, independent of the other locales. Keep PEGI 16. -->
+    <string-array name="widget_idle_quips">
+        <item>Podložka prázdná, svědomí čisté.</item>
+        <item>Dnes tisknu hlavně dojem, že pracuji.</item>
+        <item>Tryska studená. Nápady se teprve nahřívají.</item>
+        <item>Čekám na model. Prach už má náskok.</item>
+        <item>Nula vrstev. Zatím bez jediné chyby.</item>
+        <item>Cívka se netočí. Aspoň se jí nezamotá hlava.</item>
+        <item>Jsem připravená. To už je skoro hotovo.</item>
+        <item>Podložka má dnes volno. Odbory trvaly na svém.</item>
+        <item>Vyrábím prostor pro další nápad.</item>
+        <item>Odpočívám přesně podle technické dokumentace.</item>
+        <item>Filament šetřím na lepší časy. Nebo na další loďku.</item>
+        <item>Žádné špagety. Kuchyně má zavřeno.</item>
+        <item>Kalibrace trpělivosti probíhá úspěšně.</item>
+        <item>Nečinnost je taky stav. A tenhle je stabilní.</item>
+        <item>Tisková hlava prázdná. Tedy obrazně.</item>
+        <item>Měřím dvakrát, tisknu zatím ani jednou.</item>
+        <item>Výroba ničeho dokončena na sto procent.</item>
+        <item>První vrstva čeká na první krok.</item>
+        <item>Ticho před tiskem. Užijte si ho.</item>
+        <item>Teplota pokojová, ambice průmyslové.</item>
+        <item>Výtisk nikde, ale podložka se leskne.</item>
+        <item>Bez práce nejsou výtisky. Zato je ticho.</item>
+        <item>Čistá tryska, čistý začátek. Jen začít.</item>
+        <item>Na zázraky čekám stejně dlouho jako na G-kód.</item>
+        <item>Další držák na něco se jistě brzy najde.</item>
+        <item>Úsporný režim: žádná práce, žádné zmetky.</item>
+        <item>Dnes se nic neodlepí. Není co.</item>
+        <item>Všechny osy v klidu. Skoro geometrická meditace.</item>
+        <item>Zatím tisknu jen ticho. Výplň sto procent.</item>
+        <item>Cívka plná možností, fronta plná vzduchu.</item>
+        <item>Přestávka na chlazení. Preventivní.</item>
+        <item>Podpěry nepotřebuji. Morální podporu možná ano.</item>
+        <item>Vrstva po vrstvě. Hned jak nějaká bude.</item>
+        <item>Čekání bez převisů a bez podpěr.</item>
+        <item>Model ještě není, místo na polici už dochází.</item>
+        <item>Moje dnešní spotřeba filamentu potěší účetní.</item>
+        <item>Tisknu pomalu? Dnes opravdu hodně pomalu.</item>
+        <item>Podložka prázdná. Prostor pro velké věci.</item>
+    </string-array>
+</resources>

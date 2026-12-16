@@ -84,6 +84,7 @@ Future<void> a11yPump(
   Duration settleFor = const Duration(seconds: 2),
   Map<String, Object> prefs = const {},
   double textScale = 1,
+  String language = 'pl',
 }) async {
   useLogicalWindow(tester, window);
   SharedPreferences.setMockInitialValues(prefs);
@@ -97,7 +98,7 @@ Future<void> a11yPump(
     ], overrides.isEmpty ? [noServerProfileOverride] : overrides),
     child: MaterialApp(
       theme: buildDashThemeData(brightness, brand: resolveBrand(accent, null)),
-      locale: const Locale('pl'),
+      locale: Locale(language),
       localizationsDelegates: [
         AppLocalizations.delegate,
         ReportLocalizations.delegate,
@@ -315,8 +316,15 @@ ScrollPosition? _mainList() {
         (ModalRoute.of(e)?.isCurrent ?? true);
   });
   if (scrollables.isEmpty) return null;
-  return ((scrollables.first as StatefulElement).state as ScrollableState)
-      .position;
+  final positions = [
+    for (final e in scrollables)
+      ((e as StatefulElement).state as ScrollableState).position,
+  ];
+  // A band that only scrolls at large text is not the list while it fits.
+  return positions.firstWhere(
+    (p) => p.hasContentDimensions && p.maxScrollExtent > 0,
+    orElse: () => positions.first,
+  );
 }
 
 /// Pages the screen's list from the top until [finder] builds, and leaves it
@@ -535,6 +543,9 @@ void _answerClockChannel() => TestDefaultBinaryMessengerBinding
 /// * [textScales] are the extra text sizes, see [a11yTextScales]. A surface that
 ///   cannot hold one passes a narrower list and says why in a comment, never
 ///   drops it silently.
+/// * [alsoIn] are languages the surface is also laid out in: a translation
+///   longer than the Polish one once overflowed this surface. Finders here must
+///   then not depend on [pl].
 void a11ySurface(
   String name, {
   required Widget Function() home,
@@ -549,15 +560,20 @@ void a11ySurface(
   Map<String, Object> prefs = const {},
   ServerProfile profile = a11yDemoProfile,
   List<double> textScales = a11yTextScales,
+  List<String> alsoIn = const [],
 }) {
-  final runs = <(AccentSource, Brightness, double)>[
+  final runs = <(AccentSource, Brightness, double, String)>[
     for (final accent in a11yAccents)
-      for (final brightness in Brightness.values) (accent, brightness, 1),
+      for (final brightness in Brightness.values) (accent, brightness, 1, 'pl'),
     for (final scale in textScales)
-      (a11yAccents.first, Brightness.light, scale),
+      (a11yAccents.first, Brightness.light, scale, 'pl'),
+    for (final language in alsoIn)
+      for (final scale in [1.0, ...textScales])
+        (a11yAccents.first, Brightness.light, scale, language),
   ];
-  for (final (accent, brightness, scale) in runs) {
-    final label = scale == 1 ? '' : ', text ${(scale * 100).round()}%';
+  for (final (accent, brightness, scale, language) in runs) {
+    final size = scale == 1 ? '' : ', text ${(scale * 100).round()}%';
+    final label = language == 'pl' ? size : '$size, $language';
     testWidgets('$name: ${accent.name}, ${brightness.name}$label', (
       tester,
     ) async {
@@ -576,6 +592,7 @@ void a11ySurface(
         settleFor: settleFor,
         prefs: prefs,
         textScale: scale,
+        language: language,
       );
       if (arrange != null) {
         await arrange(tester);
@@ -583,7 +600,8 @@ void a11ySurface(
       }
       // Proves the surface was reached, so a failure below is a guideline
       // and not a screen that never built.
-      if (shows != null && !await _reveal(tester, shows)) {
+      // [shows] spells Polish; the Polish runs already prove the surface.
+      if (language == 'pl' && shows != null && !await _reveal(tester, shows)) {
         expect(shows, findsWidgets);
       }
       if (scroll) {

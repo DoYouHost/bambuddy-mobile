@@ -926,6 +926,11 @@ abstract final class Endpoints {
   /// **1.2.6+ only**; an older server 404s and [appSettings] is all there is.
   static const uiFlags = '$apiPrefix/settings/ui-flags';
 
+  /// The settings a page needs to draw itself (`require_plate_clear` among
+  /// them), readable without `settings:read`. The web reads the plate setting
+  /// from here.
+  static const uiPreferences = '$apiPrefix/settings/ui-preferences';
+
   /// The same settings, written — body `AppSettingsUpdate`, dumped with
   /// `exclude_unset=True`, so a request carrying three keys changes three rows.
   ///

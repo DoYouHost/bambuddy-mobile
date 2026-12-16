@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Guards the two `.arb` files against the failure that JSON cannot report.
+/// Guards the `.arb` files against the failure that JSON cannot report.
 ///
 /// A key defined twice is legal JSON: the later one wins silently, so
 /// `gen-l10n` is happy, the analyzer is happy, and the string the app shows is
@@ -18,6 +18,7 @@ void main() {
   final files = [
     'lib/l10n/app_en.arb',
     'lib/l10n/app_pl.arb',
+    'lib/l10n/app_cs.arb',
     'lib/l10n/app_de.arb',
     'lib/l10n/app_es.arb',
     'lib/l10n/app_fr.arb',

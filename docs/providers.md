@@ -184,6 +184,8 @@ isolate takes over in the background.
   failure to an empty map, and the route answers with the full schema whenever it
   answers at all, so an empty map can only mean the read did not land; letting it
   overwrite a good one turns a dropped packet into a screen with nothing on it.
+  The shell calls it on every return to the app and the dashboard on
+  pull-to-refresh; nothing else tells the app that the web changed a setting.
 - **`serverGate` vs `serverValue`.** A *gate* decides whether a control exists, so
   a caller must tell "not answered yet" from "answered, and the answer is no":
   reading such a flag as `false` while `/settings` is in flight shows a screen

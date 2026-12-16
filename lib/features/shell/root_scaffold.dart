@@ -50,6 +50,8 @@ class RootScaffold extends ConsumerStatefulWidget {
 class _RootScaffoldState extends ConsumerState<RootScaffold> {
   StatefulNavigationShell get navigationShell => widget.navigationShell;
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +63,17 @@ class _RootScaffoldState extends ConsumerState<RootScaffold> {
     // `listenManual` rather than `watch` so the whole tab shell does not
     // rebuild every time a settings write lands.
     warmServerAnswers((answer) => ref.listenManual(answer, (_, _) {}));
+    // A setting changed on the web while the app was away has no other way in:
+    // the settings are read once and no socket frame announces a change.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => refreshServerSettings(ref),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override

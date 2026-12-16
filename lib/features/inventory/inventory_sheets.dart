@@ -609,9 +609,11 @@ class _ActionPill extends StatelessWidget {
               children: [
                 Icon(icon, size: DashIcon.sm, color: color),
                 const SizedBox(width: DashSpace.sm),
-                Text(
-                  label,
-                  style: DashTokens.of(context).label.copyWith(color: color),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: DashTokens.of(context).label.copyWith(color: color),
+                  ),
                 ),
               ],
             ),

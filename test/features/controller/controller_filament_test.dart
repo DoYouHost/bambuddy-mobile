@@ -676,8 +676,8 @@ void main() {
         find.ancestor(of: find.text(number), matching: slots());
 
     for (final scale in [1.0, 1.5, 2.0]) {
-      testWidgets('shows the seven slots of the AMS 3P in one row, as the web '
-          'does, at text scale $scale', (tester) async {
+      testWidgets('lays the AMS 3P out as the unit, two rows, at text scale '
+          '$scale', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await pump(
@@ -692,7 +692,12 @@ void main() {
         final rects = [
           for (var n = 1; n <= 7; n++) tester.getRect(card('$n').first),
         ];
-        expect(rects.map((r) => r.top).toSet(), hasLength(1));
+        // 2-4-6 behind 1-3-5-7, half a slot in.
+        final [one, two, three, ...] = rects;
+        expect(two.bottom, lessThanOrEqualTo(one.top));
+        expect(two.left, greaterThan(one.left));
+        expect(two.left, lessThan(three.left));
+        expect(rects.map((r) => r.top).toSet(), hasLength(2));
         // Wide enough to name the material, as on the AMS 3H.
         expect(rects.first.width, greaterThan(60));
         // And the material is not cut off.

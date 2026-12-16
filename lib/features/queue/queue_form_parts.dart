@@ -476,22 +476,28 @@ class QueueSubmitAction extends StatelessWidget {
         DashSpace.md,
         DashSpace.xs,
       ),
-      child: FilledButton(
-        style: dashPrimaryButtonStyle(t).copyWith(
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: DashSpace.lg),
-          ),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(DashRadius.md),
-            ),
-          ),
-          minimumSize: const WidgetStatePropertyAll(Size(64, _height)),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      // The bar has one line of height, so a long label shrinks instead.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.6,
         ),
-        onPressed: onPressed,
-        child: Text(label),
-      ).tagged(id),
+        child: FilledButton(
+          style: dashPrimaryButtonStyle(t).copyWith(
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: DashSpace.lg),
+            ),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(DashRadius.md),
+              ),
+            ),
+            minimumSize: const WidgetStatePropertyAll(Size(64, _height)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: onPressed,
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+        ).tagged(id),
+      ),
     );
   }
 }

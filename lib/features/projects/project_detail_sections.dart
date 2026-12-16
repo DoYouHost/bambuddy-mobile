@@ -57,11 +57,19 @@ class SectionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // The action drops under the title when the two do not fit one line.
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.end,
             children: [
-              Icon(icon, size: DashIcon.md, color: t.accentGreenInk),
-              const SizedBox(width: DashSpace.sm),
-              Expanded(child: Text(title, style: t.titleSm)),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: DashIcon.md, color: t.accentGreenInk),
+                  const SizedBox(width: DashSpace.sm),
+                  Flexible(child: Text(title, style: t.titleSm)),
+                ],
+              ),
               ?action,
             ],
           ),

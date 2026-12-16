@@ -50,6 +50,7 @@ void main() {
   // The demo's second X1C, heating a queue job (#3839).
   a11ySurface(
     'dashboard, a printer preheating',
+    alsoIn: const ['fr'],
     overrides: _dashboard,
     home: () => const DashboardScreen(),
     arrange: (tester) async {

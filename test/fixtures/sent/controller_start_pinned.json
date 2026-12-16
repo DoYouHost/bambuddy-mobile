@@ -4,7 +4,8 @@
     "path": "/api/v1/queue/11",
     "body": {
       "ams_mapping": [
-        1
+        1,
+        0
       ]
     }
   },

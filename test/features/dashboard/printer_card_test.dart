@@ -55,6 +55,7 @@ import 'package:bambuddy_mobile/features/dashboard/widgets/heater_history_sheet.
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_slot_config_sheet.dart';
 import 'package:bambuddy_mobile/features/common/filament_dot.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/printer_card.dart';
+import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8201,6 +8202,7 @@ void main() {
         PrinterWithStatus item, {
         double width = 412,
         double scale = 1.0,
+        Locale? locale,
       }) async {
         tester.view.physicalSize = Size(width, 2400);
         tester.view.devicePixelRatio = 1;
@@ -8212,8 +8214,12 @@ void main() {
                 data: MediaQuery.of(
                   context,
                 ).copyWith(textScaler: TextScaler.linear(scale)),
-                child: Scaffold(
-                  body: SingleChildScrollView(child: PrinterCard(item: item)),
+                child: Localizations.override(
+                  context: context,
+                  locale: locale,
+                  child: Scaffold(
+                    body: SingleChildScrollView(child: PrinterCard(item: item)),
+                  ),
                 ),
               ),
             ),
@@ -8431,6 +8437,29 @@ void main() {
         expect(find.text(pl.extruderLeftShort), findsOneWidget);
         expect(find.text(pl.extruderRightShort), findsOneWidget);
       });
+
+      testWidgets(
+        'the details toggle holds in Czech, whose units take spaces',
+        (tester) async {
+          await pumpCard(
+            tester,
+            card({
+              ...idle,
+              'nozzle_2': 24.0,
+              'nozzle_2_target': 0.0,
+            }, model: 'X2D'),
+            width: 240,
+            scale: 2.0,
+            locale: const Locale('cs'),
+          );
+
+          // Any overflow fails pumpCard; the toggle is still whole.
+          expect(
+            find.text(lookupAppLocalizations(const Locale('cs')).detailsShow),
+            findsOneWidget,
+          );
+        },
+      );
 
       test('the pictograms and their marks', () {
         expect(

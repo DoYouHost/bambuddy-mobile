@@ -2,6 +2,7 @@ import 'package:bambuddy_mobile/core/models/wallet.dart';
 import 'package:bambuddy_mobile/core/models/cost_center.dart';
 import 'package:bambuddy_mobile/data/finance_repository.dart';
 import 'package:bambuddy_mobile/features/finance/finance_screen.dart';
+import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,6 +102,7 @@ void main() {
   group('admin view', () {
     a11ySurface(
       'finance, admin',
+      alsoIn: const ['cs'],
       home: () => const FinanceScreen(),
       arrange: _adminView,
       shows: find.text(pl.financeCostCenters),
@@ -410,7 +412,9 @@ void main() {
 
 /// Switches the screen to the administrator's half and lets its lists land.
 Future<void> _adminView(WidgetTester tester) async {
-  await tester.tap(find.text(pl.financeAdminView));
+  // Read off the screen: the admin surface also runs in Czech.
+  final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+  await tester.tap(find.text(l10n.financeAdminView));
   await a11ySettle(tester, const Duration(seconds: 1));
 }
 

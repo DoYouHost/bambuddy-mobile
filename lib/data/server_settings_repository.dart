@@ -17,21 +17,19 @@ class ServerSettingsRepository {
   final writableCapability = ObservedCapability.unversioned();
 
   /// Best-effort: most callers are feature gates on screens that render anyway.
-  Future<Map<String, dynamic>> fetch() async {
-    try {
-      final res = await _dio.get<Map<String, dynamic>>(Endpoints.appSettings);
-      final data = res.data;
-      return data == null ? const {} : asJsonRecord(data);
-    } on DioException {
-      return const {};
-    }
-  }
+  Future<Map<String, dynamic>> fetch() => _bestEffort(Endpoints.appSettings);
 
   /// [Endpoints.uiFlags], best-effort like [fetch]: empty on an older server
   /// and on any failure.
-  Future<Map<String, dynamic>> fetchUiFlags() async {
+  Future<Map<String, dynamic>> fetchUiFlags() => _bestEffort(Endpoints.uiFlags);
+
+  /// [Endpoints.uiPreferences], best-effort like [fetch].
+  Future<Map<String, dynamic>> fetchUiPreferences() =>
+      _bestEffort(Endpoints.uiPreferences);
+
+  Future<Map<String, dynamic>> _bestEffort(String path) async {
     try {
-      final res = await _dio.get<Map<String, dynamic>>(Endpoints.uiFlags);
+      final res = await _dio.get<Map<String, dynamic>>(path);
       final data = res.data;
       return data == null ? const {} : asJsonRecord(data);
     } on DioException {

@@ -69,11 +69,20 @@ class ArchiveMergeBanner extends ConsumerWidget {
               Expanded(
                 child: Text(l10n.archiveMergeBanner(groups), style: t.bodySoft),
               ),
-              TextButton(
-                onPressed: () => showArchiveMergeSheet(context),
-                style: TextButton.styleFrom(foregroundColor: t.accentBlueInk),
-                child: Text(l10n.archiveMergeButton),
-              ).tagged('archive.merge_banner.open'),
+              // Capped so a long translation wraps inside the button.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
+                ),
+                child: TextButton(
+                  onPressed: () => showArchiveMergeSheet(context),
+                  style: TextButton.styleFrom(foregroundColor: t.accentBlueInk),
+                  child: Text(
+                    l10n.archiveMergeButton,
+                    textAlign: TextAlign.center,
+                  ),
+                ).tagged('archive.merge_banner.open'),
+              ),
               IconButton(
                 icon: const Icon(Icons.close),
                 tooltip: l10n.archiveMergeDismiss,

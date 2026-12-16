@@ -70,7 +70,8 @@ up() {
   [ -n "$gateway" ] || { echo "the docker bridge reports no gateway" >&2; exit 1; }
 
   certs="$repo/build/contract-certs"
-  if [ ! -f "$certs/server.crt" ]; then
+  # Made for 30 days, and an expired one fails the seed with "Protocol error".
+  if [ -z "$(find "$certs/server.crt" -mtime -29 2>/dev/null)" ]; then
     mkdir -p "$certs"
     local subj=/CN=fake-bambu
     if command -v openssl >/dev/null; then
