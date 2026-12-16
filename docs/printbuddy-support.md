@@ -1198,8 +1198,8 @@ user to "Update bambuddy" (archive filament weight, mass edit, offline plate rel
 Not applicable, checked: the app has **no virtual-printers screen and no notification-providers screen**,
 on either server, so those two rows of §5 ask nothing of it.
 
-Still to do in stage 5: a user-side test of a Klipper through the watch and the home widget; the
-status-consumer rules recorded above (ETA, milestones).
+Stage 5 closed: the watch and home-widget test of a Klipper (`wear_provider_printing_test.dart`,
+2026-12-12) and the status-consumer rules above (2026-12-16, `notification-rules.md`, "A printer that is not a Bambu").
 
 ### Stage 6 — Printbuddy's own features: backlog, not scheduled
 Out of the parity scope (decision 2), recorded so a later plan starts from facts.

@@ -325,4 +325,45 @@ void main() {
       );
     });
   });
+
+  group('a zero remaining time', () {
+    for (final name in ['klipper_printing', 'octoprint_printing']) {
+      test('$name counts no layers, so it is no estimate', () {
+        final s = parse(name);
+
+        expect(s.remainingTime, 0, reason: 'what was captured');
+        expect(s.minutesLeft, isNull);
+        expect(s.etaRank, 1 << 30, reason: 'not the next to free up');
+      });
+    }
+
+    test('with layers counted it is the last minute, as on a Bambu', () {
+      final s = with_({
+        'remaining_time': 0,
+        'progress': 99.0,
+        'layer_num': 120,
+      }, base: 'bambu');
+
+      expect(s.minutesLeft, 0);
+      expect(s.etaRank, 0);
+    });
+
+    test('a server that sends no layer total keeps the old reading', () {
+      const s = PrinterStatus(
+        id: 1,
+        state: 'RUNNING',
+        progress: 99,
+        remainingTime: 0,
+      );
+
+      expect(s.minutesLeft, 0);
+    });
+
+    test('a real estimate counts with or without layers', () {
+      final s = with_({'remaining_time': 5}, base: 'octoprint_printing');
+
+      expect(s.minutesLeft, 5);
+      expect(s.etaRank, 5);
+    });
+  });
 }

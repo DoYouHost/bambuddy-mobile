@@ -767,6 +767,14 @@ class PrinterStatus {
     return isPreparing && stage != null && stage.isNotEmpty ? stage : null;
   }
 
+  /// [remainingTime] where the number says something. A job that counts no
+  /// layers (`total_layers: 0`: an OctoPrint, a Klipper whose G-code names none)
+  /// also sends zero for "no estimate", so there it is not the last minute that a
+  /// zero means on a Bambu. Such a job's own last minute reads as unknown too:
+  /// the server sends the same zero for both (`moonraker.py::_remaining_minutes`).
+  int? get minutesLeft =>
+      remainingTime == 0 && totalLayers == 0 ? null : remainingTime;
+
   /// Ordering key for "which machine frees up first" — sort ascending.
   ///
   /// [remainingTime] alone cannot answer it. The server's field defaults to
@@ -780,7 +788,7 @@ class PrinterStatus {
   /// Used by the ongoing notification and by the dashboard's "next available"
   /// line, which have to name the same printer.
   int get etaRank {
-    final minutes = remainingTime;
+    final minutes = minutesLeft;
     if (minutes == null) return 1 << 30;
     if (minutes > 0) return minutes;
     return isPreparing ? 1 << 30 : 0;

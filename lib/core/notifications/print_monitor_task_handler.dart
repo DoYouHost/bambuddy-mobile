@@ -30,6 +30,9 @@ import 'billing_alert.dart';
 import 'outcome_alert.dart';
 import '../../data/archive_repository.dart';
 import '../app_context.dart';
+import '../api/api_exceptions.dart';
+import '../models/printer.dart';
+import '../models/printer_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../api/api_client.dart';
 import '../api/media_auth.dart';
@@ -148,6 +151,12 @@ class PrintMonitorTaskHandler extends TaskHandler {
   void Function()? _publishWidgets;
   ProactiveTokenRefresher? _tokenRefresher;
   final Map<int, PrinterStatus> _statuses = {};
+
+  /// Each listed printer's firmware, which its status frames do not say.
+  final Map<int, PrinterProvider> _providers = {};
+
+  @visibleForTesting
+  Map<int, PrinterProvider> get providers => _providers;
   // Watch relay (plan 05 M-R4): while the app is backgrounded/swiped away this
   // isolate is the phone-side responder. Raw WS frames are cached so getFleet
   // answers from memory (server JSON pass-through) instead of a REST fan-out.
@@ -350,6 +359,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
       pauseLeadMinutes: () => _pauseLeadMinutes,
       alarm: const AlarmRinger(),
       alarmLocationOf: locations?.of,
+      providerOf: (id) => _providers[id],
       // `catchError`, because a throw inside the reminder used to become an
       // uncaught error in this isolate with nothing to show for it: the repo lets
       // auth failures out on purpose and nobody is awaiting this.
@@ -493,7 +503,6 @@ class PrintMonitorTaskHandler extends TaskHandler {
       )..start();
     }
     ws.start();
-
     // After `ws.start()` on purpose: two platform reads must never sit between
     // this isolate waking up and its socket dialling. It is a state snapshot, so
     // where it lands on the timeline does not matter — and it answers the whole
@@ -632,7 +641,9 @@ class PrintMonitorTaskHandler extends TaskHandler {
       final known = _statuses.keys.toSet();
       final Set<int> roster;
       try {
-        roster = {for (final p in await printers.fetchPrinters()) p.id};
+        final listed = await printers.fetchPrinters();
+        _rememberProviders(listed);
+        roster = {for (final p in listed) p.id};
       } on Object {
         // Unreachable or refused says nothing about the printers. Whatever it
         // wrongly dropped would return with its next frame anyway.
@@ -649,10 +660,25 @@ class PrintMonitorTaskHandler extends TaskHandler {
     }
 
     unawaited(refresh());
+    unawaited(_loadProviders(printers));
     _pauseLeadTimer = Timer.periodic(serverRefreshEvery, (_) {
       unawaited(refresh());
       unawaited(dropRemovedPrinters());
     });
+  }
+
+  void _rememberProviders(List<Printer> printers) {
+    _providers
+      ..clear()
+      ..addAll({for (final p in printers) p.id: p.provider});
+  }
+
+  Future<void> _loadProviders(PrintersRepository repo) async {
+    try {
+      _rememberProviders(await repo.fetchPrinters());
+    } on AppApiException {
+      // Unknown reads as a Bambu until the next roster tick.
+    }
   }
 
   void _setUpMaintenance(
