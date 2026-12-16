@@ -3472,5 +3472,6 @@
   "demoBambuddyDesc": "Tiskárny Bambu Lab",
   "demoPrintbuddyDesc": "Také Klipper a OctoPrint",
   "editPrinterAbrasiveWearCost": "Náklady na abrazivní opotřebení za hodinu tisku ({currency})",
-  "editPrinterAbrasiveWearCostHelp": "Pro filamenty s uhlíkovým nebo skleněným vláknem (CF, GF): účtuje se z jejich podílu na tisku. Prázdné pole použije běžnou sazbu."
+  "editPrinterAbrasiveWearCostHelp": "Pro filamenty s uhlíkovým nebo skleněným vláknem (CF, GF): účtuje se z jejich podílu na tisku. Prázdné pole použije běžnou sazbu.",
+  "queueTimeUpTo": "až {duration}"
 }

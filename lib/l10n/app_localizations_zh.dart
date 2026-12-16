@@ -11866,4 +11866,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       '适用于碳纤维或玻璃纤维耗材（CF、GF）：按其在该次打印中的占比计费。留空则使用常规费率。';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return '最长 $duration';
+  }
 }

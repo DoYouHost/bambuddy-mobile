@@ -4340,7 +4340,8 @@ class DemoBackend {
       position: 9,
       name: 'Cable clip (all versions)',
       status: 'pending',
-      timeSec: 1500,
+      // The longest of the versions' times (#3823), as the server reports it.
+      timeSec: 2700,
       grams: 9.8,
       type: 'PLA',
       color: '#E8B923',
@@ -4352,6 +4353,8 @@ class DemoBackend {
           'target_model': 'P1S',
           'position': 0,
           'plate_id': null,
+          'print_time_seconds': 1500,
+          'file_available': true,
           'filament_overrides': [
             {'slot_id': 1, 'type': 'PLA', 'color': '#E8B923'},
           ],
@@ -4362,6 +4365,8 @@ class DemoBackend {
           'target_model': 'X1C',
           'position': 1,
           'plate_id': null,
+          'print_time_seconds': 2700,
+          'file_available': true,
           'filament_overrides': [
             {'slot_id': 1, 'type': 'PETG', 'color': '#2D7FF9'},
           ],
@@ -4554,6 +4559,15 @@ class DemoBackend {
     'variants': variants,
   };
 
+  /// The greatest positive whole number of [times], null when there is none.
+  static int? _longest(Iterable<Object?> times) {
+    final known = [
+      for (final t in times)
+        if (t is int && t > 0) t,
+    ];
+    return known.isEmpty ? null : known.reduce((a, b) => a > b ? a : b);
+  }
+
   /// One queued copy for `POST /queue/`, into [batch] when there is one.
   void _addQueued(
     Map<String, dynamic> body,
@@ -4578,7 +4592,10 @@ class DemoBackend {
         position: _queue.length + 1,
         name: name,
         status: 'pending',
+        // Until a printer takes one, a job with alternatives shows the longest
+        // of their times (#3823).
         timeSec:
+            _longest([for (final f in variantFiles) f['print_time_seconds']]) ??
             (lead?['print_time_seconds'] as int?) ??
             (archive?['print_time_seconds'] as int?) ??
             3600,
@@ -4606,6 +4623,8 @@ class DemoBackend {
                   ? body['clears_plate']
                   : f['clears_plate'] == true,
               'plate_id': null,
+              'print_time_seconds': f['print_time_seconds'],
+              'file_available': true,
               'filament_overrides': null,
             },
         ],

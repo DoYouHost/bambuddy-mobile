@@ -12533,6 +12533,11 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       'Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a sua parte da impressão. Vazio usa a taxa normal.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'até $duration';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25073,4 +25078,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       'Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a parte deles na impressão. Vazio usa a taxa normal.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'até $duration';
+  }
 }

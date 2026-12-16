@@ -12532,4 +12532,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       'Für Filamente mit Carbon- oder Glasfaser (CF, GF): berechnet auf ihren Anteil am Druck. Leer: der normale Satz.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'bis zu $duration';
+  }
 }

@@ -12667,4 +12667,9 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       'Pour les filaments à fibre de carbone ou de verre (CF, GF) : facturé sur leur part de l\'impression. Vide : le tarif normal.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'jusqu\'à $duration';
+  }
 }

@@ -15,6 +15,8 @@ PrintVariant _$PrintVariantFromJson(Map<String, dynamic> json) => PrintVariant(
   plateId: (json['plate_id'] as num?)?.toInt(),
   plateReported: _plateReported(json, 'plate_reported') as bool? ?? false,
   filamentOverrides: _overridesFromJson(json['filament_overrides']),
+  printTimeSeconds: (json['print_time_seconds'] as num?)?.toInt(),
+  fileAvailable: json['file_available'] as bool? ?? true,
 );
 
 VariantGroup _$VariantGroupFromJson(Map<String, dynamic> json) => VariantGroup(

@@ -12407,4 +12407,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       'For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'up to $duration';
+  }
 }

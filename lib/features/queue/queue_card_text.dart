@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/format/duration_format.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/models/queue_preheat.dart';
 import '../../core/theme/dash_theme.dart';
@@ -233,8 +232,7 @@ QueueFacts queueFacts(
     if (item.isCrossModel && item.printerId == null)
       queueTargetLabel(l10n, item),
     ?plate,
-    if (item.printTimeSeconds != null)
-      formatMinutes(l10n, item.printTimeSeconds! ~/ 60),
+    ?queueTimeLabel(l10n, item),
     // Says the print will land in the exact trays the slicer picked, rather
     // than trays the scheduler works out from the file's type and colour.
     // Server ≥ 1.2.5.2; false everywhere else, so the marker just never

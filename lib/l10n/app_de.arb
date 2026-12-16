@@ -5452,5 +5452,6 @@
   "demoBambuddyDesc": "Bambu-Lab-Drucker",
   "demoPrintbuddyDesc": "Auch Klipper und OctoPrint",
   "editPrinterAbrasiveWearCost": "Verschleißkosten für abrasive Filamente pro Druckstunde ({currency})",
-  "editPrinterAbrasiveWearCostHelp": "Für Filamente mit Carbon- oder Glasfaser (CF, GF): berechnet auf ihren Anteil am Druck. Leer: der normale Satz."
+  "editPrinterAbrasiveWearCostHelp": "Für Filamente mit Carbon- oder Glasfaser (CF, GF): berechnet auf ihren Anteil am Druck. Leer: der normale Satz.",
+  "queueTimeUpTo": "bis zu {duration}"
 }

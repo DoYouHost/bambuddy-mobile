@@ -4763,5 +4763,6 @@
   "demoBambuddyDesc": "Drukarki Bambu Lab",
   "demoPrintbuddyDesc": "Także Klipper i OctoPrint",
   "editPrinterAbrasiveWearCost": "Koszt zużycia ściernego za godzinę druku ({currency})",
-  "editPrinterAbrasiveWearCostHelp": "Dla filamentów z włóknem węglowym lub szklanym: liczone od ich udziału w wydruku. Puste pole: stawka zwykła."
+  "editPrinterAbrasiveWearCostHelp": "Dla filamentów z włóknem węglowym lub szklanym: liczone od ich udziału w wydruku. Puste pole: stawka zwykła.",
+  "queueTimeUpTo": "do {duration}"
 }

@@ -12629,4 +12629,9 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       'Dla filamentów z włóknem węglowym lub szklanym: liczone od ich udziału w wydruku. Puste pole: stawka zwykła.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'do $duration';
+  }
 }

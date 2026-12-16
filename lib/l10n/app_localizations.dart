@@ -20451,6 +20451,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate.'**
   String get editPrinterAbrasiveWearCostHelp;
+
+  /// No description provided for @queueTimeUpTo.
+  ///
+  /// In en, this message translates to:
+  /// **'up to {duration}'**
+  String queueTimeUpTo(String duration);
 }
 
 class _AppLocalizationsDelegate

@@ -3385,5 +3385,6 @@
   "demoBambuddyDesc": "Impressoras Bambu Lab",
   "demoPrintbuddyDesc": "Também Klipper e OctoPrint",
   "editPrinterAbrasiveWearCost": "Custo de desgaste abrasivo por hora de impressão ({currency})",
-  "editPrinterAbrasiveWearCostHelp": "Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a parte deles na impressão. Vazio usa a taxa normal."
+  "editPrinterAbrasiveWearCostHelp": "Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a parte deles na impressão. Vazio usa a taxa normal.",
+  "queueTimeUpTo": "até {duration}"
 }

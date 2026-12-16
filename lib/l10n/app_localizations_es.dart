@@ -12575,4 +12575,9 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       'Para filamentos con fibra de carbono o de vidrio (CF, GF): se cobra sobre su parte de la impresión. Vacío usa la tarifa normal.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'hasta $duration';
+  }
 }

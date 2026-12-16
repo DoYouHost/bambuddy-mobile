@@ -386,6 +386,26 @@ class QueueItem {
   /// for one. Drives the `Any of N` label instead of `Any <model>`.
   bool get isCrossModel => variants.isNotEmpty;
 
+  /// [printTimeSeconds] is the longest of the alternatives' times, because no
+  /// printer has taken one of them yet (#3823), and the alternatives' times
+  /// differ — so the row says "up to". The web's `alternativeTimes`: a version
+  /// whose file cannot print counts for nothing, and one with no known time
+  /// makes the job's time a maximum too, as it may run longer.
+  bool get printTimeIsUpTo {
+    if (variants.isEmpty || printerId != null) return false;
+    final printable = [
+      for (final v in variants)
+        if (v.fileAvailable) v.printTimeSeconds,
+    ];
+    final known = [
+      for (final s in printable)
+        if (s != null && s > 0) s,
+    ];
+    if (known.isEmpty) return false;
+    return known.length < printable.length ||
+        known.any((s) => s != known.first);
+  }
+
   /// Tile title: archive name, else library file name, else `#id`.
   String get displayName => archiveName ?? libraryFileName ?? '#$id';
 

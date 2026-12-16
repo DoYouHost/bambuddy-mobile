@@ -12529,4 +12529,9 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get editPrinterAbrasiveWearCostHelp =>
       'Pro filamenty s uhlíkovým nebo skleněným vláknem (CF, GF): účtuje se z jejich podílu na tisku. Prázdné pole použije běžnou sazbu.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'až $duration';
+  }
 }

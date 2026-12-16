@@ -9335,5 +9335,14 @@
       }
     }
   },
-  "editPrinterAbrasiveWearCostHelp": "For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate."
+  "editPrinterAbrasiveWearCostHelp": "For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate.",
+  "queueTimeUpTo": "up to {duration}",
+  "@queueTimeUpTo": {
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "2 h 5 min"
+      }
+    }
+  }
 }
