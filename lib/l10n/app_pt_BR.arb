@@ -3383,5 +3383,7 @@
   "pfmPrintStarted": "Imprimindo {file}",
   "demoServerBody": "Qual servidor você usa?",
   "demoBambuddyDesc": "Impressoras Bambu Lab",
-  "demoPrintbuddyDesc": "Também Klipper e OctoPrint"
+  "demoPrintbuddyDesc": "Também Klipper e OctoPrint",
+  "editPrinterAbrasiveWearCost": "Custo de desgaste abrasivo por hora de impressão ({currency})",
+  "editPrinterAbrasiveWearCostHelp": "Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a parte deles na impressão. Vazio usa a taxa normal."
 }

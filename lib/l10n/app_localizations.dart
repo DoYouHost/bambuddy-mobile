@@ -20439,6 +20439,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Klipper and OctoPrint too'**
   String get demoPrintbuddyDesc;
+
+  /// No description provided for @editPrinterAbrasiveWearCost.
+  ///
+  /// In en, this message translates to:
+  /// **'Abrasive wear cost per printing hour ({currency})'**
+  String editPrinterAbrasiveWearCost(String currency);
+
+  /// No description provided for @editPrinterAbrasiveWearCostHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate.'**
+  String get editPrinterAbrasiveWearCostHelp;
 }
 
 class _AppLocalizationsDelegate

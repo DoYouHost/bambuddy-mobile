@@ -3432,5 +3432,7 @@
   "pfmPrintStarted": "正在打印 {file}",
   "demoServerBody": "你使用哪种服务器？",
   "demoBambuddyDesc": "Bambu Lab 打印机",
-  "demoPrintbuddyDesc": "还支持 Klipper 和 OctoPrint"
+  "demoPrintbuddyDesc": "还支持 Klipper 和 OctoPrint",
+  "editPrinterAbrasiveWearCost": "磨蚀性耗材每打印小时磨损成本（{currency}）",
+  "editPrinterAbrasiveWearCostHelp": "适用于碳纤维或玻璃纤维耗材（CF、GF）：按其在该次打印中的占比计费。留空则使用常规费率。"
 }

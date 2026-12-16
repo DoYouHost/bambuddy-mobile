@@ -12524,6 +12524,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get demoPrintbuddyDesc => 'Também Klipper e OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Custo de desgaste abrasivo por hora de impressão ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a sua parte da impressão. Vazio usa a taxa normal.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25055,4 +25064,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get demoPrintbuddyDesc => 'Também Klipper e OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Custo de desgaste abrasivo por hora de impressão ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a parte deles na impressão. Vazio usa a taxa normal.';
 }

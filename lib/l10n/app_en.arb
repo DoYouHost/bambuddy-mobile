@@ -9325,5 +9325,15 @@
   },
   "demoServerBody": "Which server do you run?",
   "demoBambuddyDesc": "Bambu Lab printers",
-  "demoPrintbuddyDesc": "Klipper and OctoPrint too"
+  "demoPrintbuddyDesc": "Klipper and OctoPrint too",
+  "editPrinterAbrasiveWearCost": "Abrasive wear cost per printing hour ({currency})",
+  "@editPrinterAbrasiveWearCost": {
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "zł"
+      }
+    }
+  },
+  "editPrinterAbrasiveWearCostHelp": "For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate."
 }

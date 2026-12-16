@@ -93,6 +93,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   PrinterProvider _provider = PrinterProvider.bambu;
   bool _obscureToken = true;
   final _wearCost = TextEditingController();
+  final _abrasiveWearCost = TextEditingController();
   final _dispatchPriority = TextEditingController();
   final _plateCapacity = TextEditingController();
   _PlateClearPolicy _plateClear = _PlateClearPolicy.follow;
@@ -168,6 +169,10 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     _isActive = p.isActive ?? true;
     final rate = p.wearCostPerHour;
     if (rate != null && rate > 0) _wearCost.text = fmtRate(rate);
+    final abrasive = p.abrasiveWearCostPerHour;
+    if (abrasive != null && abrasive > 0) {
+      _abrasiveWearCost.text = fmtRate(abrasive);
+    }
     _dispatchPriority.text = p.dispatchPriority?.toString() ?? '';
     _plateClear = _PlateClearPolicy.of(p.requirePlateClear);
     _plateCapacity.text = p.plateCapacity?.toString() ?? '';
@@ -187,6 +192,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     _modelText.dispose();
     _powerWatts.dispose();
     _wearCost.dispose();
+    _abrasiveWearCost.dispose();
     _dispatchPriority.dispose();
     _plateCapacity.dispose();
     _customSubnet.dispose();
@@ -461,6 +467,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
               autoArchive: _autoArchive,
               isActive: _isActive,
               wearCostPerHour: parseUserDecimal(_wearCost.text),
+              abrasiveWearCostPerHour: parseUserDecimal(_abrasiveWearCost.text),
               dispatchPriority: parseDispatchPriority(_dispatchPriority.text),
               requirePlateClear: _plateClear.required,
               plateCapacity: parsePlateCapacity(_plateCapacity.text),
@@ -910,6 +917,26 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
         label: l10n.editPrinterWearCost(ref.watch(currencySymbolProvider)),
         hint: '0.00',
         helper: l10n.editPrinterWearCostHelp,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textInputAction:
+            widget.printer!.servesAbrasiveWearCost ||
+                widget.printer!.servesDispatchPriority
+            ? TextInputAction.next
+            : TextInputAction.done,
+        validator: (v) =>
+            rateIsValid(v ?? '') ? null : l10n.editPrinterWearCostInvalid,
+      ),
+    ],
+    if (widget.printer!.servesAbrasiveWearCost) ...[
+      const SizedBox(height: DashSpace.md),
+      _field(
+        t,
+        controller: _abrasiveWearCost,
+        label: l10n.editPrinterAbrasiveWearCost(
+          ref.watch(currencySymbolProvider),
+        ),
+        hint: '0.00',
+        helper: l10n.editPrinterAbrasiveWearCostHelp,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction: widget.printer!.servesDispatchPriority
             ? TextInputAction.next

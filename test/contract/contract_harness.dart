@@ -612,7 +612,7 @@ const _same = Object();
 /// The edit form's save of [printer] as the server holds it: every field its
 /// own, and every key the server served sent with its current value.
 ///
-/// [model], [wearCostPerHour], [dispatchPriority], [requirePlateClear] and
+/// [model], [wearCostPerHour], [abrasiveWearCostPerHour], [dispatchPriority], [requirePlateClear] and
 /// [plateCapacity] replace the row's value, and a null given is a null sent —
 /// which clears the field; leave one out to keep it. [served] narrows which
 /// optional keys go out, as an older server's row would.
@@ -620,6 +620,7 @@ PrinterUpdate saveOf(
   Printer printer, {
   Object? model = _same,
   Object? wearCostPerHour = _same,
+  Object? abrasiveWearCostPerHour = _same,
   Object? dispatchPriority = _same,
   Object? requirePlateClear = _same,
   Object? plateCapacity = _same,
@@ -636,6 +637,9 @@ PrinterUpdate saveOf(
       ? printer.wearCostPerHour
       // A num, not a double: `Object?` takes the literal `0` as an int.
       : (wearCostPerHour as num?)?.toDouble(),
+  abrasiveWearCostPerHour: identical(abrasiveWearCostPerHour, _same)
+      ? printer.abrasiveWearCostPerHour
+      : (abrasiveWearCostPerHour as num?)?.toDouble(),
   dispatchPriority: identical(dispatchPriority, _same)
       ? printer.dispatchPriority
       : dispatchPriority as int?,

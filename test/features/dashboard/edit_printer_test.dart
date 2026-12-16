@@ -37,6 +37,8 @@ Printer _printer({
   double? rate = 0.25,
   bool servesDispatch = false,
   int? priority,
+  bool servesAbrasive = false,
+  double? abrasive,
 }) => Printer.fromJson({
   'id': 1,
   'name': 'X1 Carbon',
@@ -47,6 +49,7 @@ Printer _printer({
   'is_active': true,
   'auto_archive': true,
   if (servesWearCost) 'wear_cost_per_hour': rate,
+  if (servesAbrasive) 'abrasive_wear_cost_per_hour': abrasive,
   if (servesDispatch) 'dispatch_priority': priority,
 });
 
@@ -88,6 +91,22 @@ void main() {
     });
   });
 
+  group('Printer.servesAbrasiveWearCost', () {
+    test('a null rate still says the server knows the field', () {
+      final p = _printer(servesAbrasive: true);
+      expect(p.servesAbrasiveWearCost, isTrue);
+      expect(p.abrasiveWearCostPerHour, isNull);
+    });
+
+    test('an older server sends no key, a whole number still parses', () {
+      expect(_printer().servesAbrasiveWearCost, isFalse);
+      expect(
+        _printer(servesAbrasive: true, abrasive: 2).abrasiveWearCostPerHour,
+        2.0,
+      );
+    });
+  });
+
   group('PrinterUpdate', () {
     PrinterUpdate update({
       String? accessCode,
@@ -126,6 +145,25 @@ void main() {
       expect(update(rate: 0).toJson()['wear_cost_per_hour'], isNull);
       expect(update().toJson()['wear_cost_per_hour'], isNull);
       expect(update(rate: 1.5).toJson()['wear_cost_per_hour'], 1.5);
+    });
+
+    test('the abrasive rate goes the way the normal one does (#3911)', () {
+      PrinterUpdate abrasive(double? rate, {bool send = true}) => PrinterUpdate(
+        name: 'X1',
+        ipAddress: '10.0.0.2',
+        autoArchive: true,
+        isActive: true,
+        location: null,
+        abrasiveWearCostPerHour: rate,
+        served: send ? {PrinterKey.abrasiveWearCostPerHour} : const {},
+      );
+      expect(abrasive(3).toJson()['abrasive_wear_cost_per_hour'], 3);
+      expect(abrasive(0).toJson()['abrasive_wear_cost_per_hour'], isNull);
+      expect(abrasive(null).toJson()['abrasive_wear_cost_per_hour'], isNull);
+      expect(
+        abrasive(3, send: false).toJson(),
+        isNot(contains('abrasive_wear_cost_per_hour')),
+      );
     });
 
     test('a server that does not know the rate is not sent one', () {
@@ -545,6 +583,80 @@ void main() {
         await pump(tester, _printer(), extra: managed(apiKey: true));
         expect(byLogId('add_printer.manage_locations'), findsNothing);
       });
+    });
+
+    Finder abrasiveField() => find.widgetWithText(
+      TextFormField,
+      pl.editPrinterAbrasiveWearCost('zł'),
+    );
+
+    Map<String, dynamic> abrasiveBody(Object? abrasive) => {
+      'name': 'X1 Carbon',
+      'ip_address': '192.168.4.21',
+      'auto_archive': true,
+      'is_active': true,
+      'model': 'X1C',
+      'location': 'Workshop',
+      'wear_cost_per_hour': 0.25,
+      'abrasive_wear_cost_per_hour': abrasive,
+    };
+
+    testWidgets(
+      'the abrasive rate opens filled in and the typed one is saved',
+      (tester) async {
+        await pump(tester, _printer(servesAbrasive: true, abrasive: 0.5));
+        expect(find.text('0.5'), findsOneWidget);
+
+        expectPrinterSave(server, abrasiveBody(1.75));
+        await tester.enterText(abrasiveField(), '1,75');
+        await tester.tap(find.text(pl.editPrinterSubmit));
+        await tester.pumpAndSettle();
+
+        expect(patched()?['abrasive_wear_cost_per_hour'], 1.75);
+        expect(log.statuses, [200, 200]);
+      },
+    );
+
+    testWidgets('emptying the abrasive rate sends null, so it clears', (
+      tester,
+    ) async {
+      await pump(tester, _printer(servesAbrasive: true, abrasive: 0.5));
+
+      expectPrinterSave(server, abrasiveBody(null));
+      await tester.enterText(abrasiveField(), '');
+      await tester.tap(find.text(pl.editPrinterSubmit));
+      await tester.pumpAndSettle();
+
+      expect(patched()!.containsKey('abrasive_wear_cost_per_hour'), isTrue);
+      expect(patched()!['abrasive_wear_cost_per_hour'], isNull);
+      expect(log.statuses, [200, 200]);
+    });
+
+    testWidgets('an older server gets no abrasive field and none sent', (
+      tester,
+    ) async {
+      await pump(tester, _printer());
+      expect(abrasiveField(), findsNothing);
+
+      await tester.tap(find.text(pl.editPrinterSubmit));
+      await tester.pumpAndSettle();
+
+      expect(
+        patched()?.containsKey('abrasive_wear_cost_per_hour'),
+        isNot(true),
+      );
+    });
+
+    testWidgets('an abrasive rate the server would refuse stays in the form', (
+      tester,
+    ) async {
+      await pump(tester, _printer(servesAbrasive: true));
+      await tester.enterText(abrasiveField(), '100001');
+      await tester.tap(find.text(pl.editPrinterSubmit));
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.editPrinterWearCostInvalid), findsOneWidget);
+      expect(log.requests, isEmpty);
     });
 
     testWidgets('a rate the server would refuse is stopped in the form', (

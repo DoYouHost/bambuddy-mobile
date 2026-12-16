@@ -77,6 +77,7 @@ class DemoBackend {
   /// tells the app a Bambuddy feature is there.
   static const _bambuddyOnlyRowKeys = {
     'wear_cost_per_hour',
+    'abrasive_wear_cost_per_hour',
     'dispatch_priority',
     'require_plate_clear',
     'plate_capacity',
@@ -2001,6 +2002,7 @@ class DemoBackend {
       ..._demoPlateFields,
       'nozzle_count': 1,
       'wear_cost_per_hour': _demoWearCostPerHour,
+      'abrasive_wear_cost_per_hour': null,
       'wled_config': {
         'enabled': true,
         'base_url': 'http://192.168.4.40',
@@ -5081,10 +5083,18 @@ class DemoBackend {
         item['gate_acknowledged'] = true;
         acknowledged++;
       }
-      if (item['target_model'] == model &&
-          item['waiting_reason'] == kModelGateWaitReason) {
-        item['waiting_reason'] = null;
-        item['gate_failed_models'] = <String>[];
+      final held = item['gate_failed_models'];
+      if (held is List && held.contains(model)) {
+        // The scheduler's next pass drops just this model from the list.
+        final remaining = [
+          for (final m in held)
+            if (m != model) m,
+        ];
+        item['gate_failed_models'] = remaining;
+        if (remaining.isEmpty &&
+            item['waiting_reason'] == kModelGateWaitReason) {
+          item['waiting_reason'] = null;
+        }
       }
     }
     return demoOk({'acknowledged': acknowledged, 'printers': ids.length});

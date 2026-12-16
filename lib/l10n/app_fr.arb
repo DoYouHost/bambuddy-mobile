@@ -5450,5 +5450,7 @@
   "pfmPrintStarted": "Impression de {file}",
   "demoServerBody": "Quel serveur utilisez-vous ?",
   "demoBambuddyDesc": "Imprimantes Bambu Lab",
-  "demoPrintbuddyDesc": "Aussi Klipper et OctoPrint"
+  "demoPrintbuddyDesc": "Aussi Klipper et OctoPrint",
+  "editPrinterAbrasiveWearCost": "Coût d'usure abrasive par heure d'impression ({currency})",
+  "editPrinterAbrasiveWearCostHelp": "Pour les filaments à fibre de carbone ou de verre (CF, GF) : facturé sur leur part de l'impression. Vide : le tarif normal."
 }

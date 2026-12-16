@@ -11857,4 +11857,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get demoPrintbuddyDesc => '还支持 Klipper 和 OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return '磨蚀性耗材每打印小时磨损成本（$currency）';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      '适用于碳纤维或玻璃纤维耗材（CF、GF）：按其在该次打印中的占比计费。留空则使用常规费率。';
 }

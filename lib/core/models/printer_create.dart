@@ -86,6 +86,7 @@ class PrinterUpdate {
     this.accessCode,
     this.model,
     this.wearCostPerHour,
+    this.abrasiveWearCostPerHour,
     this.dispatchPriority,
     this.requirePlateClear,
     this.plateCapacity,
@@ -112,6 +113,10 @@ class PrinterUpdate {
 
   /// Null or 0 turns wear cost off, as the web sends it.
   final double? wearCostPerHour;
+
+  /// The same for the abrasive share of the filament: null or 0 charges it at
+  /// [wearCostPerHour], as the web sends it.
+  final double? abrasiveWearCostPerHour;
 
   /// Null clears it; the server accepts 0 to 100000 and answers 422 outside.
   final int? dispatchPriority;
@@ -176,6 +181,10 @@ class PrinterUpdate {
     if (served.contains(PrinterKey.wearCostPerHour))
       PrinterKey.wearCostPerHour: (wearCostPerHour ?? 0) > 0
           ? wearCostPerHour
+          : null,
+    if (served.contains(PrinterKey.abrasiveWearCostPerHour))
+      PrinterKey.abrasiveWearCostPerHour: (abrasiveWearCostPerHour ?? 0) > 0
+          ? abrasiveWearCostPerHour
           : null,
     if (served.contains(PrinterKey.dispatchPriority))
       PrinterKey.dispatchPriority: dispatchPriority?.clamp(

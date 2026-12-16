@@ -5450,5 +5450,7 @@
   "pfmPrintStarted": "{file} wird gedruckt",
   "demoServerBody": "Welchen Server nutzt du?",
   "demoBambuddyDesc": "Bambu-Lab-Drucker",
-  "demoPrintbuddyDesc": "Auch Klipper und OctoPrint"
+  "demoPrintbuddyDesc": "Auch Klipper und OctoPrint",
+  "editPrinterAbrasiveWearCost": "Verschleißkosten für abrasive Filamente pro Druckstunde ({currency})",
+  "editPrinterAbrasiveWearCostHelp": "Für Filamente mit Carbon- oder Glasfaser (CF, GF): berechnet auf ihren Anteil am Druck. Leer: der normale Satz."
 }

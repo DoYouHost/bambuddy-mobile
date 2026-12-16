@@ -4761,5 +4761,7 @@
   "pfmPrintStarted": "Drukowanie: {file}",
   "demoServerBody": "Którego serwera używasz?",
   "demoBambuddyDesc": "Drukarki Bambu Lab",
-  "demoPrintbuddyDesc": "Także Klipper i OctoPrint"
+  "demoPrintbuddyDesc": "Także Klipper i OctoPrint",
+  "editPrinterAbrasiveWearCost": "Koszt zużycia ściernego za godzinę druku ({currency})",
+  "editPrinterAbrasiveWearCostHelp": "Dla filamentów z włóknem węglowym lub szklanym: liczone od ich udziału w wydruku. Puste pole: stawka zwykła."
 }

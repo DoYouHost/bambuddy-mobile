@@ -12398,4 +12398,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get demoPrintbuddyDesc => 'Klipper and OctoPrint too';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Abrasive wear cost per printing hour ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate.';
 }

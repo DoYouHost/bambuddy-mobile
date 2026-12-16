@@ -23,6 +23,7 @@ class Printer {
     this.nozzleCount,
     this.autoArchive,
     this.wearCostPerHour,
+    this.abrasiveWearCostPerHour,
     this.dispatchPriority,
     this.requirePlateClear,
     this.plateCapacity,
@@ -60,6 +61,10 @@ class Printer {
   /// What an hour of printing costs this printer in wear (#694); null = off.
   final double? wearCostPerHour;
 
+  /// The rate for the abrasive share of a print's filament (CF/GF, #3911); null =
+  /// the normal rate covers it.
+  final double? abrasiveWearCostPerHour;
+
   /// Place in the pick order of "Any model" jobs when that order is
   /// `priority` (#2915): lowest first, null last.
   final int? dispatchPriority;
@@ -89,6 +94,11 @@ class Printer {
 
   /// `wear_cost_per_hour` (#694) is sent, null or not, from 1.2.6.
   bool get servesWearCost => servedKeys.contains(PrinterKey.wearCostPerHour);
+
+  /// `abrasive_wear_cost_per_hour` (#3911) is sent, null or not, once the server
+  /// has it.
+  bool get servesAbrasiveWearCost =>
+      servedKeys.contains(PrinterKey.abrasiveWearCostPerHour);
 
   /// `dispatch_priority` (#2915) is sent, null or not, from 1.3.2.
   bool get servesDispatchPriority =>
@@ -178,6 +188,7 @@ Object? _keysOf(Map<dynamic, dynamic> json, String _) =>
 /// [Printer.servedKeys] says which, and [PrinterUpdate.served] carries it over.
 abstract final class PrinterKey {
   static const wearCostPerHour = 'wear_cost_per_hour';
+  static const abrasiveWearCostPerHour = 'abrasive_wear_cost_per_hour';
   static const dispatchPriority = 'dispatch_priority';
   static const requirePlateClear = 'require_plate_clear';
   static const plateCapacity = 'plate_capacity';

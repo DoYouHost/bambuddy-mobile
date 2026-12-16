@@ -12520,4 +12520,13 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get demoPrintbuddyDesc => 'Také Klipper a OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Náklady na abrazivní opotřebení za hodinu tisku ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'Pro filamenty s uhlíkovým nebo skleněným vláknem (CF, GF): účtuje se z jejich podílu na tisku. Prázdné pole použije běžnou sazbu.';
 }

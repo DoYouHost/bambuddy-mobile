@@ -12523,4 +12523,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get demoPrintbuddyDesc => 'Auch Klipper und OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Verschleißkosten für abrasive Filamente pro Druckstunde ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'Für Filamente mit Carbon- oder Glasfaser (CF, GF): berechnet auf ihren Anteil am Druck. Leer: der normale Satz.';
 }
