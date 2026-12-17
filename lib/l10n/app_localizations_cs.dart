@@ -12751,4 +12751,92 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get externalSlotHasLink => 'Má odkaz';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Míchaný filament · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Tiskne se střídáním tenkých vrstev filamentů výše. Není zavedený do slotu.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Upraveno';
+
+  @override
+  String get sliceMixedUnused => 'Není na této desce';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Upravit slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Podíl: $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (zbytek)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Začátek · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Konec · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Každý filament si ponechá alespoň 1 %.';
+
+  @override
+  String get sliceMixedBefore => 'Před';
+
+  @override
+  String get sliceMixedAfter => 'Nový';
+
+  @override
+  String get sliceMixedReset => 'Obnovit';
+
+  @override
+  String get sliceMixedSave => 'Uložit';
+
+  @override
+  String get sliceMixedTune => 'Upravit';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'Barevné přechody se tisknou jako střídavé vrstvy 50/50, když jsou podvrstvy míchaných barev vypnuté.';
+
+  @override
+  String get sliceMixedTurnOn => 'Zapnout';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'Podvrstva míchaných barev je zapnutá. S proměnnou výškou vrstvy může zhoršit kvalitu tisku.';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer neumí slicovat míchané filamenty. Přepněte slicer na Bambu Studio v nastavení, abyste tento projekt nařezali.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent %';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start % → $end %';
+  }
 }

@@ -12749,4 +12749,92 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get externalSlotHasLink => 'Hat einen Link';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Gemischtes Filament · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Gedruckt durch abwechselnde dünne Schichten der Filamente oben. In keinem Slot geladen.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Angepasst';
+
+  @override
+  String get sliceMixedUnused => 'Nicht auf dieser Platte';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Slot $n anpassen';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Anteil von $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (der Rest)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Anfang · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Ende · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Jedes Filament behält mindestens 1 %.';
+
+  @override
+  String get sliceMixedBefore => 'Vorher';
+
+  @override
+  String get sliceMixedAfter => 'Neu';
+
+  @override
+  String get sliceMixedReset => 'Zurücksetzen';
+
+  @override
+  String get sliceMixedSave => 'Speichern';
+
+  @override
+  String get sliceMixedTune => 'Anpassen';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'Verlaufsmischungen werden als abwechselnde 50/50-Schichten gedruckt, wenn Mischfarben-Unterschichten aus sind.';
+
+  @override
+  String get sliceMixedTurnOn => 'Einschalten';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'Die Mischfarben-Unterschicht ist aktiv. Mit variabler Schichthöhe kann sie die Druckqualität beeinträchtigen.';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer kann gemischte Filamente nicht slicen. Stelle den Slicer in den Einstellungen auf Bambu Studio um, um dieses Projekt zu slicen.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent %';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start % → $end %';
+  }
 }

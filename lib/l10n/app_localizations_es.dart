@@ -12791,4 +12791,92 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get externalSlotHasLink => 'Tiene un enlace';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Filamento mezclado · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Se imprime alternando capas finas de los filamentos de arriba. No está cargado en una ranura.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Ranura $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Ajustado';
+
+  @override
+  String get sliceMixedUnused => 'No está en esta placa';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Ajustar la ranura $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Proporción de $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (el resto)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Inicio · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Fin · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Cada filamento conserva al menos un 1 %.';
+
+  @override
+  String get sliceMixedBefore => 'Antes';
+
+  @override
+  String get sliceMixedAfter => 'Nuevo';
+
+  @override
+  String get sliceMixedReset => 'Restablecer';
+
+  @override
+  String get sliceMixedSave => 'Guardar';
+
+  @override
+  String get sliceMixedTune => 'Ajustar';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'Las mezclas en degradado se imprimen como capas alternas 50/50 con las subcapas de color mezclado desactivadas.';
+
+  @override
+  String get sliceMixedTurnOn => 'Activar';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'La subcapa de color mezclado está activada. Usarla con altura de capa variable puede afectar a la calidad de impresión.';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer no puede laminar filamentos mezclados. Cambia el slicer a Bambu Studio en Ajustes para laminar este proyecto.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent %';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start % → $end %';
+  }
 }

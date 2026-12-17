@@ -12852,4 +12852,92 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get externalSlotHasLink => 'Ma link';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Filament mieszany · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Drukowany naprzemiennymi cienkimi warstwami filamentów powyżej. Nie jest załadowany do slotu.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Zmienione';
+
+  @override
+  String get sliceMixedUnused => 'Poza tą płytą';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Dostrój slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Udział: $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (reszta)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Początek · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Koniec · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Każdy filament zachowuje co najmniej 1%.';
+
+  @override
+  String get sliceMixedBefore => 'Przed';
+
+  @override
+  String get sliceMixedAfter => 'Nowy';
+
+  @override
+  String get sliceMixedReset => 'Przywróć';
+
+  @override
+  String get sliceMixedSave => 'Zapisz';
+
+  @override
+  String get sliceMixedTune => 'Dostrój';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'Gradienty drukują się jako naprzemienne warstwy 50/50, gdy podwarstwy mieszanych kolorów są wyłączone.';
+
+  @override
+  String get sliceMixedTurnOn => 'Włącz';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'Podwarstwa mieszanych kolorów jest włączona. Użycie jej ze zmienną wysokością warstwy może pogorszyć jakość wydruku.';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer nie potrafi ciąć filamentów mieszanych. Przełącz slicer na Bambu Studio w ustawieniach serwera, aby pociąć ten projekt.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to: $start% → $end%';
+  }
 }

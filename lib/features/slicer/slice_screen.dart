@@ -11,6 +11,7 @@ import '../../core/api/api_exceptions.dart';
 import '../../core/models/embedded_settings.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/loaded_spools.dart';
+import '../../core/models/mixed_filament.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/slice_job.dart';
 import '../../core/models/slicer_preset.dart';
@@ -20,9 +21,13 @@ import '../../providers.dart';
 import '../../core/models/process_option.dart';
 import '../../core/slicer/filament_slot_options.dart';
 import '../../core/slicer/loaded_spool_match.dart';
+import '../../core/slicer/mix_color.dart';
+import '../../core/slicer/mixed_filaments.dart';
 import '../../core/slicer/preset_compatibility.dart';
 import '../../core/slicer/process_settings_codec.dart';
 import '../../core/theme/dash_theme.dart';
+import '../../core/ams/color_names.dart';
+import '../common/color_catalog.dart';
 import '../common/dash_async.dart';
 import '../dashboard/ams_slot_config_providers.dart'
     show printerModelRegistryProvider;
@@ -32,6 +37,8 @@ import '../pipelines/pipeline_presets.dart';
 import '../pipelines/pipeline_slice_bar.dart';
 import 'process_settings_screen.dart';
 import 'slice_filament_colours.dart';
+import 'slice_mix_sheet.dart';
+import 'slice_mixed_section.dart';
 import 'slice_nozzle_card.dart';
 import 'slice_preset_sheet.dart';
 import '../queue/queue_plate_sheet.dart' show plateLabel, showQueuePlateSheet;
@@ -131,6 +138,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
 
   /// The nozzle choice as the last build saw it; null where there is none.
   SliceNozzles? _nozzles;
+
+  /// Mixed filaments tuned for this slice (#3919), by mix slot. Dialog state
+  /// only: never stored, and dropped with the plate it was made for.
+  final Map<int, MixEdit> _mixEdits = {};
 
   /// The two filters (#3172), remembered on this device.
   late bool _onlyOnline = ref
@@ -344,6 +355,29 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                 ? null
                 : ref.watch(presetValuesProvider(processRef)).value;
             final overrides = _overridesFrom(schema, presetValues);
+
+            // The project's mixed filaments (#3919): the plate's own, or every
+            // plate's when all are sliced.
+            final mixPlan =
+                ref.watch(mixedPlanProvider(_filamentKey)).value ??
+                MixedPlan.none;
+            final mixes = _mixesOf(mixPlan, plates);
+            final colorizer = ref.watch(mixColorizerProvider).value;
+            final mixStates = _mixStates(
+              mixes,
+              reqs,
+              colorizer,
+              asDesigned: asDesigned,
+            );
+            // OrcaSlicer cannot slice a mix, and the server refuses the whole
+            // project, so Slice waits for the slicer to be changed.
+            final orcaRefuses =
+                ref.watch(preferredSlicerProvider).value == 'orcaslicer' &&
+                (mixes.isNotEmpty || plates.hasMixedFilaments);
+            final sublayerOn = sublayerIsOn(
+              set: _processValues[sublayerKey],
+              preset: presetValues?.values[sublayerKey],
+            );
 
             return Column(
               children: [
@@ -658,12 +692,53 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                             }
                           },
                         ),
+                      SliceMixedSection(
+                        states: mixStates,
+                        colorOf: (id) =>
+                            _mixColour(reqs, id, asDesigned: asDesigned),
+                        catalog: ref.watchColorNames(),
+                        colorizer: colorizer,
+                        orcaRefuses: orcaRefuses,
+                        // With the file's own settings its own value counts,
+                        // which the form does not read: no claim either way.
+                        sublayerOff:
+                            !orcaRefuses &&
+                            !asDesigned &&
+                            !sublayerOn &&
+                            mixes.any(
+                              (m) => m.gradient != null && m.usedInPlate,
+                            ),
+                        // Only where the form can send the option: without the
+                        // schema or the preset's values no override goes out, and
+                        // the button would clear the note over a slice that still
+                        // prints 50/50.
+                        onTurnOnSublayer:
+                            schema?[sublayerKey] != null && presetValues != null
+                            ? () => setState(
+                                () => _processValues = {
+                                  ..._processValues,
+                                  sublayerKey: true,
+                                },
+                              )
+                            : null,
+                        variableLayerHeight:
+                            !orcaRefuses &&
+                            !asDesigned &&
+                            sublayerOn &&
+                            mixPlan.variableLayerHeight,
+                        onTune: (state) => _tuneMix(
+                          state,
+                          (id) => _mixColour(reqs, id, asDesigned: asDesigned),
+                          ref.watchColorNames(),
+                          colorizer,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 _submitBar(
                   l10n,
-                  ready,
+                  ready && !orcaRefuses,
                   allPlates: plates.isMultiPlate && _allPlates
                       ? plates.plates.length
                       : null,
@@ -982,6 +1057,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final schema = ref.read(processSchemaProvider).value?.schema;
     setState(() {
       _plate = picked;
+      _mixEdits.clear();
       _sides.clear();
       _filaments = List.filled(_filaments.length, null);
       _spoolOrigins = List.filled(_filaments.length, null);
@@ -1260,6 +1336,90 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     setState(() => _bedType = picked.isEmpty ? null : picked);
   }
 
+  /// The plate's mixes, or every plate's when all are sliced (the requirements
+  /// are the picked plate's only, so the plates list supplies the rest).
+  List<MixedFilament> _mixesOf(MixedPlan plan, PlateList plates) {
+    if (!_allPlates) return plan.mixes;
+    // Across every plate each mix prints somewhere, whatever the picked plate's
+    // own read says of it, as no project slot is marked unused then either.
+    final bySlot = {for (final m in plan.mixes) m.slotId: m.asUsed()};
+    for (final plate in plates.plates) {
+      for (final m in plate.mixedFilaments) {
+        bySlot.putIfAbsent(m.slotId, () => m.asUsed());
+      }
+    }
+    return [...bySlot.values]..sort((a, b) => a.slotId.compareTo(b.slotId));
+  }
+
+  /// The colour the form has for project slot [slotId]: what its row prints in
+  /// (the picked spool's), else the project's own. Empty when the plate lists no
+  /// such slot.
+  String _rowColour(List<FilamentRequirement> reqs, int slotId) {
+    final i = reqs.indexWhere((r) => r.slotId == slotId);
+    if (i < 0) return '';
+    final colours = sliceFilamentColours(
+      picked: _filaments,
+      overrides: [for (final o in _spoolOrigins) o?.colour],
+      owned: ref.read(ownedFilamentsProvider).value ?? const <OwnedFilament>[],
+      requirements: reqs,
+    );
+    final picked = i < colours.length ? colours[i] : '';
+    return picked.isNotEmpty ? picked : reqs[i].color ?? '';
+  }
+
+  String _projectColour(List<FilamentRequirement> reqs, int slotId) =>
+      reqs.where((r) => r.slotId == slotId).firstOrNull?.color ?? '';
+
+  /// What a mix is coloured from: the file's own filaments when the file's own
+  /// settings are sliced, the picked ones otherwise.
+  String? _mixColour(
+    List<FilamentRequirement> reqs,
+    int slotId, {
+    required bool asDesigned,
+  }) {
+    final c = asDesigned
+        ? _projectColour(reqs, slotId)
+        : _rowColour(reqs, slotId);
+    return c.isEmpty ? null : c;
+  }
+
+  List<MixState> _mixStates(
+    List<MixedFilament> mixes,
+    List<FilamentRequirement> reqs,
+    MixColorizer? colorizer, {
+    required bool asDesigned,
+  }) => mixStates(
+    mixes: mixes,
+    edits: _mixEdits,
+    rowColour: (id) => _rowColour(reqs, id),
+    projectColour: (id) => _projectColour(reqs, id),
+    useEmbedded: asDesigned,
+    colorizer: colorizer,
+  );
+
+  Future<void> _tuneMix(
+    MixState state,
+    String? Function(int slotId) colorOf,
+    ColorCatalog catalog,
+    MixColorizer? colorizer,
+  ) async {
+    final result = await showMixTuneSheet(
+      context,
+      state: state,
+      colorOf: colorOf,
+      catalog: catalog,
+      colorizer: colorizer,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.edit case final edit?) {
+        _mixEdits[state.mix.slotId] = edit;
+      } else {
+        _mixEdits.remove(state.mix.slotId);
+      }
+    });
+  }
+
   Future<SlicerPreset?> _openPicker({
     required String title,
     required List<SlicerPreset> filtered,
@@ -1292,6 +1452,20 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                 ref.read(filamentRequirementsProvider(_filamentKey)).value ??
                 const <FilamentRequirement>[],
           );
+    final reqsNow =
+        ref.read(filamentRequirementsProvider(_filamentKey)).value ??
+        const <FilamentRequirement>[];
+    final mixedEdits = mixedEditsBody(
+      _mixStates(
+        _mixesOf(
+          ref.read(mixedPlanProvider(_filamentKey)).value ?? MixedPlan.none,
+          ref.read(plateListProvider(_sourceKey)).value ?? PlateList.none,
+        ),
+        reqsNow,
+        ref.read(mixColorizerProvider).value,
+        asDesigned: asDesigned,
+      ),
+    );
     final overrides = asDesigned
         ? const <String, Object>{}
         : _overridesFrom(
@@ -1335,6 +1509,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // Only genuine deviations, so an untouched screen leaves this slice
       // byte-identical to one from before the feature existed.
       if (overrides.isNotEmpty) 'process_overrides': overrides,
+      // Mixes the user tuned, or recoloured through the rows above (#3919). An
+      // older server ignores the key, and there is nothing to tune on one that
+      // does not list mixes.
+      if (mixedEdits.isNotEmpty) 'mixed_edits': mixedEdits,
     };
     setState(() => _submitting = true);
     final int jobId;

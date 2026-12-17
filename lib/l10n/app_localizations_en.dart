@@ -12622,4 +12622,92 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get externalSlotHasLink => 'Has a link';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Mixed filament · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Printed by alternating thin layers of the filaments above. Not loaded in a slot.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Tuned';
+
+  @override
+  String get sliceMixedUnused => 'Not on this plate';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Tune slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Share of $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (the rest)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Start · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'End · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Each filament keeps at least 1%.';
+
+  @override
+  String get sliceMixedBefore => 'Before';
+
+  @override
+  String get sliceMixedAfter => 'New';
+
+  @override
+  String get sliceMixedReset => 'Reset';
+
+  @override
+  String get sliceMixedSave => 'Save';
+
+  @override
+  String get sliceMixedTune => 'Tune';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'Gradient mixes print as alternating 50/50 layers with mixed-color sublayers off.';
+
+  @override
+  String get sliceMixedTurnOn => 'Turn it on';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'Mixed-color sublayer is enabled. Using it with variable layer height may affect print quality.';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer can’t slice mixed-color filaments. Switch the slicer to Bambu Studio in Settings to slice this project.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start% → $end%';
+  }
 }

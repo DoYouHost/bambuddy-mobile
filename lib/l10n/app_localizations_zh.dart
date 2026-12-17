@@ -12070,4 +12070,89 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get externalSlotHasLink => '含链接';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return '混色耗材 · $count';
+  }
+
+  @override
+  String get sliceMixedHint => '由上方耗材的薄层交替打印而成，并未装入任何槽位。';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return '槽位 $n';
+  }
+
+  @override
+  String get sliceMixedTuned => '已调整';
+
+  @override
+  String get sliceMixedUnused => '不在此盘上';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return '调整槽位 $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return '$name 的占比';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name：$percent%（其余）';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return '起点 · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return '终点 · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => '每种耗材至少保留 1%。';
+
+  @override
+  String get sliceMixedBefore => '之前';
+
+  @override
+  String get sliceMixedAfter => '新';
+
+  @override
+  String get sliceMixedReset => '重置';
+
+  @override
+  String get sliceMixedSave => '保存';
+
+  @override
+  String get sliceMixedTune => '调整';
+
+  @override
+  String get sliceMixedSublayerOff => '关闭混色子层后，渐变混色会以 50/50 交替层打印。';
+
+  @override
+  String get sliceMixedTurnOn => '开启';
+
+  @override
+  String get sliceMixedVariableLayer => '混色子层已启用。与可变层高一同使用可能影响打印质量。';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer 无法切片混色耗材。请在设置中将切片器切换为 Bambu Studio 后再切片此项目。';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to，$start% → $end%';
+  }
 }

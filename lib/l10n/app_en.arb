@@ -9620,5 +9620,105 @@
       }
     }
   },
-  "externalSlotHasLink": "Has a link"
+  "externalSlotHasLink": "Has a link",
+  "sliceMixedHeading": "Mixed filament · {count}",
+  "@sliceMixedHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedHint": "Printed by alternating thin layers of the filaments above. Not loaded in a slot.",
+  "sliceMixedSlot": "Slot {n}",
+  "@sliceMixedSlot": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedTuned": "Tuned",
+  "sliceMixedUnused": "Not on this plate",
+  "sliceMixedTuneTitle": "Tune slot {n}",
+  "@sliceMixedTuneTitle": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedShareOf": "Share of {name}",
+  "@sliceMixedShareOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedRemainder": "{name}: {percent}% (the rest)",
+  "@sliceMixedRemainder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedGradientStart": "Start · {name}",
+  "@sliceMixedGradientStart": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedGradientEnd": "End · {name}",
+  "@sliceMixedGradientEnd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedMinShare": "Each filament keeps at least 1%.",
+  "sliceMixedBefore": "Before",
+  "sliceMixedAfter": "New",
+  "sliceMixedReset": "Reset",
+  "sliceMixedSave": "Save",
+  "sliceMixedTune": "Tune",
+  "sliceMixedSublayerOff": "Gradient mixes print as alternating 50/50 layers with mixed-color sublayers off.",
+  "sliceMixedTurnOn": "Turn it on",
+  "sliceMixedVariableLayer": "Mixed-color sublayer is enabled. Using it with variable layer height may affect print quality.",
+  "sliceMixedOrca": "OrcaSlicer can’t slice mixed-color filaments. Switch the slicer to Bambu Studio in Settings to slice this project.",
+  "sliceMixedShare": "{name} {percent}%",
+  "@sliceMixedShare": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedGradientRecipe": "{from} → {to}, {start}% → {end}%",
+  "@sliceMixedGradientRecipe": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -121,6 +121,37 @@ void main() {
     shows: byLogId('slice.auto_orient'),
   );
 
+  // --- Mixed filaments (#3919) ---
+
+  a11ySurface(
+    'slice form, mixed filaments',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      // Every plate: the demo's plain mix and its gradient, both listed.
+      await a11yTap(tester, byLogId('slice.all_plates'));
+    }),
+    shows: byLogId('slice.mix_row').first,
+  );
+
+  a11ySurface(
+    'slice form, tuning a plain mix',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.mix_row').first);
+    }),
+    shows: byLogId('slice.mix_save'),
+  );
+
+  a11ySurface(
+    'slice form, tuning a gradient',
+    home: () => _sliceLauncher(_twoTone),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.all_plates'));
+      await a11yTap(tester, byLogId('slice.mix_row').last);
+    }),
+    shows: byLogId('slice.mix_save'),
+  );
+
   // --- Sheets opened from the form ---
 
   a11ySurface(

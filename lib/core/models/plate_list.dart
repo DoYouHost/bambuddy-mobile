@@ -1,6 +1,7 @@
 import 'package:app_util/app_util.dart';
 
 import 'embedded_settings.dart';
+import 'mixed_filament.dart';
 
 /// One plate of a 3MF, from `GET /archives/{id}/plates` or
 /// `GET /library/files/{id}/plates` — the two answer the same shape, so one
@@ -26,6 +27,7 @@ class PlateInfo {
     this.filamentUsedGrams,
     this.bedType,
     this.filaments = const [],
+    this.mixedFilaments = const [],
   });
 
   /// Null when the row carries no usable plate number: `index` is what the
@@ -62,6 +64,7 @@ class PlateInfo {
               usedInPlate: f['used_in_plate'] != false,
             ),
       ],
+      mixedFilaments: MixedFilament.parseList(value['mixed_filaments']),
     );
   }
 
@@ -111,6 +114,9 @@ class PlateInfo {
   /// archive page's plate card shows a dot and the type of each, a queue row
   /// the slots the plate really uses.
   final List<PlateFilament> filaments;
+
+  /// The mixes this plate prints, apart from [filaments] (#3901).
+  final List<MixedFilament> mixedFilaments;
 }
 
 /// Everything `GET …/plates` answers: the plates of one 3MF, the two flags the
@@ -131,6 +137,7 @@ class PlateList {
     this.plates = const [],
     this.hasGcode = false,
     this.embedded = EmbeddedSettings.none,
+    this.hasMixedFilaments = false,
   });
 
   factory PlateList.fromJson(Map<String, dynamic> json) => PlateList(
@@ -139,6 +146,7 @@ class PlateList {
     // is G-code to preview", never as "this file exists".
     hasGcode: json['has_gcode'] == true,
     embedded: EmbeddedSettings.fromJson(json),
+    hasMixedFilaments: json['has_mixed_filaments'] == true,
   );
 
   static const none = PlateList();
@@ -152,6 +160,10 @@ class PlateList {
   /// The presets the 3MF names in its own `project_settings.config`, and whether
   /// this server can slice from them — the "slice as designed" gate.
   final EmbeddedSettings embedded;
+
+  /// Whether the project defines any mixed filament (#3919), on any plate: what
+  /// OrcaSlicer, which cannot slice one, is refused for.
+  final bool hasMixedFilaments;
 
   /// Whether there is a plate to pick. `is_multi_plate` from the server says
   /// the same thing, but it is derived from the very list below it, so the list

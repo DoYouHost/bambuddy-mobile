@@ -6,8 +6,10 @@ import '../../core/models/embedded_settings.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/inventory.dart';
 import '../../core/models/loaded_spools.dart';
+import '../../core/models/mixed_filament.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/slicer_preset.dart';
+import '../../core/slicer/mix_color.dart';
 import '../../core/slicer/process_schema_catalog.dart';
 import '../../providers.dart';
 
@@ -114,20 +116,50 @@ final ownedSpoolFacetsProvider =
 /// the plate included, since plate 2's answer is a different answer.
 typedef PlateSource = ({bool isArchive, int id, int plate});
 
+/// What `.../filament-requirements` answers for a plate, every project slot
+/// included: the one read the slots and the mixed filaments both come from.
+final filamentRequirementsBodyProvider = FutureProvider.autoDispose
+    .family<Map<String, dynamic>, PlateSource>(
+      (ref, key) => ref
+          .watch(slicerRepositoryProvider)
+          .filamentRequirementsBody(
+            id: key.id,
+            isArchive: key.isArchive,
+            plateId: key.plate,
+          ),
+    );
+
 /// Filament slots a model needs, keyed by [PlateSource] — the per-colour pickers
 /// in the slice modal, every project slot included. Each plate of a multi-plate
 /// file consumes its own slots, so the wrong key offers the wrong pickers (see
 /// `SlicerRepository.filamentRequirements`).
 final filamentRequirementsProvider = FutureProvider.autoDispose
     .family<List<FilamentRequirement>, PlateSource>(
-      (ref, key) => ref
-          .watch(slicerRepositoryProvider)
-          .filamentRequirements(
-            id: key.id,
-            isArchive: key.isArchive,
-            plateId: key.plate,
-          ),
+      (ref, key) async => FilamentRequirement.parseList(
+        await ref.watch(filamentRequirementsBodyProvider(key).future),
+      ),
     );
+
+/// The mixed filaments of a plate (#3919) and whether its project varies the layer
+/// height; none for a server that does not say, which then shows no section.
+final mixedPlanProvider = FutureProvider.autoDispose
+    .family<MixedPlan, PlateSource>(
+      (ref, key) async => MixedPlan.fromJson(
+        await ref.watch(filamentRequirementsBodyProvider(key).future),
+      ),
+    );
+
+/// Bambu Studio's colour model for a mix, loaded once; null when the bundled
+/// files cannot be read, and the screen then keeps the colour the project gave.
+final mixColorizerProvider = FutureProvider<MixColorizer?>(
+  (ref) => MixColorizer.load(),
+);
+
+/// The slicer the server drives (`preferred_slicer`): `bambu_studio` unless set.
+/// OrcaSlicer cannot slice a mixed filament.
+final preferredSlicerProvider = serverGate<String>(
+  (settings) => settings.settingString('preferred_slicer') ?? 'bambu_studio',
+);
 
 /// The filaments a plate prints with, unused project slots left out — what
 /// matching it to the AMS reads, as the web's print dialog does (it never

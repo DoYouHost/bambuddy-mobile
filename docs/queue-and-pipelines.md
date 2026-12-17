@@ -440,3 +440,54 @@ Consequences:
   can still use (web #1325).
 - The one place it still differs on purpose: the filament sheet's model chips use
   `presetFitsPrinterModel`, a user-chosen facet with no web counterpart.
+
+### Mixed filaments (#3901, #3919)
+
+A Bambu Studio colour-mixing project has "mixed filaments": project slots nothing is ever
+loaded for, printed by alternating thin layers of two or more physical filaments. The form
+lists them under the filament rows (`slice_mixed_section.dart`), a tap on a row opens the
+tuning sheet (`slice_mix_sheet.dart`), and `mixed_edits` goes in the request. The rules are
+pure and tested in `lib/core/slicer/mixed_filaments.dart`; they are the web's
+(`SliceModal.tsx`, `MixEditor.tsx`, `utils/mixedFilaments.ts`), branch by branch.
+
+- **There is no version gate.** The data decides: a server before #3901 sends no
+  `mixed_filaments` and no `variable_layer_height` (`MixedPlan.none`), so no section is drawn
+  and nothing is sent. One read serves both the slots and the mixes
+  (`filamentRequirementsBodyProvider`).
+- **A mix is never a slot.** It gets no preset and no tray; `filament_presets` stays one per
+  physical filament, which is what the sidecar counts. A request with more presets than the
+  project has physical filaments fails in Bambu Studio with a count mismatch.
+- **The server applies the edits inside the slice job**, not in the request. A mix it
+  cannot apply (not a mix, the wrong number of shares, shares that do not add up to 1, a
+  share of 0, a range with an end outside (0, 1), a ratio on a gradient or a range on a plain
+  mix) is a `202` followed by a failed job whose `error_detail` says why; the progress
+  dialog shows it. The sheet cannot produce one: shares are whole percents of at least 1 that
+  always add up to 100, a gradient's ends are 1 to 99.
+- **The colour of an edited mix is Studio's.** The server stores `color` as the mix's
+  `filament_colour`, so a tuned mix is coloured the way Studio would colour it: the measured
+  blends of `standard_color_recipes.json`, else the FilamentMixer polynomial. `mix_color.dart`
+  is the port, `mix_color_test.dart` replays what the web's own code answers on the same assets
+  (`test/fixtures/mix_color_vectors.json`, made under node; `assets/slicer/PROVENANCE` says
+  where the assets come from and under which licence). Single precision for `t` is kept as in
+  the web, though no input of 60 000 random ones changed an answer by it.
+- **A recoloured component resends its mixes.** When the spool picked for a physical row is
+  not the project's colour, every mix made of that row is sent with its own shares (or range)
+  and the colour it now prints in, so the sliced file shows the mix as it will print. Not with
+  "use the file's own settings", whose filaments are the project's: only the user's own edits
+  go then. A gradient whose end is 0 or 1 is not resent (the server refuses such a range).
+- **The sublayer note.** A gradient prints as alternating 50/50 layers unless
+  `enable_mixed_color_sublayer` is on, so the form says so and offers "Turn it on", which sets
+  the process option like the settings screen would (it was re-vendored into
+  `assets/slicer/process-schema.json` for this). The web also reads the file's own value; the
+  form does not, so neither this note nor the variable-layer-height one is made when the
+  file's own settings are sliced. "Turn it on" is offered only where the form can send the
+  option (the process schema and the preset's values are in); without them no override goes
+  out, and the button would only clear the note.
+- **OrcaSlicer cannot slice a mix**, and the server refuses the whole project. With
+  `preferred_slicer == orcaslicer` and a mix anywhere in the project (`has_mixed_filaments`
+  of the plates list) the form says so, the rows are for reading, and Slice is off.
+- **Edits are dialog state.** Never stored, dropped with the plate they were made for; with
+  every plate sliced the list is the union of all plates' mixes, each marked as printed (the
+  web keeps the picked plate's "not used" for a mix another plate prints, which also hides
+  the sublayer note).
+- Not done: the watch's slice screen.

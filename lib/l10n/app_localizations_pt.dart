@@ -12750,6 +12750,94 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get externalSlotHasLink => 'Tem uma ligação';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Filamento misturado · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Impresso alternando camadas finas dos filamentos acima. Não está carregado num slot.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Ajustado';
+
+  @override
+  String get sliceMixedUnused => 'Não está nesta placa';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Ajustar o slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Parte de $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (o resto)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Início · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Fim · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Cada filamento mantém pelo menos 1%.';
+
+  @override
+  String get sliceMixedBefore => 'Antes';
+
+  @override
+  String get sliceMixedAfter => 'Novo';
+
+  @override
+  String get sliceMixedReset => 'Repor';
+
+  @override
+  String get sliceMixedSave => 'Guardar';
+
+  @override
+  String get sliceMixedTune => 'Ajustar';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'As misturas em gradiente são impressas como camadas alternadas 50/50 com as subcamadas de cor mista desligadas.';
+
+  @override
+  String get sliceMixedTurnOn => 'Ligar';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'A subcamada de cor mista está ativa. Usá-la com altura de camada variável pode afetar a qualidade de impressão.';
+
+  @override
+  String get sliceMixedOrca =>
+      'O OrcaSlicer não consegue fatiar filamentos misturados. Mude o slicer para o Bambu Studio nas definições para fatiar este projeto.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start% → $end%';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25507,4 +25595,92 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get externalSlotHasLink => 'Tem um link';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Filamento misturado · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Impresso alternando camadas finas dos filamentos acima. Não está carregado em um slot.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Ajustado';
+
+  @override
+  String get sliceMixedUnused => 'Não está nesta placa';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Ajustar o slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Parte de $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (o resto)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Início · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Fim · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Cada filamento mantém pelo menos 1%.';
+
+  @override
+  String get sliceMixedBefore => 'Antes';
+
+  @override
+  String get sliceMixedAfter => 'Novo';
+
+  @override
+  String get sliceMixedReset => 'Redefinir';
+
+  @override
+  String get sliceMixedSave => 'Salvar';
+
+  @override
+  String get sliceMixedTune => 'Ajustar';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'As misturas em gradiente são impressas como camadas alternadas 50/50 com as subcamadas de cor mista desligadas.';
+
+  @override
+  String get sliceMixedTurnOn => 'Ligar';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'A subcamada de cor mista está ativa. Usá-la com altura de camada variável pode afetar a qualidade de impressão.';
+
+  @override
+  String get sliceMixedOrca =>
+      'O OrcaSlicer não consegue fatiar filamentos misturados. Mude o slicer para o Bambu Studio nas configurações para fatiar este projeto.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start% → $end%';
+  }
 }

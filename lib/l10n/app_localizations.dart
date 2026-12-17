@@ -20751,6 +20751,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Has a link'**
   String get externalSlotHasLink;
+
+  /// No description provided for @sliceMixedHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed filament · {count}'**
+  String sliceMixedHeading(int count);
+
+  /// No description provided for @sliceMixedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Printed by alternating thin layers of the filaments above. Not loaded in a slot.'**
+  String get sliceMixedHint;
+
+  /// No description provided for @sliceMixedSlot.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot {n}'**
+  String sliceMixedSlot(String n);
+
+  /// No description provided for @sliceMixedTuned.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuned'**
+  String get sliceMixedTuned;
+
+  /// No description provided for @sliceMixedUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not on this plate'**
+  String get sliceMixedUnused;
+
+  /// No description provided for @sliceMixedTuneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tune slot {n}'**
+  String sliceMixedTuneTitle(String n);
+
+  /// No description provided for @sliceMixedShareOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Share of {name}'**
+  String sliceMixedShareOf(String name);
+
+  /// No description provided for @sliceMixedRemainder.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {percent}% (the rest)'**
+  String sliceMixedRemainder(String name, int percent);
+
+  /// No description provided for @sliceMixedGradientStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start · {name}'**
+  String sliceMixedGradientStart(String name);
+
+  /// No description provided for @sliceMixedGradientEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End · {name}'**
+  String sliceMixedGradientEnd(String name);
+
+  /// No description provided for @sliceMixedMinShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Each filament keeps at least 1%.'**
+  String get sliceMixedMinShare;
+
+  /// No description provided for @sliceMixedBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get sliceMixedBefore;
+
+  /// No description provided for @sliceMixedAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get sliceMixedAfter;
+
+  /// No description provided for @sliceMixedReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get sliceMixedReset;
+
+  /// No description provided for @sliceMixedSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get sliceMixedSave;
+
+  /// No description provided for @sliceMixedTune.
+  ///
+  /// In en, this message translates to:
+  /// **'Tune'**
+  String get sliceMixedTune;
+
+  /// No description provided for @sliceMixedSublayerOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradient mixes print as alternating 50/50 layers with mixed-color sublayers off.'**
+  String get sliceMixedSublayerOff;
+
+  /// No description provided for @sliceMixedTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on'**
+  String get sliceMixedTurnOn;
+
+  /// No description provided for @sliceMixedVariableLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Mixed-color sublayer is enabled. Using it with variable layer height may affect print quality.'**
+  String get sliceMixedVariableLayer;
+
+  /// No description provided for @sliceMixedOrca.
+  ///
+  /// In en, this message translates to:
+  /// **'OrcaSlicer can’t slice mixed-color filaments. Switch the slicer to Bambu Studio in Settings to slice this project.'**
+  String get sliceMixedOrca;
+
+  /// No description provided for @sliceMixedShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} {percent}%'**
+  String sliceMixedShare(String name, int percent);
+
+  /// No description provided for @sliceMixedGradientRecipe.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} → {to}, {start}% → {end}%'**
+  String sliceMixedGradientRecipe(String from, String to, int start, int end);
 }
 
 class _AppLocalizationsDelegate

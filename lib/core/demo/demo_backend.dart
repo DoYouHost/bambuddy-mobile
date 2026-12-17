@@ -1640,9 +1640,13 @@ class DemoBackend {
             'filaments': _libraryFilaments(file, {
               'plate_id': '$i',
             })['filaments'],
+            'mixed_filaments': file['id'] == _multiSlotFileId
+                ? (_twoToneMixes[i] ?? const [])
+                : const <Object>[],
           },
       ],
       'is_multi_plate': count > 1,
+      'has_mixed_filaments': file['id'] == _multiSlotFileId,
       // Verbatim preset names, matched against the catalogue by name — so these
       // have to be spelled as `/slicer/presets` spells them or the switch never
       // appears.
@@ -1682,6 +1686,86 @@ class DemoBackend {
     1: [1, 2],
     2: [3, 4],
   };
+
+  /// The mixed filaments the two-tone source's plates print (#3919), by plate: a
+  /// plain mix of the white and the black on the first, a gradient from the
+  /// orange to the teal on the second, so slicing every plate lists both. The
+  /// project gives the gradient no shares, as a Studio gradient has none.
+  static const _twoToneMixes = {
+    1: [
+      {
+        'slot_id': 5,
+        'type': 'PLA',
+        'color': '#8C8C8C',
+        'components': [1, 2],
+        'ratios': [0.7, 0.3],
+        'gradient': null,
+      },
+    ],
+    2: [
+      {
+        'slot_id': 6,
+        'type': 'PETG',
+        'color': '#7F9F8C',
+        'components': [3, 4],
+        'ratios': <double>[],
+        'gradient': {'start': 0.9, 'end': 0.1},
+      },
+    ],
+  };
+
+  /// What `POST …/slice` refuses a `mixed_edits` entry for, in the words of
+  /// `services/slicer_3mf_mixed.py`, or null when every entry fits the project.
+  /// Only the two-tone source has mixes; anything else is "not a mixed filament".
+  String? _mixedEditError(Map<String, dynamic> source, List<dynamic> edits) {
+    final mixes = {
+      if (source['id'] == _multiSlotFileId)
+        for (final plate in _twoToneMixes.values)
+          for (final m in plate) m['slot_id']! as int: m,
+    };
+    for (final raw in edits) {
+      if (raw is! Map) return 'mixed_edits: each entry is an object';
+      final slot = toIntOrNull(raw['slot_id']) ?? 0;
+      final mix = mixes[slot];
+      if (mix == null) {
+        return 'Filament $slot is not a mixed filament in this project';
+      }
+      final color = raw['color'];
+      if (color is! String ||
+          !RegExp(r'^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$').hasMatch(color)) {
+        return 'color must be #RRGGBB or #RRGGBBAA';
+      }
+      final ratios = raw['ratios'];
+      final range = raw['gradient_range'];
+      if ((ratios == null) == (range == null)) {
+        return 'a mixed edit sets either ratios or gradient_range';
+      }
+      final isGradient = mix['gradient'] != null;
+      if (ratios is List) {
+        if (isGradient) {
+          return 'Mixed filament $slot is a gradient: change its range, not its ratios';
+        }
+        final shares = [for (final r in ratios) toDoubleOrNull(r) ?? 0];
+        if (shares.length != (mix['components']! as List).length) {
+          return 'Mixed filament $slot has ${(mix['components']! as List).length} '
+              'components, got ${shares.length} ratios';
+        }
+        if (shares.any((r) => !(r > 0))) {
+          return 'Mixed filament $slot: every share must be above 0';
+        }
+        if ((shares.fold<double>(0, (a, b) => a + b) - 1).abs() > 0.001) {
+          return 'Mixed filament $slot: the shares must add up to 1';
+        }
+      } else if (range is List) {
+        if (!isGradient) return 'Mixed filament $slot is not a gradient';
+        final ends = [for (final r in range) toDoubleOrNull(r) ?? 0];
+        if (ends.length != 2 || ends.any((e) => !(e > 0 && e < 1))) {
+          return 'Mixed filament $slot: both ends of a gradient must be between 0 and 1';
+        }
+      }
+    }
+    return null;
+  }
 
   /// `/library/files/{id}/filament-requirements`.
   ///
@@ -1724,6 +1808,11 @@ class DemoBackend {
       'filename': file['filename'],
       'plate_id': plateId,
       'filaments': rows,
+      // The plate's mixes, apart from its slots (#3919).
+      'mixed_filaments': file['id'] == _multiSlotFileId
+          ? (_twoToneMixes[plateId] ?? const [])
+          : const <Object>[],
+      'variable_layer_height': false,
     };
   }
 
@@ -1789,6 +1878,12 @@ class DemoBackend {
         return demoRefuse(400, 'Source file must be STL or 3MF');
       }
     }
+    // The server applies the edits inside the job, not in the request: a bad one
+    // is a job that fails with the reason, after a 202.
+    final edits = body['mixed_edits'];
+    final editError = edits is List && edits.isNotEmpty
+        ? _mixedEditError(source, edits)
+        : null;
     final jobId = _nextSliceJobId++;
     final process = body['process_preset'];
     _sliceJobs[jobId] = {
@@ -1799,6 +1894,7 @@ class DemoBackend {
       'embedded': body['use_embedded_settings'] == true,
       'layer_height': _layerHeightOf(process is Map ? '${process['id']}' : ''),
       'printer_preset': body['printer_preset'],
+      'error_detail': editError,
       'result': null,
     };
     return (
@@ -1824,14 +1920,15 @@ class DemoBackend {
     final elapsed =
         (DateTime.now().millisecondsSinceEpoch - (job['started_ms'] as int)) /
         1000;
-    final done = elapsed >= sliceSeconds;
+    final failure = job['error_detail'] as String?;
+    final done = elapsed >= (failure == null ? sliceSeconds : 1);
     // The sidecar publishes nothing for the first moment of a slice, which is
     // what puts the dialog on an indeterminate bar instead of a 0%.
     final started = elapsed >= 1;
     final body = <String, dynamic>{
       'job_id': jobId,
       'status': done
-          ? 'completed'
+          ? (failure == null ? 'completed' : 'failed')
           : started
           ? 'running'
           : 'pending',
@@ -1846,7 +1943,12 @@ class DemoBackend {
       // Stamped alongside the result, so both are decided on the first poll
       // that finds the job over rather than moving with each later one.
       job['completed_at'] ??= isoUtc(DateTime.now());
-      body['result'] = _sliceResult(job);
+      if (failure == null) {
+        body['result'] = _sliceResult(job);
+      } else {
+        body['error_status'] = 400;
+        body['error_detail'] = failure;
+      }
     }
     body['completed_at'] = job['completed_at'];
     return demoOk(body);

@@ -183,6 +183,9 @@ flutter:
     - assets/slicer/process-schema.json
     - assets/slicer/process-ui-tree.json
     - assets/slicer/process-toggle-rules.json
+    # Studio's colours for a mixed filament (#3919); see PROVENANCE.
+    - assets/slicer/mix-recipes.json
+    - assets/slicer/mix-model.json
     - assets/icons/
     - assets/icon/app_logo.png
     # The demo's prints and camera frames, from the maintainer's own farm

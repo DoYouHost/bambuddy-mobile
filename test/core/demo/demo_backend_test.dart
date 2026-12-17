@@ -1,3 +1,7 @@
+import 'package:bambuddy_mobile/core/models/slice_job.dart';
+import 'package:bambuddy_mobile/core/models/plate_list.dart';
+import 'package:bambuddy_mobile/core/models/mixed_filament.dart';
+import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:clock/clock.dart';
 import 'package:bambuddy_mobile/core/models/discovery.dart';
@@ -4089,6 +4093,151 @@ void main() {
       expect(running.status, 'running');
       expect(running.progress?.stage, isNotEmpty);
       expect(running.progress?.fraction, inExclusiveRange(0, 1));
+    });
+
+    test(
+      'the two-tone source lists its mixes by plate, a plain one none',
+      () async {
+        Future<MixedPlan> mixes(int file, int plate) async =>
+            MixedPlan.fromJson(
+              await slicer.filamentRequirementsBody(
+                id: file,
+                isArchive: false,
+                plateId: plate,
+              ),
+            );
+
+        expect((await mixes(twoTone, 1)).mixes.map((m) => m.slotId), [5]);
+        final fade = (await mixes(twoTone, 2)).mixes.single;
+        expect(fade.slotId, 6);
+        expect(fade.gradient, (start: 0.9, end: 0.1));
+        expect(fade.ratios, isEmpty);
+        expect((await mixes(plain, 1)).mixes, isEmpty);
+
+        final plates = PlateList.fromJson(
+          (await dio.get<Map<String, dynamic>>(
+            Endpoints.libraryFilePlates(twoTone),
+          )).data!,
+        );
+        expect(plates.hasMixedFilaments, isTrue);
+        expect(
+          plates.plates.map((p) => p.mixedFilaments.map((m) => m.slotId)),
+          [
+            [5],
+            [6],
+          ],
+        );
+        expect(
+          PlateList.fromJson(
+            (await dio.get<Map<String, dynamic>>(
+              Endpoints.libraryFilePlates(plain),
+            )).data!,
+          ).hasMixedFilaments,
+          isFalse,
+        );
+      },
+    );
+
+    test('a tuned mix slices, and one the project cannot take fails the job '
+        'with the server\'s reason', () async {
+      DemoBackend.sliceSeconds = 1;
+      addTearDown(() => DemoBackend.sliceSeconds = 9);
+
+      Future<SliceJob> run(List<Map<String, Object>> edits) async {
+        final id = await slicer.sliceLibraryFile(twoTone, {
+          ...await slice(twoTone),
+          'mixed_edits': edits,
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 1300));
+        return slicer.job(id);
+      }
+
+      expect(
+        (await run([
+          {
+            'slot_id': 5,
+            'ratios': [0.5, 0.5],
+            'color': '#7A5FB5',
+          },
+          {
+            'slot_id': 6,
+            'gradient_range': [0.8, 0.2],
+            'color': '#7F9F8C',
+          },
+        ])).isCompleted,
+        isTrue,
+      );
+
+      for (final (edit, reason) in <(Map<String, Object>, String)>[
+        (
+          {
+            'slot_id': 1,
+            'ratios': [0.5, 0.5],
+            'color': '#112233',
+          },
+          'not a mixed filament',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'ratios': [0.5, 0.4],
+            'color': '#112233',
+          },
+          'add up to 1',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'ratios': [1.0, 0.0],
+            'color': '#112233',
+          },
+          'above 0',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'ratios': [1.0],
+            'color': '#112233',
+          },
+          'components',
+        ),
+        (
+          {
+            'slot_id': 6,
+            'ratios': [0.5, 0.5],
+            'color': '#112233',
+          },
+          'gradient',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'gradient_range': [0.8, 0.2],
+            'color': '#112233',
+          },
+          'not a gradient',
+        ),
+        (
+          {
+            'slot_id': 6,
+            'gradient_range': [1.0, 0.2],
+            'color': '#112233',
+          },
+          'between 0 and 1',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'ratios': [0.5, 0.5],
+            'color': 'blue',
+          },
+          'color must be',
+        ),
+      ]) {
+        final job = await run([edit]);
+        expect(job.isCompleted, isFalse, reason: '$edit');
+        expect(job.errorDetail, contains(reason), reason: '$edit');
+      }
     });
 
     test('the output lands in the library beside its source', () async {

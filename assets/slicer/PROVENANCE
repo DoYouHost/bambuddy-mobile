@@ -4,9 +4,9 @@ and Tab.cpp via scripts/generate-slicer-schema.mjs.
 
     source:  https://github.com/maziggy/bambuddy
              frontend/src/data/slicer/
-    commit:  7c117dc6bc5ffef66aa81b8ea23619a386e22285
-    date:    2026-08-10
-    version: APP_VERSION = 1.2.6b1
+    commit:  ba7f2546caf1c12325e1f90ec652966c24133534
+    date:    2026-12-10
+    version: APP_VERSION = 1.4.1b1 (re-vendored for enable_mixed_color_sublayer, #3919)
 
 They are a copy of a copy: when OrcaSlicer changes an option, the server
 re-vendors and this directory has to follow, or the process-settings screen
@@ -29,3 +29,16 @@ Rationale and the wider feature live in docs/plans/16-slicer-process-overrides.m
 §4 — one of the maintainer's local planning notes, which .gitignore keeps out of
 the repo, so expect it to be absent from a fresh clone. Everything a re-vendor
 needs is above.
+
+mix-recipes.json and mix-model.json are not from the schema generator. They are what
+Bambu Studio colours a mixed filament with (#3919), as the server's web UI carries them:
+
+    mix-recipes.json  frontend/src/data/mixRecipes.json, Studio's measured blends
+                      (resources/filament_mixing/standard_color_recipes.json, AGPL-3.0)
+    mix-model.json    POWERS, COEF and INTERCEPT of frontend/src/utils/filamentMixerModel.ts
+                      (FilamentMixerModel.hpp, MIT, Copyright (c) 2026 Justin Hayes),
+                      dumped to JSON; the licence text is in that file's header
+
+Both come from Studio v02.09.02.62. `lib/core/slicer/mix_color.dart` is the port of
+`frontend/src/utils/filamentMixer.ts`, and `test/fixtures/mix_color_vectors.json` holds
+what that file answers (made by running it under node), which the Dart test replays.
