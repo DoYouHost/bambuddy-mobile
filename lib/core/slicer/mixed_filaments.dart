@@ -53,6 +53,11 @@ String? studioMixColor(
 
 final _rgb = RegExp(r'^#[0-9a-fA-F]{6}');
 
+/// What `MixedEdit.color` accepts on the server.
+final _wireColour = RegExp(r'^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$');
+
+const _neutralGrey = '#808080';
+
 /// A colour as `#RRGGBB`, upper case: a project may write `#RRGGBBAA`, and the
 /// colour a spool brings is cut to six digits, so the two would never compare equal.
 String _rgb6(String c) =>
@@ -232,11 +237,17 @@ List<MixState> mixStates({
                   edit?.color ??
                   mix.color
             : mix.color;
+        // The server refuses a `mixed_edits` entry whose colour is not
+        // `#RRGGBB` or `#RRGGBBAA` (`MixedEdit`), and the whole slice with it.
+        // A mix the user tuned still goes, in a neutral grey when no colour can
+        // be had; a recolour alone only restates the mix, so with no valid
+        // colour it is left out.
+        final valid = _wireColour.hasMatch(colour);
         return (
           mix: mix,
           edit: edit,
-          send: edit != null || recolored,
-          colour: colour,
+          send: edit != null || (recolored && valid),
+          colour: valid || edit == null ? colour : _neutralGrey,
         );
       }(),
   ];

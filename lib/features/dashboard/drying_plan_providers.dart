@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/drying_plan.dart';
@@ -18,12 +20,14 @@ typedef DryingPlanKey = ({int printerId, int amsId, String signature});
 /// starts from an earlier answer.
 final dryingPlanProvider = FutureProvider.autoDispose
     .family<DryingPlan?, DryingPlanKey>((ref, key) async {
-      final supported = await settledGate(
-        ref.container,
-        dryingPlanSupportedProvider,
-      ).catchError((Object _) => false);
-      if (!supported) return null;
-      return ref
-          .read(printerCommandsRepositoryProvider)
-          .dryingPlan(key.printerId, key.amsId);
+      // Watched, not awaited once: loading while the gate is unanswered, and a
+      // new client (another server) or an answer that changes is a new read.
+      final repository = ref.watch(printerCommandsRepositoryProvider);
+      final supported = ref.watch(dryingPlanSupportedProvider);
+      if (supported.hasError) {
+        return Future.error(supported.error!, supported.stackTrace);
+      }
+      if (!supported.hasValue) return Completer<DryingPlan?>().future;
+      if (!supported.requireValue) return null;
+      return repository.dryingPlan(key.printerId, key.amsId);
     });

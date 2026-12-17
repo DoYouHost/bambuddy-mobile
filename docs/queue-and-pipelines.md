@@ -82,6 +82,8 @@ The Queue tab's sort button copies the web's "Queued" header (`QueuePage.tsx`,
   position, then id), as the web does since #3043. The sort button stays, greyed,
   and says why when tapped. The flag is read as a *value*: while `/settings` is out
   (and on a server without it) it reads as off, so the list follows the chosen sort.
+  A session without `settings:read` takes it from `/settings/ui-flags` (the web's
+  `useUiSettings`), through `settingsOrUiFlags`, the way the low-stock threshold does.
 - **Dragging only means something in the server's own order**: position, ascending,
   shortest-first off. The web also offers it in "descending position", where a drop
   would be upside down, so this is stricter, and the handles go from the card in

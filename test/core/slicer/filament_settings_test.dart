@@ -161,6 +161,40 @@ void main() {
       expect(body.overrides, isNull);
     });
 
+    test('a blank value in the file is no value: nothing carried by key', () {
+      final body = filamentSettingsBody(
+        slots: const [fromFile],
+        fileValues: const [
+          {nozzleTemperatureKey: '', flowRatioKey: '0.95'},
+        ],
+        used: (_) => true,
+      );
+
+      expect(body.keys, [
+        [flowRatioKey],
+      ]);
+      expect(
+        slotFilamentSettings(const {
+          nozzleTemperatureKey: '',
+          flowRatioKey: '0.95',
+        }, fromFile),
+        {flowRatioKey: '0.95'},
+      );
+    });
+
+    test('fileValueOf reads nothing for a missing map, key or blank', () {
+      expect(fileValueOf(null, nozzleTemperatureKey), isNull);
+      expect(fileValueOf(const {}, nozzleTemperatureKey), isNull);
+      expect(
+        fileValueOf(const {nozzleTemperatureKey: ''}, nozzleTemperatureKey),
+        isNull,
+      );
+      expect(
+        fileValueOf(const {nozzleTemperatureKey: '245'}, nozzleTemperatureKey),
+        '245',
+      );
+    });
+
     test('is positional, and stops after the last slot with something', () {
       final body = filamentSettingsBody(
         slots: const [null, hot, null, null],

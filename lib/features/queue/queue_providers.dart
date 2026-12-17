@@ -653,29 +653,56 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
   /// that refresh is about to bring.
   Future<QueueTodo>? _newest;
 
+  /// Counts builds. Riverpod reuses this instance for a rebuild and drops the
+  /// answer of a build that has been replaced, so a replaced build must not
+  /// touch [_answered] or read [state] either.
+  int _builds = 0;
+
+  /// The server the list on screen came from: a failed reload keeps that list,
+  /// but never over another server's.
+  Object? _profile;
+
   @override
   Future<QueueTodo> build() async {
     // Watched here, read in [_load]: a profile that changes rebuilds the list,
     // a refresh only repeats the request. A plate changer's count moving is
     // news to it too.
-    ref
-      ..watch(serverProfileProvider)
-      ..watch(platesChangedProvider);
-    final generation = ++_generation;
-    final request = _newest = _load();
-    try {
-      final loaded = await request;
-      // A refresh that started after this build has answered already: its list is
-      // the newer one. When it has not, this answer stands until it does.
-      if (generation < _answered) return state.requireValue;
-      _answered = generation;
-      return loaded;
-    } on Object {
-      // The same for a failure: it must not replace a list a newer refresh got.
-      if (generation < _answered) return state.requireValue;
-      final newer = _newest;
-      if (generation < _generation && newer != null) return newer;
-      rethrow;
+    final profile = ref.watch(serverProfileProvider);
+    ref.watch(platesChangedProvider);
+    final sameServer = _profile == profile;
+    _profile = profile;
+    final mine = ++_builds;
+    var generation = ++_generation;
+    var request = _newest = _load();
+    while (true) {
+      try {
+        final loaded = await request;
+        if (mine != _builds) return QueueTodo.empty;
+        // A refresh that started after this build has answered already: its list is
+        // the newer one. When it has not, this answer stands until it does.
+        if (generation < _answered) return state.requireValue;
+        _answered = generation;
+        return loaded;
+      } on Object {
+        if (mine != _builds) return QueueTodo.empty;
+        // The same for a failure: it must not replace a list a newer refresh got.
+        if (generation < _answered) return state.requireValue;
+        // A refresh went out meanwhile: wait for it rather than flash this
+        // failure over the list it is about to bring.
+        final newer = _newest;
+        if (generation < _generation &&
+            newer != null &&
+            !identical(newer, request)) {
+          generation = _generation;
+          request = newer;
+          continue;
+        }
+        // A failed reload keeps the list that was on screen, as the class says.
+        if (sameServer && state.hasValue && !state.hasError) {
+          return state.requireValue;
+        }
+        rethrow;
+      }
     }
   }
 

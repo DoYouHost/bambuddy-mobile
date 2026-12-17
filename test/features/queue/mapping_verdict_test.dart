@@ -92,6 +92,20 @@ void main() {
       expect(verdict.text(pl), pl.mappingStatusBlocked);
     });
 
+    test('a slot picked for a row and refused by the rules is blocked too', () {
+      final blocked = _tray(blocked: true);
+
+      expect(
+        _verdict([_row(FilamentMatch.match, loaded: blocked)]),
+        MappingVerdict.blocked,
+        reason: 'the row says blocked, so the summary cannot say ready',
+      );
+      expect(
+        _verdict([_row(FilamentMatch.mismatch, loaded: blocked)]),
+        MappingVerdict.blocked,
+      );
+    });
+
     test('a blocked slot of another type does not hide the missing type', () {
       expect(
         _verdict(
@@ -148,22 +162,33 @@ void main() {
 
     test('a refused slot speaks before the match does', () {
       final blocked = _tray(blocked: true);
+      final danger = mappingRowNote(
+        pl,
+        _row(FilamentMatch.match, loaded: blocked),
+        [blocked],
+        null,
+        needs: 'Red',
+        uses: 'Red',
+      );
 
-      expect(
-        note(_row(FilamentMatch.match, loaded: blocked)),
-        isNot(pl.mappingTypeNotLoaded),
+      expect(danger?.text, blockedSlotText(pl, blocked));
+      expect(danger?.severity, MappingSeverity.danger);
+    });
+
+    test('with nothing picked, a refused slot of the type outranks "not '
+        'loaded"', () {
+      final blocked = _tray(blocked: true);
+      final note = mappingRowNote(
+        pl,
+        _row(FilamentMatch.mismatch),
+        [blocked],
+        null,
+        needs: 'Red',
+        uses: 'Pink',
       );
-      expect(
-        mappingRowNote(
-          pl,
-          _row(FilamentMatch.match, loaded: blocked),
-          [blocked],
-          null,
-          needs: 'Red',
-          uses: 'Red',
-        )?.severity,
-        MappingSeverity.danger,
-      );
+
+      expect(note?.text, blockedSlotText(pl, blocked));
+      expect(note?.text, isNot(pl.mappingTypeNotLoaded));
     });
   });
 }

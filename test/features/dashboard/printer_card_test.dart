@@ -3648,6 +3648,102 @@ void main() {
           expect(find.text(pl.ctrlDryRestartNotIdle), findsNothing);
         });
 
+        testWidgets('a refused restart is over once the AMS reaches idle', (
+          tester,
+        ) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = _SeededStatuses(item.status!);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 3},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 20));
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+
+          // Cooling ends after the wait gave up.
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await _settleCard(tester);
+
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsNothing);
+          expect(byLogId('drying.restart'), findsNothing);
+          expect(byLogId('drying.start'), findsOneWidget);
+        });
+
+        testWidgets(
+          'a printer missing from the reports does not read as an idle '
+          'dryer',
+          (tester) async {
+            // Opened on an idle unit, so the opening state is the idle one.
+            final idle = realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            );
+            final live = _SeededStatuses(idle.status!);
+            await openSheet(
+              tester,
+              plan: mixed(),
+              item: idle,
+              extra: [printerStatusesProvider.overrideWith(() => live)],
+            );
+            // Another client starts a cycle; the user changes it and restarts.
+            live.put(realItem(unit: running, top: {'state': 'IDLE'}).status!);
+            await _settleCard(tester);
+            await tester.tap(byLogId('drying.change'));
+            await _settleCard(tester);
+            await tester.tap(byLogId('drying.restart'));
+            await tester.pump();
+            live.put(
+              realItem(
+                unit: {'dry_time': 0, 'dry_status': 3},
+                top: {'state': 'IDLE'},
+              ).status!,
+            );
+            await tester.pump(const Duration(seconds: 20));
+            expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+
+            live.drop();
+            await _settleCard(tester);
+
+            expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          },
+        );
+
+        testWidgets('a cycle with a length of zero hours draws no bar', (
+          tester,
+        ) async {
+          await openSheet(
+            tester,
+            plan: mixed(),
+            unit: {...running, 'dry_duration_hours': 0, 'dry_time': 0},
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(
+            find.descendant(
+              of: byLogId('sheet.drying'),
+              matching: find.byType(LinearProgressIndicator),
+            ),
+            findsNothing,
+          );
+        });
+
         testWidgets('a cycle that starts again after one ended under Change '
             'is shown running, not as settings', (tester) async {
           final item = realItem(unit: running, top: {'state': 'IDLE'});
@@ -4640,6 +4736,85 @@ void main() {
         );
         expect(find.text(pl.externalInputsEmpty(9)), findsOneWidget);
         expect(find.text(pl.traySlotEmpty), findsNothing);
+      });
+
+      testWidgets('the pencil of a rack printer names every input it reports, '
+          'in the web\'s order, not only the loaded one', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: realItem(
+                    unit: dryer,
+                    top: {'vt_tray': inputs(loaded: 250)},
+                  ),
+                ),
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                RecordingCommands(),
+              ),
+              externalSlotsSupportedProvider.overrideWithValue(
+                const AsyncData(true),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        String hint(int index) => tester
+            .widget<TextField>(
+              find.descendant(
+                of: byLogId('external_slots.name').at(index),
+                matching: find.byType(TextField),
+              ),
+            )
+            .decoration!
+            .hintText!;
+        expect(byLogId('external_slots.name'), findsNWidgets(9));
+        expect(hint(0), rackExternalLabel(255));
+        expect(hint(8), rackExternalLabel(247));
+      });
+
+      testWidgets('a rack printer with no input loaded still has its pencil, '
+          'to name the inputs it reports', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: realItem(unit: dryer, top: {'vt_tray': inputs()}),
+                ),
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                RecordingCommands(),
+              ),
+              externalSlotsSupportedProvider.overrideWithValue(
+                const AsyncData(true),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        expect(find.text(pl.externalInputsEmpty(9)), findsOneWidget);
+
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        expect(byLogId('external_slots.name'), findsNWidgets(9));
       });
 
       testWidgets('an empty input with a spool assigned keeps its row', (
@@ -10903,4 +11078,7 @@ class _SeededStatuses extends PrinterStatusesNotifier {
   Map<int, PrinterStatus> build() => {_first.id: _first};
 
   void put(PrinterStatus status) => state = {status.id: status};
+
+  /// The printer drops out of the reports, as a rebuilt socket does for a moment.
+  void drop() => state = {};
 }

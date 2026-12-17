@@ -397,6 +397,27 @@ void main() {
       }
     });
 
+    test('an error already mapped keeps its own status code, whatever the '
+        'response says', () async {
+      final options = RequestOptions(path: '/api/v1/label-printer/print');
+      final dio = DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        error: const ApiException(AppErrorCode.badResponse, statusCode: 502),
+        response: Response<dynamic>(
+          requestOptions: options,
+          data: {'detail': 'printer busy'},
+        ),
+      );
+
+      final saying = await _thrownBy(
+        () => guardKeepingDetail<int>(() async => throw dio, anyStatus: true),
+      );
+
+      expect(saying.statusCode, 502);
+      expect(saying.detail, 'printer busy');
+    });
+
     test('anyStatus without a sentence maps as the plain guard does', () async {
       final saying = await _thrownBy(
         () => guardKeepingDetail<int>(

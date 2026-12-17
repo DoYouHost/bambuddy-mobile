@@ -51,9 +51,14 @@ class QueuePendingOrderNotifier extends Notifier<QueuePendingOrder> {
 /// web then lists the queue in that order whatever sort is chosen. A value, not
 /// a gate: while the settings are out, and on a server that has no such setting,
 /// it reads as off, so the queue is listed in the order the user chose (position
-/// unless they picked another) and not in the scheduler's.
-final queueShortestFirstProvider = serverValue<bool>(
-  (settings) => settings.settingBool('queue_shortest_first'),
+/// unless they picked another) and not in the scheduler's. A session that may
+/// not read the settings reads it from the UI flags, as the web does
+/// (`useUiSettings`).
+final queueShortestFirstProvider = Provider<bool>(
+  (ref) => settingsOrUiFlags(
+    ref,
+    'queue_shortest_first',
+  ).settingBool('queue_shortest_first'),
 );
 
 /// Whether dragging a row means something: only in the server's own order. The
@@ -78,7 +83,10 @@ int? schedulingPrintTime(QueueItem item) {
         if (v.fileAvailable && (v.printTimeSeconds ?? 0) > 0)
           v.printTimeSeconds!,
     ];
-    return known.isEmpty ? null : known.reduce((a, b) => a < b ? a : b);
+    if (known.isNotEmpty) return known.reduce((a, b) => a < b ? a : b);
+    // A server before #3823 gives the versions no time, and the row's own is
+    // the file it read; from #3823 on the row is null when no version has one.
+    return (item.printTimeSeconds ?? 0) > 0 ? item.printTimeSeconds : null;
   }
   return item.printTimeSeconds;
 }

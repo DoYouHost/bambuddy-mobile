@@ -136,6 +136,13 @@ class SlotFilamentSettings {
   );
 }
 
+/// What the file says for [key], or null when it says nothing: a blank is no
+/// value, wherever the map came from.
+String? fileValueOf(Map<String, String>? fileValues, String key) {
+  final value = fileValues?[key];
+  return value == null || value.isEmpty ? null : value;
+}
+
 /// The settings one slot slices with: the file's value for each setting ticked,
 /// then every value typed, which wins. What "N changed" counts.
 Map<String, String> slotFilamentSettings(
@@ -144,10 +151,8 @@ Map<String, String> slotFilamentSettings(
 ) {
   final merged = <String, String>{};
   for (final spec in filamentSettingSpecs) {
-    final fromFile = fileValues?[spec.key];
-    if (settings.fromFile.contains(spec.key) &&
-        fromFile != null &&
-        fromFile.isNotEmpty) {
+    final fromFile = fileValueOf(fileValues, spec.key);
+    if (settings.fromFile.contains(spec.key) && fromFile != null) {
       merged[spec.key] = fromFile;
     }
     final typed = (settings.typed[spec.key] ?? '').trim();
@@ -189,7 +194,9 @@ filamentSettingsBody({
     final file = i < fileValues.length ? fileValues[i] : null;
     keys.add([
       for (final spec in filamentSettingSpecs)
-        if (s.fromFile.contains(spec.key) && file?[spec.key] != null) spec.key,
+        if (s.fromFile.contains(spec.key) &&
+            fileValueOf(file, spec.key) != null)
+          spec.key,
     ]);
     overrides.add(slotFilamentSettings(null, s));
   }

@@ -85,7 +85,7 @@ class _FilamentSettingsSheetState extends State<_FilamentSettingsSheet> {
 
   List<FilamentSettingSpec> get _offered => [
     for (final spec in filamentSettingSpecs)
-      if (widget.fileValues?[spec.key] != null) spec,
+      if (fileValueOf(widget.fileValues, spec.key) != null) spec,
   ];
 
   @override
@@ -272,7 +272,7 @@ class _FilamentSettingsSheetState extends State<_FilamentSettingsSheet> {
     final l10n = AppLocalizations.of(context);
     final controller = _fields[spec.key]!;
     final name = filamentSettingName(l10n, spec.key);
-    final fileValue = widget.fileValues?[spec.key];
+    final fileValue = fileValueOf(widget.fileValues, spec.key);
     final ticked = _ticked.contains(spec.key);
     final typed = controller.text.trim().isNotEmpty;
     final problem = filamentSettingProblem(spec, controller.text);

@@ -290,7 +290,7 @@ AppApiException mapDioExceptionKeepingDetail(
   if (detail == null) return mapped;
   return ApiException(
     mapped.code,
-    statusCode: status,
+    statusCode: mapped.statusCode,
     detail: detail,
     method: mapped.method,
     path: mapped.path,

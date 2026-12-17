@@ -683,8 +683,10 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
     final names = spools.isEmpty
         ? const ExternalSlotSettings()
         : ref.watch(externalSlotsProvider(printerId)).orNone;
+    // Any input the printer reports has a name to give, loaded or not (the web's
+    // pencil is there with every input empty too).
     final canNameExternals =
-        spools.isNotEmpty &&
+        reported.isNotEmpty &&
         ref.watch(canUpdatePrintersProvider) &&
         ref.watch(externalSlotsSupportedProvider).orFalse;
     // The 0/1 side the external holder is addressed by everywhere ids are
@@ -721,6 +723,25 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
       names: names,
     );
     int globalOf(int i) => spools[i].id ?? externalTrayIdBase;
+    // Every input the printer reports, loaded or not, as the web's modal lists
+    // `vt_tray`: a name belongs to the input, and the card only draws the ones
+    // in use.
+    Future<void> openExternalEditor() => showExternalSlotEditor(
+      context,
+      printerId: printerId,
+      inputs: [
+        for (final input in rack ? reported.reversed.toList() : reported)
+          (
+            trayId: input.id ?? externalTrayIdBase,
+            defaultLabel: _externalDefaultLabel(
+              AppLocalizations.of(context),
+              rack,
+              dual && !rack ? status.extruderForExternal(input.id) : null,
+              input.id ?? externalTrayIdBase,
+            ),
+          ),
+      ],
+    );
     // A unit with no trays draws a dash and no tiles, so the spools cannot ride
     // on it; they get a block of their own instead.
     final lastUnitHasTrays =
@@ -825,7 +846,10 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           rack: rack,
         ),
       if (rack && spools.isEmpty && reported.isNotEmpty)
-        _ExternalInputsEmpty(count: reported.length),
+        _ExternalInputsEmpty(
+          count: reported.length,
+          onEdit: canNameExternals ? openExternalEditor : null,
+        ),
       if (spools.isNotEmpty && !compact)
         _SpoolSection(
           trays: spools,
@@ -841,19 +865,7 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           slotRef: externalRef,
           nameOf: (i) => names.nameOf(globalOf(i)),
           linkOf: (i) => names.linkOf(globalOf(i)) != null,
-          onEdit: canNameExternals
-              ? () => showExternalSlotEditor(
-                  context,
-                  printerId: printerId,
-                  inputs: [
-                    for (var i = 0; i < spools.length; i++)
-                      (
-                        trayId: globalOf(i),
-                        defaultLabel: externalRef(i).externalDefaultLabel!,
-                      ),
-                  ],
-                )
-              : null,
+          onEdit: canNameExternals ? openExternalEditor : null,
         ),
     ];
 
@@ -1711,9 +1723,10 @@ class _ExternalTitle extends StatelessWidget {
 
 /// A rack printer with none of its inputs loaded: one line, not nine rows.
 class _ExternalInputsEmpty extends StatelessWidget {
-  const _ExternalInputsEmpty({required this.count});
+  const _ExternalInputsEmpty({required this.count, this.onEdit});
 
   final int count;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1721,7 +1734,12 @@ class _ExternalInputsEmpty extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _ExternalTitle(rack: true),
+        Row(
+          children: [
+            const Expanded(child: _ExternalTitle(rack: true)),
+            if (onEdit != null) _ExternalEditButton(onPressed: onEdit!),
+          ],
+        ),
         const SizedBox(height: DashSpace.sm),
         Text(
           AppLocalizations.of(context).externalInputsEmpty(count),
@@ -2925,9 +2943,7 @@ Future<void> runSlotCommand(
   // The controller calls this with nothing listening to the names, so a read
   // would only start the request: ask for them, for the name in the wording.
   final names = unitIndex == null
-      ? await ref
-            .read(externalSlotsProvider(status.id).future)
-            .catchError((Object _) => const ExternalSlotSettings())
+      ? await readExternalSlots(ref, status.id)
       : const ExternalSlotSettings();
   if (!context.mounted) return;
   final slot = unitIndex == null
@@ -3338,9 +3354,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       // Nobody listens to another printer's names here, so ask for them: the
       // label in the question is the one the user sees on that printer.
       final names = from.isExternalSpool
-          ? await ref
-                .read(externalSlotsProvider(from.printerId).future)
-                .catchError((Object _) => const ExternalSlotSettings())
+          ? await readExternalSlots(ref, from.printerId)
           : const ExternalSlotSettings();
       if (!context.mounted) return;
       final fromLabel = [

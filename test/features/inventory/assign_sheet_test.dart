@@ -1,7 +1,9 @@
+import 'package:bambuddy_mobile/core/models/external_slot.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/features/dashboard/external_slot_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
@@ -48,6 +50,12 @@ class _Statuses extends PrinterStatusesNotifier {
         AmsUnit(id: 128, trays: [AmsTray(id: 0)]),
       ],
     ),
+    // A dual-nozzle machine with a feeder and a dryer on its two holders.
+    7: const PrinterStatus(
+      id: 7,
+      connected: true,
+      vtTray: [AmsTray(id: 254), AmsTray(id: 255)],
+    ),
     for (final (id, unit) in [(1, 32), (2, 0)])
       id: PrinterStatus(
         id: id,
@@ -69,7 +77,11 @@ class _Statuses extends PrinterStatusesNotifier {
 void main() {
   late _Shelf shelf;
 
-  Future<void> openAssign(WidgetTester tester, {double scale = 1.0}) async {
+  Future<void> openAssign(
+    WidgetTester tester, {
+    double scale = 1.0,
+    bool twin = false,
+  }) async {
     shelf = _Shelf();
     usePhoneWindow(tester, dp: 2400);
     await pumpPhone(
@@ -80,8 +92,16 @@ void main() {
         inventoryProvider.overrideWith(() => shelf),
         noServerProfileOverride,
         printerStatusesProvider.overrideWith(_Statuses.new),
+        externalSlotsProvider.overrideWith(
+          (ref, printerId) async => printerId == 7
+              ? const ExternalSlotSettings({
+                  254: ExternalSlotSetting(name: 'Feeder'),
+                  255: ExternalSlotSetting(name: 'Dryer'),
+                })
+              : const ExternalSlotSettings(),
+        ),
         fixedDashboardOverride(
-          const DashboardState(
+          DashboardState(
             printers: [
               PrinterWithStatus(
                 printer: Printer(id: 1, name: 'Rack', model: 'H3C'),
@@ -102,6 +122,15 @@ void main() {
               PrinterWithStatus(
                 printer: Printer(id: 6, name: 'Unplugged', model: 'P3C'),
               ),
+              if (twin)
+                PrinterWithStatus(
+                  printer: Printer(
+                    id: 7,
+                    name: 'Twin',
+                    model: 'H2D',
+                    nozzleCount: 2,
+                  ),
+                ),
             ],
           ),
         ),
@@ -125,6 +154,8 @@ void main() {
 
   Future<void> choosePrinter(WidgetTester tester, String name) async {
     await tester.tap(byLogId('spool_assign.printer'));
+    await settle(tester);
+    await tester.ensureVisible(find.text(name).last);
     await settle(tester);
     await tester.tap(find.text(name).last);
     await settle(tester);
@@ -213,6 +244,31 @@ void main() {
     await settle(tester);
     final draft = shelf.drafts.single;
     expect((draft.printerId, draft.amsId, draft.trayId), (1, 255, 6));
+  });
+
+  testWidgets('a dual-nozzle machine offers its two holders by their names', (
+    tester,
+  ) async {
+    await openAssign(tester, twin: true);
+    await choosePrinter(tester, 'Twin');
+    await tester.tap(find.text(pl.externalSpool));
+    await settle(tester);
+
+    expect(
+      find.descendant(
+        of: byLogId('spool_assign.extruder'),
+        matching: find.text('Feeder'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: byLogId('spool_assign.extruder'),
+        matching: find.text('Dryer'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(pl.extruderLeft), findsNothing);
   });
 
   testWidgets('a printer with one holder takes a rack input back to it', (

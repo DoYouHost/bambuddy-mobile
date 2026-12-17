@@ -108,8 +108,10 @@ void main() {
 
     await pumpSheet(tester, repo);
 
-    await tester.tap(find.text(pl.sensorHistoryRange6h));
-    await tester.pumpAndSettle();
+    await withClock(Clock.fixed(_now), () async {
+      await tester.tap(find.text(pl.sensorHistoryRange6h));
+      await tester.pumpAndSettle();
+    });
     expect(repo.lastHours, 6);
   });
 

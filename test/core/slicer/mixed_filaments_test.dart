@@ -556,6 +556,60 @@ void main() {
     });
   });
 
+  group('a colour the server would refuse', () {
+    // No colour model and a mix with no colour of its own: the case a failed
+    // asset load leaves.
+    MixedFilament bare() =>
+        const MixedFilament(slotId: 5, components: [1, 2], color: '');
+
+    List<MixState> states({
+      Map<int, MixEdit> edits = const {},
+      String Function(int)? row,
+    }) => mixStates(
+      mixes: [bare()],
+      edits: edits,
+      rowColour: row ?? (id) => id == 1 ? '#00FF00' : '#FF00FF',
+      projectColour: (id) => id == 1 ? '#FF0000' : '#FF00FF',
+      useEmbedded: false,
+      colorizer: null,
+    );
+
+    test(
+      'a tuned mix goes with a neutral grey rather than an empty colour',
+      () {
+        final body = mixedEditsBody(
+          states(
+            edits: {
+              5: const MixEdit(ratios: [0.5, 0.5], color: ''),
+            },
+          ),
+        );
+
+        expect(body.single['color'], '#808080');
+        expect(body.single['color'], matches(RegExp(r'^#[0-9A-Fa-f]{6}$')));
+      },
+    );
+
+    test('a recolour that cannot be coloured is left out, not sent empty', () {
+      final s = states();
+
+      expect(s.single.send, isFalse);
+      expect(mixedEditsBody(s), isEmpty);
+    });
+
+    test('a tuned mix keeps a valid colour it has', () {
+      final body = mixedEditsBody(
+        states(
+          edits: {
+            5: const MixEdit(ratios: [0.5, 0.5], color: '#123456'),
+          },
+        ),
+      );
+
+      expect(body.single['color'], '#123456');
+    });
+  });
+
   group('sublayerIsOn', () {
     test('what the dialog set wins, else the preset\'s, else off', () {
       expect(sublayerIsOn(), isFalse);

@@ -58,6 +58,27 @@ void main() {
       );
     });
 
+    test('a value that is not a finite whole number names no slot', () {
+      // `Number.isInteger` is false for these on the web; `truncate` would throw.
+      for (final odd in [
+        'Infinity',
+        '-Infinity',
+        'NaN',
+        '1e999',
+        double.infinity,
+        double.nan,
+        2.5,
+        -1,
+        'x',
+      ]) {
+        expect(
+          processFilamentSlots({'outer_wall_filament_id': odd}),
+          isEmpty,
+          reason: '$odd',
+        );
+      }
+    });
+
     test('the support slots count only while supports are on', () {
       const picked = {'support_filament': 3, 'support_interface_filament': 4};
       expect(processFilamentSlots(picked), isEmpty);

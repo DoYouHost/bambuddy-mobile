@@ -322,7 +322,7 @@ class DemoBackend {
   /// tray id. The dual-nozzle H2D starts with a feeder on the left and a dryer on
   /// the right, so a card with names has something to show.
   final Map<int, Map<int, ({String? name, String? link})>> _externalSlots = {
-    2: {
+    6: {
       254: (name: 'Feeder', link: 'http://feeder.local/'),
       255: (name: 'Dryer', link: 'http://192.168.1.40:8080/'),
     },

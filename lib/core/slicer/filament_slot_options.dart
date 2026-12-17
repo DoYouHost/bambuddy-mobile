@@ -66,7 +66,10 @@ Set<int> processFilamentSlots(Map<String, Object?> values) {
       null => 0,
       _ => num.tryParse('$one'.trim()),
     };
-    return n != null && n == n.truncate() && n > 0 ? n.toInt() : null;
+    // `Number.isInteger` says no to Infinity and NaN; `truncate` would throw.
+    return n != null && n.isFinite && n == n.truncate() && n > 0
+        ? n.toInt()
+        : null;
   }
 
   final supportsOn = !_supportsOff.contains(single(values['enable_support']));

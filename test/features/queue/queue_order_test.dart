@@ -264,6 +264,43 @@ void main() {
       },
     );
 
+    test('versions with no time of their own (a server before #3823) are '
+        'ordered by the row\'s time', () {
+      Map<String, dynamic> v(String m) => {
+        'library_file_id': 1,
+        'filename': '$m.3mf',
+        'target_model': m,
+        'position': 0,
+        'file_available': true,
+      };
+      final older = job(1, seconds: 600, variants: [v('P1S'), v('X1C')]);
+
+      expect(schedulingPrintTime(older), 600);
+      expect(
+        arranged(
+          [job(2, seconds: 3000), older],
+          QueuePendingSort.position,
+          sjf: true,
+        ),
+        [1, 2],
+      );
+    });
+
+    test('versions none of which can print and a row with no time are '
+        'unknown', () {
+      Map<String, dynamic> v(String m) => {
+        'library_file_id': 1,
+        'filename': '$m.3mf',
+        'target_model': m,
+        'position': 0,
+        'print_time_seconds': 600,
+        'file_available': false,
+      };
+      final none = job(1, variants: [v('P1S')]);
+
+      expect(schedulingPrintTime(none), isNull);
+    });
+
     test('once a printer has taken a version, its own time counts', () {
       final taken = job(
         1,

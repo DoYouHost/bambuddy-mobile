@@ -196,8 +196,19 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
                 const SizedBox(height: DashSpace.sm),
                 SegmentedButton<int>(
                   segments: [
-                    ButtonSegment(value: 0, label: Text(l10n.extruderLeft)),
-                    ButtonSegment(value: 1, label: Text(l10n.extruderRight)),
+                    ButtonSegment(
+                      value: 0,
+                      label: Text(
+                        names.nameOf(externalTrayIdBase) ?? l10n.extruderLeft,
+                      ),
+                    ),
+                    ButtonSegment(
+                      value: 1,
+                      label: Text(
+                        names.nameOf(externalTrayIdBase + 1) ??
+                            l10n.extruderRight,
+                      ),
+                    ),
                   ],
                   selected: {_externalTray},
                   onSelectionChanged: (s) =>

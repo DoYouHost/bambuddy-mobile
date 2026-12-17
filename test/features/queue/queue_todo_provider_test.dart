@@ -249,6 +249,130 @@ void main() {
       expect(container.read(queueTodoProvider).value?.count, 3);
     });
 
+    test(
+      'a build that followed a refresh does not land its answer over a newer '
+      'one',
+      () async {
+        repo.hold = true;
+        container.listen(queueTodoProvider, (_, _) {});
+        await settle();
+        final first = container.read(queueTodoProvider.notifier).refresh();
+        await settle();
+        // The build fails and follows the refresh that is out.
+        repo.held[0].completeError(Exception('network'));
+        await settle();
+        final second = container.read(queueTodoProvider.notifier).refresh();
+        await settle();
+
+        repo.held[2].complete(_todo(9));
+        await second;
+        repo.held[1].complete(_todo(2));
+        await first;
+        await settle();
+        await settle();
+
+        expect(container.read(queueTodoProvider).value?.count, 9);
+      },
+    );
+
+    test('a followed refresh that fails does not flash an error over a newer '
+        'refresh still out', () async {
+      repo.hold = true;
+      container.listen(queueTodoProvider, (_, _) {});
+      await settle();
+      final first = container.read(queueTodoProvider.notifier).refresh();
+      await settle();
+      repo.held[0].completeError(Exception('network'));
+      await settle();
+      final second = container.read(queueTodoProvider.notifier).refresh();
+      await settle();
+
+      repo.held[1].completeError(Exception('network'));
+      await first;
+      await settle();
+      await settle();
+
+      expect(
+        container.read(queueTodoProvider).hasError,
+        isFalse,
+        reason: 'the newest refresh has not answered',
+      );
+      repo.held[2].complete(_todo(4));
+      await second;
+      expect(container.read(queueTodoProvider).value?.count, 4);
+    });
+
+    test('a failing rebuild and refresh together keep the list that was '
+        'shown', () async {
+      repo.hold = true;
+      container.listen(queueTodoProvider, (_, _) {});
+      await settle();
+      repo.held[0].complete(_todo(2));
+      await settle();
+      await settle();
+
+      container.read(platesChangedProvider.notifier).bump();
+      await settle();
+      final refreshing = container.read(queueTodoProvider.notifier).refresh();
+      await settle();
+
+      repo.held[2].completeError(Exception('network'));
+      await refreshing;
+      repo.held[1].completeError(Exception('network'));
+      await settle();
+      await settle();
+
+      expect(container.read(queueTodoProvider).value?.count, 2);
+      expect(container.read(queueTodoProvider).hasError, isFalse);
+    });
+
+    test(
+      'a build replaced by a rebuild does not claim the newest answer',
+      () async {
+        repo.hold = true;
+        container.listen(queueTodoProvider, (_, _) {});
+        await settle();
+        // Build 1 is out; a plate changer moves (build 2), then a refresh goes out.
+        container.read(platesChangedProvider.notifier).bump();
+        await settle();
+        final refreshing = container.read(queueTodoProvider.notifier).refresh();
+        await settle();
+
+        // The replaced build fails and would follow the refresh; the refresh
+        // answers; then the live build does.
+        repo.held[0].completeError(Exception('network'));
+        await settle();
+        // Both land in one turn, so the live build meets the answer counter the
+        // replaced one would have set before the refresh has written its list.
+        repo.held[2].complete(_todo(5));
+        repo.held[1].complete(_todo(5));
+        await refreshing;
+        await settle();
+        await settle();
+
+        expect(container.read(queueTodoProvider).hasError, isFalse);
+        expect(container.read(queueTodoProvider).value?.count, 5);
+      },
+    );
+
+    test('a reload that fails alone keeps the list that was shown', () async {
+      repo.hold = true;
+      container.listen(queueTodoProvider, (_, _) {});
+      await settle();
+      repo.held[0].complete(_todo(2));
+      await settle();
+      await settle();
+
+      container.read(platesChangedProvider.notifier).bump();
+      await settle();
+      repo.held[1].completeError(Exception('network'));
+      await settle();
+      await settle();
+
+      expect(container.read(queueTodoProvider).value?.count, 2);
+      expect(container.read(queueTodoProvider).hasError, isFalse);
+    });
+
     test('a rebuild that answers first is not swapped for the list it kept '
         'while loading', () async {
       repo.hold = true;

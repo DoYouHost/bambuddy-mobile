@@ -467,7 +467,7 @@ void main() {
         'others with none', () {
       final backend = DemoBackend.fresh();
 
-      expect(names(backend, 2), {
+      expect(names(backend, 6), {
         '254': {'name': 'Feeder', 'link': 'http://feeder.local/'},
         '255': {'name': 'Dryer', 'link': 'http://192.168.1.40:8080/'},
       });
@@ -494,11 +494,11 @@ void main() {
     test('both empty clears the input, and one empty keeps the other', () {
       final backend = DemoBackend.fresh();
 
-      call(backend, 'PUT', 2, tray: 254, body: {'name': 'Feeder', 'link': ''});
-      expect(names(backend, 2)['254'], {'name': 'Feeder', 'link': null});
-      call(backend, 'PUT', 2, tray: 254, body: {'name': null, 'link': null});
-      expect(names(backend, 2).containsKey('254'), isFalse);
-      expect(names(backend, 2).containsKey('255'), isTrue);
+      call(backend, 'PUT', 6, tray: 254, body: {'name': 'Feeder', 'link': ''});
+      expect(names(backend, 6)['254'], {'name': 'Feeder', 'link': null});
+      call(backend, 'PUT', 6, tray: 254, body: {'name': null, 'link': null});
+      expect(names(backend, 6).containsKey('254'), isFalse);
+      expect(names(backend, 6).containsKey('255'), isTrue);
     });
 
     test('what the server refuses, the demo refuses', () {

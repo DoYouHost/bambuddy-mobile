@@ -100,6 +100,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
     _adopt(ref.read(dryingPresetsProvider));
   }
 
+  /// Not drying and not winding down: the state a start can be sent from.
+  static bool _isIdle(AmsUnit unit) =>
+      (unit.dryTime ?? 0) == 0 && (unit.dryStatus ?? 0) == 0;
+
   /// The unit as the printer reports it now; what the sheet opened with when
   /// the printer has dropped off.
   AmsUnit _liveOf(ProviderContainer providers) {
@@ -290,8 +294,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
     }
     var idle = false;
     for (var poll = 0; poll < _restartPolls && !idle; poll++) {
-      final unit = _liveOf(providers);
-      idle = (unit.dryTime ?? 0) == 0 && (unit.dryStatus ?? 0) == 0;
+      idle = _isIdle(_liveOf(providers));
       if (!idle && poll + 1 < _restartPolls) {
         await Future<void>.delayed(_restartPollEvery);
       }
@@ -376,6 +379,30 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       }),
       (was, now) {
         if (mounted && was == true && !now && !_busy) {
+          setState(() {
+            _changing = false;
+            _restartRefused = false;
+          });
+        }
+      },
+    );
+    // A restart that gave up waiting leaves the sheet in Change, with its
+    // warning. Cooling or stopping can take longer than the wait; when the
+    // dryer does reach idle that is over, and the plain start is what is left.
+    ref.listen(
+      printerStatusesProvider.select((all) {
+        for (final u in all[widget.printerId]?.ams ?? const <AmsUnit>[]) {
+          if (u.id == widget.amsId) return _isIdle(u);
+        }
+        // No report: that says nothing about the dryer, and must not read as idle.
+        return null;
+      }),
+      (was, now) {
+        if (mounted &&
+            was == false &&
+            now == true &&
+            !_busy &&
+            _restartRefused) {
           setState(() {
             _changing = false;
             _restartRefused = false;
@@ -636,8 +663,13 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
     final left = unit.dryTime ?? 0;
     final totalHours = unit.dryDurationHours;
     final totalMinutes = totalHours == null ? null : totalHours * 60;
+    // A length of zero or less has no share to draw: 0 / 0 is NaN, and the bar
+    // then fails to lay out.
     final showBar =
-        !unit.isDryingParked && totalMinutes != null && left <= totalMinutes;
+        !unit.isDryingParked &&
+        totalMinutes != null &&
+        totalMinutes > 0 &&
+        left <= totalMinutes;
     String degrees(num? value) => value == null ? '–' : '${value.round()}°C';
     final reading = unit.isAms3h ? unit.dryerTemp : unit.temp;
     final humidity = unit.isAms3h ? unit.dryerHumidity : unit.humidity;

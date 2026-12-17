@@ -1505,7 +1505,8 @@ final serverUiFlagsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
 
 /// The UI flags as the label screens read them: a read of their own, because
 /// [serverUiFlagsProvider] stays alive for a session without `settings:read`
-/// (the low-stock threshold watches it), and a tape changed on the server would
+/// (the low-stock threshold and the queue's shortest-first flag watch it), and a tape
+/// changed on the server would
 /// then never arrive.
 final serverLabelFlagsProvider =
     FutureProvider.autoDispose<Map<String, dynamic>>(
@@ -1627,6 +1628,9 @@ class ServerUiPreferencesNotifier extends ServerSettingsNotifier {
 /// Reads again what the web may have changed since the app last asked.
 void refreshServerSettings(WidgetRef ref) {
   unawaited(ref.read(serverSettingsProvider.notifier).refresh());
+  // Kept alive by a reader that fell back to it (the low-stock threshold, the
+  // queue's shortest-first flag): without this it would never ask again.
+  if (ref.exists(serverUiFlagsProvider)) ref.invalidate(serverUiFlagsProvider);
   // Only a session that has needed them: most never do.
   if (ref.exists(serverUiPreferencesProvider)) {
     unawaited(ref.read(serverUiPreferencesProvider.notifier).refresh());
@@ -1752,20 +1756,25 @@ final pipelineMaxCopiesProvider = serverValue<int>((settings) {
   return parsed > 0 ? parsed : 50;
 });
 
-/// Where the low-stock threshold is read from: `GET /settings`, or for a session
-/// that may not read that (`settings:read` is more than this number is worth,
-/// and a 403 there left it at the default) the flags every signed-in user can
-/// see (`GET /settings/ui-flags`, which carries `low_stock_threshold` on a
-/// server that has the route). Asked only when the first has no answer.
-final _lowStockSourceProvider = Provider<Map<String, dynamic>>((ref) {
+/// The map to read [key] from: `GET /settings`, or for a session that may not
+/// read that (`settings:read` is more than one value is worth, and a 403 there
+/// left it at the default) the flags every signed-in user can see
+/// (`GET /settings/ui-flags`, which carries the keys pages read for everyone, on
+/// a server that has the route). Asked only when the first has no answer.
+Map<String, dynamic> settingsOrUiFlags(Ref ref, String key) {
   final asked = ref.watch(serverSettingsProvider);
   final settings = asked.value ?? const {};
-  if (settings.containsKey(lowStockThresholdKey)) return settings;
+  if (settings.containsKey(key)) return settings;
   // Still on its way: the flags are for an answer without the key, not for the
   // wait, or every session would make both requests on a cold start.
   if (asked.isLoading && !asked.hasValue) return const {};
   return ref.watch(serverUiFlagsProvider).value ?? const {};
-});
+}
+
+/// Where the low-stock threshold is read from, see [settingsOrUiFlags].
+final _lowStockSourceProvider = Provider<Map<String, dynamic>>(
+  (ref) => settingsOrUiFlags(ref, lowStockThresholdKey),
+);
 
 /// The server-wide low-stock percentage (`low_stock_threshold`, 20 unless set):
 /// what a spool without a threshold of its own is measured against, in the

@@ -140,9 +140,7 @@ MappingVerdict mappingVerdict(
   required PrinterStatus? status,
 }) {
   if (filamentBlocked ||
-      comparison.any(
-        (c) => c.loaded == null && blockedTrayFor(c, loaded, status) != null,
-      )) {
+      comparison.any((c) => blockedTrayFor(c, loaded, status) != null)) {
     return MappingVerdict.blocked;
   }
   if (comparison.any((c) => c.status == FilamentMatch.mismatch)) {

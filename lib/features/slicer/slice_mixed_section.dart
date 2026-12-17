@@ -44,8 +44,8 @@ class SliceMixedSection extends StatelessWidget {
   /// A gradient is printed and the mixed-colour sublayer is off.
   final bool sublayerOff;
 
-  /// Null where the form cannot set the process option (the file's own settings
-  /// are sliced).
+  /// Null where the form cannot send the process option: the schema or the
+  /// preset's values have not loaded, so the note would stay true after the tap.
   final VoidCallback? onTurnOnSublayer;
 
   /// The project varies its layer height while the sublayer is on.
@@ -132,7 +132,11 @@ class SliceMixedSection extends StatelessWidget {
     }
     final first = colorOf(mix.components.first);
     final second = colorOf(mix.components.last);
-    final ends = mix.components.length == 2 && first != null && second != null
+    final ends =
+        colorizer != null &&
+            mix.components.length == 2 &&
+            first != null &&
+            second != null
         ? [
             blendHex(colorizer, first, second, fade.start),
             blendHex(colorizer, first, second, fade.end),
