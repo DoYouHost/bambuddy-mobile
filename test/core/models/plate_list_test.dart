@@ -288,6 +288,17 @@ void main() {
       );
     });
 
+    test('a blank value is no value, so a tick never carries one', () {
+      final list = PlateList.fromJson({
+        'plates': const [],
+        'design_filament_setting_overrides': [
+          {'nozzle_temperature': '', 'filament_flow_ratio': '  '},
+        ],
+      });
+      expect(list.designFilamentSettings, [<String, String>{}]);
+      expect(list.designSettingsOf(0), isNull);
+    });
+
     test('a failure says nothing, and is not an answer', () {
       expect(PlateList.none.answered, isFalse);
       expect(PlateList.none.designFilamentSettings, isNull);

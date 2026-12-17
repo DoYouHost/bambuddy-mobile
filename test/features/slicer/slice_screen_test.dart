@@ -2495,6 +2495,7 @@ void main() {
       bool gate = true,
       PlateList plates = withFile,
       EmbeddedSettings embedded = EmbeddedSettings.none,
+      Map<String, dynamic> preset = const {},
     }) async {
       await openSheet(
         tester,
@@ -2502,6 +2503,11 @@ void main() {
         plates: plates,
         embedded: embedded,
         filamentSettings: gate,
+        presetValues: PresetValues(
+          resolved: true,
+          reason: 'ok',
+          values: preset,
+        ),
       );
       useLogicalWindow(tester, const Size(390, 2600));
       await tester.pumpAndSettle();
@@ -2549,6 +2555,83 @@ void main() {
 
       expect(buttons(), findsNWidgets(2));
       expect(byLogId('slice.slot'), findsNWidgets(5));
+    });
+
+    testWidgets('a filament the plate skips is used all the same when a process '
+        'setting prints with it, and is then offered and sent', (tester) async {
+      // Supports on, printed in the third filament, which the plate does not use.
+      await open(
+        tester,
+        preset: const {'enable_support': '1', 'support_filament': '3'},
+      );
+
+      expect(buttons(), findsNWidgets(3));
+      expect(find.text(pl.sliceFilamentUnused), findsNothing);
+      await openSlot(tester, 2);
+      await type(tester, 0, '230');
+      await saveSheet(tester);
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {},
+        {},
+        {nozzleTemperatureKey: '230'},
+      ]);
+    });
+
+    testWidgets('with supports off the same filament is skipped again', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        preset: const {'enable_support': '0', 'support_filament': '3'},
+      );
+
+      expect(buttons(), findsNWidgets(2));
+      expect(find.text(pl.sliceFilamentUnused), findsOneWidget);
+    });
+
+    testWidgets('a region filament counts without supports', (tester) async {
+      await open(tester, preset: const {'outer_wall_filament_id': 3});
+
+      expect(buttons(), findsNWidgets(3));
+    });
+
+    testWidgets('with the keyboard up in a short window the sheet fits and '
+        'Save is still reachable', (tester) async {
+      // The sheet alone, as the form behind it has nowhere to go in a window
+      // this short either.
+      SlotFilamentSettings? saved;
+      await pumpPhone(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async => saved = await showFilamentSettingsSheet(
+                  context,
+                  slotLabel: 'Filament 2',
+                  presetName: 'Bambu PLA Basic',
+                  initial: const SlotFilamentSettings(),
+                  fileValues: const {nozzleTemperatureKey: '245'},
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      useLogicalWindow(tester, const Size(800, 390));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      await tester.enterText(field(0), '250');
+      await tester.pump();
+      await tester.ensureVisible(byLogId('slice.filament_settings_save'));
+      await saveSheet(tester);
+      expect(saved?.typed, {nozzleTemperatureKey: '250'});
     });
 
     testWidgets('an untouched form sends nothing new', (tester) async {

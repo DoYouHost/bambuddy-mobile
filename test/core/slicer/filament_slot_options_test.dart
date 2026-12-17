@@ -44,4 +44,57 @@ void main() {
       expect(const FilamentSlotChoice(slot: 1, label: 'PLA').unused, isFalse);
     });
   });
+
+  group('processFilamentSlots', () {
+    test('names every slot a region picker names', () {
+      expect(
+        processFilamentSlots({
+          'outer_wall_filament_id': 2,
+          'inner_wall_filament_id': '3',
+          'top_surface_filament_id': 0,
+          'sparse_infill_filament_id': ['4'],
+        }),
+        {2, 3, 4},
+      );
+    });
+
+    test('the support slots count only while supports are on', () {
+      const picked = {'support_filament': 3, 'support_interface_filament': 4};
+      expect(processFilamentSlots(picked), isEmpty);
+      for (final off in [false, 0, '0', 'false', 'False', '']) {
+        expect(
+          processFilamentSlots({...picked, 'enable_support': off}),
+          isEmpty,
+          reason: '$off',
+        );
+      }
+      for (final on in [
+        true,
+        1,
+        '1',
+        'true',
+        ['1'],
+      ]) {
+        expect(processFilamentSlots({...picked, 'enable_support': on}), {
+          3,
+          4,
+        }, reason: '$on');
+      }
+    });
+
+    test('nothing that is not a positive whole number names a slot', () {
+      expect(
+        processFilamentSlots({
+          'outer_wall_filament_id': -1,
+          'inner_wall_filament_id': 1.5,
+          'top_surface_filament_id': 'x',
+          'bottom_surface_filament_id': null,
+          'internal_solid_filament_id': ['1', '2'],
+          'sparse_infill_filament_id': true,
+        }),
+        {1},
+        reason: 'only the bool, which the web reads as 1 as well',
+      );
+    });
+  });
 }

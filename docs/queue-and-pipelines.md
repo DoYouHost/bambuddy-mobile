@@ -503,10 +503,16 @@ in `lib/core/slicer/filament_settings.dart`; the web's are `SliceFilamentSetting
 `server-gates.md` (`sliceFilamentSettings`).
 
 - **Two targets in one row.** The row picks the preset as it always did; the button after the
-  divider sets the slot's values. A row the plate does not print has no button (it takes a used
+  divider sets the slot's values. A row nothing prints with has no button (it takes a used
   slot's profile on the server), and neither has any row while "use the file's own settings"
   is on: the server loads no filament profile then. Its number is the count of what the slot
   carries, the file's ticked values included.
+- **Used is the web's rule.** A slot is skipped only when the server really told used from
+  unused **and** no process setting prints with it: a support or interface filament while
+  supports are on, or a region filament (`processFilamentSlots`, a port of the web's, over
+  the preset's values with the user's edits on top). The same rule marks a row "not used by
+  this plate" and decides which slots the nozzle sheet lists, so a support filament the plate's
+  G-code does not name is no longer called unused.
 - **An empty field is the preset's.** Only non-blank text is sent, as the text typed (a comma
   is read as the decimal point, since a phone's number keyboard has one), and slots after the
   last one with something are dropped, so an untouched form sends nothing new. A slot's list

@@ -323,6 +323,33 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             final canUseEmbedded = embedded.matchesPrinter(_printer?.name);
             final asDesigned = _useEmbedded && canUseEmbedded;
 
+            // Watched rather than read so the count settles once the sidecar
+            // answers; the same family key the settings screen uses, so opening
+            // it costs no second request.
+            final processRef = _processRef;
+            final schema = ref.watch(processSchemaProvider).value?.schema;
+            final presetValues = processRef == null
+                ? null
+                : ref.watch(presetValuesProvider(processRef)).value;
+            final overrides = _overridesFrom(schema, presetValues);
+
+            // The slots the process settings print with, which the plate's own
+            // G-code does not say (a support or region filament): used all the same,
+            // as the web has it. The file's own settings carry their own.
+            final namedSlots = asDesigned
+                ? const <int>{}
+                : processFilamentSlots({
+                    ...?presetValues?.values,
+                    ...overrides,
+                  });
+            // Whether the form has nothing to ask of project slot [i]: only when the
+            // server really told used from unused, and no process setting names it.
+            bool plateSkips(int i) =>
+                discriminated &&
+                i < reqs.length &&
+                !reqs[i].usedInPlate &&
+                !namedSlots.contains(reqs[i].slotId);
+
             // The file's own settings keep its own flow and sides. Not before the
             // printers and the plate's filaments are known: the sheet is built
             // from this build's reading of them.
@@ -344,25 +371,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           ],
                     usedSlots: [
                       for (var i = 0; i < slotCount; i++)
-                        if (!(discriminated &&
-                            i < reqs.length &&
-                            !reqs[i].usedInPlate))
-                          i,
+                        if (!plateSkips(i)) i,
                     ],
                     sides: _sides,
                     pickedFlows: _pickedFlows,
                   );
             _nozzles = nozzlesNow();
-
-            // Watched rather than read so the count settles once the sidecar
-            // answers; the same family key the settings screen uses, so opening
-            // it costs no second request.
-            final processRef = _processRef;
-            final schema = ref.watch(processSchemaProvider).value?.schema;
-            final presetValues = processRef == null
-                ? null
-                : ref.watch(presetValuesProvider(processRef)).value;
-            final overrides = _overridesFrom(schema, presetValues);
 
             // The project's mixed filaments (#3919): the plate's own, or every
             // plate's when all are sliced.
@@ -649,19 +663,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           // Only when the server actually told used from unused —
                           // its own fallback flags everything used, and marking every
                           // row then would claim knowledge nobody has.
-                          unused:
-                              discriminated &&
-                              i < reqs.length &&
-                              !reqs[i].usedInPlate,
+                          unused: plateSkips(i),
                           // The file's own settings carry their own filament values
                           // (the server loads no profile then), and a slot the plate
                           // does not print takes none.
                           settings:
-                              filamentSettings &&
-                                  !asDesigned &&
-                                  !(discriminated &&
-                                      i < reqs.length &&
-                                      !reqs[i].usedInPlate)
+                              filamentSettings && !asDesigned && !plateSkips(i)
                               ? (
                                   changed: slotFilamentSettings(
                                     plates.designSettingsOf(i),
@@ -1577,18 +1584,23 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
         asDesigned: asDesigned,
       ),
     );
+    final presetValues = _processRef == null
+        ? null
+        : ref.read(presetValuesProvider(_processRef!)).value;
     final overrides = asDesigned
         ? const <String, Object>{}
         : _overridesFrom(
             ref.read(processSchemaProvider).value?.schema,
-            _processRef == null
-                ? null
-                : ref.read(presetValuesProvider(_processRef!)).value,
+            presetValues,
           );
     // What was set per slot (#3878). Not with the file's own settings, which load
     // no filament profile to write into.
     final plateList =
         ref.read(plateListProvider(_sourceKey)).value ?? PlateList.none;
+    final namedSlots = processFilamentSlots({
+      ...?presetValues?.values,
+      ...overrides,
+    });
     final settings =
         asDesigned || !ref.read(sliceFilamentSettingsProvider).orFalse
         ? null
@@ -1602,7 +1614,9 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                 !(!_allPlates &&
                     anyUnused(reqsNow) &&
                     i < reqsNow.length &&
-                    !reqsNow[i].usedInPlate),
+                    !reqsNow[i].usedInPlate &&
+                    // A slot the process settings print with is used all the same.
+                    !namedSlots.contains(reqsNow[i].slotId)),
           );
     final body = <String, dynamic>{
       'printer_preset': _printer!.toRef(),

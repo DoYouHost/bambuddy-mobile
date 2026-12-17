@@ -135,15 +135,17 @@ class _FilamentSettingsSheetState extends State<_FilamentSettingsSheet> {
     final l10n = AppLocalizations.of(context);
     final offered = _offered;
     final screen = MediaQuery.sizeOf(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final buttons = _buttons(context);
     return logTag(
       'sheet.slice_filament_settings',
-      ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: screen.height * 0.92),
-        // The keyboard is not a sheet's business to avoid by itself: the fields
-        // stay in the scroll area, the buttons stay on top of the keyboard.
-        child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+      // The keyboard is not a sheet's business to avoid by itself: the sheet sits
+      // above it and is capped by what is left.
+      Padding(
+        padding: EdgeInsets.only(bottom: keyboard),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: (screen.height - keyboard) * 0.92,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -217,39 +219,50 @@ class _FilamentSettingsSheetState extends State<_FilamentSettingsSheet> {
                         const SizedBox(height: DashSpace.md),
                         _field(context, spec),
                       ],
-                      const SizedBox(height: DashSpace.sm),
+                      if (keyboard > 0)
+                        buttons
+                      else
+                        const SizedBox(height: DashSpace.sm),
                     ],
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  DashSpace.gutter,
-                  DashSpace.sm,
-                  DashSpace.gutter,
-                  DashSpace.xl,
-                ),
-                child: ButtonPair(
-                  primaryLabel: l10n.cancel,
-                  secondaryLabel: l10n.sliceFilamentSettingsSave,
-                  primaryStyle: OutlinedButtonTheme.of(context).style,
-                  secondaryStyle: dashPrimaryButtonStyle(t),
-                  primary: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(l10n.cancel),
-                  ).tagged('slice.filament_settings_cancel'),
-                  secondary: FilledButton(
-                    style: dashPrimaryButtonStyle(t),
-                    onPressed: _hasProblem
-                        ? null
-                        : () => Navigator.of(context).pop(_result),
-                    child: Text(l10n.sliceFilamentSettingsSave),
-                  ).tagged('slice.filament_settings_save'),
-                ),
-              ),
+              // Pinned while the sheet has the room; with the keyboard up they
+              // scroll with the fields, which is all that is left of it.
+              if (keyboard == 0) buttons,
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buttons(BuildContext context) {
+    final t = DashTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        DashSpace.gutter,
+        DashSpace.sm,
+        DashSpace.gutter,
+        DashSpace.xl,
+      ),
+      child: ButtonPair(
+        primaryLabel: l10n.cancel,
+        secondaryLabel: l10n.sliceFilamentSettingsSave,
+        primaryStyle: OutlinedButtonTheme.of(context).style,
+        secondaryStyle: dashPrimaryButtonStyle(t),
+        primary: OutlinedButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ).tagged('slice.filament_settings_cancel'),
+        secondary: FilledButton(
+          style: dashPrimaryButtonStyle(t),
+          onPressed: _hasProblem
+              ? null
+              : () => Navigator.of(context).pop(_result),
+          child: Text(l10n.sliceFilamentSettingsSave),
+        ).tagged('slice.filament_settings_save'),
       ),
     );
   }
