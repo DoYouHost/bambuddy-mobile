@@ -10,8 +10,10 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart' show FormData;
 
+import '../ams/external_slot_link.dart';
 import '../ams/filament_naming.dart';
 import '../ams/slot_addressing.dart';
+import '../models/external_slot.dart' show externalSlotNameMax;
 import '../models/json_utils.dart';
 import '../models/printer_file.dart' show isPrintablePrinterFile;
 import '../models/printer_provider_options.dart';
@@ -315,6 +317,16 @@ class DemoBackend {
   /// When each running cycle started, by AMS id: the minutes left count down
   /// from it, so the time and the bar move as they do on a printer.
   final Map<int, DateTime> _dryStarted = {};
+
+  /// The names and links of each printer's external inputs (#3874), by global
+  /// tray id. The dual-nozzle H2D starts with a feeder on the left and a dryer on
+  /// the right, so a card with names has something to show.
+  final Map<int, Map<int, ({String? name, String? link})>> _externalSlots = {
+    2: {
+      254: (name: 'Feeder', link: 'http://feeder.local/'),
+      255: (name: 'Dryer', link: 'http://192.168.1.40:8080/'),
+    },
+  };
 
   /// Minutes of drying left in the cycle on AMS [amsId], 0 once it has run its
   /// length. Only reads: a status asks it more than once, and an answer that ended
@@ -630,6 +642,9 @@ class DemoBackend {
         if (at(2, 'status')) return demoOk(statusJson(pid));
         if (at(2, 'ams') && at(4, 'drying-plan')) {
           return _dryingPlan(pid, int.tryParse(s[3]), q);
+        }
+        if (at(2, 'external-slots')) {
+          return _externalSlotsRoute(pid, m, s, body);
         }
         // The demo's user holds camera:view, so the app never asks; kept for the
         // route table to be whole.
@@ -3671,6 +3686,48 @@ class DemoBackend {
             'dry_filament': cycle.filament,
             'dry_duration_hours': cycle.hours,
           };
+  }
+
+  /// `GET /printers/{id}/external-slots` and `PUT …/{tray_id}` (#3874): what the
+  /// server answers, checks (an input it knows, a name of at most
+  /// [externalSlotNameMax], a link it would store) and forgets (both empty).
+  DemoResult _externalSlotsRoute(
+    int printerId,
+    String method,
+    List<String> segments,
+    Map<String, dynamic> body,
+  ) {
+    final mine = _externalSlots.putIfAbsent(printerId, () => {});
+    if (method == 'GET' && segments.length == 3) {
+      return demoOk({
+        for (final e in mine.entries)
+          '${e.key}': {'name': e.value.name, 'link': e.value.link},
+      });
+    }
+    final tray = segments.length == 4 ? int.tryParse(segments[3]) : null;
+    if (method != 'PUT' || tray == null) return demoNotFound();
+    if (tray < rackExternalFirst || tray > 255) {
+      return demoRefuse(422, 'Not an external slot: $tray');
+    }
+    String? text(Object? v) {
+      final t = v is String ? v.trim() : '';
+      return t.isEmpty ? null : t;
+    }
+
+    final name = text(body['name']);
+    final link = text(body['link']);
+    if (name != null && name.runes.length > externalSlotNameMax) {
+      return demoRefuse(422, 'name: at most $externalSlotNameMax characters');
+    }
+    if (link != null && safeExternalLink(link) == null) {
+      return demoRefuse(422, 'Link must start with http:// or https://');
+    }
+    if (name == null && link == null) {
+      mine.remove(tray);
+    } else {
+      mine[tray] = (name: name, link: link);
+    }
+    return demoOk({'name': name, 'link': link});
   }
 
   /// `GET /printers/{id}/ams/{ams}/drying-plan` (#3892).

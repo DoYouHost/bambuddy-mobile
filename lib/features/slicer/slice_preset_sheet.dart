@@ -1,15 +1,18 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/ams/printer_model_match.dart';
 import '../../core/ams/slot_addressing.dart';
+import '../../core/models/external_slot.dart';
 import '../../core/models/loaded_spools.dart';
 import '../../core/models/slicer_preset.dart';
 import '../../core/slicer/loaded_spool_match.dart';
 import '../../core/slicer/preset_filters.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../dashboard/external_slot_providers.dart';
 import '../inventory/inventory_screen.dart' show SpoolSwatch;
 
 /// Where a filament row was filled from a spool loaded in a printer (#3172):
@@ -466,27 +469,40 @@ class _SpoolsTab extends StatelessWidget {
   }
 }
 
-class _PrinterSpools extends StatelessWidget {
+class _PrinterSpools extends ConsumerWidget {
   const _PrinterSpools({required this.printer, required this.matchFor});
 
   final LoadedSpoolPrinter printer;
   final SlicerPreset? Function(LoadedSpoolTray tray) matchFor;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
+    // The names the user gave the inputs (#3874) lead, as on the card.
+    final names = printer.external.isEmpty
+        ? const ExternalSlotSettings()
+        : ref.watch(externalSlotsProvider(printer.id)).orNone;
 
     // A rack printer's inputs are Ext-n, as everywhere else on the web; its
     // slicer list alone (`SliceSpoolPicker.tsx`) would call them L and R.
     final rack =
         isRackPrinterModel(printer.model) ||
         printer.ams.any((u) => isRackAms(unitAmsType(u.id)));
-    String externalLabel(LoadedSpoolTray tray) => rack
-        ? rackExternalLabel(externalTrayId(tray.trayId))
-        : printer.externalHolders > 1
-        ? (tray.trayId == 0 ? 'Ext-L' : 'Ext-R')
-        : l10n.mappingExternalSpool;
+    String externalLabel(LoadedSpoolTray tray) =>
+        names.nameOf(externalTrayId(tray.trayId)) ??
+        (rack
+            ? rackExternalLabel(externalTrayId(tray.trayId))
+            : printer.externalHolders > 1
+            ? (tray.trayId == 0 ? 'Ext-L' : 'Ext-R')
+            : l10n.mappingExternalSpool);
+
+    // One holder: its name replaces the "External" heading, as on the card.
+    final externalHeading =
+        (printer.externalHolders == 1 && printer.external.length == 1
+            ? names.nameOf(externalTrayId(printer.external.first.trayId))
+            : null) ??
+        l10n.mappingExternalSpool;
 
     // Units in the printer's order, AMS-HT together, then the holders.
     final groups = <(String, List<(LoadedSpoolTray, String)>)>[
@@ -511,7 +527,7 @@ class _PrinterSpools extends StatelessWidget {
         ),
       if (printer.external.isNotEmpty)
         (
-          l10n.mappingExternalSpool,
+          externalHeading,
           [for (final tray in printer.external) (tray, externalLabel(tray))],
         ),
     ];

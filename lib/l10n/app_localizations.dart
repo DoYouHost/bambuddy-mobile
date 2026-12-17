@@ -20673,6 +20673,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A slot in this AMS is loaded to the toolhead, so its spools can\'t turn. Retract the filament first.'**
   String get ctrlDryRotateUnavailable;
+
+  /// No description provided for @externalSlotsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'External slots'**
+  String get externalSlotsTitle;
+
+  /// No description provided for @externalSlotsEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and link external slots'**
+  String get externalSlotsEdit;
+
+  /// No description provided for @externalSlotsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Give each external input a name and, optionally, a link to the page of the device that feeds it (a feeder, a dryer). The link opens from the slot’s sheet.'**
+  String get externalSlotsIntro;
+
+  /// No description provided for @externalSlotNameLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and link'**
+  String get externalSlotNameLink;
+
+  /// No description provided for @externalSlotName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get externalSlotName;
+
+  /// No description provided for @externalSlotLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link (optional)'**
+  String get externalSlotLink;
+
+  /// No description provided for @externalSlotLinkInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use an address starting with http:// or https://.'**
+  String get externalSlotLinkInvalid;
+
+  /// No description provided for @externalSlotSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get externalSlotSave;
+
+  /// No description provided for @externalSlotSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Check the links and try again.'**
+  String get externalSlotSaveFailed;
+
+  /// No description provided for @externalSlotSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save. Try again.'**
+  String get externalSlotSaveError;
+
+  /// No description provided for @externalSlotLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the names. Try again.'**
+  String get externalSlotLoadFailed;
+
+  /// No description provided for @externalSlotOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {name}'**
+  String externalSlotOpen(String name);
+
+  /// No description provided for @externalSlotHasLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Has a link'**
+  String get externalSlotHasLink;
 }
 
 class _AppLocalizationsDelegate

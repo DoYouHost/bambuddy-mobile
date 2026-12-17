@@ -10,6 +10,7 @@ import '../core/api/observed_capability.dart';
 import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
 import '../core/models/drying_plan.dart';
+import '../core/models/external_slot.dart';
 import '../core/models/panda_breath.dart';
 
 /// Printer control commands — pause/resume/stop, light, speed, temperatures,
@@ -60,6 +61,47 @@ class PrinterCommandsRepository {
         ),
         absent: () => null,
       );
+
+  /// Whether the server has the external slot names (#3874). The row decides
+  /// before the first answer. The read never answers 404 for a row it does not
+  /// know (it lists what exists), so a 404 here is the route missing and
+  /// settles the latch; a 403 is the caller, as everywhere.
+  late final externalSlotsCapability = ObservedCapability(
+    ServerFeature.externalSlots,
+    _serverVersion,
+  );
+
+  /// The names and links of [printerId]'s external inputs, empty on a server
+  /// before the route or for a caller it refuses (the card then shows the
+  /// default labels, as it always did). Any other failure throws.
+  Future<ExternalSlotSettings> externalSlots(int printerId) =>
+      externalSlotsCapability.watching(
+        () => _dio.getObject(
+          Endpoints.externalSlots(printerId),
+          ExternalSlotSettings.fromJson,
+        ),
+        absent: () => const ExternalSlotSettings(),
+        observing: treat404AsAbsent,
+      );
+
+  /// Sets one input's name and link; both null clears it. The server trims the
+  /// name, checks the link (a 422 when it is not an http(s) address it can
+  /// store) and answers with what it stored. Needs `printers:update`, which an
+  /// API key never has.
+  Future<ExternalSlotSetting> saveExternalSlot(
+    int printerId,
+    int trayId, {
+    String? name,
+    String? link,
+  }) async {
+    final res = await guard(
+      () => _dio.put<Map<String, dynamic>>(
+        Endpoints.externalSlot(printerId, trayId),
+        data: {'name': name, 'link': link},
+      ),
+    );
+    return ExternalSlotSetting.fromJson(res.data ?? const {});
+  }
 
   Future<void> pause(int printerId) => _post(Endpoints.printPause(printerId));
 

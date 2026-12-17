@@ -3509,5 +3509,18 @@
   "ctrlDrySlotAssign": "Otevře slot pro přiřazení cívky",
   "ctrlDryDryerSlotsUnknown": "AMS zatím nehlásil, které sloty jeho sušička ohřívá",
   "ctrlDryRotate": "Otáčet cívkami během sušení",
-  "ctrlDryRotateUnavailable": "Slot v tomto AMS je zavedený do tiskové hlavy, cívky se proto nemohou otáčet. Nejprve filament zatáhněte."
+  "ctrlDryRotateUnavailable": "Slot v tomto AMS je zavedený do tiskové hlavy, cívky se proto nemohou otáčet. Nejprve filament zatáhněte.",
+  "externalSlotsTitle": "Externí sloty",
+  "externalSlotsEdit": "Názvy a odkazy externích slotů",
+  "externalSlotsIntro": "Dejte každému externímu vstupu název a případně odkaz na stránku zařízení, které ho napájí (podavač, sušička). Odkaz se otevírá z listu slotu.",
+  "externalSlotNameLink": "Název a odkaz",
+  "externalSlotName": "Název",
+  "externalSlotLink": "Odkaz (volitelný)",
+  "externalSlotLinkInvalid": "Zadejte adresu začínající http:// nebo https://.",
+  "externalSlotSave": "Uložit",
+  "externalSlotSaveFailed": "Uložení se nepodařilo. Zkontrolujte odkazy a zkuste to znovu.",
+  "externalSlotSaveError": "Uložení se nepodařilo. Zkuste to znovu.",
+  "externalSlotLoadFailed": "Názvy se nepodařilo načíst. Zkuste to znovu.",
+  "externalSlotOpen": "Otevřít {name}",
+  "externalSlotHasLink": "Má odkaz"
 }

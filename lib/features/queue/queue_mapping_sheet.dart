@@ -22,6 +22,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/color_catalog.dart';
 import '../controller/scale_to_fit.dart';
+import '../dashboard/external_slot_providers.dart';
 import '../inventory/inventory_providers.dart';
 import '../slicer/slice_providers.dart';
 import 'queue_form_parts.dart';
@@ -448,6 +449,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       spools: spools,
       status: status,
       inletOf: mappingInletOf(status),
+      externalNames: ref.watch(externalSlotsProvider(widget.printerId)).orNone,
     );
     // `FilamentMapping.tsx`: the nozzle badge shows when the file was sliced
     // for two nozzles.

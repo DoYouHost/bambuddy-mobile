@@ -12806,4 +12806,50 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get ctrlDryRotateUnavailable =>
       'Slot w tym AMS jest załadowany do głowicy, więc szpule nie mogą się obracać. Najpierw wycofaj filament.';
+
+  @override
+  String get externalSlotsTitle => 'Zewnętrzne sloty';
+
+  @override
+  String get externalSlotsEdit => 'Nazwy i linki zewnętrznych slotów';
+
+  @override
+  String get externalSlotsIntro =>
+      'Nadaj każdemu zewnętrznemu wejściu nazwę i, jeśli chcesz, link do strony urządzenia, które je zasila (podajnik, suszarka). Link otwiera się z arkusza slotu.';
+
+  @override
+  String get externalSlotNameLink => 'Nazwa i link';
+
+  @override
+  String get externalSlotName => 'Nazwa';
+
+  @override
+  String get externalSlotLink => 'Link (opcjonalnie)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Podaj adres zaczynający się od http:// lub https://.';
+
+  @override
+  String get externalSlotSave => 'Zapisz';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Nie udało się zapisać. Sprawdź linki i spróbuj ponownie.';
+
+  @override
+  String get externalSlotSaveError =>
+      'Nie udało się zapisać. Spróbuj ponownie.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Nie udało się wczytać nazw. Spróbuj ponownie.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Otwórz $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Ma link';
 }

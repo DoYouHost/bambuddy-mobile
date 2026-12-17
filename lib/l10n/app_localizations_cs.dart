@@ -12706,4 +12706,49 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get ctrlDryRotateUnavailable =>
       'Slot v tomto AMS je zavedený do tiskové hlavy, cívky se proto nemohou otáčet. Nejprve filament zatáhněte.';
+
+  @override
+  String get externalSlotsTitle => 'Externí sloty';
+
+  @override
+  String get externalSlotsEdit => 'Názvy a odkazy externích slotů';
+
+  @override
+  String get externalSlotsIntro =>
+      'Dejte každému externímu vstupu název a případně odkaz na stránku zařízení, které ho napájí (podavač, sušička). Odkaz se otevírá z listu slotu.';
+
+  @override
+  String get externalSlotNameLink => 'Název a odkaz';
+
+  @override
+  String get externalSlotName => 'Název';
+
+  @override
+  String get externalSlotLink => 'Odkaz (volitelný)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Zadejte adresu začínající http:// nebo https://.';
+
+  @override
+  String get externalSlotSave => 'Uložit';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Uložení se nepodařilo. Zkontrolujte odkazy a zkuste to znovu.';
+
+  @override
+  String get externalSlotSaveError => 'Uložení se nepodařilo. Zkuste to znovu.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Názvy se nepodařilo načíst. Zkuste to znovu.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Otevřít $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Má odkaz';
 }

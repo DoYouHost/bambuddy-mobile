@@ -12839,4 +12839,49 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get ctrlDryRotateUnavailable =>
       'Un emplacement de cet AMS est chargé jusqu\'à la tête, les bobines ne peuvent donc pas tourner. Rétractez d\'abord le filament.';
+
+  @override
+  String get externalSlotsTitle => 'Emplacements externes';
+
+  @override
+  String get externalSlotsEdit => 'Nom et lien des emplacements externes';
+
+  @override
+  String get externalSlotsIntro =>
+      'Donnez à chaque entrée externe un nom et, si vous le souhaitez, un lien vers la page de l’appareil qui l’alimente (un chargeur, un séchoir). Le lien s’ouvre depuis la feuille de l’emplacement.';
+
+  @override
+  String get externalSlotNameLink => 'Nom et lien';
+
+  @override
+  String get externalSlotName => 'Nom';
+
+  @override
+  String get externalSlotLink => 'Lien (facultatif)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Utilisez une adresse commençant par http:// ou https://.';
+
+  @override
+  String get externalSlotSave => 'Enregistrer';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Enregistrement impossible. Vérifiez les liens et réessayez.';
+
+  @override
+  String get externalSlotSaveError => 'Enregistrement impossible. Réessayez.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Impossible de charger les noms. Réessayez.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Ouvrir $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Avec un lien';
 }

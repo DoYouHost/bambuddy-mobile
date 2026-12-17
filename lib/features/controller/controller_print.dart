@@ -13,6 +13,7 @@ import '../../core/format/duration_format.dart';
 import '../../core/format/filament_colour.dart';
 import '../../core/ams/filament_scope.dart';
 import '../../core/models/current_user.dart';
+import '../../core/models/external_slot.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_capabilities.dart';
@@ -28,6 +29,7 @@ import '../../providers.dart';
 import '../archive/archive_providers.dart';
 import '../common/color_catalog.dart';
 import '../common/dash_async.dart';
+import '../dashboard/external_slot_providers.dart';
 import '../queue/job_cost_providers.dart';
 import '../queue/mapping_slot_options.dart';
 import '../queue/queue_cost_center_state.dart';
@@ -492,6 +494,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
       comparison: comparison[i],
       catalog: catalog,
       status: status.value,
+      externalNames: ref.watch(externalSlotsProvider(_printer.id)).orNone,
       onTap: () => _editMapping(),
     );
     final caption = Text(
@@ -1303,9 +1306,13 @@ class _FilamentRow extends StatelessWidget {
     required this.catalog,
     required this.status,
     required this.onTap,
+    this.externalNames,
   });
 
   final FilamentComparison comparison;
+
+  /// The names the user gave the printer's external inputs (#3874).
+  final ExternalSlotSettings? externalNames;
 
   /// The slot the user's filament rules keep this filament off (#3522).
   final LoadedFilament? refused;
@@ -1404,7 +1411,8 @@ class _FilamentRow extends StatelessWidget {
   }
 
   String _slotName(AppLocalizations l10n, LoadedFilament f) =>
-      mappingSlotLabel(f, status) ?? l10n.mappingExternalSpool;
+      mappingSlotLabel(f, status, names: externalNames) ??
+      l10n.mappingExternalSpool;
 }
 
 class _Slot extends StatelessWidget {

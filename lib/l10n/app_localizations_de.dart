@@ -12703,4 +12703,50 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get ctrlDryRotateUnavailable =>
       'Ein Slot in diesem AMS ist bis zum Werkzeugkopf geladen, daher können sich die Spulen nicht drehen. Ziehe zuerst das Filament zurück.';
+
+  @override
+  String get externalSlotsTitle => 'Externe Slots';
+
+  @override
+  String get externalSlotsEdit => 'Externe Slots benennen und verlinken';
+
+  @override
+  String get externalSlotsIntro =>
+      'Gib jedem externen Eingang einen Namen und optional einen Link zur Seite des Geräts, das ihn speist (Zuführung, Trockner). Der Link öffnet sich im Blatt des Slots.';
+
+  @override
+  String get externalSlotNameLink => 'Name und Link';
+
+  @override
+  String get externalSlotName => 'Name';
+
+  @override
+  String get externalSlotLink => 'Link (optional)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Gib eine Adresse an, die mit http:// oder https:// beginnt.';
+
+  @override
+  String get externalSlotSave => 'Speichern';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Speichern fehlgeschlagen. Prüfe die Links und versuche es erneut.';
+
+  @override
+  String get externalSlotSaveError =>
+      'Speichern fehlgeschlagen. Versuche es erneut.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Namen konnten nicht geladen werden. Versuche es erneut.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return '$name öffnen';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Hat einen Link';
 }

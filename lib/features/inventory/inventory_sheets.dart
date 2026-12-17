@@ -51,6 +51,9 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
     final status = _printerId == null
         ? null
         : ref.watch(printerStatusesProvider)[_printerId];
+    final names = _printerId == null
+        ? const ExternalSlotSettings()
+        : ref.watch(externalSlotsProvider(_printerId!)).orNone;
     final printer = roster
         .where((p) => p.printer.id == _printerId)
         .firstOrNull
@@ -177,6 +180,7 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
                         l10n,
                         status,
                         256 - n,
+                        names,
                       ),
                   },
                   onChanged: (v) => setState(() {
@@ -255,13 +259,18 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
 
   /// "Ext-4 · PETG", or "Ext-4 · Empty": what the input holds now, so the
   /// choice is made by the spool in it rather than by counting hotends.
-  String _inputLabel(AppLocalizations l10n, PrinterStatus? status, int global) {
+  String _inputLabel(
+    AppLocalizations l10n,
+    PrinterStatus? status,
+    int global,
+    ExternalSlotSettings names,
+  ) {
     final type = status?.externalSpools
         .where((t) => t.id == global)
         .firstOrNull
         ?.trayType;
     final held = type == null || type.isEmpty ? l10n.traySlotEmpty : type;
-    return '${rackExternalLabel(global)} · $held';
+    return '${names.nameOf(global) ?? rackExternalLabel(global)} · $held';
   }
 
   Future<void> _assign() async {

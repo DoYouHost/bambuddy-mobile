@@ -351,6 +351,19 @@ abstract final class Endpoints {
   static String dryingPlan(int printerId, int amsId) =>
       '$apiPrefix/printers/$printerId/ams/$amsId/drying-plan';
 
+  /// The name and link a user gave each external spool input of a printer, by
+  /// global tray id; only inputs that have one are listed (server #3874). `GET`
+  /// never answers 404 for a printer it does not know, so a 404 is the route
+  /// missing. [ServerFeature.externalSlots].
+  static String externalSlots(int printerId) =>
+      '$apiPrefix/printers/$printerId/external-slots';
+
+  /// `PUT` one input's `name` and `link`; both empty clears it back to the
+  /// default label. [trayId] is the global tray id (254 or 255, 247 to 255 on a
+  /// rack printer); anything else is a 422. Needs `printers:update`.
+  static String externalSlot(int printerId, int trayId) =>
+      '$apiPrefix/printers/$printerId/external-slots/$trayId';
+
   /// Stop AMS drying. Query: `ams_id`.
   static String dryingStop(int printerId) =>
       '$apiPrefix/printers/$printerId/drying/stop';

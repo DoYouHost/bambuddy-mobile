@@ -110,7 +110,10 @@ class _SpoolTile extends ConsumerWidget {
         if (spool.lastDriedAt case final dried?)
           part(DateTimeFormats.of(context).dayNamedMonth(dried), Icons.air),
         if (assignment case final held?)
-          part(assignmentSlotLabel(l10n, held), Icons.print_outlined),
+          part(
+            assignmentSlotLabel(l10n, held, names: externalNamesFor(ref, held)),
+            Icons.print_outlined,
+          ),
       ],
     );
 
@@ -312,8 +315,15 @@ String spoolAssignedMessage(AppLocalizations l10n, SlotConfigOutcome outcome) =>
 /// Label of where a spool sits. Real AMS slot → "AMS-A · 2".
 /// External spool (id 254/255) is NOT an AMS unit — show extruder (left/right),
 /// consistent with dashboard; mapping from [SpoolAssignment.extruder].
-String assignmentSlotLabel(AppLocalizations l10n, SpoolAssignment a) {
+String assignmentSlotLabel(
+  AppLocalizations l10n,
+  SpoolAssignment a, {
+  ExternalSlotSettings? names,
+}) {
   if (!a.isExternalSpool) return a.slotLabel;
+  // The name the user gave the input (#3874) is what it is called everywhere.
+  final given = names?.nameOf(externalTrayId(a.trayId));
+  if (given != null) return given;
   if (a.isRackExternal) return rackExternalLabel(externalTrayId(a.trayId));
   return switch (a.extruder) {
     1 => l10n.extruderLeft,
@@ -491,7 +501,11 @@ class _SpoolDetailSheet extends ConsumerWidget {
                       ? [
                           if (assignment!.printerName != null)
                             assignment!.printerName!,
-                          assignmentSlotLabel(l10n, assignment!),
+                          assignmentSlotLabel(
+                            l10n,
+                            assignment!,
+                            names: externalNamesFor(ref, assignment),
+                          ),
                         ].join(' · ')
                       : l10n.inventoryDetailNotLoaded,
                 ),

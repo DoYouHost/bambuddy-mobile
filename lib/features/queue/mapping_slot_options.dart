@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import '../../core/ams/color_names.dart';
 import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/filament_scope.dart';
+import '../../core/models/external_slot.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/printers/nozzle_rack.dart';
@@ -21,6 +22,7 @@ class SlotOptions {
     required this.spools,
     required this.status,
     required this.inletOf,
+    this.externalNames,
   });
 
   final AppLocalizations l10n;
@@ -33,10 +35,15 @@ class SlotOptions {
   final PrinterStatus? status;
   final String? Function(int amsId) inletOf;
 
+  /// The names the user gave the printer's external inputs (#3874); none on the
+  /// watch, which does not read them.
+  final ExternalSlotSettings? externalNames;
+
   /// The slot as printed on the machine, and "External" for the one holder of
   /// a single-nozzle printer.
   String slotOf(LoadedFilament f) =>
-      mappingSlotLabel(f, status) ?? l10n.mappingExternalSpool;
+      mappingSlotLabel(f, status, names: externalNames) ??
+      l10n.mappingExternalSpool;
 
   /// The bound spool's own colour name, else the catalogue's for what the
   /// slot reports.

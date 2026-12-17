@@ -714,3 +714,33 @@ before a server restart has the time alone), the readings, and Change | Stop.
   that can turn spools, so the request is recorded (`ams_drying_start_rotate.json`) and not
   replayed.
 - **Not built**: the assign dialog's rules for a tagged spool.
+
+## External inputs: a name and a link (#3874)
+
+A user can name each external spool input ("Feeder", "Dryer") and give it the address of
+the device that feeds it. The name replaces the label the input has without one — the
+extruder, `Ext-n` on a rack printer, or "External spool" — wherever the input is named;
+nothing is added beside it. Gate and routes: [server-gates.md](server-gates.md#externalslots--133-server-3874-commit-ad6c6010).
+
+- **The detailed list** leads a named row with its name and puts what is in it on the
+  second line (`PETG HF · Blue`), with a link icon after a name that has an address. The
+  heading gets a pencil (a 48 dp target) that opens the editor for every input. The
+  web puts the name in the section's heading instead, which truncates on a phone and has
+  no tooltip there; this was chosen on mock-ups.
+- **The compact tiles keep their text.** A tile is 52 dp wide at 100 % text, so there is
+  no room for a name, and the two groups share a row without a heading. The name is on the
+  slot's sheet, which every tile opens. The short tiles have no text line at all.
+- **The slot's sheet** names the slot in its subtitle, offers **Open <name>** when the
+  input has a link that `safeExternalLink` accepts, and **Name and link** (one input,
+  the same editor) for a session that may edit printers. The sheet closes first, as the
+  configuration sheet does.
+- **The editor reads before it draws.** A form opened over names it could not read would
+  save its untouched half as "empty" and clear a link nobody looked at, so it shows a
+  retry instead. Save sends only the inputs that changed, one request each; a failure part
+  way keeps the form open, and what was saved shows on the card either way.
+- **Other places the name is used:** the queue's filament mapping and the controller's
+  print screen (`mappingSlotLabel`), the spool's slot in the inventory and the reassign
+  question (`assignmentSlotLabel`), the slicer's spool picker, and the rack input chooser of
+  the assign dialog. Not used: the to-do list's tray names (`queue_todo_text.dart`) read
+  across printers from a pure function and keep their label, the controller's own slot
+  cards keep their marks (L, R, `Ext-n`), and the watch.

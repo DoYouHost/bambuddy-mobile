@@ -7,6 +7,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/color_catalog.dart';
 import '../common/color_dot.dart';
+import '../dashboard/external_slot_providers.dart';
 import '../dashboard/ws_providers.dart';
 import '../inventory/inventory_screen.dart' show parseSpoolColor;
 import '../slicer/slice_providers.dart';
@@ -65,6 +66,9 @@ class QueueFilamentRow extends ConsumerWidget {
             plates,
             buildLoadedFilaments(status),
             status,
+            names: printerId == null
+                ? null
+                : ref.watch(externalSlotsProvider(printerId)).orNone,
           );
     final models = [
       if (perModel)

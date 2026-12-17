@@ -12704,6 +12704,52 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get ctrlDryRotateUnavailable =>
       'Um slot deste AMS está carregado até ao cabeçote, por isso as bobinas não podem rodar. Recolha primeiro o filamento.';
+
+  @override
+  String get externalSlotsTitle => 'Slots externos';
+
+  @override
+  String get externalSlotsEdit => 'Nome e ligação dos slots externos';
+
+  @override
+  String get externalSlotsIntro =>
+      'Dê a cada entrada externa um nome e, se quiser, uma ligação à página do dispositivo que a alimenta (um alimentador, um secador). A ligação abre-se na folha do slot.';
+
+  @override
+  String get externalSlotNameLink => 'Nome e ligação';
+
+  @override
+  String get externalSlotName => 'Nome';
+
+  @override
+  String get externalSlotLink => 'Ligação (opcional)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Use um endereço que comece por http:// ou https://.';
+
+  @override
+  String get externalSlotSave => 'Guardar';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Não foi possível guardar. Verifique as ligações e tente novamente.';
+
+  @override
+  String get externalSlotSaveError =>
+      'Não foi possível guardar. Tente novamente.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Não foi possível carregar os nomes. Tente novamente.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Abrir $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Tem uma ligação';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25415,4 +25461,50 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get ctrlDryRotateUnavailable =>
       'Um slot deste AMS está carregado até o cabeçote, então os carretéis não podem girar. Recolha o filamento primeiro.';
+
+  @override
+  String get externalSlotsTitle => 'Slots externos';
+
+  @override
+  String get externalSlotsEdit => 'Nome e link dos slots externos';
+
+  @override
+  String get externalSlotsIntro =>
+      'Dê a cada entrada externa um nome e, se quiser, um link para a página do dispositivo que a alimenta (um alimentador, um secador). O link abre na folha do slot.';
+
+  @override
+  String get externalSlotNameLink => 'Nome e link';
+
+  @override
+  String get externalSlotName => 'Nome';
+
+  @override
+  String get externalSlotLink => 'Link (opcional)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Use um endereço que comece com http:// ou https://.';
+
+  @override
+  String get externalSlotSave => 'Salvar';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Não foi possível salvar. Verifique os links e tente novamente.';
+
+  @override
+  String get externalSlotSaveError =>
+      'Não foi possível salvar. Tente novamente.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Não foi possível carregar os nomes. Tente novamente.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Abrir $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Tem um link';
 }

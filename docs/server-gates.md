@@ -219,6 +219,36 @@ server's own OpenAPI schema instead of a plan.
 
 What an API key can do: `PRINTERS_READ` → `can_read_status`, full.
 
+### externalSlots — 1.3.3 (server #3874, commit ad6c6010)
+
+`GET /printers/{id}/external-slots` and `PUT /printers/{id}/external-slots/{tray_id}`: a
+name and an optional link per external spool input, keyed by global tray id (254 and 255,
+247 to 255 on a rack printer). Landed on the 1.3.3b1 dailies of 2026-12-07; measured on
+the images, `latest` (1.4.0) and the daily serve it, 1.2.5 does not.
+
+The read is a route whose **404 settles the latch**: its handler looks no row up and lists
+what exists, so even a printer it does not know answers `200 {}` (measured, and asserted by
+`external_slots_contract_test.dart`); a 404 can only be the route missing, which is what
+`treat404AsAbsent` says. The write is the other way round (`404 "Printer not found"`), and
+it is behind a pencil and a button that exist only for `canUpdatePrintersProvider` with the
+latch open, so it is never the call that learns anything. A server before the route reads
+as "no names" (`PrinterCommandsRepository.externalSlots` answers an empty
+`ExternalSlotSettings`) and the card looks as it always did.
+
+`GET /bulk/external-slots` (the web's batched read) is not used: the app asks per printer
+card, and `externalSlotsProvider` is one cached read per printer.
+
+The server stores a trimmed name (50 characters) and a link of at most 500 that is an
+absolute http(s) address "as a browser must read it"; anything else is a **422**, which the
+editor words as "check the links". The app checks the same rules first
+(`safeExternalLink`, a port of the web's `safeExternalLink` and the server's validator) and
+again where it opens a link, so a row written some other way is never launched. Both empty
+forgets the input.
+
+What an API key can do: the read is `PRINTERS_READ` → `can_read_status`, so names and links
+show for a key; the write is `PRINTERS_UPDATE`, outside the key's scopes, so a key gets no
+pencil and no "Name and link".
+
 ### scheduledDryings — 1.2.6 (server #2638, commit d37ce94f)
 
 `GET/POST/DELETE /scheduled-dryings` — a manual AMS drying run the scheduler

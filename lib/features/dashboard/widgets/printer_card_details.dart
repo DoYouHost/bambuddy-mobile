@@ -679,6 +679,14 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
     final presets =
         ref.watch(slotPresetsProvider(printerId)).value ??
         const <(int, int), SlotPreset>{};
+    // Only a printer with an external input has names to ask for.
+    final names = spools.isEmpty
+        ? const ExternalSlotSettings()
+        : ref.watch(externalSlotsProvider(printerId)).orNone;
+    final canNameExternals =
+        spools.isNotEmpty &&
+        ref.watch(canUpdatePrintersProvider) &&
+        ref.watch(externalSlotsSupportedProvider).orFalse;
     // The 0/1 side the external holder is addressed by everywhere ids are
     // local — the slot routes, the inventory assignment and the load command.
     int trayIdOf(int i) =>
@@ -710,7 +718,9 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
       dual: dual,
       spool: spools[i],
       assigned: assigned,
+      names: names,
     );
+    int globalOf(int i) => spools[i].id ?? externalTrayIdBase;
     // A unit with no trays draws a dash and no tiles, so the spools cannot ride
     // on it; they get a block of their own instead.
     final lastUnitHasTrays =
@@ -829,6 +839,21 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           presetOf: (i) => presets[(externalHolderUnit, trayIdOf(i))],
           spoolOf: externalSpool,
           slotRef: externalRef,
+          nameOf: (i) => names.nameOf(globalOf(i)),
+          linkOf: (i) => names.linkOf(globalOf(i)) != null,
+          onEdit: canNameExternals
+              ? () => showExternalSlotEditor(
+                  context,
+                  printerId: printerId,
+                  inputs: [
+                    for (var i = 0; i < spools.length; i++)
+                      (
+                        trayId: globalOf(i),
+                        defaultLabel: externalRef(i).externalDefaultLabel!,
+                      ),
+                  ],
+                )
+              : null,
         ),
     ];
 
@@ -964,6 +989,21 @@ List<AmsTray> shownExternals(PrinterStatus status, AssignedSpools assigned) =>
       (trayId) => assigned.assignedAt(externalHolderUnit, trayId),
     );
 
+/// What an external input is called without a name of the user's own: its
+/// hotend on a rack printer, its extruder on a dual-nozzle one.
+String _externalDefaultLabel(
+  AppLocalizations l10n,
+  bool rack,
+  int? extruder,
+  int global,
+) => rack
+    ? rackExternalLabel(global)
+    : switch (extruder) {
+        1 => l10n.extruderLeft,
+        0 => l10n.extruderRight,
+        _ => l10n.externalSpool,
+      };
+
 /// The same for an external spool: addressed by the 0/1 side of its holder
 /// everywhere ids are local, and never asked the Filament Track Switch question.
 _SlotRef _externalSlotRef({
@@ -972,23 +1012,23 @@ _SlotRef _externalSlotRef({
   required bool dual,
   required AmsTray spool,
   required AssignedSpools assigned,
+  ExternalSlotSettings names = const ExternalSlotSettings(),
 }) {
   final rack = status.trayLayout.rack;
   final global = spool.id ?? externalTrayIdBase;
   final side = externalSlotIndex(global);
   final extruder = dual && !rack ? status.extruderForExternal(spool.id) : null;
+  final defaultLabel = _externalDefaultLabel(l10n, rack, extruder, global);
   return _SlotRef(
     printerId: status.id,
     printerName: status.name,
     amsId: externalHolderUnit,
     trayId: side,
-    label: rack
-        ? rackExternalLabel(global)
-        : switch (extruder) {
-            1 => l10n.extruderLeft,
-            0 => l10n.extruderRight,
-            _ => l10n.externalSpool,
-          },
+    // The user's name replaces the label wherever the slot is named (#3874).
+    label: names.nameOf(global) ?? defaultLabel,
+    externalTrayId: global,
+    externalDefaultLabel: defaultLabel,
+    externalLink: names.linkOf(global),
     printing: status.isPrinting && !status.isPaused,
     connected: status.connected != false,
     // The web offers no load or unload on a rack printer's inputs; assigning
@@ -1055,6 +1095,7 @@ Future<void> showExternalSlotSheet(
         ref.read(assignedSpoolsProvider(status.id)),
       )[spoolIndex],
       assigned: ref.read(assignedSpoolsProvider(status.id)),
+      names: ref.read(externalSlotsProvider(status.id)).orNone,
     ),
   ),
 );
@@ -1422,10 +1463,22 @@ class _SpoolSection extends StatelessWidget {
     required this.presetOf,
     required this.slotRef,
     required this.filamentNameOf,
+    this.nameOf,
+    this.linkOf,
+    this.onEdit,
     this.rack = false,
   });
 
   final List<AmsTray> trays;
+
+  /// The user's name for spool [index] and whether it has a link (#3874); null
+  /// where the printer has none.
+  final String? Function(int index)? nameOf;
+  final bool Function(int index)? linkOf;
+
+  /// Opens the name and link editor, from the heading's pencil. Null where the
+  /// session may not edit, or the server cannot.
+  final VoidCallback? onEdit;
 
   /// [_FilamentRow.filamentName] of spool [index].
   final String? Function(int index) filamentNameOf;
@@ -1448,8 +1501,13 @@ class _SpoolSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _ExternalTitle(rack: rack),
-        const SizedBox(height: DashSpace.md),
+        Row(
+          children: [
+            Expanded(child: _ExternalTitle(rack: rack)),
+            if (onEdit != null) _ExternalEditButton(onPressed: onEdit!),
+          ],
+        ),
+        SizedBox(height: onEdit == null ? DashSpace.md : DashSpace.xs),
         for (var i = 0; i < trays.length; i++)
           _FilamentRow(
             tray: trays[i],
@@ -1467,8 +1525,36 @@ class _SpoolSection extends StatelessWidget {
                   },
             slot: slotRef(i),
             filamentName: filamentNameOf(i),
+            given: nameOf?.call(i),
+            hasLink: linkOf?.call(i) ?? false,
           ),
       ],
+    );
+  }
+}
+
+/// The heading's way into the name and link editor: an icon with no outline or
+/// fill, a 48 dp target, like the tiles' way to the detailed list.
+class _ExternalEditButton extends StatelessWidget {
+  const _ExternalEditButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    return logTag(
+      'printer.external_slots_edit',
+      IconButton(
+        tooltip: AppLocalizations.of(context).externalSlotsEdit,
+        onPressed: onPressed,
+        icon: Icon(Icons.edit_outlined, size: DashIcon.md),
+        style: IconButton.styleFrom(
+          foregroundColor: t.textSecondary,
+          minimumSize: const Size.square(kMinInteractiveDimension),
+          padding: EdgeInsets.zero,
+        ),
+      ),
     );
   }
 }
@@ -1749,10 +1835,19 @@ class _FilamentRow extends ConsumerWidget {
     this.dryerInk,
     this.slot,
     this.filamentName,
+    this.given,
+    this.hasLink = false,
   });
 
   final AmsTray tray;
   final bool active;
+
+  /// The name the user gave an external input (#3874): the row's first line,
+  /// with what is in it on the second. Null for every other slot.
+  final String? given;
+
+  /// Whether the input has a link, which the slot's sheet opens.
+  final bool hasLink;
 
   /// The server's name for the tray's filament id ([filamentNamesProvider]).
   final String? filamentName;
@@ -1806,13 +1901,25 @@ class _FilamentRow extends ConsumerWidget {
         unconfigured &&
         pending == null &&
         this.slot?.amsId != externalHolderUnit;
-    final title =
+    final plainTitle =
         naming?.name ??
         pending?.material ??
         (question ? l10n.traySlotUnconfigured : l10n.traySlotEmpty);
-    final lines = naming != null
+    final plainLines = naming != null
         ? [naming.colour, ?naming.spool]
         : [?_pendingLabel(pending)];
+    final given = this.given;
+    // A named input: its name first, then what is in it on one line.
+    final title = given ?? plainTitle;
+    final lines = given == null
+        ? plainLines
+        : [
+            [
+              plainTitle,
+              if (plainLines.isNotEmpty) plainLines.first,
+            ].where((p) => p.isNotEmpty).join(' · '),
+            ...plainLines.skip(1),
+          ];
 
     final row = Container(
       constraints: const BoxConstraints(
@@ -1849,15 +1956,34 @@ class _FilamentRow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.bodyStrong.copyWith(
-                    color: empty && pending == null && !question
-                        ? t.textTertiary
-                        : ink,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.bodyStrong.copyWith(
+                          color:
+                              given == null &&
+                                  empty &&
+                                  pending == null &&
+                                  !question
+                              ? t.textTertiary
+                              : ink,
+                        ),
+                      ),
+                    ),
+                    if (hasLink) ...[
+                      const SizedBox(width: DashSpace.xs),
+                      Icon(
+                        Icons.open_in_new,
+                        size: DashIcon.sm,
+                        color: t.textSecondary,
+                        semanticLabel: l10n.externalSlotHasLink,
+                      ),
+                    ],
+                  ],
                 ),
                 for (final line in lines)
                   Text(
@@ -2260,12 +2386,22 @@ class _SlotRef {
     this.extruderId,
     this.filaSwitch,
     this.fedFrom,
+    this.externalTrayId,
+    this.externalDefaultLabel,
+    this.externalLink,
   });
 
   final int printerId;
   final String? printerName;
   final int amsId;
   final int trayId;
+
+  /// Set on an external input: its global tray id, which the server's names
+  /// and links are keyed by (#3874), the label it has without a name, and the
+  /// link to open, already checked by `safeExternalLink`.
+  final int? externalTrayId;
+  final String? externalDefaultLabel;
+  final String? externalLink;
 
   /// Readable slot label (e.g., "AMS-A · 2" or "Left extruder").
   final String label;
@@ -2523,6 +2659,59 @@ class _SlotActions extends ConsumerWidget {
   }
 }
 
+/// The two things a named external input adds to its sheet (#3874): opening
+/// the page of the device that feeds it, and naming it. Nothing for an AMS slot.
+class _ExternalSlotActions extends ConsumerWidget {
+  const _ExternalSlotActions({required this.slot});
+
+  final _SlotRef slot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final global = slot.externalTrayId;
+    if (global == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final link = slot.externalLink;
+    final canEdit =
+        ref.watch(canUpdatePrintersProvider) &&
+        ref.watch(externalSlotsSupportedProvider).orFalse;
+    if (link == null && !canEdit) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (link != null)
+          OutlinedButton.icon(
+            onPressed: () => openWebLink(context, link),
+            icon: const Icon(Icons.open_in_new, size: DashIcon.md),
+            label: Text(l10n.externalSlotOpen(slot.label)),
+          ).tagged('assign_spool.external_open'),
+        if (link != null && canEdit) const SizedBox(height: DashSpace.sm),
+        if (canEdit)
+          OutlinedButton.icon(
+            onPressed: () {
+              // Closes first, like the configuration sheet: the back gesture
+              // returns to the card, not to a sheet the user is done with.
+              Navigator.of(context).pop();
+              showExternalSlotEditor(
+                context,
+                printerId: slot.printerId,
+                inputs: [
+                  (
+                    trayId: global,
+                    defaultLabel: slot.externalDefaultLabel ?? slot.label,
+                  ),
+                ],
+              );
+            },
+            icon: const Icon(Icons.edit_outlined, size: DashIcon.md),
+            label: Text(l10n.externalSlotNameLink),
+          ).tagged('assign_spool.external_name'),
+        const SizedBox(height: DashSpace.lg),
+      ],
+    );
+  }
+}
+
 /// Runs one of the slot's commands and says how it went. [beforeSend] runs
 /// just before the command goes out; the sheet closes itself there, because
 /// these actions take tens of seconds at the printer and there is nothing to
@@ -2724,6 +2913,7 @@ Future<void> runSlotCommand(
           dual: dual,
           spool: shownExternals(status, assigned)[index],
           assigned: assigned,
+          names: ref.read(externalSlotsProvider(status.id)).orNone,
         )
       : _amsSlotRef(
           status: status,
@@ -2820,6 +3010,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
               ),
             ),
             const SizedBox(height: DashSpace.lg),
+            _ExternalSlotActions(slot: slot),
             _SlotActions(slot: slot),
             if (_offersRegister(inv, current)) ...[
               FilledButton.tonalIcon(
@@ -2914,7 +3105,11 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
                             if (from != null)
                               [
                                 ?from.printerName,
-                                assignmentSlotLabel(l10n, from),
+                                assignmentSlotLabel(
+                                  l10n,
+                                  from,
+                                  names: externalNamesFor(ref, from),
+                                ),
                               ].join(' '),
                           ].join(' · '),
                         ),
@@ -3113,9 +3308,17 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     if (from != null) {
+      // Nobody listens to another printer's names here, so ask for them: the
+      // label in the question is the one the user sees on that printer.
+      final names = from.isExternalSpool
+          ? await ref
+                .read(externalSlotsProvider(from.printerId).future)
+                .catchError((Object _) => const ExternalSlotSettings())
+          : const ExternalSlotSettings();
+      if (!context.mounted) return;
       final fromLabel = [
         ?from.printerName,
-        assignmentSlotLabel(l10n, from),
+        assignmentSlotLabel(l10n, from, names: names),
       ].join(' · ');
       final ok = await confirmDialog(
         context,

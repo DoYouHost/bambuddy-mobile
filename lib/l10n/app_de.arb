@@ -5489,5 +5489,18 @@
   "ctrlDrySlotAssign": "Öffnet den Slot, um eine Spule zuzuweisen",
   "ctrlDryDryerSlotsUnknown": "Der AMS hat noch nicht gemeldet, welche Slots sein Trockner heizt",
   "ctrlDryRotate": "Spulen beim Trocknen drehen",
-  "ctrlDryRotateUnavailable": "Ein Slot in diesem AMS ist bis zum Werkzeugkopf geladen, daher können sich die Spulen nicht drehen. Ziehe zuerst das Filament zurück."
+  "ctrlDryRotateUnavailable": "Ein Slot in diesem AMS ist bis zum Werkzeugkopf geladen, daher können sich die Spulen nicht drehen. Ziehe zuerst das Filament zurück.",
+  "externalSlotsTitle": "Externe Slots",
+  "externalSlotsEdit": "Externe Slots benennen und verlinken",
+  "externalSlotsIntro": "Gib jedem externen Eingang einen Namen und optional einen Link zur Seite des Geräts, das ihn speist (Zuführung, Trockner). Der Link öffnet sich im Blatt des Slots.",
+  "externalSlotNameLink": "Name und Link",
+  "externalSlotName": "Name",
+  "externalSlotLink": "Link (optional)",
+  "externalSlotLinkInvalid": "Gib eine Adresse an, die mit http:// oder https:// beginnt.",
+  "externalSlotSave": "Speichern",
+  "externalSlotSaveFailed": "Speichern fehlgeschlagen. Prüfe die Links und versuche es erneut.",
+  "externalSlotSaveError": "Speichern fehlgeschlagen. Versuche es erneut.",
+  "externalSlotLoadFailed": "Namen konnten nicht geladen werden. Versuche es erneut.",
+  "externalSlotOpen": "{name} öffnen",
+  "externalSlotHasLink": "Hat einen Link"
 }

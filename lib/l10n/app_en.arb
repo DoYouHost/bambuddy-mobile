@@ -9600,5 +9600,25 @@
   "ctrlDryRotateUnavailable": "A slot in this AMS is loaded to the toolhead, so its spools can't turn. Retract the filament first.",
   "@ctrlDryRotateUnavailable": {
     "description": "Why the rotate switch is off: a slot of the unit is loaded to the toolhead."
-  }
+  },
+  "externalSlotsTitle": "External slots",
+  "externalSlotsEdit": "Name and link external slots",
+  "externalSlotsIntro": "Give each external input a name and, optionally, a link to the page of the device that feeds it (a feeder, a dryer). The link opens from the slot’s sheet.",
+  "externalSlotNameLink": "Name and link",
+  "externalSlotName": "Name",
+  "externalSlotLink": "Link (optional)",
+  "externalSlotLinkInvalid": "Use an address starting with http:// or https://.",
+  "externalSlotSave": "Save",
+  "externalSlotSaveFailed": "Could not save. Check the links and try again.",
+  "externalSlotSaveError": "Could not save. Try again.",
+  "externalSlotLoadFailed": "Could not load the names. Try again.",
+  "externalSlotOpen": "Open {name}",
+  "@externalSlotOpen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "externalSlotHasLink": "Has a link"
 }

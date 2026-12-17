@@ -81,6 +81,7 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
   ),
   ServerFeature.scheduledDryings: RouteSpec('GET', '/scheduled-dryings'),
   ServerFeature.dryingPlan: RouteSpec('GET', '/printers/{}/ams/{}/drying-plan'),
+  ServerFeature.externalSlots: RouteSpec('GET', '/printers/{}/external-slots'),
   ServerFeature.archivePrinterMedia: AllSpec([
     RouteSpec('GET', '/archives/{}/printer-media'),
     RouteSpec('POST', '/archives/{}/media-download-token'),

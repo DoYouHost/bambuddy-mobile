@@ -5489,5 +5489,18 @@
   "ctrlDrySlotAssign": "Ouvre l'emplacement pour assigner une bobine",
   "ctrlDryDryerSlotsUnknown": "L'AMS n'a pas encore indiqué quels emplacements son séchoir chauffe",
   "ctrlDryRotate": "Faire tourner les bobines pendant le séchage",
-  "ctrlDryRotateUnavailable": "Un emplacement de cet AMS est chargé jusqu'à la tête, les bobines ne peuvent donc pas tourner. Rétractez d'abord le filament."
+  "ctrlDryRotateUnavailable": "Un emplacement de cet AMS est chargé jusqu'à la tête, les bobines ne peuvent donc pas tourner. Rétractez d'abord le filament.",
+  "externalSlotsTitle": "Emplacements externes",
+  "externalSlotsEdit": "Nom et lien des emplacements externes",
+  "externalSlotsIntro": "Donnez à chaque entrée externe un nom et, si vous le souhaitez, un lien vers la page de l’appareil qui l’alimente (un chargeur, un séchoir). Le lien s’ouvre depuis la feuille de l’emplacement.",
+  "externalSlotNameLink": "Nom et lien",
+  "externalSlotName": "Nom",
+  "externalSlotLink": "Lien (facultatif)",
+  "externalSlotLinkInvalid": "Utilisez une adresse commençant par http:// ou https://.",
+  "externalSlotSave": "Enregistrer",
+  "externalSlotSaveFailed": "Enregistrement impossible. Vérifiez les liens et réessayez.",
+  "externalSlotSaveError": "Enregistrement impossible. Réessayez.",
+  "externalSlotLoadFailed": "Impossible de charger les noms. Réessayez.",
+  "externalSlotOpen": "Ouvrir {name}",
+  "externalSlotHasLink": "Avec un lien"
 }

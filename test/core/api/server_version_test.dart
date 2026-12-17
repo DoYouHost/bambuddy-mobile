@@ -224,6 +224,12 @@ void main() {
     expect(parse('1.3.3').supports(ServerFeature.queueDuplicate), isTrue);
   });
 
+  test('the external slot names are read from 1.3.3, not before', () {
+    expect(parse('1.3.2').supports(ServerFeature.externalSlots), isFalse);
+    expect(parse('1.3.3b1').supports(ServerFeature.externalSlots), isTrue);
+    expect(parse('1.4.0').supports(ServerFeature.externalSlots), isTrue);
+  });
+
   test('the AMS drying plan is read from 1.3.3, not before', () {
     expect(parse('1.3.2').supports(ServerFeature.dryingPlan), isFalse);
     expect(parse('1.3.3b1').supports(ServerFeature.dryingPlan), isTrue);

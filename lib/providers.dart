@@ -927,6 +927,12 @@ final dryingPlanSupportedProvider = capabilityGate(
   (ref) => ref.watch(printerCommandsRepositoryProvider).dryingPlanCapability,
 );
 
+/// Whether the server has names and links for the external spool inputs. See
+/// `PrinterCommandsRepository.externalSlotsCapability`.
+final externalSlotsSupportedProvider = capabilityGate(
+  (ref) => ref.watch(printerCommandsRepositoryProvider).externalSlotsCapability,
+);
+
 /// Filament presets and the two slot-configuration commands.
 final amsSlotConfigRepositoryProvider = Provider<AmsSlotConfigRepository>(
   (ref) => AmsSlotConfigRepository(ref.watch(apiClientProvider).dio),

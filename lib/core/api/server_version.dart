@@ -49,6 +49,9 @@ enum ServerFeature {
   /// `GET /printers/{id}/ams/{ams}/drying-plan` and `dry_duration_hours` on the unit.
   dryingPlan,
 
+  /// `GET /printers/{id}/external-slots` and `PUT …/{tray_id}`: a name and a link per external input.
+  externalSlots,
+
   /// `GET /archives/{id}/printer-media` and the media-download token pair.
   archivePrinterMedia,
 
@@ -327,6 +330,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.sliceNozzles: (1, 3, 3, 0),
     ServerFeature.queueTodo: (1, 3, 3, 0),
     ServerFeature.dryingPlan: (1, 3, 3, 0),
+    ServerFeature.externalSlots: (1, 3, 3, 0),
     // No Bambuddy has `provider`; the declared rung and the rows say yes where it is.
     ServerFeature.printerProviders: (999, 0, 0, 0),
     ServerFeature.printerFileUpload: (999, 0, 0, 0),

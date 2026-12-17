@@ -12028,4 +12028,46 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ctrlDryRotateUnavailable => '此 AMS 有料槽已装载到工具头，料盘无法旋转。请先退回耗材。';
+
+  @override
+  String get externalSlotsTitle => '外置槽位';
+
+  @override
+  String get externalSlotsEdit => '命名并链接外置槽位';
+
+  @override
+  String get externalSlotsIntro =>
+      '为每个外置入口设置名称，也可以添加指向供料设备（送料器、干燥箱）页面的链接。链接可在槽位面板中打开。';
+
+  @override
+  String get externalSlotNameLink => '名称和链接';
+
+  @override
+  String get externalSlotName => '名称';
+
+  @override
+  String get externalSlotLink => '链接（可选）';
+
+  @override
+  String get externalSlotLinkInvalid => '请使用以 http:// 或 https:// 开头的地址。';
+
+  @override
+  String get externalSlotSave => '保存';
+
+  @override
+  String get externalSlotSaveFailed => '无法保存。请检查链接后重试。';
+
+  @override
+  String get externalSlotSaveError => '无法保存。请重试。';
+
+  @override
+  String get externalSlotLoadFailed => '无法加载名称。请重试。';
+
+  @override
+  String externalSlotOpen(String name) {
+    return '打开$name';
+  }
+
+  @override
+  String get externalSlotHasLink => '含链接';
 }

@@ -8,6 +8,7 @@ import 'package:app_report_ui/app_report_ui.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/announcement.dart';
 import 'package:bambuddy_mobile/core/models/drying_plan.dart';
+import 'package:bambuddy_mobile/core/models/external_slot.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/announcements/announcements_providers.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
@@ -1085,6 +1086,44 @@ class RecordingCommands implements PrinterCommandsRepository {
     await planGate?.future;
     if (planError != null) throw planError!;
     return plan;
+  }
+
+  @override
+  final externalSlotsCapability = ObservedCapability(
+    ServerFeature.externalSlots,
+    null,
+  );
+
+  /// What the server has stored for the external inputs (#3874). A save changes
+  /// it, as the server's does, so a read after one sees it.
+  ExternalSlotSettings stored = const ExternalSlotSettings();
+
+  /// Fails every read of the names with it.
+  Object? externalSlotsError;
+
+  @override
+  Future<ExternalSlotSettings> externalSlots(int id) async {
+    calls.add('externalSlots:$id');
+    if (externalSlotsError != null) throw externalSlotsError!;
+    return stored;
+  }
+
+  @override
+  Future<ExternalSlotSetting> saveExternalSlot(
+    int id,
+    int trayId, {
+    String? name,
+    String? link,
+  }) async {
+    await _do('saveExternalSlot:$id:$trayId:${name ?? ''}:${link ?? ''}');
+    final next = {...stored.byTray};
+    if (name == null && link == null) {
+      next.remove(trayId);
+    } else {
+      next[trayId] = ExternalSlotSetting(name: name, link: link);
+    }
+    stored = ExternalSlotSettings(next);
+    return ExternalSlotSetting(name: name, link: link);
   }
 
   @override

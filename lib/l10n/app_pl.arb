@@ -4800,5 +4800,18 @@
   "ctrlDrySlotAssign": "Otwiera slot, by przypisać szpulę",
   "ctrlDryDryerSlotsUnknown": "AMS nie zgłosił jeszcze, które sloty grzeje jego suszarka",
   "ctrlDryRotate": "Obracaj szpule podczas suszenia",
-  "ctrlDryRotateUnavailable": "Slot w tym AMS jest załadowany do głowicy, więc szpule nie mogą się obracać. Najpierw wycofaj filament."
+  "ctrlDryRotateUnavailable": "Slot w tym AMS jest załadowany do głowicy, więc szpule nie mogą się obracać. Najpierw wycofaj filament.",
+  "externalSlotsTitle": "Zewnętrzne sloty",
+  "externalSlotsEdit": "Nazwy i linki zewnętrznych slotów",
+  "externalSlotsIntro": "Nadaj każdemu zewnętrznemu wejściu nazwę i, jeśli chcesz, link do strony urządzenia, które je zasila (podajnik, suszarka). Link otwiera się z arkusza slotu.",
+  "externalSlotNameLink": "Nazwa i link",
+  "externalSlotName": "Nazwa",
+  "externalSlotLink": "Link (opcjonalnie)",
+  "externalSlotLinkInvalid": "Podaj adres zaczynający się od http:// lub https://.",
+  "externalSlotSave": "Zapisz",
+  "externalSlotSaveFailed": "Nie udało się zapisać. Sprawdź linki i spróbuj ponownie.",
+  "externalSlotSaveError": "Nie udało się zapisać. Spróbuj ponownie.",
+  "externalSlotLoadFailed": "Nie udało się wczytać nazw. Spróbuj ponownie.",
+  "externalSlotOpen": "Otwórz {name}",
+  "externalSlotHasLink": "Ma link"
 }

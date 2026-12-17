@@ -440,6 +440,82 @@ void main() {
     });
   });
 
+  group('the external slot names the demo serves (#3874)', () {
+    DemoResult call(
+      DemoBackend backend,
+      String method,
+      int printer, {
+      int? tray,
+      Object? body,
+    }) => backend.handle(
+      method,
+      Uri.parse(
+        '/api/v1/printers/$printer/external-slots'
+        '${tray == null ? '' : '/$tray'}',
+      ),
+      body,
+    );
+
+    Map<String, dynamic> names(DemoBackend backend, int printer) =>
+        call(backend, 'GET', printer).body! as Map<String, dynamic>;
+
+    test('the dual-nozzle machine starts with a feeder and a dryer, the '
+        'others with none', () {
+      final backend = DemoBackend.fresh();
+
+      expect(names(backend, 2), {
+        '254': {'name': 'Feeder', 'link': 'http://feeder.local/'},
+        '255': {'name': 'Dryer', 'link': 'http://192.168.1.40:8080/'},
+      });
+      expect(names(backend, 1), isEmpty);
+    });
+
+    test('a save is kept, trimmed, and read back', () {
+      final backend = DemoBackend.fresh();
+
+      final saved = call(
+        backend,
+        'PUT',
+        1,
+        tray: 254,
+        body: {'name': '  Spool box ', 'link': 'http://box.lan/'},
+      );
+      expect(saved.status, 200);
+      expect(saved.body, {'name': 'Spool box', 'link': 'http://box.lan/'});
+      expect(names(backend, 1), {
+        '254': {'name': 'Spool box', 'link': 'http://box.lan/'},
+      });
+    });
+
+    test('both empty clears the input, and one empty keeps the other', () {
+      final backend = DemoBackend.fresh();
+
+      call(backend, 'PUT', 2, tray: 254, body: {'name': 'Feeder', 'link': ''});
+      expect(names(backend, 2)['254'], {'name': 'Feeder', 'link': null});
+      call(backend, 'PUT', 2, tray: 254, body: {'name': null, 'link': null});
+      expect(names(backend, 2).containsKey('254'), isFalse);
+      expect(names(backend, 2).containsKey('255'), isTrue);
+    });
+
+    test('what the server refuses, the demo refuses', () {
+      final backend = DemoBackend.fresh();
+      DemoResult put(int tray, Object body) =>
+          call(backend, 'PUT', 1, tray: tray, body: body);
+
+      // A tray that is no external input, a link that is not an address, a
+      // name past the limit.
+      expect(put(3, {'name': 'x'}).status, 422);
+      expect(put(246, {'name': 'x'}).status, 422);
+      expect(put(254, {'link': 'javascript:alert(1)'}).status, 422);
+      expect(put(254, {'link': 'feeder.local'}).status, 422);
+      expect(put(254, {'name': 'x' * 51}).status, 422);
+      expect(put(254, {'name': 'x' * 50}).status, 200);
+      // A refused save changed nothing.
+      expect(names(backend, 1).keys, ['254']);
+      expect(call(backend, 'PUT', 99, tray: 254, body: {}).status, 404);
+    });
+  });
+
   group('the drying plan the demo serves (#3892)', () {
     Map<String, dynamic> plan(
       DemoBackend backend,

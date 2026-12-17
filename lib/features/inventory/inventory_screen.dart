@@ -16,10 +16,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../common/fact_row.dart';
+import '../dashboard/external_slot_providers.dart';
 import '../common/section_label.dart';
 import '../../core/ams/slot_addressing.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/format/datetime_format.dart';
+import '../../core/models/external_slot.dart';
 import '../../core/models/inventory.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/inventory_bulk.dart';

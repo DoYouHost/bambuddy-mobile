@@ -131,6 +131,8 @@ Map<String, Object?> documentSatisfying(Iterable<CapabilitySpec> specs) {
 const demoPrintbuddyLacks = {
   ServerFeature.ams3hUnloadAll,
   ServerFeature.clearsPlate,
+  ServerFeature.dryingPlan,
+  ServerFeature.externalSlots,
   ServerFeature.groupFilamentRules,
   ServerFeature.maintenanceCountedIntervals,
   ServerFeature.maintenanceLog,

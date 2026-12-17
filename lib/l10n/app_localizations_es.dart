@@ -12746,4 +12746,49 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get ctrlDryRotateUnavailable =>
       'Una ranura de este AMS está cargada hasta el cabezal, así que las bobinas no pueden girar. Retrae antes el filamento.';
+
+  @override
+  String get externalSlotsTitle => 'Ranuras externas';
+
+  @override
+  String get externalSlotsEdit => 'Nombre y enlace de las ranuras externas';
+
+  @override
+  String get externalSlotsIntro =>
+      'Dale a cada entrada externa un nombre y, si quieres, un enlace a la página del dispositivo que la alimenta (un alimentador, un secador). El enlace se abre desde la hoja de la ranura.';
+
+  @override
+  String get externalSlotNameLink => 'Nombre y enlace';
+
+  @override
+  String get externalSlotName => 'Nombre';
+
+  @override
+  String get externalSlotLink => 'Enlace (opcional)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Usa una dirección que empiece por http:// o https://.';
+
+  @override
+  String get externalSlotSave => 'Guardar';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'No se pudo guardar. Revisa los enlaces e inténtalo de nuevo.';
+
+  @override
+  String get externalSlotSaveError => 'No se pudo guardar. Inténtalo de nuevo.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'No se pudieron cargar los nombres. Inténtalo de nuevo.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Abrir $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Tiene un enlace';
 }

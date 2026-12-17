@@ -3422,5 +3422,18 @@
   "ctrlDrySlotAssign": "Abre o slot para atribuir uma bobina",
   "ctrlDryDryerSlotsUnknown": "O AMS ainda não indicou quais slots o seu secador aquece",
   "ctrlDryRotate": "Rodar as bobinas durante a secagem",
-  "ctrlDryRotateUnavailable": "Um slot deste AMS está carregado até ao cabeçote, por isso as bobinas não podem rodar. Recolha primeiro o filamento."
+  "ctrlDryRotateUnavailable": "Um slot deste AMS está carregado até ao cabeçote, por isso as bobinas não podem rodar. Recolha primeiro o filamento.",
+  "externalSlotsTitle": "Slots externos",
+  "externalSlotsEdit": "Nome e ligação dos slots externos",
+  "externalSlotsIntro": "Dê a cada entrada externa um nome e, se quiser, uma ligação à página do dispositivo que a alimenta (um alimentador, um secador). A ligação abre-se na folha do slot.",
+  "externalSlotNameLink": "Nome e ligação",
+  "externalSlotName": "Nome",
+  "externalSlotLink": "Ligação (opcional)",
+  "externalSlotLinkInvalid": "Use um endereço que comece por http:// ou https://.",
+  "externalSlotSave": "Guardar",
+  "externalSlotSaveFailed": "Não foi possível guardar. Verifique as ligações e tente novamente.",
+  "externalSlotSaveError": "Não foi possível guardar. Tente novamente.",
+  "externalSlotLoadFailed": "Não foi possível carregar os nomes. Tente novamente.",
+  "externalSlotOpen": "Abrir {name}",
+  "externalSlotHasLink": "Tem uma ligação"
 }

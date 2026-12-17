@@ -26,6 +26,7 @@ import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/pause_marker.dart';
 import 'package:bambuddy_mobile/core/models/drying_plan.dart';
+import 'package:bambuddy_mobile/core/models/external_slot.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/models/scheduled_drying.dart';
@@ -2088,6 +2089,541 @@ void main() {
             expectSentAsRecorded('ams_ht_load', writesOf(log.requests));
           },
         );
+      }
+    });
+
+    group('external slot names (#3874)', () {
+      const feeder = ExternalSlotSetting(
+        name: 'Feeder',
+        link: 'http://feeder.local/',
+      );
+      const dryer = ExternalSlotSetting(name: 'Dryer');
+      const both = ExternalSlotSettings({254: feeder, 255: dryer});
+
+      Future<RecordingCommands> openCard(
+        WidgetTester tester, {
+        ExternalSlotSettings stored = const ExternalSlotSettings(),
+        bool supported = true,
+        bool apiKey = false,
+        double scale = 1,
+        bool compact = false,
+        Object? readError,
+      }) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final commands = RecordingCommands()
+          ..stored = stored
+          ..externalSlotsError = readError;
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(item: realItem(top: {'state': 'IDLE'})),
+              ),
+            ),
+            apiKeySession: apiKey,
+            textScaler: TextScaler.linear(scale),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(commands),
+              externalSlotsSupportedProvider.overrideWithValue(
+                AsyncData(supported),
+              ),
+              amsViewOverride(compact ? AmsView.tiles : AmsView.list),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        return commands;
+      }
+
+      // The icon is part of its row's merged label, not a node of its own.
+      Finder hasLinkIcon() =>
+          find.bySemanticsLabel(RegExp(RegExp.escape(pl.externalSlotHasLink)));
+
+      Finder field(String id, int index) => find.descendant(
+        of: byLogId(id).at(index),
+        matching: find.byType(EditableText),
+      );
+
+      Finder saveButton() => find.descendant(
+        of: byLogId('external_slots.save'),
+        matching: find.byType(FilledButton),
+      );
+
+      Future<void> openHolder(WidgetTester tester, String material) async {
+        final row = find
+            .byWidgetPredicate(
+              (w) =>
+                  w is Semantics &&
+                  (w.properties.identifier ?? '') ==
+                      'printer.ams_slot@$material',
+            )
+            .first;
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await _settleCard(tester);
+      }
+
+      testWidgets('a named input leads its row, with what is in it under it', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await openCard(tester, stored: both);
+
+        expect(find.text('Feeder'), findsOneWidget);
+        expect(find.text('Dryer'), findsOneWidget);
+        // The material that used to be the title is now the second line.
+        expect(find.text('TPU'), findsNothing);
+        expect(find.textContaining('TPU · '), findsOneWidget);
+        // Only the input with a link says so.
+        expect(hasLinkIcon(), findsOneWidget);
+        semantics.dispose();
+      });
+
+      testWidgets('an input without a name looks as it always did', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await openCard(tester);
+
+        expect(find.text('TPU'), findsOneWidget);
+        expect(find.text('Feeder'), findsNothing);
+        expect(hasLinkIcon(), findsNothing);
+        semantics.dispose();
+      });
+
+      testWidgets('naming only one leaves the other row alone', (tester) async {
+        await openCard(
+          tester,
+          stored: const ExternalSlotSettings({255: dryer}),
+        );
+
+        expect(find.text('Dryer'), findsOneWidget);
+        expect(find.text('TPU'), findsOneWidget);
+      });
+
+      testWidgets('a name is read whatever the stored link, and a link that is '
+          'not an address is not offered', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await openCard(
+          tester,
+          stored: const ExternalSlotSettings({
+            254: ExternalSlotSetting(
+              name: 'Feeder',
+              link: 'javascript:alert(1)',
+            ),
+          }),
+        );
+
+        expect(find.text('Feeder'), findsOneWidget);
+        expect(hasLinkIcon(), findsNothing);
+        await openHolder(tester, 'TPU');
+        expect(byLogId('assign_spool.external_open'), findsNothing);
+        expect(byLogId('assign_spool.external_name'), findsOneWidget);
+        semantics.dispose();
+      });
+
+      for (final (label, supported, apiKey) in [
+        ('a server before the route', false, false),
+        ('an API-key session', true, true),
+      ]) {
+        testWidgets('$label has no pencil and no way to name a slot', (
+          tester,
+        ) async {
+          final commands = await openCard(
+            tester,
+            stored: both,
+            supported: supported,
+            apiKey: apiKey,
+          );
+
+          expect(byLogId('printer.external_slots_edit'), findsNothing);
+          await openHolder(tester, 'TPU');
+          expect(byLogId('assign_spool.external_name'), findsNothing);
+          // A server before the route is never asked; a key still reads.
+          expect(
+            commands.calls.where((c) => c.startsWith('externalSlots')),
+            supported ? isNotEmpty : isEmpty,
+          );
+          if (supported) {
+            expect(find.text('Feeder'), findsWidgets);
+            expect(byLogId('assign_spool.external_open'), findsOneWidget);
+          }
+        });
+      }
+
+      testWidgets('the pencil opens every input, filled in, and saves only '
+          'what changed', (tester) async {
+        final commands = await openCard(tester, stored: both);
+
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        expect(byLogId('external_slots.name'), findsNWidgets(2));
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.name', 0))
+              .controller
+              .text,
+          'Feeder',
+        );
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.link', 0))
+              .controller
+              .text,
+          'http://feeder.local/',
+        );
+
+        await tester.enterText(field('external_slots.name', 1), '  Heater ');
+        await tester.enterText(
+          field('external_slots.link', 1),
+          'http://192.168.1.40:8080/',
+        );
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        expect(commands.calls.where((c) => c.startsWith('saveExternalSlot')), [
+          'saveExternalSlot:1:255:Heater:http://192.168.1.40:8080/',
+        ]);
+        // Closed, and the card reads the new name from the server.
+        expect(byLogId('sheet.external_slots'), findsNothing);
+        expect(
+          commands.calls.where((c) => c == 'externalSlots:1'),
+          hasLength(2),
+        );
+        expect(find.text('Heater'), findsOneWidget);
+        expect(find.text('Dryer'), findsNothing);
+      });
+
+      testWidgets('the writes the editor sends, recorded for the live server', (
+        tester,
+      ) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        final adapter = mockServer(dio)
+          ..onGet(
+            '/api/v1/printers/1/external-slots',
+            (s) => s.reply(200, {
+              '254': {'name': 'Feeder', 'link': 'http://feeder.local/'},
+              '255': {'name': 'Dryer', 'link': null},
+            }),
+          );
+        for (final tray in [254, 255]) {
+          adapter.onPut(
+            '/api/v1/printers/1/external-slots/$tray',
+            (s) => s.reply(200, {'name': 'x', 'link': null}),
+            data: Matchers.any,
+          );
+        }
+        final log = captureRequests(dio);
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(item: realItem(top: {'state': 'IDLE'})),
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                PrinterCommandsRepository(dio),
+              ),
+              externalSlotsSupportedProvider.overrideWithValue(
+                const AsyncData(true),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        // One input renamed with a new link, the other cleared.
+        await tester.enterText(field('external_slots.name', 0), '  Spool box ');
+        await tester.enterText(
+          field('external_slots.link', 0),
+          'http://192.168.1.40:8080/',
+        );
+        await tester.enterText(field('external_slots.name', 1), '');
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        // Replayed by `external_slots_contract_test.dart`.
+        expectSentAsRecorded('external_slot_save', writesOf(log.requests));
+      });
+
+      testWidgets('emptying both fields clears the name', (tester) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        await tester.enterText(field('external_slots.name', 0), '');
+        await tester.enterText(field('external_slots.link', 0), '');
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        expect(commands.calls.where((c) => c.startsWith('saveExternalSlot')), [
+          'saveExternalSlot:1:254::',
+        ]);
+        expect(find.text('Feeder'), findsNothing);
+        expect(find.text('TPU'), findsOneWidget);
+      });
+
+      testWidgets('saving nothing changed sends nothing and closes', (
+        tester,
+      ) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        expect(
+          commands.calls.where((c) => c.startsWith('saveExternalSlot')),
+          isEmpty,
+        );
+        expect(byLogId('sheet.external_slots'), findsNothing);
+      });
+
+      testWidgets('a link that is not an address says so and holds Save back', (
+        tester,
+      ) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+
+        await tester.enterText(field('external_slots.link', 1), 'dryer.local');
+        await tester.pump();
+
+        expect(find.text(pl.externalSlotLinkInvalid), findsOneWidget);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNull);
+        expect(
+          commands.calls.where((c) => c.startsWith('saveExternalSlot')),
+          isEmpty,
+        );
+
+        // Mending it lets go.
+        await tester.enterText(
+          field('external_slots.link', 1),
+          'http://dryer.local',
+        );
+        await tester.pump();
+        expect(find.text(pl.externalSlotLinkInvalid), findsNothing);
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
+      });
+
+      testWidgets('a refused link is worded as the link, anything else as a '
+          'failed save, and the form stays', (tester) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+        await tester.enterText(field('external_slots.name', 0), 'Other');
+
+        commands.errors['saveExternalSlot'] = const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 422,
+        );
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+        expect(find.text(pl.externalSlotSaveFailed), findsOneWidget);
+        expect(byLogId('sheet.external_slots'), findsOneWidget);
+
+        commands.errors['saveExternalSlot'] = const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 500,
+        );
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+        expect(find.text(pl.externalSlotSaveError), findsOneWidget);
+        expect(find.text(pl.externalSlotSaveFailed), findsNothing);
+        // Usable again, with what was typed.
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNotNull);
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.name', 0))
+              .controller
+              .text,
+          'Other',
+        );
+      });
+
+      testWidgets('a second tap on Save while it is sent sends once', (
+        tester,
+      ) async {
+        final commands = await openCard(tester, stored: both);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+        await tester.enterText(field('external_slots.name', 0), 'Other');
+
+        final hold = commands.holds['saveExternalSlot'] = Completer<void>();
+        await tester.tap(saveButton());
+        await tester.pump();
+        expect(tester.widget<FilledButton>(saveButton()).onPressed, isNull);
+        await tester.tap(saveButton(), warnIfMissed: false);
+        hold.complete();
+        await _settleCard(tester);
+
+        expect(
+          commands.calls.where((c) => c.startsWith('saveExternalSlot')),
+          hasLength(1),
+        );
+      });
+
+      testWidgets(
+        'a save in flight keeps the sheet against Back, and closes it '
+        'once saved, leaving the screen behind it',
+        (tester) async {
+          final commands = await openCard(tester, stored: both);
+          await tester.tap(byLogId('printer.external_slots_edit'));
+          await _settleCard(tester);
+          await tester.enterText(field('external_slots.name', 0), 'Other');
+          await tester.enterText(field('external_slots.name', 1), 'Heater');
+
+          final hold = commands.holds['saveExternalSlot'] = Completer<void>();
+          await tester.tap(saveButton());
+          await tester.pump();
+          // Back, and the scrim, are refused while the writes are going out.
+          await tester.binding.handlePopRoute();
+          await _settleCard(tester);
+          expect(byLogId('sheet.external_slots'), findsOneWidget);
+
+          hold.complete();
+          await _settleCard(tester);
+          expect(byLogId('sheet.external_slots'), findsNothing);
+          // Both inputs were written, and the card is still there.
+          expect(
+            commands.calls.where((c) => c.startsWith('saveExternalSlot')),
+            hasLength(2),
+          );
+          expect(find.text(pl.detailsHide), findsOneWidget);
+        },
+      );
+
+      testWidgets('the editor does not draw its fields over names it could not '
+          'read', (tester) async {
+        final commands = await openCard(
+          tester,
+          stored: both,
+          readError: const ApiException(
+            AppErrorCode.badResponse,
+            statusCode: 500,
+          ),
+        );
+        // The card falls back to the default labels.
+        expect(find.text('Feeder'), findsNothing);
+
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+        expect(find.text(pl.externalSlotLoadFailed), findsOneWidget);
+        expect(byLogId('external_slots.name'), findsNothing);
+
+        commands.externalSlotsError = null;
+        await tester.tap(byLogId('external_slots.retry'));
+        await _settleCard(tester);
+        expect(byLogId('external_slots.name'), findsNWidgets(2));
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.name', 0))
+              .controller
+              .text,
+          'Feeder',
+        );
+      });
+
+      testWidgets('the slot sheet carries the name, opens the link and names '
+          'that one input', (tester) async {
+        final commands = await openCard(tester, stored: both);
+
+        await openHolder(tester, 'TPU');
+        expect(find.textContaining('X2D-3DP · Feeder'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: byLogId('assign_spool.external_open'),
+            matching: find.text(pl.externalSlotOpen('Feeder')),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(byLogId('assign_spool.external_name'));
+        await _settleCard(tester);
+        expect(byLogId('sheet.assign_spool'), findsNothing);
+        // One input, prefilled, and no heading of its own to tell two apart.
+        expect(byLogId('external_slots.name'), findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(field('external_slots.name', 0))
+              .controller
+              .text,
+          'Feeder',
+        );
+        await tester.enterText(field('external_slots.name', 0), 'Spool box');
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+        expect(commands.calls.where((c) => c.startsWith('saveExternalSlot')), [
+          'saveExternalSlot:1:254:Spool box:http://feeder.local/',
+        ]);
+      });
+
+      testWidgets('an input with no link has no Open button', (tester) async {
+        await openCard(tester, stored: both);
+
+        // The holder by its name: an AMS slot holds PLA too.
+        await tester.ensureVisible(find.text('Dryer'));
+        await tester.tap(find.text('Dryer'));
+        await _settleCard(tester);
+        expect(find.textContaining('X2D-3DP · Dryer'), findsOneWidget);
+        expect(byLogId('assign_spool.external_open'), findsNothing);
+        expect(byLogId('assign_spool.external_name'), findsOneWidget);
+      });
+
+      testWidgets('an AMS slot has neither', (tester) async {
+        await openCard(tester, stored: both);
+
+        await _openPlaSlot(tester);
+        expect(byLogId('assign_spool.external_open'), findsNothing);
+        expect(byLogId('assign_spool.external_name'), findsNothing);
+      });
+
+      testWidgets('the compact tiles keep their text, and the sheet of a tile '
+          'still has the name', (tester) async {
+        await openCard(tester, stored: both, compact: true);
+
+        expect(find.text('Feeder'), findsNothing);
+        expect(find.text('Dryer'), findsNothing);
+        expect(byLogId('printer.external_slots_edit'), findsNothing);
+
+        await openHolder(tester, 'TPU');
+        expect(find.textContaining('X2D-3DP · Feeder'), findsOneWidget);
+        expect(byLogId('assign_spool.external_open'), findsOneWidget);
+      });
+
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('a name of the longest allowed length fits at '
+            '${scale * 100}% text', (tester) async {
+          final long = 'A feeder box on the left of the machine, mind it.';
+          expect(long.length, lessThanOrEqualTo(externalSlotNameMax));
+          await openCard(
+            tester,
+            scale: scale,
+            stored: ExternalSlotSettings({
+              254: ExternalSlotSetting(
+                name: long,
+                link: 'http://feeder.local/',
+              ),
+              255: dryer,
+            }),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(find.textContaining('A feeder box'), findsOneWidget);
+          await tester.tap(byLogId('printer.external_slots_edit'));
+          await _settleCard(tester);
+          expect(tester.takeException(), isNull);
+        });
       }
     });
 

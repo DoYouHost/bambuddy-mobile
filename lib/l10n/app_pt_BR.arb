@@ -3422,5 +3422,18 @@
   "ctrlDrySlotAssign": "Abre o slot para atribuir um carretel",
   "ctrlDryDryerSlotsUnknown": "O AMS ainda não informou quais slots o secador aquece",
   "ctrlDryRotate": "Girar os carretéis durante a secagem",
-  "ctrlDryRotateUnavailable": "Um slot deste AMS está carregado até o cabeçote, então os carretéis não podem girar. Recolha o filamento primeiro."
+  "ctrlDryRotateUnavailable": "Um slot deste AMS está carregado até o cabeçote, então os carretéis não podem girar. Recolha o filamento primeiro.",
+  "externalSlotsTitle": "Slots externos",
+  "externalSlotsEdit": "Nome e link dos slots externos",
+  "externalSlotsIntro": "Dê a cada entrada externa um nome e, se quiser, um link para a página do dispositivo que a alimenta (um alimentador, um secador). O link abre na folha do slot.",
+  "externalSlotNameLink": "Nome e link",
+  "externalSlotName": "Nome",
+  "externalSlotLink": "Link (opcional)",
+  "externalSlotLinkInvalid": "Use um endereço que comece com http:// ou https://.",
+  "externalSlotSave": "Salvar",
+  "externalSlotSaveFailed": "Não foi possível salvar. Verifique os links e tente novamente.",
+  "externalSlotSaveError": "Não foi possível salvar. Tente novamente.",
+  "externalSlotLoadFailed": "Não foi possível carregar os nomes. Tente novamente.",
+  "externalSlotOpen": "Abrir {name}",
+  "externalSlotHasLink": "Tem um link"
 }
