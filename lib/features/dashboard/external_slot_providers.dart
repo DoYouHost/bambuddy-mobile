@@ -12,14 +12,15 @@ import '../../providers.dart';
 /// again, and a save invalidates it.
 final externalSlotsProvider = FutureProvider.autoDispose
     .family<ExternalSlotSettings, int>((ref, printerId) async {
+      // Watched before the first await, so a new client (another server) makes
+      // this a new read.
+      final repository = ref.watch(printerCommandsRepositoryProvider);
       final supported = await settledGate(
         ref.container,
         externalSlotsSupportedProvider,
       ).catchError((Object _) => false);
       if (!supported) return const ExternalSlotSettings();
-      return ref
-          .read(printerCommandsRepositoryProvider)
-          .externalSlots(printerId);
+      return repository.externalSlots(printerId);
     });
 
 /// What a surface reads: the settings once they are in, else none. A failed

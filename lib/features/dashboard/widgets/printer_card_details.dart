@@ -2403,6 +2403,21 @@ class _SlotRef {
   final String? externalDefaultLabel;
   final String? externalLink;
 
+  /// The label and link with the names as they are now ([live], or null while
+  /// nothing has been read): the sheet watches them, because the ref it was
+  /// built from was made when nobody listened (the controller opens it cold),
+  /// and a name saved meanwhile would otherwise not show.
+  String labelWith(ExternalSlotSettings? live) {
+    final tray = externalTrayId;
+    if (live == null || tray == null) return label;
+    return live.nameOf(tray) ?? externalDefaultLabel ?? label;
+  }
+
+  String? linkWith(ExternalSlotSettings? live) {
+    final tray = externalTrayId;
+    return live == null || tray == null ? externalLink : live.linkOf(tray);
+  }
+
   /// Readable slot label (e.g., "AMS-A · 2" or "Left extruder").
   final String label;
 
@@ -2671,7 +2686,8 @@ class _ExternalSlotActions extends ConsumerWidget {
     final global = slot.externalTrayId;
     if (global == null) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
-    final link = slot.externalLink;
+    final live = ref.watch(externalSlotsProvider(slot.printerId)).value;
+    final link = slot.linkWith(live);
     final canEdit =
         ref.watch(canUpdatePrintersProvider) &&
         ref.watch(externalSlotsSupportedProvider).orFalse;
@@ -2683,7 +2699,7 @@ class _ExternalSlotActions extends ConsumerWidget {
           OutlinedButton.icon(
             onPressed: () => openWebLink(context, link),
             icon: const Icon(Icons.open_in_new, size: DashIcon.md),
-            label: Text(l10n.externalSlotOpen(slot.label)),
+            label: Text(l10n.externalSlotOpen(slot.labelWith(live))),
           ).tagged('assign_spool.external_open'),
         if (link != null && canEdit) const SizedBox(height: DashSpace.sm),
         if (canEdit)
@@ -2906,6 +2922,14 @@ Future<void> runSlotCommand(
   final l10n = AppLocalizations.of(context);
   final dual = status.isDualNozzle(nozzleCount);
   final assigned = ref.read(assignedSpoolsProvider(status.id));
+  // The controller calls this with nothing listening to the names, so a read
+  // would only start the request: ask for them, for the name in the wording.
+  final names = unitIndex == null
+      ? await ref
+            .read(externalSlotsProvider(status.id).future)
+            .catchError((Object _) => const ExternalSlotSettings())
+      : const ExternalSlotSettings();
+  if (!context.mounted) return;
   final slot = unitIndex == null
       ? _externalSlotRef(
           l10n: l10n,
@@ -2913,7 +2937,7 @@ Future<void> runSlotCommand(
           dual: dual,
           spool: shownExternals(status, assigned)[index],
           assigned: assigned,
-          names: ref.read(externalSlotsProvider(status.id)).orNone,
+          names: names,
         )
       : _amsSlotRef(
           status: status,
@@ -2955,6 +2979,9 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
     final theme = Theme.of(context);
     final inv = ref.watch(inventoryProvider).value;
     final spools = inv?.spools ?? const <Spool>[];
+    final liveNames = slot.externalTrayId == null
+        ? null
+        : ref.watch(externalSlotsProvider(slot.printerId)).value;
 
     Spool? current;
     for (final s in spools) {
@@ -3004,7 +3031,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
             Text(l10n.inventoryAssignTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: DashSpace.xs),
             Text(
-              [?slot.printerName, slot.label].join(' · '),
+              [?slot.printerName, slot.labelWith(liveNames)].join(' · '),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

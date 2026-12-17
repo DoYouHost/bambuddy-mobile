@@ -15,6 +15,7 @@ import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
 import 'dart:io';
 
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
@@ -1101,6 +1102,10 @@ class RecordingCommands implements PrinterCommandsRepository {
   /// Fails every read of the names with it.
   Object? externalSlotsError;
 
+  /// Inputs whose save fails (after it was recorded), for a write that goes
+  /// wrong part-way through several.
+  final failSaveFor = <int>{};
+
   @override
   Future<ExternalSlotSettings> externalSlots(int id) async {
     calls.add('externalSlots:$id');
@@ -1116,6 +1121,9 @@ class RecordingCommands implements PrinterCommandsRepository {
     String? link,
   }) async {
     await _do('saveExternalSlot:$id:$trayId:${name ?? ''}:${link ?? ''}');
+    if (failSaveFor.contains(trayId)) {
+      throw const ApiException(AppErrorCode.badResponse, statusCode: 500);
+    }
     final next = {...stored.byTray};
     if (name == null && link == null) {
       next.remove(trayId);

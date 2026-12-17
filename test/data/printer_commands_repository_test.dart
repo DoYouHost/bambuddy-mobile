@@ -231,6 +231,72 @@ void main() {
     await repo.refreshAmsSlot(2, amsId: 1, slotId: 3);
   });
 
+  group('external slot names (#3874)', () {
+    const path = '/api/v1/printers/1/external-slots';
+
+    test('the names come back by global tray id', () async {
+      adapter.onGet(
+        path,
+        (s) => s.reply(200, {
+          '254': {'name': 'Feeder', 'link': 'http://feeder.local/'},
+        }),
+      );
+
+      final names = await repo.externalSlots(1);
+
+      expect(names.nameOf(254), 'Feeder');
+      expect(names.linkOf(254), 'http://feeder.local/');
+      expect(await repo.externalSlotsCapability.supported, isTrue);
+    });
+
+    for (final status in [404, 403]) {
+      test('a $status is no names, and it closes the gate: the editor is never '
+          'offered over a read that said nothing', () async {
+        adapter.onGet(path, (s) => s.reply(status, {'detail': 'no'}));
+
+        expect((await repo.externalSlots(1)).byTray, isEmpty);
+
+        // The pencil and "Name and link" read this: closed, so nothing can be
+        // saved over names that were not read.
+        expect(await repo.externalSlotsCapability.supported, isFalse);
+      });
+    }
+
+    test('any other failure is thrown and settles nothing', () async {
+      adapter.onGet(path, (s) => s.reply(500, {'detail': 'boom'}));
+
+      await expectLater(repo.externalSlots(1), throwsA(isA<ApiException>()));
+      expect(repo.externalSlotsCapability.observedAnswer, isNull);
+    });
+
+    test('a save sends both keys, null for what is empty, and returns what '
+        'the server stored', () async {
+      adapter.onPut(
+        '$path/255',
+        (s) => s.reply(200, {'name': 'Dryer', 'link': null}),
+        data: {'name': 'Dryer', 'link': null},
+      );
+
+      final saved = await repo.saveExternalSlot(1, 255, name: 'Dryer');
+
+      expect(saved.name, 'Dryer');
+      expect(saved.link, isNull);
+    });
+
+    test('a refused save is the failure, not an empty answer', () async {
+      adapter.onPut(
+        '$path/254',
+        (s) => s.reply(422, {'detail': 'Link must start with http://'}),
+        data: Matchers.any,
+      );
+
+      await expectLater(
+        repo.saveExternalSlot(1, 254, link: 'nope'),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 422)),
+      );
+    });
+  });
+
   group('amsLoadTrayId', () {
     test('numbers an AMS slot as unit * 4 + slot', () {
       expect(amsLoadTrayId(amsId: 0, trayId: 0), 0);

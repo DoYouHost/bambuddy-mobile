@@ -145,6 +145,15 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
   bool _busy = false;
   _SaveProblem? _problem;
 
+  /// What the server holds, as far as this sheet knows: what it was opened over,
+  /// and then each answer to a write. Not [_EditorForm.initial], which follows
+  /// the provider and is stale after a save that failed part-way while the
+  /// reload after it failed too: a field put back to what it was then looked
+  /// unchanged and was never sent.
+  late final Map<int, ExternalSlotSetting> _baseline = {
+    ...widget.initial.byTray,
+  };
+
   @override
   void dispose() {
     for (final f in _fields.values) {
@@ -176,7 +185,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       final f = _fields[input.trayId]!;
       final name = f.name.text.trim();
       final link = f.link.text.trim();
-      final before = widget.initial.byTray[input.trayId];
+      final before = _baseline[input.trayId];
       if (name == (before?.name ?? '') && link == (before?.link ?? '')) {
         continue;
       }
@@ -193,12 +202,17 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     var saved = 0;
     try {
       for (final w in writes) {
-        await repository.saveExternalSlot(
+        final stored = await repository.saveExternalSlot(
           widget.printerId,
           w.trayId,
           name: w.name,
           link: w.link,
         );
+        if (stored.name == null && stored.link == null) {
+          _baseline.remove(w.trayId);
+        } else {
+          _baseline[w.trayId] = stored;
+        }
         saved++;
       }
       // Only while the sheet is the route on top: a pop during its own

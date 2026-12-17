@@ -2503,6 +2503,78 @@ void main() {
         },
       );
 
+      testWidgets('a field put back after a save that failed part-way, with the '
+          'reload failing too, is still sent', (tester) async {
+        final commands = await openCard(tester);
+        await tester.tap(byLogId('printer.external_slots_edit'));
+        await _settleCard(tester);
+        await tester.enterText(field('external_slots.name', 0), 'Feeder');
+        await tester.enterText(field('external_slots.name', 1), 'Dryer');
+
+        // The first input is saved, the second is not, and the card cannot read
+        // what the server holds now.
+        commands.failSaveFor.add(255);
+        commands.externalSlotsError = const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 500,
+        );
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+        expect(find.text(pl.externalSlotSaveError), findsOneWidget);
+        expect(commands.stored.nameOf(254), 'Feeder');
+
+        // The user takes the first back and saves again.
+        commands.failSaveFor.clear();
+        await tester.enterText(field('external_slots.name', 0), '');
+        await tester.tap(saveButton());
+        await _settleCard(tester);
+
+        expect(commands.calls.where((c) => c.startsWith('saveExternalSlot')), [
+          'saveExternalSlot:1:254:Feeder:',
+          'saveExternalSlot:1:255:Dryer:',
+          // 254 is cleared, though the sheet never saw a reload say so.
+          'saveExternalSlot:1:254::',
+          'saveExternalSlot:1:255:Dryer:',
+        ]);
+        expect(commands.stored.nameOf(254), isNull);
+      });
+
+      testWidgets('a slot sheet opened with nobody watching the names has '
+          'them, as the controller opens it', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final commands = RecordingCommands()..stored = both;
+        final item = realItem(top: {'state': 'IDLE'});
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) => TextButton(
+                  onPressed: () => showExternalSlotSheet(
+                    context,
+                    ref,
+                    status: item.status!,
+                    nozzleCount: 2,
+                    spoolIndex: 0,
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(commands),
+              externalSlotsSupportedProvider.overrideWithValue(
+                const AsyncData(true),
+              ),
+            ],
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await _settleCard(tester);
+
+        expect(find.textContaining('X2D-3DP · Feeder'), findsOneWidget);
+        expect(byLogId('assign_spool.external_open'), findsOneWidget);
+      });
+
       testWidgets('the editor does not draw its fields over names it could not '
           'read', (tester) async {
         final commands = await openCard(

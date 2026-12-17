@@ -497,7 +497,8 @@ class _PrinterSpools extends ConsumerWidget {
             ? (tray.trayId == 0 ? 'Ext-L' : 'Ext-R')
             : l10n.mappingExternalSpool);
 
-    // One holder: its name replaces the "External" heading, as on the card.
+    // One holder: its name replaces the "External" heading, and its row carries
+    // it too, as in the web's `SliceSpoolPicker` (the card keeps its heading).
     final externalHeading =
         (printer.externalHolders == 1 && printer.external.length == 1
             ? names.nameOf(externalTrayId(printer.external.first.trayId))
