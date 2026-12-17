@@ -838,29 +838,24 @@ class _HeaderActions extends StatelessWidget {
           ),
           const SizedBox(width: DashSpace.sm),
         ],
-        Consumer(
-          builder: (context, ref, _) {
-            final refusal = cameraRefusal(
-              l10n,
-              ref.watch(cameraAccessProvider(printerId)),
-              hasCamera: traits.hasCamera,
-            );
-            return _HeaderIconButton(
-              id: 'printer.camera',
-              tooltip: refusal ?? l10n.cameraTooltip,
-              icon: Icons.videocam_outlined,
-              onPressed: refusal != null
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CameraView(
-                          printerId: printerId,
-                          printerName: printerName,
-                        ),
+        CameraGate(
+          printerId: printerId,
+          hasCamera: traits.hasCamera,
+          builder: (context, refusal) => _HeaderIconButton(
+            id: 'printer.camera',
+            tooltip: refusal ?? l10n.cameraTooltip,
+            icon: Icons.videocam_outlined,
+            onPressed: refusal != null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CameraView(
+                        printerId: printerId,
+                        printerName: printerName,
                       ),
                     ),
-            );
-          },
+                  ),
+          ),
         ),
         // Skip objects only makes sense during an active print.
         if (printing && traits.canSkipObjects) ...[

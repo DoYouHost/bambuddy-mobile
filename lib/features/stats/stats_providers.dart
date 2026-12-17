@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -95,7 +96,7 @@ class StatsFilterNotifier extends Notifier<StatsFilter> {
 
 /// Fetched statistics for active [statsFilterProvider]. We compute `from`/`to`
 /// dates from chosen range and delegate to repository. Relative dates anchored to
-/// [now] computed once per build (no clock in state).
+/// `now` computed once per build (no clock in state).
 final statsProvider =
     AsyncNotifierProvider.autoDispose<StatsNotifier, ArchiveStats>(
       StatsNotifier.new,
@@ -129,7 +130,7 @@ class StatsNotifier extends AsyncNotifier<ArchiveStats> {
   /// Convert [StatsRange] to concrete `from`/`to`. `allTime` → both `null`
   /// (server returns all). Relative ranges computed backward from today.
   static (DateTime?, DateTime?) _resolveDates(StatsFilter f) {
-    final now = DateTime.now();
+    final now = clock.now();
     final today = DateTime(now.year, now.month, now.day);
     return switch (f.range) {
       StatsRange.allTime => (null, null),
@@ -345,7 +346,7 @@ class FailureAnalysisNotifier extends AsyncNotifier<FailureAnalysis> {
   }) async {
     final repo = ref.read(statsRepositoryProvider);
     final cache = ref.read(failureAnalysisCacheProvider);
-    final now = DateTime.now();
+    final now = clock.now();
     final today = DateTime(now.year, now.month, now.day);
 
     if (filter.range != StatsRange.allTime) {

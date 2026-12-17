@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -437,7 +438,7 @@ class _Header extends StatelessWidget {
     final t = DashTokens.of(context);
     final b = batch;
     final due = b.dueDate;
-    final overdue = b.isOverdue(DateTime.now());
+    final overdue = b.isOverdue(clock.now());
     final who = b.createdByUsername;
     final (statusLabel, accent, ink) = switch (b.status) {
       PrintBatchStatus.active => (

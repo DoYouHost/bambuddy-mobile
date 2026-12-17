@@ -18,7 +18,7 @@ their paths because other screens push to them. The line it keeps:
 A new server-side setting goes into the hub, not into the drawer. **One exception, chosen
 on purpose:** `low_stock_threshold` is shown and edited on the notification settings screen
 (`LowStockThresholdRow`), next to the alert that measures against it. It is written like any
-settings key (`PUT /settings/`, the lock of `queueSettingsLockProvider`, a refusal closes
+settings key (`PUT /settings/`, the lock of `serverSettingsLockProvider`, a refusal closes
 the pencil) and read from `/settings/ui-flags` when the session may not read `/settings`.
 
 ### Who may write
@@ -37,7 +37,7 @@ fields blanked. The one key-writable piece is `POST /settings/electricity-price`
 The middle row is the trap. `identifiedPermissionProvider` and `canOpenAdminProvider`
 answer `false` for an unknown identity, so gating settings on them hides the feature from
 the session with the most rights. The hub is therefore ungated, and
-`queueSettingsLockProvider` decides by `authMode` first and only then by the user's
+`serverSettingsLockProvider` decides by `authMode` first and only then by the user's
 permission (an unresolved `/auth/me` keeps the form in loading rather than lighting it up
 for a session about to be refused; a failed one is presumed allowed like every permission
 here, and the first 403 closes the form).
@@ -99,7 +99,7 @@ pause the **server** sends its own "Pause Coming Up" alert, and the lead time th
 own pause alert uses too. It is a server setting, so it lives in the hub
 (`PauseWarningScreen`), and it borrows the queue block's machinery whole: it is a
 `QueueSetting`, written one key at a time, offered only when `GET /settings` answers the
-key, and locked by `queueSettingsLockProvider` — which is also why the screen reuses the
+key, and locked by `serverSettingsLockProvider` — which is also why the screen reuses the
 queue screen's two read-only sentences.
 
 - **An API key reads it and never writes it.** The value is no secret (only the

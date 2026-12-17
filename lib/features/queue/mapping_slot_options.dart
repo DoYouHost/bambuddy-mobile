@@ -106,6 +106,85 @@ LoadedFilament? blockedTrayFor(
 String blockedSlotText(AppLocalizations l10n, LoadedFilament f) =>
     l10n.filamentBlockedSlot(filamentName(f.type, f.trayInfoIdx));
 
+/// How bad a mapping's finding is; each screen picks its own ink for it.
+enum MappingSeverity { warning, danger }
+
+/// What the mapping says as a whole, worst first. A slot the user's rules keep
+/// out outranks "type not found": over a row that says blocked it would be
+/// untrue.
+enum MappingVerdict {
+  blocked(MappingSeverity.danger),
+  typeNotFound(MappingSeverity.danger),
+  colorMismatch(MappingSeverity.warning),
+  ready(null);
+
+  const MappingVerdict(this.severity);
+
+  /// Null when there is nothing to warn about.
+  final MappingSeverity? severity;
+
+  String text(AppLocalizations l10n) => switch (this) {
+    blocked => l10n.mappingStatusBlocked,
+    typeNotFound => l10n.mappingStatusTypeNotFound,
+    colorMismatch => l10n.mappingStatusColorMismatch,
+    ready => l10n.mappingStatusReady,
+  };
+}
+
+/// The summary line over a mapping. [filamentBlocked] is whether a required
+/// filament is refused outright by the policies (`blockedFilaments`).
+MappingVerdict mappingVerdict(
+  List<FilamentComparison> comparison, {
+  required bool filamentBlocked,
+  required List<LoadedFilament> loaded,
+  required PrinterStatus? status,
+}) {
+  if (filamentBlocked ||
+      comparison.any(
+        (c) => c.loaded == null && blockedTrayFor(c, loaded, status) != null,
+      )) {
+    return MappingVerdict.blocked;
+  }
+  if (comparison.any((c) => c.status == FilamentMatch.mismatch)) {
+    return MappingVerdict.typeNotFound;
+  }
+  if (comparison.any((c) => c.status == FilamentMatch.typeOnly)) {
+    return MappingVerdict.colorMismatch;
+  }
+  return MappingVerdict.ready;
+}
+
+/// What one row of the mapping warns about, or null when it is fine. A blocked
+/// slot outranks the match: the server picks another for it, and "not loaded"
+/// would be untrue. [needs] and [uses] are the colour names the row shows.
+({String text, MappingSeverity severity})? mappingRowNote(
+  AppLocalizations l10n,
+  FilamentComparison c,
+  List<LoadedFilament> loaded,
+  PrinterStatus? status, {
+  required String needs,
+  required String uses,
+}) {
+  final refused = blockedTrayFor(c, loaded, status);
+  if (refused != null) {
+    return (
+      text: blockedSlotText(l10n, refused),
+      severity: MappingSeverity.danger,
+    );
+  }
+  return switch (c.status) {
+    FilamentMatch.match => null,
+    FilamentMatch.typeOnly => (
+      text: l10n.mappingSameTypeOtherColor(needs, uses),
+      severity: MappingSeverity.warning,
+    ),
+    FilamentMatch.mismatch => (
+      text: l10n.mappingTypeNotLoaded,
+      severity: MappingSeverity.danger,
+    ),
+  };
+}
+
 /// `ftsInletForAms`: the inlet an AMS is plumbed into, when a Filament Track
 /// Switch is fitted.
 String? Function(int amsId) mappingInletOf(PrinterStatus? status) => (amsId) {

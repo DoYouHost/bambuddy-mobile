@@ -8,6 +8,7 @@ import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
@@ -285,14 +286,16 @@ void main() {
     });
 
     testWidgets('Now sets the date to the present moment', (tester) async {
-      final shelf = await openForm(tester, existing: dried);
-      final before = DateTime.now();
-      await tester.ensureVisible(find.text(pl.inventoryLastDriedNow));
-      await tester.tap(find.text(pl.inventoryLastDriedNow));
-      await settle(tester);
-      await save(tester);
-      final sent = shelf.drafts.single.lastDriedAt!;
-      expect(sent.difference(before).inSeconds.abs(), lessThan(60));
+      final pinned = DateTime(2031, 6, 15, 9, 30);
+      late final _Shelf shelf;
+      await withClock(Clock.fixed(pinned), () async {
+        shelf = await openForm(tester, existing: dried);
+        await tester.ensureVisible(find.text(pl.inventoryLastDriedNow));
+        await tester.tap(find.text(pl.inventoryLastDriedNow));
+        await settle(tester);
+        await save(tester);
+      });
+      expect(shelf.drafts.single.lastDriedAt, pinned);
     });
 
     testWidgets('the cross empties it, and that is named as a clear', (

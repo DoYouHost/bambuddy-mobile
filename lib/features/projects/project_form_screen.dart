@@ -1,4 +1,5 @@
 import 'package:app_util/app_util.dart';
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -396,7 +397,7 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
   }
 
   Future<void> _pickDueDate() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final picked = await pickDate(
       context,
       initial: _dueDate ?? now,

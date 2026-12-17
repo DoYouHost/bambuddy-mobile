@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/models/printer.dart';
@@ -13,108 +12,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../fixtures/tiny_jpeg.dart';
 import '../../helpers.dart';
+import '../../helpers/scripted_camera.dart';
 
 const _printer = Printer(id: 1, name: 'X1C-01');
 
-/// A camera server scripted per route: the stream and the snapshot each answer
-/// with their own status, and a snapshot that succeeds carries a real JPEG.
-///
-/// One instance for the whole file, re-scripted per test: `NetworkImage` keeps a
-/// single shared `HttpClient` for the process, so a server installed by a later
-/// test would never be asked for a snapshot.
-class _CameraServer extends HttpOverrides {
-  int stream = 404;
-  int snapshot = 404;
-
-  /// Every URL asked for, in order.
-  final asked = <Uri>[];
-
-  @override
-  HttpClient createHttpClient(SecurityContext? context) => _Client(this);
-}
-
-class _Client implements HttpClient {
-  _Client(this._server);
-
-  final _CameraServer _server;
-
-  @override
-  set connectionTimeout(Duration? value) {}
-
-  @override
-  set autoUncompress(bool value) {}
-
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) async {
-    _server.asked.add(url);
-    final snapshot = url.path.endsWith('/snapshot');
-    final status = snapshot ? _server.snapshot : _server.stream;
-    return _Request(
-      _Response(status, snapshot && status == 200 ? tinyJpeg() : const []),
-    );
-  }
-
-  @override
-  void close({bool force = false}) {}
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Request implements HttpClientRequest {
-  _Request(this._response);
-
-  final HttpClientResponse _response;
-
-  @override
-  Future<HttpClientResponse> close() async => _response;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Response extends Stream<List<int>> implements HttpClientResponse {
-  _Response(this.statusCode, this._body);
-
-  @override
-  final int statusCode;
-
-  final List<int> _body;
-
-  @override
-  int get contentLength => _body.length;
-
-  @override
-  HttpClientResponseCompressionState get compressionState =>
-      HttpClientResponseCompressionState.notCompressed;
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) =>
-      (_body.isEmpty
-              ? const Stream<List<int>>.empty()
-              : Stream<List<int>>.value(_body))
-          .listen(onData, onError: onError, onDone: onDone);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-final _server = _CameraServer();
+final _server = ScriptedCamera();
 
 /// Scripts the camera server's answers for the rest of the test.
-_CameraServer _serve({required int stream, int snapshot = 404}) {
+ScriptedCamera _serve({required int stream, int snapshot = 404}) {
   final previous = HttpOverrides.current;
   HttpOverrides.global = _server
     ..stream = stream
     ..snapshot = snapshot
-    ..asked.clear();
+    ..urls.clear();
   addTearDown(() => HttpOverrides.global = previous);
   return _server;
 }
@@ -515,7 +426,7 @@ void main() {
     ) async {
       final server = _serve(stream: 503);
       int streams() =>
-          server.asked.where((u) => u.path.endsWith('/stream')).length;
+          server.urls.where((u) => u.path.endsWith('/stream')).length;
 
       await pumpTile(tester, _printing, camera: true);
       await tester.pump();
@@ -577,13 +488,13 @@ void main() {
       /// asked for once the camera was on screen.
       Future<int> openCamera(
         WidgetTester tester,
-        _CameraServer server,
+        ScriptedCamera server,
         String path,
       ) async {
         await tester.tap(byLogId('wall.tile'));
         await tester.pumpAndSettle();
         expect(find.byType(CameraView), findsOneWidget);
-        return server.asked.where((u) => u.path.endsWith(path)).length;
+        return server.urls.where((u) => u.path.endsWith(path)).length;
       }
 
       testWidgets('does not ask for a refused stream again', (tester) async {
@@ -599,7 +510,7 @@ void main() {
         // The camera on top asked once; a tile restreaming behind it would be
         // one more per minute, each one an upstream started on the server.
         expect(
-          server.asked.where((u) => u.path.endsWith('/stream')).length,
+          server.urls.where((u) => u.path.endsWith('/stream')).length,
           asked,
         );
       });
@@ -609,7 +520,7 @@ void main() {
       ) async {
         final server = _serve(stream: 503, snapshot: 200);
         int shots() =>
-            server.asked.where((u) => u.path.endsWith('/snapshot')).length;
+            server.urls.where((u) => u.path.endsWith('/snapshot')).length;
         await pumpTile(tester, _printing, camera: true);
         await tester.pump();
         await tester.pump();

@@ -5,6 +5,7 @@ import 'package:bambuddy_mobile/features/stats/stats_providers.dart';
 import 'package:bambuddy_mobile/features/stats/stats_sections.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -53,13 +54,15 @@ void main() {
 
     test('asks for the screen\'s range as calendar days', () async {
       final suppliers = FakeSuppliers(stats: _rows);
-      final rows = await read(suppliers, range: StatsRange.last7Days);
+      final rows = await withClock(
+        Clock.fixed(DateTime(2031, 3, 15, 23, 50)),
+        () => read(suppliers, range: StatsRange.last7Days),
+      );
 
       expect(rows, hasLength(2));
       final (from, to) = suppliers.statsAsked.single;
-      final today = DateTime.now();
-      expect(to, DateTime(today.year, today.month, today.day));
-      expect(to!.difference(from!).inDays, 6);
+      expect(to, DateTime(2031, 3, 15));
+      expect(from, DateTime(2031, 3, 9));
     });
 
     test('all time sends no range at all', () async {

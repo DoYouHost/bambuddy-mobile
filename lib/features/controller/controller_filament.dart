@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -899,15 +900,7 @@ class _SlotCard extends StatelessWidget {
     TextStyle style,
     double width,
   ) {
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final fits = painter.width <= width;
-    painter.dispose();
-    return fits;
+    return textWidth(context, text, style) <= width;
   }
 
   @override

@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
+import '../helpers/memory_label_prefs.dart';
 import 'a11y_harness.dart';
 
 /// Rendered contrast and touch targets of the Filaments tab, both backends. The
@@ -1138,16 +1139,9 @@ final _spoolman = [
   inventoryRepositoryOf(InventoryBackend.spoolman),
 ];
 
-class _PngPrefsNotifier extends LabelPrintPrefsNotifier {
-  @override
-  LabelPrintPrefs build() =>
-      const LabelPrintPrefs(format: SpoolLabelFormat.png);
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
-final _pngPrefs = labelPrintPrefsProvider.overrideWith(_PngPrefsNotifier.new);
+final _pngPrefs = memoryLabelPrefs(
+  const LabelPrintPrefs(format: SpoolLabelFormat.png),
+);
 
 class _DemoLabelPrinterUrl extends LabelPrinterUrlNotifier {
   @override

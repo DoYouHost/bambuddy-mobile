@@ -8,6 +8,7 @@ import 'package:bambuddy_mobile/features/admin/api_key_form_screen.dart';
 import 'package:bambuddy_mobile/features/admin/api_keys_providers.dart';
 import 'package:bambuddy_mobile/features/admin/api_keys_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +35,7 @@ const _legacy = ApiKey(
 );
 
 class _FakeKeys implements ApiKeysRepository {
-  _FakeKeys({bool notificationScope = false})
+  _FakeKeys({bool notificationScope = false, this.keys})
     : notificationScopeCapability = ObservedCapability.unversioned(
         whenUnknown: notificationScope,
       );
@@ -42,12 +43,14 @@ class _FakeKeys implements ApiKeysRepository {
   @override
   final ObservedCapability notificationScopeCapability;
 
+  final List<ApiKey>? keys;
+
   ApiKeyCreateInput? created;
   (int, ApiKeyUpdateInput)? updated;
   int? deleted;
 
   @override
-  Future<List<ApiKey>> list() async => [_homeAssistant, _legacy];
+  Future<List<ApiKey>> list() async => keys ?? [_homeAssistant, _legacy];
 
   @override
   Future<CreatedApiKey> create(ApiKeyCreateInput body) async {
@@ -123,6 +126,40 @@ void main() {
       expect(find.textContaining(pl.apiKeysNeverUsed), findsOneWidget);
     });
 
+    testWidgets(
+      'a key past its date is expired by the clock, not the real day',
+      (tester) async {
+        final key = ApiKey(
+          id: 3,
+          name: 'Dated',
+          keyPrefix: 'bb_dated',
+          scopes: const {ApiKeyScope.readStatus},
+          expiresAt: DateTime(2030, 6, 1),
+        );
+        final dated = _FakeKeys(keys: [key]);
+
+        await withClock(Clock.fixed(DateTime(2029, 1, 1)), () async {
+          await tester.pumpWidget(
+            _app(const ApiKeysScreen(), repo: dated, signedInAs: _admin),
+          );
+          await tester.pumpAndSettle();
+        });
+        expect(find.text(pl.apiKeysExpired), findsNothing);
+
+        await withClock(Clock.fixed(DateTime(2031, 1, 1)), () async {
+          await tester.pumpWidget(
+            _app(
+              const ApiKeysScreen(),
+              repo: _FakeKeys(keys: [key]),
+              signedInAs: _admin,
+            ),
+          );
+          await tester.pumpAndSettle();
+        });
+        expect(find.text(pl.apiKeysExpired), findsOneWidget);
+      },
+    );
+
     testWidgets('offers no issuing or revoking to a read-only identity', (
       tester,
     ) async {
@@ -178,6 +215,30 @@ void main() {
 
       expect(errors.single, isA<StateError>());
       expect(buttonAt(tester, 'api_key_form.save').onPressed, isNotNull);
+    });
+
+    testWidgets('the expiry calendar opens 90 days after the clock\'s day', (
+      tester,
+    ) async {
+      await withClock(Clock.fixed(DateTime(2031, 6, 15, 9)), () async {
+        await tester.pumpWidget(
+          _app(const ApiKeyFormScreen(), repo: repo, signedInAs: _admin),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          byLogId('api_key_form.expiry'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(byLogId('api_key_form.expiry'));
+        await tester.pumpAndSettle();
+      });
+
+      final dialog = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(dialog.initialDate, DateTime(2031, 9, 13));
+      expect(dialog.firstDate, DateTime(2031, 6, 15));
     });
 
     testWidgets('starts read-only and sends what was ticked', (tester) async {

@@ -11,6 +11,7 @@ import 'package:bambuddy_mobile/features/queue/queue_history.dart';
 import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -185,7 +186,46 @@ CurrentUser _user(int id, Set<String> permissions) => CurrentUser(
   permissions: permissions,
 );
 
+/// Where every relative time in this file is measured from.
+final _now = DateTime(2031, 6, 15, 12);
+
 void main() {
+  testWidgets('a finished job is timed against the clock, not the real day', (
+    tester,
+  ) async {
+    await withClock(Clock.fixed(_now), () async {
+      await _openHistory(
+        tester,
+        _History([
+          _item(1, completedAt: _now.subtract(const Duration(hours: 3))),
+        ]),
+      );
+    });
+
+    expect(find.textContaining(pl.timeHoursAgo(3)), findsOneWidget);
+  });
+
+  testWidgets('a batch header is timed against the clock too', (tester) async {
+    final at = _now.subtract(const Duration(hours: 5));
+    await withClock(Clock.fixed(_now), () async {
+      await _openHistory(
+        tester,
+        _History([
+          _item(1, batchId: 9, batchName: 'Order', completedAt: at),
+          _item(2, batchId: 9, completedAt: at),
+        ]),
+      );
+    });
+
+    expect(
+      find.descendant(
+        of: byLogId('queue_history.batch'),
+        matching: find.textContaining(pl.timeHoursAgo(5)),
+      ),
+      findsOneWidget,
+    );
+  });
+
   group('order', () {
     final at = DateTime(2026, 10, 1);
     final items = [
@@ -522,16 +562,23 @@ void main() {
       tester.view.physicalSize = const Size(411, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final at = DateTime.now().subtract(const Duration(days: 30));
-      await _openHistory(
-        tester,
-        _History([
-          _item(1, batchId: 9, batchName: 'A long order name', completedAt: at),
-          _item(2, batchId: 9, status: 'failed', completedAt: at),
-          _item(3, batchId: 9, status: 'cancelled', completedAt: at),
-        ]),
-        textScale: scale,
-      );
+      final at = _now.subtract(const Duration(days: 30));
+      await withClock(Clock.fixed(_now), () async {
+        await _openHistory(
+          tester,
+          _History([
+            _item(
+              1,
+              batchId: 9,
+              batchName: 'A long order name',
+              completedAt: at,
+            ),
+            _item(2, batchId: 9, status: 'failed', completedAt: at),
+            _item(3, batchId: 9, status: 'cancelled', completedAt: at),
+          ]),
+          textScale: scale,
+        );
+      });
 
       expect(tester.takeException(), isNull);
       final card = tester.getRect(byLogId('queue_history.batch'));
@@ -551,18 +598,20 @@ void main() {
       tester.view.physicalSize = const Size(411, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await _openHistory(
-        tester,
-        _History([
-          _item(
-            1,
-            name: 'A long model name for a history row.3mf',
-            // Older than a week, so the time reads as a full date.
-            completedAt: DateTime.now().subtract(const Duration(days: 30)),
-          ),
-        ]),
-        textScale: scale,
-      );
+      await withClock(Clock.fixed(_now), () async {
+        await _openHistory(
+          tester,
+          _History([
+            _item(
+              1,
+              name: 'A long model name for a history row.3mf',
+              // Older than a week, so the time reads as a full date.
+              completedAt: _now.subtract(const Duration(days: 30)),
+            ),
+          ]),
+          textScale: scale,
+        );
+      });
 
       expect(tester.takeException(), isNull);
       final remove = tester.getRect(byLogId('queue_history.remove'));

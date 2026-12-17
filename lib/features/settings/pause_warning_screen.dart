@@ -9,12 +9,13 @@ import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
 import 'queue_settings_providers.dart';
+import 'server_settings_lock.dart';
 
 /// How long before a slicer pause the server — and this app — warn (server
 /// #2984, `pause_warning_minutes`).
 ///
 /// A **server** setting, so it lives in the settings hub and says so. Who may
-/// change it is the queue settings' own answer ([queueSettingsLockProvider]):
+/// change it is the queue settings' own answer ([serverSettingsLockProvider]):
 /// an account with `settings:update`, or a server with authentication off. For
 /// everyone else the slider stays on screen with the server's value and a line
 /// saying why it cannot move — reading it is a smaller function, not a blocked
@@ -25,12 +26,8 @@ class PauseWarningScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final lock = ref.watch(queueSettingsLockProvider).value;
-    final reason = switch (lock) {
-      null || QueueSettingsLock.none => null,
-      QueueSettingsLock.apiKey => l10n.queueSettingsReadOnlyApiKey,
-      QueueSettingsLock.permission => l10n.queueSettingsReadOnlyPermission,
-    };
+    final lock = ref.watch(serverSettingsLockProvider).value;
+    final reason = lock.reason(l10n);
 
     return DashBackground(
       child: Scaffold(
@@ -79,7 +76,7 @@ class PauseWarningScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     QueueSettings settings,
-    QueueSettingsLock? lock,
+    ServerSettingsLock? lock,
     AppLocalizations l10n,
   ) {
     const setting = QueueSetting.pauseWarningMinutes;
@@ -95,7 +92,7 @@ class PauseWarningScreen extends ConsumerWidget {
           min: setting.min!,
           max: setting.max!,
           // Unresolved is not writable, as on the queue screen.
-          enabled: lock == QueueSettingsLock.none,
+          enabled: lock == ServerSettingsLock.none,
           onChanged: (v) =>
               ref.read(queueSettingsProvider.notifier).preview(setting, v),
           onChangeEnd: (v) async {

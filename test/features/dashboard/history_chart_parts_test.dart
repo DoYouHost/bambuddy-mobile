@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/history_chart_parts.dart';
+import 'package:clock/clock.dart' as pinned;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -148,5 +149,27 @@ void main() {
         });
       }
     }
+  });
+
+  testWidgets('historyWindow ends at the clock and spans the hours asked', (
+    tester,
+  ) async {
+    final end = DateTime.utc(2031, 3, 9, 12);
+    late HistoryWindow window;
+    await pinned.withClock(pinned.Clock.fixed(end), () async {
+      await tester.pumpWidget(
+        plApp(
+          Builder(
+            builder: (context) {
+              window = historyWindow(context, 6);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+    });
+
+    expect(window.maxX, end.millisecondsSinceEpoch.toDouble());
+    expect(window.minX, end.millisecondsSinceEpoch - 6 * 3600 * 1000);
   });
 }

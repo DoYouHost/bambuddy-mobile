@@ -482,19 +482,8 @@ bool _wordsFit(
   TextStyle style,
   double width,
 ) {
-  final painter = TextPainter(
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-  );
   final base = DefaultTextStyle.of(context).style.merge(style);
-  final fits = labels.expand((label) => label.split(RegExp(r'\s+'))).every((
-    word,
-  ) {
-    painter
-      ..text = TextSpan(text: word, style: base)
-      ..layout();
-    return painter.width <= width;
-  });
-  painter.dispose();
-  return fits;
+  return labels
+      .expand((label) => label.split(RegExp(r'\s+')))
+      .every((word) => textWidth(context, word, base) <= width);
 }

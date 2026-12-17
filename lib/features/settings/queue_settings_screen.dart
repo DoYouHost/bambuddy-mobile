@@ -10,6 +10,7 @@ import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
 import 'queue_settings_providers.dart';
+import 'server_settings_lock.dart';
 
 /// How the scheduler runs the queue, warms a printer before a job, and holds a
 /// bed hot between two jobs that both need a warm chamber.
@@ -33,7 +34,7 @@ class QueueSettingsScreen extends ConsumerWidget {
     // writable: defaulting to "yes" lit the controls for a second on a session
     // that would only ever get a 403 out of them, and the lock banner then
     // arrived on top of a tap the user had already made.
-    final lock = ref.watch(queueSettingsLockProvider).value;
+    final lock = ref.watch(serverSettingsLockProvider).value;
 
     return DashBackground(
       child: Scaffold(
@@ -49,7 +50,7 @@ class QueueSettingsScreen extends ConsumerWidget {
             // a 403 closed, and that latch is what greys the form. Without a
             // fresh one, a permission granted server-side after the refusal
             // could never be picked up — the controls that would have proved
-            // it are the ones being greyed. `queueSettingsLockProvider`
+            // it are the ones being greyed. `serverSettingsLockProvider`
             // watches the repository, so it rebuilds off this and needs no
             // invalidation of its own.
             ref.invalidate(serverSettingsRepositoryProvider);
@@ -67,7 +68,7 @@ class QueueSettingsScreen extends ConsumerWidget {
                 : ListView(
                     padding: screenListPadding(context),
                     children: [
-                      if (_lockReason(l10n, lock) case final reason?) ...[
+                      if (lock.reason(l10n) case final reason?) ...[
                         InlineNote(
                           reason,
                           icon: Icons.lock_outline,
@@ -86,24 +87,14 @@ class QueueSettingsScreen extends ConsumerWidget {
     );
   }
 
-  /// Why the rows below cannot be touched, or null when they can — and null
-  /// too while the verdict is pending, so a banner does not flash up and
-  /// disappear on a session that turns out to be allowed.
-  String? _lockReason(AppLocalizations l10n, QueueSettingsLock? lock) =>
-      switch (lock) {
-        null || QueueSettingsLock.none => null,
-        QueueSettingsLock.apiKey => l10n.queueSettingsReadOnlyApiKey,
-        QueueSettingsLock.permission => l10n.queueSettingsReadOnlyPermission,
-      };
-
   List<Widget> _sections(
     BuildContext context,
     WidgetRef ref,
     QueueSettings settings,
-    QueueSettingsLock? lock,
+    ServerSettingsLock? lock,
   ) {
     final l10n = AppLocalizations.of(context);
-    final writable = lock == QueueSettingsLock.none;
+    final writable = lock == ServerSettingsLock.none;
 
     // Writing one setting: optimistic on screen, reverted with the reason if
     // the server refuses it.

@@ -461,19 +461,18 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       sent == null ? widget.item.filamentOverrides : sent(),
       ref.watch(filamentPoliciesProvider),
     );
-    final (summary, summaryInk) =
-        blocked.isNotEmpty ||
-            // "Type not found" over a row that says blocked would be untrue.
-            comparison.any(
-              (c) =>
-                  c.loaded == null && blockedTrayFor(c, loaded, status) != null,
-            )
-        ? (l10n.mappingStatusBlocked, t.dangerInk)
-        : comparison.any((c) => c.status == FilamentMatch.mismatch)
-        ? (l10n.mappingStatusTypeNotFound, t.dangerInk)
-        : comparison.any((c) => c.status == FilamentMatch.typeOnly)
-        ? (l10n.mappingStatusColorMismatch, t.warningInk)
-        : (l10n.mappingStatusReady, t.accentGreenInk);
+    final verdict = mappingVerdict(
+      comparison,
+      filamentBlocked: blocked.isNotEmpty,
+      loaded: loaded,
+      status: status,
+    );
+    final summary = verdict.text(l10n);
+    final summaryInk = switch (verdict.severity) {
+      MappingSeverity.danger => t.dangerInk,
+      MappingSeverity.warning => t.warningInk,
+      null => t.accentGreenInk,
+    };
 
     final header = <Widget>[
       _title(theme),
@@ -914,19 +913,22 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
       (name: required, hex: hex),
       (name: pick == null ? null : options.colorOf(pick), hex: pick?.color),
     );
-    final refused = blockedTrayFor(c, loaded, options.status);
-    // A blocked slot outranks the match: the server picks another for it, and
-    // "not loaded" would be untrue.
-    final warning = refused != null
-        ? (blockedSlotText(l10n, refused), t.dangerInk)
-        : switch (c.status) {
-            FilamentMatch.match => null,
-            FilamentMatch.typeOnly => (
-              l10n.mappingSameTypeOtherColor(requiredLabel, loadedLabel),
-              t.warningInk,
-            ),
-            FilamentMatch.mismatch => (l10n.mappingTypeNotLoaded, t.dangerInk),
-          };
+    final note = mappingRowNote(
+      l10n,
+      c,
+      loaded,
+      options.status,
+      needs: requiredLabel,
+      uses: loadedLabel,
+    );
+    final warning = note == null
+        ? null
+        : (
+            note.text,
+            note.severity == MappingSeverity.danger
+                ? t.dangerInk
+                : t.warningInk,
+          );
     final nozzle = !dualNozzle
         ? null
         : switch (req.nozzleId) {

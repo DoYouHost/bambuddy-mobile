@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,7 +85,7 @@ class _ApiKeyCard extends ConsumerWidget {
     final fmt = DateTimeFormats.of(context);
     final canEdit = ref.watch(canUpdateApiKeysProvider);
     final canRevoke = ref.watch(canRevokeApiKeysProvider);
-    final expired = apiKey.isExpired(DateTime.now());
+    final expired = apiKey.isExpired(clock.now());
     final live = apiKey.enabled && !expired;
     final accent = live ? t.accentGreen : t.textTertiary;
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
@@ -34,6 +35,31 @@ String? cameraRefusal(
     CameraAccess.notOwnPrint => l10n.cameraOwnPrintOnly,
     CameraAccess.forbidden => l10n.cameraNoPermission,
   };
+}
+
+/// A camera button of a printer card: [builder] gets the refusal to put in the
+/// tooltip and to disable the button with, or null while the camera is open.
+class CameraGate extends ConsumerWidget {
+  const CameraGate({
+    super.key,
+    required this.printerId,
+    required this.hasCamera,
+    required this.builder,
+  });
+
+  final int printerId;
+  final bool hasCamera;
+  final Widget Function(BuildContext context, String? refusal) builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => builder(
+    context,
+    cameraRefusal(
+      AppLocalizations.of(context),
+      ref.watch(cameraAccessProvider(printerId)),
+      hasCamera: hasCamera,
+    ),
+  );
 }
 
 /// How often the server is asked again while a print runs, as the web does: the

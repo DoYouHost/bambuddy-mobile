@@ -557,27 +557,19 @@ class _DenseTools extends ConsumerWidget {
               ),
             ),
           ),
-        Consumer(
-          builder: (context, ref, _) {
-            final refusal = cameraRefusal(
-              l10n,
-              ref.watch(cameraAccessProvider(printerId)),
-              hasCamera: traits.hasCamera,
-            );
-            return _ToolButton(
-              id: 'printer.camera',
-              icon: Icons.videocam_outlined,
-              tooltip: refusal ?? l10n.cameraTooltip,
-              onPressed: refusal != null
-                  ? null
-                  : () => push(
-                      CameraView(
-                        printerId: printerId,
-                        printerName: printerName,
-                      ),
-                    ),
-            );
-          },
+        CameraGate(
+          printerId: printerId,
+          hasCamera: traits.hasCamera,
+          builder: (context, refusal) => _ToolButton(
+            id: 'printer.camera',
+            icon: Icons.videocam_outlined,
+            tooltip: refusal ?? l10n.cameraTooltip,
+            onPressed: refusal != null
+                ? null
+                : () => push(
+                    CameraView(printerId: printerId, printerName: printerName),
+                  ),
+          ),
         ),
         if (printing && traits.canSkipObjects)
           _ToolButton(
