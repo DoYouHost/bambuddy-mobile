@@ -548,7 +548,8 @@ List<GateBlockedPrinter> gateBlockedPrinters(
 const kModelGateWaitReason =
     'The last print failed on every free matching printer';
 
-/// A printer model whose "any printer" jobs wait behind [kModelGateWaitReason].
+/// A printer model whose "any printer" jobs are held by a failed print, and how
+/// many.
 typedef GateBlockedModel = ({String model, int waiting});
 
 /// The models [items] show as held by a failed print — the web's

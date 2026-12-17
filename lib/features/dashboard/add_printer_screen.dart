@@ -972,15 +972,15 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     if (widget.printer!.servesPlateChanger) ..._plateChangerFields(t, l10n),
   ];
 
-  /// The keys this save sends: every one the server served, except a plate
-  /// changer field left as it was. The server reads a capacity in the body as a
-  /// reset when the count is missing, so only a changed one goes out, as on the
-  /// web (`EditPrinterModal`).
   /// A field comes after the wear rates (dispatch priority, the plate changer's).
   bool get _fieldsFollowWearCosts =>
       widget.printer!.servesDispatchPriority ||
       widget.printer!.servesPlateChanger;
 
+  /// The keys this save sends: every one the server served, except a plate
+  /// changer field left as it was. The server reads a capacity in the body as a
+  /// reset when the count is missing, so only a changed one goes out, as on the
+  /// web (`EditPrinterModal`).
   Set<String> _keysToSend(Printer printer) => printer.servedKeys.difference({
     if (parsePlateCapacity(_plateCapacity.text) == printer.plateCapacity)
       PrinterKey.plateCapacity,

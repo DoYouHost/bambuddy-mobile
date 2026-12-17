@@ -76,7 +76,7 @@ class QueueCardText extends ConsumerWidget {
         // One stop for a screen reader: the name and the status, which a waiting
         // job does not write but still has. A time that is a button of its own
         // cannot be folded into that stop, so there the line reads itself.
-        if (facts.hasButton)
+        if (facts.hasButton && !selecting)
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -317,7 +317,10 @@ QueueFacts queueFacts(
                 TextSpan(text: rest.join(separator))
               else ...[
                 TextSpan(text: before.join(separator)),
-                if (before.isNotEmpty) const TextSpan(text: separator),
+                // A separator is for the eye: read aloud it would dangle beside
+                // the button.
+                if (before.isNotEmpty)
+                  const TextSpan(text: separator, semanticsLabel: ''),
                 WidgetSpan(
                   alignment: PlaceholderAlignment.middle,
                   child: _TimeButton(
@@ -331,7 +334,8 @@ QueueFacts queueFacts(
                     onTap: timeEnabled ? onTimeTap : null,
                   ),
                 ),
-                if (after.isNotEmpty) const TextSpan(text: separator),
+                if (after.isNotEmpty)
+                  const TextSpan(text: separator, semanticsLabel: ''),
                 TextSpan(text: after.join(separator)),
               ],
             ],

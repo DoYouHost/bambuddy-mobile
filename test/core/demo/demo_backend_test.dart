@@ -452,6 +452,33 @@ void main() {
 
     const others = ['Voron 2.4', 'Ender 3 (OctoPrint)', 'Snapmaker U1'];
 
+    test('every Bambu serves both wear rates, so Edit printer offers them', () {
+      final backend = DemoBackend.fresh();
+      List<Map<dynamic, dynamic>> rows(ServerFlavor flavor) => backend.asFlavor(
+        flavor,
+        () {
+          final all =
+              backend.handle('GET', Uri.parse('/api/v1/printers/'), null).body!
+                  as List<dynamic>;
+          return [for (final row in all) row as Map<dynamic, dynamic>];
+        },
+      );
+
+      for (final row in rows(ServerFlavor.bambuddy)) {
+        expect(row.containsKey('wear_cost_per_hour'), isTrue, reason: '$row');
+        expect(
+          row.containsKey('abrasive_wear_cost_per_hour'),
+          isTrue,
+          reason: '${row['name']}',
+        );
+      }
+      // A Printbuddy has neither feature, so neither key.
+      for (final row in rows(ServerFlavor.printbuddy)) {
+        expect(row.containsKey('wear_cost_per_hour'), isFalse);
+        expect(row.containsKey('abrasive_wear_cost_per_hour'), isFalse);
+      }
+    });
+
     test('only a Printbuddy has what is not a Bambu', () {
       final backend = DemoBackend.fresh();
       final bambuddy = names(backend, ServerFlavor.bambuddy);

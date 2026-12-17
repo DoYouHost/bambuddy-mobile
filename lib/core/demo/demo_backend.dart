@@ -167,6 +167,14 @@ class DemoBackend {
     'plate_changer_show_count': true,
   };
 
+  /// The wear rates every Bambu row carries once the server knows them: null
+  /// when unset, and the key's presence is what the editor reads as "this
+  /// server knows it". Printer 1 sets its own.
+  static const _demoWearFields = <String, Object?>{
+    'wear_cost_per_hour': null,
+    'abrasive_wear_cost_per_hour': null,
+  };
+
   /// How many machines the demo runs a print on at once, from app settings.
   ///
   /// Two by default, the X1C and the dual-nozzle H2D, so the screens of a
@@ -2024,6 +2032,7 @@ class DemoBackend {
       'is_active': true,
       'dispatch_priority': null,
       ..._demoPlateFields,
+      ..._demoWearFields,
       'plate_capacity': 8,
       'plates_remaining': 1,
       'nozzle_count': 1,
@@ -2039,6 +2048,7 @@ class DemoBackend {
       'is_active': true,
       'dispatch_priority': null,
       ..._demoPlateFields,
+      ..._demoWearFields,
       // Decides for itself (#2860): the plate is cleared by hand here.
       'require_plate_clear': true,
       'plate_capacity': 10,
@@ -2059,6 +2069,7 @@ class DemoBackend {
       'is_active': true,
       'dispatch_priority': null,
       ..._demoPlateFields,
+      ..._demoWearFields,
       'plate_capacity': 6,
       'plates_remaining': 0,
       'require_plate_clear': false,
@@ -2082,6 +2093,7 @@ class DemoBackend {
       'is_active': true,
       'dispatch_priority': 1,
       ..._demoPlateFields,
+      ..._demoWearFields,
       'nozzle_count': 1,
     },
     // The only machine with two nozzles and a chamber heater, so the four
@@ -2098,6 +2110,7 @@ class DemoBackend {
       'is_active': true,
       'dispatch_priority': null,
       ..._demoPlateFields,
+      ..._demoWearFields,
       'nozzle_count': 2,
     },
     // A rack printer: an AMS 3H numbered 28-36 with its dryer, nine external
@@ -2114,6 +2127,7 @@ class DemoBackend {
       'is_active': true,
       'dispatch_priority': null,
       ..._demoPlateFields,
+      ..._demoWearFields,
       'nozzle_count': 1,
     },
     // The other rack printer, for the AMS 3P: seven slots numbered 37-43, told
@@ -2129,6 +2143,7 @@ class DemoBackend {
       'is_active': true,
       'dispatch_priority': null,
       ..._demoPlateFields,
+      ..._demoWearFields,
       'nozzle_count': 1,
     },
     // The three machines a Printbuddy adds, so the card shows what it must not

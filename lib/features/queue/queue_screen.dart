@@ -539,6 +539,10 @@ class _QueueList extends ConsumerWidget {
       buildDefaultDragHandles: false,
       itemCount: reorderable.length,
       onReorderItem: (oldIndex, newIndex) async {
+        // A drag that began while the list was still in the server's order
+        // outlives a rebuild that took the handles away, and its indices count
+        // rows in an order the server does not hold.
+        if (!manual) return;
         ref.read(tourBeaconProvider)?.signal('queue.reorder');
         final messenger = ScaffoldMessenger.of(context);
         final result = await ref

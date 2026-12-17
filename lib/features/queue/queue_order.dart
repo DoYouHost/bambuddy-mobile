@@ -49,8 +49,9 @@ class QueuePendingOrderNotifier extends Notifier<QueuePendingOrder> {
 
 /// `queue_shortest_first`: the scheduler takes the shortest job first, and the
 /// web then lists the queue in that order whatever sort is chosen. A value, not
-/// a gate: while the settings are out the queue is listed by position, as it is
-/// on a server that has no such setting.
+/// a gate: while the settings are out, and on a server that has no such setting,
+/// it reads as off, so the queue is listed in the order the user chose (position
+/// unless they picked another) and not in the scheduler's.
 final queueShortestFirstProvider = serverValue<bool>(
   (settings) => settings.settingBool('queue_shortest_first'),
 );

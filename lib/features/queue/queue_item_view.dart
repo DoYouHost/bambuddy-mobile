@@ -53,7 +53,7 @@ String? queueTimeLabel(AppLocalizations l10n, QueueItem item) {
   final seconds = item.printTimeSeconds;
   // No time, or a zero one, is unknown: the web shows nothing for it either.
   if (seconds == null || seconds <= 0) return null;
-  final time = formatMinutes(l10n, seconds ~/ 60);
+  final time = formatSeconds(l10n, seconds);
   return item.printTimeIsUpTo ? l10n.queueTimeUpTo(time) : time;
 }
 

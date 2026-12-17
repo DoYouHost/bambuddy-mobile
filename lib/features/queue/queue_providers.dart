@@ -77,7 +77,6 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     // No profile (mid server-change) → nothing to fetch; mirrors [build].
     if (ref.read(serverProfileProvider) == null) return;
     final mine = ++_refreshes;
-    _refreshing++;
     state = const AsyncLoading<List<QueueItem>>();
     final skipped = ref.exists(queueSkippedProvider)
         ? ref.read(queueSkippedProvider.notifier).refresh()
@@ -90,16 +89,14 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
       () async =>
           activeQueue(await ref.read(queueRepositoryProvider).fetchActive()),
     );
-    _refreshing--;
     if (!ref.mounted) return;
     // A newer one is out, and its answer is the later truth.
     if (mine == _refreshes) state = next;
     await Future.wait([skipped, todo]);
   }
 
-  /// Refreshes started and still out, for [reorder] to know one overlapped it.
+  /// Refreshes started, so that only the newest one's answer is kept.
   int _refreshes = 0;
-  int _refreshing = 0;
 
   /// Optimistic reorder (drag&drop). Indices in `onReorderItem` convention from
   /// `ReorderableListView` — `newIndex` is already adjusted for removing from
@@ -146,8 +143,6 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     ];
     state = AsyncValue.data(list); // optimistic
 
-    final refreshes = _refreshes;
-    final refreshOut = _refreshing > 0;
     _reordering = true;
     try {
       final repo = ref.read(queueRepositoryProvider);
@@ -159,11 +154,11 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
               ]
             : await _filteredPositions(repo, reordered),
       );
-      // A poll asked before the server had the drag may have put the old order
-      // back over it.
-      if (ref.mounted && (refreshOut || _refreshes != refreshes)) {
-        unawaited(refresh());
-      }
+      // The rows here still hold their old `position`, which the Queue tab's
+      // "position descending" and shortest-first ties sort by, and a poll asked
+      // before the server had the drag may have put the old order back over it.
+      // Read again either way.
+      if (ref.mounted) unawaited(refresh());
       return ActionOutcome.ok;
     } catch (e) {
       final live = ref.mounted ? state.value : null;

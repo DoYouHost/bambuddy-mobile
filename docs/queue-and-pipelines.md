@@ -81,7 +81,7 @@ The Queue tab's sort button copies the web's "Queued" header (`QueuePage.tsx`,
   the scheduler's order (`compareQueueOrder`: jumped jobs, then the shortest, then
   position, then id), as the web does since #3043. The sort button stays, greyed,
   and says why when tapped. The flag is read as a *value*: while `/settings` is out
-  the queue is listed by position.
+  (and on a server without it) it reads as off, so the list follows the chosen sort.
 - **Dragging only means something in the server's own order**: position, ascending,
   shortest-first off. The web also offers it in "descending position", where a drop
   would be upside down, so this is stricter, and the handles go from the card in
@@ -89,6 +89,9 @@ The Queue tab's sort button copies the web's "Queued" header (`QueuePage.tsx`,
 - **"Start next" and the count follow the scheduler's order, never the order picked
   for reading** (`queuedInSchedulerOrder`). A sort changes what the list shows, not
   what runs.
+- **A drag is followed by a re-read of the queue**: the rows keep their old
+  `position` after an optimistic drop, and "position descending" and the shortest-first
+  tie-break sort by it.
 - The choice is kept in `queue.pending_sort_by` / `queue.pending_sort_asc`, as the
   History's is in `queue.history_sort_*`. An unknown value reads as the default.
 - The demo's `queue_shortest_first` is off, or the sort and the handles would be

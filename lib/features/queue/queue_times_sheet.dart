@@ -44,7 +44,7 @@ Future<void> showQueueTimesSheet(BuildContext context, QueueItem item) {
                         Text(
                           time.seconds == null
                               ? '—'
-                              : formatMinutes(l10n, time.seconds! ~/ 60),
+                              : formatSeconds(l10n, time.seconds!),
                           style: t.monoLabel,
                         ),
                       ],

@@ -124,6 +124,62 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a time under a minute is read in seconds, not as 0 minutes', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      QueueItem.fromJson({
+        'id': 5,
+        'position': 1,
+        'status': 'pending',
+        'print_time_seconds': 45,
+        'library_file_name': 'clip',
+        'variants': [
+          version('P1S', 1, seconds: 30),
+          version('X1C', 2, seconds: 45),
+        ],
+      }),
+    );
+
+    expect(find.textContaining(pl.durationSeconds(45)), findsOneWidget);
+    await tester.tap(byLogId('queue.times'));
+    await tester.pumpAndSettle();
+    expect(find.text(pl.durationSeconds(30)), findsOneWidget);
+    expect(find.textContaining(formatMinutes(pl, 0)), findsNothing);
+  });
+
+  testWidgets('read aloud, the facts do not dangle a dot beside the button', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await open(
+      tester,
+      QueueItem.fromJson({
+        'id': 5,
+        'position': 1,
+        'status': 'pending',
+        'print_time_seconds': 2700,
+        'library_file_name': 'clip',
+        'variants': [version('P1S', 1), version('X1C', 2, seconds: 2700)],
+        'archive_has_slicer_ams_mapping': true,
+      }),
+    );
+
+    final facts = find.byWidgetPredicate(
+      (w) => w is Text && w.textSpan != null && w.style?.fontFamily != null,
+    );
+    for (final node
+        in tester
+            .getSemantics(facts.first)
+            .getSemanticsData()
+            .label
+            .split('\n')) {
+      expect(node, isNot(contains('·')));
+    }
+    handle.dispose();
+  });
+
   testWidgets('a version with no time says so with a dash', (tester) async {
     await open(
       tester,
@@ -322,9 +378,15 @@ void main() {
     await tester.longPress(find.text('other'));
     await tester.pumpAndSettle();
 
-    final node = tester.getSemantics(byLogId('queue.times'));
-    expect(node.flagsCollection.isButton, isFalse);
-    expect(node.hint, isEmpty);
+    // The card is one stop that the selection ticks, as every other card is:
+    // the time is read inside it, and is not a node of its own.
+    expect(byLogId('queue.times'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        RegExp('^clip, .*${RegExp.escape(formatMinutes(pl, 45))}'),
+      ),
+      findsOneWidget,
+    );
     handle.dispose();
   });
 }

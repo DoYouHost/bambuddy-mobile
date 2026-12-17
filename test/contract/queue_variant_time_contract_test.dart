@@ -7,9 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'contract_harness.dart';
 
 /// The time of each alternative of a job (server #3823) against a real server:
-/// what a version carries, and that the job's own time is the longest of them
-/// until a printer takes one. A server before it sends neither key, and the app
-/// then reads the job as exact.
+/// what a version carries, and that the job's own time is the one of its
+/// versions. The versions here are two copies of one file, so every time is
+/// equal and the job reads as exact; that the longest of different times wins is
+/// the unit tests' (`queue_time_up_to_test.dart`). A server before it sends
+/// neither key, and the app then reads the job as exact.
 void main() {
   group('queue variant time contract', skip: contractSkipReason, () {
     late Dio dio;
@@ -40,7 +42,7 @@ void main() {
 
     tearDownAll(() => LibraryRepository(dio).deleteFile(otherFileId));
 
-    test('a version carries its time and the job shows the longest', () async {
+    test('a version carries its time and the job shows it', () async {
       final created = await dio.post<Map<String, dynamic>>(
         Endpoints.queue,
         data: {
@@ -87,13 +89,14 @@ void main() {
       expect([for (final v in item.variants) v.printTimeSeconds], times);
       expect(item.variants.every((v) => v.fileAvailable), isTrue);
       final known = times.nonNulls.where((t) => t > 0).toList();
-      if (known.isNotEmpty) {
-        expect(
-          item.printTimeSeconds,
-          known.reduce((a, b) => a > b ? a : b),
-          reason: 'the longest version, until a printer takes one',
-        );
-      }
+      // The seeded probe is sliced, so it has a time: without one this test
+      // would pass having checked nothing.
+      expect(known, isNotEmpty, reason: 'the probe has a print time');
+      expect(
+        item.printTimeSeconds,
+        known.reduce((a, b) => a > b ? a : b),
+        reason: 'the longest version, until a printer takes one',
+      );
       // The same file twice: every time is equal, so the job is exact.
       expect(item.printTimeIsUpTo, isFalse);
     });
