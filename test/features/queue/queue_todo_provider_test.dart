@@ -226,6 +226,29 @@ void main() {
       expect(container.read(queueTodoProvider).hasError, isFalse);
     });
 
+    test('a build that fails while a refresh is out shows no error before the '
+        'refresh answers', () async {
+      repo.hold = true;
+      container.listen(queueTodoProvider, (_, _) {});
+      await settle();
+      final refreshing = container.read(queueTodoProvider.notifier).refresh();
+      await settle();
+
+      repo.held[0].completeError(Exception('network'));
+      await settle();
+      await settle();
+      expect(
+        container.read(queueTodoProvider).hasError,
+        isFalse,
+        reason: 'the refresh is still on its way',
+      );
+
+      repo.held[1].complete(_todo(3));
+      await refreshing;
+      await settle();
+      expect(container.read(queueTodoProvider).value?.count, 3);
+    });
+
     test('a rebuild that answers first is not swapped for the list it kept '
         'while loading', () async {
       repo.hold = true;

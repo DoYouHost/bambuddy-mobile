@@ -648,6 +648,11 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
   /// has not, since a rebuild keeps the previous list there while it loads.
   int _answered = 0;
 
+  /// The request of the newest generation. A build that fails after a refresh
+  /// went out waits for it instead of flashing its own error over the list
+  /// that refresh is about to bring.
+  Future<QueueTodo>? _newest;
+
   @override
   Future<QueueTodo> build() async {
     // Watched here, read in [_load]: a profile that changes rebuilds the list,
@@ -657,8 +662,9 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
       ..watch(serverProfileProvider)
       ..watch(platesChangedProvider);
     final generation = ++_generation;
+    final request = _newest = _load();
     try {
-      final loaded = await _load();
+      final loaded = await request;
       // A refresh that started after this build has answered already: its list is
       // the newer one. When it has not, this answer stands until it does.
       if (generation < _answered) return state.requireValue;
@@ -667,6 +673,8 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
     } on Object {
       // The same for a failure: it must not replace a list a newer refresh got.
       if (generation < _answered) return state.requireValue;
+      final newer = _newest;
+      if (generation < _generation && newer != null) return newer;
       rethrow;
     }
   }
@@ -686,7 +694,8 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
     // With nothing to keep on screen (the first load failed) a retry shows its
     // spinner, or the button would look dead for as long as the request takes.
     if (state.value == null) state = const AsyncLoading<QueueTodo>();
-    final next = await AsyncValue.guard(_load);
+    final request = _newest = _load();
+    final next = await AsyncValue.guard(() => request);
     if (!ref.mounted || generation != _generation) return;
     // Read after the wait: the build this overlapped may have put a list there.
     final keep = state.value;

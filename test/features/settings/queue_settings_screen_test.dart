@@ -511,6 +511,53 @@ void main() {
     });
   });
 
+  group('two writes to one row', () {
+    testWidgets('a refusal puts back what the server confirmed, not the '
+        'value before the first write', (tester) async {
+      final repo = await pumpScreen(tester, modernSettings());
+      await tester.tap(find.text(pl.queueSettingsPlateClearTitle));
+      await tester.pumpAndSettle();
+      expect(switchFor(tester, pl.queueSettingsPlateClearTitle).value, isTrue);
+
+      repo.failKey = 'require_plate_clear';
+      await tester.tap(find.text(pl.queueSettingsPlateClearTitle));
+      await tester.pumpAndSettle();
+
+      expect(
+        switchFor(tester, pl.queueSettingsPlateClearTitle).value,
+        isTrue,
+        reason: 'the first write was confirmed, so that is what goes back',
+      );
+    });
+
+    testWidgets('a second write refused after the first was confirmed ends on '
+        'what the server holds', (tester) async {
+      final repo = await pumpScreen(tester, modernSettings());
+      final holdingFirst = Completer<void>();
+      final holdingRefusal = Completer<void>();
+      repo.gates['require_plate_clear'] = holdingFirst;
+      repo.failIf = (body) => body['require_plate_clear'] == false;
+      repo.refuseAfter = holdingRefusal;
+
+      await tester.tap(find.text(pl.queueSettingsPlateClearTitle));
+      await tester.pump();
+      await tester.tap(find.text(pl.queueSettingsPlateClearTitle));
+      await tester.pump();
+      // The first lands while the second is still out, then the second fails.
+      holdingFirst.complete();
+      await tester.pumpAndSettle();
+      holdingRefusal.complete();
+      await tester.pumpAndSettle();
+
+      expect(repo.writes, hasLength(2));
+      expect(
+        switchFor(tester, pl.queueSettingsPlateClearTitle).value,
+        isTrue,
+        reason: 'the first write was confirmed while the second was in flight',
+      );
+    });
+  });
+
   testWidgets('nothing is writable until the verdict is in', (tester) async {
     // `permissionProvider` answers "yes" for an identity it does not know yet,
     // so the lock waits for `/auth/me`. Until it answers the controls stay off:
@@ -712,6 +759,12 @@ class _FakeSettingsRepo extends ServerSettingsRepository {
   /// still in flight while another one has already failed.
   final Map<String, Completer<void>> gates = {};
 
+  /// A write that is refused when this says so about its body, whatever its key.
+  bool Function(Map<String, dynamic> body)? failIf;
+
+  /// A refusal waits for this before it is thrown.
+  Completer<void>? refuseAfter;
+
   /// A write naming this key is refused; every other one succeeds. Lets a test
   /// fail exactly one of two writes that are in flight together.
   String? failKey;
@@ -735,13 +788,16 @@ class _FakeSettingsRepo extends ServerSettingsRepository {
   Future<Map<String, dynamic>> update(Map<String, dynamic> changes) async {
     writes.add(changes);
     for (final key in changes.keys) {
-      final gate = gates[key];
+      // Held once: the write that comes after it on the same key is not.
+      final gate = gates.remove(key);
       if (gate != null) await gate.future;
     }
-    final failure = changes.containsKey(failKey)
+    final failure =
+        changes.containsKey(failKey) || (failIf?.call(changes) ?? false)
         ? const ApiException(AppErrorCode.badResponse, statusCode: 500)
         : failWith;
     if (failure == null) return _settings = {..._settings, ...changes};
+    await refuseAfter?.future;
     // What `watching` does in the real repository, which this one bypasses.
     if (failure.code == AppErrorCode.forbidden) {
       writableCapability.observeRefusal();
