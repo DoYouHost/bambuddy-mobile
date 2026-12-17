@@ -1,5 +1,11 @@
+import 'dart:math' as math;
+
 import '../ams/drying_plan_notes.dart';
 import '../ams/drying_presets.dart';
+
+/// `MID_PRINT_FLOOR` and `MID_PRINT_MARGIN` (`drying_plan.py`).
+const _midPrintFloor = 40;
+const _midPrintMargin = 5;
 
 /// The drying plan the demo serves (`GET /printers/{id}/ams/{ams}/drying-plan`,
 /// server #3892), worked out as the server does from what the demo's own trays
@@ -10,10 +16,12 @@ import '../ams/drying_presets.dart';
 /// [spoolMaterial] is what the inventory says is assigned to a slot, by slot: a
 /// slot the printer reports empty but that holds a spool there is planned as
 /// that spool, and marked so (`assigned_not_loaded`). Null where the unit
-/// cannot dry.
+/// cannot dry. While [printing] every temperature is held a little below the
+/// table's (`_mid_print_cap`: 5 °C less, never under 40), as the server does.
 Map<String, dynamic>? demoDryingPlan({
   required int printerId,
   required Map<String, dynamic> unit,
+  required bool printing,
   required String? Function(int slot) spoolMaterial,
 }) {
   final module = unit['module_type'] as String?;
@@ -28,9 +36,9 @@ Map<String, dynamic>? demoDryingPlan({
     final tray = raw as Map<String, dynamic>;
     final slot = tray['id'] as int;
     if (dryerSlots != null && !dryerSlots.contains(slot)) continue;
-    final loaded = (tray['tray_type'] as String?)?.isNotEmpty ?? false;
-    final assigned = loaded ? null : spoolMaterial(slot);
-    final type = loaded ? tray['tray_type'] as String : assigned;
+    final own = (tray['tray_type'] as String?)?.trim() ?? '';
+    final loaded = own.isNotEmpty;
+    final type = loaded ? own : spoolMaterial(slot)?.trim();
     if (type == null || type.isEmpty) {
       rows.add({'slot': slot});
       continue;
@@ -44,7 +52,15 @@ Map<String, dynamic>? demoDryingPlan({
       'name': loaded ? tray['tray_sub_brands'] : null,
       'filament': key,
       'source': 'material',
-      'temp': (ht ? preset.htTemp : preset.temp).clamp(dryingMinTemp, max),
+      'temp': () {
+        final table = (ht ? preset.htTemp : preset.temp).clamp(
+          dryingMinTemp,
+          max,
+        );
+        return printing
+            ? math.max(_midPrintFloor, table - _midPrintMargin)
+            : table;
+      }(),
       'hours': ht ? preset.htHours : preset.hours,
       'assigned_not_loaded': !loaded,
     });
@@ -77,14 +93,15 @@ Map<String, dynamic>? demoDryingPlan({
     'printer_id': printerId,
     'ams_id': unit['id'],
     'dryer': module,
-    'printing': false,
+    'printing': printing,
     'dryer_slots': dryerSlots,
     'temp': temp,
     'hours': hours,
     'filament': counted.isEmpty
         ? null
         : counted.firstWhere((r) => r['limiting'] == true)['filament'],
-    'inlet_safe_temp': null,
+    // No spool is held to a lower temperature by the inlet, so it is the plan's.
+    'inlet_safe_temp': temp,
     'pull_out_slots': const <int>[],
     'limiting_slots': limiting,
     'longest_slots': longest,

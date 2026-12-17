@@ -2347,6 +2347,30 @@ void main() {
         expect(find.text('65°C · ${pl.ctrlDryHours(12)}'), findsOneWidget);
       });
 
+      testWidgets('the pull-out note offers only what the dryer reaches', (
+        tester,
+      ) async {
+        // An AMS 2 Pro stops at 65 °C: a plan asking more is offered at 65.
+        await openSheet(
+          tester,
+          plan: mixed(temp: 80, inletSafeTemp: 55, pullOut: [0]),
+        );
+
+        expect(find.text(pl.ctrlDryPullOutFirst(65)), findsOneWidget);
+        expect(find.text(pl.ctrlDryPullOutFirst(80)), findsNothing);
+      });
+
+      testWidgets('with nothing above the safe temperature once held to the '
+          'dryer, there is no opt-in', (tester) async {
+        await openSheet(
+          tester,
+          plan: mixed(temp: 70, inletSafeTemp: 65, pullOut: [0]),
+        );
+
+        expect(byLogId('drying.pull_out'), findsNothing);
+        expect(byLogId('drying.keep_loaded'), findsNothing);
+      });
+
       testWidgets('a temperature past a spool is warned about', (tester) async {
         await openSheet(tester, plan: mixed());
         await tester.ensureVisible(dryPreset('65°'));
@@ -2599,6 +2623,48 @@ void main() {
           expect(
             commands.calls.where((c) => c.startsWith('dryStart')).single,
             endsWith(':rotate'),
+          );
+        });
+
+        testWidgets('a spool fed to the toolhead during the restart wait '
+            'turns the rotation off', (tester) async {
+          final item = realItem(
+            unit: running,
+            trays: free,
+            top: {'state': 'IDLE', 'tray_now': 255},
+          );
+          final live = _SeededStatuses(item.status!);
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          // Idle by now, but a slot is in the tube: the firmware would refuse a
+          // start that turns the spools.
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              trays: {
+                for (var i = 0; i < 4; i++)
+                  i: <String, Object?>{'state': i == 0 ? 11 : 10},
+              },
+              top: {'state': 'IDLE', 'tray_now': 255},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            isNot(contains('rotate')),
           );
         });
 
@@ -2938,6 +3004,70 @@ void main() {
 
           expect(byLogId('drying.restart'), findsNothing);
           expect(byLogId('drying.start'), findsOneWidget);
+        });
+
+        testWidgets('Back after a refused restart takes its warning away', (
+          tester,
+        ) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = _SeededStatuses(item.status!);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          // The AMS stops heating but spends the wait cooling (phase 3): not
+          // drying any more, and not idle either.
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 3},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 20));
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          expect(byLogId('drying.restart'), findsOneWidget);
+
+          await tester.tap(byLogId('drying.change_back'));
+          await _settleCard(tester);
+
+          expect(byLogId('drying.start'), findsOneWidget);
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsNothing);
+        });
+
+        testWidgets('a cycle that starts again after one ended under Change '
+            'is shown running, not as settings', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = _SeededStatuses(item.status!);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await _settleCard(tester);
+          expect(byLogId('drying.start'), findsOneWidget);
+
+          // Auto-drying (or the printer's screen) starts another.
+          live.put(realItem(unit: running, top: {'state': 'IDLE'}).status!);
+          await _settleCard(tester);
+
+          expect(byLogId('drying.stop'), findsOneWidget);
+          expect(byLogId('drying.restart'), findsNothing);
         });
 
         testWidgets('a restart gives up after fifteen checks, not sixteen '

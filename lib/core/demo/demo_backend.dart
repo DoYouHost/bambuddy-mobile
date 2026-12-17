@@ -308,25 +308,24 @@ class DemoBackend {
   final Map<int, int> _airductMode = {};
   // Fan overrides for the primary demo printer, keyed by fan id.
   final Map<String, int> _fanSpeeds = {};
-  // AMS drying: minutes remaining keyed by ams id (demo doesn't count down).
+  // AMS drying: the length of the cycle in minutes, keyed by ams id; what is left
+  // of it is [_dryLeft].
   final Map<int, int> _dryTime = {};
 
   /// When each running cycle started, by AMS id: the minutes left count down
   /// from it, so the time and the bar move as they do on a printer.
   final Map<int, DateTime> _dryStarted = {};
 
-  /// Minutes of drying left in the cycle on AMS [amsId]; 0 once it has run its
-  /// length, which also ends it.
+  /// Minutes of drying left in the cycle on AMS [amsId], 0 once it has run its
+  /// length. Only reads: a status asks it more than once, and an answer that ended
+  /// the cycle halfway through would give one payload two states. An elapsed time
+  /// below zero (the clock stepped back) is none.
   int _dryLeft(int amsId) {
     final total = _dryTime[amsId] ?? 0;
     final started = _dryStarted[amsId];
     if (total <= 0 || started == null) return total;
-    final left = total - clock.now().difference(started).inMinutes;
-    if (left > 0) return left;
-    _dryTime[amsId] = 0;
-    _dryStarted.remove(amsId);
-    _dryCycle.remove(amsId);
-    return 0;
+    final elapsed = math.max(0, clock.now().difference(started).inMinutes);
+    return math.max(0, total - elapsed);
   }
 
   /// What the running cycle was started with, by AMS id: the printer does not
@@ -630,7 +629,7 @@ class DemoBackend {
         }
         if (at(2, 'status')) return demoOk(statusJson(pid));
         if (at(2, 'ams') && at(4, 'drying-plan')) {
-          return _dryingPlan(pid, int.tryParse(s[3]));
+          return _dryingPlan(pid, int.tryParse(s[3]), q);
         }
         // The demo's user holds camera:view, so the app never asks; kept for the
         // route table to be whole.
@@ -3052,7 +3051,8 @@ class DemoBackend {
       null,
       '61C680FF',
     ];
-    final drying = _dryLeft(ams3hUnit) > 0;
+    final dryLeft = _dryLeft(ams3hUnit);
+    final drying = dryLeft > 0;
     return {
       ..._idleReport(7),
       'name': 'H3C',
@@ -3074,9 +3074,9 @@ class DemoBackend {
           'module_type': 'n10a',
           'humidity': 33,
           'temp': 27.6,
-          'dry_time': _dryLeft(ams3hUnit),
+          'dry_time': dryLeft,
           'dry_status': drying ? 2 : 0,
-          ..._dryCycleOf(ams3hUnit),
+          ..._dryCycleOf(ams3hUnit, dryLeft),
           'dryer_slots': const [5, 7],
           'dryer_humidity': drying ? 25 : 31,
           'dryer_temp': drying ? 55.5 : 27.9,
@@ -3662,8 +3662,8 @@ class DemoBackend {
   }
 
   /// The fields a running cycle adds to its unit; none while it is idle.
-  Map<String, dynamic> _dryCycleOf(int amsId) {
-    final cycle = _dryLeft(amsId) > 0 ? _dryCycle[amsId] : null;
+  Map<String, dynamic> _dryCycleOf(int amsId, int left) {
+    final cycle = left > 0 ? _dryCycle[amsId] : null;
     return cycle == null
         ? const {}
         : {
@@ -3674,23 +3674,32 @@ class DemoBackend {
   }
 
   /// `GET /printers/{id}/ams/{ams}/drying-plan` (#3892).
-  DemoResult _dryingPlan(int printerId, int? amsId) {
+  DemoResult _dryingPlan(int printerId, int? amsId, Map<String, String> q) {
     final units = (statusData(printerId)['ams'] as List?) ?? const [];
     final unit = [
       for (final u in units)
         if ((u as Map<String, dynamic>)['id'] == amsId) u,
     ].firstOrNull;
     if (unit == null) return demoRefuse(404, 'AMS unit not found');
+    // As the server reads it: the query, else whether the printer prints now.
+    final printing = switch (q['printing']) {
+      'true' => true,
+      'false' => false,
+      _ => statusData(printerId)['state'] == 'RUNNING',
+    };
     final plan = demoDryingPlan(
       printerId: printerId,
       unit: unit,
+      printing: printing,
       spoolMaterial: (slot) {
         for (final a in _assignments) {
           if (a['printer_id'] == printerId &&
               a['ams_id'] == amsId &&
               a['tray_id'] == slot) {
             for (final spool in _spools) {
-              if (spool['id'] == a['spool_id']) {
+              // An archived spool is not planned (`assigned_trays`).
+              if (spool['id'] == a['spool_id'] &&
+                  spool['archived_at'] == null) {
                 return spool['material'] as String?;
               }
             }
@@ -3710,9 +3719,14 @@ class DemoBackend {
     'temp': _r1(28.5 + _wiggle(0.5, periodSec: 300)),
     'is_ams_ht': false,
     'module_type': 'n3f', // AMS 2 Pro — drying-capable
-    'dry_time': _dryLeft(0),
-    'dry_status': _dryLeft(0) > 0 ? 2 : 0,
-    ..._dryCycleOf(0),
+    ...() {
+      final left = _dryLeft(0);
+      return {
+        'dry_time': left,
+        'dry_status': left > 0 ? 2 : 0,
+        ..._dryCycleOf(0, left),
+      };
+    }(),
     'tray': [
       _tray(
         0,

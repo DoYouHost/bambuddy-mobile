@@ -441,11 +441,19 @@ void main() {
   });
 
   group('the drying plan the demo serves (#3892)', () {
-    Map<String, dynamic> plan(DemoBackend backend, int printer, int ams) =>
+    Map<String, dynamic> plan(
+      DemoBackend backend,
+      int printer,
+      int ams, {
+      bool? printing,
+    }) =>
         backend
                 .handle(
                   'GET',
-                  Uri.parse('/api/v1/printers/$printer/ams/$ams/drying-plan'),
+                  Uri.parse(
+                    '/api/v1/printers/$printer/ams/$ams/drying-plan'
+                    '${printing == null ? '' : '?printing=$printing'}',
+                  ),
                   null,
                 )
                 .body!
@@ -453,7 +461,7 @@ void main() {
 
     test('a mixed dryer: the lowest temperature, the longest time, who sets '
         'them, and a spool put in but not loaded', () {
-      final p = plan(DemoBackend.fresh(), 1, 0);
+      final p = plan(DemoBackend.fresh(), 1, 0, printing: false);
 
       // PLA 45 °C / 12 h twice, a PETG that takes 65 °C, and a PA-CF
       // assigned to the blank fourth slot.
@@ -469,10 +477,45 @@ void main() {
       expect(trays[3]['assigned_not_loaded'], isTrue);
       expect(trays[3]['material'], 'PA');
       expect(trays[0]['assigned_not_loaded'], isFalse);
+      // Nothing to pull out of the inlet: the plan's own temperature is safe.
+      expect(p['inlet_safe_temp'], 45);
+      expect(p['pull_out_slots'], isEmpty);
+    });
+
+    test('while it prints the plan is cooler, never under 40 °C, as the '
+        'server holds it', () {
+      final backend = DemoBackend.fresh();
+      // The X1 Carbon is the demo's printing machine: asked with no `printing`
+      // it follows that.
+      for (final p in [
+        plan(backend, 1, 0),
+        plan(backend, 1, 0, printing: true),
+      ]) {
+        expect(p['printing'], isTrue);
+        expect(p['temp'], 40, reason: 'PLA 45 less 5, held at the floor');
+        final trays = (p['trays'] as List).cast<Map<String, dynamic>>();
+        expect(trays[2]['temp'], 60, reason: 'PETG 65 less 5');
+      }
+      expect(plan(backend, 1, 0, printing: false)['temp'], 45);
+    });
+
+    test('an archived spool put in a slot is not planned', () {
+      final backend = DemoBackend.fresh();
+      // Spool 8 is the archived ABS.
+      backend.handle('POST', Uri.parse('/api/v1/inventory/assignments'), {
+        'spool_id': 8,
+        'printer_id': 1,
+        'ams_id': 0,
+        'tray_id': 3,
+        'move': true,
+      });
+      final trays = (plan(backend, 1, 0, printing: false)['trays'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(trays[3].containsKey('source'), isFalse);
     });
 
     test('an AMS 3H plans only the slots its dryer heats', () {
-      final p = plan(DemoBackend.fresh(), 7, 32);
+      final p = plan(DemoBackend.fresh(), 7, 32, printing: false);
 
       expect(p['dryer'], 'n10a');
       expect(p['dryer_slots'], [5, 7]);
@@ -547,6 +590,10 @@ void main() {
         expect(unit()['dry_time'], 390);
         expect(unit()['dry_status'], 2);
         expect(unit()['dry_duration_hours'], 8);
+      });
+      // A clock that stepped back is no time elapsed, not a longer cycle.
+      withClock(Clock.fixed(t0.subtract(const Duration(minutes: 30))), () {
+        expect(unit()['dry_time'], 480);
       });
       withClock(Clock.fixed(t0.add(const Duration(hours: 8, minutes: 1))), () {
         expect(unit()['dry_time'], 0);

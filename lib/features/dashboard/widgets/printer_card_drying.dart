@@ -274,10 +274,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
     final temp = _temp;
     final hours = _hours;
     final filament = _filament;
-    final rotate = _rotating(
-      _liveOf(providers),
-      providers.read(printerStatusesProvider)[widget.printerId],
-    );
+    final wantRotate = _rotate;
     setState(() {
       _busy = true;
       _restartRefused = false;
@@ -310,13 +307,22 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       }
       return;
     }
+    // Decided now, not when Restart was tapped: a spool fed to the toolhead
+    // during the wait locks the unit, and the firmware refuses a start that
+    // turns them.
     final result = await controls.startDrying(
       widget.printerId,
       amsId: widget.amsId,
       temp: temp,
       duration: hours,
       filament: filament,
-      rotateTray: rotate,
+      rotateTray:
+          wantRotate &&
+          _rotating(
+            _liveOf(providers),
+            providers.read(printerStatusesProvider)[widget.printerId],
+            wanted: true,
+          ),
     );
     if (mounted) navigator.pop();
     snackOutcome(messenger, result, l10n);
@@ -357,6 +363,25 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
         final status = all[widget.printerId];
         return '${status?.state}|${[for (final t in status?.vtTray ?? const <AmsTray>[]) '${t.id}:${t.trayType}:${t.trayInfoIdx}'].join(',')}';
       }),
+    );
+    // A cycle that ends under its own settings turns them back into a plain
+    // start, and one that begins afterwards shows as running: neither leaves
+    // the sheet stuck in Change (`dryingInChangeView`).
+    ref.listen(
+      printerStatusesProvider.select((all) {
+        for (final u in all[widget.printerId]?.ams ?? const <AmsUnit>[]) {
+          if (u.id == widget.amsId) return u.isDrying;
+        }
+        return widget.unit.isDrying;
+      }),
+      (was, now) {
+        if (mounted && was == true && !now && !_busy) {
+          setState(() {
+            _changing = false;
+            _restartRefused = false;
+          });
+        }
+      },
     );
     final planKey = _planKey = (
       printerId: widget.printerId,
@@ -453,14 +478,18 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
   static bool _loadedInTube(AmsUnit unit, PrinterStatus? status) {
     final trays = unit.trays ?? const <AmsTray>[];
     if (trays.any((t) => t.state == 11)) return true;
-    final now = status?.trayNow;
     final id = unit.id;
-    if (now != null && id != null) {
-      for (final t in trays) {
-        final tray = t.id;
-        if (tray != null &&
-            globalTrayId(amsId: id, trayId: tray, amsType: unit.amsType) ==
-                now) {
+    // A unit with no id is none of the printer's: nothing it reports names it.
+    if (id == null) return false;
+    final now = status?.trayNow;
+    if (now != null) {
+      for (final (i, _) in trays.indexed) {
+        if (globalTrayId(
+              amsId: id,
+              trayId: unit.slotAt(i),
+              amsType: unit.amsType,
+            ) ==
+            now) {
           return true;
         }
       }
@@ -472,8 +501,8 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
 
   /// Whether the spools are turned in the cycle that is sent: the switch is on
   /// and nothing locks them. An AMS 3H cannot turn them, so it never is.
-  bool _rotating(AmsUnit unit, PrinterStatus? status) =>
-      _rotate && !unit.isAms3h && !_loadedInTube(unit, status);
+  bool _rotating(AmsUnit unit, PrinterStatus? status, {bool? wanted}) =>
+      (wanted ?? _rotate) && !unit.isAms3h && !_loadedInTube(unit, status);
 
   /// The key the build last asked the plan under, for a listener that fires
   /// outside it.
@@ -537,7 +566,12 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
               label: l10n.back,
               id: 'drying.change_back',
               busy: false,
-              onTap: _busy ? null : () => setState(() => _changing = false),
+              onTap: _busy
+                  ? null
+                  : () => setState(() {
+                      _changing = false;
+                      _restartRefused = false;
+                    }),
             ),
           ),
           const SizedBox(width: DashSpace.md),
@@ -698,6 +732,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
         onUseTemp: (_) {},
         header: null,
         enabled: !_busy,
+        maxTemp: _maxTemp,
       ),
     ];
   }
@@ -738,10 +773,11 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
   /// loaded to the toolhead.
   List<Widget> _rotateRow(AmsUnit unit, DashTokens t, AppLocalizations l10n) {
     if (unit.isAms3h) return const [];
-    final status = ref.watch(
-      printerStatusesProvider.select((all) => all[widget.printerId]),
+    final blocked = ref.watch(
+      printerStatusesProvider.select(
+        (all) => _loadedInTube(unit, all[widget.printerId]),
+      ),
     );
-    final blocked = _loadedInTube(unit, status);
     final on = _rotate && !blocked;
     return [
       const SizedBox(height: DashSpace.sm),
@@ -750,9 +786,13 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
         enabled: !blocked,
         label: l10n.ctrlDryRotate,
         excludeSemantics: true,
-        onTap: blocked ? null : () => setState(() => _rotate = !_rotate),
+        onTap: blocked || _busy
+            ? null
+            : () => setState(() => _rotate = !_rotate),
         child: InkWell(
-          onTap: blocked ? null : () => setState(() => _rotate = !_rotate),
+          onTap: blocked || _busy
+              ? null
+              : () => setState(() => _rotate = !_rotate),
           borderRadius: BorderRadius.circular(DashRadius.md),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: DashSize.d48),
@@ -815,6 +855,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
           loading: loading,
           failed: failed,
           enabled: !_busy,
+          maxTemp: _maxTemp,
           header: '$_temp°C · ${l10n.ctrlDryHours(_hours)}',
         ),
         const SizedBox(height: DashSpace.lg),
@@ -1071,13 +1112,13 @@ List<_DryerRow> _dryerRows(
         ].firstOrNull;
         final tray = index == null ? null : trays[index];
         final planned = plan?.tray(slot);
-        final spool = assigned.forAmsSlot(unit.id ?? 0, slot);
         final loaded = tray != null && !tray.isEmpty;
-        final notLoaded =
-            !loaded &&
-            (planned?.assignedNotLoaded ?? false) &&
-            !(planned?.bypass ?? false);
         final bypass = !loaded && (planned?.bypass ?? false);
+        // A bypass inlet's filament is what is in the dryer, not what the slot
+        // was last assigned: the server plans the inlet first (`blank_slot_trays`).
+        final spool = bypass ? null : assigned.forAmsSlot(unit.id ?? 0, slot);
+        final notLoaded =
+            !loaded && (planned?.assignedNotLoaded ?? false) && !bypass;
         final present = loaded || notLoaded || bypass;
         String label = '';
         String? material;
@@ -1164,6 +1205,7 @@ class _DryerSlots extends ConsumerWidget {
     this.loading = false,
     this.failed = false,
     this.enabled = true,
+    this.maxTemp = 85,
   });
 
   final int printerId;
@@ -1193,6 +1235,9 @@ class _DryerSlots extends ConsumerWidget {
   /// Whether a row opens its slot. Not while the sheet has a request out: a sheet
   /// opened on top of it would take the sheet's own close for its own.
   final bool enabled;
+
+  /// The hottest this dryer goes, which bounds what the pull-out note offers.
+  final int maxTemp;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1356,8 +1401,13 @@ class _DryerSlots extends ConsumerWidget {
     DryingPlan plan,
     String Function(int slot) spoolAt,
   ) {
-    final higher = plan.temp!;
-    final safe = plan.inletSafeTemp!;
+    // Both are held to what the dryer reaches: the button sets the sheet's
+    // temperature, which cannot leave that range, and a label for one that does
+    // would promise a value the slider cannot hold.
+    final higher = plan.temp!.clamp(dryingMinTemp, maxTemp);
+    final safe = plan.inletSafeTemp!.clamp(dryingMinTemp, maxTemp);
+    // Nothing to opt into when the two are the same once held there.
+    if (higher <= safe) return const SizedBox.shrink();
     final atHigher = currentTemp == higher;
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.md),

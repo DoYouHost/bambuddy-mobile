@@ -710,7 +710,7 @@ before a server restart has the time alone), the readings, and Change | Stop.
   on an AMS 3H, which cannot turn its spools. A slot loaded to the toolhead locks the whole
   unit's spools (`amsHasLoadedTray`: a tray in state 11, the printer's active tray, a hotend's
   feed), so the switch is off with the reason under it, and a switch left on before a slot was
-  loaded is not sent. Restart and a scheduled run carry it too. The contract stack has no dryer
+  loaded is not sent. Restart and a scheduled run carry it too; a restart decides at the moment it starts, since a spool fed to the toolhead during its wait locks the unit and the firmware refuses a start that turns them. A pull-out note offers only temperatures the dryer reaches, and none when the two come to the same. The contract stack has no dryer
   that can turn spools, so the request is recorded (`ams_drying_start_rotate.json`) and not
   replayed.
 - **Not built**: the assign dialog's rules for a tagged spool.
