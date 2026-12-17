@@ -5487,5 +5487,7 @@
   "ctrlDryStopTitle": "Arrêter le séchage ?",
   "ctrlDryStopBody": "{ams} arrête de chauffer maintenant et le cycle prend fin.",
   "ctrlDrySlotAssign": "Ouvre l'emplacement pour assigner une bobine",
-  "ctrlDryDryerSlotsUnknown": "L'AMS n'a pas encore indiqué quels emplacements son séchoir chauffe"
+  "ctrlDryDryerSlotsUnknown": "L'AMS n'a pas encore indiqué quels emplacements son séchoir chauffe",
+  "ctrlDryRotate": "Faire tourner les bobines pendant le séchage",
+  "ctrlDryRotateUnavailable": "Un emplacement de cet AMS est chargé jusqu'à la tête, les bobines ne peuvent donc pas tourner. Rétractez d'abord le filament."
 }

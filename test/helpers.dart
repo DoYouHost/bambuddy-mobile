@@ -1137,7 +1137,10 @@ class RecordingCommands implements PrinterCommandsRepository {
     required int temp,
     required int duration,
     String filament = '',
-  }) => _do('dryStart:$id:$amsId:$temp:$duration:$filament');
+    bool rotateTray = false,
+  }) => _do(
+    'dryStart:$id:$amsId:$temp:$duration:$filament${rotateTray ? ':rotate' : ''}',
+  );
   @override
   Future<void> stopDrying(int id, {required int amsId}) =>
       _do('dryStop:$id:$amsId');

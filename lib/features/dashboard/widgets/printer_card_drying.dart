@@ -77,6 +77,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
   bool _inChange(AmsUnit unit) =>
       _changing && (unit.isDrying || _busy || _restartRefused);
 
+  /// The switch: turn the unit's spools during the cycle. What is sent is
+  /// [_rotating], which also needs the unit's spools to be free to turn.
+  bool _rotate = false;
+
   /// The slot rows are folded into one line until it is tapped.
   bool _slotsOpen = false;
 
@@ -195,6 +199,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
         temp: _temp,
         durationHours: _hours,
         filament: _filament,
+        rotateTray: _rotating(
+          _liveOf(providers),
+          providers.read(printerStatusesProvider)[widget.printerId],
+        ),
         startAfter: startAfter,
       );
       providers.invalidate(scheduledDryingsProvider);
@@ -266,6 +274,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
     final temp = _temp;
     final hours = _hours;
     final filament = _filament;
+    final rotate = _rotating(
+      _liveOf(providers),
+      providers.read(printerStatusesProvider)[widget.printerId],
+    );
     setState(() {
       _busy = true;
       _restartRefused = false;
@@ -304,6 +316,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       temp: temp,
       duration: hours,
       filament: filament,
+      rotateTray: rotate,
     );
     if (mounted) navigator.pop();
     snackOutcome(messenger, result, l10n);
@@ -431,6 +444,36 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       ),
     );
   }
+
+  /// Whether a slot of [unit] has its filament in the tube, which locks the
+  /// whole unit: its spools turn as one mechanism, so one loaded slot stops all
+  /// of them (`amsHasLoadedTray`). Bambu reports a tray in the tube as state 11;
+  /// the active slot and each hotend's feed are asked too, since the state code
+  /// differs by firmware.
+  static bool _loadedInTube(AmsUnit unit, PrinterStatus? status) {
+    final trays = unit.trays ?? const <AmsTray>[];
+    if (trays.any((t) => t.state == 11)) return true;
+    final now = status?.trayNow;
+    final id = unit.id;
+    if (now != null && id != null) {
+      for (final t in trays) {
+        final tray = t.id;
+        if (tray != null &&
+            globalTrayId(amsId: id, trayId: tray, amsType: unit.amsType) ==
+                now) {
+          return true;
+        }
+      }
+    }
+    return (status?.extruderSlots?.values ?? const <ExtruderSlot>[]).any(
+      (slot) => slot.amsId == id && slot.hasFilament,
+    );
+  }
+
+  /// Whether the spools are turned in the cycle that is sent: the switch is on
+  /// and nothing locks them. An AMS 3H cannot turn them, so it never is.
+  bool _rotating(AmsUnit unit, PrinterStatus? status) =>
+      _rotate && !unit.isAms3h && !_loadedInTube(unit, status);
 
   /// The key the build last asked the plan under, for a listener that fires
   /// outside it.
@@ -690,6 +733,49 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
     );
   }
 
+  /// "Rotate spool during drying" (the web's switch): not on an AMS 3H, which
+  /// cannot turn its spools, and off, with the reason under it, while a slot is
+  /// loaded to the toolhead.
+  List<Widget> _rotateRow(AmsUnit unit, DashTokens t, AppLocalizations l10n) {
+    if (unit.isAms3h) return const [];
+    final status = ref.watch(
+      printerStatusesProvider.select((all) => all[widget.printerId]),
+    );
+    final blocked = _loadedInTube(unit, status);
+    final on = _rotate && !blocked;
+    return [
+      const SizedBox(height: DashSpace.sm),
+      Semantics(
+        toggled: on,
+        enabled: !blocked,
+        label: l10n.ctrlDryRotate,
+        excludeSemantics: true,
+        onTap: blocked ? null : () => setState(() => _rotate = !_rotate),
+        child: InkWell(
+          onTap: blocked ? null : () => setState(() => _rotate = !_rotate),
+          borderRadius: BorderRadius.circular(DashRadius.md),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: DashSize.d48),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.ctrlDryRotate,
+                    style: t.body.copyWith(
+                      color: blocked ? t.textTertiary : t.textPrimary,
+                    ),
+                  ),
+                ),
+                PillSwitch(on: on, tokens: t),
+              ],
+            ),
+          ),
+        ),
+      ).tagged('drying.rotate'),
+      if (blocked) Text(l10n.ctrlDryRotateUnavailable, style: t.bodySoft),
+    ];
+  }
+
   List<Widget> _setupBody(
     AmsUnit unit,
     DryingPlan? plan,
@@ -766,6 +852,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
           _hours = v;
         }),
       ),
+      ..._rotateRow(unit, t, l10n),
       if (!_inChange(unit)) ..._startWhen(l10n),
       if (_restartRefused) ...[
         const SizedBox(height: DashSpace.lg),
@@ -893,6 +980,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
               temp: _temp,
               duration: _hours,
               filament: _filament,
+              rotateTray: _rotating(
+                _liveOf(ProviderScope.containerOf(context)),
+                ref.read(printerStatusesProvider)[widget.printerId],
+              ),
             ),
       );
       return;
@@ -1125,14 +1216,7 @@ class _DryerSlots extends ConsumerWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            l10n.ctrlDryDryerSlots.toUpperCase(),
-            style: t.micro.copyWith(
-              color: t.textSecondary,
-              letterSpacing: 0.8,
-              fontWeight: DashWeight.medium,
-            ),
-          ),
+          SectionLabel(l10n.ctrlDryDryerSlots),
           note(l10n.ctrlDryDryerSlotsUnknown, t.textSecondary),
           if (loading) note(l10n.ctrlDryPlanLoading, t.textSecondary),
           if (failed) note(l10n.ctrlDryPlanFailed, t.warningInk),
@@ -1168,16 +1252,7 @@ class _DryerSlots extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
           children: [
-            Expanded(
-              child: Text(
-                l10n.ctrlDryDryerSlots.toUpperCase(),
-                style: t.micro.copyWith(
-                  color: t.textSecondary,
-                  letterSpacing: 0.8,
-                  fontWeight: DashWeight.medium,
-                ),
-              ),
-            ),
+            Expanded(child: SectionLabel(l10n.ctrlDryDryerSlots)),
             if (header != null) Text(header!, style: t.monoLabel),
           ],
         ),
@@ -1342,10 +1417,11 @@ class _Swatches extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    const size = 20.0;
-    const step = 12.0;
+    const size = DashSize.d20;
+    const step = DashSize.d12;
+    final span = size + step * max(rows.length - 1, 0);
     return SizedBox(
-      width: size + step * (rows.length - 1).clamp(0, 99),
+      width: span,
       height: size,
       child: Stack(
         children: [
@@ -1358,7 +1434,10 @@ class _Swatches extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: colorFromHex(row.colour),
                   shape: BoxShape.circle,
-                  border: Border.all(color: t.subCard, width: 2),
+                  border: Border.all(
+                    color: t.subCard,
+                    width: DashStroke.regular,
+                  ),
                 ),
               ),
             ),
@@ -1419,8 +1498,8 @@ class _DryerSlotRow extends ConsumerWidget {
       child: Row(
         children: [
           Container(
-            width: 20,
-            height: 20,
+            width: DashSize.d20,
+            height: DashSize.d20,
             decoration: BoxDecoration(
               color: row.empty ? null : colorFromHex(row.colour),
               shape: BoxShape.circle,
@@ -1464,7 +1543,7 @@ class _DryerSlotRow extends ConsumerWidget {
           if (showTemp && !row.empty) ...[
             const SizedBox(width: DashSpace.sm),
             SizedBox(
-              width: 44,
+              width: DashSize.d48,
               child: Text(
                 temp == null ? '–' : '$temp°',
                 textAlign: TextAlign.end,

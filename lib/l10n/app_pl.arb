@@ -4798,5 +4798,7 @@
   "ctrlDryStopTitle": "Zatrzymać suszenie?",
   "ctrlDryStopBody": "{ams} przestaje się grzać, a cykl się kończy.",
   "ctrlDrySlotAssign": "Otwiera slot, by przypisać szpulę",
-  "ctrlDryDryerSlotsUnknown": "AMS nie zgłosił jeszcze, które sloty grzeje jego suszarka"
+  "ctrlDryDryerSlotsUnknown": "AMS nie zgłosił jeszcze, które sloty grzeje jego suszarka",
+  "ctrlDryRotate": "Obracaj szpule podczas suszenia",
+  "ctrlDryRotateUnavailable": "Slot w tym AMS jest załadowany do głowicy, więc szpule nie mogą się obracać. Najpierw wycofaj filament."
 }

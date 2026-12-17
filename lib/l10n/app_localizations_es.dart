@@ -12739,4 +12739,11 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get ctrlDryDryerSlotsUnknown =>
       'El AMS aún no ha informado de qué ranuras calienta su secador';
+
+  @override
+  String get ctrlDryRotate => 'Girar las bobinas durante el secado';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Una ranura de este AMS está cargada hasta el cabezal, así que las bobinas no pueden girar. Retrae antes el filamento.';
 }

@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/models/printer_provider.dart';
+import 'package:clock/clock.dart';
 import 'package:bambuddy_mobile/core/models/discovery.dart';
 import 'package:bambuddy_mobile/data/discovery_repository.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
@@ -450,11 +451,12 @@ void main() {
                 .body!
             as Map<String, dynamic>;
 
-    test('a mixed dryer: the lowest temperature, the longest time, and who '
-        'sets them', () {
+    test('a mixed dryer: the lowest temperature, the longest time, who sets '
+        'them, and a spool put in but not loaded', () {
       final p = plan(DemoBackend.fresh(), 1, 0);
 
-      // PLA 45 °C / 12 h twice, a PETG that takes 65 °C, and an empty slot.
+      // PLA 45 °C / 12 h twice, a PETG that takes 65 °C, and a PA-CF
+      // assigned to the blank fourth slot.
       expect(p['dryer'], 'n3f');
       expect(p['temp'], 45);
       expect(p['hours'], 12);
@@ -464,24 +466,23 @@ void main() {
       expect(trays[2]['temp'], 65);
       expect(trays[0]['limiting'], isTrue);
       expect(trays[2]['limiting'], isFalse);
-      expect(
-        trays[3].containsKey('source'),
-        isFalse,
-        reason: 'empty adds nothing',
-      );
+      expect(trays[3]['assigned_not_loaded'], isTrue);
+      expect(trays[3]['material'], 'PA');
+      expect(trays[0]['assigned_not_loaded'], isFalse);
     });
 
-    test('an AMS 3H plans only the slots its dryer heats, and counts a spool '
-        'put in but not loaded', () {
+    test('an AMS 3H plans only the slots its dryer heats', () {
       final p = plan(DemoBackend.fresh(), 7, 32);
 
       expect(p['dryer'], 'n10a');
       expect(p['dryer_slots'], [5, 7]);
       final trays = (p['trays'] as List).cast<Map<String, dynamic>>();
       expect(trays.map((t) => t['slot']), [5, 7]);
-      expect(trays[1]['assigned_not_loaded'], isTrue);
-      expect(trays[1]['material'], 'TPU');
-      expect(trays[0]['assigned_not_loaded'], isFalse);
+      expect(
+        trays[1].containsKey('source'),
+        isFalse,
+        reason: 'empty adds nothing',
+      );
     });
 
     test('a unit it does not know, and one that cannot dry, are refused', () {
@@ -521,6 +522,37 @@ void main() {
         null,
       );
       expect(unit().containsKey('dry_target_temp'), isFalse);
+    });
+  });
+
+  group('a demo drying cycle counts down', () {
+    test('from its start, and ends at its length', () {
+      final backend = DemoBackend.fresh();
+      final t0 = DateTime.utc(2026, 12, 17, 8);
+      Map<String, dynamic> unit() =>
+          ((backend.statusData(1)['ams'] as List).first
+              as Map<String, dynamic>);
+
+      withClock(Clock.fixed(t0), () {
+        backend.handle(
+          'POST',
+          Uri.parse(
+            '/api/v1/printers/1/drying/start?ams_id=0&temp=55&duration=8&filament=PLA',
+          ),
+          null,
+        );
+        expect(unit()['dry_time'], 480);
+      });
+      withClock(Clock.fixed(t0.add(const Duration(minutes: 90))), () {
+        expect(unit()['dry_time'], 390);
+        expect(unit()['dry_status'], 2);
+        expect(unit()['dry_duration_hours'], 8);
+      });
+      withClock(Clock.fixed(t0.add(const Duration(hours: 8, minutes: 1))), () {
+        expect(unit()['dry_time'], 0);
+        expect(unit()['dry_status'], 0);
+        expect(unit().containsKey('dry_target_temp'), isFalse);
+      });
     });
   });
 
@@ -2387,6 +2419,20 @@ void main() {
         dio,
       ).fetchStatus(5))!.ams!.first.trays!.first;
       expect(loaded.trayType, isNotNull, reason: 'the configured case');
+      // A4 on the X1 Carbon is the demo's empty slot, and a PA-CF spool is put in
+      // it without its filament fed (what the drying plan counts as "not
+      // loaded"): it is taken off for the case below and given back after.
+      await source.unassignSpool(1, 0, 3);
+      addTearDown(
+        () => source.assignSpool(
+          const SpoolAssignmentDraft(
+            spoolId: 9,
+            printerId: 1,
+            amsId: 0,
+            trayId: 3,
+          ),
+        ),
+      );
       final held = {
         for (final a in await source.fetchAssignments())
           (a.printerId, a.amsId, a.trayId),

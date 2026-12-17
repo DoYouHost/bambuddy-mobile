@@ -3420,5 +3420,7 @@
   "ctrlDryStopTitle": "Parar a secagem?",
   "ctrlDryStopBody": "O {ams} para de aquecer agora e o ciclo termina.",
   "ctrlDrySlotAssign": "Abre o slot para atribuir uma bobina",
-  "ctrlDryDryerSlotsUnknown": "O AMS ainda não indicou quais slots o seu secador aquece"
+  "ctrlDryDryerSlotsUnknown": "O AMS ainda não indicou quais slots o seu secador aquece",
+  "ctrlDryRotate": "Rodar as bobinas durante a secagem",
+  "ctrlDryRotateUnavailable": "Um slot deste AMS está carregado até ao cabeçote, por isso as bobinas não podem rodar. Recolha primeiro o filamento."
 }

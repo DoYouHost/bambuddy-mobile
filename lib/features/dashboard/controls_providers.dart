@@ -418,6 +418,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
     required int temp,
     required int duration,
     String filament = '',
+    bool rotateTray = false,
   }) => _run(
     id,
     ControlAction.dry,
@@ -427,6 +428,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
       temp: temp,
       duration: duration,
       filament: filament,
+      rotateTray: rotateTray,
     ),
   );
 

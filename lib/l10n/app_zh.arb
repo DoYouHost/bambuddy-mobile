@@ -3469,5 +3469,7 @@
   "ctrlDryStopTitle": "停止烘干？",
   "ctrlDryStopBody": "{ams} 将立即停止加热，周期结束。",
   "ctrlDrySlotAssign": "打开料槽以分配料盘",
-  "ctrlDryDryerSlotsUnknown": "AMS 尚未报告其烘干器加热哪些料槽"
+  "ctrlDryDryerSlotsUnknown": "AMS 尚未报告其烘干器加热哪些料槽",
+  "ctrlDryRotate": "烘干时旋转料盘",
+  "ctrlDryRotateUnavailable": "此 AMS 有料槽已装载到工具头，料盘无法旋转。请先退回耗材。"
 }

@@ -2438,6 +2438,217 @@ void main() {
         expect(byLogId('sheet.assign_spool'), findsOneWidget);
       });
 
+      group('rotating the spools', () {
+        // Nothing in the tube: every tray out of state 11, and no active slot.
+        final free = {
+          for (var i = 0; i < 4; i++) i: <String, Object?>{'state': 10},
+        };
+
+        PrinterWithStatus freeItem({Map<String, Object?> unit = const {}}) =>
+            realItem(
+              unit: unit,
+              trays: free,
+              top: {'state': 'IDLE', 'tray_now': 255},
+            );
+
+        testWidgets('the switch is there on an AMS 2 Pro, and what it says '
+            'is sent', (tester) async {
+          final commands = await openSheet(tester, item: freeItem());
+
+          expect(byLogId('drying.rotate'), findsOneWidget);
+          expect(find.text(pl.ctrlDryRotateUnavailable), findsNothing);
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.start'));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            endsWith(':rotate'),
+          );
+        });
+
+        testWidgets('it starts off, and off sends nothing about it', (
+          tester,
+        ) async {
+          final commands = await openSheet(tester, item: freeItem());
+
+          await tester.ensureVisible(byLogId('drying.start'));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            isNot(contains('rotate')),
+          );
+        });
+
+        testWidgets('a slot loaded to the toolhead locks it, with the reason', (
+          tester,
+        ) async {
+          // The fixture's own trays are in the tube (state 11).
+          await openSheet(tester);
+
+          expect(find.text(pl.ctrlDryRotateUnavailable), findsOneWidget);
+        });
+
+        testWidgets('a switch left on is not sent once a slot has been '
+            'loaded', (tester) async {
+          final item = freeItem();
+          final live = _SeededStatuses(item.status!);
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+
+          // A spool is fed to the toolhead while the sheet is open.
+          live.put(
+            realItem(
+              trays: {
+                for (var i = 0; i < 4; i++)
+                  i: <String, Object?>{'state': i == 1 ? 11 : 10},
+              },
+              top: {'state': 'IDLE', 'tray_now': 255},
+            ).status!,
+          );
+          await _settleCard(tester);
+          expect(find.text(pl.ctrlDryRotateUnavailable), findsOneWidget);
+          await tester.ensureVisible(byLogId('drying.start'));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            isNot(contains('rotate')),
+          );
+        });
+
+        testWidgets('the active slot of the printer locks it too', (
+          tester,
+        ) async {
+          // Slot 2 of this unit is the printer's active tray.
+          final item = realItem(
+            trays: free,
+            top: {'state': 'IDLE', 'tray_now': 2},
+          );
+          await openSheet(
+            tester,
+            item: item,
+            extra: [
+              printerStatusesProvider.overrideWith(
+                () => _SeededStatuses(item.status!),
+              ),
+            ],
+          );
+
+          expect(find.text(pl.ctrlDryRotateUnavailable), findsOneWidget);
+        });
+
+        testWidgets('an AMS 3H cannot turn its spools, so it has no switch', (
+          tester,
+        ) async {
+          await openSheet(
+            tester,
+            unit: {
+              'id': 32,
+              'ams_type': 6,
+              'module_type': 'n10a',
+              'dryer_slots': [2, 3],
+            },
+          );
+
+          expect(byLogId('drying.rotate'), findsNothing);
+        });
+
+        testWidgets('a restart carries it', (tester) async {
+          final item = realItem(
+            unit: running,
+            trays: free,
+            top: {'state': 'IDLE', 'tray_now': 255},
+          );
+          final live = _SeededStatuses(item.status!);
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              trays: free,
+              top: {'state': 'IDLE', 'tray_now': 255},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')).single,
+            endsWith(':rotate'),
+          );
+        });
+
+        testWidgets('the request it makes carries rotate_tray', (tester) async {
+          useLogicalWindow(tester, const Size(360, 3000));
+          final dio = testDio();
+          mockServer(dio).onPost(
+            '/api/v1/printers/1/drying/start',
+            (server) => server.reply(200, {'status': 'drying_started'}),
+          );
+          final log = captureRequests(dio);
+          await tester.pumpWidget(
+            _scope(
+              Scaffold(
+                body: SingleChildScrollView(
+                  child: PrinterCard(item: freeItem()),
+                ),
+              ),
+              extra: [
+                printerCommandsRepositoryProvider.overrideWithValue(
+                  PrinterCommandsRepository(dio),
+                ),
+                dryingPlanSupportedProvider.overrideWithValue(
+                  const AsyncData(false),
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.tap(find.text(pl.detailsShow));
+          await _settleCard(tester);
+          await tester.tap(byLogId('printer.drying'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.rotate'));
+          await tester.tap(byLogId('drying.rotate'));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('drying.start'));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+
+          // No dryer in the contract stack can turn spools, so this is not
+          // replayed there; `drying_plan_contract_test.dart` checks the server
+          // names the parameter.
+          expectSentAsRecorded(
+            'ams_drying_start_rotate',
+            writesOf(log.requests),
+          );
+        });
+      });
+
       testWidgets('a presets table that lands after the plan does not undo '
           'it', (tester) async {
         final commands = await openSheet(tester, plan: mixed());

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
+
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:app_util/app_util.dart';
@@ -308,6 +310,24 @@ class DemoBackend {
   final Map<String, int> _fanSpeeds = {};
   // AMS drying: minutes remaining keyed by ams id (demo doesn't count down).
   final Map<int, int> _dryTime = {};
+
+  /// When each running cycle started, by AMS id: the minutes left count down
+  /// from it, so the time and the bar move as they do on a printer.
+  final Map<int, DateTime> _dryStarted = {};
+
+  /// Minutes of drying left in the cycle on AMS [amsId]; 0 once it has run its
+  /// length, which also ends it.
+  int _dryLeft(int amsId) {
+    final total = _dryTime[amsId] ?? 0;
+    final started = _dryStarted[amsId];
+    if (total <= 0 || started == null) return total;
+    final left = total - clock.now().difference(started).inMinutes;
+    if (left > 0) return left;
+    _dryTime[amsId] = 0;
+    _dryStarted.remove(amsId);
+    _dryCycle.remove(amsId);
+    return 0;
+  }
 
   /// What the running cycle was started with, by AMS id: the printer does not
   /// echo it, so the server keeps it (`dry_target_temp`, `dry_filament`,
@@ -669,6 +689,7 @@ class DemoBackend {
           final amsId = intQuery(q, 'ams_id', 0);
           if (s[3] == 'start') {
             _dryTime[amsId] = intQuery(q, 'duration', 4) * 60;
+            _dryStarted[amsId] = clock.now();
             _dryCycle[amsId] = (
               temp: intQuery(q, 'temp', 55),
               hours: intQuery(q, 'duration', 4),
@@ -678,6 +699,7 @@ class DemoBackend {
           }
           if (s[3] == 'stop') {
             _dryTime[amsId] = 0;
+            _dryStarted.remove(amsId);
             _dryCycle.remove(amsId);
             return demoOk(const {'status': 'drying_stopped'});
           }
@@ -3030,7 +3052,7 @@ class DemoBackend {
       null,
       '61C680FF',
     ];
-    final drying = (_dryTime[ams3hUnit] ?? 0) > 0;
+    final drying = _dryLeft(ams3hUnit) > 0;
     return {
       ..._idleReport(7),
       'name': 'H3C',
@@ -3052,7 +3074,7 @@ class DemoBackend {
           'module_type': 'n10a',
           'humidity': 33,
           'temp': 27.6,
-          'dry_time': _dryTime[ams3hUnit] ?? 0,
+          'dry_time': _dryLeft(ams3hUnit),
           'dry_status': drying ? 2 : 0,
           ..._dryCycleOf(ams3hUnit),
           'dryer_slots': const [5, 7],
@@ -3641,7 +3663,7 @@ class DemoBackend {
 
   /// The fields a running cycle adds to its unit; none while it is idle.
   Map<String, dynamic> _dryCycleOf(int amsId) {
-    final cycle = (_dryTime[amsId] ?? 0) > 0 ? _dryCycle[amsId] : null;
+    final cycle = _dryLeft(amsId) > 0 ? _dryCycle[amsId] : null;
     return cycle == null
         ? const {}
         : {
@@ -3688,8 +3710,8 @@ class DemoBackend {
     'temp': _r1(28.5 + _wiggle(0.5, periodSec: 300)),
     'is_ams_ht': false,
     'module_type': 'n3f', // AMS 2 Pro — drying-capable
-    'dry_time': _dryTime[0] ?? 0,
-    'dry_status': (_dryTime[0] ?? 0) > 0 ? 2 : 0,
+    'dry_time': _dryLeft(0),
+    'dry_status': _dryLeft(0) > 0 ? 2 : 0,
     ..._dryCycleOf(0),
     'tray': [
       _tray(
@@ -8090,6 +8112,19 @@ class DemoBackend {
         used: 380,
         archivedAt: isoUtc(_daysAgo(10)),
       ),
+      // Put in the X1 Carbon's empty fourth slot without feeding its filament,
+      // so the drying plan has a spool that is "not loaded" to count. The one
+      // spool the shelf has no use for elsewhere: the unassigned TPU is the
+      // loose spool of the assign flow.
+      spool(
+        'PA',
+        'CF',
+        'Black',
+        '1A1A1AFF',
+        used: 60,
+        cost: 49.99,
+        location: 'Dry box',
+      ),
     ];
     // Bought from the Bambu store with Filament24 as the alternative, bought
     // at Filament24, and nothing at all — the three states the spool card and
@@ -8526,15 +8561,15 @@ class DemoBackend {
       'tray_id': 2,
       'printer_name': 'X1 Carbon',
     },
-    // A spool put in the AMS 3H's empty dryer slot without feeding its
+    // A spool put in the X1 Carbon's empty fourth slot without feeding its
     // filament: the printer reports the slot blank, and the drying plan counts
     // the spool (`assigned_not_loaded`).
     {
-      'spool_id': 6,
-      'printer_id': 7,
-      'ams_id': 32,
-      'tray_id': 7,
-      'printer_name': 'H3C',
+      'spool_id': 9,
+      'printer_id': 1,
+      'ams_id': 0,
+      'tray_id': 3,
+      'printer_name': 'X1 Carbon',
     },
     {
       'spool_id': 5,
@@ -8922,9 +8957,12 @@ class DemoBackend {
           if (m == 'GET') {
             // The server sends each row with its spool inside
             // (`SpoolAssignmentResponse.spool`), which the slot picker reads.
+            // `printer_id` narrows the list, as it does on the server.
+            final only = int.tryParse(q['printer_id'] ?? '');
             return demoOk([
               for (final a in _assignments)
-                {...a, 'spool': rowById(_spools, a['spool_id'])},
+                if (only == null || a['printer_id'] == only)
+                  {...a, 'spool': rowById(_spools, a['spool_id'])},
             ]);
           }
           if (m == 'POST') {

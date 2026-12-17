@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
 
-/// The AMS drying plan (server #3892) against a real server.
+/// The AMS drying plan (server #3892) against a real server, and the start
+/// route's `rotate_tray`.
 ///
 /// The stack has no AMS to plan for (a unit exists only once a printer has
 /// reported one), so the plan itself is read off the server's own OpenAPI
@@ -17,14 +18,15 @@ void main() {
     late Dio dio;
     late PrinterCommandsRepository commands;
     Map<String, dynamic>? schemas;
+    Map<String, dynamic>? paths;
 
     setUpAll(() async {
       dio = await authenticatedDio();
       commands = PrinterCommandsRepository(dio);
-      final doc = await commands.fetchOpenApi();
+      final doc = await commands.fetchOpenApi() as Map<String, dynamic>?;
+      paths = doc?['paths'] as Map<String, dynamic>?;
       schemas =
-          ((doc as Map<String, dynamic>?)?['components']
-                  as Map<String, dynamic>?)?['schemas']
+          (doc?['components'] as Map<String, dynamic>?)?['schemas']
               as Map<String, dynamic>?;
     });
 
@@ -80,6 +82,21 @@ void main() {
           'dry_duration_hours',
         ]),
       );
+    });
+
+    test('every server that dries takes rotate_tray on the start', () {
+      // The sheet's switch sends it only when on; a server that did not name
+      // it would drop it without a word, so it is read off the document.
+      final start =
+          (paths?['/api/v1/printers/{printer_id}/drying/start']
+                  as Map<String, dynamic>?)?['post']
+              as Map<String, dynamic>?;
+      expect(start, isNotNull, reason: 'the start route');
+      final names = [
+        for (final p in (start!['parameters'] as List? ?? const []))
+          (p as Map<String, dynamic>)['name'],
+      ];
+      expect(names, contains('rotate_tray'));
     });
 
     Future<int> seededPrinter() async {

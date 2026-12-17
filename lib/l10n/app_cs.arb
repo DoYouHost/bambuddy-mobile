@@ -3507,5 +3507,7 @@
   "ctrlDryStopTitle": "Zastavit sušení?",
   "ctrlDryStopBody": "{ams} přestane hřát a cyklus skončí.",
   "ctrlDrySlotAssign": "Otevře slot pro přiřazení cívky",
-  "ctrlDryDryerSlotsUnknown": "AMS zatím nehlásil, které sloty jeho sušička ohřívá"
+  "ctrlDryDryerSlotsUnknown": "AMS zatím nehlásil, které sloty jeho sušička ohřívá",
+  "ctrlDryRotate": "Otáčet cívkami během sušení",
+  "ctrlDryRotateUnavailable": "Slot v tomto AMS je zavedený do tiskové hlavy, cívky se proto nemohou otáčet. Nejprve filament zatáhněte."
 }

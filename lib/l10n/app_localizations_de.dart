@@ -12696,4 +12696,11 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get ctrlDryDryerSlotsUnknown =>
       'Der AMS hat noch nicht gemeldet, welche Slots sein Trockner heizt';
+
+  @override
+  String get ctrlDryRotate => 'Spulen beim Trocknen drehen';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Ein Slot in diesem AMS ist bis zum Werkzeugkopf geladen, daher können sich die Spulen nicht drehen. Ziehe zuerst das Filament zurück.';
 }

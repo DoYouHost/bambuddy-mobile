@@ -12697,6 +12697,13 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get ctrlDryDryerSlotsUnknown =>
       'O AMS ainda não indicou quais slots o seu secador aquece';
+
+  @override
+  String get ctrlDryRotate => 'Rodar as bobinas durante a secagem';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Um slot deste AMS está carregado até ao cabeçote, por isso as bobinas não podem rodar. Recolha primeiro o filamento.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25401,4 +25408,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get ctrlDryDryerSlotsUnknown =>
       'O AMS ainda não informou quais slots o secador aquece';
+
+  @override
+  String get ctrlDryRotate => 'Girar os carretéis durante a secagem';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Um slot deste AMS está carregado até o cabeçote, então os carretéis não podem girar. Recolha o filamento primeiro.';
 }

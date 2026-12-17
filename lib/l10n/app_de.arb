@@ -5487,5 +5487,7 @@
   "ctrlDryStopTitle": "Trocknen stoppen?",
   "ctrlDryStopBody": "{ams} hört jetzt auf zu heizen und der Zyklus endet.",
   "ctrlDrySlotAssign": "Öffnet den Slot, um eine Spule zuzuweisen",
-  "ctrlDryDryerSlotsUnknown": "Der AMS hat noch nicht gemeldet, welche Slots sein Trockner heizt"
+  "ctrlDryDryerSlotsUnknown": "Der AMS hat noch nicht gemeldet, welche Slots sein Trockner heizt",
+  "ctrlDryRotate": "Spulen beim Trocknen drehen",
+  "ctrlDryRotateUnavailable": "Ein Slot in diesem AMS ist bis zum Werkzeugkopf geladen, daher können sich die Spulen nicht drehen. Ziehe zuerst das Filament zurück."
 }

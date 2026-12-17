@@ -3420,5 +3420,7 @@
   "ctrlDryStopTitle": "Parar a secagem?",
   "ctrlDryStopBody": "O {ams} para de aquecer agora e o ciclo termina.",
   "ctrlDrySlotAssign": "Abre o slot para atribuir um carretel",
-  "ctrlDryDryerSlotsUnknown": "O AMS ainda não informou quais slots o secador aquece"
+  "ctrlDryDryerSlotsUnknown": "O AMS ainda não informou quais slots o secador aquece",
+  "ctrlDryRotate": "Girar os carretéis durante a secagem",
+  "ctrlDryRotateUnavailable": "Um slot deste AMS está carregado até o cabeçote, então os carretéis não podem girar. Recolha o filamento primeiro."
 }

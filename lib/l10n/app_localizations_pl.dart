@@ -12799,4 +12799,11 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get ctrlDryDryerSlotsUnknown =>
       'AMS nie zgłosił jeszcze, które sloty grzeje jego suszarka';
+
+  @override
+  String get ctrlDryRotate => 'Obracaj szpule podczas suszenia';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Slot w tym AMS jest załadowany do głowicy, więc szpule nie mogą się obracać. Najpierw wycofaj filament.';
 }

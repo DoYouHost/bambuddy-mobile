@@ -12832,4 +12832,11 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get ctrlDryDryerSlotsUnknown =>
       'L\'AMS n\'a pas encore indiqué quels emplacements son séchoir chauffe';
+
+  @override
+  String get ctrlDryRotate => 'Faire tourner les bobines pendant le séchage';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Un emplacement de cet AMS est chargé jusqu\'à la tête, les bobines ne peuvent donc pas tourner. Rétractez d\'abord le filament.';
 }

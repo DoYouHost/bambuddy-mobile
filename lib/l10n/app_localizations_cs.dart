@@ -12699,4 +12699,11 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get ctrlDryDryerSlotsUnknown =>
       'AMS zatím nehlásil, které sloty jeho sušička ohřívá';
+
+  @override
+  String get ctrlDryRotate => 'Otáčet cívkami během sušení';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Slot v tomto AMS je zavedený do tiskové hlavy, cívky se proto nemohou otáčet. Nejprve filament zatáhněte.';
 }

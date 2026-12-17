@@ -705,5 +705,12 @@ before a server restart has the time alone), the readings, and Change | Stop.
   the pickers the user has not touched.
 - **An AMS 3H that has not reported its dryer slots** says so, and seeds no filament from the
   ambient slots.
-- **Not built**: the web's "rotate spool during drying" switch (the app never sent
-  `rotate_tray`), and the assign dialog's rules for a tagged spool.
+- **Rotate spool during drying** is the web's switch: off by default, sent as `rotate_tray`
+  only when on (every server that dries takes it, 1.2.5 included, so there is no gate), absent
+  on an AMS 3H, which cannot turn its spools. A slot loaded to the toolhead locks the whole
+  unit's spools (`amsHasLoadedTray`: a tray in state 11, the printer's active tray, a hotend's
+  feed), so the switch is off with the reason under it, and a switch left on before a slot was
+  loaded is not sent. Restart and a scheduled run carry it too. The contract stack has no dryer
+  that can turn spools, so the request is recorded (`ams_drying_start_rotate.json`) and not
+  replayed.
+- **Not built**: the assign dialog's rules for a tagged spool.

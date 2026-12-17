@@ -12022,4 +12022,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ctrlDryDryerSlotsUnknown => 'AMS 尚未报告其烘干器加热哪些料槽';
+
+  @override
+  String get ctrlDryRotate => '烘干时旋转料盘';
+
+  @override
+  String get ctrlDryRotateUnavailable => '此 AMS 有料槽已装载到工具头，料盘无法旋转。请先退回耗材。';
 }

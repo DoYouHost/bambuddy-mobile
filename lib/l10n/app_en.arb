@@ -9592,5 +9592,13 @@
   "ctrlDryDryerSlotsUnknown": "The AMS has not reported which slots its dryer heats yet",
   "@ctrlDryDryerSlotsUnknown": {
     "description": "Shown in the drying sheet of an AMS 3H that has not reported which slots its dryer heats yet."
+  },
+  "ctrlDryRotate": "Rotate spool during drying",
+  "@ctrlDryRotate": {
+    "description": "Switch in the drying sheet: turn the unit's spools during the cycle."
+  },
+  "ctrlDryRotateUnavailable": "A slot in this AMS is loaded to the toolhead, so its spools can't turn. Retract the filament first.",
+  "@ctrlDryRotateUnavailable": {
+    "description": "Why the rotate switch is off: a slot of the unit is loaded to the toolhead."
   }
 }

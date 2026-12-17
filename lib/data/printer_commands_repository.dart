@@ -180,6 +180,7 @@ class PrinterCommandsRepository {
     required int temp,
     required int duration,
     String filament = '',
+    bool rotateTray = false,
   }) {
     assert(temp >= 45 && temp <= 85, 'dry temp out of range: $temp');
     assert(duration >= 1 && duration <= 24, 'dry duration out of range');
@@ -190,6 +191,10 @@ class PrinterCommandsRepository {
         'temp': temp,
         'duration': duration,
         if (filament.isNotEmpty) 'filament': filament,
+        // Turns the unit's spools during the cycle. Sent only when asked:
+        // every server that dries takes it (1.2.5 included) and reads its
+        // absence as off, and an AMS 3H cannot turn them at all.
+        if (rotateTray) 'rotate_tray': true,
       },
     );
   }

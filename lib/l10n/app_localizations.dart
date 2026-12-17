@@ -20661,6 +20661,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The AMS has not reported which slots its dryer heats yet'**
   String get ctrlDryDryerSlotsUnknown;
+
+  /// Switch in the drying sheet: turn the unit's spools during the cycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate spool during drying'**
+  String get ctrlDryRotate;
+
+  /// Why the rotate switch is off: a slot of the unit is loaded to the toolhead.
+  ///
+  /// In en, this message translates to:
+  /// **'A slot in this AMS is loaded to the toolhead, so its spools can\'t turn. Retract the filament first.'**
+  String get ctrlDryRotateUnavailable;
 }
 
 class _AppLocalizationsDelegate

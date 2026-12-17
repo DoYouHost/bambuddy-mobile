@@ -12571,4 +12571,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ctrlDryDryerSlotsUnknown =>
       'The AMS has not reported which slots its dryer heats yet';
+
+  @override
+  String get ctrlDryRotate => 'Rotate spool during drying';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'A slot in this AMS is loaded to the toolhead, so its spools can\'t turn. Retract the filament first.';
 }
