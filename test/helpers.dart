@@ -39,6 +39,7 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_history_sheet.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/heater_history_sheet.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_providers.dart';
+import 'package:bambuddy_mobile/features/queue/queue_order.dart';
 import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
@@ -116,6 +117,26 @@ final inertCompactAmsOverrides = [
   amsViewOverride(AmsView.list),
   printerCardLayoutProvider.overrideWith(_InertPrinterCardLayout.new),
 ];
+
+/// The queue's sort a test asks for, held in memory: the Queue tab reads it
+/// from SharedPreferences, which a test that only draws the list has no use for.
+Override queueOrderOverride(QueuePendingOrder order) =>
+    queuePendingOrderProvider.overrideWith(() => _InertQueueOrder(order));
+
+/// The server's own order, which is what the queue drew before it could sort.
+final inertQueueOrder = queueOrderOverride(queueManualOrder);
+
+class _InertQueueOrder extends QueuePendingOrderNotifier {
+  _InertQueueOrder(this._order);
+
+  final QueuePendingOrder _order;
+
+  @override
+  QueuePendingOrder build() => _order;
+
+  @override
+  void set(QueuePendingOrder order) => state = order;
+}
 
 /// The AMS view a test asks for, held in memory.
 Override amsViewOverride(AmsView view) =>

@@ -1,3 +1,4 @@
+import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,6 +15,7 @@ import 'queue_filaments.dart';
 import 'queue_item_view.dart';
 import 'queue_providers.dart';
 import 'queue_selection.dart';
+import 'queue_times_sheet.dart';
 
 /// The text block of a queue card, left-aligned in one column: the name, one grey
 /// line of facts, the batch, and the filaments.
@@ -26,6 +28,11 @@ class QueueCardText extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
+    // While picking, a tap on the card is a tick: the time stays where it is,
+    // so the card does not resize, but stops answering.
+    final selecting = ref.watch(
+      queueSelectionProvider.select((s) => s.isNotEmpty),
+    );
     // The plate a job prints, or each alternative's plate and filaments
     // (#3846).
     String plateNumber(int index) => l10n.queueEditPlateSelected(index);
@@ -54,36 +61,49 @@ class QueueCardText extends ConsumerWidget {
       item,
       plate: plate,
       awaitingReview: ref.watch(awaitingReviewProvider),
+      onTimeTap: item.alternativeTimes == null
+          ? null
+          : () => showQueueTimesSheet(context, item),
+      timeEnabled: !selecting,
     );
     final batch = item.batchName;
+    final (statusLabel, _) = queueStatusLabel(l10n, t, item);
+    final routine = item.statusKind == QueueItemStatusKind.pending;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         // One stop for a screen reader: the name and the status, which a waiting
-        // job does not write but still has.
-        Semantics(
-          label: '${item.displayName}, ${facts.spoken}',
-          excludeSemantics: true,
-          child: Column(
+        // job does not write but still has. A time that is a button of its own
+        // cannot be folded into that stop, so there the line reads itself.
+        if (facts.hasButton)
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                item.displayName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: t.titleMd,
+              Semantics(
+                // The status a waiting job does not write, which the spoken
+                // line of every other card has.
+                label: routine
+                    ? '${item.displayName}, $statusLabel'
+                    : item.displayName,
+                excludeSemantics: true,
+                child: _name(item, t),
               ),
-              if (facts.span != null)
-                Text.rich(
-                  facts.span!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.monoLabel,
-                ),
+              _factsLine(facts, t),
             ],
+          )
+        else
+          Semantics(
+            label: '${item.displayName}, ${facts.spoken}',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _name(item, t),
+                if (facts.span != null) _factsLine(facts, t),
+              ],
+            ),
           ),
-        ),
         // Which order or grouping the run belongs to — the only link from a
         // queue row to its order's progress.
         if (batch != null)
@@ -133,6 +153,23 @@ class QueueCardText extends ConsumerWidget {
     );
   }
 }
+
+Widget _name(QueueItem item, DashTokens t) => Text(
+  item.displayName,
+  maxLines: 2,
+  overflow: TextOverflow.ellipsis,
+  style: t.titleMd,
+);
+
+/// Two lines, then an ellipsis, except where the line holds the time button:
+/// an inline child the ellipsis cuts off is never laid out, so the button would
+/// be gone and could not be tapped. Its facts wrap as far as they need.
+Widget _factsLine(QueueFacts facts, DashTokens t) => Text.rich(
+  facts.span!,
+  maxLines: facts.hasButton ? null : 2,
+  overflow: facts.hasButton ? TextOverflow.clip : TextOverflow.ellipsis,
+  style: t.monoLabel,
+);
 
 /// What a waiting job says while it preheats its printer (#3839): the stage,
 /// the temperatures and Start now. Nothing otherwise.
@@ -199,8 +236,10 @@ class _QueuePreheat extends ConsumerWidget {
 }
 
 /// The grey line: [span] is what is drawn (null when there is nothing to draw),
-/// [spoken] what a screen reader says.
-typedef QueueFacts = ({InlineSpan? span, String spoken});
+/// [spoken] what a screen reader says. [hasButton]: the time in it is a button
+/// of its own, which a screen reader must reach, so [spoken] cannot stand in
+/// for the line.
+typedef QueueFacts = ({InlineSpan? span, String spoken, bool hasButton});
 
 /// The facts of one queue item, in order: its status when that is news, the
 /// Staged badge, where it runs, how long it takes, and the slicer marker.
@@ -214,14 +253,20 @@ QueueFacts queueFacts(
   QueueItem item, {
   required bool awaitingReview,
   String? plate,
+  VoidCallback? onTimeTap,
+  bool timeEnabled = true,
 }) {
   final (statusLabel, accent) = queueStatusLabel(l10n, t, item);
   final routine = item.statusKind == QueueItemStatusKind.pending;
   // The plate-clear icon at the start of the line (#3576): a pending job whose
   // alternatives differ wears it dimmed, since only some printers clear.
   final some = routine && item.clearsPlatePartially;
+  final time = queueTimeLabel(l10n, item);
+  // The web lists each model's time in a tooltip of the time (#3823); a phone
+  // has no hover, so the time is a button that opens the list.
+  final button = onTimeTap != null && time != null;
   final clears = item.clearsPlate || some;
-  final rest = <String>[
+  final before = <String>[
     if (item.manualStart)
       queueStagedLabel(l10n, awaitingReview: awaitingReview),
     if (item.printerName != null) item.printerName!,
@@ -232,13 +277,15 @@ QueueFacts queueFacts(
     if (item.isCrossModel && item.printerId == null)
       queueTargetLabel(l10n, item),
     ?plate,
-    ?queueTimeLabel(l10n, item),
+  ];
+  final after = <String>[
     // Says the print will land in the exact trays the slicer picked, rather
     // than trays the scheduler works out from the file's type and colour.
     // Server ≥ 1.2.5.2; false everywhere else, so the marker just never
     // appears.
     if (item.archiveHasSlicerAmsMapping) l10n.queueAmsFromSlicer,
   ];
+  final rest = [...before, ?time, ...after];
   const separator = ' · ';
   return (
     span: routine && rest.isEmpty && !clears
@@ -252,6 +299,9 @@ QueueFacts queueFacts(
                     padding: const EdgeInsets.only(right: DashSpace.xs),
                     child: Icon(
                       Icons.layers_clear_outlined,
+                      semanticLabel: some
+                          ? l10n.queueClearsPlateSome
+                          : l10n.queueOptClearsPlate,
                       size: DashFontSize.label,
                       color: some ? t.textTertiary : t.accentGreenInk,
                     ),
@@ -263,7 +313,27 @@ QueueFacts queueFacts(
                   style: TextStyle(color: accent),
                 ),
               if (!routine && rest.isNotEmpty) const TextSpan(text: separator),
-              TextSpan(text: rest.join(separator)),
+              if (!button)
+                TextSpan(text: rest.join(separator))
+              else ...[
+                TextSpan(text: before.join(separator)),
+                if (before.isNotEmpty) const TextSpan(text: separator),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: _TimeButton(
+                    label: time,
+                    hint: l10n.queueTimesTitle,
+                    style: t.monoLabel.copyWith(
+                      color: t.accentGreenInk,
+                      decoration: TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.dotted,
+                    ),
+                    onTap: timeEnabled ? onTimeTap : null,
+                  ),
+                ),
+                if (after.isNotEmpty) const TextSpan(text: separator),
+                TextSpan(text: after.join(separator)),
+              ],
             ],
           ),
     spoken: [
@@ -274,5 +344,57 @@ QueueFacts queueFacts(
       else if (clears)
         l10n.queueOptClearsPlate,
     ].join(', '),
+    hasButton: button,
   );
+}
+
+/// The time of a job offered in versions, as a button that opens each version's
+/// time. 48 dp tall to be tapped; the text inside is the line's own size.
+class _TimeButton extends StatelessWidget {
+  const _TimeButton({
+    required this.label,
+    required this.hint,
+    required this.style,
+    required this.onTap,
+  });
+
+  final String label;
+  final String hint;
+  final TextStyle style;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    // Without a tap it is part of the card, which a selection ticks: neither a
+    // button on screen nor one for a screen reader, whose tap must reach the card.
+    final live = onTap != null;
+    return logTag(
+      'queue.times',
+      Semantics(
+        button: live,
+        label: label,
+        hint: live ? hint : null,
+        // `excludeSemantics` drops the InkWell's own action, so it is declared.
+        onTap: onTap,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: DashSize.d48,
+              minWidth: DashSize.d48,
+            ),
+            child: Align(
+              widthFactor: 1,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                style: live ? style : DashTokens.of(context).monoLabel,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

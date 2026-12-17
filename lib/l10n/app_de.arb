@@ -5453,5 +5453,10 @@
   "demoPrintbuddyDesc": "Auch Klipper und OctoPrint",
   "editPrinterAbrasiveWearCost": "Verschleißkosten für abrasive Filamente pro Druckstunde ({currency})",
   "editPrinterAbrasiveWearCostHelp": "Für Filamente mit Carbon- oder Glasfaser (CF, GF): berechnet auf ihren Anteil am Druck. Leer: der normale Satz.",
-  "queueTimeUpTo": "bis zu {duration}"
+  "queueTimeUpTo": "bis zu {duration}",
+  "queueSortPosition": "Position",
+  "queueSortSchedule": "Zeitplan",
+  "queueSortPrintTime": "Druckzeit",
+  "queueSortShortestFirst": "„Kürzester Druckauftrag zuerst“ ist aktiv, deshalb bestimmt der Server die Reihenfolge.",
+  "queueTimesTitle": "Druckzeit je Druckermodell"
 }

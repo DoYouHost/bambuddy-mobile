@@ -1123,7 +1123,10 @@ class DemoBackend {
     // one of these is off its server default so the screen visibly reads them
     // rather than falling back — and the two masters are on, so the sliders
     // they gate are live without a tap.
-    'queue_shortest_first': true,
+    // Off, unlike the rest: while it is on the queue lists itself in the
+    // scheduler's order and ignores its sort, so the sort and drag and drop
+    // would be unreachable in the demo. The switch is on the screen above.
+    'queue_shortest_first': false,
     'queue_reread_unidentified_spools': true,
     // On, so the print form's override shows the shelf (#3590).
     'filament_override_inventory': true,

@@ -63,6 +63,43 @@ same latch: `POST /queue/history/clear` once the route has answered, else one
 `DELETE` per row. The contract test reads both generations and replays the clear
 button's recorded write on `daily`.
 
+## The queue's order: sort, shortest first and what runs next
+
+The Queue tab's sort button copies the web's "Queued" header (`QueuePage.tsx`,
+`pendingSortBy`): position, name, printer, schedule, print time, and a direction.
+`lib/features/queue/queue_order.dart` holds it as pure functions.
+
+- **Only the waiting jobs move**, each into the slot of the next waiting job in the
+  new order. A printing, scheduled or paused row keeps its place. The sort is
+  stable, so ties keep the server's order.
+- **Print time puts a job with no time last in either direction** (a time of 0 is
+  none, as on the web), so flipping it brings the longest jobs up and not the
+  unknown ones. A job offered in versions is shown at its longest (#3823) but, for
+  shortest-job-first, ordered by its shortest printable version
+  (`schedulingPrintTime`, the scheduler's `_sjf_print_time`).
+- **With `queue_shortest_first` on, the chosen sort is ignored** and the list is in
+  the scheduler's order (`compareQueueOrder`: jumped jobs, then the shortest, then
+  position, then id), as the web does since #3043. The sort button stays, greyed,
+  and says why when tapped. The flag is read as a *value*: while `/settings` is out
+  the queue is listed by position.
+- **Dragging only means something in the server's own order**: position, ascending,
+  shortest-first off. The web also offers it in "descending position", where a drop
+  would be upside down, so this is stricter, and the handles go from the card in
+  every other state.
+- **"Start next" and the count follow the scheduler's order, never the order picked
+  for reading** (`queuedInSchedulerOrder`). A sort changes what the list shows, not
+  what runs.
+- The choice is kept in `queue.pending_sort_by` / `queue.pending_sort_asc`, as the
+  History's is in `queue.history_sort_*`. An unknown value reads as the default.
+- The demo's `queue_shortest_first` is off, or the sort and the handles would be
+  unreachable there; the switch is on the queue settings screen.
+
+A job offered in several versions shows its time as a button when a version has a
+time (`QueueItem.alternativeTimes`, the web's `alternativeTimes`): it opens a sheet
+with each model's time in the job's priority order, "—" for a version with none. The
+web puts that list in a tooltip, which a phone has no hover for. The button is 48 dp
+tall, so the facts line of such a card is taller than the others.
+
 ## A queue item's filament type and colour do not pair by index
 
 `filament_type` and `filament_color` on a queue item are comma-joined lists the server

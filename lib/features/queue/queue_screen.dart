@@ -16,10 +16,12 @@ import 'queue_actions.dart';
 import 'queue_bulk_edit_screen.dart';
 import 'queue_card.dart';
 import 'queue_history.dart';
+import 'queue_order.dart';
 import 'queue_providers.dart';
 import 'queue_removal.dart';
 import 'queue_resume_banner.dart';
 import 'queue_selection.dart';
+import 'queue_sort_menu.dart';
 import 'queue_todo_view.dart';
 import '../tour/tour_beacon.dart';
 
@@ -223,10 +225,9 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final all = async.value ?? const <QueueItem>[];
     final filter = ref.watch(queueLabelFilterProvider);
     final items = _matching(all, filter);
-    final queued = [
-      for (final i in items)
-        if (i.statusKind != QueueItemStatusKind.printing) i,
-    ];
+    final shortestFirst = ref.watch(queueShortestFirstProvider);
+    final order = ref.watch(queuePendingOrderProvider);
+    final queued = queuedInSchedulerOrder(items, shortestFirst: shortestFirst);
     final firstQueued = queued.isEmpty ? null : queued.first;
     final selection = ref.watch(queueSelectionProvider);
     // The selection belongs to the queue tab: the history has nothing to pick.
@@ -320,12 +321,15 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                     onPressed: () => _bulkEdit(selection),
                   ),
                 ),
-            ] else if (ref.watch(batchListingProvider).orFalse)
-              IconButton(
-                tooltip: l10n.ordersTitle,
-                icon: const Icon(Icons.inventory_2_outlined),
-                onPressed: () => context.push('/orders'),
-              ).tagged('queue.orders'),
+            ] else ...[
+              if (_onQueue) const QueueSortMenu(),
+              if (ref.watch(batchListingProvider).orFalse)
+                IconButton(
+                  tooltip: l10n.ordersTitle,
+                  icon: const Icon(Icons.inventory_2_outlined),
+                  onPressed: () => context.push('/orders'),
+                ).tagged('queue.orders'),
+            ],
             if (queued.isNotEmpty && _onQueue && !selecting)
               Padding(
                 padding: const EdgeInsets.only(right: DashSpace.lg),
@@ -402,7 +406,20 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                                   ),
                                 ],
                               )
-                            : _QueueList(items: items, filter: filter),
+                            : _QueueList(
+                                items: arrangeQueue(
+                                  items,
+                                  order,
+                                  shortestFirst: shortestFirst,
+                                ),
+                                filter: filter,
+                                // Dragging a row only means something in the
+                                // server's own order.
+                                manual: queueOrderIsManual(
+                                  order,
+                                  shortestFirst: shortestFirst,
+                                ),
+                              ),
                       ),
                     ),
                     const QueueHistoryView(),
@@ -470,11 +487,18 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 }
 
 class _QueueList extends ConsumerWidget {
-  const _QueueList({required this.items, required this.filter});
+  const _QueueList({
+    required this.items,
+    required this.filter,
+    required this.manual,
+  });
 
-  /// What the label filter lets through.
+  /// What the label filter lets through, in the order it is drawn.
   final List<QueueItem> items;
   final String filter;
+
+  /// Whether a row can be dragged: [items] are in the server's own order.
+  final bool manual;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -531,7 +555,7 @@ class _QueueList extends ConsumerWidget {
       itemBuilder: (context, i) => QueueCard(
         key: ValueKey(reorderable[i].id),
         item: reorderable[i],
-        dragIndex: i,
+        dragIndex: manual ? i : null,
       ),
     );
   }

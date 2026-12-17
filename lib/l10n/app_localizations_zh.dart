@@ -11871,4 +11871,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String queueTimeUpTo(String duration) {
     return '最长 $duration';
   }
+
+  @override
+  String get queueSortPosition => '顺序';
+
+  @override
+  String get queueSortSchedule => '计划';
+
+  @override
+  String get queueSortPrintTime => '打印时间';
+
+  @override
+  String get queueSortShortestFirst => '已开启“最短任务优先”，因此由服务器决定顺序。';
+
+  @override
+  String get queueTimesTitle => '各打印机型号的打印时间';
 }

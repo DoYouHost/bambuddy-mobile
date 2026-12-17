@@ -30,6 +30,7 @@ import 'queue_fakes.dart';
 Widget _screen(List<QueueItem> items) => ProviderScope(
   retry: neverRetry,
   overrides: [
+    inertQueueOrder,
     queueProvider.overrideWith(() => FakeQueue(items)),
     noServerProfileOverride,
   ],
@@ -78,6 +79,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue([item])),
           noServerProfileOverride,
           batchListingProvider.overrideWithValue(const AsyncData(true)),
@@ -101,6 +103,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue(const [])),
           noServerProfileOverride,
           batchListingProvider.overrideWithValue(const AsyncData(false)),
@@ -169,6 +172,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue([item])),
           noServerProfileOverride,
         ],
@@ -303,6 +307,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(() => FakeQueue(items)),
             noServerProfileOverride,
           ],
@@ -509,6 +514,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(
               () => FakeQueue([named(1, 'Hook'), named(2, long)]),
             ),
@@ -583,6 +589,7 @@ void main() {
     Widget screen({required bool held}) => ProviderScope(
       retry: neverRetry,
       overrides: [
+        inertQueueOrder,
         queueProvider.overrideWith(() => FakeQueue([waiting])),
         noServerProfileOverride,
         awaitingReviewProvider.overrideWithValue(held),
@@ -736,6 +743,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue),
           noServerProfileOverride,
           currentUserOverride(
@@ -796,6 +804,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue),
           noServerProfileOverride,
         ],
@@ -857,6 +866,7 @@ void main() {
       return ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue),
           noServerProfileOverride,
           printerCommandsRepositoryProvider.overrideWithValue(commands),

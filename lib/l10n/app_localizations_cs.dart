@@ -12534,4 +12534,20 @@ class AppLocalizationsCs extends AppLocalizations {
   String queueTimeUpTo(String duration) {
     return 'až $duration';
   }
+
+  @override
+  String get queueSortPosition => 'Pořadí';
+
+  @override
+  String get queueSortSchedule => 'Plán';
+
+  @override
+  String get queueSortPrintTime => 'Doba tisku';
+
+  @override
+  String get queueSortShortestFirst =>
+      'Je zapnuto „Nejkratší úloha první“, pořadí proto určuje server.';
+
+  @override
+  String get queueTimesTitle => 'Doba tisku podle modelu tiskárny';
 }

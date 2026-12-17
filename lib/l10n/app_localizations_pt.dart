@@ -12538,6 +12538,22 @@ class AppLocalizationsPt extends AppLocalizations {
   String queueTimeUpTo(String duration) {
     return 'até $duration';
   }
+
+  @override
+  String get queueSortPosition => 'Posição';
+
+  @override
+  String get queueSortSchedule => 'Agendamento';
+
+  @override
+  String get queueSortPrintTime => 'Tempo de impressão';
+
+  @override
+  String get queueSortShortestFirst =>
+      '«Trabalho mais curto primeiro» está ativado, por isso o servidor define a ordem.';
+
+  @override
+  String get queueTimesTitle => 'Tempo de impressão por modelo de impressora';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25083,4 +25099,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String queueTimeUpTo(String duration) {
     return 'até $duration';
   }
+
+  @override
+  String get queueSortPosition => 'Posição';
+
+  @override
+  String get queueSortSchedule => 'Agendamento';
+
+  @override
+  String get queueSortPrintTime => 'Tempo de impressão';
+
+  @override
+  String get queueSortShortestFirst =>
+      '“Trabalho mais curto primeiro” está ativado, então o servidor define a ordem.';
+
+  @override
+  String get queueTimesTitle => 'Tempo de impressão por modelo de impressora';
 }

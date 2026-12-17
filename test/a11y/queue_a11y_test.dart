@@ -388,6 +388,41 @@ Future<void> main() async {
   );
 
   a11ySurface(
+    'queue, sort menu',
+    home: () => const QueueScreen(),
+    arrange: (tester) async {
+      await tester.tap(byLogId('queue.sort'));
+      await tester.pumpAndSettle();
+    },
+    shows: find.text(pl.queueSortPrintTime),
+  );
+
+  // The demo's "Cable clip (all versions)" is offered in two models, so its time
+  // is the button that opens each model's.
+  a11ySurface(
+    'queue, time per printer model',
+    home: () => const QueueScreen(),
+    arrange: (tester) async {
+      // The list builds what fits, and at large text job 109 is below it.
+      await tester.scrollUntilVisible(
+        byLogId('queue.times'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(ReorderableListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(byLogId('queue.times'));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('queue.times'));
+      await tester.pumpAndSettle();
+    },
+    shows: find.text(pl.queueTimesTitle),
+  );
+
+  a11ySurface(
     'queue history, sort menu',
     home: () => const QueueScreen(),
     arrange: (tester) async {

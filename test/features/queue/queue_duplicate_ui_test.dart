@@ -64,6 +64,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
           fakeServerProfileOverride(),
           currentUserOverride(user),
@@ -256,6 +257,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
             fakeServerProfileOverride(),
             currentUserOverride(),

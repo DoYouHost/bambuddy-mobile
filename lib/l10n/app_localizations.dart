@@ -20457,6 +20457,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'up to {duration}'**
   String queueTimeUpTo(String duration);
+
+  /// Queue sort option: the order the server keeps the jobs in.
+  ///
+  /// In en, this message translates to:
+  /// **'Position'**
+  String get queueSortPosition;
+
+  /// Queue sort option: by the time a job is scheduled to start.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get queueSortSchedule;
+
+  /// Queue sort option: by how long a job prints, shortest first.
+  ///
+  /// In en, this message translates to:
+  /// **'Print time'**
+  String get queueSortPrintTime;
+
+  /// Shown when the queue's sort button is tapped while the server's shortest-job-first setting is on.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortest job first is on, so the server sets the order.'**
+  String get queueSortShortestFirst;
+
+  /// Title of the sheet that lists the print time of each version of a job offered for several printer models.
+  ///
+  /// In en, this message translates to:
+  /// **'Print time per printer model'**
+  String get queueTimesTitle;
 }
 
 class _AppLocalizationsDelegate

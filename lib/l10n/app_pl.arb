@@ -4764,5 +4764,10 @@
   "demoPrintbuddyDesc": "Także Klipper i OctoPrint",
   "editPrinterAbrasiveWearCost": "Koszt zużycia ściernego za godzinę druku ({currency})",
   "editPrinterAbrasiveWearCostHelp": "Dla filamentów z włóknem węglowym lub szklanym: liczone od ich udziału w wydruku. Puste pole: stawka zwykła.",
-  "queueTimeUpTo": "do {duration}"
+  "queueTimeUpTo": "do {duration}",
+  "queueSortPosition": "Pozycja",
+  "queueSortSchedule": "Harmonogram",
+  "queueSortPrintTime": "Czas druku",
+  "queueSortShortestFirst": "Włączone jest „najkrótsze zadanie pierwsze”, więc kolejność ustala serwer.",
+  "queueTimesTitle": "Czas druku według modelu drukarki"
 }

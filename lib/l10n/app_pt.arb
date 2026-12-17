@@ -3386,5 +3386,10 @@
   "demoPrintbuddyDesc": "Também Klipper e OctoPrint",
   "editPrinterAbrasiveWearCost": "Custo de desgaste abrasivo por hora de impressão ({currency})",
   "editPrinterAbrasiveWearCostHelp": "Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a sua parte da impressão. Vazio usa a taxa normal.",
-  "queueTimeUpTo": "até {duration}"
+  "queueTimeUpTo": "até {duration}",
+  "queueSortPosition": "Posição",
+  "queueSortSchedule": "Agendamento",
+  "queueSortPrintTime": "Tempo de impressão",
+  "queueSortShortestFirst": "«Trabalho mais curto primeiro» está ativado, por isso o servidor define a ordem.",
+  "queueTimesTitle": "Tempo de impressão por modelo de impressora"
 }

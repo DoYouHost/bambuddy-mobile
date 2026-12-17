@@ -82,6 +82,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(() => FakeQueue([_item])),
             noServerProfileOverride,
             printerStatusesProvider.overrideWith(_Statuses.new),
@@ -143,6 +144,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(() => FakeQueue([unmapped])),
             noServerProfileOverride,
             plateListProvider.overrideWith((ref, key) async => six),
@@ -192,6 +194,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue([unmapped])),
           noServerProfileOverride,
           plateListProvider.overrideWith((ref, key) async => blank),
@@ -227,6 +230,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue([unmapped])),
           noServerProfileOverride,
           plateListProvider.overrideWith((ref, key) async => _plates),

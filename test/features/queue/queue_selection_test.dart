@@ -32,6 +32,7 @@ void main() {
   }) => ProviderScope(
     retry: neverRetry,
     overrides: layerOverrides([
+      inertQueueOrder,
       queueProvider.overrideWith(() => queue),
       noServerProfileOverride,
       printerListProvider.overrideWith((ref) async => const <Printer>[]),
@@ -310,7 +311,7 @@ void main() {
       final queue = FakeQueue([item(1), item(2)]);
       final container = ProviderContainer(
         retry: neverRetry,
-        overrides: [queueProvider.overrideWith(() => queue)],
+        overrides: [inertQueueOrder, queueProvider.overrideWith(() => queue)],
       );
       addTearDown(container.dispose);
       container.listen(queueSelectionProvider, (_, _) {});
@@ -327,7 +328,7 @@ void main() {
       final queue = FakeQueue([item(1)]);
       final container = ProviderContainer(
         retry: neverRetry,
-        overrides: [queueProvider.overrideWith(() => queue)],
+        overrides: [inertQueueOrder, queueProvider.overrideWith(() => queue)],
       );
       addTearDown(container.dispose);
       container.listen(queueSelectionProvider, (_, _) {});

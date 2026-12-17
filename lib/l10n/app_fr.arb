@@ -5453,5 +5453,10 @@
   "demoPrintbuddyDesc": "Aussi Klipper et OctoPrint",
   "editPrinterAbrasiveWearCost": "Coût d'usure abrasive par heure d'impression ({currency})",
   "editPrinterAbrasiveWearCostHelp": "Pour les filaments à fibre de carbone ou de verre (CF, GF) : facturé sur leur part de l'impression. Vide : le tarif normal.",
-  "queueTimeUpTo": "jusqu'à {duration}"
+  "queueTimeUpTo": "jusqu'à {duration}",
+  "queueSortPosition": "Position",
+  "queueSortSchedule": "Planification",
+  "queueSortPrintTime": "Durée d'impression",
+  "queueSortShortestFirst": "« Travail le plus court en premier » est activé : le serveur fixe l'ordre.",
+  "queueTimesTitle": "Durée d'impression par modèle d'imprimante"
 }

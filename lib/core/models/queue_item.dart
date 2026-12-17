@@ -386,25 +386,37 @@ class QueueItem {
   /// for one. Drives the `Any of N` label instead of `Any <model>`.
   bool get isCrossModel => variants.isNotEmpty;
 
-  /// [printTimeSeconds] is the longest of the alternatives' times, because no
-  /// printer has taken one of them yet (#3823), and the alternatives' times
-  /// differ — so the row says "up to". The web's `alternativeTimes`: a version
-  /// whose file cannot print counts for nothing, and one with no known time
-  /// makes the job's time a maximum too, as it may run longer.
-  bool get printTimeIsUpTo {
-    if (variants.isEmpty || printerId != null) return false;
-    final printable = [
+  /// The times of the versions of a job no printer has taken yet, as the web's
+  /// `alternativeTimes` (#3823): each version that can print, with its model and
+  /// time in the job's priority order (null when unknown: none, or 0 and less),
+  /// and whether they differ. A version whose file cannot print counts for
+  /// nothing, and one with no known time makes the job's time a maximum too, as
+  /// it may run longer. Null for any other job, and when no version has a time.
+  ({List<({String model, int? seconds})> times, bool differs})?
+  get alternativeTimes {
+    if (variants.isEmpty || printerId != null) return null;
+    final times = [
       for (final v in variants)
-        if (v.fileAvailable) v.printTimeSeconds,
+        if (v.fileAvailable)
+          (
+            model: v.targetModel,
+            seconds: (v.printTimeSeconds ?? 0) > 0 ? v.printTimeSeconds : null,
+          ),
     ];
     final known = [
-      for (final s in printable)
-        if (s != null && s > 0) s,
+      for (final t in times)
+        if (t.seconds != null) t.seconds!,
     ];
-    if (known.isEmpty) return false;
-    return known.length < printable.length ||
-        known.any((s) => s != known.first);
+    if (known.isEmpty) return null;
+    final differs =
+        known.length < times.length || known.any((s) => s != known.first);
+    return (times: times, differs: differs);
   }
+
+  /// [printTimeSeconds] is the longest of the alternatives' times, because no
+  /// printer has taken one of them yet, and the alternatives' times differ: so
+  /// the row says "up to".
+  bool get printTimeIsUpTo => alternativeTimes?.differs ?? false;
 
   /// Tile title: archive name, else library file name, else `#id`.
   String get displayName => archiveName ?? libraryFileName ?? '#$id';

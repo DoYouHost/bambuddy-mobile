@@ -12672,4 +12672,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String queueTimeUpTo(String duration) {
     return 'jusqu\'à $duration';
   }
+
+  @override
+  String get queueSortPosition => 'Position';
+
+  @override
+  String get queueSortSchedule => 'Planification';
+
+  @override
+  String get queueSortPrintTime => 'Durée d\'impression';
+
+  @override
+  String get queueSortShortestFirst =>
+      '« Travail le plus court en premier » est activé : le serveur fixe l\'ordre.';
+
+  @override
+  String get queueTimesTitle => 'Durée d\'impression par modèle d\'imprimante';
 }

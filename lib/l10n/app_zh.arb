@@ -3435,5 +3435,10 @@
   "demoPrintbuddyDesc": "还支持 Klipper 和 OctoPrint",
   "editPrinterAbrasiveWearCost": "磨蚀性耗材每打印小时磨损成本（{currency}）",
   "editPrinterAbrasiveWearCostHelp": "适用于碳纤维或玻璃纤维耗材（CF、GF）：按其在该次打印中的占比计费。留空则使用常规费率。",
-  "queueTimeUpTo": "最长 {duration}"
+  "queueTimeUpTo": "最长 {duration}",
+  "queueSortPosition": "顺序",
+  "queueSortSchedule": "计划",
+  "queueSortPrintTime": "打印时间",
+  "queueSortShortestFirst": "已开启“最短任务优先”，因此由服务器决定顺序。",
+  "queueTimesTitle": "各打印机型号的打印时间"
 }

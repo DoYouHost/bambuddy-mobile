@@ -205,6 +205,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(() => queue),
             noServerProfileOverride,
             printerListProvider.overrideWith((ref) async => const [p1s, mini]),

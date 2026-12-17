@@ -12537,4 +12537,20 @@ class AppLocalizationsDe extends AppLocalizations {
   String queueTimeUpTo(String duration) {
     return 'bis zu $duration';
   }
+
+  @override
+  String get queueSortPosition => 'Position';
+
+  @override
+  String get queueSortSchedule => 'Zeitplan';
+
+  @override
+  String get queueSortPrintTime => 'Druckzeit';
+
+  @override
+  String get queueSortShortestFirst =>
+      '„Kürzester Druckauftrag zuerst“ ist aktiv, deshalb bestimmt der Server die Reihenfolge.';
+
+  @override
+  String get queueTimesTitle => 'Druckzeit je Druckermodell';
 }
