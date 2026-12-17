@@ -9364,5 +9364,233 @@
   "queueTimesTitle": "Print time per printer model",
   "@queueTimesTitle": {
     "description": "Title of the sheet that lists the print time of each version of a job offered for several printer models."
+  },
+  "ctrlDryDryerSlots": "Dryer slots",
+  "@ctrlDryDryerSlots": {
+    "description": "Heading of the list of slots a dryer heats, in the drying sheet."
+  },
+  "ctrlDrySlotNotLoaded": "not loaded",
+  "@ctrlDrySlotNotLoaded": {
+    "description": "Tag on a dryer slot whose spool the printer reports missing, though the inventory says it is there."
+  },
+  "ctrlDrySlotBypass": "bypass",
+  "@ctrlDrySlotBypass": {
+    "description": "Tag on a dryer slot whose filament is fed through the hotend's bypass inlet."
+  },
+  "ctrlDryAgoDays": "{count}d ago",
+  "@ctrlDryAgoDays": {
+    "description": "How long ago a spool was dried, in days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryAgoHours": "{count}h ago",
+  "@ctrlDryAgoHours": {
+    "description": "How long ago a spool was dried, in hours.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryPlanLoading": "Loading the recommended settings…",
+  "@ctrlDryPlanLoading": {
+    "description": "Shown while the drying sheet waits for the server's recommended settings."
+  },
+  "ctrlDryPlanFailed": "Couldn't load the recommended settings, showing the material preset instead",
+  "@ctrlDryPlanFailed": {
+    "description": "Shown when the drying plan could not be read; the sheet uses the material preset."
+  },
+  "ctrlDryPlanNoSettings": "No spool in the dryer has drying settings, showing the material preset",
+  "@ctrlDryPlanNoSettings": {
+    "description": "Shown when no spool in the dryer has drying settings."
+  },
+  "ctrlDryOverLimit": "{count, plural, one{{temp} °C is above the limit of slot {slots}} other{{temp} °C is above the limit of slots {slots}}}",
+  "@ctrlDryOverLimit": {
+    "description": "Warning under the dryer slots: the chosen temperature is above what the spool in some slots takes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "temp": {
+        "type": "int"
+      },
+      "slots": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryWantsTemp": "{spool} wants {temp} °C and will only partly dry",
+  "@ctrlDryWantsTemp": {
+    "description": "Note under the dryer slots: one spool needs a higher temperature than the dryer will run.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      },
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryWantsTempSlots": "Slots {slots} want {temp} °C and will only partly dry",
+  "@ctrlDryWantsTempSlots": {
+    "description": "Note under the dryer slots: several slots need a higher temperature than the dryer will run.",
+    "placeholders": {
+      "slots": {
+        "type": "String"
+      },
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryTimeBy": "{count, plural, one{{hours} h set by slot {slots}} other{{hours} h set by slots {slots}}}",
+  "@ctrlDryTimeBy": {
+    "description": "Note under the dryer slots: which slots set the drying time.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      },
+      "slots": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryPullOut": "{temp} °C needs the filament end of {spools} pulled out of the AMS inlet; while it stays loaded the dryer is held to {safeTemp} °C.",
+  "@ctrlDryPullOut": {
+    "description": "Note: a temperature above the inlet limit needs the spools' filament ends pulled out of the AMS inlet.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      },
+      "spools": {
+        "type": "String"
+      },
+      "safeTemp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryPullOutFirst": "Use {temp} °C, I'll pull it out",
+  "@ctrlDryPullOutFirst": {
+    "description": "Button: use the higher temperature and pull the filament out first.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryKeepLoaded": "Use {temp} °C, keep it loaded",
+  "@ctrlDryKeepLoaded": {
+    "description": "Button: use the inlet-safe temperature and keep the filament loaded.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryNotFullyDryable": "This AMS can't dry {spool} completely.",
+  "@ctrlDryNotFullyDryable": {
+    "description": "Note: the AMS cannot dry this spool completely.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryNoSettingsFor": "No drying settings for {spool}, it does not count toward the temperature.",
+  "@ctrlDryNoSettingsFor": {
+    "description": "Note: a spool has no drying settings and so does not count toward the temperature.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDrySpoolSlot": "{spool} (slot {slot})",
+  "@ctrlDrySpoolSlot": {
+    "description": "A spool with its slot, in a sentence.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      },
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDrySlotN": "Slot {slot}",
+  "@ctrlDrySlotN": {
+    "description": "A slot named by its number when it holds no spool the sheet can name.",
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryStatNow": "Now",
+  "@ctrlDryStatNow": {
+    "description": "Label of the dryer's current temperature reading in the running cycle."
+  },
+  "ctrlDryLeft": "{time} left",
+  "@ctrlDryLeft": {
+    "description": "Time left in a drying cycle; {time} is replaced by the time and shown large.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryOfTotal": "of {time}",
+  "@ctrlDryOfTotal": {
+    "description": "The length of the whole drying cycle, beside the time left.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryRestart": "Restart",
+  "@ctrlDryRestart": {
+    "description": "Button in the drying sheet of a running cycle: stop it and start a new one with the chosen settings."
+  },
+  "ctrlDryRestartNotIdle": "The AMS has not finished stopping the last cycle, so the new one was not started. Try again in a moment.",
+  "@ctrlDryRestartNotIdle": {
+    "description": "Shown when the AMS had not finished stopping the last cycle and so the new one was not started."
+  },
+  "ctrlDrySpools": "{count, plural, one{{count} spool} other{{count} spools}}",
+  "@ctrlDrySpools": {
+    "description": "How many spools a dryer holds, on the collapsed slot row.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryStopTitle": "Stop drying?",
+  "@ctrlDryStopTitle": {
+    "description": "Title of the confirmation before stopping a drying cycle."
+  },
+  "ctrlDryStopBody": "{ams} stops heating now and the cycle ends.",
+  "@ctrlDryStopBody": {
+    "description": "Body of the confirmation before stopping a drying cycle; {ams} names the unit.",
+    "placeholders": {
+      "ams": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDrySlotAssign": "Opens the slot to assign a spool",
+  "@ctrlDrySlotAssign": {
+    "description": "Screen-reader hint on a dryer slot row that opens the slot to assign a spool."
+  },
+  "ctrlDryDryerSlotsUnknown": "The AMS has not reported which slots its dryer heats yet",
+  "@ctrlDryDryerSlotsUnknown": {
+    "description": "Shown in the drying sheet of an AMS 3H that has not reported which slots its dryer heats yet."
   }
 }

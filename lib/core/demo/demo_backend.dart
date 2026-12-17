@@ -25,6 +25,7 @@ import '../models/label_template.dart';
 import '../models/panda_breath.dart';
 import '../models/spool_label.dart';
 import '../app_context.dart';
+import 'demo_drying.dart';
 import 'demo_openapi.dart';
 import 'demo_result.dart';
 import 'demo_label_templates.dart';
@@ -307,6 +308,11 @@ class DemoBackend {
   final Map<String, int> _fanSpeeds = {};
   // AMS drying: minutes remaining keyed by ams id (demo doesn't count down).
   final Map<int, int> _dryTime = {};
+
+  /// What the running cycle was started with, by AMS id: the printer does not
+  /// echo it, so the server keeps it (`dry_target_temp`, `dry_filament`,
+  /// `dry_duration_hours`).
+  final Map<int, ({int temp, int hours, String filament})> _dryCycle = {};
   // Runs the demo "scheduler" is holding. Nothing dispatches them — the demo
   // has no clock the printer answers to — so a row stays pending until it is
   // cancelled, which is exactly the state the card's banner is there to show.
@@ -603,6 +609,9 @@ class DemoBackend {
           return demoOk(_asServed(p));
         }
         if (at(2, 'status')) return demoOk(statusJson(pid));
+        if (at(2, 'ams') && at(4, 'drying-plan')) {
+          return _dryingPlan(pid, int.tryParse(s[3]));
+        }
         // The demo's user holds camera:view, so the app never asks; kept for the
         // route table to be whole.
         if (at(2, 'camera') && at(3, 'access')) {
@@ -660,10 +669,16 @@ class DemoBackend {
           final amsId = intQuery(q, 'ams_id', 0);
           if (s[3] == 'start') {
             _dryTime[amsId] = intQuery(q, 'duration', 4) * 60;
+            _dryCycle[amsId] = (
+              temp: intQuery(q, 'temp', 55),
+              hours: intQuery(q, 'duration', 4),
+              filament: q['filament'] ?? '',
+            );
             return demoOk(const {'status': 'drying_started'});
           }
           if (s[3] == 'stop') {
             _dryTime[amsId] = 0;
+            _dryCycle.remove(amsId);
             return demoOk(const {'status': 'drying_stopped'});
           }
         }
@@ -3039,6 +3054,7 @@ class DemoBackend {
           'temp': 27.6,
           'dry_time': _dryTime[ams3hUnit] ?? 0,
           'dry_status': drying ? 2 : 0,
+          ..._dryCycleOf(ams3hUnit),
           'dryer_slots': const [5, 7],
           'dryer_humidity': drying ? 25 : 31,
           'dryer_temp': drying ? 55.5 : 27.9,
@@ -3623,6 +3639,49 @@ class DemoBackend {
     return demoOk(const {'success': true});
   }
 
+  /// The fields a running cycle adds to its unit; none while it is idle.
+  Map<String, dynamic> _dryCycleOf(int amsId) {
+    final cycle = (_dryTime[amsId] ?? 0) > 0 ? _dryCycle[amsId] : null;
+    return cycle == null
+        ? const {}
+        : {
+            'dry_target_temp': cycle.temp,
+            'dry_filament': cycle.filament,
+            'dry_duration_hours': cycle.hours,
+          };
+  }
+
+  /// `GET /printers/{id}/ams/{ams}/drying-plan` (#3892).
+  DemoResult _dryingPlan(int printerId, int? amsId) {
+    final units = (statusData(printerId)['ams'] as List?) ?? const [];
+    final unit = [
+      for (final u in units)
+        if ((u as Map<String, dynamic>)['id'] == amsId) u,
+    ].firstOrNull;
+    if (unit == null) return demoRefuse(404, 'AMS unit not found');
+    final plan = demoDryingPlan(
+      printerId: printerId,
+      unit: unit,
+      spoolMaterial: (slot) {
+        for (final a in _assignments) {
+          if (a['printer_id'] == printerId &&
+              a['ams_id'] == amsId &&
+              a['tray_id'] == slot) {
+            for (final spool in _spools) {
+              if (spool['id'] == a['spool_id']) {
+                return spool['material'] as String?;
+              }
+            }
+          }
+        }
+        return null;
+      },
+    );
+    return plan == null
+        ? demoRefuse(400, 'This AMS unit cannot dry')
+        : demoOk(plan);
+  }
+
   Map<String, dynamic> _amsUnit1() => {
     'id': 0,
     'humidity': 21 + (_wiggle(1.5, periodSec: 600)).round(),
@@ -3631,6 +3690,7 @@ class DemoBackend {
     'module_type': 'n3f', // AMS 2 Pro — drying-capable
     'dry_time': _dryTime[0] ?? 0,
     'dry_status': (_dryTime[0] ?? 0) > 0 ? 2 : 0,
+    ..._dryCycleOf(0),
     'tray': [
       _tray(
         0,
@@ -8465,6 +8525,16 @@ class DemoBackend {
       'ams_id': 0,
       'tray_id': 2,
       'printer_name': 'X1 Carbon',
+    },
+    // A spool put in the AMS 3H's empty dryer slot without feeding its
+    // filament: the printer reports the slot blank, and the drying plan counts
+    // the spool (`assigned_not_loaded`).
+    {
+      'spool_id': 6,
+      'printer_id': 7,
+      'ams_id': 32,
+      'tray_id': 7,
+      'printer_name': 'H3C',
     },
     {
       'spool_id': 5,

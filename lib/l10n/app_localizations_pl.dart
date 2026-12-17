@@ -12650,4 +12650,153 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get queueTimesTitle => 'Czas druku według modelu drukarki';
+
+  @override
+  String get ctrlDryDryerSlots => 'Sloty suszarki';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'niezaładowana';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return '$count d temu';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return '$count h temu';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'Wczytuję zalecane ustawienia…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Nie udało się wczytać zalecanych ustawień, pokazuję ustawienia materiału';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'Żadna szpula w suszarce nie ma ustawień suszenia, pokazuję ustawienia materiału';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp°C jest powyżej limitu slotów $slots',
+      many: '$temp°C jest powyżej limitu slotów $slots',
+      few: '$temp°C jest powyżej limitu slotów $slots',
+      one: '$temp°C jest powyżej limitu slotu $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool wymaga $temp°C i wyschnie tylko częściowo';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Sloty $slots wymagają $temp°C i wyschną tylko częściowo';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h ustalają sloty $slots',
+      many: '$hours h ustalają sloty $slots',
+      few: '$hours h ustalają sloty $slots',
+      one: '$hours h ustala slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp°C wymaga wyciągnięcia końcówki filamentu ($spools) z wlotu AMS; dopóki jest załadowany, suszarka trzyma $safeTemp°C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Użyj $temp°C, wyciągnę filament';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Użyj $temp°C, zostaw filament załadowany';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'Ten AMS nie wysuszy $spool do końca.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'Brak ustawień suszenia dla $spool, nie wlicza się do temperatury.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Teraz';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return 'zostało $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'z $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Uruchom ponownie';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'AMS nie skończył zatrzymywać poprzedniego cyklu, więc nowy nie ruszył. Spróbuj za chwilę.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count szpuli',
+      many: '$count szpul',
+      few: '$count szpule',
+      one: '$count szpula',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Zatrzymać suszenie?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams przestaje się grzać, a cykl się kończy.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Otwiera slot, by przypisać szpulę';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'AMS nie zgłosił jeszcze, które sloty grzeje jego suszarka';
 }

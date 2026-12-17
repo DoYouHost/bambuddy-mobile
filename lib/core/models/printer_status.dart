@@ -1043,6 +1043,9 @@ class AmsUnit with ValueEquality {
     this.dryerHumidity,
     this.dryerTemp,
     this.amsType,
+    this.dryTargetTemp,
+    this.dryFilament,
+    this.dryDurationHours,
   });
 
   factory AmsUnit.fromJson(Map<String, dynamic> json) =>
@@ -1102,6 +1105,18 @@ class AmsUnit with ValueEquality {
   final double? dryerTemp;
 
   bool get hasDryer => dryerSlots.isNotEmpty;
+
+  /// What the running cycle was started with, as Bambuddy sent it (the printer
+  /// does not echo them): the target °C, the filament it named and the cycle's
+  /// length in hours. Null when the cycle was started at the printer, before a
+  /// server restart, or on a server older than the field (#3892).
+  @JsonKey(fromJson: toIntOrNull)
+  final int? dryTargetTemp;
+
+  final String? dryFilament;
+
+  @JsonKey(fromJson: toIntOrNull)
+  final int? dryDurationHours;
 
   /// Bambu Studio's AMS type ([AmsType]); absent on a server older than the
   /// H3C, where [unitAmsType] tells the type from the id.
@@ -1192,6 +1207,9 @@ class AmsUnit with ValueEquality {
     dryerHumidity,
     dryerTemp,
     amsType,
+    dryTargetTemp,
+    dryFilament,
+    dryDurationHours,
     trays,
   ];
 }

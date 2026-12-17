@@ -12428,4 +12428,147 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueTimesTitle => 'Print time per printer model';
+
+  @override
+  String get ctrlDryDryerSlots => 'Dryer slots';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'not loaded';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return '${count}d ago';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return '${count}h ago';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'Loading the recommended settings…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Couldn\'t load the recommended settings, showing the material preset instead';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'No spool in the dryer has drying settings, showing the material preset';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp °C is above the limit of slots $slots',
+      one: '$temp °C is above the limit of slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool wants $temp °C and will only partly dry';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Slots $slots want $temp °C and will only partly dry';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h set by slots $slots',
+      one: '$hours h set by slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp °C needs the filament end of $spools pulled out of the AMS inlet; while it stays loaded the dryer is held to $safeTemp °C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Use $temp °C, I\'ll pull it out';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Use $temp °C, keep it loaded';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'This AMS can\'t dry $spool completely.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'No drying settings for $spool, it does not count toward the temperature.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Now';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return '$time left';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'of $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Restart';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'The AMS has not finished stopping the last cycle, so the new one was not started. Try again in a moment.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count spools',
+      one: '$count spool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Stop drying?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams stops heating now and the cycle ends.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Opens the slot to assign a spool';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'The AMS has not reported which slots its dryer heats yet';
 }

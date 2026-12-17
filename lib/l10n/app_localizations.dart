@@ -20487,6 +20487,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Print time per printer model'**
   String get queueTimesTitle;
+
+  /// Heading of the list of slots a dryer heats, in the drying sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Dryer slots'**
+  String get ctrlDryDryerSlots;
+
+  /// Tag on a dryer slot whose spool the printer reports missing, though the inventory says it is there.
+  ///
+  /// In en, this message translates to:
+  /// **'not loaded'**
+  String get ctrlDrySlotNotLoaded;
+
+  /// Tag on a dryer slot whose filament is fed through the hotend's bypass inlet.
+  ///
+  /// In en, this message translates to:
+  /// **'bypass'**
+  String get ctrlDrySlotBypass;
+
+  /// How long ago a spool was dried, in days.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}d ago'**
+  String ctrlDryAgoDays(int count);
+
+  /// How long ago a spool was dried, in hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}h ago'**
+  String ctrlDryAgoHours(int count);
+
+  /// Shown while the drying sheet waits for the server's recommended settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the recommended settings…'**
+  String get ctrlDryPlanLoading;
+
+  /// Shown when the drying plan could not be read; the sheet uses the material preset.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the recommended settings, showing the material preset instead'**
+  String get ctrlDryPlanFailed;
+
+  /// Shown when no spool in the dryer has drying settings.
+  ///
+  /// In en, this message translates to:
+  /// **'No spool in the dryer has drying settings, showing the material preset'**
+  String get ctrlDryPlanNoSettings;
+
+  /// Warning under the dryer slots: the chosen temperature is above what the spool in some slots takes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{temp} °C is above the limit of slot {slots}} other{{temp} °C is above the limit of slots {slots}}}'**
+  String ctrlDryOverLimit(int count, int temp, String slots);
+
+  /// Note under the dryer slots: one spool needs a higher temperature than the dryer will run.
+  ///
+  /// In en, this message translates to:
+  /// **'{spool} wants {temp} °C and will only partly dry'**
+  String ctrlDryWantsTemp(String spool, int temp);
+
+  /// Note under the dryer slots: several slots need a higher temperature than the dryer will run.
+  ///
+  /// In en, this message translates to:
+  /// **'Slots {slots} want {temp} °C and will only partly dry'**
+  String ctrlDryWantsTempSlots(String slots, int temp);
+
+  /// Note under the dryer slots: which slots set the drying time.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{hours} h set by slot {slots}} other{{hours} h set by slots {slots}}}'**
+  String ctrlDryTimeBy(int count, int hours, String slots);
+
+  /// Note: a temperature above the inlet limit needs the spools' filament ends pulled out of the AMS inlet.
+  ///
+  /// In en, this message translates to:
+  /// **'{temp} °C needs the filament end of {spools} pulled out of the AMS inlet; while it stays loaded the dryer is held to {safeTemp} °C.'**
+  String ctrlDryPullOut(int temp, String spools, int safeTemp);
+
+  /// Button: use the higher temperature and pull the filament out first.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {temp} °C, I\'ll pull it out'**
+  String ctrlDryPullOutFirst(int temp);
+
+  /// Button: use the inlet-safe temperature and keep the filament loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {temp} °C, keep it loaded'**
+  String ctrlDryKeepLoaded(int temp);
+
+  /// Note: the AMS cannot dry this spool completely.
+  ///
+  /// In en, this message translates to:
+  /// **'This AMS can\'t dry {spool} completely.'**
+  String ctrlDryNotFullyDryable(String spool);
+
+  /// Note: a spool has no drying settings and so does not count toward the temperature.
+  ///
+  /// In en, this message translates to:
+  /// **'No drying settings for {spool}, it does not count toward the temperature.'**
+  String ctrlDryNoSettingsFor(String spool);
+
+  /// A spool with its slot, in a sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'{spool} (slot {slot})'**
+  String ctrlDrySpoolSlot(String spool, int slot);
+
+  /// A slot named by its number when it holds no spool the sheet can name.
+  ///
+  /// In en, this message translates to:
+  /// **'Slot {slot}'**
+  String ctrlDrySlotN(int slot);
+
+  /// Label of the dryer's current temperature reading in the running cycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get ctrlDryStatNow;
+
+  /// Time left in a drying cycle; {time} is replaced by the time and shown large.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left'**
+  String ctrlDryLeft(String time);
+
+  /// The length of the whole drying cycle, beside the time left.
+  ///
+  /// In en, this message translates to:
+  /// **'of {time}'**
+  String ctrlDryOfTotal(String time);
+
+  /// Button in the drying sheet of a running cycle: stop it and start a new one with the chosen settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Restart'**
+  String get ctrlDryRestart;
+
+  /// Shown when the AMS had not finished stopping the last cycle and so the new one was not started.
+  ///
+  /// In en, this message translates to:
+  /// **'The AMS has not finished stopping the last cycle, so the new one was not started. Try again in a moment.'**
+  String get ctrlDryRestartNotIdle;
+
+  /// How many spools a dryer holds, on the collapsed slot row.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} spool} other{{count} spools}}'**
+  String ctrlDrySpools(int count);
+
+  /// Title of the confirmation before stopping a drying cycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop drying?'**
+  String get ctrlDryStopTitle;
+
+  /// Body of the confirmation before stopping a drying cycle; {ams} names the unit.
+  ///
+  /// In en, this message translates to:
+  /// **'{ams} stops heating now and the cycle ends.'**
+  String ctrlDryStopBody(String ams);
+
+  /// Screen-reader hint on a dryer slot row that opens the slot to assign a spool.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the slot to assign a spool'**
+  String get ctrlDrySlotAssign;
+
+  /// Shown in the drying sheet of an AMS 3H that has not reported which slots its dryer heats yet.
+  ///
+  /// In en, this message translates to:
+  /// **'The AMS has not reported which slots its dryer heats yet'**
+  String get ctrlDryDryerSlotsUnknown;
 }
 
 class _AppLocalizationsDelegate

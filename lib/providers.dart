@@ -921,6 +921,12 @@ final ams3hUnloadAllProvider = capabilityGate(
       ref.watch(printerCommandsRepositoryProvider).ams3hUnloadAllCapability,
 );
 
+/// Whether the server has the AMS drying plan. See
+/// `PrinterCommandsRepository.dryingPlanCapability`.
+final dryingPlanSupportedProvider = capabilityGate(
+  (ref) => ref.watch(printerCommandsRepositoryProvider).dryingPlanCapability,
+);
+
 /// Filament presets and the two slot-configuration commands.
 final amsSlotConfigRepositoryProvider = Provider<AmsSlotConfigRepository>(
   (ref) => AmsSlotConfigRepository(ref.watch(apiClientProvider).dio),

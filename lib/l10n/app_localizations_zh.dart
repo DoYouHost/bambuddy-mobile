@@ -11886,4 +11886,140 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get queueTimesTitle => '各打印机型号的打印时间';
+
+  @override
+  String get ctrlDryDryerSlots => '烘干料槽';
+
+  @override
+  String get ctrlDrySlotNotLoaded => '未装载';
+
+  @override
+  String get ctrlDrySlotBypass => '旁路';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return '$count天前';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return '$count小时前';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => '正在加载推荐设置…';
+
+  @override
+  String get ctrlDryPlanFailed => '无法加载推荐设置，改用材料预设';
+
+  @override
+  String get ctrlDryPlanNoSettings => '烘干器中的料盘都没有烘干设置，改用材料预设';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp°C 高于料槽 $slots 可承受的温度',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool 需要 $temp°C，只能部分烘干';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return '料槽 $slots 需要 $temp°C，只能部分烘干';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours 小时由料槽 $slots 决定',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp°C 需要先把 $spools 的耗材末端从 AMS 入口拉出；保持装载时烘干器限制在 $safeTemp°C。';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return '使用 $temp°C，我会拉出';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return '使用 $temp°C，保持装载';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return '此 AMS 无法将 $spool 完全烘干。';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return '$spool 没有烘干设置，不计入温度。';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool（料槽 $slot）';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return '料槽 $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => '当前';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return '剩余 $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return '共 $time';
+  }
+
+  @override
+  String get ctrlDryRestart => '重新开始';
+
+  @override
+  String get ctrlDryRestartNotIdle => 'AMS 尚未完成停止上一个周期，因此没有启动新周期。请稍后再试。';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个料盘',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => '停止烘干？';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams 将立即停止加热，周期结束。';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => '打开料槽以分配料盘';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown => 'AMS 尚未报告其烘干器加热哪些料槽';
 }

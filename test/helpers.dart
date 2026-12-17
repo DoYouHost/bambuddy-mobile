@@ -7,6 +7,7 @@ import 'package:app_test_kit/app_test_kit.dart';
 import 'package:app_report_ui/app_report_ui.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/announcement.dart';
+import 'package:bambuddy_mobile/core/models/drying_plan.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/announcements/announcements_providers.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
@@ -1065,6 +1066,26 @@ class RecordingCommands implements PrinterCommandsRepository {
     ServerFeature.ams3hUnloadAll,
     null,
   );
+
+  @override
+  final dryingPlanCapability = ObservedCapability(
+    ServerFeature.dryingPlan,
+    null,
+  );
+
+  /// What `dryingPlan` answers: null is a server with no plan, [planError] a
+  /// failure, and [planGate] holds the answer until a test releases it.
+  DryingPlan? plan;
+  Object? planError;
+  Completer<void>? planGate;
+
+  @override
+  Future<DryingPlan?> dryingPlan(int id, int amsId, {bool? printing}) async {
+    calls.add('dryingPlan:$id:$amsId');
+    await planGate?.future;
+    if (planError != null) throw planError!;
+    return plan;
+  }
 
   @override
   Future<Object?> fetchOpenApi() async => null;

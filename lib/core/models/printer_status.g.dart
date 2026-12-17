@@ -81,6 +81,9 @@ AmsUnit _$AmsUnitFromJson(Map<String, dynamic> json) => AmsUnit(
   dryerHumidity: toIntOrNull(json['dryer_humidity']),
   dryerTemp: toDoubleOrNull(json['dryer_temp']),
   amsType: toIntOrNull(json['ams_type']),
+  dryTargetTemp: toIntOrNull(json['dry_target_temp']),
+  dryFilament: json['dry_filament'] as String?,
+  dryDurationHours: toIntOrNull(json['dry_duration_hours']),
 );
 
 AmsTray _$AmsTrayFromJson(Map<String, dynamic> json) => AmsTray(

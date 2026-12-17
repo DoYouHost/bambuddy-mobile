@@ -12550,4 +12550,153 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get queueTimesTitle => 'Doba tisku podle modelu tiskárny';
+
+  @override
+  String get ctrlDryDryerSlots => 'Sloty sušičky';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'nezavedená';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return 'před $count d';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return 'před $count h';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'Načítám doporučená nastavení…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Doporučená nastavení se nepodařilo načíst, zobrazuji předvolbu materiálu';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'Žádná cívka v sušičce nemá nastavení sušení, zobrazuji předvolbu materiálu';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp °C je nad limitem slotů $slots',
+      many: '$temp °C je nad limitem slotů $slots',
+      few: '$temp °C je nad limitem slotů $slots',
+      one: '$temp °C je nad limitem slotu $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool potřebuje $temp °C a vyschne jen částečně';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Sloty $slots potřebují $temp °C a vyschnou jen částečně';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h určují sloty $slots',
+      many: '$hours h určují sloty $slots',
+      few: '$hours h určují sloty $slots',
+      one: '$hours h určuje slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp °C vyžaduje vytáhnout konec filamentu ($spools) ze vstupu AMS; dokud zůstává zavedený, drží sušička $safeTemp °C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Použít $temp °C, vytáhnu ho';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Použít $temp °C, nechat zavedený';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'Tento AMS nedokáže $spool vysušit úplně.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'Pro $spool nejsou nastavení sušení, nepočítá se do teploty.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Nyní';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return 'zbývá $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'z $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Restartovat';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'AMS ještě nedokončil zastavení posledního cyklu, nový se proto nespustil. Zkuste to za chvíli.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cívek',
+      many: '$count cívky',
+      few: '$count cívky',
+      one: '$count cívka',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Zastavit sušení?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams přestane hřát a cyklus skončí.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Otevře slot pro přiřazení cívky';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'AMS zatím nehlásil, které sloty jeho sušička ohřívá';
 }

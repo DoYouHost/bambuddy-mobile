@@ -143,6 +143,9 @@ void main() {
     int? dryerHumidity = 12,
     double? dryerTemp = 55,
     int? amsType = 6,
+    int? dryTargetTemp = 55,
+    String? dryFilament = 'PLA',
+    int? dryDurationHours = 8,
   }) => AmsUnit(
     id: id,
     humidity: humidity,
@@ -157,6 +160,9 @@ void main() {
     dryerHumidity: dryerHumidity,
     dryerTemp: dryerTemp,
     amsType: amsType,
+    dryTargetTemp: dryTargetTemp,
+    dryFilament: dryFilament,
+    dryDurationHours: dryDurationHours,
   );
 
   HmsError hms({
@@ -275,6 +281,9 @@ void main() {
       'dryerHumidity': () => unit(dryerHumidity: 13),
       'dryerTemp': () => unit(dryerTemp: 56),
       'amsType': () => unit(amsType: 7),
+      'dryTargetTemp': () => unit(dryTargetTemp: 60),
+      'dryFilament': () => unit(dryFilament: 'PETG'),
+      'dryDurationHours': () => unit(dryDurationHours: 9),
       'dryStatus': () => unit(dryStatus: 2),
       'moduleType': () => unit(module: 'n3s'),
       'dryCountdownStalled': () => unit(stalled: true),

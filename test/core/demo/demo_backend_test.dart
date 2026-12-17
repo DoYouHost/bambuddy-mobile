@@ -439,6 +439,91 @@ void main() {
     });
   });
 
+  group('the drying plan the demo serves (#3892)', () {
+    Map<String, dynamic> plan(DemoBackend backend, int printer, int ams) =>
+        backend
+                .handle(
+                  'GET',
+                  Uri.parse('/api/v1/printers/$printer/ams/$ams/drying-plan'),
+                  null,
+                )
+                .body!
+            as Map<String, dynamic>;
+
+    test('a mixed dryer: the lowest temperature, the longest time, and who '
+        'sets them', () {
+      final p = plan(DemoBackend.fresh(), 1, 0);
+
+      // PLA 45 °C / 12 h twice, a PETG that takes 65 °C, and an empty slot.
+      expect(p['dryer'], 'n3f');
+      expect(p['temp'], 45);
+      expect(p['hours'], 12);
+      expect(p['limiting_slots'], [0, 1]);
+      final trays = (p['trays'] as List).cast<Map<String, dynamic>>();
+      expect(trays, hasLength(4));
+      expect(trays[2]['temp'], 65);
+      expect(trays[0]['limiting'], isTrue);
+      expect(trays[2]['limiting'], isFalse);
+      expect(
+        trays[3].containsKey('source'),
+        isFalse,
+        reason: 'empty adds nothing',
+      );
+    });
+
+    test('an AMS 3H plans only the slots its dryer heats, and counts a spool '
+        'put in but not loaded', () {
+      final p = plan(DemoBackend.fresh(), 7, 32);
+
+      expect(p['dryer'], 'n10a');
+      expect(p['dryer_slots'], [5, 7]);
+      final trays = (p['trays'] as List).cast<Map<String, dynamic>>();
+      expect(trays.map((t) => t['slot']), [5, 7]);
+      expect(trays[1]['assigned_not_loaded'], isTrue);
+      expect(trays[1]['material'], 'TPU');
+      expect(trays[0]['assigned_not_loaded'], isFalse);
+    });
+
+    test('a unit it does not know, and one that cannot dry, are refused', () {
+      final backend = DemoBackend.fresh();
+      int status(int printer, int ams) => backend
+          .handle(
+            'GET',
+            Uri.parse('/api/v1/printers/$printer/ams/$ams/drying-plan'),
+            null,
+          )
+          .status;
+      expect(status(1, 9), 404);
+      expect(status(3, 0), anyOf(400, 404));
+    });
+
+    test('a started cycle reports what it was started with, a stopped one '
+        'nothing', () {
+      final backend = DemoBackend.fresh();
+      Map<String, dynamic> unit() =>
+          ((backend.statusData(1)['ams'] as List).first
+              as Map<String, dynamic>);
+
+      backend.handle(
+        'POST',
+        Uri.parse(
+          '/api/v1/printers/1/drying/start?ams_id=0&temp=55&duration=8&filament=PLA',
+        ),
+        null,
+      );
+      expect(unit()['dry_target_temp'], 55);
+      expect(unit()['dry_duration_hours'], 8);
+      expect(unit()['dry_filament'], 'PLA');
+
+      backend.handle(
+        'POST',
+        Uri.parse('/api/v1/printers/1/drying/stop?ams_id=0'),
+        null,
+      );
+      expect(unit().containsKey('dry_target_temp'), isFalse);
+    });
+  });
+
   group('the fleet each demo plays', () {
     List<String> names(DemoBackend backend, ServerFlavor flavor) =>
         backend.asFlavor(flavor, () {

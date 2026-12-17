@@ -343,6 +343,14 @@ abstract final class Endpoints {
   static String dryingStart(int printerId) =>
       '$apiPrefix/printers/$printerId/drying/start';
 
+  /// What an AMS dryer should dry at: temperature and time per tray, which
+  /// spool limits them, what to pull out of the inlet (server #3892). `GET`,
+  /// query `printing` (left out, it follows whether the printer prints now).
+  /// 404 for a printer or unit it does not know, and on a server before it.
+  /// [ServerFeature.dryingPlan].
+  static String dryingPlan(int printerId, int amsId) =>
+      '$apiPrefix/printers/$printerId/ams/$amsId/drying-plan';
+
   /// Stop AMS drying. Query: `ams_id`.
   static String dryingStop(int printerId) =>
       '$apiPrefix/printers/$printerId/drying/stop';

@@ -4,10 +4,12 @@ import 'package:dio/dio.dart';
 
 import '../core/ams/slot_addressing.dart';
 import '../core/api/api_exceptions.dart';
+import '../core/api/dio_json.dart';
 import '../core/api/endpoints.dart';
 import '../core/api/observed_capability.dart';
 import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
+import '../core/models/drying_plan.dart';
 import '../core/models/panda_breath.dart';
 
 /// Printer control commands — pause/resume/stop, light, speed, temperatures,
@@ -35,6 +37,29 @@ class PrinterCommandsRepository {
     ServerFeature.ams3hUnloadAll,
     _serverVersion,
   );
+
+  /// Whether the server has the drying plan (#3892). The row decides before the
+  /// first answer; a 403 settles it for this session. A 404 does not: the route
+  /// raises its own for a printer or unit it does not know, so [dryingPlan]
+  /// reads one as "no plan" without learning anything from it.
+  late final dryingPlanCapability = ObservedCapability(
+    ServerFeature.dryingPlan,
+    _serverVersion,
+  );
+
+  /// What the dryer of AMS unit [amsId] should dry at (#3892), or null where
+  /// there is no plan to read: a server before the route, or a unit it does not
+  /// know. Any other failure throws, and the sheet falls back to the material
+  /// presets with a line saying so.
+  Future<DryingPlan?> dryingPlan(int printerId, int amsId, {bool? printing}) =>
+      dryingPlanCapability.watching(
+        () => _dio.getObject(
+          Endpoints.dryingPlan(printerId, amsId),
+          DryingPlan.fromJson,
+          query: {'printing': ?printing},
+        ),
+        absent: () => null,
+      );
 
   Future<void> pause(int printerId) => _post(Endpoints.printPause(printerId));
 

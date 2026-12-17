@@ -673,3 +673,37 @@ screen has to know is this.
   on a Moonraker, whose delete route Printbuddy gets wrong.
 - **What is deliberately not done yet** (stage 5 of the plan): ETA and progress alerts for a job that
   reports neither, which need the provider carried to the readers of a status.
+
+## The AMS drying sheet (#3892)
+
+`printer_card_drying.dart`. Idle, it lists the dryer's slots with what the server's drying
+plan gives each spool, then the filament, temperature and duration pickers, which start from
+the plan, and a Start pinned under the scroll (the plan adds about 250 dp, and at large text
+Start was the first thing to go). Running, it shows the time left, the cycle's length and a
+bar (only when `dry_duration_hours` says how long it is: a cycle started at the printer or
+before a server restart has the time alone), the readings, and Change | Stop.
+
+- **The pickers' seed**: the temperature is the plan's **inlet-safe** one, as auto-drying
+  uses, not Studio's higher one, which needs filament ends pulled out of the AMS inlet; the
+  sheet offers it as an opt-in button. A picker the user has touched is not re-seeded by a
+  plan that arrives late (`_edited`), and Change clears them.
+- **Folded slots**: the rows are one "3 spools" line until tapped; the plan's one-line note
+  stays under it either way. A tap on a row opens the same slot sheet as the filament list,
+  where a spool is assigned (not for a rack's bypass inlet, which is an external input).
+- **Stop asks first** (`confirmDialog`): a cycle is hours of heating. **Restart** stops, waits
+  up to 15 s for the AMS to report idle, and only then starts the new cycle; if it never does,
+  nothing is started and the sheet says so. It runs on the handles taken before the first
+  `await`, so closing the sheet mid-wait does not leave the dryer stopped and never restarted.
+- **No plan, no change**: a server before the route, or a unit it does not know, gets the sheet
+  as it was, with no slots and no error line. A plan that fails says so under the slots (above the pickers) and
+  falls back to the material presets.
+- **When the plan is asked again**: on every opening, and when what it depends on changes
+  (a tray, a spool assigned to a slot, a rack's external input, the printer starting to
+  print: the plan is cooler while it does). A plan below the dryer's 45 °C floor is held to the
+  floor, and a spool at the floor is not flagged as over it.
+- **A late presets table never undoes the plan**: the table is adopted, then the plan re-seeds
+  the pickers the user has not touched.
+- **An AMS 3H that has not reported its dryer slots** says so, and seeds no filament from the
+  ambient slots.
+- **Not built**: the web's "rotate spool during drying" switch (the app never sent
+  `rotate_tray`), and the assign dialog's rules for a tagged spool.

@@ -196,6 +196,29 @@ request. A route family, so an older server answers **404** and
 either way: the legacy `download-zip` is on every server, including the newest,
 and is what the app falls back to.
 
+### dryingPlan — 1.3.3 (server #3892, commit 4738d256)
+
+`GET /printers/{id}/ams/{ams}/drying-plan`, and `dry_target_temp`, `dry_filament` and
+`dry_duration_hours` on the AMS unit: what an AMS dryer should dry at, per tray, the same
+plan the server's auto-drying starts from. Landed on the 1.3.3b1 dailies of 2026-12-09;
+measured on the images, `latest` (1.4.0) and the daily both serve it, 1.2.5 does not.
+
+A route, but **its 404 settles nothing**: the handler raises one of its own for a printer
+and for a unit it does not know ("AMS unit not found"), so an observed 404 could be a row
+and not the route. `PrinterCommandsRepository.dryingPlan` therefore reads a 404 as "no
+plan" (null, and the sheet looks as it always did, with no error line) without learning
+from it, and a 403 settles the latch for the session. The row decides before the first
+answer, so a server before 1.3.3 is never asked. A server with the row but older than the
+commit (a 1.3.3b1 daily) costs one 404 per opening of the sheet.
+
+A unit that cannot dry answers **400** "This AMS unit cannot dry" (measured on the
+stand-in printer, an AMS that is not a dryer); that one is a failure, and the sheet says it
+could not load the recommended settings and shows the material presets. The stack has no
+AMS that dries, so `drying_plan_contract_test.dart` reads the keys the app parses off the
+server's own OpenAPI schema instead of a plan.
+
+What an API key can do: `PRINTERS_READ` → `can_read_status`, full.
+
 ### scheduledDryings — 1.2.6 (server #2638, commit d37ce94f)
 
 `GET/POST/DELETE /scheduled-dryings` — a manual AMS drying run the scheduler

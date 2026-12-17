@@ -1048,6 +1048,7 @@ class _SheetButton extends StatelessWidget {
     required this.id,
     required this.onTap,
     this.filled = false,
+    this.danger = false,
     this.busy = false,
   });
 
@@ -1060,14 +1061,23 @@ class _SheetButton extends StatelessWidget {
 
   final VoidCallback? onTap;
   final bool filled;
+
+  /// A button that ends something (Stop), in the danger colour.
+  final bool danger;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    final fg = filled ? t.accentGreenInk : t.textPrimary;
+    final fg = danger
+        ? t.dangerInk
+        : filled
+        ? t.accentGreenInk
+        : t.textPrimary;
     return Material(
-      color: filled
+      color: danger
+          ? t.danger.withValues(alpha: DashAlpha.wash)
+          : filled
           ? t.accentGreen.withValues(alpha: DashAlpha.wash)
           : t.subCard,
       borderRadius: BorderRadius.circular(DashRadius.lg),
@@ -1081,7 +1091,9 @@ class _SheetButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(DashRadius.lg),
             border: Border.all(
-              color: filled
+              color: danger
+                  ? t.danger.withValues(alpha: DashAlpha.scrim)
+                  : filled
                   ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
                   : t.subCardBorder,
             ),

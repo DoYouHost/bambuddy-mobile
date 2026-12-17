@@ -12553,4 +12553,147 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get queueTimesTitle => 'Druckzeit je Druckermodell';
+
+  @override
+  String get ctrlDryDryerSlots => 'Trocknerslots';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'nicht geladen';
+
+  @override
+  String get ctrlDrySlotBypass => 'Bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return 'vor $count Tg.';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return 'vor $count Std.';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'Empfohlene Einstellungen werden geladen …';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Die empfohlenen Einstellungen konnten nicht geladen werden, es gilt die Materialvorgabe';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'Keine Spule im Trockner hat Trocknungseinstellungen, es gilt die Materialvorgabe';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp °C liegt über dem, was die Slots $slots vertragen',
+      one: '$temp °C liegt über dem, was Slot $slots verträgt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool braucht $temp °C und trocknet nur teilweise';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Die Slots $slots brauchen $temp °C und trocknen nur teilweise';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours Std. bestimmen die Slots $slots',
+      one: '$hours Std. bestimmt Slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp °C erfordert, dass das Filamentende von $spools aus dem AMS-Einlass gezogen wird; solange es geladen bleibt, bleibt der Trockner bei $safeTemp °C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return '$temp °C nutzen, ich ziehe es heraus';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return '$temp °C nutzen, geladen lassen';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'Dieser AMS kann $spool nicht vollständig trocknen.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'Keine Trocknungseinstellungen für $spool, sie zählt nicht für die Temperatur.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (Slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Aktuell';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return 'noch $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'von $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Neu starten';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'Der AMS hat den letzten Zyklus noch nicht beendet, der neue wurde nicht gestartet. Versuche es gleich noch einmal.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Spulen',
+      one: '$count Spule',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Trocknen stoppen?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams hört jetzt auf zu heizen und der Zyklus endet.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Öffnet den Slot, um eine Spule zuzuweisen';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'Der AMS hat noch nicht gemeldet, welche Slots sein Trockner heizt';
 }

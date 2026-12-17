@@ -12554,6 +12554,149 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get queueTimesTitle => 'Tempo de impressão por modelo de impressora';
+
+  @override
+  String get ctrlDryDryerSlots => 'Slots do secador';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'não carregada';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return 'há $count d';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return 'há $count h';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'A carregar as definições recomendadas…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Não foi possível carregar as definições recomendadas, a mostrar a predefinição do material';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'Nenhuma bobina no secador tem definições de secagem, a mostrar a predefinição do material';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp °C está acima do que os slots $slots suportam',
+      one: '$temp °C está acima do que o slot $slots suporta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool precisa de $temp °C e só secará em parte';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Os slots $slots precisam de $temp °C e só secarão em parte';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h definidas pelos slots $slots',
+      one: '$hours h definidas pelo slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp °C exige puxar para fora da entrada do AMS a ponta do filamento de $spools; enquanto estiver carregado, o secador fica limitado a $safeTemp °C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Usar $temp °C, vou retirá-lo';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Usar $temp °C, mantê-lo carregado';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'Este AMS não consegue secar $spool por completo.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'Sem definições de secagem para $spool, não conta para a temperatura.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Atual';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return 'faltam $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'de $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Reiniciar';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'O AMS ainda não terminou de parar o último ciclo, por isso o novo não foi iniciado. Tente novamente daqui a pouco.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bobinas',
+      one: '$count bobina',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Parar a secagem?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return 'O $ams para de aquecer agora e o ciclo termina.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Abre o slot para atribuir uma bobina';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'O AMS ainda não indicou quais slots o seu secador aquece';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25115,4 +25258,147 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get queueTimesTitle => 'Tempo de impressão por modelo de impressora';
+
+  @override
+  String get ctrlDryDryerSlots => 'Slots do secador';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'não carregada';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return 'há $count d';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return 'há $count h';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'Carregando as configurações recomendadas…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Não foi possível carregar as configurações recomendadas, mostrando a predefinição do material';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'Nenhum carretel no secador tem configurações de secagem, mostrando a predefinição do material';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp °C está acima do que os slots $slots suportam',
+      one: '$temp °C está acima do que o slot $slots suporta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool precisa de $temp °C e só secará em parte';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Os slots $slots precisam de $temp °C e só secarão em parte';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h definidas pelos slots $slots',
+      one: '$hours h definidas pelo slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp °C exige puxar para fora da entrada do AMS a ponta do filamento de $spools; enquanto estiver carregado, o secador fica limitado a $safeTemp °C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Usar $temp °C, vou retirá-lo';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Usar $temp °C, mantê-lo carregado';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'Este AMS não consegue secar $spool por completo.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'Sem configurações de secagem para $spool, não conta para a temperatura.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Atual';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return 'faltam $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'de $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Reiniciar';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'O AMS ainda não terminou de parar o último ciclo, então o novo não foi iniciado. Tente novamente em instantes.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carretéis',
+      one: '$count carretel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Parar a secagem?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return 'O $ams para de aquecer agora e o ciclo termina.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Abre o slot para atribuir um carretel';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'O AMS ainda não informou quais slots o secador aquece';
 }

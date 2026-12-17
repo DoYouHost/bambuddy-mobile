@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' show max, min;
 import 'dart:ui' show Tristate;
 
@@ -24,6 +25,7 @@ import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/pause_marker.dart';
+import 'package:bambuddy_mobile/core/models/drying_plan.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/models/scheduled_drying.dart';
@@ -48,6 +50,7 @@ import 'package:bambuddy_mobile/data/scheduled_drying_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
 import 'package:bambuddy_mobile/features/dashboard/smart_plugs_providers.dart';
+import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_history_sheet.dart';
@@ -1051,7 +1054,13 @@ void main() {
     expect(find.text('A1 mini'), findsOneWidget);
     expect(find.text(pl.statusOffline), findsOneWidget);
     expect(find.text(pl.statusUnavailable), findsNothing);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(
+      find.descendant(
+        of: byLogId('sheet.drying'),
+        matching: find.byType(LinearProgressIndicator),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets(
@@ -2080,6 +2089,689 @@ void main() {
           },
         );
       }
+    });
+
+    group('drying plan (#3892)', () {
+      DryingPlanTray tray(
+        int slot, {
+        String? material = 'PETG',
+        int? temp = 65,
+        int? hours = 12,
+        String? source = 'studio',
+        bool limiting = false,
+        bool longest = false,
+        bool notLoaded = false,
+      }) => DryingPlanTray(
+        slot: slot,
+        material: material,
+        source: source,
+        temp: temp,
+        hours: hours,
+        limiting: limiting,
+        longest: longest,
+        assignedNotLoaded: notLoaded,
+      );
+
+      // Three PETG that want 65 °C for 12 h and a PLA that wants 55 °C for 8:
+      // the dryer runs 55 °C, and the PETG will only partly dry.
+      DryingPlan mixed({
+        int? inletSafeTemp,
+        int? temp = 55,
+        List<int> pullOut = const [],
+      }) => DryingPlan(
+        amsId: 0,
+        printing: false,
+        temp: temp,
+        hours: 12,
+        filament: 'PLA',
+        inletSafeTemp: inletSafeTemp,
+        pullOutSlots: pullOut,
+        limitingSlots: const [3],
+        longestSlots: const [0, 1, 2],
+        trays: [
+          tray(0, longest: true),
+          tray(1, longest: true),
+          tray(2, longest: true),
+          tray(3, material: 'PLA', temp: 55, hours: 8, limiting: true),
+        ],
+      );
+
+      const running = {
+        'dry_time': 312,
+        'dry_status': 2,
+        'dry_target_temp': 55,
+        'dry_filament': 'PLA',
+        'dry_duration_hours': 8,
+      };
+
+      Future<RecordingCommands> openSheet(
+        WidgetTester tester, {
+        DryingPlan? plan,
+        Object? error,
+        Completer<void>? gate,
+        double scale = 1,
+        Map<String, Object?> unit = const {},
+        List<Override> extra = const [],
+        bool supported = true,
+        PrinterWithStatus? item,
+      }) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final commands = RecordingCommands()
+          ..plan = plan
+          ..planError = error
+          ..planGate = gate;
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(
+              textScaler: TextScaler.linear(scale),
+              size: const Size(360, 3000),
+            ),
+            child: _scope(
+              Scaffold(
+                body: SingleChildScrollView(
+                  child: PrinterCard(
+                    item: item ?? realItem(unit: unit, top: {'state': 'IDLE'}),
+                  ),
+                ),
+              ),
+              extra: [
+                printerCommandsRepositoryProvider.overrideWithValue(commands),
+                dryingPlanSupportedProvider.overrideWithValue(
+                  AsyncData(supported),
+                ),
+                ...extra,
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        await tester.tap(byLogId('printer.drying'));
+        await _settleCard(tester);
+        return commands;
+      }
+
+      /// The temperature chip reading [text]: every chip shares one log id.
+      Finder dryPreset(String text) => find.descendant(
+        of: byLogId('drying.temp_preset'),
+        matching: find.text(text),
+      );
+
+      String filament(WidgetTester tester) => tester
+          .widget<EditableText>(
+            find.descendant(
+              of: byLogId('drying.filament'),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .controller
+          .text;
+
+      testWidgets('the dryer\'s slots, the plan\'s note and the pickers it '
+          'seeds', (tester) async {
+        final commands = await openSheet(tester, plan: mixed());
+
+        expect(commands.calls, contains('dryingPlan:1:0'));
+        expect(find.text(pl.ctrlDryDryerSlots.toUpperCase()), findsOneWidget);
+        // What Start will run, from the plan.
+        expect(find.text('55°C · ${pl.ctrlDryHours(12)}'), findsOneWidget);
+        expect(filament(tester), 'PLA');
+        expect(find.text('55°'), findsWidgets);
+        expect(find.text(pl.ctrlDrySpools(4)), findsOneWidget);
+        expect(
+          find.text(
+            [
+              pl.ctrlDryWantsTempSlots('1, 2, 3', 65),
+              pl.ctrlDryTimeBy(3, 12, '1, 2, 3'),
+            ].join(' · '),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('the slots fold into one line and open on a tap', (
+        tester,
+      ) async {
+        await openSheet(tester, plan: mixed());
+        expect(byLogId('drying.slot'), findsNothing);
+
+        await tester.tap(byLogId('drying.slots_toggle'));
+        await _settleCard(tester);
+
+        expect(byLogId('drying.slot'), findsNWidgets(4));
+        // The temperature the plan gives each spool.
+        expect(find.text('65°'), findsWidgets);
+        await tester.tap(byLogId('drying.slots_toggle'));
+        await _settleCard(tester);
+        expect(byLogId('drying.slot'), findsNothing);
+      });
+
+      testWidgets('a server with no plan gets the sheet it always had', (
+        tester,
+      ) async {
+        await openSheet(tester);
+
+        expect(find.text(pl.ctrlDryDryerSlots.toUpperCase()), findsNothing);
+        expect(find.text(pl.ctrlDryPlanFailed), findsNothing);
+        expect(byLogId('drying.start'), findsOneWidget);
+      });
+
+      testWidgets('a server before the route is never asked', (tester) async {
+        final commands = await openSheet(
+          tester,
+          plan: mixed(),
+          supported: false,
+        );
+
+        expect(
+          commands.calls.where((c) => c.startsWith('dryingPlan')),
+          isEmpty,
+        );
+        expect(find.text(pl.ctrlDryDryerSlots.toUpperCase()), findsNothing);
+      });
+
+      testWidgets('a plan that fails says so and keeps the presets', (
+        tester,
+      ) async {
+        await openSheet(tester, error: StateError('boom'));
+
+        expect(find.text(pl.ctrlDryPlanFailed), findsOneWidget);
+        expect(filament(tester), 'PETG');
+      });
+
+      testWidgets('Start waits for the plan, so a cycle never starts from an '
+          'older answer', (tester) async {
+        final gate = Completer<void>();
+        final commands = await openSheet(tester, plan: mixed(), gate: gate);
+
+        expect(find.text(pl.ctrlDryPlanLoading), findsOneWidget);
+        await tester.ensureVisible(byLogId('drying.start'));
+        await tester.tap(byLogId('drying.start'), warnIfMissed: false);
+        await _settleCard(tester);
+        expect(
+          commands.calls.where((c) => c.startsWith('dryStart')),
+          isEmpty,
+          reason: 'the plan is still out',
+        );
+
+        gate.complete();
+        await _settleCard(tester);
+        expect(find.text(pl.ctrlDryPlanLoading), findsNothing);
+        await tester.ensureVisible(byLogId('drying.start'));
+        await tester.tap(byLogId('drying.start'));
+        await _settleCard(tester);
+        expect(commands.calls, contains('dryStart:1:0:55:12:PLA'));
+      });
+
+      testWidgets('a hand-set temperature outlives a plan that arrives late', (
+        tester,
+      ) async {
+        final gate = Completer<void>();
+        final commands = await openSheet(tester, plan: mixed(), gate: gate);
+
+        await tester.ensureVisible(dryPreset('45°'));
+        await tester.tap(dryPreset('45°'));
+        await _settleCard(tester);
+        gate.complete();
+        await _settleCard(tester);
+
+        await tester.ensureVisible(byLogId('drying.start'));
+        await tester.tap(byLogId('drying.start'));
+        await _settleCard(tester);
+        // The temperature stays the user's; the hours and the filament, which
+        // they did not touch, come from the plan.
+        expect(commands.calls, contains('dryStart:1:0:45:12:PLA'));
+      });
+
+      testWidgets('the pull-out note starts safe and offers the higher '
+          'temperature as an opt-in, and back', (tester) async {
+        await openSheet(
+          tester,
+          plan: mixed(temp: 80, inletSafeTemp: 65, pullOut: [0]),
+          unit: {'module_type': 'n3s'},
+        );
+
+        expect(byLogId('drying.pull_out'), findsOneWidget);
+        expect(find.text(pl.ctrlDryPullOutFirst(80)), findsOneWidget);
+
+        await tester.ensureVisible(byLogId('drying.pull_out'));
+        await tester.tap(byLogId('drying.pull_out'));
+        await _settleCard(tester);
+        expect(find.text(pl.ctrlDryKeepLoaded(65)), findsOneWidget);
+        expect(find.text('80°C · ${pl.ctrlDryHours(12)}'), findsOneWidget);
+
+        await tester.ensureVisible(byLogId('drying.keep_loaded'));
+        await tester.tap(byLogId('drying.keep_loaded'));
+        await _settleCard(tester);
+        expect(find.text('65°C · ${pl.ctrlDryHours(12)}'), findsOneWidget);
+      });
+
+      testWidgets('a temperature past a spool is warned about', (tester) async {
+        await openSheet(tester, plan: mixed());
+        await tester.ensureVisible(dryPreset('65°'));
+        await tester.tap(dryPreset('65°'));
+        await _settleCard(tester);
+
+        expect(find.text(pl.ctrlDryOverLimit(1, 65, '4')), findsOneWidget);
+      });
+
+      testWidgets('a plan with no settings says the preset is used', (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          plan: const DryingPlan(amsId: 0, printing: false),
+        );
+
+        expect(find.text(pl.ctrlDryPlanNoSettings), findsOneWidget);
+        expect(filament(tester), 'PETG');
+      });
+
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('Start stays on screen under the scroll, at text scale '
+            '$scale', (tester) async {
+          useLogicalWindow(tester, const Size(360, 640));
+          final commands = RecordingCommands()..plan = mixed();
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(
+                textScaler: TextScaler.linear(scale),
+                size: const Size(360, 640),
+              ),
+              child: _scope(
+                Scaffold(
+                  body: SingleChildScrollView(
+                    child: PrinterCard(item: realItem(top: {'state': 'IDLE'})),
+                  ),
+                ),
+                extra: [
+                  printerCommandsRepositoryProvider.overrideWithValue(commands),
+                  dryingPlanSupportedProvider.overrideWithValue(
+                    const AsyncData(true),
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.ensureVisible(find.text(pl.detailsShow));
+          await tester.tap(find.text(pl.detailsShow));
+          await _settleCard(tester);
+          await tester.ensureVisible(byLogId('printer.drying'));
+          await tester.tap(byLogId('printer.drying'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.slots_toggle'));
+          await _settleCard(tester);
+
+          final start = tester.getRect(byLogId('drying.start'));
+          expect(start.bottom, lessThanOrEqualTo(640));
+          expect(start.height, greaterThanOrEqualTo(48));
+          await tester.tap(byLogId('drying.start'));
+          await _settleCard(tester);
+          expect(commands.calls, contains('dryStart:1:0:55:12:PLA'));
+        });
+      }
+
+      testWidgets('a slot row opens the slot, where a spool is assigned', (
+        tester,
+      ) async {
+        final item = realItem(top: {'state': 'IDLE'});
+        final commands = await openSheet(
+          tester,
+          plan: mixed(),
+          item: item,
+          extra: [
+            printerStatusesProvider.overrideWith(
+              () => _SeededStatuses(item.status!),
+            ),
+          ],
+        );
+        expect(commands.calls, contains('dryingPlan:1:0'));
+
+        await tester.tap(byLogId('drying.slots_toggle'));
+        await _settleCard(tester);
+        await tester.ensureVisible(byLogId('drying.slot').first);
+        await tester.tap(byLogId('drying.slot').first);
+        await _settleCard(tester);
+
+        expect(byLogId('sheet.assign_spool'), findsOneWidget);
+      });
+
+      testWidgets('a presets table that lands after the plan does not undo '
+          'it', (tester) async {
+        final commands = await openSheet(tester, plan: mixed());
+        expect(filament(tester), 'PLA');
+
+        // The server's own table arrives late, with a PETG row the sheet's
+        // first loaded tray would open on.
+        ProviderScope.containerOf(
+          tester.element(byLogId('sheet.drying')),
+        ).read(serverSettingsProvider.notifier).adopt({
+          'drying_presets': jsonEncode({
+            'PETG': {'n3f': 60, 'n3s': 60, 'n3f_hours': 9, 'n3s_hours': 9},
+          }),
+        });
+        await _settleCard(tester);
+
+        await tester.ensureVisible(byLogId('drying.start'));
+        await tester.tap(byLogId('drying.start'));
+        await _settleCard(tester);
+        expect(commands.calls, contains('dryStart:1:0:55:12:PLA'));
+      });
+
+      testWidgets('a plan is asked again when the printer starts printing', (
+        tester,
+      ) async {
+        final item = realItem(top: {'state': 'IDLE'});
+        final live = _SeededStatuses(item.status!);
+        final commands = await openSheet(
+          tester,
+          plan: mixed(),
+          item: item,
+          extra: [printerStatusesProvider.overrideWith(() => live)],
+        );
+        expect(
+          commands.calls.where((c) => c.startsWith('dryingPlan')),
+          hasLength(1),
+        );
+
+        live.put(realItem(top: {'state': 'RUNNING'}).status!);
+        await _settleCard(tester);
+
+        expect(
+          commands.calls.where((c) => c.startsWith('dryingPlan')),
+          hasLength(2),
+          reason: 'the plan is cooler while it prints',
+        );
+      });
+
+      testWidgets('an AMS 3H that has not said which slots it heats says so', (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          plan: const DryingPlan(amsId: 32, printing: false, dryerSlots: []),
+          unit: {
+            'id': 32,
+            'ams_type': 6,
+            'module_type': 'n10a',
+            'dryer_slots': <int>[],
+          },
+        );
+
+        expect(find.text(pl.ctrlDryDryerSlotsUnknown), findsOneWidget);
+        expect(byLogId('drying.slots_toggle'), findsNothing);
+        // The ambient slots are not the dryer's: nothing to open on.
+        expect(filament(tester), 'PLA');
+      });
+
+      group('a running cycle', () {
+        testWidgets('shows the time left, its length and the readings', (
+          tester,
+        ) async {
+          await openSheet(tester, plan: mixed(), unit: running);
+
+          expect(
+            find.descendant(
+              of: byLogId('sheet.drying'),
+              matching: find.textContaining(
+                pl.ctrlDryLeft('5h 12min'),
+                findRichText: true,
+              ),
+            ),
+            findsOneWidget,
+          );
+          expect(find.text(pl.ctrlDryOfTotal('8h')), findsOneWidget);
+          expect(byLogId('drying.start'), findsNothing);
+          expect(byLogId('drying.change'), findsOneWidget);
+          expect(byLogId('drying.stop'), findsOneWidget);
+          expect(find.text('55°C'), findsWidgets);
+        });
+
+        testWidgets('a cycle of unknown length has the time and no bar', (
+          tester,
+        ) async {
+          await openSheet(
+            tester,
+            unit: {...running, 'dry_duration_hours': null},
+          );
+
+          expect(
+            find.descendant(
+              of: byLogId('sheet.drying'),
+              matching: find.byType(LinearProgressIndicator),
+            ),
+            findsNothing,
+          );
+          expect(find.text(pl.ctrlDryOfTotal('8h')), findsNothing);
+        });
+
+        testWidgets('Stop asks first, and a refusal sends nothing', (
+          tester,
+        ) async {
+          final commands = await openSheet(tester, unit: running);
+
+          await tester.tap(byLogId('drying.stop'));
+          await _settleCard(tester);
+          expect(find.text(pl.ctrlDryStopTitle), findsOneWidget);
+          await tester.tap(find.text(pl.cancel));
+          await _settleCard(tester);
+
+          expect(commands.calls.where((c) => c.startsWith('dryStop')), isEmpty);
+          expect(byLogId('drying.stop'), findsOneWidget);
+        });
+
+        testWidgets('Stop sends once it is confirmed', (tester) async {
+          final commands = await openSheet(tester, unit: running);
+
+          await tester.tap(byLogId('drying.stop'));
+          await _settleCard(tester);
+          await tester.tap(find.text(pl.ctrlStop).last);
+          await _settleCard(tester);
+
+          expect(commands.calls, contains('dryStop:1:0'));
+        });
+
+        testWidgets('Change opens the pickers over the plan and Back returns', (
+          tester,
+        ) async {
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            unit: running,
+          );
+
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          expect(byLogId('drying.restart'), findsOneWidget);
+          expect(byLogId('drying.start'), findsNothing);
+          expect(
+            byLogId('drying.start_mode.now'),
+            findsNothing,
+            reason: 'a restart is always now',
+          );
+          expect(filament(tester), 'PLA');
+          expect(
+            commands.calls.where((c) => c.startsWith('dry')),
+            isNot(contains(startsWith('dryStop'))),
+            reason: 'Change alone stops nothing',
+          );
+
+          await tester.tap(byLogId('drying.change_back'));
+          await _settleCard(tester);
+          expect(byLogId('drying.stop'), findsOneWidget);
+        });
+
+        testWidgets('Restart stops, waits for an idle AMS, then starts what '
+            'the pickers say', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = _SeededStatuses(item.status!);
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(dryPreset('45°'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          expect(commands.calls, contains('dryStop:1:0'));
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+            reason: 'the old cycle is still winding down',
+          );
+
+          // The AMS reports idle a few seconds later.
+          await tester.pump(const Duration(seconds: 3));
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(commands.calls, contains('dryStart:1:0:45:12:PLA'));
+        });
+
+        testWidgets('a restart still starts the new cycle when the sheet is '
+            'closed under it', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = _SeededStatuses(item.status!);
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+
+          // The user dismisses the sheet while the old cycle winds down.
+          await tester.tapAt(const Offset(180, 20));
+          await _settleCard(tester);
+          expect(byLogId('sheet.drying'), findsNothing);
+
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            hasLength(1),
+            reason: 'stopped and never restarted would leave the dryer cold',
+          );
+        });
+
+        testWidgets('a slot cannot be opened while a restart is out', (
+          tester,
+        ) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = _SeededStatuses(item.status!);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.slots_toggle'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          await tester.ensureVisible(byLogId('drying.slot').first);
+          await tester.tap(byLogId('drying.slot').first, warnIfMissed: false);
+          await tester.pump(const Duration(milliseconds: 300));
+
+          expect(byLogId('sheet.assign_spool'), findsNothing);
+          await tester.pump(const Duration(seconds: 20));
+        });
+
+        testWidgets('a cycle that ends under the Change view turns it back '
+            'into a start', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = _SeededStatuses(item.status!);
+          await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          expect(byLogId('drying.restart'), findsOneWidget);
+
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await _settleCard(tester);
+
+          expect(byLogId('drying.restart'), findsNothing);
+          expect(byLogId('drying.start'), findsOneWidget);
+        });
+
+        testWidgets('a restart gives up after fifteen checks, not sixteen '
+            'seconds', (tester) async {
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            unit: running,
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump(const Duration(seconds: 14, milliseconds: 500));
+
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+          );
+        });
+
+        testWidgets('Restart does not start the new cycle while the AMS is '
+            'still winding down', (tester) async {
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            unit: running,
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump(const Duration(seconds: 20));
+
+          expect(commands.calls, contains('dryStop:1:0'));
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+          );
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          // Still the settings, so the user can try again.
+          expect(byLogId('drying.restart'), findsOneWidget);
+        });
+      });
     });
 
     group('H3C', () {
@@ -8663,7 +9355,13 @@ void main() {
       await tester.pumpWidget(card(item));
 
       expect(find.text('IDLE'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(
+        find.descendant(
+          of: byLogId('sheet.drying'),
+          matching: find.byType(LinearProgressIndicator),
+        ),
+        findsNothing,
+      );
       expect(find.byIcon(Icons.print_outlined), findsOneWidget);
     });
 
@@ -8683,7 +9381,13 @@ void main() {
 
       expect(find.text(pl.statusOffline), findsOneWidget);
       expect(find.text('RUNNING'), findsNothing);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(
+        find.descendant(
+          of: byLogId('sheet.drying'),
+          matching: find.byType(LinearProgressIndicator),
+        ),
+        findsNothing,
+      );
     });
 
     testWidgets('an active fault takes the place of the printer glyph', (
@@ -9238,4 +9942,16 @@ class _SlotPresetRepo implements AmsSlotConfigRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     '${invocation.memberName} is not part of this test',
   );
+}
+
+/// Statuses the test seeds and then moves on, as the WebSocket would.
+class _SeededStatuses extends PrinterStatusesNotifier {
+  _SeededStatuses(this._first);
+
+  final PrinterStatus _first;
+
+  @override
+  Map<int, PrinterStatus> build() => {_first.id: _first};
+
+  void put(PrinterStatus status) => state = {status.id: status};
 }
