@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show ListEquality;
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +65,13 @@ class _MixTuneSheetState extends State<_MixTuneSheet> {
   );
   bool _touched = false;
 
+  /// The controls stand where the project's own recipe puts them. Moved away and
+  /// put back, the mix is no longer tuned: Save then drops the edit instead of
+  /// storing one that says what the file does anyway.
+  bool get _atProject => _isGradient
+      ? _ends == gradientInts(_mix, null)
+      : const ListEquality<int>().equals(_shares, shareInts(_mix, null));
+
   MixedFilament get _mix => widget.state.mix;
   bool get _isGradient => _mix.gradient != null;
 
@@ -98,7 +106,7 @@ class _MixTuneSheetState extends State<_MixTuneSheet> {
     ).parts;
     final names = [for (final p in parts) p.label];
     final after = _edit;
-    final changed = _touched || widget.state.edit != null;
+    final changed = widget.state.edit != null || (_touched && !_atProject);
 
     final controls = _isGradient
         ? [
@@ -210,33 +218,40 @@ class _MixTuneSheetState extends State<_MixTuneSheet> {
               style: t.bodyPlain.copyWith(color: t.textSecondary),
             ),
             const SizedBox(height: DashSpace.sm),
-            Row(
+            // A Wrap: at a large text size the preview and Reset need two lines.
+            Wrap(
+              spacing: DashSpace.sm,
+              runSpacing: DashSpace.xs,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(
-                  l10n.sliceMixedBefore,
-                  style: t.bodyPlain.copyWith(color: t.textSecondary),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.sliceMixedBefore,
+                      style: t.bodyPlain.copyWith(color: t.textSecondary),
+                    ),
+                    const SizedBox(width: DashSpace.sm),
+                    _Dot(_dot(_mix.gradient, _mix.color)),
+                    const SizedBox(width: DashSpace.sm),
+                    const Icon(Icons.arrow_forward, size: DashIcon.sm),
+                    const SizedBox(width: DashSpace.sm),
+                    _Dot(
+                      _dot(
+                        _isGradient
+                            ? (start: _ends.start / 100, end: _ends.end / 100)
+                            : null,
+                        after.color,
+                      ),
+                    ),
+                    const SizedBox(width: DashSpace.sm),
+                    Text(
+                      l10n.sliceMixedAfter,
+                      style: t.bodyPlain.copyWith(color: t.textSecondary),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: DashSpace.sm),
-                _Dot(_dot(_mix.gradient, _mix.color)),
-                const SizedBox(width: DashSpace.sm),
-                const Icon(Icons.arrow_forward, size: DashIcon.sm),
-                const SizedBox(width: DashSpace.sm),
-                _Dot(
-                  _dot(
-                    _isGradient
-                        ? (start: _ends.start / 100, end: _ends.end / 100)
-                        : null,
-                    after.color,
-                  ),
-                ),
-                const SizedBox(width: DashSpace.sm),
-                Flexible(
-                  child: Text(
-                    l10n.sliceMixedAfter,
-                    style: t.bodyPlain.copyWith(color: t.textSecondary),
-                  ),
-                ),
-                const Spacer(),
                 if (changed)
                   TextButton(
                     onPressed: () =>
@@ -257,10 +272,13 @@ class _MixTuneSheetState extends State<_MixTuneSheet> {
               ).tagged('slice.mix_cancel'),
               secondary: FilledButton(
                 style: dashPrimaryButtonStyle(t),
-                // Untouched, Save keeps the edit the sheet was opened over.
-                onPressed: () => Navigator.of(
-                  context,
-                ).pop(MixTuneResult(_touched ? after : widget.state.edit)),
+                // Untouched, Save keeps the edit the sheet was opened over; put
+                // back where the project has it, it drops the edit.
+                onPressed: () => Navigator.of(context).pop(
+                  MixTuneResult(
+                    !_touched ? widget.state.edit : (_atProject ? null : after),
+                  ),
+                ),
                 child: Text(l10n.sliceMixedSave),
               ).tagged('slice.mix_save'),
             ),

@@ -374,10 +374,16 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             final orcaRefuses =
                 ref.watch(preferredSlicerProvider).value == 'orcaslicer' &&
                 (mixes.isNotEmpty || plates.hasMixedFilaments);
+            // What is sent is what counts: with no schema or no preset values
+            // (a process preset just picked, still loading) no override goes
+            // out, so an earlier "Turn it on" says nothing about this slice.
             final sublayerOn = sublayerIsOn(
-              set: _processValues[sublayerKey],
+              set: schema != null && presetValues != null
+                  ? _processValues[sublayerKey]
+                  : null,
               preset: presetValues?.values[sublayerKey],
             );
+            final colorNames = ref.watchColorNames();
 
             return Column(
               children: [
@@ -696,7 +702,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                         states: mixStates,
                         colorOf: (id) =>
                             _mixColour(reqs, id, asDesigned: asDesigned),
-                        catalog: ref.watchColorNames(),
+                        catalog: colorNames,
                         colorizer: colorizer,
                         orcaRefuses: orcaRefuses,
                         // With the file's own settings its own value counts,
@@ -729,7 +735,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                         onTune: (state) => _tuneMix(
                           state,
                           (id) => _mixColour(reqs, id, asDesigned: asDesigned),
-                          ref.watchColorNames(),
+                          colorNames,
                           colorizer,
                         ),
                       ),

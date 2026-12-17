@@ -167,6 +167,7 @@ void main() {
     MixedPlan mixedPlan = MixedPlan.none,
     Map<int, MixedPlan> mixedByPlate = const {},
     bool schemaMissing = false,
+    Future<PresetValues> Function(String processId)? presetValuesFor,
     String slicer = 'bambu_studio',
     MixColorizer? colorizer,
   }) async {
@@ -225,7 +226,10 @@ void main() {
           onSchemaLoad?.call();
           return schemaMissing ? null : catalog;
         }),
-        presetValuesProvider.overrideWith((ref, arg) async => presetValues),
+        presetValuesProvider.overrideWith(
+          (ref, arg) async =>
+              presetValuesFor == null ? presetValues : presetValuesFor(arg.$2),
+        ),
         // Inert by default: without these the bar probes the pipeline routes
         // over a real Dio and leaves a hanging timer, the same trap as
         // [inertFirmwareOverride].
@@ -1887,6 +1891,8 @@ void main() {
       Map<int, MixedPlan> byPlate = const {},
       EmbeddedSettings embedded = EmbeddedSettings.none,
       bool schemaMissing = false,
+      UnifiedPresets presets = _presets,
+      Future<PresetValues> Function(String processId)? presetValuesFor,
     }) async {
       await openSheet(
         tester,
@@ -1903,6 +1909,8 @@ void main() {
         plates: plates,
         embedded: embedded,
         schemaMissing: schemaMissing,
+        presets: presets,
+        presetValuesFor: presetValuesFor,
       );
       // The section is the last of a long form: a taller window builds it
       // without a scroll.
@@ -2024,6 +2032,36 @@ void main() {
       expect(edit['ratios'], [0.4, 0.6]);
     });
 
+    testWidgets('moved away and put back, the mix is not tuned: Save sends '
+        'nothing and Reset is gone', (tester) async {
+      await open(tester, mixes: const [plain]);
+      await tune(tester, 0);
+      await setSlider(tester, 0, 20);
+      expect(byLogId('slice.mix_reset'), findsOneWidget);
+      await setSlider(tester, 0, 70);
+      expect(byLogId('slice.mix_reset'), findsNothing);
+      await save(tester);
+
+      expect(find.text(pl.sliceMixedTuned), findsNothing);
+      expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+    });
+
+    testWidgets('put back to the project\'s shares, a tuned mix loses its '
+        'edit on Save', (tester) async {
+      await open(tester, mixes: const [plain]);
+      await tune(tester, 0);
+      await setSlider(tester, 0, 20);
+      await save(tester);
+      expect(find.text(pl.sliceMixedTuned), findsOneWidget);
+
+      await tune(tester, 0);
+      await setSlider(tester, 0, 70);
+      await save(tester);
+
+      expect(find.text(pl.sliceMixedTuned), findsNothing);
+      expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+    });
+
     testWidgets('a share never goes below 1%, whatever the slider says', (
       tester,
     ) async {
@@ -2140,6 +2178,56 @@ void main() {
       expect(find.text(pl.sliceMixedSublayerOff), findsOneWidget);
       expect(byLogId('slice.mix_sublayer_on'), findsNothing);
     });
+
+    testWidgets(
+      'a process preset still loading forgets an earlier "Turn it on", '
+      'as no override would go out',
+      (tester) async {
+        final held = Completer<PresetValues>();
+        await open(
+          tester,
+          mixes: const [fade],
+          presets: const UnifiedPresets(
+            printers: [
+              SlicerPreset(source: 'local', id: '1', name: 'Bambu Lab X2D'),
+            ],
+            processes: [
+              SlicerPreset(source: 'local', id: '12', name: '0.20 mm Standard'),
+              SlicerPreset(source: 'local', id: '13', name: '0.28 mm Draft'),
+            ],
+            filaments: [
+              SlicerPreset(source: 'local', id: '30', name: 'Bambu PLA Basic'),
+            ],
+          ),
+          presetValuesFor: (id) => id == '13'
+              ? held.future
+              : Future.value(const PresetValues(resolved: true, reason: 'ok')),
+        );
+        await tester.ensureVisible(byLogId('slice.mix_sublayer_on'));
+        await tester.tap(byLogId('slice.mix_sublayer_on'));
+        await tester.pumpAndSettle();
+        expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+
+        await tester.tap(find.text('0.20 mm Standard').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('0.28 mm Draft'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.text(pl.sliceMixedSublayerOff), findsOneWidget);
+        expect(byLogId('slice.mix_sublayer_on'), findsNothing);
+
+        // Its values arrive, and what was turned on counts again.
+        held.complete(const PresetValues(resolved: true, reason: 'ok'));
+        await tester.pumpAndSettle();
+        expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+        expect(
+          ((await slice(tester))['process_overrides']
+              as Map)['enable_mixed_color_sublayer'],
+          '1',
+        );
+      },
+    );
 
     testWidgets('no sublayer note when the preset has it on, or no gradient '
         'is printed', (tester) async {
@@ -2350,9 +2438,12 @@ void main() {
           ],
         );
         await tune(tester, 2);
+        // With a change made, Reset joins the preview on the same line.
+        await setSlider(tester, 0, 60);
 
         expect(tester.takeException(), isNull);
         expect(byLogId('slice.mix_save'), findsOneWidget);
+        expect(byLogId('slice.mix_reset'), findsOneWidget);
       });
     }
   });

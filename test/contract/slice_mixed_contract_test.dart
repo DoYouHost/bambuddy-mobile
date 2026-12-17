@@ -266,58 +266,67 @@ void main() {
         if (before != null) await dio.patch<dynamic>(_settings, data: before);
       });
 
-      test('what the app builds for a tuned mix is accepted, and what it '
-          'builds for a recoloured one too', () async {
-        if (!served) {
-          markTestSkipped('the server lists no mixed filaments (#3901)');
-          return;
-        }
-        final plan = MixedPlan.fromJson(await requirements());
-        String? colourOf(int id) => const {1: cyan, 2: magenta}[id];
+      test(
+        'what the app builds for a tuned mix is accepted, and what it '
+        'builds for a recoloured one too',
+        timeout: _slow,
+        () async {
+          if (!served) {
+            markTestSkipped('the server lists no mixed filaments (#3901)');
+            return;
+          }
+          final plan = MixedPlan.fromJson(await requirements());
+          String? colourOf(int id) => const {1: cyan, 2: magenta}[id];
 
-        final tuned = mixedEditsBody(
-          mixStates(
-            mixes: plan.mixes,
-            edits: {
-              3: MixEdit(
-                ratios: const [0.5, 0.5],
-                color: studioMixColor(
-                  plan.mixes[0],
-                  colourOf,
-                  colorizer,
-                  const [0.5, 0.5],
-                )!,
-              ),
-              4: const MixEdit(
-                gradientRange: (start: 0.8, end: 0.2),
-                color: '#8888CC',
-              ),
-            },
-            rowColour: (id) => colourOf(id) ?? '',
-            projectColour: (id) => colourOf(id) ?? '',
-            useEmbedded: false,
-            colorizer: colorizer,
-          ),
-        );
-        final accepted = await slice(body(tuned));
-        expect(accepted.statusCode, 202, reason: '${accepted.data}');
+          final tuned = mixedEditsBody(
+            mixStates(
+              mixes: plan.mixes,
+              edits: {
+                3: MixEdit(
+                  ratios: const [0.5, 0.5],
+                  color: studioMixColor(
+                    plan.mixes[0],
+                    colourOf,
+                    colorizer,
+                    const [0.5, 0.5],
+                  )!,
+                ),
+                4: const MixEdit(
+                  gradientRange: (start: 0.8, end: 0.2),
+                  color: '#8888CC',
+                ),
+              },
+              rowColour: (id) => colourOf(id) ?? '',
+              projectColour: (id) => colourOf(id) ?? '',
+              useEmbedded: false,
+              colorizer: colorizer,
+            ),
+          );
+          final accepted = await slice(body(tuned));
+          expect(accepted.statusCode, 202, reason: '${accepted.data}');
+          // The edits are applied inside the job: only its end says they fit.
+          final first = await finished(accepted);
+          expect(first.isCompleted, isTrue, reason: '${first.errorDetail}');
 
-        // A spool of another colour behind slot 1: both mixes go, with their own
-        // shares and range and the colour they now print in.
-        final recoloured = mixedEditsBody(
-          mixStates(
-            mixes: plan.mixes,
-            edits: const {},
-            rowColour: (id) => id == 1 ? '#FF0000' : (colourOf(id) ?? ''),
-            projectColour: (id) => colourOf(id) ?? '',
-            useEmbedded: false,
-            colorizer: colorizer,
-          ),
-        );
-        expect(recoloured, hasLength(2));
-        final second = await slice(body(recoloured));
-        expect(second.statusCode, 202, reason: '${second.data}');
-      });
+          // A spool of another colour behind slot 1: both mixes go, with their own
+          // shares and range and the colour they now print in.
+          final recoloured = mixedEditsBody(
+            mixStates(
+              mixes: plan.mixes,
+              edits: const {},
+              rowColour: (id) => id == 1 ? '#FF0000' : (colourOf(id) ?? ''),
+              projectColour: (id) => colourOf(id) ?? '',
+              useEmbedded: false,
+              colorizer: colorizer,
+            ),
+          );
+          expect(recoloured, hasLength(2));
+          final second = await slice(body(recoloured));
+          expect(second.statusCode, 202, reason: '${second.data}');
+          final next = await finished(second);
+          expect(next.isCompleted, isTrue, reason: '${next.errorDetail}');
+        },
+      );
 
       test('what the server cannot apply fails the job with the reason, before '
           'the slicer runs', () async {
