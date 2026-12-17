@@ -638,14 +638,39 @@ void main() {
       await pump(tester, _printer());
       expect(abrasiveField(), findsNothing);
 
+      expectPrinterSave(server, {
+        'name': 'X1 Carbon',
+        'ip_address': '192.168.4.21',
+        'auto_archive': true,
+        'is_active': true,
+        'model': 'X1C',
+        'location': 'Workshop',
+        'wear_cost_per_hour': 0.25,
+      });
       await tester.tap(find.text(pl.editPrinterSubmit));
       await tester.pumpAndSettle();
 
-      expect(
-        patched()?.containsKey('abrasive_wear_cost_per_hour'),
-        isNot(true),
-      );
+      expect(log.statuses, [200, 200]);
+      expect(patched()!.containsKey('abrasive_wear_cost_per_hour'), isFalse);
     });
+
+    testWidgets(
+      'an empty abrasive field hints at the normal rate it falls to',
+      (tester) async {
+        await pump(tester, _printer(servesAbrasive: true));
+        await tester.tap(abrasiveField());
+        await tester.pumpAndSettle();
+        // The value in the wear field, and the hint in this one.
+        expect(find.text('0.25'), findsNWidgets(2));
+
+        await tester.enterText(wearField(), '4');
+        await tester.pumpAndSettle();
+        await tester.tap(abrasiveField());
+        await tester.pumpAndSettle();
+        expect(find.text('0.25'), findsNothing);
+        expect(find.text('4'), findsNWidgets(2));
+      },
+    );
 
     testWidgets('an abrasive rate the server would refuse stays in the form', (
       tester,

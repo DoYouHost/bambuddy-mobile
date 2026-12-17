@@ -919,10 +919,13 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
         helper: l10n.editPrinterWearCostHelp,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         textInputAction:
-            widget.printer!.servesAbrasiveWearCost ||
-                widget.printer!.servesDispatchPriority
+            widget.printer!.servesAbrasiveWearCost || _fieldsFollowWearCosts
             ? TextInputAction.next
             : TextInputAction.done,
+        // The abrasive field's hint follows what is typed here.
+        onChanged: widget.printer!.servesAbrasiveWearCost
+            ? (_) => setState(() {})
+            : null,
         validator: (v) =>
             rateIsValid(v ?? '') ? null : l10n.editPrinterWearCostInvalid,
       ),
@@ -935,10 +938,11 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
         label: l10n.editPrinterAbrasiveWearCost(
           ref.watch(currencySymbolProvider),
         ),
-        hint: '0.00',
+        // Empty means the normal rate, which the hint names, as the web does.
+        hint: _wearCost.text.trim().isEmpty ? '0.00' : _wearCost.text.trim(),
         helper: l10n.editPrinterAbrasiveWearCostHelp,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        textInputAction: widget.printer!.servesDispatchPriority
+        textInputAction: _fieldsFollowWearCosts
             ? TextInputAction.next
             : TextInputAction.done,
         validator: (v) =>
@@ -972,6 +976,11 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   /// changer field left as it was. The server reads a capacity in the body as a
   /// reset when the count is missing, so only a changed one goes out, as on the
   /// web (`EditPrinterModal`).
+  /// A field comes after the wear rates (dispatch priority, the plate changer's).
+  bool get _fieldsFollowWearCosts =>
+      widget.printer!.servesDispatchPriority ||
+      widget.printer!.servesPlateChanger;
+
   Set<String> _keysToSend(Printer printer) => printer.servedKeys.difference({
     if (parsePlateCapacity(_plateCapacity.text) == printer.plateCapacity)
       PrinterKey.plateCapacity,
