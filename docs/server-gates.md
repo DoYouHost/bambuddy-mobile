@@ -1012,6 +1012,39 @@ version decides. The 1.3.3b1 dailies from 2026-11-22 to 12-02 have the flow and
 the sides without `0` (auto) and without `rack`: they are offered by version and
 answer 422 to a map with a 0 in it. `latest` (1.3.2) has none of it.
 
+### sliceFilamentSettings — 1.3.3 (server #3878, commit c8be1661)
+
+`design_filament_setting_keys` and `filament_setting_overrides` on a slice request: a
+temperature, flow, retraction or speed per filament slot, and which of the values the file's
+own filament changed to carry. **A silent drop below it**: `SliceRequest` takes the unknown
+fields and says nothing, so a value typed for a slot would slice without it. Measured on the
+images (their own OpenAPI documents): `latest` (1.4.0) and the daily have both fields, 1.2.5,
+1.2.5.7, 1.3.0 and Printbuddy do not.
+
+The row cannot be observed on a route (there is none), but `GET …/plates` carries the answer:
+a server that has the feature sends `design_filament_setting_overrides` on every answer, an
+empty list included, and one that has not leaves the key out. `plateListProvider` tells the
+latch what each real answer said (`SlicerRepository.filamentSettingsCapability`), which
+outranks the version: the 1.3.3b1 dailies from before 2026-12-07 are offered by version and
+closed on the first plates read. A failed read (`PlateList.none`) says nothing. An STL has no
+plates answer, so the version decides there.
+
+What the server does with them, which the form's rules copy (`filament_setting_overrides.py`,
+`SliceFilamentSettings.tsx` on the web): five settings with a range each, a value outside it
+or not a plain decimal is **dropped with a warning and the slice cuts without it**, so the
+form checks first and blocks Save. Temperatures are whole numbers; a flow ratio or a speed of
+0 is refused (it extrudes nothing), a retraction of 0 is how it is switched off. A typed value
+goes into every nozzle variant of the filament (a dual-nozzle profile keeps one entry per
+variant, measured in the sliced file's `project_settings.config`); a value carried from the
+file goes into its own variant. `design_filament_setting_keys` takes names only, the server
+reads the values from the file, and only for a setting the file lists as changed and can carry
+(a `nil`, an out-of-range value or one the file does not hold is not offered by the plates read,
+so a tick never promises it). The typed value wins over the file's.
+
+Not sent with "use the file's own settings", which loads no filament profile.
+`slice_filament_settings_contract_test.dart` slices a crafted project and reads the values
+back from the sliced file.
+
 ### clearsPlate — 1.3.3 (server #3576, commit b55335e)
 
 `clears_plate` on a queue job, a library file and an archive: the job skips the

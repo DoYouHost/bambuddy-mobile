@@ -12838,6 +12838,90 @@ class AppLocalizationsPt extends AppLocalizations {
   String sliceMixedGradientRecipe(String from, String to, int start, int end) {
     return '$from → $to, $start% → $end%';
   }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Definições do filamento: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot: definições';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'Apenas para este fatiamento. Os campos vazios mantêm o valor da predefinição.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Usar as definições de filamento do ficheiro ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'O que o autor do ficheiro alterou para este filamento, ajustado à impressora para que foi feito. Um valor que escreva tem prioridade.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'Ficheiro: $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Usar $setting do ficheiro ($value) para $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'Da predefinição';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Introduza um número';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Introduza um número inteiro';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'De $min a $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'Mais de $min, até $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Repor';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Repor $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Guardar';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Temperatura do bico';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Temperatura do bico, primeira camada';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Rácio de fluxo';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Comprimento de retração';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed =>
+      'Velocidade volumétrica máxima';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25683,4 +25767,88 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String sliceMixedGradientRecipe(String from, String to, int start, int end) {
     return '$from → $to, $start% → $end%';
   }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Configurações do filamento: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot: configurações';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'Somente para este fatiamento. Campos vazios mantêm o valor da predefinição.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Usar as configurações de filamento do arquivo ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'O que o autor do arquivo alterou para este filamento, ajustado à impressora para a qual foi feito. Um valor digitado tem prioridade.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'Arquivo: $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Usar $setting do arquivo ($value) para $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'Da predefinição';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Digite um número';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Digite um número inteiro';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'De $min a $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'Mais de $min, até $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Redefinir';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Redefinir $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Salvar';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Temperatura do bico';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Temperatura do bico, primeira camada';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Razão de fluxo';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Comprimento de retração';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed =>
+      'Velocidade volumétrica máxima';
 }

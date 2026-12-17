@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/mixed_filament.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
@@ -14,6 +13,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'crafted_project.dart';
 
 /// The mixed filaments of a Bambu Studio colour-mixing project (server #3901,
 /// #3919) against a real server and slicer: what `.../filament-requirements` and
@@ -63,91 +63,28 @@ void main() {
           .id;
     }
 
-    const corners = [
-      [0, 0, 0],
-      [20, 0, 0],
-      [20, 20, 0],
-      [0, 20, 0],
-      [0, 0, 20],
-      [20, 0, 20],
-      [20, 20, 20],
-      [0, 20, 20],
-    ];
-    const faces = [
-      [0, 2, 1],
-      [0, 3, 2],
-      [4, 5, 6],
-      [4, 6, 7],
-      [0, 1, 5],
-      [0, 5, 4],
-      [1, 2, 6],
-      [1, 6, 5],
-      [2, 3, 7],
-      [2, 7, 6],
-      [3, 0, 4],
-      [3, 4, 7],
-    ];
-
     /// Two cubes in the first two filaments, and two mixes of them as Bambu
     /// Studio writes a colour-mixing project: slot 3 a plain mix of the two at
     /// 70/30, slot 4 a gradient from the first towards the second.
-    List<int> mixedProject() {
-      final mesh =
-          '<mesh><vertices>'
-          '${[for (final [x, y, z] in corners) '<vertex x="$x" y="$y" z="$z"/>'].join()}'
-          '</vertices><triangles>'
-          '${[for (final [a, b, c] in faces) '<triangle v1="$a" v2="$b" v3="$c"/>'].join()}'
-          '</triangles></mesh>';
-      const head = '<?xml version="1.0" encoding="UTF-8"?>';
-      final files = {
-        '[Content_Types].xml':
-            '$head<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
-            '</Types>',
-        '_rels/.rels':
-            '$head<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Relationship Target="/3D/3dmodel.model" Id="rel-1" '
-            'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
-            '</Relationships>',
-        '3D/3dmodel.model':
-            '$head<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
-            '<resources><object id="1" type="model">$mesh</object>'
-            '<object id="2" type="model">$mesh</object></resources><build>'
-            '<item objectid="1" transform="1 0 0 0 1 0 0 0 1 120 150 0"/>'
-            '<item objectid="2" transform="1 0 0 0 1 0 0 0 1 180 150 0"/>'
-            '</build></model>',
-        'Metadata/model_settings.config':
-            '$head<config>'
-            '<object id="1"><metadata key="extruder" value="1"/></object>'
-            '<object id="2"><metadata key="extruder" value="2"/></object>'
-            '</config>',
-        // Without a plate file the plates route has no plate to list.
-        'Metadata/plate_1.json': jsonEncode({'bbox_objects': <Object>[]}),
-        'Metadata/slice_info.config':
-            '$head<config><plate>'
-            '<metadata key="index" value="1"/>'
-            '<filament id="1" type="PLA" color="$cyan" used_m="1" used_g="3"/>'
-            '<filament id="2" type="PLA" color="$magenta" used_m="1" used_g="3"/>'
-            '<mixed_filament id="3" type="PLA" color="#5B50D6" components="1,2"/>'
-            '<mixed_filament id="4" type="PLA" color="#8888CC" components="1,2"/>'
-            '</plate></config>',
-        'Metadata/project_settings.config': jsonEncode({
-          'filament_colour': [cyan, magenta, '#5B50D6', '#8888CC'],
-          'filament_type': ['PLA', 'PLA', 'PLA', 'PLA'],
-          'filament_is_mixed': ['0', '0', '1', '1'],
-          'filament_mixed_components': ['', '', '1,2', '1,2'],
-          'filament_mixed_sublayer_ratios': ['', '', '0.7000,0.3000', ''],
-          'filament_mixed_gradient': ['0', '0', '0', '1'],
-          'filament_mixed_gradient_range': ['', '', '', '0.9000,0.1000'],
-        }),
-      };
-      final zip = Archive();
-      files.forEach(
-        (name, text) => zip.addFile(ArchiveFile.string(name, text)),
-      );
-      return ZipEncoder().encodeBytes(zip);
-    }
+    List<int> mixedProject() => craftedCubeProject({
+      'Metadata/slice_info.config':
+          '<?xml version="1.0" encoding="UTF-8"?><config><plate>'
+          '<metadata key="index" value="1"/>'
+          '<filament id="1" type="PLA" color="$cyan" used_m="1" used_g="3"/>'
+          '<filament id="2" type="PLA" color="$magenta" used_m="1" used_g="3"/>'
+          '<mixed_filament id="3" type="PLA" color="#5B50D6" components="1,2"/>'
+          '<mixed_filament id="4" type="PLA" color="#8888CC" components="1,2"/>'
+          '</plate></config>',
+      'Metadata/project_settings.config': jsonEncode({
+        'filament_colour': [cyan, magenta, '#5B50D6', '#8888CC'],
+        'filament_type': ['PLA', 'PLA', 'PLA', 'PLA'],
+        'filament_is_mixed': ['0', '0', '1', '1'],
+        'filament_mixed_components': ['', '', '1,2', '1,2'],
+        'filament_mixed_sublayer_ratios': ['', '', '0.7000,0.3000', ''],
+        'filament_mixed_gradient': ['0', '0', '0', '1'],
+        'filament_mixed_gradient_range': ['', '', '', '0.9000,0.1000'],
+      }),
+    });
 
     Future<Map<String, dynamic>> requirements() async =>
         (await dio.get<Map<String, dynamic>>(

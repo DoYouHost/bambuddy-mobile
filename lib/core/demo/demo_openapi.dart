@@ -140,6 +140,7 @@ const demoPrintbuddyLacks = {
   ServerFeature.queueDuplicate,
   ServerFeature.queueLabel,
   ServerFeature.queueTodo,
+  ServerFeature.sliceFilamentSettings,
   ServerFeature.sliceNozzles,
   ServerFeature.wled,
 };

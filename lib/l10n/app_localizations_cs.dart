@@ -12839,4 +12839,88 @@ class AppLocalizationsCs extends AppLocalizations {
   String sliceMixedGradientRecipe(String from, String to, int start, int end) {
     return '$from → $to, $start % → $end %';
   }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Nastavení filamentu: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot: nastavení';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'Jen pro toto slicování. Prázdná pole si ponechají hodnotu z profilu.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Použít nastavení filamentu ze souboru ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'Co autor souboru změnil u tohoto filamentu, vyladěno pro tiskárnu, pro kterou soubor vznikl. Zadaná hodnota má přednost.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'Soubor: $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Použít ze souboru: $setting ($value) pro $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'Z profilu';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Zadejte číslo';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Zadejte celé číslo';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'Od $min do $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'Více než $min, nejvýše $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Obnovit';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Obnovit: $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Uložit';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Teplota trysky';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Teplota trysky, první vrstva';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Poměr průtoku';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Délka retrakce';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed =>
+      'Maximální objemová rychlost';
 }

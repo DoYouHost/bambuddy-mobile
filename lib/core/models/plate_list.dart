@@ -138,16 +138,41 @@ class PlateList {
     this.hasGcode = false,
     this.embedded = EmbeddedSettings.none,
     this.hasMixedFilaments = false,
+    this.designFilamentSettings,
+    this.answered = false,
   });
 
   factory PlateList.fromJson(Map<String, dynamic> json) => PlateList(
+    answered: true,
     plates: parsePlates(json['plates']),
     // Absent on the library route and on a source-only 3MF. Read as "there
     // is G-code to preview", never as "this file exists".
     hasGcode: json['has_gcode'] == true,
     embedded: EmbeddedSettings.fromJson(json),
     hasMixedFilaments: json['has_mixed_filaments'] == true,
+    designFilamentSettings: _designFilamentSettings(
+      json['design_filament_setting_overrides'],
+    ),
   );
+
+  /// Per project slot, what the file's own filament changed from the system
+  /// preset (#3878). Null when the server does not say, which is also what tells
+  /// a server without the feature from one with it: a server that has it sends the
+  /// key on every answer, an empty list for a file that changed nothing.
+  static List<Map<String, String>>? _designFilamentSettings(dynamic value) {
+    if (value is! List) return null;
+    return [
+      for (final slot in value)
+        {
+          if (slot is Map)
+            // A number is taken as the text it prints as, a blank is no value.
+            for (final e in slot.entries)
+              '${e.key}': ?toStringOrNull(
+                e.value is num ? '${e.value}' : e.value,
+              ),
+        },
+    ];
+  }
 
   static const none = PlateList();
 
@@ -164,6 +189,23 @@ class PlateList {
   /// Whether the project defines any mixed filament (#3919), on any plate: what
   /// OrcaSlicer, which cannot slice one, is refused for.
   final bool hasMixedFilaments;
+
+  /// The settings the file's filament changed in each project slot, by setting
+  /// key, for the Slice dialog's "from file" (#3878). Null on a server that does
+  /// not report them, and on [none].
+  final List<Map<String, String>>? designFilamentSettings;
+
+  /// The file's changed settings for slot [index] (0-based), if it has any.
+  Map<String, String>? designSettingsOf(int index) {
+    final all = designFilamentSettings;
+    if (all == null || index < 0 || index >= all.length) return null;
+    return all[index].isEmpty ? null : all[index];
+  }
+
+  /// The server answered with a payload, as against [none], which every failure
+  /// degrades to. What a missing [designFilamentSettings] is only evidence of
+  /// when this is true.
+  final bool answered;
 
   /// Whether there is a plate to pick. `is_multi_plate` from the server says
   /// the same thing, but it is derived from the very list below it, so the list

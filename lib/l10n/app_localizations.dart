@@ -20883,6 +20883,130 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{from} → {to}, {start}% → {end}%'**
   String sliceMixedGradientRecipe(String from, String to, int start, int end);
+
+  /// No description provided for @sliceFilamentSettingsOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Filament settings: {slot}'**
+  String sliceFilamentSettingsOpen(String slot);
+
+  /// No description provided for @sliceFilamentSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{slot} settings'**
+  String sliceFilamentSettingsTitle(String slot);
+
+  /// No description provided for @sliceFilamentSettingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For this slice only. Empty fields keep the preset’s value.'**
+  String get sliceFilamentSettingsHint;
+
+  /// No description provided for @sliceFilamentSettingsUseFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the file’s filament settings ({count})'**
+  String sliceFilamentSettingsUseFile(int count);
+
+  /// No description provided for @sliceFilamentSettingsUseFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What the file’s designer changed for this filament, tuned for the printer it was made for. A value you type wins.'**
+  String get sliceFilamentSettingsUseFileHint;
+
+  /// No description provided for @sliceFilamentSettingsFileValue.
+  ///
+  /// In en, this message translates to:
+  /// **'File {value}'**
+  String sliceFilamentSettingsFileValue(String value);
+
+  /// No description provided for @sliceFilamentSettingsUseFileValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the file’s {setting} ({value}) for {slot}'**
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  );
+
+  /// No description provided for @sliceFilamentSettingsFromPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'From preset'**
+  String get sliceFilamentSettingsFromPreset;
+
+  /// No description provided for @sliceFilamentSettingsNotNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number'**
+  String get sliceFilamentSettingsNotNumber;
+
+  /// No description provided for @sliceFilamentSettingsNotWhole.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number'**
+  String get sliceFilamentSettingsNotWhole;
+
+  /// No description provided for @sliceFilamentSettingsRange.
+  ///
+  /// In en, this message translates to:
+  /// **'From {min} to {max}'**
+  String sliceFilamentSettingsRange(String min, String max);
+
+  /// No description provided for @sliceFilamentSettingsRangeAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'More than {min}, up to {max}'**
+  String sliceFilamentSettingsRangeAbove(String min, String max);
+
+  /// No description provided for @sliceFilamentSettingsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get sliceFilamentSettingsReset;
+
+  /// No description provided for @sliceFilamentSettingsResetField.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset {setting}'**
+  String sliceFilamentSettingsResetField(String setting);
+
+  /// No description provided for @sliceFilamentSettingsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get sliceFilamentSettingsSave;
+
+  /// No description provided for @sliceFilamentSettingNozzleTemperature.
+  ///
+  /// In en, this message translates to:
+  /// **'Nozzle temperature'**
+  String get sliceFilamentSettingNozzleTemperature;
+
+  /// No description provided for @sliceFilamentSettingNozzleTemperatureFirstLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Nozzle temperature, first layer'**
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer;
+
+  /// No description provided for @sliceFilamentSettingFlowRatio.
+  ///
+  /// In en, this message translates to:
+  /// **'Flow ratio'**
+  String get sliceFilamentSettingFlowRatio;
+
+  /// No description provided for @sliceFilamentSettingRetractionLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Retraction length'**
+  String get sliceFilamentSettingRetractionLength;
+
+  /// No description provided for @sliceFilamentSettingMaxVolumetricSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Max volumetric speed'**
+  String get sliceFilamentSettingMaxVolumetricSpeed;
 }
 
 class _AppLocalizationsDelegate

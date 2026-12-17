@@ -181,13 +181,26 @@ final printRequirementsProvider = FutureProvider.autoDispose
 ///
 /// Best-effort in the repository: no route, not a 3MF and no permission all
 /// answer [PlateList.none], which callers read as "no plate to choose".
-final plateListProvider = FutureProvider.autoDispose
-    .family<PlateList, (bool, int)>((ref, key) {
-      final (isArchive, id) = key;
-      return isArchive
-          ? ref.watch(archiveRepositoryProvider).plates(id)
-          : ref.watch(libraryRepositoryProvider).plates(id);
-    });
+final plateListProvider = FutureProvider.autoDispose.family<PlateList, (bool, int)>((
+  ref,
+  key,
+) async {
+  final (isArchive, id) = key;
+  // Read before the await: the screen may be gone by the time it ends.
+  final slicer = ref.read(slicerRepositoryProvider);
+  final plates = await (isArchive
+      ? ref.watch(archiveRepositoryProvider).plates(id)
+      : ref.watch(libraryRepositoryProvider).plates(id));
+  // The answer says whether this server has per-slot filament settings (#3878).
+  // Only a real payload counts: a failure degrades to [PlateList.none] and says
+  // nothing about the server.
+  if (plates.answered) {
+    slicer.filamentSettingsCapability.observe(
+      present: plates.designFilamentSettings != null,
+    );
+  }
+  return plates;
+});
 
 /// What the source 3MF was prepared with — the "slice as designed" switch.
 ///

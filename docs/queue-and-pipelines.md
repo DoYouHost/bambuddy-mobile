@@ -491,3 +491,32 @@ pure and tested in `lib/core/slicer/mixed_filaments.dart`; they are the web's
   web keeps the picked plate's "not used" for a mix another plate prints, which also hides
   the sublayer note).
 - Not done: the watch's slice screen.
+
+### Filament settings per slot (#3878)
+
+Each filament row the plate prints has a button after the preset's own target
+(`slice_screen.dart`, `_slotTile`); it opens a sheet (`slice_filament_settings_sheet.dart`)
+with five fields: nozzle temperature, nozzle temperature of the first layer, flow ratio,
+retraction length and maximum volumetric speed. The rules and the request are pure and tested
+in `lib/core/slicer/filament_settings.dart`; the web's are `SliceFilamentSettings.tsx` and
+`utils/filamentSettingOverrides.ts`. The gate and what the server does are in
+`server-gates.md` (`sliceFilamentSettings`).
+
+- **Two targets in one row.** The row picks the preset as it always did; the button after the
+  divider sets the slot's values. A row the plate does not print has no button (it takes a used
+  slot's profile on the server), and neither has any row while "use the file's own settings"
+  is on: the server loads no filament profile then. Its number is the count of what the slot
+  carries, the file's ticked values included.
+- **An empty field is the preset's.** Only non-blank text is sent, as the text typed (a comma
+  is read as the decimal point, since a phone's number keyboard has one), and slots after the
+  last one with something are dropped, so an untouched form sends nothing new. A slot's list
+  entries before it are `{}` / `[]`: the lists are positional like `filament_presets`.
+- **From the file.** `design_filament_setting_overrides` of the plates read says, per project
+  slot, which of the five the file's own filament changed and to what. A tick sends the name in
+  `design_filament_setting_keys`; the server reads the value from the file, so a dual-nozzle
+  file's value per variant lands in the same variant. A value typed beside a tick wins.
+- **Save is blocked while a field is wrong** (not a number, not whole for a temperature, out of
+  range), with the server's own limits in the message. The server would drop the value and cut
+  without it, so a checked field is the only way to say so.
+- **Dialog state.** Dropped with the plate it was set for; kept when "every plate" is toggled,
+  because the rows are the same project slots.

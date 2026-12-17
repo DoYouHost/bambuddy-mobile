@@ -1647,6 +1647,13 @@ class DemoBackend {
       ],
       'is_multi_plate': count > 1,
       'has_mixed_filaments': file['id'] == _multiSlotFileId,
+      // Per project slot, what the file's own filament changed from its preset
+      // (#3878): the two-tone source tuned its orange PETG, the third slot, for
+      // its own printer. Sent as a list on every 3MF, empty where nothing changed,
+      // which is how a server that has the feature says so.
+      'design_filament_setting_overrides': file['id'] == _multiSlotFileId
+          ? _twoToneFilamentSettings
+          : const <Object>[],
       // Verbatim preset names, matched against the catalogue by name — so these
       // have to be spelled as `/slicer/presets` spells them or the switch never
       // appears.
@@ -1686,6 +1693,18 @@ class DemoBackend {
     1: [1, 2],
     2: [3, 4],
   };
+
+  /// What the two-tone source changed in its filaments, by project slot (#3878).
+  static const _twoToneFilamentSettings = [
+    <String, String>{},
+    <String, String>{},
+    {
+      'nozzle_temperature': '245',
+      'nozzle_temperature_initial_layer': '250',
+      'filament_flow_ratio': '0.95',
+    },
+    <String, String>{},
+  ];
 
   /// The mixed filaments the two-tone source's plates print (#3919), by plate: a
   /// plain mix of the white and the black on the first, a gradient from the
@@ -6764,6 +6783,7 @@ class DemoBackend {
       'embedded_printer': null,
       'embedded_process': null,
       'design_overrides': <Object>[],
+      'design_filament_setting_overrides': <Object>[],
     };
   }
 

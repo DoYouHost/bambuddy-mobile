@@ -12940,4 +12940,88 @@ class AppLocalizationsPl extends AppLocalizations {
   String sliceMixedGradientRecipe(String from, String to, int start, int end) {
     return '$from → $to: $start% → $end%';
   }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Ustawienia filamentu: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot: ustawienia';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'Tylko dla tego cięcia. Puste pola zachowują wartość z presetu.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Użyj ustawień filamentu z pliku ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'Co autor pliku zmienił dla tego filamentu, dobrane do drukarki, dla której plik powstał. Wpisana wartość ma pierwszeństwo.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'Plik: $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Użyj z pliku: $setting ($value) dla $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'Z presetu';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Wpisz liczbę';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Wpisz liczbę całkowitą';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'Od $min do $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'Powyżej $min, do $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Wyczyść';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Wyczyść: $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Zapisz';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Temperatura dyszy';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Temperatura dyszy, pierwsza warstwa';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Współczynnik przepływu';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Długość retrakcji';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed =>
+      'Maksymalna prędkość objętościowa';
 }

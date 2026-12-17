@@ -131,6 +131,7 @@ present; a heuristic, stage 2 replaces it with probes):
   numbering, `0.2.x`) that `0.2.5.7b1` clears; **the rest are hidden today although
   the server has them.**
 - **Absent**: printLogCostEnergy, wled, queueDuplicate, clearsPlate, sliceNozzles,
+  sliceFilamentSettings,
   queueLabel, groupFilamentRules, projectFileStatus, maintenanceLog, ams3hUnloadAll,
   queueTodo. The table already hides these (all thresholds are 1.2.6+), so the risk
   here is a *future* Printbuddy release that gains one of them: a hidden control never

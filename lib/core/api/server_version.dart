@@ -170,6 +170,11 @@ enum ServerFeature {
   /// server.
   sliceNozzles,
 
+  /// `design_filament_setting_keys` and `filament_setting_overrides` on a slice
+  /// request: a temperature, flow, retraction or speed per filament slot. Both are
+  /// dropped without a word by an older server.
+  sliceFilamentSettings,
+
   /// `provider` on `POST /printers/`: a printer that is not a Bambu (Printbuddy).
   /// No Bambuddy release has it, so the row is a threshold none reaches; a
   /// server that has it says so (`provider` on its printer rows, or its schema).
@@ -328,6 +333,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.queueDuplicate: (1, 3, 3, 0),
     ServerFeature.clearsPlate: (1, 3, 3, 0),
     ServerFeature.sliceNozzles: (1, 3, 3, 0),
+    ServerFeature.sliceFilamentSettings: (1, 3, 3, 0),
     ServerFeature.queueTodo: (1, 3, 3, 0),
     ServerFeature.dryingPlan: (1, 3, 3, 0),
     ServerFeature.externalSlots: (1, 3, 3, 0),

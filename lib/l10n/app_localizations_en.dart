@@ -12710,4 +12710,87 @@ class AppLocalizationsEn extends AppLocalizations {
   String sliceMixedGradientRecipe(String from, String to, int start, int end) {
     return '$from → $to, $start% → $end%';
   }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Filament settings: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot settings';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'For this slice only. Empty fields keep the preset’s value.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Use the file’s filament settings ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'What the file’s designer changed for this filament, tuned for the printer it was made for. A value you type wins.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'File $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Use the file’s $setting ($value) for $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'From preset';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Enter a number';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Enter a whole number';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'From $min to $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'More than $min, up to $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Reset';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Reset $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Save';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Nozzle temperature';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Nozzle temperature, first layer';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Flow ratio';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Retraction length';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed => 'Max volumetric speed';
 }

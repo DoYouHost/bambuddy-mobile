@@ -4138,6 +4138,29 @@ void main() {
       },
     );
 
+    test(
+      'the two-tone source says what its orange filament changed, a plain '
+      'one sends an empty list, which is how a server that has it says so',
+      () async {
+        Future<PlateList> plates(int file) async => PlateList.fromJson(
+          (await dio.get<Map<String, dynamic>>(
+            Endpoints.libraryFilePlates(file),
+          )).data!,
+        );
+
+        final tuned = await plates(twoTone);
+        expect(tuned.designSettingsOf(2), {
+          'nozzle_temperature': '245',
+          'nozzle_temperature_initial_layer': '250',
+          'filament_flow_ratio': '0.95',
+        });
+        expect(tuned.designSettingsOf(0), isNull);
+        final untouched = await plates(plain);
+        expect(untouched.designFilamentSettings, isNotNull);
+        expect(untouched.designFilamentSettings, isEmpty);
+      },
+    );
+
     test('a tuned mix slices, and one the project cannot take fails the job '
         'with the server\'s reason', () async {
       DemoBackend.sliceSeconds = 1;

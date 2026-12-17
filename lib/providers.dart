@@ -1326,6 +1326,11 @@ final sliceNozzlesProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).nozzlesCapability,
 );
 
+/// Whether the slice form may offer filament settings per slot (#3878).
+final sliceFilamentSettingsProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).filamentSettingsCapability,
+);
+
 /// Whether the slice sheet may offer the process-override panel. Asks the
 /// slicer repository, which prefers what `/slicer/preset-values` answered over
 /// the version number.

@@ -12972,4 +12972,88 @@ class AppLocalizationsFr extends AppLocalizations {
   String sliceMixedGradientRecipe(String from, String to, int start, int end) {
     return '$from → $to, $start % → $end %';
   }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Réglages du filament : $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot : réglages';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'Pour cette découpe uniquement. Un champ vide garde la valeur du préréglage.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Utiliser les réglages de filament du fichier ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'Ce que l’auteur du fichier a modifié pour ce filament, réglé pour l’imprimante visée. Une valeur saisie l’emporte.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'Fichier : $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Utiliser $setting du fichier ($value) pour $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'Du préréglage';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Saisissez un nombre';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Saisissez un nombre entier';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'De $min à $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'Plus de $min, jusqu’à $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Réinitialiser';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Réinitialiser $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Enregistrer';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Température de la buse';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Température de la buse, première couche';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Ratio de débit';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Longueur de rétraction';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed =>
+      'Vitesse volumétrique maximale';
 }

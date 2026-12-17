@@ -231,4 +231,66 @@ void main() {
     expect((a.slotId, a.usedGrams, a.usedInPlate), (2, 12.5, false));
     expect((b.slotId, b.usedGrams, b.usedInPlate), (3, 0.0, true));
   });
+
+  group('the settings the file changed per filament (#3878)', () {
+    test('are read per project slot, as text', () {
+      final list = PlateList.fromJson({
+        'plates': const [],
+        'design_filament_setting_overrides': [
+          <String, Object?>{},
+          {'nozzle_temperature': '245', 'filament_flow_ratio': 0.95},
+        ],
+      });
+      expect(list.answered, isTrue);
+      expect(list.designSettingsOf(0), isNull, reason: 'nothing changed');
+      expect(list.designSettingsOf(1), {
+        'nozzle_temperature': '245',
+        'filament_flow_ratio': '0.95',
+      });
+      expect(list.designSettingsOf(2), isNull, reason: 'no such slot');
+      expect(list.designSettingsOf(-1), isNull);
+    });
+
+    test('a key that is there with nothing in it still says the server has the '
+        'feature', () {
+      final list = PlateList.fromJson({
+        'plates': const [],
+        'design_filament_setting_overrides': const [],
+      });
+      expect(list.designFilamentSettings, isEmpty);
+      expect(list.designFilamentSettings, isNotNull);
+    });
+
+    test('a payload without the key reads as a server that does not know', () {
+      final list = PlateList.fromJson({'plates': const []});
+      expect(list.answered, isTrue);
+      expect(list.designFilamentSettings, isNull);
+    });
+
+    test('odd rows degrade to nothing instead of throwing', () {
+      final list = PlateList.fromJson({
+        'plates': const [],
+        'design_filament_setting_overrides': [
+          'x',
+          null,
+          {'nozzle_temperature': null, 'filament_flow_ratio': '0.9'},
+        ],
+      });
+      expect(list.designSettingsOf(0), isNull);
+      expect(list.designSettingsOf(1), isNull);
+      expect(list.designSettingsOf(2), {'filament_flow_ratio': '0.9'});
+      expect(
+        PlateList.fromJson({
+          'plates': const [],
+          'design_filament_setting_overrides': 'nope',
+        }).designFilamentSettings,
+        isNull,
+      );
+    });
+
+    test('a failure says nothing, and is not an answer', () {
+      expect(PlateList.none.answered, isFalse);
+      expect(PlateList.none.designFilamentSettings, isNull);
+    });
+  });
 }

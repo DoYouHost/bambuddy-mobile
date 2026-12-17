@@ -11,11 +11,13 @@ import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/core/models/slicer_pipeline.dart';
 import 'package:bambuddy_mobile/core/models/slicer_preset.dart';
+import 'package:bambuddy_mobile/core/slicer/filament_settings.dart';
 import 'package:bambuddy_mobile/core/slicer/mix_color.dart';
 import 'package:bambuddy_mobile/core/slicer/process_schema_catalog.dart';
 import 'package:bambuddy_mobile/data/slicer_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
 import 'package:bambuddy_mobile/features/pipelines/pipelines_providers.dart';
+import 'package:bambuddy_mobile/features/slicer/slice_filament_settings_sheet.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -170,6 +172,7 @@ void main() {
     Future<PresetValues> Function(String processId)? presetValuesFor,
     String slicer = 'bambu_studio',
     MixColorizer? colorizer,
+    bool filamentSettings = false,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final preferences = await SharedPreferences.getInstance();
@@ -195,6 +198,9 @@ void main() {
         ),
         embeddedSettingsProvider.overrideWith((ref, arg) async => embedded),
         sliceLayoutOptionsProvider.overrideWithValue(AsyncData(layoutOptions)),
+        sliceFilamentSettingsProvider.overrideWithValue(
+          AsyncData(filamentSettings),
+        ),
         ownedPrinterCodesProvider.overrideWith((ref) async => ownedCodes),
         ownedFilamentsProvider.overrideWith((ref) async => owned),
         ownedSpoolFacetsProvider.overrideWith(
@@ -2446,5 +2452,475 @@ void main() {
         expect(byLogId('slice.mix_reset'), findsOneWidget);
       });
     }
+  });
+
+  group('filament settings per slot (#3878)', () {
+    const reqs = [
+      FilamentRequirement(slotId: 1, type: 'PLA', color: '#FFFFFF'),
+      FilamentRequirement(slotId: 2, type: 'PETG', color: '#E4572E'),
+      FilamentRequirement(
+        slotId: 3,
+        type: 'PLA',
+        color: '#3B82F6',
+        usedInPlate: false,
+      ),
+    ];
+    const withFile = PlateList(
+      answered: true,
+      designFilamentSettings: [
+        {},
+        {
+          nozzleTemperatureKey: '245',
+          nozzleTemperatureFirstLayerKey: '250',
+          flowRatioKey: '0.95',
+        },
+        {},
+      ],
+    );
+    const two = PlateList(
+      answered: true,
+      designFilamentSettings: [
+        {},
+        {nozzleTemperatureKey: '245'},
+        {},
+      ],
+      plates: [
+        PlateInfo(index: 1, name: 'Base'),
+        PlateInfo(index: 2, name: 'Lid'),
+      ],
+    );
+
+    Future<void> open(
+      WidgetTester tester, {
+      bool gate = true,
+      PlateList plates = withFile,
+      EmbeddedSettings embedded = EmbeddedSettings.none,
+    }) async {
+      await openSheet(
+        tester,
+        requirements: reqs,
+        plates: plates,
+        embedded: embedded,
+        filamentSettings: gate,
+      );
+      useLogicalWindow(tester, const Size(390, 2600));
+      await tester.pumpAndSettle();
+    }
+
+    Finder buttons() => byLogId('slice.slot_settings');
+    Finder field(int i) => find.descendant(
+      of: byLogId('slice.filament_setting').at(i),
+      matching: find.byType(EditableText),
+    );
+    Finder save() => find.descendant(
+      of: byLogId('slice.filament_settings_save'),
+      matching: find.byType(FilledButton),
+    );
+
+    Future<void> openSlot(WidgetTester tester, int row) async {
+      await tester.tap(buttons().at(row));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> type(WidgetTester tester, int i, String text) async {
+      await tester.enterText(field(i), text);
+      await tester.pump();
+    }
+
+    Future<void> saveSheet(WidgetTester tester) async {
+      await tester.tap(byLogId('slice.filament_settings_save'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('without the server feature there is no button and no key', (
+      tester,
+    ) async {
+      await open(tester, gate: false);
+
+      expect(buttons(), findsNothing);
+      final body = await slice(tester);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    testWidgets('each slot the plate prints has a button, the one it does not '
+        'has none', (tester) async {
+      await open(tester);
+
+      expect(buttons(), findsNWidgets(2));
+      expect(byLogId('slice.slot'), findsNWidgets(5));
+    });
+
+    testWidgets('an untouched form sends nothing new', (tester) async {
+      await open(tester);
+
+      final body = await slice(tester);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    testWidgets('the row still picks the preset, only the button opens the '
+        'settings', (tester) async {
+      await open(tester);
+
+      await tester.tap(find.text(pl.sliceFilamentNumbered('2')));
+      await tester.pumpAndSettle();
+      expect(byLogId('sheet.slice_filament_settings'), findsNothing);
+      expect(find.byType(BottomSheet), findsOneWidget, reason: 'the presets');
+      await tester.tapAt(const Offset(195, 20));
+      await tester.pumpAndSettle();
+
+      await openSlot(tester, 1);
+      expect(byLogId('sheet.slice_filament_settings'), findsOneWidget);
+      expect(
+        find.text(pl.sliceFilamentSettingsTitle(pl.sliceFilamentNumbered('2'))),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a typed value is sent for its slot as text, and the row says '
+        'how many were set', (tester) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      await type(tester, 0, ' 260 ');
+      await saveSheet(tester);
+
+      expect(find.text(pl.sliceProcessSettingsChanged(1)), findsOneWidget);
+      final body = await slice(tester);
+      expect(body['filament_setting_overrides'], [
+        {},
+        {nozzleTemperatureKey: '260'},
+      ]);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    testWidgets('all five settings are sent in the server\'s own keys', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 0);
+      for (final (i, v) in ['250', '255', '0.98', '1.5', '14'].indexed) {
+        await type(tester, i, v);
+      }
+      await saveSheet(tester);
+
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {
+          nozzleTemperatureKey: '250',
+          nozzleTemperatureFirstLayerKey: '255',
+          flowRatioKey: '0.98',
+          retractionLengthKey: '1.5',
+          maxVolumetricSpeedKey: '14',
+        },
+      ]);
+    });
+
+    testWidgets('ticking the file\'s values sends only their names', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      await saveSheet(tester);
+
+      expect(find.text(pl.sliceProcessSettingsChanged(3)), findsOneWidget);
+      final body = await slice(tester);
+      expect(body['design_filament_setting_keys'], [
+        [],
+        [nozzleTemperatureKey, nozzleTemperatureFirstLayerKey, flowRatioKey],
+      ]);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+    });
+
+    testWidgets('one file value can be taken alone, and a typed value beside '
+        'it is sent too', (tester) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      await tester.tap(byLogId('slice.filament_setting_file').at(2));
+      await tester.pump();
+      await type(tester, 2, '0.97');
+      await saveSheet(tester);
+
+      final body = await slice(tester);
+      expect(body['design_filament_setting_keys'], [
+        [],
+        [flowRatioKey],
+      ]);
+      expect(body['filament_setting_overrides'], [
+        {},
+        {flowRatioKey: '0.97'},
+      ]);
+    });
+
+    testWidgets('the master tick takes every file value, and ticked again '
+        'none; one taken by hand makes the next tap take the rest', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      Checkbox master() => tester.widget<Checkbox>(
+        find.descendant(
+          of: byLogId('slice.filament_settings_use_file'),
+          matching: find.byType(Checkbox),
+        ),
+      );
+
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      expect(master().value, isTrue);
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      expect(master().value, isFalse);
+
+      await tester.tap(byLogId('slice.filament_setting_file').first);
+      await tester.pump();
+      expect(master().value, isNull, reason: 'one of three is the dash');
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      expect(master().value, isTrue);
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      await saveSheet(tester);
+
+      expect(find.text(pl.sliceProcessSettingsChanged(3)), findsNothing);
+      expect(
+        (await slice(tester)).containsKey('design_filament_setting_keys'),
+        isFalse,
+      );
+    });
+
+    testWidgets('a slot the file changed nothing in offers no file values', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 0);
+
+      expect(byLogId('slice.filament_settings_use_file'), findsNothing);
+      expect(byLogId('slice.filament_setting_file'), findsNothing);
+    });
+
+    testWidgets('the file\'s value is shown while ticked, and the field stays '
+        'editable', (tester) async {
+      await open(tester);
+      await openSlot(tester, 1);
+
+      expect(
+        find.text(pl.sliceFilamentSettingsFileValue('245 °C')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(pl.sliceFilamentSettingsFileValue('0.95')),
+        findsOneWidget,
+      );
+      await tester.tap(byLogId('slice.filament_setting_file').first);
+      await tester.pump();
+      // The empty field now shows the file's value where it showed the preset's.
+      expect(find.text('245'), findsOneWidget);
+    });
+
+    group('what the server would refuse is said before it is sent', () {
+      for (final c in <(int, String, String Function())>[
+        (0, '400', () => pl.sliceFilamentSettingsRange('165', '360')),
+        (0, '164', () => pl.sliceFilamentSettingsRange('165', '360')),
+        (1, '250.5', () => pl.sliceFilamentSettingsNotWhole),
+        (2, '0', () => pl.sliceFilamentSettingsRangeAbove('0', '2')),
+        (2, '2.1', () => pl.sliceFilamentSettingsRangeAbove('0', '2')),
+        (3, '21', () => pl.sliceFilamentSettingsRange('0', '20')),
+        (4, '0', () => pl.sliceFilamentSettingsRangeAbove('0', '200')),
+        (4, 'abc', () => pl.sliceFilamentSettingsNotNumber),
+        (0, '0x10', () => pl.sliceFilamentSettingsNotNumber),
+      ]) {
+        testWidgets('field ${c.$1}: "${c.$2}"', (tester) async {
+          await open(tester);
+          await openSlot(tester, 0);
+          await type(tester, c.$1, c.$2);
+
+          expect(find.text(c.$3()), findsOneWidget);
+          expect(tester.widget<FilledButton>(save()).onPressed, isNull);
+
+          // Put right, it saves again.
+          await type(tester, c.$1, '');
+          expect(tester.widget<FilledButton>(save()).onPressed, isNotNull);
+        });
+      }
+
+      testWidgets('the ends of every range are fine', (tester) async {
+        await open(tester);
+        await openSlot(tester, 0);
+        for (final (i, v) in ['165', '360', '2', '0', '200'].indexed) {
+          await type(tester, i, v);
+        }
+        expect(tester.widget<FilledButton>(save()).onPressed, isNotNull);
+      });
+
+      testWidgets('one wrong field holds back the others\' save', (
+        tester,
+      ) async {
+        await open(tester);
+        await openSlot(tester, 0);
+        await type(tester, 0, '250');
+        await type(tester, 2, 'x');
+
+        expect(tester.widget<FilledButton>(save()).onPressed, isNull);
+      });
+    });
+
+    testWidgets('a comma is read as the decimal point', (tester) async {
+      await open(tester);
+      await openSlot(tester, 0);
+      await type(tester, 2, '0,97');
+      expect(tester.widget<EditableText>(field(2)).controller.text, '0.97');
+      await saveSheet(tester);
+
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {flowRatioKey: '0.97'},
+      ]);
+    });
+
+    testWidgets('Cancel keeps what was there, and so does a dismissed sheet', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 0);
+      await type(tester, 0, '250');
+      await saveSheet(tester);
+
+      await openSlot(tester, 0);
+      await type(tester, 0, '300');
+      await tester.tap(byLogId('slice.filament_settings_cancel'));
+      await tester.pumpAndSettle();
+      await openSlot(tester, 0);
+      expect(tester.widget<EditableText>(field(0)).controller.text, '250');
+      await type(tester, 0, '320');
+      await tester.tapAt(const Offset(195, 20));
+      await tester.pumpAndSettle();
+
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {nozzleTemperatureKey: '250'},
+      ]);
+    });
+
+    testWidgets('Reset empties the sheet, and saving it takes the slot back to '
+        'its preset', (tester) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await type(tester, 3, '2');
+      await saveSheet(tester);
+      expect(find.text(pl.sliceProcessSettingsChanged(4)), findsOneWidget);
+
+      await openSlot(tester, 1);
+      await tester.tap(byLogId('slice.filament_settings_reset'));
+      await tester.pump();
+      expect(tester.widget<EditableText>(field(3)).controller.text, '');
+      await saveSheet(tester);
+
+      expect(
+        find.textContaining(pl.sliceProcessSettingsChanged(0)),
+        findsNothing,
+      );
+      final body = await slice(tester);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    testWidgets('a field has its own reset, which keeps the others', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 0);
+      await type(tester, 0, '250');
+      await type(tester, 2, '0.9');
+      await tester.tap(byLogId('slice.filament_setting_reset').first);
+      await tester.pump();
+      expect(tester.widget<EditableText>(field(0)).controller.text, '');
+      await saveSheet(tester);
+
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {flowRatioKey: '0.9'},
+      ]);
+    });
+
+    testWidgets('another plate has other slots, so the settings start over', (
+      tester,
+    ) async {
+      await open(tester, plates: two);
+      await openSlot(tester, 0);
+      await type(tester, 0, '250');
+      await saveSheet(tester);
+      expect(find.text(pl.sliceProcessSettingsChanged(1)), findsOneWidget);
+
+      await tester.tap(byLogId('slice.plate'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Lid'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.sliceProcessSettingsChanged(1)), findsNothing);
+      final body = await slice(tester);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+    });
+
+    testWidgets('the file\'s own settings take no filament values', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        embedded: const EmbeddedSettings(
+          printer: 'Bambu Lab X2D',
+          process: '0.20 mm Standard',
+          serverSupportsAsDesigned: true,
+        ),
+      );
+      await openSlot(tester, 0);
+      await type(tester, 0, '250');
+      await saveSheet(tester);
+
+      await tester.tap(find.text(pl.sliceAsDesigned));
+      await tester.pumpAndSettle();
+      expect(buttons(), findsNothing);
+      final body = await slice(tester);
+      expect(body['use_embedded_settings'], isTrue);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('the row and its sheet fit at ${scale * 100}% text', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester);
+        await openSlot(tester, 1);
+        await tester.tap(byLogId('slice.filament_settings_use_file'));
+        await type(tester, 0, '400');
+
+        expect(tester.takeException(), isNull);
+        expect(byLogId('slice.filament_settings_save'), findsOneWidget);
+        expect(byLogId('slice.filament_settings_cancel'), findsOneWidget);
+        await tester.tap(byLogId('slice.filament_settings_cancel'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(pl.sliceProcessSettingsChanged(0)), findsNothing);
+      });
+    }
+  });
+
+  group('DecimalPointInput', () {
+    test('turns every comma into a point and leaves the rest', () {
+      const formatter = DecimalPointInput();
+      TextEditingValue apply(String text) => formatter.formatEditUpdate(
+        TextEditingValue.empty,
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      expect(apply('0,97').text, '0.97');
+      expect(apply('1,2,3').text, '1.2.3');
+      expect(apply('245').text, '245');
+      expect(apply('0,97').selection.baseOffset, 4);
+    });
   });
 }

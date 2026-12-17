@@ -9720,5 +9720,93 @@
         "type": "int"
       }
     }
-  }
+  },
+  "sliceFilamentSettingsOpen": "Filament settings: {slot}",
+  "@sliceFilamentSettingsOpen": {
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsTitle": "{slot} settings",
+  "@sliceFilamentSettingsTitle": {
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsHint": "For this slice only. Empty fields keep the preset’s value.",
+  "sliceFilamentSettingsUseFile": "Use the file’s filament settings ({count})",
+  "@sliceFilamentSettingsUseFile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceFilamentSettingsUseFileHint": "What the file’s designer changed for this filament, tuned for the printer it was made for. A value you type wins.",
+  "sliceFilamentSettingsFileValue": "File {value}",
+  "@sliceFilamentSettingsFileValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsUseFileValue": "Use the file’s {setting} ({value}) for {slot}",
+  "@sliceFilamentSettingsUseFileValue": {
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsFromPreset": "From preset",
+  "sliceFilamentSettingsNotNumber": "Enter a number",
+  "sliceFilamentSettingsNotWhole": "Enter a whole number",
+  "sliceFilamentSettingsRange": "From {min} to {max}",
+  "@sliceFilamentSettingsRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsRangeAbove": "More than {min}, up to {max}",
+  "@sliceFilamentSettingsRangeAbove": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsReset": "Reset",
+  "sliceFilamentSettingsResetField": "Reset {setting}",
+  "@sliceFilamentSettingsResetField": {
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsSave": "Save",
+  "sliceFilamentSettingNozzleTemperature": "Nozzle temperature",
+  "sliceFilamentSettingNozzleTemperatureFirstLayer": "Nozzle temperature, first layer",
+  "sliceFilamentSettingFlowRatio": "Flow ratio",
+  "sliceFilamentSettingRetractionLength": "Retraction length",
+  "sliceFilamentSettingMaxVolumetricSpeed": "Max volumetric speed"
 }

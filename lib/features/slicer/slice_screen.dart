@@ -19,6 +19,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../../core/models/process_option.dart';
+import '../../core/slicer/filament_settings.dart';
 import '../../core/slicer/filament_slot_options.dart';
 import '../../core/slicer/loaded_spool_match.dart';
 import '../../core/slicer/mix_color.dart';
@@ -36,7 +37,9 @@ import '../../core/slicer/slice_nozzles.dart';
 import '../pipelines/pipeline_presets.dart';
 import '../pipelines/pipeline_slice_bar.dart';
 import 'process_settings_screen.dart';
+import 'slice_chip.dart';
 import 'slice_filament_colours.dart';
+import 'slice_filament_settings_sheet.dart';
 import 'slice_mix_sheet.dart';
 import 'slice_mixed_section.dart';
 import 'slice_nozzle_card.dart';
@@ -143,6 +146,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// only: never stored, and dropped with the plate it was made for.
   final Map<int, MixEdit> _mixEdits = {};
 
+  /// What was set per filament row (#3878), by row. Dialog state only: never
+  /// stored, and dropped with the plate whose rows it named.
+  final Map<int, SlotFilamentSettings> _filamentSettings = {};
+
   /// The two filters (#3172), remembered on this device.
   late bool _onlyOnline = ref
       .read(settingsRepositoryProvider)
@@ -196,6 +203,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final processSettings = ref.watch(processSettingsAvailableProvider).orFalse;
     final layoutOptions = ref.watch(sliceLayoutOptionsProvider).orFalse;
     final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
+    final filamentSettings = ref.watch(sliceFilamentSettingsProvider).orFalse;
     final loadedAsync = ref.watch(loadedSpoolsProvider);
     final loadedPrinters = loadedAsync.value;
     final facets =
@@ -645,6 +653,32 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                               discriminated &&
                               i < reqs.length &&
                               !reqs[i].usedInPlate,
+                          // The file's own settings carry their own filament values
+                          // (the server loads no profile then), and a slot the plate
+                          // does not print takes none.
+                          settings:
+                              filamentSettings &&
+                                  !asDesigned &&
+                                  !(discriminated &&
+                                      i < reqs.length &&
+                                      !reqs[i].usedInPlate)
+                              ? (
+                                  changed: slotFilamentSettings(
+                                    plates.designSettingsOf(i),
+                                    _filamentSettings[i] ??
+                                        const SlotFilamentSettings(),
+                                  ).length,
+                                  onTap: () => _editFilamentSettings(
+                                    i,
+                                    slotLabel: slotCount == 1
+                                        ? l10n.sliceFilament
+                                        : l10n.sliceFilamentNumbered(
+                                            '${i + 1}',
+                                          ),
+                                    fileValues: plates.designSettingsOf(i),
+                                  ),
+                                )
+                              : null,
                           selected: _filaments[i],
                           // An empty slot stays pickable: the validator wants a ref per
                           // slot on this path too, so locking it dead-ends the form.
@@ -1064,6 +1098,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     setState(() {
       _plate = picked;
       _mixEdits.clear();
+      _filamentSettings.clear();
       _sides.clear();
       _filaments = List.filled(_filaments.length, null);
       _spoolOrigins = List.filled(_filaments.length, null);
@@ -1250,8 +1285,11 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     bool unused = false,
     bool enabled = true,
     Widget? footnote,
+    ({int changed, VoidCallback onTap})? settings,
   }) {
     final theme = Theme.of(context);
+    final t = DashTokens.of(context);
+    final changed = settings?.changed ?? 0;
     // An applied pipeline can name a preset this catalog does not list — the
     // ref still slices, so the row says so rather than reading as empty, which
     // would invite a re-pick of something that is already set.
@@ -1264,53 +1302,120 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       _ when unresolved => _l10n.pipelinePresetGone,
       _ => selected.name,
     };
-    final card = Card(
-      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
-      child: ListTile(
-        enabled: enabled,
-        leading: swatch != null
-            ? Container(
-                width: DashSize.d32,
-                height: DashSize.d32,
-                decoration: BoxDecoration(
-                  color: swatch,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: theme.dividerColor),
-                ),
-              )
-            : Icon(icon),
-        title: Text(label, style: theme.textTheme.labelMedium),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final tile = ListTile(
+      enabled: enabled,
+      leading: swatch != null
+          ? Container(
+              width: DashSize.d32,
+              height: DashSize.d32,
+              decoration: BoxDecoration(
+                color: swatch,
+                shape: BoxShape.circle,
+                border: Border.all(color: theme.dividerColor),
+              ),
+            )
+          : Icon(icon),
+      title: Text(label, style: theme.textTheme.labelMedium),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: selected == null || unresolved
+                  ? theme.colorScheme.onSurfaceVariant
+                  : null,
+            ),
+          ),
+          // The slot still has to be picked — the slicer wants one preset per
+          // project slot — but saying which ones the plate ignores stops the
+          // user hunting for the right spool for a slot that prints nothing.
+          if (unused)
             Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: selected == null || unresolved
-                    ? theme.colorScheme.onSurfaceVariant
-                    : null,
+              _l10n.sliceFilamentUnused,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            // The slot still has to be picked — the slicer wants one preset per
-            // project slot — but saying which ones the plate ignores stops the
-            // user hunting for the right spool for a slot that prints nothing.
-            if (unused)
-              Text(
-                _l10n.sliceFilamentUnused,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+          ?footnote,
+          if (changed > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: DashSpace.xs),
+              child: SliceChip(
+                _l10n.sliceProcessSettingsChanged(changed),
+                t.accentGreenInk,
               ),
-            ?footnote,
-          ],
-        ),
-        trailing: enabled ? const Icon(Icons.chevron_right) : null,
-        onTap: onTap,
-      ).tagged('slice.slot'),
+            ),
+        ],
+      ),
+      trailing: enabled ? const Icon(Icons.chevron_right) : null,
+      onTap: onTap,
+    ).tagged('slice.slot');
+    final card = Card(
+      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      // Set apart from a row nothing was set on, as a tuned mix is.
+      shape: changed > 0
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DashRadius.md),
+              side: BorderSide(color: t.accentGreen, width: DashStroke.regular),
+            )
+          : null,
+      // Two targets, kept apart: the row picks the preset as it always did, and
+      // the button after the divider sets the slot's filament values.
+      child: settings == null
+          ? tile
+          : IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(child: tile),
+                  VerticalDivider(
+                    width: DashStroke.hairline,
+                    color: t.hairline,
+                  ),
+                  SizedBox.square(
+                    dimension: kMinInteractiveDimension,
+                    child: IconButton(
+                      tooltip: _l10n.sliceFilamentSettingsOpen(label),
+                      color: changed > 0 ? t.accentGreenInk : null,
+                      icon: Badge(
+                        isLabelVisible: changed > 0,
+                        smallSize: DashSpace.sm,
+                        child: const Icon(Icons.tune),
+                      ),
+                      onPressed: settings.onTap,
+                    ).tagged('slice.slot_settings'),
+                  ),
+                ],
+              ),
+            ),
     );
     return _dimWhenLocked(enabled, card);
+  }
+
+  /// Sets a row's filament values for this slice (#3878). An empty answer drops
+  /// the row's entry, so an untouched dialog sends what it always did.
+  Future<void> _editFilamentSettings(
+    int slot, {
+    required String slotLabel,
+    required Map<String, String>? fileValues,
+  }) async {
+    final result = await showFilamentSettingsSheet(
+      context,
+      slotLabel: slotLabel,
+      presetName: _filaments[slot]?.name,
+      initial: _filamentSettings[slot] ?? const SlotFilamentSettings(),
+      fileValues: fileValues,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isEmpty) {
+        _filamentSettings.remove(slot);
+      } else {
+        _filamentSettings[slot] = result;
+      }
+    });
   }
 
   Future<void> _pickBedType() async {
@@ -1480,6 +1585,25 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                 ? null
                 : ref.read(presetValuesProvider(_processRef!)).value,
           );
+    // What was set per slot (#3878). Not with the file's own settings, which load
+    // no filament profile to write into.
+    final plateList =
+        ref.read(plateListProvider(_sourceKey)).value ?? PlateList.none;
+    final settings =
+        asDesigned || !ref.read(sliceFilamentSettingsProvider).orFalse
+        ? null
+        : filamentSettingsBody(
+            slots: [for (var i = 0; i < refs.length; i++) _filamentSettings[i]],
+            fileValues: [
+              for (var i = 0; i < refs.length; i++)
+                plateList.designSettingsOf(i),
+            ],
+            used: (i) =>
+                !(!_allPlates &&
+                    anyUnused(reqsNow) &&
+                    i < reqsNow.length &&
+                    !reqsNow[i].usedInPlate),
+          );
     final body = <String, dynamic>{
       'printer_preset': _printer!.toRef(),
       'process_preset': _process!.toRef(),
@@ -1519,6 +1643,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // older server ignores the key, and there is nothing to tune on one that
       // does not list mixes.
       if (mixedEdits.isNotEmpty) 'mixed_edits': mixedEdits,
+      // Only what was set: an untouched form sends nothing new. An older server
+      // drops both without a word, which is why the button is gated.
+      'design_filament_setting_keys': ?settings?.keys,
+      'filament_setting_overrides': ?settings?.overrides,
     };
     setState(() => _submitting = true);
     final int jobId;

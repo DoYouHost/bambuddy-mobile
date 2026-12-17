@@ -9,6 +9,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/color_catalog.dart';
 import '../common/section_label.dart';
+import 'slice_chip.dart';
 
 /// What the Slice form shows of a project's mixed filaments (#3919): the notes
 /// that concern them, and one row per mix that opens the tuning sheet. Each row is
@@ -251,9 +252,9 @@ class _MixRow extends StatelessWidget {
                               ),
                             ),
                             if (tuned)
-                              _Chip(l10n.sliceMixedTuned, t.accentGreenInk),
+                              SliceChip(l10n.sliceMixedTuned, t.accentGreenInk),
                             if (!mix.usedInPlate)
-                              _Chip(l10n.sliceMixedUnused, t.textSecondary),
+                              SliceChip(l10n.sliceMixedUnused, t.textSecondary),
                           ],
                         ),
                       ],
@@ -277,26 +278,6 @@ class _MixRow extends StatelessWidget {
           ),
         ),
       ).tagged('slice.mix_row'),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip(this.label, this.ink);
-
-  final String label;
-  final Color ink;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: DashSpace.sm),
-      decoration: BoxDecoration(
-        color: ink.withValues(alpha: DashAlpha.faint),
-        borderRadius: BorderRadius.circular(DashRadius.pill),
-      ),
-      child: Text(label, style: t.bodyPlain.copyWith(color: ink)),
     );
   }
 }

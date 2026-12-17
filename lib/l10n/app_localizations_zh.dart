@@ -12155,4 +12155,85 @@ class AppLocalizationsZh extends AppLocalizations {
   String sliceMixedGradientRecipe(String from, String to, int start, int end) {
     return '$from → $to，$start% → $end%';
   }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return '耗材设置：$slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot 设置';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint => '仅用于本次切片。留空的项沿用预设的值。';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return '使用文件中的耗材设置（$count）';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      '文件作者为此耗材修改的内容，针对制作该文件的打印机调校。你输入的值优先。';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return '文件：$value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return '为 $slot 使用文件中的$setting（$value）';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => '来自预设';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => '请输入数字';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => '请输入整数';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return '$min 至 $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return '大于 $min，最大 $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => '重置';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return '重置$setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => '保存';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => '喷嘴温度';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer => '喷嘴温度，首层';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => '流量比例';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => '回抽长度';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed => '最大体积速度';
 }
