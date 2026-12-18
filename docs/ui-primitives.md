@@ -189,5 +189,15 @@ The app only chooses where a value follows data.
   system's is the one a person already set for every app.
 - **No loop.** Everything here ends, so `pumpAndSettle` still settles. An animation
   that repeats forever hangs it in every test that mounts the card.
+- **The queue** uses the same pieces. A pick is a cross-fade: `_CardSurface`
+  fades a wash over the gradient (a gradient cannot be interpolated into a flat
+  colour) and moves the border colour, and `_Picture` is an `AnimatedSwitcher`, so
+  once the fade ends only the picture *or* the tick is in the tree. Keeping both in
+  the tree and fading one of them looked the same and cost a hidden thumbnail per
+  card, and it broke every test that counts ticks. A job that starts printing
+  leaves the list for the pinned header, which is another widget, so its card does
+  not fade to green: only a pick animates the border. `DashPill(rolling: true)`
+  is for a count on a pill, and `DashRollingText(maxLines: null)` for a line that
+  may wrap (the heating line).
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.

@@ -306,7 +306,7 @@ class _NavItem extends StatelessWidget {
                             borderRadius: BorderRadius.circular(DashRadius.sm),
                           ),
                           child: Center(
-                            child: Text(
+                            child: DashRollingText(
                               '$badge',
                               style: TextStyle(
                                 fontFamily: DashTokens.fontUi,

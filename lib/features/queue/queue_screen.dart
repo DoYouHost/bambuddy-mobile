@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,6 +48,14 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 
   Timer? _timer;
   late final AppLifecycleListener _lifecycle;
+
+  /// Whether a card built now is part of the first screenful, which rises in.
+  /// It closes a second after the list first has rows (the dashboard's rule), so
+  /// a card that scrolls into view, a job that arrives on a refresh or a row that
+  /// comes back after a failed reorder appears as it is.
+  bool _entranceOpen = true;
+  Timer? _entranceClosing;
+  static const _entranceWindow = Duration(seconds: 1);
 
   /// The label filter's text, held here so the field keeps it while the To do
   /// tab hides the field.
@@ -197,6 +206,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 
   @override
   void dispose() {
+    _entranceClosing?.cancel();
     _stopTimer();
     _lifecycle.dispose();
     _labelText.dispose();
@@ -225,6 +235,9 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final all = async.value ?? const <QueueItem>[];
     final filter = ref.watch(queueLabelFilterProvider);
     final items = _matching(all, filter);
+    if (items.isNotEmpty) {
+      _entranceClosing ??= Timer(_entranceWindow, () => _entranceOpen = false);
+    }
     final shortestFirst = ref.watch(queueShortestFirstProvider);
     final order = ref.watch(queuePendingOrderProvider);
     final queued = queuedInSchedulerOrder(items, shortestFirst: shortestFirst);
@@ -280,6 +293,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                             accent: t.warning,
                             accentInk: t.warningInk,
                             dense: true,
+                            rolling: true,
                           ),
                         ],
                       ],
@@ -407,6 +421,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                                 ],
                               )
                             : _QueueList(
+                                entering: _entranceOpen,
                                 items: arrangeQueue(
                                   items,
                                   order,
@@ -491,7 +506,11 @@ class _QueueList extends ConsumerWidget {
     required this.items,
     required this.filter,
     required this.manual,
+    required this.entering,
   });
+
+  /// Whether the cards rise in as they are built: the first screenful only.
+  final bool entering;
 
   /// What the label filter lets through, in the order it is drawn.
   final List<QueueItem> items;
@@ -528,7 +547,8 @@ class _QueueList extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const QueueResumeBanners(),
-            for (final it in pinned) QueueCard(item: it, pinned: true),
+            for (var n = 0; n < pinned.length; n++)
+              _rise(n, pinned[n].id, QueueCard(item: pinned[n], pinned: true)),
           ],
         ),
       ),
@@ -556,11 +576,28 @@ class _QueueList extends ConsumerWidget {
             );
         snackQueueOutcome(messenger, result, l10n);
       },
-      itemBuilder: (context, i) => QueueCard(
-        key: ValueKey(reorderable[i].id),
-        item: reorderable[i],
-        dragIndex: manual ? i : null,
+      itemBuilder: (context, i) => _rise(
+        offset + i,
+        reorderable[i].id,
+        QueueCard(
+          key: ValueKey(reorderable[i].id),
+          item: reorderable[i],
+          dragIndex: manual ? i : null,
+        ),
       ),
     );
   }
+
+  /// [card] as the list's [place]th, rising in while [entering]. The wrapper
+  /// holds the key the reorderable list finds a row by.
+  Widget _rise(int place, int id, Widget card) => DashRiseIn(
+    key: ValueKey(id),
+    play: entering,
+    delay: DashMotion.stagger * math.min(place, _entranceStaggered),
+    child: card,
+  );
+
+  /// Cards past this place arrive with the last staggered one, so a long queue
+  /// does not make the bottom of the screen wait.
+  static const _entranceStaggered = 5;
 }

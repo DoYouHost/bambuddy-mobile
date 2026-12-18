@@ -204,16 +204,18 @@ class _QueuePreheat extends ConsumerWidget {
         children: [
           PreheatClock(
             preheat: preheat,
-            builder: (context, now) => Text(
+            builder: (context, now) => DashRollingText(
               preheatStageLine(l10n, preheat, now),
+              maxLines: null,
               style: t.label.copyWith(color: t.accentOrangeInk),
             ),
           ),
-          Text(
+          DashRollingText(
             preheatTemperatures(l10n, preheat, {
               'bed': ?bed,
               'chamber': ?chamber,
             }),
+            maxLines: null,
             style: t.monoLabel,
           ),
           if (short != null)

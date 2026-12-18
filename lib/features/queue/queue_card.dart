@@ -79,29 +79,9 @@ class QueueCard extends ConsumerWidget {
         onTap: mayPick && selecting
             ? () => selectionNotifier.toggle(item.id)
             : null,
-        child: Container(
-          margin: const EdgeInsets.symmetric(
-            horizontal: DashSpace.gutter,
-            vertical: DashSpace.xs,
-          ),
-          // No side padding: the handle's and the menu's slots reach the card's
-          // edges.
-          padding: const EdgeInsets.symmetric(vertical: DashSpace.md),
-          decoration: BoxDecoration(
-            gradient: selected ? null : t.cardGradient,
-            color: selected
-                ? t.accentGreen.withValues(alpha: DashAlpha.wash)
-                : null,
-            borderRadius: BorderRadius.circular(DashRadius.xl),
-            // The printing card wears a green-tinted border; only a pick is filled.
-            border: Border.all(
-              color: selected
-                  ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
-                  : pinned
-                  ? t.accentGreen.withValues(alpha: DashAlpha.soft)
-                  : t.cardBorder,
-            ),
-          ),
+        child: _CardSurface(
+          selected: selected,
+          pinned: pinned,
           child: _CardLayout(
             item: item,
             dragIndex: dragIndex,
@@ -169,6 +149,70 @@ class QueueCard extends ConsumerWidget {
 /// handle, the picture and the menu are a bar of their own, a fixed 48 dp on
 /// every card, and the text takes the width under it, starting on the picture's
 /// left edge.
+/// The card's ground: the gradient, with the pick laid over it as a wash that
+/// fades in and out (a gradient cannot be interpolated into a flat colour), and
+/// a border that changes colour in place — green once the job is printing or
+/// picked. Both follow [DashMotion.tint], and jump where animations are off.
+class _CardSurface extends StatelessWidget {
+  const _CardSurface({
+    required this.selected,
+    required this.pinned,
+    required this.child,
+  });
+
+  final bool selected;
+  final bool pinned;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final duration = DashMotion.of(context, DashMotion.tint);
+    final border = selected
+        ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
+        : pinned
+        ? t.accentGreen.withValues(alpha: DashAlpha.soft)
+        : t.cardBorder;
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: border),
+      duration: duration,
+      builder: (context, border, child) => Container(
+        margin: const EdgeInsets.symmetric(
+          horizontal: DashSpace.gutter,
+          vertical: DashSpace.xs,
+        ),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: t.cardGradient,
+          borderRadius: BorderRadius.circular(DashRadius.xl),
+          border: Border.all(color: border!),
+        ),
+        child: child,
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedOpacity(
+              opacity: selected ? 1 : 0,
+              duration: duration,
+              curve: DashMotion.curve,
+              child: ColoredBox(
+                color: t.accentGreen.withValues(alpha: DashAlpha.wash),
+              ),
+            ),
+          ),
+          // No side padding: the handle's and the menu's slots reach the card's
+          // edges.
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: DashSpace.md),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CardLayout extends StatelessWidget {
   const _CardLayout({
     required this.item,
@@ -276,26 +320,51 @@ class _Picture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    if (!selected) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(DashRadius.lg),
-        child: QueueThumbnail(item: item, size: _pictureSize),
-      );
-    }
-    return Container(
-      width: _pictureSize,
-      height: _pictureSize,
-      decoration: BoxDecoration(
-        color: t.accentGreen.withValues(alpha: DashAlpha.wash),
-        borderRadius: BorderRadius.circular(DashRadius.lg),
-      ),
-      child: Icon(
-        Icons.check,
-        size: DashIcon.lg,
-        // The box is 48 dp whatever the text size.
-        applyTextScaling: false,
-        color: t.accentGreenInk,
+    // A pick cross-fades the picture and the tick; once it ends only one of the
+    // two is left in the tree (the other is not kept hidden), and with
+    // animations off the switch is immediate.
+    return SizedBox.square(
+      dimension: _pictureSize,
+      child: AnimatedSwitcher(
+        duration: DashMotion.of(context, DashMotion.tint),
+        switchInCurve: DashMotion.curve,
+        switchOutCurve: DashMotion.curve,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(
+              begin: _hiddenScale,
+              end: 1,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: selected
+            ? Container(
+                key: const ValueKey('picked'),
+                width: _pictureSize,
+                height: _pictureSize,
+                decoration: BoxDecoration(
+                  color: t.accentGreen.withValues(alpha: DashAlpha.wash),
+                  borderRadius: BorderRadius.circular(DashRadius.lg),
+                ),
+                child: Icon(
+                  Icons.check,
+                  size: DashIcon.lg,
+                  // The box is 48 dp whatever the text size.
+                  applyTextScaling: false,
+                  color: t.accentGreenInk,
+                ),
+              )
+            : ClipRRect(
+                key: const ValueKey('picture'),
+                borderRadius: BorderRadius.circular(DashRadius.lg),
+                child: QueueThumbnail(item: item, size: _pictureSize),
+              ),
       ),
     );
   }
+
+  /// How small the face that is arriving or leaving is.
+  static const _hiddenScale = 0.7;
 }
