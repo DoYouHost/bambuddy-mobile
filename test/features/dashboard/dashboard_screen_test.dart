@@ -163,13 +163,16 @@ Widget _app(
   DashboardState state, {
   List<Override> extra = const [],
   TextScaler textScaler = TextScaler.noScaling,
+  bool reduceMotion = false,
 }) => ProviderScope(
   retry: neverRetry,
   overrides: layerOverrides([..._overrides(state)], extra),
   child: plApp(
     const DashboardScreen(),
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: textScaler, disableAnimations: reduceMotion),
       child: child!,
     ),
   ),
@@ -809,6 +812,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip(pl.printerCardCollapse), findsOneWidget);
     expect(find.byTooltip(pl.printerCardExpand), findsOneWidget);
+  });
+
+  group('the first screenful', () {
+    final farm = DashboardState(
+      printers: [
+        for (var id = 1; id <= 12; id++)
+          PrinterWithStatus(
+            printer: Printer(id: id, name: 'Printer $id'),
+          ),
+      ],
+    );
+
+    /// How many rows are fading in at this moment.
+    int fading(WidgetTester tester) => find
+        .descendant(of: find.byType(DashRiseIn), matching: find.byType(Opacity))
+        .evaluate()
+        .length;
+
+    testWidgets('rises in, then leaves nothing around the cards', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+
+      expect(fading(tester), greaterThan(0));
+      await tester.pumpAndSettle();
+
+      expect(fading(tester), 0);
+      expect(find.text('Printer 1'), findsOneWidget);
+    });
+
+    testWidgets('staggers: a later row has not started when the first has', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final opacities = [
+        for (final e
+            in find
+                .descendant(
+                  of: find.byType(DashRiseIn),
+                  matching: find.byType(Opacity),
+                )
+                .evaluate())
+          (e.widget as Opacity).opacity,
+      ];
+      expect(opacities.first, greaterThan(opacities.last));
+    });
+
+    testWidgets('a row that scrolls into view later appears as it is', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
+      await tester.pump();
+
+      expect(find.text('Printer 12'), findsOneWidget);
+      expect(fading(tester), 0);
+    });
+
+    testWidgets('does not fade again when a card is folded and opened', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip(pl.printerCardCollapse).first);
+      await tester.pump();
+
+      expect(fading(tester), 0);
+    });
+
+    testWidgets('is not played where the system turned animations off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm, reduceMotion: true));
+
+      expect(fading(tester), 0);
+      expect(find.text('Printer 1'), findsOneWidget);
+    });
   });
 
   group('sort, sections and the location filter', () {

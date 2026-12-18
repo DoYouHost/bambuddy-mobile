@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
 
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
+import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/firmware.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
@@ -186,6 +187,8 @@ void main() {
     PrinterCardLayout layout = PrinterCardLayout.dense,
     AmsView view = AmsView.short,
     PrinterWithStatus? item,
+    bool settled = true,
+    bool reduceMotion = false,
   }) async {
     commands = RecordingCommands();
     useLogicalWindow(tester, size);
@@ -210,13 +213,25 @@ void main() {
               ),
             ),
           ),
-          builder: textScaled(scale),
+          // Inside the text scaling, which copies the ambient data it is given.
+          builder: (context, child) => textScaled(scale)(
+            context,
+            Builder(
+              builder: (inner) => MediaQuery(
+                data: MediaQuery.of(
+                  inner,
+                ).copyWith(disableAnimations: reduceMotion),
+                child: child!,
+              ),
+            ),
+          ),
         ),
       ),
     );
     // A running print has an indeterminate bar while it prepares, which never
-    // settles.
-    await settle(tester);
+    // settles. [settled] false leaves the frame the update just built, for a
+    // test of what moves.
+    if (settled) await settle(tester);
   }
 
   group('what it drops', () {
@@ -637,6 +652,174 @@ void main() {
         isFalse,
         reason: 'the right edge is where a clockwise ring would be',
       );
+    });
+  });
+
+  group('what moves when the printer reports something new', () {
+    PrinterWithStatus printing(
+      int percent, {
+      int remaining = 109,
+      int layer = 16,
+    }) => _x2d(
+      state: 'RUNNING',
+      patch: {
+        'progress': percent.toDouble(),
+        'remaining_time': remaining,
+        'layer_num': layer,
+        'total_layers': 183,
+      },
+    );
+
+    /// Which characters of the one text showing [text] are held back for the
+    /// roll to draw (the rest are the real text, standing still).
+    List<bool> rolling(WidgetTester tester, String text) {
+      final span = tester.widget<Text>(find.text(text)).textSpan as TextSpan;
+      return [
+        for (final c in span.children!.cast<TextSpan>())
+          c.style?.color == const Color(0x00000000),
+      ];
+    }
+
+    /// The fraction the glyph's progress ring is drawn at right now.
+    double? ringNow(WidgetTester tester) {
+      for (final e in find.byType(CustomPaint).evaluate()) {
+        final painter = (e.widget as CustomPaint).foregroundPainter;
+        if (painter.runtimeType.toString() == '_ProgressRing') {
+          return (painter as dynamic).fraction as double;
+        }
+      }
+      return null;
+    }
+
+    testWidgets('34% becoming 35% moves one digit, not the whole text', (
+      tester,
+    ) async {
+      await pump(tester, item: printing(34));
+      await pump(tester, item: printing(35), settled: false);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('35%'), findsOneWidget);
+      expect(rolling(tester, '35%'), [false, true, false]);
+
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text('35%')).data, '35%');
+    });
+
+    testWidgets('the layer count moves only the digit that changed', (
+      tester,
+    ) async {
+      await pump(tester, item: printing(34, layer: 126));
+      await pump(tester, item: printing(35, layer: 127), settled: false);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('127/183'), findsOneWidget);
+      expect(rolling(tester, '127/183'), [
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the time left moves its last digit and the clock its own', (
+      tester,
+    ) async {
+      final before = pl.remaining(formatMinutes(pl, 109));
+      final after = pl.remaining(formatMinutes(pl, 108));
+      await pump(tester, item: printing(34));
+      expect(find.text(before), findsOneWidget);
+      await pump(tester, item: printing(35, remaining: 108), settled: false);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final held = rolling(tester, after);
+      expect(held.where((h) => h), hasLength(1));
+      expect(held[after.indexOf('8')], isTrue);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the ring follows the progress instead of jumping to it', (
+      tester,
+    ) async {
+      await pump(tester, item: printing(30));
+      expect(ringNow(tester), closeTo(0.30, 1e-9));
+      await pump(tester, item: printing(40), settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(ringNow(tester), inExclusiveRange(0.30, 0.40));
+      await tester.pumpAndSettle();
+      expect(ringNow(tester), closeTo(0.40, 1e-9));
+    });
+
+    testWidgets('the ring grows away when the print ends', (tester) async {
+      await pump(tester, item: printing(60));
+      await pump(tester, state: 'IDLE', settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(ringNow(tester), inExclusiveRange(0.0, 0.60));
+      await tester.pumpAndSettle();
+      expect(ringNow(tester), isNull);
+    });
+
+    testWidgets('a printer going from ready to failed changes colour in '
+        'between', (tester) async {
+      Color tile() =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find
+                            .descendant(
+                              of: _named('_IconSquare'),
+                              matching: find.byType(DecoratedBox),
+                            )
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color!;
+
+      await pump(tester);
+      final ready = tile();
+      await pump(tester, state: 'FAILED', settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = tile();
+      await tester.pumpAndSettle();
+      final failed = tile();
+
+      expect(failed, isNot(ready));
+      expect(between, isNot(ready));
+      expect(between, isNot(failed));
+    });
+
+    testWidgets('a screen reader hears the new value once and never the old '
+        'one', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, item: printing(34));
+      await pump(tester, item: printing(35), settled: false);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final label = tester.getSemantics(find.text('35%')).label;
+      expect(label, contains('35%'));
+      expect(label, isNot(contains('34%')));
+      await tester.pumpAndSettle();
+      handle.dispose();
+    });
+
+    testWidgets('with animations off everything is where it is going '
+        'at once', (tester) async {
+      await pump(tester, item: printing(34), reduceMotion: true);
+      await pump(
+        tester,
+        item: printing(35),
+        settled: false,
+        reduceMotion: true,
+      );
+      await tester.pump();
+
+      expect(tester.widget<Text>(find.text('35%')).data, '35%');
+      expect(ringNow(tester), closeTo(0.35, 1e-9));
     });
   });
 

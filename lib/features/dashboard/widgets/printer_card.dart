@@ -698,7 +698,7 @@ class _HeaderLine extends StatelessWidget {
                             ),
                             if (showAfterName) ...[
                               const SizedBox(width: _afterNameGap),
-                              Text(afterName, style: t.monoValue),
+                              DashRollingText(afterName, style: t.monoValue),
                             ],
                           ],
                         );

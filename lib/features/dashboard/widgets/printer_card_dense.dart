@@ -164,18 +164,27 @@ class _DenseGlyph extends StatelessWidget {
         : null;
     final ringColor = tokens.accentGreenInk;
     final progress = status?.progress;
+    final fraction = printing && progress != null
+        ? (progress / 100).clamp(0.0, 1.0)
+        : 0.0;
     return Semantics(
       container: true,
       label: _stateChipLabel(l10n, status),
       child: ExcludeSemantics(
-        child: CustomPaint(
-          foregroundPainter: printing && progress != null
-              ? _ProgressRing(
-                  fraction: (progress / 100).clamp(0.0, 1.0),
-                  color: ringColor,
-                )
-              : null,
+        // `begin` is what a card meeting a running print for the first time
+        // grows the ring from; after that the ring follows the progress, and
+        // shrinks away when the print ends.
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: fraction),
+          duration: DashMotion.of(context, DashMotion.value),
+          curve: DashMotion.curve,
           child: _IconSquare(tokens: tokens, offline: offline, tint: tint),
+          builder: (context, shown, square) => CustomPaint(
+            foregroundPainter: shown > 0
+                ? _ProgressRing(fraction: shown, color: ringColor)
+                : null,
+            child: square,
+          ),
         ),
       ),
     );
@@ -362,7 +371,7 @@ class _DensePrintStrip extends ConsumerWidget {
             ),
             if (progress != null && stage == null) ...[
               const SizedBox(width: DashSpace.sm),
-              Text('${status.progressPercent}%', style: t.monoValue),
+              DashRollingText('${status.progressPercent}%', style: t.monoValue),
             ],
           ],
         ),

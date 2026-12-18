@@ -84,6 +84,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   static const _onboardingFlag = 'notif_onboarded';
 
+  /// Whether a row built now is part of the first screenful, which rises in.
+  /// It closes a second after the list first has rows, so a row that scrolls into
+  /// view later, or a printer that shows up over the socket, appears as it is.
+  bool _entranceOpen = true;
+  Timer? _entranceClosing;
+
+  static const _entranceWindow = Duration(seconds: 1);
+
+  /// Rows past this place arrive together with the last staggered one, so a long
+  /// list does not make the bottom of the screen wait.
+  static const _entranceStaggered = 5;
+
+  /// [row] as the list's [index]th, rising in while the entrance is open. The key
+  /// is what the list finds a row by when a section folds, so it sits on the
+  /// wrapper and the row keeps its own inside.
+  Widget _entering(int index, Key key, Widget row) => DashRiseIn(
+    key: key,
+    play: _entranceOpen,
+    delay: DashMotion.stagger * math.min(index, _entranceStaggered),
+    child: row,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -407,6 +429,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   void dispose() {
+    _entranceClosing?.cancel();
     _lifecycle?.dispose();
     super.dispose();
   }
@@ -644,6 +667,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           if (!collapsedGroups.contains(g.key)) ...g.printers,
         ],
     ];
+    if (rows.isNotEmpty) {
+      _entranceClosing ??= Timer(_entranceWindow, () => _entranceOpen = false);
+    }
 
     // Show the search + filter row whenever there is more than one printer, or
     // filters are active (so the user can always clear a filter that hid them
@@ -732,36 +758,44 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 itemBuilder: (_, i) {
                   final row = rows[i];
                   if (row is PrinterGroup) {
-                    return _GroupHeader(
-                      key: ValueKey(row.key),
-                      group: row,
-                      open: !collapsedGroups.contains(row.key),
-                      onToggle: () {
-                        // Read now, not the set this frame was built with.
-                        final folded = ref.read(
-                          dashboardCollapsedGroupsProvider,
-                        );
-                        ref
-                            .read(dashboardCollapsedGroupsProvider.notifier)
-                            .state = {
-                          ...folded.difference({row.key}),
-                          if (!folded.contains(row.key)) row.key,
-                        };
-                      },
+                    return _entering(
+                      i,
+                      ValueKey(row.key),
+                      _GroupHeader(
+                        key: ValueKey(row.key),
+                        group: row,
+                        open: !collapsedGroups.contains(row.key),
+                        onToggle: () {
+                          // Read now, not the set this frame was built with.
+                          final folded = ref.read(
+                            dashboardCollapsedGroupsProvider,
+                          );
+                          ref
+                              .read(dashboardCollapsedGroupsProvider.notifier)
+                              .state = {
+                            ...folded.difference({row.key}),
+                            if (!folded.contains(row.key)) row.key,
+                          };
+                        },
+                      ),
                     );
                   }
                   final item = row as PrinterWithStatus;
                   final id = item.printer.id;
-                  return PrinterCard(
-                    key: ValueKey(id),
-                    item: item,
-                    inTouchSince: ref
-                        .read(printerStatusesProvider.notifier)
-                        .inTouchSince,
-                    collapsed: collapse.isCollapsed(id),
-                    onCollapsedChanged: (collapsed) => ref
-                        .read(printerCardCollapseProvider.notifier)
-                        .set(id, collapsed),
+                  return _entering(
+                    i,
+                    ValueKey(id),
+                    PrinterCard(
+                      key: ValueKey(id),
+                      item: item,
+                      inTouchSince: ref
+                          .read(printerStatusesProvider.notifier)
+                          .inTouchSince,
+                      collapsed: collapse.isCollapsed(id),
+                      onCollapsedChanged: (collapsed) => ref
+                          .read(printerCardCollapseProvider.notifier)
+                          .set(id, collapsed),
+                    ),
                   );
                 },
               ),

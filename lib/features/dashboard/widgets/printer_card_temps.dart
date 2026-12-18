@@ -290,7 +290,7 @@ class _TempTileFace extends StatelessWidget {
                   ),
                   const SizedBox(width: DashSpace.xs),
                 ],
-                Text(
+                DashRollingText(
                   actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
                   style: t.monoTitle,
                 ),
@@ -381,7 +381,7 @@ class _TempTileFace extends StatelessWidget {
                 ),
                 const SizedBox(width: DashSpace.xs),
               ],
-              Text(
+              DashRollingText(
                 actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
                 style: t.monoDisplay.copyWith(height: 1.0),
               ),

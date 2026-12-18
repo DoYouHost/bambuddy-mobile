@@ -316,7 +316,10 @@ class _PrintPanel extends ConsumerWidget {
               ),
               if (progress != null && !showStage) ...[
                 const SizedBox(width: DashSpace.md),
-                Text('${status.progressPercent}%', style: t.monoValue),
+                DashRollingText(
+                  '${status.progressPercent}%',
+                  style: t.monoValue,
+                ),
               ],
             ],
           ),

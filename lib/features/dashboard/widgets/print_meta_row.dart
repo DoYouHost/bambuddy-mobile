@@ -74,7 +74,7 @@ class PrintMetaItem extends StatelessWidget {
         // system font size at which no item fits any column. Cut short beats
         // overflow stripes.
         Flexible(
-          child: Text(
+          child: DashRollingText(
             text,
             style: resolveStyle(context).copyWith(color: tint),
             maxLines: 1,

@@ -158,3 +158,36 @@ is false while a request is still in the air: it may well be the one that brings
 the server back, and a second alongside it means two requests and a race over which
 answer the provider keeps. Whatever it ends as reaches `didUpdateWidget`, which is
 where a late failure is picked up.
+
+## Motion (`DashMotion`, `DashRollingText`, `DashRiseIn`)
+
+All of it lives in `app-shared` (`dash_ui` for the timing, `dash_kit` for the
+widgets), so a change to how things move is a change there and a new tag here.
+The app only chooses where a value follows data.
+
+- **One timing.** `DashMotion.value` (450 ms) and `DashMotion.curve` for anything
+  that follows data: `DashProgressBar`, the glyph's progress ring, a rolling
+  digit. A frame that changes several of them moves them together, which is why a
+  bar and the figures beside it arrive at the same moment. Nothing in `lib/` types
+  its own `Duration` for an animation.
+- **A figure that changes goes through `DashRollingText`**, not `Text`: the
+  percentage, the time left, the clock, the layer count and the temperatures. Only
+  the characters that differ from the ones in the same place roll (compared from
+  the right), so `34%` to `35%` moves one digit. Between updates it *is* a `Text`,
+  so a finder, the layout and a screen reader see what they would without it; the
+  semantics never hold the old value. It is for one short line, not a paragraph.
+- **A surface that arrives goes through `DashRiseIn`.** The dashboard plays it
+  for the first screenful only: `_entranceOpen` closes a second after the list
+  first has rows, because the list builds rows lazily and an entrance on every
+  build would replay while scrolling. A row that appears later, or after a refresh,
+  is simply there.
+- **Animations off.** `DashMotion.of(context, d)` is `Duration.zero` where the
+  system turned animations off (Android's "Remove animations", which Flutter
+  reports as `MediaQuery.disableAnimations`), and `DashRollingText`/`DashRiseIn`
+  skip their animation entirely. A new animation reads that setting the same way
+  and has a test with `disableAnimations: true`. There is no in-app switch: the
+  system's is the one a person already set for every app.
+- **No loop.** Everything here ends, so `pumpAndSettle` still settles. An animation
+  that repeats forever hangs it in every test that mounts the card.
+- **Not covered:** the wall mode, the watch and the controller screen keep their
+  own, still values; `lib/wear/` does not use the shared widgets.

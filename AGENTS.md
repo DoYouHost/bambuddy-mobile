@@ -178,8 +178,10 @@ do not stay silent because it was not part of the task.
   adding an event.**
 - [docs/ui-primitives.md](docs/ui-primitives.md) — why the shared fields, selects and
   async helpers behave as they do: the 40 dp select arrow, the null any-row,
-  "unresolved is off", restoring an optimistically removed row by neighbours.
-  **Read it before building a field, a select or a loading state of your own.**
+  "unresolved is off", restoring an optimistically removed row by neighbours, and
+  how things move (`DashMotion`, rolling figures, the first screenful rising in,
+  animations off). **Read it before building a field, a select, a loading state or
+  an animation of your own.**
 - [docs/a11y-guideline-tests.md](docs/a11y-guideline-tests.md) — the rendered
   accessibility suite: how `textContrastGuideline` really measures, what the harness adds
   to it, setting up a machine, the decisions, the state and what is left. **Read it
