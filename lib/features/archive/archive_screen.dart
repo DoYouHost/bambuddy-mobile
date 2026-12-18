@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -64,7 +67,27 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
   /// kept across visits: the list is what the tab is for.
   bool _calendar = false;
 
+  /// Whether a card built now is part of the first screenful, which rises in.
+  /// It closes a second after the list first has rows (the dashboard's rule), so
+  /// a card that scrolls into view or a print that arrives on a refresh appears
+  /// as it is.
+  bool _entranceOpen = true;
+  Timer? _entranceClosing;
+  static const _entranceWindow = Duration(seconds: 1);
+
+  /// Cards past this place arrive with the last staggered one, so a long list
+  /// does not make the bottom of the screen wait.
+  static const _entranceStaggered = 5;
+
+  /// Archives with a swipe under way (a finger on them, or the fling still
+  /// running). A selection does not start while one is: taking the swipe's
+  /// direction away under a finger leaves the row stuck half-way over an empty
+  /// space, and a fling that finishes after it would ask to delete in the middle
+  /// of picking.
+  final _swiping = <int>{};
+
   void _toggleSelect(int id) {
+    if (_swiping.isNotEmpty && !_selectionMode) return;
     setState(() {
       if (!_selected.remove(id)) _selected.add(id);
     });
@@ -82,6 +105,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
 
   @override
   void dispose() {
+    _entranceClosing?.cancel();
     _debounce.dispose();
     super.dispose();
   }
@@ -213,6 +237,23 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
             onRetry: () => ref.read(archiveProvider.notifier).refresh(),
             data: (all) {
               final items = applyArchiveFilters(all, filters);
+              // A row that went away under a swipe (another device deleted it)
+              // must not hold the selection off for good.
+              _swiping.retainWhere((id) => items.any((a) => a.id == id));
+              final indexOfRow = {
+                for (var i = 0; i < items.length; i++) _rowKey(items[i].id): i,
+              };
+              // The window opens when the tab is the one on screen: the shell
+              // keeps every tab mounted, and the cards of a list that fills in
+              // the background rise when it is first shown.
+              if (items.isNotEmpty &&
+                  !_calendar &&
+                  TickerMode.valuesOf(context).enabled) {
+                _entranceClosing ??= Timer(
+                  _entranceWindow,
+                  () => _entranceOpen = false,
+                );
+              }
               return RefreshIndicator(
                 onRefresh: () => ref.read(archiveProvider.notifier).refresh(),
                 child: CustomScrollView(
@@ -240,59 +281,41 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
                       const SliverToBoxAdapter(child: _No3mfBanner()),
                     if (!_selectionMode)
                       const SliverToBoxAdapter(child: ArchiveMergeBanner()),
-                    if (all.isEmpty)
-                      SliverEmptyState(
-                        message: l10n.archiveEmpty,
-                        icon: Icons.inventory_2_outlined,
-                      )
-                    else if (items.isEmpty)
-                      SliverEmptyState(
-                        message: l10n.archiveNoMatches,
-                        icon: Icons.search_off,
-                      )
-                    else if (_calendar)
-                      SliverToBoxAdapter(
-                        child: ArchiveCalendar(
-                          archives: items,
-                          printerId: filters.printerId,
-                          onOpen: _openSheet,
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: DashSpace.sm,
-                        ),
-                        sliver: SliverList.builder(
-                          itemCount: items.length,
-                          itemBuilder: (context, i) {
-                            final archive = items[i];
-                            final card = _ArchiveCard(
-                              archive: archive,
-                              selected: _selected.contains(archive.id),
-                              onTap: () => _selectionMode
-                                  ? _toggleSelect(archive.id)
-                                  : _openSheet(archive),
-                              onLongPress: () {
-                                ref
-                                    .read(tourBeaconProvider)
-                                    ?.signal('archive.select');
-                                _toggleSelect(archive.id);
-                              },
-                              // No favorite toggle while multi-selecting — taps
-                              // there belong to the selection gesture.
-                              onToggleFavorite: _selectionMode
-                                  ? null
-                                  : () => _toggleFavorite(archive),
-                            );
-                            // No swipe-to-delete while multi-selecting.
-                            return (_selectionMode
-                                    ? card
-                                    : _deletable(archive, card))
-                                .tourTarget('archive.item.${archive.id}');
-                          },
-                        ),
-                      ),
+                    _FilterFade(
+                      viewKey: _viewKey(filters),
+                      sliver: all.isEmpty
+                          ? SliverEmptyState(
+                              message: l10n.archiveEmpty,
+                              icon: Icons.inventory_2_outlined,
+                            )
+                          : items.isEmpty
+                          ? SliverEmptyState(
+                              message: l10n.archiveNoMatches,
+                              icon: Icons.search_off,
+                            )
+                          : _calendar
+                          ? SliverToBoxAdapter(
+                              child: ArchiveCalendar(
+                                archives: items,
+                                printerId: filters.printerId,
+                                onOpen: _openSheet,
+                              ),
+                            )
+                          : SliverPadding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: DashSpace.sm,
+                              ),
+                              sliver: SliverList.builder(
+                                itemCount: items.length,
+                                itemBuilder: (context, i) => _row(items[i], i),
+                                // Without it the list matches rows by place, so
+                                // a filter inside the entrance window would give
+                                // each shifted row a fresh rise.
+                                findChildIndexCallback: (key) =>
+                                    indexOfRow[key],
+                              ),
+                            ),
+                    ),
                   ],
                 ),
               );
@@ -300,6 +323,40 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// The key a row is found by when the list reorders: it carries the card's
+  /// rise and the swipe with the print.
+  static Key _rowKey(int archiveId) => ValueKey('archive_row_$archiveId');
+
+  /// [archive] as the list's [place]th row. The card rises in while the entrance
+  /// is open, inside the swipe: when the rise ends `DashRiseIn` drops its wrapper
+  /// and everything below it is built again, which would take a swipe, or the
+  /// delete dialog it is waiting on, down with it.
+  Widget _row(Archive archive, int place) {
+    final card = DashRiseIn(
+      play: _entranceOpen,
+      delay: DashMotion.stagger * math.min(place, _entranceStaggered),
+      child: _ArchiveCard(
+        archive: archive,
+        selected: _selected.contains(archive.id),
+        onTap: () =>
+            _selectionMode ? _toggleSelect(archive.id) : _openSheet(archive),
+        onLongPress: () {
+          ref.read(tourBeaconProvider)?.signal('archive.select');
+          _toggleSelect(archive.id);
+        },
+        // No favorite toggle while multi-selecting: taps there belong to the
+        // selection gesture.
+        onToggleFavorite: _selectionMode
+            ? null
+            : () => _toggleFavorite(archive),
+      ),
+    );
+    return KeyedSubtree(
+      key: _rowKey(archive.id),
+      child: _deletable(archive, card).tourTarget('archive.item.${archive.id}'),
     );
   }
 
@@ -350,7 +407,12 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     final t = DashTokens.of(context);
     return Dismissible(
       key: ValueKey('archive_dismiss_${archive.id}'),
-      direction: DismissDirection.endToStart,
+      // Kept in the tree while multi-selecting, with no direction: taking it
+      // out would build every card again (and play its rise again) each time
+      // the selection starts or ends.
+      direction: _selectionMode
+          ? DismissDirection.none
+          : DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: DashSpace.xl),
@@ -373,7 +435,13 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
         _pendingPurge = purge;
         return true;
       },
-      onDismissed: (_) => _deleteArchive(archive, _pendingPurge),
+      onUpdate: (details) => details.progress > 0
+          ? _swiping.add(archive.id)
+          : _swiping.remove(archive.id),
+      onDismissed: (_) {
+        _swiping.remove(archive.id);
+        _deleteArchive(archive, _pendingPurge);
+      },
       child: child,
     ).tagged('archive.swipe_delete');
   }
@@ -767,6 +835,73 @@ class _No3mfBanner extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// What the list shows besides the search text: the filters and the sort. A
+/// change here replaces the rows wholesale, so [_FilterFade] plays. The text is
+/// left out on purpose: it re-filters on every pause in typing, and a fade per
+/// pause would flash the list for as long as someone types.
+String _viewKey(ArchiveFilters f) => [
+  f.printerId,
+  f.material,
+  (f.colors.toList()..sort()).join(','),
+  f.colorMode.name,
+  f.favoritesOnly,
+  f.hideFailed,
+  f.hideDuplicates,
+  f.awaitingVerdictOnly,
+  f.fileType.name,
+  f.sort.name,
+].join('|');
+
+/// Fades [sliver] back in from a dim when [viewKey] changes, so a filter does
+/// not swap the rows in a single frame. The rows do not move and the ones that
+/// leave are simply gone: animating their exit would hold the list at the old
+/// height at large text sizes. Nothing plays on the first build or where the
+/// system turned animations off.
+class _FilterFade extends StatefulWidget {
+  const _FilterFade({required this.viewKey, required this.sliver});
+
+  final String viewKey;
+  final Widget sliver;
+
+  @override
+  State<_FilterFade> createState() => _FilterFadeState();
+}
+
+class _FilterFadeState extends State<_FilterFade>
+    with SingleTickerProviderStateMixin {
+  /// Where the fade starts: dim enough to read as a change, not so dim that the
+  /// text underneath looks like it is disappearing.
+  static const _dimmed = 0.25;
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: DashMotion.value,
+    value: 1,
+  );
+  late final Animation<double> _opacity = Tween<double>(
+    begin: _dimmed,
+    end: 1,
+  ).animate(CurvedAnimation(parent: _controller, curve: DashMotion.curve));
+
+  @override
+  void didUpdateWidget(_FilterFade old) {
+    super.didUpdateWidget(old);
+    if (old.viewKey != widget.viewKey && !DashMotion.reduced(context)) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SliverFadeTransition(opacity: _opacity, sliver: widget.sliver);
 }
 
 class _ArchiveCard extends StatelessWidget {

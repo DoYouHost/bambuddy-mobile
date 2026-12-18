@@ -228,5 +228,45 @@ The app only chooses where a value follows data.
   count the old rows. `DashPill(rolling: true)`
   is for a count on a pill, and `DashRollingText(maxLines: null)` for a line that
   may wrap (the heating line).
+- **The archive** rises its first screenful like the dashboard (`_entranceOpen`,
+  the window opens only while the tab is on screen) and does three things the
+  others do not. The rise sits *inside* the swipe-to-delete: when a rise ends,
+  `DashRiseIn` drops its `Opacity`/`Transform` wrapper and everything under it is
+  built again, which would take a swipe, or the delete dialog it waits on, down
+  with it (measured: a card swiped mid-rise snapped back). The list finds rows by
+  key (`findChildIndexCallback`), or a filter inside the window would give each
+  shifted row a fresh rise: a key on a `SliverList` item does nothing without it.
+  A thumbnail (`MediaImage`, so also the queue's, the dashboard's covers and the
+  photos) fades in over its placeholder when the first picture arrives:
+  `frameBuilder` tells a first frame from one the image cache held, which is shown
+  as it is. A picture that *replaces* another is not faded and does not hide it:
+  `gaplessPlayback` keeps the old pixels up, `frameBuilder` is told "no frame yet"
+  again meanwhile, and the stock `loadingBuilder` puts a placeholder over them as
+  soon as the bytes stream in (a real server's answer is chunked, so that is the
+  usual case, not the edge). `_hadPicture`, and `_sawFrame` for a swap that comes
+  while the first fade still runs, hold the old picture through both; every branch
+  that draws a different `Image` (a failure, no server, the credential going
+  away, the demo coming or going) forgets them, since a new `Image` has no pixels
+  to keep. Every placeholder inside the `Image` (loading, fade, error) is drawn
+  through `_placeholderInside`, which undoes the crop's `zoom`: it is applied by
+  `_clipped` to everything under it, so the placeholder used to be 140 % while
+  loading and 100 % while fading; in a box of known size it is centred in it in every phase, so the zoom
+  and its undo turn about the same point whatever its size and it does not jump
+  when the first frame comes; a zoom or a clip that appears under a loaded picture
+  builds a new `Image`, which forgets the old pixels like any other branch. With
+  animations off the placeholder is still drawn while loading: only the fade is
+  skipped. A change of filter or sort dims the list to 25 % and brings it back (`_FilterFade`, over a sliver); the search text is left
+  out of what it compares, because it re-filters on every pause in typing and a
+  fade per pause is a flicker. The rows that leave are simply gone and none
+  move: animating their exit would hold the list at the old height at large text.
+  The swipe stays in the tree while rows are being picked, with no direction, so
+  starting a selection does not build every card (and play its rise) again; a
+  selection does not start while a swipe is under way (`_swiping`, from
+  `Dismissible.onUpdate`), because taking the direction away under a finger leaves
+  the row stuck half-way and a fling that finishes later would ask to delete in the
+  middle of picking. Known,
+  and not fixed here: the same wrapper drop remounts the card of the dashboard and
+  the queue when their rise ends; the cure is one `GlobalKey` on the child inside
+  `DashRiseIn`, in app-shared.
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.
