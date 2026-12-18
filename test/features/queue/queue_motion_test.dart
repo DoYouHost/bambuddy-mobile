@@ -8,7 +8,9 @@ import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_history.dart';
 import 'package:bambuddy_mobile/features/queue/queue_item_view.dart';
+import 'package:bambuddy_mobile/features/queue/queue_order.dart';
 import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
+import 'package:bambuddy_mobile/features/queue/queue_selection.dart';
 import 'package:bambuddy_mobile/features/queue/queue_screen.dart';
 import 'package:bambuddy_mobile/features/shell/root_scaffold.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -603,6 +605,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Part 2'), findsOneWidget);
       expect(tester.getSize(card(2)).height, greaterThan(40));
+      // The drag was cancelled when the rows changed, so nothing is sent.
+      expect(queue.moves, isEmpty);
     }
 
     testWidgets('a poll that promotes the dragged job lands without a key '
@@ -660,6 +664,516 @@ void main() {
       expect(borderOf(tester, 1), rest);
     });
 
+    testWidgets('a poll that moves the dragged job in the list cancels the '
+        'drag instead of throwing', (tester) async {
+      QueueItem at(int id, int position) => QueueItem.fromJson({
+        'id': id,
+        'position': position,
+        'status': 'pending',
+        'archive_name': 'Part $id',
+      });
+      await pollMidDrag(tester, _DragQueue([at(1, 1), at(2, 2), at(3, 3)]), [
+        at(2, 0),
+        at(1, 1),
+        at(3, 3),
+      ]);
+    });
+
+    testWidgets('a poll that brings the same rows leaves the drag alone', (
+      tester,
+    ) async {
+      final queue = _DragQueue([printing(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final handle = find.descendant(
+        of: card(2),
+        matching: find.byIcon(Icons.drag_indicator),
+      );
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 80));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // The same rows, new objects (what every poll answers with).
+      queue.replace([printing(1), item(2), item(3)]);
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 120));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, hasLength(1));
+    });
+
+    QueueItem labelled(int id, String label, {String status = 'pending'}) =>
+        QueueItem.fromJson({
+          'id': id,
+          'position': id,
+          'status': status,
+          'archive_name': 'Part $id',
+          'label': label,
+        });
+
+    /// Drags card [id] a little and leaves it in the air.
+    Future<TestGesture> lift(WidgetTester tester, [int id = 2]) async {
+      final handle = find.descendant(
+        of: card(id),
+        matching: find.byIcon(Icons.drag_indicator),
+      );
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 100));
+      return drag;
+    }
+
+    final filtered = [
+      queueLabelProvider.overrideWithValue(const AsyncData(true)),
+    ];
+
+    testWidgets('a poll that changes only rows the label filter hides leaves '
+        'the drag alone', (tester) async {
+      final queue = _DragQueue([
+        labelled(1, 'red'),
+        labelled(2, 'red'),
+        labelled(3, 'blue'),
+      ]);
+      await open(tester, screen(queue, extra: filtered));
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(queueLabelQueryProvider.notifier).set('red');
+      await tester.pumpAndSettle();
+      final drag = await lift(tester, 1);
+
+      queue.replace([
+        labelled(1, 'red'),
+        labelled(2, 'red'),
+        labelled(3, 'blue'),
+        labelled(4, 'blue'),
+      ]);
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 250));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, hasLength(1));
+    });
+
+    testWidgets('a poll that moves the dragged job within the filtered rows '
+        'cancels the drag', (tester) async {
+      final queue = _DragQueue([
+        labelled(1, 'red'),
+        labelled(2, 'red'),
+        labelled(3, 'blue'),
+      ]);
+      await open(tester, screen(queue, extra: filtered));
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(queueLabelQueryProvider.notifier).set('red');
+      await tester.pumpAndSettle();
+      final drag = await lift(tester);
+
+      // Job 1 is no longer red, so card 2 is now the first of the rows shown.
+      queue.replace([
+        labelled(1, 'blue'),
+        labelled(2, 'red'),
+        labelled(3, 'red'),
+      ]);
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a new sort order cancels the drag instead of throwing', (
+      tester,
+    ) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      // Card 1 is first by position and last by name, descending.
+      final drag = await lift(tester, 1);
+
+      ProviderScope.containerOf(tester.element(find.byType(QueueScreen)))
+          .read(queuePendingOrderProvider.notifier)
+          .set((by: QueuePendingSort.name, ascending: false));
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('typing a label while a card is in the air cancels the drag '
+        'instead of throwing', (tester) async {
+      final queue = _DragQueue([
+        labelled(1, 'blue'),
+        labelled(2, 'red'),
+        labelled(3, 'red'),
+      ]);
+      await open(tester, screen(queue, extra: filtered));
+      final drag = await lift(tester);
+
+      // Card 2 was second of three and is now first of two.
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(queueLabelQueryProvider.notifier).set('red');
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a sort order that keeps the rows but ends manual dragging '
+        'puts the card back', (tester) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final rest = tester.getTopLeft(card(1)).dy;
+      final drag = await lift(tester, 1);
+      expect(tester.getTopLeft(card(1)).dy, isNot(rest));
+
+      // Part 1, 2, 3 by name, ascending: the same rows, but no handle left.
+      ProviderScope.containerOf(tester.element(find.byType(QueueScreen)))
+          .read(queuePendingOrderProvider.notifier)
+          .set((by: QueuePendingSort.name, ascending: true));
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getTopLeft(card(1)).dy, rest);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('picking a second card while one is in the air puts the '
+        'dragged card back', (tester) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final rest = tester.getTopLeft(card(2)).dy;
+      final drag = await lift(tester);
+
+      final other = await tester.startGesture(tester.getCenter(card(3)));
+      await tester.pump(const Duration(seconds: 1));
+      await other.up();
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getTopLeft(card(2)).dy, rest);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    Finder handleOf(int id) => find.descendant(
+      of: card(id),
+      matching: find.byIcon(Icons.drag_indicator),
+    );
+
+    testWidgets('a poll that removes the row under a finger that has not moved '
+        'yet does not break the drag that follows', (tester) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final touch = await tester.startGesture(tester.getCenter(handleOf(3)));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      queue.replace([item(2), item(3)]);
+      await tester.pump();
+      await touch.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await touch.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a second finger on a handle after a cancel leaves the first '
+        'one harmless', (tester) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final first = await tester.startGesture(tester.getCenter(handleOf(3)));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      queue.replace([item(2), item(3)]);
+      await tester.pump();
+      final second = await tester.startGesture(tester.getCenter(handleOf(2)));
+      await tester.pump(const Duration(milliseconds: 100));
+      await first.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 100));
+      await first.up();
+      await tester.pump();
+      await second.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a finger that lands on a handle between the frames of a held '
+        'refresh does not start a drag on rows that are gone', (tester) async {
+      final queue = _DragQueue([
+        labelled(1, 'blue'),
+        labelled(2, 'red'),
+        labelled(3, 'red'),
+      ]);
+      await open(tester, screen(queue, extra: filtered));
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(queueLabelQueryProvider.notifier).set('red');
+      // The held frame and its post-frame cancel: the tree still has three rows.
+      await tester.pump();
+      final touch = await tester.startGesture(tester.getCenter(handleOf(3)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await touch.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await touch.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a finger that lands on a handle after a refresh and before '
+        'its frame does not start a drag on rows that are gone', (
+      tester,
+    ) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+
+      queue.replace([item(2), item(3)]);
+      // No frame yet: the tree still has three rows.
+      final touch = await tester.startGesture(tester.getCenter(handleOf(3)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await touch.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await touch.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a finger that lands on a handle and moves before the frame of '
+        'a refresh does not lift a card over the rows it replaced', (
+      tester,
+    ) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final rest = tester.getTopLeft(card(3)).dy;
+
+      queue.replace([item(2), item(3)]);
+      final touch = await tester.startGesture(tester.getCenter(handleOf(3)));
+      await touch.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await touch.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(card(3)).dy, lessThanOrEqualTo(rest));
+      await touch.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a finger that lands on a handle and moves before the frame of '
+        'a pick does not lift a card', (tester) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final rest = tester.getTopLeft(card(2)).dy;
+
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(queueSelectionProvider.notifier).toggle(3);
+      final touch = await tester.startGesture(tester.getCenter(handleOf(2)));
+      await touch.moveBy(const Offset(0, 40));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await touch.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getTopLeft(card(2)).dy, rest);
+      await touch.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a pick that starts under a finger that has not moved yet '
+        'keeps the card on the ground', (tester) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final rest = tester.getTopLeft(card(2)).dy;
+      // The pick on card 3 is due at 500 ms; the finger on card 2's handle has
+      // been down for 150 of them, too short for a long press of its own.
+      final other = await tester.startGesture(tester.getCenter(card(3)));
+      await tester.pump(const Duration(milliseconds: 400));
+      final touch = await tester.startGesture(tester.getCenter(handleOf(2)));
+      await tester.pump(const Duration(milliseconds: 150));
+      await other.up();
+      await tester.pump();
+      await touch.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.getTopLeft(card(2)).dy, rest);
+      await touch.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a filter that matches nothing while a card is in the air '
+        'takes the card down with the list', (tester) async {
+      final queue = _DragQueue([labelled(1, 'blue'), labelled(2, 'red')]);
+      await open(tester, screen(queue, extra: filtered));
+      final drag = await lift(tester);
+
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(queueLabelQueryProvider.notifier).set('green');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsNothing);
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsNothing);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a filter that matches nothing in the frame a card is moved '
+        'takes the card down with the list', (tester) async {
+      final queue = _DragQueue([labelled(1, 'blue'), labelled(2, 'red')]);
+      await open(tester, screen(queue, extra: filtered));
+      final drag = await lift(tester);
+
+      // The finger moves and the filter changes before the next frame.
+      await drag.moveBy(const Offset(0, 20));
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(queueLabelQueryProvider.notifier).set('green');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsNothing);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a queue that empties while a card is in the air takes the '
+        'card down with the list', (tester) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final drag = await lift(tester);
+
+      queue.replace([]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsNothing);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('a second finger on another tab takes the card in the air '
+        'down', (tester) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await open(
+        tester,
+        screen(
+          queue,
+          extra: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        ),
+      );
+      final drag = await lift(tester);
+
+      await tester.tap(byLogId('queue.tab_history'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsNothing);
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
+
+    testWidgets('typing a label where nothing can be dragged shows the rows in '
+        'the same frame', (tester) async {
+      final queue = _DragQueue([
+        labelled(1, 'blue'),
+        labelled(2, 'red'),
+        labelled(3, 'red'),
+      ]);
+      await open(tester, screen(queue, extra: filtered));
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      );
+      container.read(queuePendingOrderProvider.notifier).set((
+        by: QueuePendingSort.name,
+        ascending: true,
+      ));
+      await tester.pumpAndSettle();
+
+      container.read(queueLabelQueryProvider.notifier).set('red');
+      await tester.pump();
+
+      expect(find.text('Part 1'), findsNothing);
+      expect(find.text('Part 2'), findsOneWidget);
+    });
+
+    testWidgets('printing jobs that swap places in the header leave the drag '
+        'alone', (tester) async {
+      final queue = _DragQueue([printing(1), printing(4), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final drag = await lift(tester);
+
+      queue.replace([printing(4), printing(1), item(2), item(3)]);
+      await tester.pump();
+      await drag.moveBy(const Offset(0, 250));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, hasLength(1));
+    });
+
     testWidgets('a printing job that goes back to waiting fades back to grey', (
       tester,
     ) async {
@@ -680,9 +1194,11 @@ void main() {
   });
 
   group('the count on the Queue tab', () {
+    late GoRouter router;
+
     Future<void> openShell(WidgetTester tester, FakeQueue queue) async {
       usePhoneWindow(tester);
-      final router = GoRouter(
+      router = GoRouter(
         routes: [
           StatefulShellRoute.indexedStack(
             builder: (_, _, shell) => RootScaffold(navigationShell: shell),
@@ -690,6 +1206,11 @@ void main() {
               StatefulShellBranch(
                 routes: [
                   GoRoute(path: '/', builder: (_, _) => const QueueScreen()),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(path: '/other', builder: (_, _) => const SizedBox()),
                 ],
               ),
             ],
@@ -724,6 +1245,38 @@ void main() {
         .singleWhere(
           (t) => (t.textSpan?.toPlainText() ?? t.data ?? '') == count,
         );
+
+    testWidgets('another branch takes the card in the air down', (
+      tester,
+    ) async {
+      final queue = _DragQueue([item(1), item(2), item(3)]);
+      await openShell(tester, queue);
+      final handle = find.descendant(
+        of: find.ancestor(
+          of: find.text('Part 2'),
+          matching: byLogId('queue.card'),
+        ),
+        matching: find.byIcon(Icons.drag_indicator),
+      );
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 160));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // The card in the air is the only one on screen.
+      expect(find.text('Part 2'), findsOneWidget);
+      router.go('/other');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsNothing);
+      await drag.up();
+      await tester.pumpAndSettle();
+      router.go('/');
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(queue.moves, isEmpty);
+    });
 
     testWidgets('rolls the digit when a job leaves the queue', (tester) async {
       final queue = FakeQueue([item(1), item(2), item(3)]);

@@ -206,9 +206,26 @@ The app only chooses where a value follows data.
   drag overlay in one frame, and a key cannot be in two places (a test holds the
   promoted case). The entrance window closes with a `setState`, because the list
   reads it as a prop when it builds a card, and it opens only while the Queue tab
-  is the one on screen. Known and not ours: a refresh that moves the card being
-  dragged to another index throws `Duplicate GlobalKey` from
-  `ReorderableListView`'s own wrapper key, with or without these animations. `DashPill(rolling: true)`
+  is the one on screen. Anything that changes
+  the rows drawn (a refresh, the label filter, the sort order) cancels the drag in
+  progress when it moves, adds, removes or pins a waiting row. The screen listens to
+  the four providers behind the list and compares what was last built with what
+  would be built now, so a poll that touches only rows the filter hides, or swaps two
+  printing jobs in the header, leaves the drag alone. A sort order that
+  ends manual dragging, or a pick that hides the handles, cancels it too. A dragged card that lands
+  on another index throws `Duplicate GlobalKey` from `ReorderableListView`'s own
+  wrapper key, and the overlay of a card in the air is only taken down after the
+  frame it is cancelled in, so the cancel must not meet new rows in that frame:
+  a provider that tells its listeners from inside a frame (the derived label
+  filter) makes the screen keep the old rows for that frame, with the handles off, and cancel
+  after it.
+  A finger that has touched a handle but not yet moved is outside the list's own
+  cancel, so the handles note their pointers and the cancel resolves each as rejected in
+  the gesture arena (`cancelHandlePointers`), which drops only that recognizer:
+  neither a synthetic pointer cancel, which would abort the card's other gestures,
+  nor a bare `rejectGesture`, which leaves the recognizer in the arena. Until the frame that builds what the cancel was for,
+  the handles let no new finger in (`blockHandlesForAFrame`): the ones on screen still
+  count the old rows. `DashPill(rolling: true)`
   is for a count on a pill, and `DashRollingText(maxLines: null)` for a line that
   may wrap (the heating line).
 - **Not covered:** the wall mode, the watch and the controller screen keep their

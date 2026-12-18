@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +57,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   /// comes back after a failed reorder appears as it is.
   bool _entranceOpen = true;
   Timer? _entranceClosing;
+  final _list = GlobalKey<_QueueListState>();
   static const _entranceWindow = Duration(seconds: 1);
 
   /// The label filter's text, held here so the field keeps it while the To do
@@ -223,6 +226,22 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     final async = ref.watch(queueProvider);
+    // A drag counts rows in the order it began in. When anything that feeds the
+    // list moves, adds, removes or pins a row, the card in the air and the row it
+    // left would be in two places at once (`ReorderableListView` throws
+    // `Duplicate GlobalKey` from its own key when the dragged card lands on
+    // another index), and the drop would carry indices of an order the server no
+    // longer holds. This runs when the data arrives, before the frame that would
+    // build the clash: the drag's overlay is only taken down at once outside a
+    // frame. Cancelling from the list's `didUpdateWidget` is too late.
+    ref.listen(queueProvider, (_, _) => _cancelDragIfRowsMoved());
+    ref.listen(queueLabelFilterProvider, (_, _) => _cancelDragIfRowsMoved());
+    ref.listen(queueShortestFirstProvider, (_, _) => _cancelDragIfRowsMoved());
+    ref.listen(queuePendingOrderProvider, (_, _) => _cancelDragIfRowsMoved());
+    // A pick (a second finger's long press) hides the handles as well.
+    ref.listen(queueSelectionProvider, (_, picked) {
+      if (picked.isNotEmpty) _list.currentState?.cancelDrag();
+    });
     // The server's own answer, settled by the route itself the first time it is
     // asked; a server that has none keeps the two tabs it always had.
     _syncTabs(todo: ref.watch(queueTodoSupportedProvider).orFalse);
@@ -427,19 +446,25 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                                 ],
                               )
                             : _QueueList(
+                                key: _list,
                                 entering: _entranceOpen,
-                                items: arrangeQueue(
-                                  items,
-                                  order,
-                                  shortestFirst: shortestFirst,
-                                ),
+                                dragEnabled: _held == null,
+                                items: _drawn =
+                                    _held ??
+                                    arrangeQueue(
+                                      items,
+                                      order,
+                                      shortestFirst: shortestFirst,
+                                    ),
                                 filter: filter,
                                 // Dragging a row only means something in the
                                 // server's own order.
-                                manual: queueOrderIsManual(
-                                  order,
-                                  shortestFirst: shortestFirst,
-                                ),
+                                manual: _drawnManual =
+                                    _held != null ||
+                                    queueOrderIsManual(
+                                      order,
+                                      shortestFirst: shortestFirst,
+                                    ),
                               ),
                       ),
                     ),
@@ -453,6 +478,57 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
         ),
       ),
     );
+  }
+
+  /// The rows the list was last built with, which a drag in progress counts in.
+  List<QueueItem> _drawn = const [];
+  bool _drawnManual = true;
+
+  /// The rows a frame keeps while a drag is cancelled after it, see
+  /// [_cancelDragIfRowsMoved]; only ever held in an order that can be dragged.
+  List<QueueItem>? _held;
+
+  /// The rows the list would be built with now, by what the providers hold.
+  List<QueueItem> _rowsNow() => arrangeQueue(
+    _matching(
+      ref.read(queueProvider).value ?? const <QueueItem>[],
+      ref.read(queueLabelFilterProvider),
+    ),
+    ref.read(queuePendingOrderProvider),
+    shortestFirst: ref.read(queueShortestFirstProvider),
+  );
+
+  /// Cancels the drag when the rows it counts in moved, or when dragging no
+  /// longer means anything: another order took the handles away, and the card in
+  /// the air would follow the finger until it was dropped and thrown back.
+  void _cancelDragIfRowsMoved() {
+    // No handles are drawn in another order: there is no drag to cancel, and
+    // the drag a change of order cancelled was cancelled when it was made.
+    if (!_drawnManual) return;
+    final manual = queueOrderIsManual(
+      ref.read(queuePendingOrderProvider),
+      shortestFirst: ref.read(queueShortestFirstProvider),
+    );
+    if (manual && _sameQueueRows(_drawn, _rowsNow())) return;
+    final list = _list.currentState;
+    if (list == null) return;
+    // A derived provider tells its listeners from inside a frame, and the drag's
+    // overlay is only taken down after that frame (`OverlayEntry.remove` defers
+    // the overlay's rebuild while a frame is being built): rows that move now
+    // would meet the card in the air under the same key. This frame keeps the
+    // rows it knows, and the next one gets the new ones.
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      if (_held == null) {
+        _held = _drawn;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _list.currentState?.cancelDrag();
+          if (mounted) setState(() => _held = null);
+        });
+      }
+      return;
+    }
+    list.cancelDrag();
   }
 
   static List<QueueItem> _matching(List<QueueItem> items, String filter) =>
@@ -509,12 +585,27 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 
 bool _isPrinting(QueueItem i) => i.statusKind == QueueItemStatusKind.printing;
 
+/// Whether a drag over [a] still means the same thing over [b]: the same
+/// waiting rows in the same order, below the same number of printing jobs. The
+/// printing ones sit in the header, so their own order is not the drag's.
+bool _sameQueueRows(List<QueueItem> a, List<QueueItem> b) {
+  List<int> waiting(List<QueueItem> rows) => [
+    for (final i in rows)
+      if (!_isPrinting(i)) i.id,
+  ];
+  return a.length == b.length &&
+      a.where(_isPrinting).length == b.where(_isPrinting).length &&
+      listEquals(waiting(a), waiting(b));
+}
+
 class _QueueList extends ConsumerStatefulWidget {
   const _QueueList({
+    super.key,
     required this.items,
     required this.filter,
     required this.manual,
     required this.entering,
+    required this.dragEnabled,
   });
 
   /// Whether the cards rise in as they are built: the first screenful only.
@@ -526,6 +617,10 @@ class _QueueList extends ConsumerStatefulWidget {
 
   /// Whether a row can be dragged: [items] are in the server's own order.
   final bool manual;
+
+  /// Whether a finger on a handle may start a drag; off for the one frame that
+  /// holds old rows.
+  final bool dragEnabled;
 
   @override
   ConsumerState<_QueueList> createState() => _QueueListState();
@@ -543,9 +638,17 @@ class _QueueListState extends ConsumerState<_QueueList> {
   /// in the drag overlay in one frame, and a global key cannot be in two places.
   final _moved = <int, bool>{};
 
+  /// The reorderable list the items sit in, kept to cancel a drag with.
+  SliverReorderableListState? _reorder;
+
   @override
   void didUpdateWidget(_QueueList old) {
     super.didUpdateWidget(old);
+    // A finger that touched a handle after the refresh arrived and before this
+    // frame holds an index of the rows it replaced.
+    if (!widget.manual || !_sameQueueRows(old.items, widget.items)) {
+      cancelHandlePointers();
+    }
     _moved.clear();
     final before = {for (final i in old.items) i.id: _isPrinting(i)};
     for (final i in widget.items) {
@@ -557,6 +660,17 @@ class _QueueListState extends ConsumerState<_QueueList> {
     if (_moved.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _moved.clear());
     }
+  }
+
+  /// Cancels the drag in progress, if there is one, and puts the row back.
+  void cancelDrag() {
+    final list = _reorder;
+    if (list != null && list.mounted) list.cancelReorder();
+    cancelHandlePointers();
+    // Until the frame that builds what this was cancelled for, the handles on
+    // screen still count the old rows: a finger that lands on one and moves
+    // would start a drag over them.
+    blockHandlesForAFrame();
   }
 
   @override
@@ -627,16 +741,20 @@ class _QueueListState extends ConsumerState<_QueueList> {
             );
         snackQueueOutcome(messenger, result, l10n);
       },
-      itemBuilder: (context, i) => _rise(
-        offset + i,
-        reorderable[i].id,
-        QueueCard(
-          key: ValueKey(reorderable[i].id),
-          wasPinned: _moved[reorderable[i].id],
-          item: reorderable[i],
-          dragIndex: manual ? i : null,
-        ),
-      ),
+      itemBuilder: (context, i) {
+        _reorder = SliverReorderableList.maybeOf(context);
+        return _rise(
+          offset + i,
+          reorderable[i].id,
+          QueueCard(
+            key: ValueKey(reorderable[i].id),
+            wasPinned: _moved[reorderable[i].id],
+            item: reorderable[i],
+            dragIndex: manual ? i : null,
+            dragEnabled: widget.dragEnabled,
+          ),
+        );
+      },
     );
   }
 

@@ -1,4 +1,12 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:flutter/gestures.dart'
+    show
+        GestureDisposition,
+        GestureMultiDragStartCallback,
+        ImmediateMultiDragGestureRecognizer,
+        MultiDragPointerState,
+        PointerDownEvent,
+        computeHitSlop;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +45,7 @@ class QueueCard extends ConsumerWidget {
     required this.item,
     this.pinned = false,
     this.dragIndex,
+    this.dragEnabled = true,
     this.wasPinned,
   });
 
@@ -49,6 +58,11 @@ class QueueCard extends ConsumerWidget {
   /// Index in reorderable list; when provided, the handle is a drag handle
   /// (`ReorderableDragStartListener`). Null for pinned items.
   final int? dragIndex;
+
+  /// Whether a finger on the handle may start a drag. False for the frame that
+  /// keeps rows a drag was cancelled over: the index a touch there would hold is
+  /// one of rows that are gone by the next frame.
+  final bool dragEnabled;
 
   /// Whether this card was pinned a moment ago, when the list knows it moved
   /// (a job that started printing, or stopped). A card that moves between the
@@ -93,6 +107,7 @@ class QueueCard extends ConsumerWidget {
           child: _CardLayout(
             item: item,
             dragIndex: dragIndex,
+            dragEnabled: dragEnabled,
             selecting: selecting,
             selected: selected,
           ),
@@ -233,12 +248,14 @@ class _CardLayout extends StatelessWidget {
   const _CardLayout({
     required this.item,
     required this.dragIndex,
+    required this.dragEnabled,
     required this.selecting,
     required this.selected,
   });
 
   final QueueItem item;
   final int? dragIndex;
+  final bool dragEnabled;
   final bool selecting;
   final bool selected;
 
@@ -248,7 +265,11 @@ class _CardLayout extends StatelessWidget {
         MediaQuery.textScalerOf(context).scale(DashFontSize.lead) /
             DashFontSize.lead >=
         queueBarFromTextScale;
-    final handle = _Handle(index: selecting ? null : dragIndex, id: item.id);
+    final handle = _Handle(
+      index: selecting ? null : dragIndex,
+      enabled: dragEnabled,
+      id: item.id,
+    );
     final picture = _Picture(item: item, selected: selected);
     // The menu's removal and the swipe both act on one item, and a selection is
     // about several: they wait until it is over. Its slot stays, or the text
@@ -287,10 +308,11 @@ class _CardLayout extends StatelessWidget {
 
 /// The drag handle, or its empty slot where there is nothing to drag.
 class _Handle extends StatelessWidget {
-  const _Handle({required this.index, required this.id});
+  const _Handle({required this.index, required this.enabled, required this.id});
 
   /// Null: no handle (the printing card, a selection).
   final int? index;
+  final bool enabled;
   final int id;
 
   @override
@@ -300,8 +322,9 @@ class _Handle extends StatelessWidget {
     final t = DashTokens.of(context);
     return logTag(
       'queue.reorder',
-      ReorderableDragStartListener(
+      _HandleListener(
         index: i,
+        enabled: enabled,
         // Opaque, the whole slot: without the colour the listener answers only
         // on the 24 dp glyph.
         child: ColoredBox(
@@ -322,6 +345,99 @@ class _Handle extends StatelessWidget {
         ),
       ),
     ).tourTarget('queue.reorder.$id');
+  }
+}
+
+/// The fingers resting on a drag handle, from touching it to letting go.
+///
+/// The list cancels a drag only once the card has left the finger's touch slop;
+/// before that its recognizer keeps the index the finger touched, and a refresh
+/// that removes or moves that row sends the drag to a row that is not there
+/// (`Null check operator` in `_dragStart`) or to another one. Resolving the
+/// touch as rejected takes that recognizer, and only that one, out of the
+/// gesture arena the way the arena itself would.
+final _handleTouches = <int, _Touch>{};
+
+/// Whether a finger that lands on a handle is let into the gesture at all: off
+/// from a cancel until the frame that builds what it cancelled for.
+bool _handlesBlocked = false;
+
+/// Shuts the handles to new fingers until the next frame has been built.
+void blockHandlesForAFrame() {
+  _handlesBlocked = true;
+  WidgetsBinding.instance
+    ..addPostFrameCallback((_) => _handlesBlocked = false)
+    ..ensureVisualUpdate();
+}
+
+/// Takes every finger off the handles: no drag starts from them any more.
+void cancelHandlePointers() {
+  for (final touch in [..._handleTouches.values]) {
+    touch.cancel();
+  }
+}
+
+class _HandleListener extends ReorderableDragStartListener {
+  const _HandleListener({
+    required super.index,
+    required super.enabled,
+    required super.child,
+  });
+
+  @override
+  ImmediateMultiDragGestureRecognizer createRecognizer() =>
+      _NotingRecognizer(debugOwner: this);
+}
+
+class _NotingRecognizer extends ImmediateMultiDragGestureRecognizer {
+  _NotingRecognizer({super.debugOwner});
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      !_handlesBlocked && super.isPointerAllowed(event);
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) {
+    final touch = _Touch(
+      event.pointer,
+      event.position,
+      event.kind,
+      gestureSettings,
+    );
+    _handleTouches[event.pointer] = touch;
+    return touch;
+  }
+}
+
+/// What `ImmediateMultiDragGestureRecognizer` keeps per finger (its own state
+/// class is private): a drag starts once the finger leaves the touch slop.
+class _Touch extends MultiDragPointerState {
+  _Touch(
+    this.pointer,
+    super.initialPosition,
+    super.kind,
+    super.gestureSettings,
+  );
+
+  final int pointer;
+
+  @override
+  void checkForResolutionAfterMove() {
+    if (pendingDelta!.distance > computeHitSlop(kind, gestureSettings)) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void accepted(GestureMultiDragStartCallback starter) =>
+      starter(initialPosition);
+
+  void cancel() => resolve(GestureDisposition.rejected);
+
+  @override
+  void dispose() {
+    if (_handleTouches[pointer] == this) _handleTouches.remove(pointer);
+    super.dispose();
   }
 }
 
