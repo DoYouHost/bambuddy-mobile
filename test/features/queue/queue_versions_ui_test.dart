@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('versions that differ have a line each, at $scale', (
       tester,
     ) async {

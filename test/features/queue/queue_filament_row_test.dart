@@ -71,7 +71,7 @@ const _plates = PlateList(
 );
 
 void main() {
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a queue row lists its filaments as one capsule, an empty tray '
         'flagged, at text scale $scale', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -114,7 +114,7 @@ void main() {
     'six trays at 300% text on a 360 dp phone keep a material whole',
     (tester) async {
       useLogicalWindow(tester, const Size(360, 800));
-      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = extremeTextScale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final unmapped = QueueItem.fromJson({
         'id': 8,

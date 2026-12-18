@@ -182,7 +182,7 @@ void main() {
       expect(saveEnabled(tester), isTrue);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('fits a narrow phone at text scale $scale', (tester) async {
         tester.view.physicalSize = const Size(360, 780);
         tester.view.devicePixelRatio = 1;

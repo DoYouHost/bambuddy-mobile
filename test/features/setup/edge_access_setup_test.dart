@@ -365,7 +365,7 @@ void main() {
     expect(find.text(pl.errEdgeAccessRejected), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the sheet fits at text scale $scale', (tester) async {
       tester.view.physicalSize = const Size(360 * 3, 640 * 3);
       tester.view.devicePixelRatio = 3;

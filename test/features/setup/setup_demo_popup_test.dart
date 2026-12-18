@@ -80,7 +80,7 @@ void main() {
     expect(find.widgetWithText(TextField, 'demo-printbuddy'), findsNothing);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the question fits at text $scale', (tester) async {
       useLogicalWindow(tester, const Size(360, 700));
       await open(tester, scale: scale);

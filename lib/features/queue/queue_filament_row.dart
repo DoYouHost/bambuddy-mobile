@@ -1,3 +1,4 @@
+import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +12,7 @@ import '../dashboard/external_slot_providers.dart';
 import '../dashboard/ws_providers.dart';
 import '../inventory/inventory_screen.dart' show parseSpoolColor;
 import '../slicer/slice_providers.dart';
+import 'color_substitution_chip.dart';
 import 'queue_filaments.dart';
 
 /// The most colour discs the capsule draws. Past it the discs stop growing and the
@@ -40,8 +42,7 @@ class QueueFilamentRow extends ConsumerWidget {
   /// they agree, else a line for each model.
   final List<VariantPlan> versions;
 
-  /// Chips that open the row, in the same wrapping run as the capsule: the
-  /// colour-substitution pill, which is about those very colours.
+  /// Chips that open the row, in the same wrapping run as the capsule.
   final List<Widget> leading;
 
   @override
@@ -75,12 +76,21 @@ class QueueFilamentRow extends ConsumerWidget {
         for (final v in versions)
           if (v.filaments.isNotEmpty || v.plate != null) v,
     ];
-    if (filaments.isEmpty && leading.isEmpty && models.isEmpty) {
+    // The colour swap is about the capsule's own colours, so the capsule carries
+    // it (a badge, and a tap that opens the sheet): a chip of its own took a
+    // line of the row at 133 % text. Where there is no capsule to carry it (no
+    // filament resolved, or one line per model) the pill stays.
+    final swapped = item.colorSubstitutions.isNotEmpty;
+    final chips = [
+      ...leading,
+      if (swapped && filaments.isEmpty) ColorSubstitutionChip(item: item),
+    ];
+    if (filaments.isEmpty && chips.isEmpty && models.isEmpty) {
       return const SizedBox.shrink();
     }
 
     Widget capsule(List<QueueFilament> list) =>
-        QueueFilamentCapsule(filaments: list);
+        QueueFilamentCapsule(filaments: list, swappedOf: swapped ? item : null);
 
     final row = Wrap(
       spacing: DashSpace.xs,
@@ -88,7 +98,7 @@ class QueueFilamentRow extends ConsumerWidget {
       // A leading chip may be a 48 dp tap target around a smaller pill;
       // top-aligned, its pill sat lower than the capsule.
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [...leading, if (filaments.isNotEmpty) capsule(filaments)],
+      children: [...chips, if (filaments.isNotEmpty) capsule(filaments)],
     );
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.sm),
@@ -97,7 +107,7 @@ class QueueFilamentRow extends ConsumerWidget {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (leading.isNotEmpty) row,
+                if (chips.isNotEmpty) row,
                 for (final v in models)
                   Padding(
                     padding: const EdgeInsets.only(top: DashSpace.xs),
@@ -146,9 +156,17 @@ class QueueVersionLine extends StatelessWidget {
 
 /// [filaments] as one capsule, spoken slot by slot.
 class QueueFilamentCapsule extends ConsumerWidget {
-  const QueueFilamentCapsule({super.key, required this.filaments});
+  const QueueFilamentCapsule({
+    super.key,
+    required this.filaments,
+    this.swappedOf,
+  });
 
   final List<QueueFilament> filaments;
+
+  /// The job whose spools printed in other colours than the file asked for: the
+  /// capsule then wears a warning badge and opens the sheet that lists them.
+  final QueueItem? swappedOf;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -174,10 +192,41 @@ class QueueFilamentCapsule extends ConsumerWidget {
       ].join(' · ');
     }
 
-    return Semantics(
-      label: filaments.map(spoken).join(', '),
-      excludeSemantics: true,
-      child: _Capsule(filaments: filaments, l10n: l10n),
+    final words = filaments.map(spoken).join(', ');
+    final swap = swappedOf;
+    if (swap == null) {
+      return Semantics(
+        label: words,
+        excludeSemantics: true,
+        child: _Capsule(filaments: filaments, l10n: l10n),
+      );
+    }
+    void open() => showColorSubstitutionSheet(context, swap);
+    return logTag(
+      'queue.color_substitution',
+      Semantics(
+        button: true,
+        label:
+            '$words. '
+            '${colorSubstitutionSummary(l10n, catalog, swap.colorSubstitutions)}',
+        // The tap is declared here: `excludeSemantics` drops the InkWell's own
+        // action, and a button a screen reader cannot activate is worse than
+        // none.
+        onTap: open,
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(DashRadius.xl),
+          onTap: open,
+          // 48 dp tall to be tapped; the capsule inside is drawn smaller.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: DashSize.d48),
+            child: Center(
+              widthFactor: 1,
+              child: _Capsule(filaments: filaments, l10n: l10n, swapped: true),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -207,10 +256,17 @@ class QueueFilamentCapsule extends ConsumerWidget {
 }
 
 class _Capsule extends StatelessWidget {
-  const _Capsule({required this.filaments, required this.l10n});
+  const _Capsule({
+    required this.filaments,
+    required this.l10n,
+    this.swapped = false,
+  });
 
   final List<QueueFilament> filaments;
   final AppLocalizations l10n;
+
+  /// Outlined in the warning colour, with a badge on the corner.
+  final bool swapped;
 
   @override
   Widget build(BuildContext context) {
@@ -222,7 +278,7 @@ class _Capsule extends StatelessWidget {
         ? l10n.traySlotEmpty
         : '${l10n.traySlotEmpty} ×${summary.empty}';
     final words = [if (summary.materials.isNotEmpty) summary.materials, ?empty];
-    return Container(
+    final body = Container(
       padding: const EdgeInsets.fromLTRB(
         DashSpace.xs,
         DashSpace.xs,
@@ -231,7 +287,12 @@ class _Capsule extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(DashRadius.xl),
-        border: Border.all(color: t.cardBorder, width: DashStroke.hairline),
+        border: Border.all(
+          color: swapped
+              ? t.warning.withValues(alpha: DashAlpha.outline)
+              : t.cardBorder,
+          width: DashStroke.hairline,
+        ),
       ),
       // A wrap, not a row: where the discs and the words do not fit side by side
       // (six trays at 300% text on a 360 dp phone) the words take a run of their
@@ -261,6 +322,36 @@ class _Capsule extends StatelessWidget {
             ),
         ],
       ),
+    );
+    if (!swapped) return body;
+    // On the corner, over the border: the badge is the cue, so it sits where a
+    // notification badge does and takes no room of the row.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        body,
+        PositionedDirectional(
+          top: -DashSpace.xs,
+          end: -DashSpace.xs,
+          child: Container(
+            width: DashSize.d16,
+            height: DashSize.d16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: t.warning,
+              border: Border.all(
+                color: t.cardBorder,
+                width: DashStroke.hairline,
+              ),
+            ),
+            child: Icon(
+              Icons.priority_high_rounded,
+              size: DashIcon.xs,
+              color: t.warningInk,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

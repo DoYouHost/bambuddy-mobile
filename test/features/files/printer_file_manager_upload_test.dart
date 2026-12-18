@@ -276,7 +276,7 @@ void main() {
       );
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the question and both answers fit at text $scale', (
         tester,
       ) async {
@@ -527,7 +527,7 @@ void main() {
   });
 
   group('the bottom bar', () {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('keeps its buttons on one edge at text $scale', (
         tester,
       ) async {

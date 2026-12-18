@@ -571,7 +571,7 @@ void main() {
       expect(find.text('Older'), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('browse and the picked profile fit at text scale $scale', (
         tester,
       ) async {

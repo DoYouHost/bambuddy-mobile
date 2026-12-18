@@ -210,7 +210,7 @@ void main() {
     expect((draft.amsId, draft.trayId), (0, 0));
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets("the H3C's input menu fits at text scale $scale", (
       tester,
     ) async {

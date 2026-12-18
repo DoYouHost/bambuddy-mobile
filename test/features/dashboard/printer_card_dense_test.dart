@@ -557,7 +557,7 @@ void main() {
       );
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('lays out at text ${(scale * 100).round()} %', (
         tester,
       ) async {
@@ -797,7 +797,7 @@ void main() {
       expect(byLogId('printer.move'), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       for (final state in ['IDLE', 'RUNNING']) {
         testWidgets('are 48 dp targets at text ${(scale * 100).round()} % '
             'while $state', (tester) async {
@@ -926,7 +926,7 @@ void main() {
     testWidgets('moves the buttons under the figures at a large text size', (
       tester,
     ) async {
-      await pump(tester, state: 'RUNNING', scale: 2);
+      await pump(tester, state: 'RUNNING', scale: testTextScales.last);
 
       expect(tester.takeException(), isNull);
       final stop = tester.getRect(byLogId('controls.stop'));
@@ -1211,7 +1211,7 @@ void main() {
         tester,
         item: p1s,
         layout: PrinterCardLayout.standard,
-        scale: 2,
+        scale: testTextScales.last,
         size: const Size(320, 2400),
       );
 
@@ -1225,7 +1225,12 @@ void main() {
       tester,
     ) async {
       // The narrowest phone and the largest text: three digits do not fit.
-      await pump(tester, item: p1s, scale: 2, size: const Size(320, 2400));
+      await pump(
+        tester,
+        item: p1s,
+        scale: testTextScales.last,
+        size: const Size(320, 2400),
+      );
 
       expect(tester.takeException(), isNull);
       final nozzle = tester.getRect(byLogId('printer.temperature_nozzle'));
@@ -1580,7 +1585,11 @@ void main() {
 
     testWidgets('goes under the readings at a large text size on a narrow '
         'phone', (tester) async {
-      await pumpPlug(tester, scale: 2, size: const Size(360, 2400));
+      await pumpPlug(
+        tester,
+        scale: testTextScales.last,
+        size: const Size(360, 2400),
+      );
 
       expect(tester.takeException(), isNull);
       final plug = tester.getRect(byLogId('printer.smart_plug'));

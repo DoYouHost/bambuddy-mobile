@@ -17,7 +17,7 @@ import 'queue_selection.dart';
 /// their own and the text takes the card's width under it. Beside a picture, a
 /// handle and a menu the text column is 221 dp wide on a 411 dp phone, and a name
 /// at 150% text would break in the middle of words there.
-const _barFromTextScale = 1.5;
+const queueBarFromTextScale = 1.5;
 
 /// The handle's and the menu's slot: a touch target, flush with the card's edge,
 /// the glyph in its middle. The slot is kept when there is nothing in it (the
@@ -165,7 +165,7 @@ class QueueCard extends ConsumerWidget {
 
 /// Where the handle, the picture, the text and the menu stand.
 ///
-/// Below [_barFromTextScale] they are one row, centred on its height. From it the
+/// Below [queueBarFromTextScale] they are one row, centred on its height. From it the
 /// handle, the picture and the menu are a bar of their own, a fixed 48 dp on
 /// every card, and the text takes the width under it, starting on the picture's
 /// left edge.
@@ -187,7 +187,7 @@ class _CardLayout extends StatelessWidget {
     final bar =
         MediaQuery.textScalerOf(context).scale(DashFontSize.lead) /
             DashFontSize.lead >=
-        _barFromTextScale;
+        queueBarFromTextScale;
     final handle = _Handle(index: selecting ? null : dragIndex, id: item.id);
     final picture = _Picture(item: item, selected: selected);
     // The menu's removal and the swipe both act on one item, and a selection is

@@ -375,7 +375,7 @@ void main() {
       expect(scrolls(tester), isFalse);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('no label is cut off at text $scale', (tester) async {
         usePhoneWindow(tester, dp: 2400);
         await tester.pumpWidget(
@@ -413,7 +413,7 @@ void main() {
     ) async {
       usePhoneWindow(tester, dp: 2400);
       await tester.pumpWidget(
-        screen(app: (c) => plApp(c, builder: textScaled(2))),
+        screen(app: (c) => plApp(c, builder: textScaled(testTextScales.last))),
       );
       await tester.pumpAndSettle();
 

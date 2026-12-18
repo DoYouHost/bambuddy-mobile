@@ -1620,7 +1620,7 @@ void main() {
       Size(740, 320),
       Size(1280, 800),
     ]) {
-      for (final textScale in const [1.0, 1.3]) {
+      for (final textScale in testTextScales) {
         testWidgets('long names overflow nothing at '
             '${size.width.round()}x${size.height.round()}, text x$textScale', (
           tester,

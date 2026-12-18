@@ -458,7 +458,7 @@ void main() {
       );
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the chip stays inside the row and 48 dp tall at text '
           '$scale', (tester) async {
         tester.view.physicalSize = const Size(411, 1600);
@@ -556,7 +556,7 @@ void main() {
     expect(iconEnabled('queue_history.requeue', 0), isFalse);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a batch header keeps its name and counts in the card at text '
         '$scale', (tester) async {
       tester.view.physicalSize = const Size(411, 1600);
@@ -591,7 +591,7 @@ void main() {
     });
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a history row keeps its buttons in the row at text $scale', (
       tester,
     ) async {

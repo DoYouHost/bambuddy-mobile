@@ -201,7 +201,7 @@ void main() {
     expect(cell.height, greaterThanOrEqualTo(48));
   });
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the month and a picked day fit at text $scale', (
       tester,
     ) async {

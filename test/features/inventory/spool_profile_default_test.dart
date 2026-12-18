@@ -676,7 +676,7 @@ void main() {
     });
   });
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the default row fits at text scale $scale', (tester) async {
       await openForm(tester, resolver: (_) => _basic(), textScale: scale);
       await typeCombo(tester, materialField(), 'PLA');

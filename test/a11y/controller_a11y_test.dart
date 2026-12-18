@@ -547,7 +547,6 @@ void main() {
       'short window, ${tab.name}',
       printer: _dual,
       window: _shortWindow,
-      textScales: [1.2, ...a11yTextScales],
       arrange: tab == ControllerTab.overview
           ? null
           : (tester) => _openTab(tester, tab),

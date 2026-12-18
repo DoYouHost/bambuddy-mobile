@@ -96,7 +96,7 @@ Future<void> _pump(
 }
 
 void main() {
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     for (final layout in PrinterCardLayout.values) {
       group('${layout.name} card at ${(scale * 100).round()} % text', () {
         testWidgets(

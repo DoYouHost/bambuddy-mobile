@@ -9,7 +9,6 @@ import '../../l10n/app_localizations.dart';
 import '../common/queue_preheat_view.dart';
 import '../dashboard/ws_providers.dart';
 import '../slicer/slice_providers.dart';
-import 'color_substitution_chip.dart';
 import 'queue_filament_row.dart';
 import 'queue_filaments.dart';
 import 'queue_item_view.dart';
@@ -135,8 +134,6 @@ class QueueCardText extends ConsumerWidget {
                   dense: true,
                 ),
               ),
-            if (item.colorSubstitutions.isNotEmpty)
-              ColorSubstitutionChip(item: item),
           ],
         ),
         if (item.statusKind == QueueItemStatusKind.pending)

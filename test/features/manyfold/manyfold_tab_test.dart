@@ -161,10 +161,9 @@ void main() {
   // page buttons below the grid still overflow at 320 dp and 200 %, so that
   // combination is not asserted here.
   for (final (width, scale, columns) in [
-    (411.0, 1.0, 2),
-    (411.0, 1.5, 2),
-    (411.0, 2.0, 2),
-    (320.0, 1.0, 2),
+    (411.0, testTextScales.first, 2),
+    (411.0, testTextScales.last, 2),
+    (320.0, testTextScales.first, 2),
   ]) {
     testWidgets(
       'the model tiles at $width dp and text $scale: $columns column(s), none '
@@ -199,7 +198,7 @@ void main() {
     );
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the paging buttons share the width at text $scale', (
       tester,
     ) async {

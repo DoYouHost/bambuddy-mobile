@@ -96,7 +96,7 @@ void main() {
         .length;
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('every part is whole on a 360 dp phone at ${scale}x text', (
       tester,
     ) async {

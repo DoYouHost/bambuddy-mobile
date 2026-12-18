@@ -82,7 +82,10 @@ void main() {
         });
         await open(
           tester,
-          screen(FakeQueue([long, item(2)]), builder: textScaled(2)),
+          screen(
+            FakeQueue([long, item(2)]),
+            builder: textScaled(testTextScales.last),
+          ),
         );
         Size card() => tester.getSize(
           find.ancestor(of: find.text(name), matching: byLogId('queue.card')),
@@ -149,7 +152,10 @@ void main() {
     });
     await open(
       tester,
-      screen(FakeQueue([queued, item(2)]), builder: textScaled(2)),
+      screen(
+        FakeQueue([queued, item(2)]),
+        builder: textScaled(testTextScales.last),
+      ),
     );
     Size card() => tester.getSize(
       find.ancestor(of: find.text('Hook'), matching: byLogId('queue.card')),
@@ -166,7 +172,10 @@ void main() {
       'text', (tester) async {
     await open(
       tester,
-      screen(FakeQueue([item(1), item(2)]), builder: textScaled(3)),
+      screen(
+        FakeQueue([item(1), item(2)]),
+        builder: textScaled(extremeTextScale),
+      ),
     );
     await pick(tester, 1);
 

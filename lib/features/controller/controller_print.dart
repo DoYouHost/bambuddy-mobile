@@ -523,6 +523,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
       return ControllerCard.single(
         title: l10n.queueFilamentMapping,
         trailing: reset,
+        wrapAtLargeText: true,
         shrink: true,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -551,6 +552,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     return ControllerCard.single(
       title: l10n.queueFilamentMapping,
       trailing: reset,
+      wrapAtLargeText: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1356,52 +1358,34 @@ class _FilamentRow extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: DashSpace.md),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _Slot(
-                      colour: req.color,
-                      title: req.type ?? '',
-                      subtitle: colorDisplayName(
-                        l10n,
-                        catalog,
-                        req.color ?? '',
+              child: _slotPair(
+                context,
+                wanted: _Slot(
+                  colour: req.color,
+                  title: req.type ?? '',
+                  subtitle: colorDisplayName(l10n, catalog, req.color ?? ''),
+                ),
+                loaded: refused != null
+                    ? _Slot(
+                        colour: refused!.color,
+                        title:
+                            '${_slotName(l10n, refused!)} · '
+                            '${refused!.type}',
+                        subtitle: blockedSlotText(l10n, refused!),
+                        warn: true,
+                      )
+                    : loaded == null
+                    ? _Slot(
+                        colour: null,
+                        title: l10n.controllerPrintNotLoaded,
+                        subtitle: '',
+                        warn: true,
+                      )
+                    : _Slot(
+                        colour: loaded.color,
+                        title: '${_slotName(l10n, loaded)} · ${loaded.type}',
+                        subtitle: loaded.remain >= 0 ? '${loaded.remain}%' : '',
                       ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    size: controllerIconSize(context, DashSpace.lg),
-                    applyTextScaling: false,
-                    color: t.textTertiary,
-                  ),
-                  Expanded(
-                    child: refused != null
-                        ? _Slot(
-                            colour: refused!.color,
-                            title:
-                                '${_slotName(l10n, refused!)} · '
-                                '${refused!.type}',
-                            subtitle: blockedSlotText(l10n, refused!),
-                            warn: true,
-                          )
-                        : loaded == null
-                        ? _Slot(
-                            colour: null,
-                            title: l10n.controllerPrintNotLoaded,
-                            subtitle: '',
-                            warn: true,
-                          )
-                        : _Slot(
-                            colour: loaded.color,
-                            title:
-                                '${_slotName(l10n, loaded)} · ${loaded.type}',
-                            subtitle: loaded.remain >= 0
-                                ? '${loaded.remain}%'
-                                : '',
-                          ),
-                  ),
-                ],
               ),
             ),
           ),
@@ -1413,6 +1397,46 @@ class _FilamentRow extends StatelessWidget {
   String _slotName(AppLocalizations l10n, LoadedFilament f) =>
       mappingSlotLabel(f, status, names: externalNames) ??
       l10n.mappingExternalSpool;
+}
+
+/// A row's requested slot and what is loaded for it: side by side, and one above
+/// the other from a large text size, where each would have a column too narrow
+/// for its longest word and break it.
+Widget _slotPair(
+  BuildContext context, {
+  required Widget wanted,
+  required Widget loaded,
+}) {
+  final t = DashTokens.of(context);
+  final stacked = controllerLargeText(context);
+  final arrow = Icon(
+    stacked ? Icons.arrow_downward_rounded : Icons.arrow_forward_rounded,
+    size: controllerIconSize(context, DashSpace.lg),
+    applyTextScaling: false,
+    color: t.textTertiary,
+  );
+  if (!stacked) {
+    return Row(
+      children: [
+        Expanded(child: wanted),
+        arrow,
+        Expanded(child: loaded),
+      ],
+    );
+  }
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        wanted,
+        const SizedBox(height: DashSpace.xs),
+        Align(alignment: AlignmentDirectional.centerStart, child: arrow),
+        const SizedBox(height: DashSpace.xs),
+        loaded,
+      ],
+    ),
+  );
 }
 
 class _Slot extends StatelessWidget {
@@ -1472,7 +1496,8 @@ class _Slot extends StatelessWidget {
                 Text(
                   subtitle,
                   style: t.monoLabel,
-                  maxLines: 1,
+                  // A long colour name breaks onto a second line at large text.
+                  maxLines: controllerLargeText(context) ? 2 : 1,
                   overflow: TextOverflow.ellipsis,
                 ),
             ],

@@ -90,7 +90,7 @@ void main() {
     );
 
     for (final width in [328.0, 288.0]) {
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('always names a tick, never one over another or off the '
             'chart: $width dp at text $scale', (tester) async {
           useLogicalWindow(tester, const Size(360, 800));

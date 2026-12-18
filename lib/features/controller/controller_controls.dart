@@ -771,6 +771,7 @@ class ControllerCard extends StatelessWidget {
     Widget? trailing,
     required Widget child,
     bool shrink = false,
+    bool wrapAtLargeText = false,
   }) : this(
          key: key,
          sections: [
@@ -779,6 +780,7 @@ class ControllerCard extends StatelessWidget {
              titleLeading: titleLeading,
              trailing: trailing,
              shrink: shrink,
+             wrapAtLargeText: wrapAtLargeText,
              child: child,
            ),
          ],
@@ -860,9 +862,15 @@ class ControllerSection extends StatelessWidget {
     this.trailing,
     this.flex = 1,
     this.shrink = false,
+    this.wrapAtLargeText = false,
   });
 
   static const headerHeight = 44.0;
+
+  /// From a large text size the title may take two lines and the [trailing]
+  /// control moves under it. Opt-in: only a header whose title and button fight
+  /// for one line needs it.
+  final bool wrapAtLargeText;
 
   /// The content takes its own height; see [ControllerCard.single].
   final bool shrink;
@@ -880,6 +888,26 @@ class ControllerSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
+    final large = wrapAtLargeText && controllerLargeText(context);
+    final heading = Row(
+      children: [
+        if (titleLeading case final leading?) ...[
+          leading,
+          const SizedBox(width: DashSpace.sm),
+        ],
+        Expanded(
+          child: Text(
+            title,
+            style: t.titleLg,
+            // Two lines at large text, with the trailing control under them: a
+            // long title (pt, "Mapeamento de filamentos") lost to the button.
+            maxLines: large ? 2 : 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (trailing case final control? when !large) control,
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: shrink ? MainAxisSize.min : MainAxisSize.max,
@@ -887,24 +915,10 @@ class ControllerSection extends StatelessWidget {
         // A minimum: a trailing button that is taller than the header makes it so.
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: headerHeight),
-          child: Row(
-            children: [
-              if (titleLeading case final leading?) ...[
-                leading,
-                const SizedBox(width: DashSpace.sm),
-              ],
-              Expanded(
-                child: Text(
-                  title,
-                  style: t.titleLg,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              ?trailing,
-            ],
-          ),
+          child: heading,
         ),
+        if (large && trailing != null)
+          Align(alignment: AlignmentDirectional.centerStart, child: trailing),
         const SizedBox(height: DashSpace.sm),
         if (shrink) child else Expanded(child: child),
       ],

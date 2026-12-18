@@ -473,7 +473,7 @@ void main() {
   });
 
   group('the form holds at larger text', () {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       for (final id in ['klipper', 'octoprint', 'prusalink']) {
         testWidgets('$id at ${(scale * 100).round()}%', (tester) async {
           await pump(tester, textScale: scale);

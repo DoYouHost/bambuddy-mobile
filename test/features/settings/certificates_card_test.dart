@@ -113,7 +113,7 @@ void main() {
     expect(byLogId('app_settings.client_cert_remove'), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('fits with both at text scale $scale', (tester) async {
       await pump(tester, ca: true, cert: true, scale: scale);
 

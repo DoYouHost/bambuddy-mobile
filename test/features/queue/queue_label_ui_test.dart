@@ -112,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the card carries it and the filter narrows, at $scale', (
       tester,
     ) async {
@@ -414,7 +414,7 @@ void main() {
       ),
     );
 
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('sets one label on the picked jobs, at $scale', (
         tester,
       ) async {

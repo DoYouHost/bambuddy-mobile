@@ -440,8 +440,10 @@ do not stay silent because it was not part of the task.
   recording on the docker server and reads back what was stored. Mutate both sides
   to watch each fail. Leave for the device only what a host test cannot see.
 - **A widget or a11y test passes at more than 100 % text, not only at the
-  default.** Layout, overflow and tap-target checks run at text scale 1.0, 1.5
-  and 2.0 (`TextScaler.linear`): a control that is 48 dp at 100 % can shrink,
+  default.** Layout, overflow and tap-target checks run at the shared `testTextScales`
+  (`test/helpers.dart`: 1.33 and 2.0, declared nowhere else;
+  `text_scale_literals_test.dart` refuses a bare number; the probes beside it, such
+  as `smallestTextScale`, carry their reason) as `TextScaler.linear`: a control that is 48 dp at 100 % can shrink,
   clip or push its neighbours out at 200 %, and an overflow there is a bug in the
   app, not an unrealistic test. Parametrise the one test over the scales instead
   of copying it, and check the fixture really produces the widest case (the

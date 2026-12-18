@@ -244,7 +244,7 @@ void main() {
     expect(repo.skipCalls, isEmpty);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('an object row holds its id badge and name at text $scale', (
       tester,
     ) async {
@@ -269,7 +269,7 @@ void main() {
         lessThan(tile.left),
         reason: 'the id badge sits left of the name',
       );
-      if (scale == 2.0) {
+      if (scale == testTextScales.last) {
         final hint = tester.getRect(find.text(pl.skipObjectsMatchHint));
         final counter = tester.getRect(find.text(pl.skipObjectsCounter(0, 2)));
         expect(

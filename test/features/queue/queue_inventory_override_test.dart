@@ -210,7 +210,7 @@ void main() {
         as Map<String, dynamic>;
   }
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the list shows the shelf under its own heading, at $scale', (
       tester,
     ) async {
@@ -493,7 +493,7 @@ void main() {
     matching: find.textContaining(label),
   );
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the picked variant is the one shown and sent, at $scale', (
       tester,
     ) async {
@@ -701,7 +701,7 @@ void main() {
   });
 
   // A list built from the job's strings would change once the file is read.
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a spinner stands in until the file is read, at $scale', (
       tester,
     ) async {

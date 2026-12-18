@@ -213,7 +213,7 @@ void main() {
       });
     }
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('both answers stay reachable at text ${scale}x', (
         tester,
       ) async {
@@ -248,7 +248,7 @@ void main() {
       );
     }
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('what is not sent is on the first screen at ${scale}x', (
         tester,
       ) async {

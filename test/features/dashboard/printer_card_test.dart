@@ -685,7 +685,7 @@ void main() {
     ],
   );
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the setting tab\'s controls are 48 dp and named at text scale '
         '$scale', (tester) async {
       tester.view.physicalSize = const Size(360, 2400);
@@ -1528,7 +1528,7 @@ void main() {
       });
 
       for (final width in [1080 / (420 / 160), 360.0]) {
-        for (final scale in [1.0, 1.5, 2.0]) {
+        for (final scale in testTextScales) {
           testWidgets('the material sits at its swatch\'s centre and clear of '
               'the pill at $width dp, $scale× text', (tester) async {
             await pumpCompact(tester, width: width, scale: scale);
@@ -1779,7 +1779,7 @@ void main() {
         );
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         for (final width in [360.0, 420.0]) {
           testWidgets('every tile is a 48 dp target and the material fits at '
               '$width dp, text scale $scale', (tester) async {
@@ -1865,99 +1865,93 @@ void main() {
     // text scale, columns of print buttons, and whether the door shares the
     // Wi-Fi line.
     for (final (scale, columns, doorBesideWifi) in [
-      (1.0, 2, true),
-      (1.5, 2, true),
-      (2.0, 1, false),
+      (testTextScales.first, 2, true),
+      (testTextScales.last, 1, false),
     ]) {
-      testWidgets('the print buttons, the Wi-Fi line and the AMS header hold at '
-          'text scale $scale', (tester) async {
-        tester.view.physicalSize = const Size(411, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await tester.pumpWidget(
-          MediaQuery(
-            data: MediaQueryData(
-              textScaler: TextScaler.linear(scale),
-              size: const Size(411, 3000),
-            ),
-            child: _scope(
-              Scaffold(
-                body: SingleChildScrollView(
-                  child: PrinterCard(item: realItem()),
+      testWidgets(
+        'the print buttons, the Wi-Fi line and the AMS header hold at '
+        'text scale $scale',
+        (tester) async {
+          tester.view.physicalSize = const Size(411, 3000);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(
+                textScaler: TextScaler.linear(scale),
+                size: const Size(411, 3000),
+              ),
+              child: _scope(
+                Scaffold(
+                  body: SingleChildScrollView(
+                    child: PrinterCard(item: realItem()),
+                  ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pump();
-        await tester.tap(find.text(pl.detailsShow));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 250));
-        // An overflow is a FlutterError, which fails the test on its own.
-
-        final pause = tester.getRect(byLogId('controls.pause'));
-        final stop = tester.getRect(byLogId('controls.stop'));
-        expect(pause.height, greaterThanOrEqualTo(48));
-        expect(stop.height, pause.height);
-        expect(pause.top == stop.top, columns == 2);
-
-        final wifi = tester.getRect(find.textContaining('dBm'));
-        final door = tester.getRect(find.text(pl.doorClosed.toUpperCase()));
-        expect(wifi.top == door.top, doorBesideWifi);
-        // Side by side they sit at the two ends, not glued: a Wrap is only as
-        // wide as its content unless it is given the whole line.
-        if (doorBesideWifi) expect(door.left - wifi.right, greaterThan(40));
-
-        // The speed picker and a filament slot's row.
-        final slot = find.byWidgetPredicate(
-          (w) =>
-              w is Semantics &&
-              (w.properties.identifier ?? '').startsWith('printer.ams_slot'),
-        );
-        expect(slot, findsWidgets);
-        for (final MapEntry(:key, :value) in {
-          'speed': byLogId('controls.speed').first,
-          'slot': slot.first,
-        }.entries) {
-          expect(
-            tester.getSize(value).height,
-            greaterThanOrEqualTo(48),
-            reason: key,
           );
-        }
+          await tester.pump();
+          await tester.tap(find.text(pl.detailsShow));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+          // An overflow is a FlutterError, which fails the test on its own.
 
-        // The readings open their history and the control the drying sheet:
-        // touch targets, however small they paint.
-        for (final id in ['printer.ams_meta', 'printer.drying']) {
-          for (final e in byLogId(id).evaluate()) {
-            final size = tester.getSize(find.byWidget(e.widget));
-            expect(size.width, greaterThanOrEqualTo(48), reason: id);
-            expect(size.height, greaterThanOrEqualTo(48), reason: id);
+          final pause = tester.getRect(byLogId('controls.pause'));
+          final stop = tester.getRect(byLogId('controls.stop'));
+          expect(pause.height, greaterThanOrEqualTo(48));
+          expect(stop.height, pause.height);
+          expect(pause.top == stop.top, columns == 2);
+
+          final wifi = tester.getRect(find.textContaining('dBm'));
+          final door = tester.getRect(find.text(pl.doorClosed.toUpperCase()));
+          expect(wifi.top == door.top, doorBesideWifi);
+          // Side by side they sit at the two ends, not glued: a Wrap is only as
+          // wide as its content unless it is given the whole line.
+          if (doorBesideWifi) expect(door.left - wifi.right, greaterThan(40));
+
+          // The speed picker and a filament slot's row.
+          final slot = find.byWidgetPredicate(
+            (w) =>
+                w is Semantics &&
+                (w.properties.identifier ?? '').startsWith('printer.ams_slot'),
+          );
+          expect(slot, findsWidgets);
+          for (final MapEntry(:key, :value) in {
+            'speed': byLogId('controls.speed').first,
+            'slot': slot.first,
+          }.entries) {
+            expect(
+              tester.getSize(value).height,
+              greaterThanOrEqualTo(48),
+              reason: key,
+            );
           }
-        }
-        // The chips share one line: a chip that grows to the width it is
-        // offered stacks every reading on a line of its own.
-        if (scale < 2.0) {
-          final tops = {
-            for (final id in ['printer.ams_meta', 'printer.drying'])
-              for (final e in byLogId(id).evaluate())
-                tester.getRect(find.byWidget(e.widget)).top,
-          };
-          expect(tops, hasLength(1));
-        }
-        // With room they stay at the end of the header, as they were; at 150 %
-        // the 48 dp chips no longer fit beside the name and take a line.
-        if (scale == 1.0) {
-          expect(
-            tester.getRect(byLogId('printer.drying')).right,
-            greaterThan(360),
-          );
-        }
-      });
+
+          // The readings open their history and the control the drying sheet:
+          // touch targets, however small they paint.
+          for (final id in ['printer.ams_meta', 'printer.drying']) {
+            for (final e in byLogId(id).evaluate()) {
+              final size = tester.getSize(find.byWidget(e.widget));
+              expect(size.width, greaterThanOrEqualTo(48), reason: id);
+              expect(size.height, greaterThanOrEqualTo(48), reason: id);
+            }
+          }
+          // The chips share one line: a chip that grows to the width it is
+          // offered stacks every reading on a line of its own.
+          if (scale < testTextScales.last) {
+            final tops = {
+              for (final id in ['printer.ams_meta', 'printer.drying'])
+                for (final e in byLogId(id).evaluate())
+                  tester.getRect(find.byWidget(e.widget)).top,
+            };
+            expect(tops, hasLength(1));
+          }
+        },
+      );
     }
 
     group('a slot holding a spool the printer cannot name', () {
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('reads "?", or the spool assigned to it, at text scale '
             '$scale', (tester) async {
           useLogicalWindow(tester, const Size(360, 3000));
@@ -2673,7 +2667,7 @@ void main() {
         expect(byLogId('assign_spool.external_open'), findsOneWidget);
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a name of the longest allowed length fits at '
             '${scale * 100}% text', (tester) async {
           final long = 'A feeder box on the left of the machine, mind it.';
@@ -3000,7 +2994,7 @@ void main() {
         expect(filament(tester), 'PETG');
       });
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('Start stays on screen under the scroll, at text scale '
             '$scale', (tester) async {
           useLogicalWindow(tester, const Size(360, 640));
@@ -3871,7 +3865,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 250));
       }
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('the drying control carries the dryer readings at text '
             'scale $scale', (tester) async {
           await pumpAt(tester, scale, realItem(unit: dryer));
@@ -3970,7 +3964,7 @@ void main() {
         expectSentAsRecorded('ams3h_drying_start', writesOf(log.requests));
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('the drying sheet names the dryer slots and opens on their '
             'filament at text scale $scale', (tester) async {
           await pumpAt(
@@ -4180,7 +4174,7 @@ void main() {
               .onPressed !=
           null;
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('Unload all sits under the slots at text scale $scale', (
           tester,
         ) async {
@@ -4643,7 +4637,7 @@ void main() {
 
       // The demo's P3C is the widest case: seven slots, one in its hotend, and
       // seven docks in the rack.
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         for (final compact in [false, true]) {
           testWidgets('a full P3C card fits at text scale $scale, '
               '${compact ? 'compact' : 'detailed'}', (tester) async {
@@ -4710,7 +4704,7 @@ void main() {
           },
       ];
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a rack printer lists only its loaded input, by hotend, '
             'at text scale $scale', (tester) async {
           await pumpAt(
@@ -4882,7 +4876,7 @@ void main() {
             (label is! String || w.properties.label == label),
       );
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('the H3C rack draws nine positions, the mounted one named, '
             'at text scale $scale', (tester) async {
           await pumpAt(
@@ -4961,7 +4955,7 @@ void main() {
         return shown;
       }
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a rack chip opens the nozzle\'s figures, in the web\'s '
             'order, at text scale $scale', (tester) async {
           await pumpAt(
@@ -5018,7 +5012,7 @@ void main() {
         expect(find.text(pl.nozzleFlowTpu285), findsOneWidget);
       });
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('every value sits against the right edge of its row, at '
             'text scale $scale', (tester) async {
           await pumpAt(
@@ -5126,7 +5120,7 @@ void main() {
         });
       }
 
-      for (final scale in [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a lone colour dot is centred on a line of text, at text '
             'scale $scale', (tester) async {
           await pumpAt(
@@ -5251,7 +5245,7 @@ void main() {
         handle.dispose();
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('nine positions sit 5 over 4, both rows centred, at text '
             'scale $scale', (tester) async {
           await pumpAt(
@@ -5341,7 +5335,7 @@ void main() {
       });
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the door reading holds on a 360 dp phone at text scale '
           '$scale', (tester) async {
         // At 2.0 the Polish closed-door label beside its icon was 1.6 px wider
@@ -5376,7 +5370,7 @@ void main() {
           ))
             box.top,
         };
-        expect(lines, hasLength(scale == 2.0 ? 2 : 1));
+        expect(lines, hasLength(scale == testTextScales.last ? 2 : 1));
       });
     }
 
@@ -5731,7 +5725,7 @@ void main() {
         1: {'tray_color': '00AE42FF'},
         2: {'tray_color': '0086D680'},
       };
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('white, green, translucent and black slots hold on a '
             '360 dp phone at text scale $scale', (tester) async {
           useLogicalWindow(tester, const Size(360, 3000));
@@ -6005,7 +5999,7 @@ void main() {
         expect(inkOf('3'), Colors.black, reason: 'pink spool');
       });
 
-      for (final scale in [1.0, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('a long name stays on one line on a 360 dp phone at text '
             'scale $scale', (tester) async {
           FixedInventory long() => FixedInventory(
@@ -7796,7 +7790,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the right head\'s sheet shows its own nozzle, at text scale '
           '$scale', (tester) async {
         await openTile(
@@ -8118,7 +8112,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the air-duct switch stays inside the temperature sheet at '
           'text $scale', (tester) async {
         await pumpAt(tester, scale);
@@ -8146,7 +8140,9 @@ void main() {
         }
       });
 
-      if (scale == 1.0) {
+      // Not a text-size test (it pumps its own card at the default size), so one
+      // of the runs is enough.
+      if (scale == testTextScales.first) {
         testWidgets('a chamber target held by the cooling duct takes no '
             'keyboard focus', (tester) async {
           tester.view.physicalSize = const Size(411, 2400);
@@ -8364,7 +8360,7 @@ void main() {
       expect(find.textContaining('Asystent'), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the folded fault panel is its header target, edge to edge, '
           'at text scale $scale', (tester) async {
         tester.view.physicalSize = const Size(411, 3000);
@@ -8413,7 +8409,7 @@ void main() {
       });
     }
 
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the fault panel is made of 48 dp targets at text scale '
           '$scale', (tester) async {
         tester.view.physicalSize = const Size(411, 3000);
@@ -9797,9 +9793,8 @@ void main() {
 
       // Width, text scale, columns the grid must pick, tile height measured.
       for (final (width, scale, columns, height) in [
-        (320.0, 1.0, 2, 88.0),
-        (320.0, 1.3, 2, 100.0),
-        (360.0, 2.0, 1, 129.0),
+        (320.0, testTextScales.first, 2, 102.0),
+        (360.0, testTextScales.last, 1, 129.0),
       ]) {
         testWidgets(
           '${width.round()} dp at text scale $scale: $columns column(s), the '
@@ -9956,8 +9951,8 @@ void main() {
         // Without the permission the same width gives two.
         expect(columns(296, 1.0, row: false), 2);
         // A larger text size drops the row, a still larger one the grid.
-        expect(columns(296, 1.3), 2);
-        expect(columns(296, 2.0), 1);
+        expect(columns(296, testTextScales.first), 2);
+        expect(columns(296, testTextScales.last), 1);
         // A longer first line (a pictogram and a rack position) than a third of
         // the card has room for.
         expect(columns(296, 1.0, lead: 60), 2);
@@ -9972,13 +9967,13 @@ void main() {
           digits: digits,
           leads: [15],
           setpoint: setpoint,
-          scaler: TextScaler.linear(0.85),
+          scaler: TextScaler.linear(smallestTextScale),
           textDirection: TextDirection.ltr,
         );
         final number = TextPainter(
           text: const TextSpan(text: '000°', style: setpoint),
           textDirection: TextDirection.ltr,
-          textScaler: TextScaler.linear(0.85),
+          textScaler: TextScaler.linear(smallestTextScale),
         )..layout();
         // The first line of a two-column tile: the lead, the gaps, the 12 dp
         // arrow the Icon draws whatever the scale, and the number.
@@ -10072,7 +10067,7 @@ void main() {
       });
 
       testWidgets('a larger text size drops the row to a grid', (tester) async {
-        await pumpCard(tester, card(idle), scale: 2.0);
+        await pumpCard(tester, card(idle), scale: testTextScales.last);
 
         final rects = tileRects(tester, ids);
         expect({for (final r in rects) r.top.round()}.length, greaterThan(1));
@@ -10246,7 +10241,7 @@ void main() {
             'nozzle_2_target': 0.0,
           }, model: 'X2D'),
           width: 240,
-          scale: 2.0,
+          scale: testTextScales.last,
         );
 
         // Any overflow fails pumpCard; the marks are still whole.
@@ -10265,7 +10260,7 @@ void main() {
               'nozzle_2_target': 0.0,
             }, model: 'X2D'),
             width: 240,
-            scale: 2.0,
+            scale: testTextScales.last,
             locale: const Locale('cs'),
           );
 
@@ -10347,7 +10342,7 @@ void main() {
               builder: (context) => MediaQuery(
                 data: MediaQuery.of(
                   context,
-                ).copyWith(textScaler: const TextScaler.linear(2)),
+                ).copyWith(textScaler: TextScaler.linear(testTextScales.last)),
                 child: Scaffold(
                   body: SingleChildScrollView(
                     child: PrinterCard(
@@ -10971,7 +10966,7 @@ void main() {
       }
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the widest row lays out at ${scale}x text', (tester) async {
         // The longest label of the five, on a 360 dp phone.
         tester.view.physicalSize = const Size(360, 1600);

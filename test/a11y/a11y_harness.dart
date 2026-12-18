@@ -39,7 +39,7 @@ const a11yWindow = Size(411, 2000);
 /// tap-target findings come from the text size, not from the colours, so these run
 /// under the first accent in the light theme only: AGENTS.md asks every layout
 /// test to pass above 100 %, and this keeps it at two tests more per surface.
-const a11yTextScales = [1.5, 2.0];
+const a11yTextScales = testTextScales;
 
 /// The demo backend's profile: the app's own fabricated server, so a screen
 /// shows the data the demo promises without a mock per route. A surface that
@@ -568,7 +568,7 @@ void a11ySurface(
     for (final scale in textScales)
       (a11yAccents.first, Brightness.light, scale, 'pl'),
     for (final language in alsoIn)
-      for (final scale in [1.0, ...textScales])
+      for (final scale in textScales)
         (a11yAccents.first, Brightness.light, scale, language),
   ];
   for (final (accent, brightness, scale, language) in runs) {

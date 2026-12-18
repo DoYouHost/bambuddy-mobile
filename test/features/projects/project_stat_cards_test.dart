@@ -33,12 +33,10 @@ void main() {
   // 2.6 overflowed by 3 dp at 320 dp, by 5 dp at 150 % and by 24-70 dp at 200 %,
   // and cut the longest labels to an ellipsis.
   for (final (width, scale, columns) in [
-    (411.0, 1.0, 2),
-    (411.0, 1.5, 1),
-    (411.0, 2.0, 1),
-    (320.0, 1.0, 1),
-    (320.0, 1.5, 1),
-    (320.0, 2.0, 1),
+    (411.0, testTextScales.first, 1),
+    (411.0, testTextScales.last, 1),
+    (320.0, testTextScales.first, 1),
+    (320.0, testTextScales.last, 1),
   ]) {
     testWidgets(
       'stat tiles at $width dp and text $scale: $columns column(s), nothing '

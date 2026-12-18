@@ -345,7 +345,7 @@ void main() {
     expect(storedCa(), isNull);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('long file names fit at text scale $scale', (tester) async {
       await SettingsRepository(prefs).saveCustomCa(
         CustomCa.parse(

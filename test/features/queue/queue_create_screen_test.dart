@@ -481,7 +481,7 @@ void main() {
     // The pill in the app bar has 56 px of height to work with — at a larger
     // text size it grows, so an overflow would stay silent until the first
     // report.
-    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    tester.platformDispatcher.textScaleFactorTestValue = testTextScales.first;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     await tester.pumpWidget(queueFormScreen(archiveDraft()));

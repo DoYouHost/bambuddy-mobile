@@ -289,7 +289,7 @@ void main() {
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(
           context,
-        ).copyWith(textScaler: const TextScaler.linear(2)),
+        ).copyWith(textScaler: TextScaler.linear(testTextScales.last)),
         child: TourHost(child: child!),
       ),
     );

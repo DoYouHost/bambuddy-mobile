@@ -136,7 +136,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a printable file says where it stands, at $scale', (
       tester,
     ) async {
@@ -164,7 +164,7 @@ void main() {
     expect(find.text(pl.projectFileDoneCount(0)), findsNothing);
   });
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets(
       'the filter counts the printable files and opens its matches, at $scale',
       (tester) async {
@@ -328,7 +328,7 @@ void main() {
         ],
         child: plApp(
           const ProjectDetailScreen(projectId: 1),
-          builder: textScaled(2),
+          builder: textScaled(testTextScales.last),
         ),
       ),
     );

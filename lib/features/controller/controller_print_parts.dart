@@ -1,9 +1,11 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/calibration_option.dart';
 import '../../core/theme/dash_theme.dart';
 import 'controller_controls.dart';
+import 'scale_to_fit.dart';
 
 /// A − / + row with the value between: plate, copies and the chamber target.
 class PrintStepper extends StatelessWidget {
@@ -123,8 +125,9 @@ class PrintOptionRow extends StatelessWidget {
                   child: Text(
                     label,
                     style: t.bodyPlain,
-                    // Two lines where a language names the option at length.
-                    maxLines: 2,
+                    // Three lines where a language names the option at length
+                    // and the text is large (fr at 200 %); the row grows.
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -157,4 +160,74 @@ CalibrationOption nextCalibration(CalibrationOption now, bool triState) {
     CalibrationOption.on => CalibrationOption.off,
     CalibrationOption.off => CalibrationOption.auto,
   };
+}
+
+/// A [DashSegToggle] that stacks its choices from a large text size: a word
+/// cannot wrap inside a segment, so a long one ("Übernehmen", "Desactivado")
+/// would be cut. Same fill and tag as the toggle; each row is a 48 dp target.
+class PrintSegments<T> extends StatelessWidget {
+  const PrintSegments({
+    super.key,
+    required this.id,
+    required this.selected,
+    required this.segments,
+    required this.onChanged,
+  });
+
+  final String id;
+  final T selected;
+  final List<DashSegment<T>> segments;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!controllerLargeText(context)) {
+      return DashSegToggle<T>(
+        id: id,
+        selected: selected,
+        segments: segments,
+        onChanged: onChanged,
+      );
+    }
+    final t = DashTokens.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, seg) in segments.indexed) ...[
+          if (i > 0) const SizedBox(height: DashSpace.sm),
+          Material(
+            color: seg.value == selected ? t.accent : t.groupCard,
+            borderRadius: BorderRadius.circular(DashRadius.md),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(DashRadius.md),
+              onTap: () => onChanged(seg.value),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: DashSize.d48),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: DashSpace.sm,
+                  vertical: DashSpace.xs,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(DashRadius.md),
+                  border: Border.all(
+                    color: seg.value == selected
+                        ? Colors.transparent
+                        : t.groupCardBorder,
+                  ),
+                ),
+                child: Text(
+                  seg.label,
+                  textAlign: TextAlign.center,
+                  style: t.bodyBold.copyWith(
+                    color: seg.value == selected ? t.onAccent : t.textPrimary,
+                  ),
+                ),
+              ),
+            ),
+          ).tagged(id, selected: seg.value == selected),
+        ],
+      ],
+    );
+  }
 }

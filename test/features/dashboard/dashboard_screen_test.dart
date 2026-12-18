@@ -212,7 +212,7 @@ void main() {
     await _prefs.remove('dashboard_view');
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets(
       'the power chip is a 48 dp target on the full and the collapsed bar at '
       'text scale $scale',
@@ -245,7 +245,7 @@ void main() {
         // Beside the chip the line keeps its room: a Flexible next to a Spacer
         // halved it and cut the text at 100%. Larger text may ellipsise it, but
         // never overflow (a RenderFlex error fails the test on its own).
-        if (scale == 1.0) {
+        if (scale < testTextScales.last) {
           final line = tester.renderObject<RenderParagraph>(
             find.descendant(
               of: find.text(pl.noActivePrints),
@@ -402,7 +402,7 @@ void main() {
       expect(find.text(pl.linkedAppsTitle), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('fits at ${scale * 100}% text', (tester) async {
         await openWith(tester, [
           link(1, 1234),
@@ -635,7 +635,7 @@ void main() {
       await openDrawer(
         tester,
         version: '1.2.6b1-daily.20260729',
-        textScaler: const TextScaler.linear(2),
+        textScaler: TextScaler.linear(testTextScales.last),
       );
 
       expect(
@@ -918,7 +918,7 @@ void main() {
       );
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the filter sheet header holds title and Clear at text '
           '$scale', (tester) async {
         await tester.pumpWidget(

@@ -75,7 +75,7 @@ Future<void> pumpTile(
 );
 
 void main() {
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a printing tile keeps its caption inside it at text $scale', (
       tester,
     ) async {

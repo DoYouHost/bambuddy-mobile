@@ -58,8 +58,8 @@ release:
 ## What the harness does
 
 - `a11ySurface` runs a screen under two accents in both themes at 100 % text, plus
-  150 % and 200 % under the first accent in light (`a11yTextScales`). Widget tests
-  elsewhere pass at text scale 1.0, 1.5 and 2.0 too (AGENTS.md).
+  133 % and 200 % under the first accent in light (`a11yTextScales`). Widget tests
+  elsewhere pass at `testTextScales` (1.33 and 2.0, declared once in `test/helpers.dart`) too (AGENTS.md).
 - Widget tests run in the **app theme**: `plApp` in `test/helpers.dart` passes
   `buildDashThemeData`. Before, they used the default Material theme and could not
   see anything that depends on it (icon scaling, button padding, fonts).

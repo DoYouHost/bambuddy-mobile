@@ -373,7 +373,7 @@ void main() {
   });
 
   group('a card with a changer keeps its glyph where the others have it', () {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       for (final layout in [
         PrinterCardLayout.standard,
         PrinterCardLayout.dense,
@@ -409,7 +409,7 @@ void main() {
     double heightOf(WidgetTester tester) =>
         tester.getSize(find.byType(PrinterCard)).height;
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       for (final layout in [
         PrinterCardLayout.standard,
         PrinterCardLayout.dense,

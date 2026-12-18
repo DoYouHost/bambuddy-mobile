@@ -301,7 +301,7 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
           ),
       ],
       Text(l10n.queueEditPreheat, style: t.labelSoft),
-      DashSegToggle<String>(
+      PrintSegments<String>(
         id: 'controller.print.more.preheat',
         selected: _extras.preheatOverride,
         segments: [

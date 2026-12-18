@@ -2424,7 +2424,7 @@ void main() {
       });
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the section and its sheet fit at ${scale * 100}% text', (
         tester,
       ) async {
@@ -2968,7 +2968,7 @@ void main() {
       expect(body.containsKey('design_filament_setting_keys'), isFalse);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the row and its sheet fit at ${scale * 100}% text', (
         tester,
       ) async {

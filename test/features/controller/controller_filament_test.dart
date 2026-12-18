@@ -675,7 +675,7 @@ void main() {
     Finder card(String number) =>
         find.ancestor(of: find.text(number), matching: slots());
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('lays the AMS 3P out as the unit, two rows, at text scale '
           '$scale', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -724,7 +724,7 @@ void main() {
     Finder card(String number) =>
         find.ancestor(of: find.text(number), matching: slots());
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('lays the AMS 3H out as the unit, two rows, at text scale '
           '$scale', (tester) async {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -1160,7 +1160,8 @@ void main() {
         PrinterStatus status, {
         int? nozzleCount,
       }) {
-        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        tester.platformDispatcher.textScaleFactorTestValue =
+            testTextScales.first;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         return pump(
           tester,

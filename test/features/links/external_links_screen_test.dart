@@ -88,7 +88,7 @@ void main() {
     expect(find.text(pl.linkOpenFailed), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('fits at ${scale * 100}% text with a long name and a count', (
       tester,
     ) async {

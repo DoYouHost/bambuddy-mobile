@@ -96,7 +96,7 @@ void main() {
     );
   });
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('print time puts the short jobs first and takes the handles '
         'away, at $scale text', (tester) async {
       await open(tester, scale: scale);

@@ -187,7 +187,7 @@ void main() {
       await pump(
         tester,
         pipelines: [_pipeline()],
-        scaler: const TextScaler.linear(2),
+        scaler: TextScaler.linear(testTextScales.last),
       );
       final scaled = heightOf('0.20mm Standard');
 
@@ -309,7 +309,7 @@ void main() {
       await pump(
         tester,
         pipelines: [_pipeline()],
-        scaler: const TextScaler.linear(2),
+        scaler: TextScaler.linear(testTextScales.last),
         size: const Size(360, 640),
       );
       await openFilters(tester);
@@ -326,7 +326,7 @@ void main() {
       await pump(
         tester,
         pipelines: [_pipeline()],
-        scaler: const TextScaler.linear(2),
+        scaler: TextScaler.linear(testTextScales.last),
         size: const Size(360, 640),
       );
       await openFilters(tester);

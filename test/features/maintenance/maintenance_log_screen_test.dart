@@ -174,7 +174,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  const scales = [1.0, 1.5, 2.0];
+  const scales = testTextScales;
 
   group('the list', () {
     for (final scale in scales) {

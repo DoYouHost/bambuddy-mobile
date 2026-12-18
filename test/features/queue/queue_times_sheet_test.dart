@@ -79,7 +79,7 @@ void main() {
 
   final differing = job([version('P1S', 1), version('X1C', 2, seconds: 2700)]);
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('tapping the time lists each model\'s time, at $scale text', (
       tester,
     ) async {
@@ -279,7 +279,7 @@ void main() {
       ],
     });
 
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the time is still there to tap, at $scale text', (
         tester,
       ) async {

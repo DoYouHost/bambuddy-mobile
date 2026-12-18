@@ -1,6 +1,7 @@
 import 'package:bambuddy_mobile/features/dashboard/widgets/print_meta_row.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../../helpers.dart';
 
 /// The real trio, with the ETA on a 12-hour clock — the one that made the line
 /// too wide in the first place.
@@ -136,7 +137,11 @@ void main() {
   ) async {
     // No column can hold the label here, and an overflowing Row would paint the
     // stripes over the card. The test fails on its own if that happens.
-    await _pump(tester, width: 200, scaler: const TextScaler.linear(2));
+    await _pump(
+      tester,
+      width: 200,
+      scaler: TextScaler.linear(testTextScales.last),
+    );
 
     expect(tester.takeException(), isNull);
     expect(find.byType(PrintMetaItem), findsNWidgets(3));

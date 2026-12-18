@@ -256,7 +256,7 @@ void main() {
     expect(opened.videos, [2], reason: 'plate 1\'s print holds its own video');
   });
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the plate cards fit at text $scale', (tester) async {
       tester.view.physicalSize = const Size(360, 3200);
       tester.view.devicePixelRatio = 1;

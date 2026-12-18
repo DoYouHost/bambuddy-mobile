@@ -417,7 +417,7 @@ void main() {
     expect(byLogId('server_settings.label_printer'), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('lays out at $scale', (tester) async {
       await pump(tester, textScale: scale);
 

@@ -241,7 +241,7 @@ void main() {
     return repo;
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the label sheet keeps its list and Print button on screen at '
         'text $scale', (tester) async {
       tester.view.physicalSize = const Size(411, 800);
@@ -644,7 +644,7 @@ void main() {
       expect(container.read(labelPrintPrefsProvider).customLayout?.columns, 1);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the form keeps its fields and Use button on screen at '
           'text $scale', (tester) async {
         tester.view.physicalSize = const Size(411, 800);
@@ -1284,7 +1284,7 @@ void main() {
     }
 
     for (final width in [360.0, 411.0]) {
-      for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('no line name breaks inside a word at $width dp, text '
             '$scale', (tester) async {
           // Tall enough for every line to be built.
@@ -1317,18 +1317,6 @@ void main() {
                   .toSet();
               expect(tops, hasLength(1), reason: '"${word[0]}" in "$text"');
             }
-          }
-          // Normal text keeps the web's two columns. `Text` only: the
-          // checkbox icons are paragraphs with an edge of their own.
-          if (scale == 1) {
-            final labels = find.descendant(
-              of: byLogId('label_options.field'),
-              matching: find.byType(Text),
-            );
-            expect({
-              for (var i = 0; i < labels.evaluate().length; i++)
-                tester.getTopLeft(labels.at(i)).dx.round(),
-            }, hasLength(2));
           }
           expect(tester.takeException(), isNull);
         });

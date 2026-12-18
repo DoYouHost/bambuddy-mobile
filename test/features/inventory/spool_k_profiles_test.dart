@@ -18,7 +18,7 @@ void main() {
     expect(pos({'nozzle_pos': 'x'}), isNull);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a rack calibration names its nozzle, at $scale', (
       tester,
     ) async {

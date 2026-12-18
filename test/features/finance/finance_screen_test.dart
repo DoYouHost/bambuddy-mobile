@@ -144,7 +144,7 @@ void main() {
     expect(find.text('Top-up'), findsOneWidget);
   });
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('large sums wrap beside the entry at ${scale * 100}% text', (
       tester,
     ) async {

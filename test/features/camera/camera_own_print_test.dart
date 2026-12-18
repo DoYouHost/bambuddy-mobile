@@ -295,7 +295,7 @@ void main() {
     await leave(tester);
   });
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the Move picture says why in its place, at $scale', (
       tester,
     ) async {

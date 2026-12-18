@@ -43,7 +43,7 @@ void main() {
     final row = find.text(pl.queueSettingsInventoryColoursTitle);
     const off = {'filament_override_inventory': false};
 
-    for (final scale in [1.0, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('turning them on sends that key alone, at $scale', (
         tester,
       ) async {
@@ -371,7 +371,7 @@ void main() {
       expect(row.onChanged, isNull);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('lays out at ${scale}x text', (tester) async {
         // An overflow is a FlutterError, which fails the test on its own.
         await pumpReal(tester, served(), textScale: scale);

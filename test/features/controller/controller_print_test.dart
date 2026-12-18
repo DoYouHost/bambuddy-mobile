@@ -303,7 +303,7 @@ void main() {
     ),
   );
 
-  for (final textScale in const [1.0, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('a blocked filament is named and cannot be printed, at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -390,7 +390,7 @@ void main() {
     testWidgets('draws the filament icons once scaled at a large text size', (
       tester,
     ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(
         tester,
@@ -403,8 +403,9 @@ void main() {
       // The size follows the text up to controllerIconScaleCap; the icon theme
       // must not scale it a second time.
       final cap = DashSpace.lg * controllerIconScaleCap;
+      // The slots are stacked at this size, so the arrow points down.
       for (final icon in [
-        Icons.arrow_forward_rounded,
+        Icons.arrow_downward_rounded,
         Icons.help_outline_rounded,
       ]) {
         expect(find.byIcon(icon), findsWidgets, reason: '$icon');
@@ -419,7 +420,7 @@ void main() {
     });
 
     testWidgets('fits a small window and a large system font', (tester) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.first;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(
         tester,
@@ -848,7 +849,7 @@ void main() {
   // every text size: the body is drawn at a factor of at least 1, and from 130 %
   // the cards are rearranged, not scaled down. A window under the design floor
   // (800 dp wide, 312 dp of body height at normal text) still shrinks it.
-  for (final textScale in const [1.0, 1.5, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('the print screen keeps its touch targets 48 dp at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -876,7 +877,7 @@ void main() {
   // (three choices and the submit) wrap onto a second line where a language's
   // labels are too long, and stay inside the screen.
   for (final locale in AppLocalizations.supportedLocales) {
-    for (final textScale in const [1.5, 2.0]) {
+    for (final textScale in testTextScales) {
       for (final mode in const [1, 2]) {
         testWidgets('the print bar fits its buttons in ${locale.languageCode} '
             'at ${(textScale * 100).round()} % text, mode $mode', (
@@ -934,7 +935,7 @@ void main() {
 
   // The job card scrolls instead of overflowing when a long name, the plates
   // and the copies do not fit it.
-  for (final textScale in const [1.0, 1.5, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('the job card holds a long name, plates and copies at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -960,7 +961,7 @@ void main() {
   // it hides is cut: the page is the only scrollable, in the fullest case (a
   // note, plates, copies, a time picked) and in every language.
   for (final locale in AppLocalizations.supportedLocales) {
-    for (final textScale in const [1.5, 2.0]) {
+    for (final textScale in testTextScales) {
       testWidgets('the page is the only thing that scrolls in '
           '${locale.languageCode} at ${(textScale * 100).round()} % text', (
         tester,
@@ -1022,7 +1023,7 @@ void main() {
 
   // The three choices and the submit are one row of buttons: the same height at
   // every text size, and the lock chip holds its icon and its text.
-  for (final textScale in const [1.0, 1.3, 1.5, 2.0]) {
+  for (final textScale in testTextScales) {
     testWidgets('the bar buttons are one height at '
         '${(textScale * 100).round()} % text', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -1088,7 +1089,7 @@ void main() {
   testWidgets('the way to print stays on the screen at 200 % text', (
     tester,
   ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await pump(tester, size: landscapeRedmi, copies: true);
 
@@ -1103,7 +1104,7 @@ void main() {
   // gives way. Measured with the app's own fonts in every language.
   for (final locale in AppLocalizations.supportedLocales) {
     for (final size in const [Size(832, 392), Size(1280, 800)]) {
-      for (final textScale in const [1.0, 1.3]) {
+      for (final textScale in testTextScales) {
         testWidgets('the print screen keeps its text its size in '
             '${locale.languageCode} at ${size.width.round()}x${size.height.round()}, '
             'font $textScale', (tester) async {
@@ -1214,7 +1215,7 @@ void main() {
 
   for (final locale in AppLocalizations.supportedLocales) {
     for (final size in const [Size(832, 392), Size(1280, 800)]) {
-      for (final textScale in const [1.0, 1.3]) {
+      for (final textScale in testTextScales) {
         final where =
             '${locale.languageCode} at ${size.width.round()}x'
             '${size.height.round()}, font $textScale';
@@ -2000,7 +2001,7 @@ void main() {
     testWidgets('the dialog fits a small window and a large system font', (
       tester,
     ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.first;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pump(
         tester,
@@ -2297,7 +2298,8 @@ void main() {
       for (final size in const [Size(832, 392), Size(1280, 800)]) {
         testWidgets('keeps its text its size in ${locale.languageCode} at '
             '${size.width.round()}x${size.height.round()}', (tester) async {
-          tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+          tester.platformDispatcher.textScaleFactorTestValue =
+              testTextScales.first;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await pump(tester, locale: locale, size: size);
           await openMapping(tester);

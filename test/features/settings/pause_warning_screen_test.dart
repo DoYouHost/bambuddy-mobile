@@ -199,7 +199,7 @@ void main() {
     });
   });
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('fits at text scale $scale', (tester) async {
       await pump(tester, held, authMode: AuthMode.apiKey, textScale: scale);
 

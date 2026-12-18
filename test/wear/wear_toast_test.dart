@@ -232,7 +232,11 @@ void main() {
     // The size someone who reaches for a watch to avoid squinting will have
     // set. The band the circle allows does not grow with the text, so the
     // message is what has to give.
-    await _pumpHost(tester, first: 'Zwolnij płytę. ' * 20, textScale: 1.3);
+    await _pumpHost(
+      tester,
+      first: 'Zwolnij płytę. ' * 20,
+      textScale: testTextScales.first,
+    );
     await tester.tap(find.text('fail'));
     await tester.pumpAndSettle();
 

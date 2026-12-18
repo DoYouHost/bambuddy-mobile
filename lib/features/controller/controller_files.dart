@@ -601,7 +601,8 @@ class _FileTile extends StatelessWidget {
         Text(
           file.displayName,
           style: t.titleSm,
-          maxLines: 2,
+          // The one-column tile has no height for a second line plus the facts.
+          maxLines: controllerLargeText(context) ? 1 : 2,
           overflow: TextOverflow.ellipsis,
         ),
         const SizedBox(height: DashSpace.xs),

@@ -56,6 +56,8 @@ import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
 import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:dio/dio.dart';
+import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart'
+    show controllerReflowTextScale;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -227,9 +229,35 @@ final _plDelegates = [
   ...GlobalMaterialLocalizations.delegates,
 ];
 
-/// The [MaterialApp.builder] for a run at [scale] text size, the 1.0 / 1.5 /
-/// 2.0 runs a layout test makes (AGENTS.md: tests pass at more than 100 %).
-/// Pass it to [plApp] or [pumpPhone].
+/// The text scales every layout, overflow and tap-target test runs at, besides
+/// the default: the one place they are declared (AGENTS.md: tests pass at more
+/// than 100 %). `text_scale_literals_test.dart` refuses the pair spelled out
+/// anywhere else. The first is a large system font, the last the largest one the
+/// layouts promise to hold.
+const testTextScales = [1.33, 2.0];
+
+/// The smallest font size Android offers (85 %): a probe below the default, for
+/// code that must treat a smaller text as the normal one or measure something
+/// the text scale does not change.
+const smallestTextScale = 0.85;
+
+/// The last text size before the controller's large-text layout takes over
+/// (`controllerReflowTextScale`, 130 %): the widest case of the layout it leaves
+/// below.
+const justUnderLargeTextScale = controllerReflowTextScale - 0.01;
+
+/// A stress case far past [testTextScales]`.last`, the largest size the layouts
+/// promise to hold: nothing is promised here, only that a card does not overflow
+/// or break a word.
+const extremeTextScale = 3.0;
+
+/// The factor a body is drawn at when it is fitted to a window (`ScaleToFit`),
+/// not a text scale: a tap target drawn 7 % larger than designed must still
+/// count as the 48 dp it was.
+const slightlyEnlargedDrawing = 1.07;
+
+/// The [MaterialApp.builder] for a run at [scale] text size, one of
+/// [testTextScales]. Pass it to [plApp] or [pumpPhone].
 TransitionBuilder textScaled(double scale) =>
     (context, child) => MediaQuery(
       data: MediaQuery.of(
