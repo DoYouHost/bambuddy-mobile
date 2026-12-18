@@ -3,20 +3,29 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/ams/color_names.dart';
+import '../../core/ams/filament_mapping.dart';
+import '../../core/ams/filament_scope.dart';
+import '../../core/ams/inventory_override.dart';
 import '../../core/ams/job_cost.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/format/filament_colour.dart';
 import '../../core/models/available_filament.dart';
 import '../../core/models/calibration_option.dart';
 import '../../core/models/cost_center.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/filament_requirement.dart';
+import '../../core/models/inventory_filament.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/plate_list.dart';
+import '../../core/models/printer_capabilities.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/settings/print_options.dart';
+import '../../core/printers/gcode_compat.dart';
+import '../../core/api/api_exceptions.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -25,10 +34,13 @@ import '../slicer/slice_providers.dart';
 import '../common/color_catalog.dart';
 import '../common/color_dot.dart';
 import '../common/dash_async.dart';
+import '../common/section_label.dart';
 import '../orders/orders_providers.dart';
 import 'job_cost_providers.dart';
 import 'queue_cost_center_state.dart';
 import 'queue_create_service.dart';
+import 'queue_filament_row.dart';
+import 'queue_filaments.dart';
 import 'queue_form_parts.dart';
 import 'queue_item_view.dart';
 import 'queue_mapping_sheet.dart';
@@ -85,10 +97,6 @@ enum QueueEditMode { edit, create }
 /// `manual_start`; the other two dispatch on their own terms.
 enum QueueScheduleType { asap, queue, scheduled }
 
-/// Models with two nozzles — gate for the nozzle-offset-calibration option
-/// (matches the web `showDualNozzleOptions` model list).
-const queueDualNozzleModels = {'H2D', 'H2DPRO', 'H2C', 'X2D'};
-
 class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   // Target
   late bool _modelMode; // false = specific printer, true = "Any <model>"
@@ -99,6 +107,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   // Filament mapping (printer mode). Null = auto/unchanged.
   late List<int>? _amsMapping;
 
+  /// The slots of [_amsMapping] holding a tray the user chose, here or in the
+  /// job the form was opened with — the rest were matched for them.
+  late final Set<int> _pickedSlots = {
+    ...manualPicksFrom(widget.item.amsMapping).keys,
+  };
+
   // Which plate of a multi-plate 3MF to print. Null on a single-plate file and
   // on every server that does not report one, and null is what the print
   // scheduler reads as plate 1.
@@ -106,8 +120,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
 
   // Filament overrides (model mode): slot_id → chosen filament, and per-slot
   // force-color-match flags. Prefilled from the item's stored overrides.
-  final Map<int, ({String type, String color})> _overrides = {};
+  final Map<int, OverridePick> _overrides = {};
   final Map<int, bool> _forceColorMatch = {};
+
+  /// Slots whose colour match an inventory pick ticked, so it is unticked again
+  /// with the pick unless the user touched the box since.
+  final Set<int> _autoForced = {};
 
   /// The last model actually targeted — nulls skipped — as the web's
   /// `prevTargetModel`, for [_dropOverridesOnRetarget].
@@ -130,12 +148,17 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// server's default, which may arrive after the form has opened.
   bool? _confirmOutcomeChoice;
 
+  /// Null until the user touches the row (#3576): the job then keeps what its
+  /// file or archive says, which the server applies itself when none is sent.
+  bool? _clearsPlateChoice;
+
   // Preheat & heat soak
   late String _preheatOverride; // inherit | on | off
 
   /// Collapsible sections the user has opened; the cards themselves hold no state.
   final _openSections = <String>{};
   late final TextEditingController _chamberTarget;
+  late final TextEditingController _label;
 
   // When to print
   late QueueScheduleType _scheduleType;
@@ -171,7 +194,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     final it = widget.item;
     _modelMode = it.targetModel != null;
     _printerId = it.printerId;
-    _targetModel = it.targetModel;
+    // The form reads "Any <sliced model>" and offers no other, so a stored
+    // target that cannot run the file would be sent unseen, and refused.
+    _targetModel = isGcodeCompatible(it.slicedForModel, it.targetModel)
+        ? it.targetModel
+        : it.slicedForModel;
     _targetLocation = it.targetLocation;
     _amsMapping = it.amsMapping;
     _plateId = it.plateId;
@@ -196,6 +223,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     _nozzleOffsetCali = options.nozzleOffsetCali;
     _gcodeInjection = options.gcodeInjection;
     _preheatOverride = it.preheatOverride;
+    _label = TextEditingController(text: it.label);
     _chamberTarget = TextEditingController(
       text: it.preheatChamberTargetOverride?.toString() ?? '',
     );
@@ -218,23 +246,61 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       final type = o['type'] as String?;
       final color = o['color'] as String?;
       if (type != null && color != null) {
-        _overrides[slot] = (type: type, color: color);
+        // The variant and the colour's name survive an edit (#3590).
+        _overrides[slot] = OverridePick(
+          type: type,
+          color: color,
+          idx: toStringOrNull(o['tray_info_idx']) ?? '',
+          colorName: toStringOrNull(o['color_name']),
+        );
       }
       if (o['force_color_match'] == true) _forceColorMatch[slot] = true;
     }
     _nozzleRackChoice.addAll(it.nozzleRackChoice ?? const {});
+    final user = ref.read(currentUserProvider.notifier);
+    Future.microtask(user.rereadFilamentRules);
+  }
+
+  /// What the job needs that the user may not print with (#3522), judged on
+  /// the overrides it would be sent with. Nothing while the file is unread:
+  /// the server judges that itself.
+  List<String> _blockedFilaments() {
+    final policies = ref.watch(filamentPoliciesProvider);
+    if (policies == null || widget.item.isCrossModel) return const [];
+    final requirements = _parsedRequirements();
+    if (requirements.isEmpty) return const [];
+    return blockedFilaments(
+      requirements,
+      _modelMode ? _buildFilamentOverrides() : _buildPrinterOverrides(),
+      policies,
+    );
+  }
+
+  Widget? _blockedNote() {
+    final blocked = _blockedFilaments();
+    return blocked.isEmpty
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: DashSpace.md),
+            child: FilamentBlockedNote(blocked),
+          );
   }
 
   @override
   void dispose() {
     _chamberTarget.dispose();
+    _label.dispose();
     super.dispose();
   }
 
-  bool get _showNozzleOffset {
-    final m = widget.item.slicedForModel?.toUpperCase();
-    return m != null && queueDualNozzleModels.contains(m);
-  }
+  /// [_amsMapping] with only the chosen trays left in: where a new match starts
+  /// from, so a slot matched for the user follows the AMS as it changes.
+  List<int> get _pickedMapping => [
+    for (final (i, tray) in (_amsMapping ?? const <int>[]).indexed)
+      _pickedSlots.contains(i + 1) ? tray : -1,
+  ];
+
+  bool get _showNozzleOffset => hasDualNozzle(widget.item.slicedForModel);
 
   /// Printer models the server has auto-print snippets for. Empty while
   /// `/settings` has not answered (or could not be read) — the injection
@@ -294,6 +360,14 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// Null when there is nothing to warn about.
   String? get _modelMissingSnippet {
     if (!_gcodeInjection) return null;
+    // Whichever version is picked is the one injected into.
+    if (widget.item.isCrossModel) {
+      final models = _snippetModels(watch: true);
+      return widget.item.variants
+          .map((v) => v.targetModel)
+          .where((m) => !models.contains(m))
+          .firstOrNull;
+    }
     final model = _resolvedTargetModel(watch: true);
     if (model == null || model.isEmpty) return null;
     return _snippetModels(watch: true).contains(model) ? null : model;
@@ -324,16 +398,24 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
               // in rather than after.
               ?_costCenterBlockedNote(l10n),
               const SizedBox(height: DashSpace.lg),
-              _targetSection(l10n, t),
-              const SizedBox(height: DashSpace.lg),
-              ?_plateSection(l10n, t),
-              ?_copiesSection(l10n, t),
-              if (!_modelMode) ...[
-                _mappingSection(l10n, t),
+              // A job with versions has its files, plates and filaments fixed:
+              // they are shown, and none of the choices below is offered (the
+              // web's `hasEditingVariants`; the server refuses a new target).
+              if (widget.item.isCrossModel) ...[
+                _versionsSection(l10n, t),
                 const SizedBox(height: DashSpace.lg),
               ] else ...[
-                _filamentOverrideSection(l10n, t),
+                _targetSection(l10n, t),
                 const SizedBox(height: DashSpace.lg),
+                ?_plateSection(l10n, t),
+                ?_copiesSection(l10n, t),
+                if (!_modelMode) ...[
+                  _mappingSection(l10n, t),
+                  const SizedBox(height: DashSpace.lg),
+                ] else ...[
+                  _filamentOverrideSection(l10n, t),
+                  const SizedBox(height: DashSpace.lg),
+                ],
               ],
               _printOptionsSection(l10n, t),
               const SizedBox(height: DashSpace.lg),
@@ -347,6 +429,34 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// The alternatives of a cross-model job, read only (#3846). A server that
+  /// names no plate lists the files alone.
+  Widget _versionsSection(AppLocalizations l10n, DashTokens t) {
+    final plans = variantPlans(
+      widget.item,
+      (id) => ref.watch(plateListProvider((false, id))).value,
+      l10n.queueEditPlateSelected,
+    );
+    return QueueSectionCard(
+      tone: QueueSectionTone.target,
+      title: l10n.queueVersions,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, v) in widget.item.variants.indexed) ...[
+            if (i < plans.length)
+              QueueVersionLine(plan: plans[i])
+            else
+              Text(v.targetModel, style: t.titleSm),
+            Text(v.filename, style: t.labelSoft),
+            const SizedBox(height: DashSpace.md),
+          ],
+          Text(l10n.queueVersionsNote, style: t.labelSoft),
+        ],
       ),
     );
   }
@@ -421,6 +531,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                 _targetModel ??= modelFixed
                     ? slicedModel
                     : (models.isNotEmpty ? models.first : null);
+                // Remembered here too, or the first change from it would read as
+                // a first choice and keep this model's picks.
+                _lastTargetModel ??= _targetModel;
               }
             }),
           ),
@@ -454,6 +567,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         style: t.bodyPlain.copyWith(color: t.textTertiary),
       );
     }
+    final sliced = widget.item.slicedForModel;
+    final wrong = _wrongPrinterModel(watch: true);
     // A select, not a tile per printer: a farm of twenty would be twenty tiles
     // between the toggle and the rest of the form. Typing narrows it by name.
     return dashCombo<int>(
@@ -462,33 +577,55 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       label: Text(l10n.queueEditPrinter),
       filterable: true,
       initialSelection: _printerId,
+      errorText: wrong == null
+          ? null
+          : l10n.queuePrinterWrongGcodeNote(sliced!, wrong),
+      decorationTheme: dashInputTheme(t).copyWith(errorMaxLines: 5),
       onSelected: (id) => setState(() {
         if (id == null || id == _printerId) return;
         _nozzleRackChoice.clear();
         // A slot id names another spool on another printer; the web drops its
         // picks on a switch too (`PrintModal/index.tsx`).
         _amsMapping = null;
+        _pickedSlots.clear();
         _printerId = id;
       }),
-      entries: [
-        for (final p in printers)
-          DropdownMenuEntry(
-            value: p.id,
-            label: p.name,
-            labelWidget: logTag(
-              'queue_edit.printer',
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(p.name, style: t.titleSm),
-                  if (_printerDetail(p) case final detail
-                      when detail.isNotEmpty)
-                    Text(detail, style: t.monoMicro),
-                ],
-              ),
+      entries: [for (final p in printers) _printerEntry(l10n, t, p, sliced)],
+    );
+  }
+
+  /// A printer that cannot run the file is listed, off, with the reason, as
+  /// the web does (`PrinterSelector.tsx`).
+  DropdownMenuEntry<int> _printerEntry(
+    AppLocalizations l10n,
+    DashTokens t,
+    Printer p,
+    String? sliced,
+  ) {
+    final ok = isGcodeCompatible(sliced, p.model);
+    return DropdownMenuEntry(
+      value: p.id,
+      label: p.name,
+      enabled: ok,
+      labelWidget: logTag(
+        'queue_edit.printer',
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              p.name,
+              style: ok ? t.titleSm : t.titleSm.copyWith(color: t.textTertiary),
             ),
-          ),
-      ],
+            if (_printerDetail(p) case final detail when detail.isNotEmpty)
+              Text(detail, style: t.monoMicro),
+            if (!ok)
+              Text(
+                l10n.queuePrinterWrongGcode(sliced!),
+                style: t.monoMicro.copyWith(color: t.dangerInk),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -546,8 +683,35 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   Widget _submitAction(AppLocalizations l10n) => QueueSubmitAction(
     id: widget._isCreate ? 'queue_create.save' : 'queue_edit.save',
     label: widget._isCreate ? l10n.queueCreateSubmit : l10n.queueEditSave,
-    onPressed: _saving || !_costCenterAllowsSubmit ? null : _submit,
+    onPressed:
+        _saving ||
+            !_costCenterAllowsSubmit ||
+            _printerUnjudged ||
+            _wrongPrinterModel(watch: true) != null ||
+            _blockedFilaments().isNotEmpty
+        ? null
+        : _submit,
   );
+
+  /// A named printer whose model is not known yet, for a file that names one.
+  /// A list that failed does not count: the form would never unlock.
+  bool get _printerUnjudged {
+    if (widget.item.isCrossModel ||
+        _modelMode ||
+        widget.item.slicedForModel == null) {
+      return false;
+    }
+    final printers = ref.watch(printerListProvider);
+    return printers.isLoading && !printers.hasValue;
+  }
+
+  /// The selected printer's model when its G-code is another's, else null: the
+  /// job would be refused (#3843), and on an older server printed as it is.
+  String? _wrongPrinterModel({required bool watch}) {
+    if (widget.item.isCrossModel || _modelMode) return null;
+    final model = _resolvedTargetModel(watch: watch);
+    return isGcodeCompatible(widget.item.slicedForModel, model) ? null : model;
+  }
 
   // --- Billing ---
 
@@ -674,7 +838,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   JobCost? _jobCost() {
     final source = _plateSource;
     final printerId = _printerId;
-    if (_modelMode || source == null || printerId == null) return null;
+    if (widget.item.isCrossModel ||
+        _modelMode ||
+        source == null ||
+        printerId == null) {
+      return null;
+    }
     return ref
         .watch(
           jobCostProvider((
@@ -682,7 +851,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             id: source.$2,
             plate: _plateId ?? 1,
             printerId: printerId,
-            mapping: mappingKey(_amsMapping),
+            mapping: mappingKey(_pickedMapping),
           )),
         )
         .value;
@@ -875,9 +1044,13 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       selected: _plateId,
     );
     if (picked == null || picked == _plateId || !mounted) return;
+    // No plate picked yet is plate 1: choosing it changes no slot.
+    final sameSlots = picked == (_plateId ?? 1);
     setState(() {
       _plateId = picked;
+      if (sameSlots) return;
       _amsMapping = null;
+      _pickedSlots.clear();
       _dropOverridesOnRetarget(plateChanged: true);
       // The pick names filament groups of the plate it was made for; another
       // plate's groups are another set, and a group id that survives means a
@@ -895,6 +1068,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ?_blockedNote(),
           InkWell(
             borderRadius: BorderRadius.circular(DashRadius.md),
             onTap: printerId == null
@@ -904,16 +1078,23 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                     // without saving takes them back, as it does its slot picks.
                     final rackBefore = {..._nozzleRackChoice};
                     final forceBefore = {..._forceColorMatch};
+                    final autoBefore = {..._autoForced};
                     final mapping = await showQueueMappingSheet(
                       context,
                       item: widget.item,
                       printerId: printerId,
                       printerName: _selectedPrinterName(printerId),
+                      sentOverrides: _buildPrinterOverrides,
+                      pickedSlots: _pickedSlots,
+                      onPickedSlots: (slots) => _pickedSlots
+                        ..clear()
+                        ..addAll(slots),
                       confirmLabel: l10n.fmSave,
                       plateId: _plateId,
-                      startFrom: _amsMapping ?? const [],
+                      startFrom: _pickedMapping,
                       forceColorMatch: _forceColorMatch,
                       onForceColorMatch: (slotId, value) => setState(() {
+                        _autoForced.remove(slotId);
                         if (value) {
                           _forceColorMatch[slotId] = true;
                         } else {
@@ -937,6 +1118,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                         _forceColorMatch
                           ..clear()
                           ..addAll(forceBefore);
+                        _autoForced
+                          ..clear()
+                          ..addAll(autoBefore);
                       });
                     } else if (mapping.isNotEmpty) {
                       setState(() => _amsMapping = mapping);
@@ -990,42 +1174,33 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// Separate from [_requirements] because that one flattens the records down to
   /// what the override rows need, and the rack picker needs the filament-group
   /// table only the parsed form carries.
-  List<FilamentRequirement> _parsedRequirements() {
+  ///
+  /// [watch] false on the save path and in callbacks, as in [_snippetModels].
+  List<FilamentRequirement> _parsedRequirements({bool watch = true}) {
+    final key = _requirementsKey;
+    if (key == null) return const [];
+    final p = printRequirementsProvider(key);
+    return (watch ? ref.watch(p) : ref.read(p)).value ?? const [];
+  }
+
+  /// Which parse of the job's file the form reads; null for a job without one.
+  ({bool isArchive, int id, int plate})? get _requirementsKey {
     final it = widget.item;
-    if (it.archiveId != null) {
-      return ref
-              .watch(
-                printRequirementsProvider((
-                  isArchive: true,
-                  id: it.archiveId!,
-                  plate: _plateId ?? 1,
-                )),
-              )
-              .value ??
-          const [];
-    }
-    if (it.libraryFileId != null) {
-      return ref
-              .watch(
-                printRequirementsProvider((
-                  isArchive: false,
-                  id: it.libraryFileId!,
-                  plate: _plateId ?? 1,
-                )),
-              )
-              .value ??
-          const [];
-    }
-    return const [];
+    final id = it.archiveId ?? it.libraryFileId;
+    return id == null
+        ? null
+        : (isArchive: it.archiveId != null, id: id, plate: _plateId ?? 1);
   }
 
   /// Required filament slots for the queued file. Prefers the parsed 3MF
   /// requirements (archive/library source); falls back to the item's own
   /// comma-separated `filament_type`/`filament_color` when there is no source
   /// yet (e.g. a queued reprint whose archive is created only at print start).
-  List<({int slotId, String type, String color})> _requirements() {
+  List<({int slotId, String type, String color})> _requirements({
+    bool watch = true,
+  }) {
     final it = widget.item;
-    final reqs = _parsedRequirements();
+    final reqs = _parsedRequirements(watch: watch);
     if (reqs.isNotEmpty) {
       return [
         for (final r in reqs)
@@ -1085,6 +1260,36 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   .value ??
               const <AvailableFilament>[]);
     final reqs = _requirements();
+    // Until the file, the printers and the shelf have all answered, slots,
+    // nozzles and rows are guesses: a list about to change would mislead.
+    final key = _requirementsKey;
+    final reading = [
+      if (key != null) ref.watch(printRequirementsProvider(key)),
+      if (model.isNotEmpty)
+        ref.watch(availableFilamentsProvider((model, _targetLocation ?? ''))),
+      // Whether the shelf is offered at all is the flags' to say.
+      ref.watch(serverUiFlagsProvider),
+      if (ref.watch(inventoryColoursOnProvider))
+        ref.watch(inventoryFilamentsProvider),
+    ].any((a) => !a.hasValue && !a.hasError);
+    final nozzles = {
+      for (final r in _parsedRequirements()) r.slotId: r.nozzleId,
+    };
+    // Empty unless the server offers them, and while they load or are refused.
+    final offered = ref.watch(inventoryColoursOnProvider);
+    final inventory = offered
+        ? ref.watch(inventoryFilamentsProvider).value ??
+              const <InventoryFilament>[]
+        : const <InventoryFilament>[];
+    final grams = {
+      for (final r in _parsedRequirements()) r.slotId: r.usedGrams ?? 0,
+    };
+    final demand = inventoryDemand(
+      inventory: inventory,
+      slots: [for (final e in grams.entries) (slotId: e.key, grams: e.value)],
+      picks: _overrides,
+      copies: _costCopies,
+    );
     return QueueSectionCard(
       tone: QueueSectionTone.filament,
       title: l10n.queueEditFilamentOverride,
@@ -1093,13 +1298,32 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         children: [
           Text(l10n.queueEditFilamentOverrideDesc, style: t.labelSoft),
           const SizedBox(height: DashSpace.md),
-          if (reqs.isEmpty)
+          ?_blockedNote(),
+          if (reading)
+            const DashLoading()
+          else if (reqs.isEmpty)
             Text(
               l10n.queueEditNoFilamentReqs,
               style: t.bodyPlain.copyWith(color: t.textTertiary),
             )
           else
-            for (final r in reqs) _overrideRow(l10n, t, r, available),
+            for (final r in reqs)
+              _overrideRow(
+                l10n,
+                t,
+                r,
+                slotChoices(
+                  slotType: r.type,
+                  available: available,
+                  inventory: inventory,
+                  pick: _overrides[r.slotId],
+                  nozzle: nozzles[r.slotId],
+                ),
+                available: available,
+                offered: offered,
+                needed: (grams[r.slotId] ?? 0) * _costCopies,
+                demand: demand,
+              ),
         ],
       ),
     );
@@ -1109,24 +1333,39 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     AppLocalizations l10n,
     DashTokens t,
     ({int slotId, String type, String color}) req,
-    List<AvailableFilament> available,
-  ) {
-    // Same-material options only (uppercase compare — good enough without the
-    // full canonical grouping the web does for CF families). If the slot material
-    // is unknown (e.g. multi-material print where types diverged), allow picking
-    // from any available spool rather than presenting an empty list.
-    final canon = req.type.trim().toUpperCase();
-    final compatible = req.type.isEmpty
-        ? available
-        : [
-            for (final f in available)
-              if (f.type.trim().toUpperCase() == canon) f,
-          ];
+    SlotChoices choices, {
+    required List<AvailableFilament> available,
+    required bool offered,
+    required double needed,
+    required Map<String, double> demand,
+  }) {
     final override = _overrides[req.slotId];
-    final selected = override == null
-        ? null
-        : '${override.type}|${override.color}';
     final typeLabel = req.type.isEmpty ? '—' : req.type;
+    // Headings and colour names only while there is more than the loaded rows,
+    // so the list reads as before with the inventory colours off.
+    final saved = choices.saved;
+    final grouped = offered && (choices.stocked.isNotEmpty || saved != null);
+    final names = ref.watchColorNames();
+    String named(String hex, String material) =>
+        colorDisplayName(l10n, names, hex, material: material);
+    final stock = choices.selectedStock;
+    final force = _forceColorMatch[req.slotId] ?? false;
+    final policies = ref.watch(filamentPoliciesProvider);
+    String? refused(String type, String? idx) =>
+        filamentAllowed(policies, type, idx)
+        ? null
+        : l10n.filamentBlockedSlot(filamentName(type, idx));
+    // A row can stand for several listings with different preset codes: it is
+    // off only when every one of them is.
+    String? loadedRefusal(AvailableFilament row) {
+      final why = [
+        for (final a in available)
+          if (loadedValue(a) == loadedValue(row))
+            refused(a.type, a.trayInfoIdx),
+      ];
+      return why.contains(null) ? null : why.firstOrNull;
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: DashSpace.md),
       child: Column(
@@ -1134,44 +1373,66 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         children: [
           _Dropdown<String?>(
             label: l10n.queueEditSlotLabel('${req.slotId}', typeLabel),
-            value: selected,
+            value: choices.selected,
             placeholder: l10n.queueEditOriginal,
             items: [
               (
                 value: null,
                 label: '${l10n.queueEditOriginal}: $typeLabel',
                 swatch: _swatch(req.color),
+                group: null,
+                meta: null,
+                warns: false,
+                blocked: null,
               ),
-              for (final f in compatible)
+              for (final f in choices.loaded)
                 (
-                  value: '${f.type}|${f.color}',
-                  label: f.label,
+                  value: loadedValue(f),
+                  label: grouped
+                      ? '${f.label} (${named(f.color, f.label)})'
+                      : f.label,
                   swatch: _swatch(f.color),
+                  group: grouped ? l10n.queueOverrideGroupLoaded : null,
+                  meta: null,
+                  warns: false,
+                  blocked: loadedRefusal(f),
+                ),
+              for (final f in choices.stocked)
+                (
+                  value: stockedValue(f.key),
+                  label: _stockLabel(l10n, names, f),
+                  swatch: _swatch(f.rgba ?? f.color),
+                  group: l10n.queueOverrideGroupInventory,
+                  meta: _stockMeta(l10n, f),
+                  warns: f.spoolCount <= 0,
+                  blocked: refused(f.type, f.trayInfoIdx),
+                ),
+              if (saved != null)
+                (
+                  value: choices.selected,
+                  label:
+                      '${saved.type} '
+                      '(${saved.colorName ?? named(saved.color, saved.type)})',
+                  swatch: _swatch(saved.color),
+                  group: l10n.queueOverrideGroupSaved,
+                  meta: null,
+                  warns: false,
+                  blocked: null,
                 ),
             ],
-            onChanged: (v) => setState(() {
-              if (v == null) {
-                _overrides.remove(req.slotId);
-                if (req.type.isEmpty) {
-                  _forceColorMatch.remove(req.slotId);
-                }
-              } else {
-                final parts = v.split('|');
-                _overrides[req.slotId] = (
-                  type: parts[0],
-                  color: parts.length > 1 ? parts[1] : '',
-                );
-              }
-            }),
+            onChanged: (v) => setState(() => _pickOverride(req, v, choices)),
           ),
           _CheckRow(
             id: 'queue_edit.force_color_match',
             icon: Icons.palette_outlined,
             label: l10n.queueEditForceColorMatch,
-            value: _forceColorMatch[req.slotId] ?? false,
+            // A box that cannot be unticked does not show as ticked: a slot of
+            // unknown type sends nothing without a pick.
+            value: force && !(req.type.isEmpty && override == null),
             onChanged: (req.type.isEmpty && override == null)
                 ? null
                 : (v) => setState(() {
+                    _autoForced.remove(req.slotId);
                     if (v) {
                       _forceColorMatch[req.slotId] = true;
                     } else {
@@ -1179,9 +1440,206 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                     }
                   }),
           ),
+          if (stock != null)
+            ?_stockWarning(
+              l10n,
+              stock,
+              demand[stockedValue(stock.key)] ?? needed,
+              waits: force,
+            ),
         ],
       ),
     );
+  }
+
+  void _pickOverride(
+    ({int slotId, String type, String color}) req,
+    String? value,
+    SlotChoices choices,
+  ) {
+    final slot = req.slotId;
+    final row = choices.loaded
+        .where((f) => loadedValue(f) == value)
+        .firstOrNull;
+    final stock = choices.stocked
+        .where((f) => stockedValue(f.key) == value)
+        .firstOrNull;
+    // The row shown is the pick already, unless it asks for another variant than
+    // the stored one does: tapping it then moves the job to the row's. Null is
+    // the saved row, which is the pick itself.
+    final variant = row != null ? loadedVariant(row) : stock?.trayInfoIdx;
+    if (value != null &&
+        value == choices.selected &&
+        (variant == null || variant == _overrides[slot]?.idx)) {
+      return;
+    }
+    void release() {
+      if (_autoForced.remove(slot)) _forceColorMatch.remove(slot);
+    }
+
+    // A box shown unticked and disabled must not turn out ticked by the pick.
+    if (req.type.isEmpty && !_overrides.containsKey(slot)) {
+      _forceColorMatch.remove(slot);
+      _autoForced.remove(slot);
+    }
+
+    if (value == null) {
+      _overrides.remove(slot);
+      release();
+      if (req.type.isEmpty) _forceColorMatch.remove(slot);
+      return;
+    }
+    if (stock != null) {
+      _overrides[slot] = OverridePick(
+        type: stock.type,
+        color: stock.color,
+        idx: stock.trayInfoIdx,
+        colorName: _ownColorName(stock),
+      );
+      // Stock is about a colour, so the pick asks for that colour; a box the
+      // user ticked stays theirs.
+      if (!(_forceColorMatch[slot] ?? false)) {
+        _forceColorMatch[slot] = true;
+        _autoForced.add(slot);
+      }
+      return;
+    }
+    _overrides[slot] = OverridePick(
+      type: row!.type,
+      color: row.color,
+      idx: loadedVariant(row),
+      row: value,
+    );
+    release();
+  }
+
+  /// The entry's own colour name; a Bambu colour code is not one.
+  String? _ownColorName(InventoryFilament f) {
+    final name = f.colorName;
+    return name == null || RegExp(r'^[A-Z]\d+-[A-Z]\d+$').hasMatch(name)
+        ? null
+        : name;
+  }
+
+  String _stockLabel(
+    AppLocalizations l10n,
+    ColorCatalog names,
+    InventoryFilament f,
+  ) {
+    final subtype = f.subtype;
+    final base =
+        subtype != null && !subtype.toUpperCase().contains(f.type.toUpperCase())
+        ? '$subtype ${f.type}'
+        : subtype ?? f.type;
+    final colour =
+        _ownColorName(f) ??
+        colorDisplayName(l10n, names, f.rgba ?? f.color, material: base);
+    return '$base ($colour)';
+  }
+
+  String _stockMeta(AppLocalizations l10n, InventoryFilament f) {
+    if (f.spoolCount <= 0) return l10n.queueStockNone;
+    final spools = l10n.queueStockSpools(f.spoolCount);
+    if (f.weightUnknown) return spools;
+    final number = NumberFormat.decimalPattern(l10n.localeName)
+      ..maximumFractionDigits = 1;
+    final grams = f.remainingGrams;
+    return grams < 1000
+        ? '$spools · ${number.format(grams.round())} g'
+        : '$spools · ${number.format(grams / 1000)} kg';
+  }
+
+  Widget? _stockWarning(
+    AppLocalizations l10n,
+    InventoryFilament stock,
+    double required, {
+    required bool waits,
+  }) {
+    final text = switch (stockShortfall(stock, required)) {
+      null => null,
+      // Only a forced colour makes the job wait for it.
+      StockShortfall.noneLeft =>
+        waits
+            ? '${l10n.queueStockNoneWarning} ${l10n.queueStockNoneWaits}'
+            : l10n.queueStockNoneWarning,
+      StockShortfall.notEnough => l10n.queueStockShortWarning(
+        required.ceil(),
+        stock.remainingGrams.floor(),
+      ),
+    };
+    return text == null ? null : InlineNote(text, urgent: true, announce: true);
+  }
+
+  /// The web's `printerOverridesForPlate`: a job for one printer carries the
+  /// slots whose filament was changed (#3133) and the ones ticked "Force colour
+  /// match" (#3445) — the scheduler needs them if it maps again at dispatch.
+  ///
+  /// A ticked slot set to a tray the user chose asks for that tray's filament.
+  /// [trays] is what the printer has loaded as the job is saved; without it the
+  /// slots are described as the form shows them, as the web judges its rules.
+  List<Map<String, dynamic>>? _buildPrinterOverrides({
+    List<LoadedFilament>? trays,
+  }) {
+    final catalog = ref.readColorNames();
+    final fileRead = _parsedRequirements(watch: false).isNotEmpty;
+    final entries = <Map<String, dynamic>>[];
+    for (final o
+        in _buildFilamentOverrides() ?? const <Map<String, dynamic>>[]) {
+      final slot = o['slot_id'] as int;
+      final changed = _overrides.containsKey(slot);
+      final forced = o['force_color_match'] == true;
+      // A tick alone on a row only guessed from the job's summary stays behind.
+      if (!changed && !(forced && fileRead)) continue;
+      final tray = forced && trays != null ? _chosenTray(slot) : null;
+      if (tray == null) {
+        entries.add(o);
+        continue;
+      }
+      final filament = trays!.where((f) => f.globalTrayId == tray).firstOrNull;
+      // A chosen tray that cannot be read says nothing about the filament
+      // wanted: asking for the sliced one would hold the job against the pick.
+      if (filament == null) {
+        if (changed) entries.add({...o, 'force_color_match': false});
+        continue;
+      }
+      entries.add({
+        'slot_id': slot,
+        'type': filament.type,
+        'color': filament.color,
+        'color_name': colorNameForServer(catalog, filament.color),
+        if (filament.trayInfoIdx.isNotEmpty)
+          'tray_info_idx': filament.trayInfoIdx,
+        'force_color_match': true,
+      });
+    }
+    return entries.isEmpty ? null : entries;
+  }
+
+  /// The tray the user chose for [slotId], unless the job came forcing this
+  /// slot on that very tray: it then keeps what it asks for, whatever the
+  /// tray has been reloaded with since.
+  int? _chosenTray(int slotId) {
+    final mapping = _amsMapping;
+    if (!_pickedSlots.contains(slotId) ||
+        mapping == null ||
+        slotId < 1 ||
+        slotId > mapping.length) {
+      return null;
+    }
+    final tray = mapping[slotId - 1];
+    if (tray < 0) return null;
+    final item = widget.item;
+    final saved = item.amsMapping;
+    final keptForced =
+        _printerId == item.printerId &&
+        (_plateId ?? 1) == (item.plateId ?? 1) &&
+        saved != null &&
+        slotId <= saved.length &&
+        saved[slotId - 1] == tray &&
+        (item.filamentOverrides ?? const []).any(
+          (o) => o['slot_id'] == slotId && o['force_color_match'] == true,
+        );
+    return keptForced ? null : tray;
   }
 
   /// Build the `filament_overrides` payload (model mode). Mirrors the web rule:
@@ -1189,24 +1647,20 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// force-only slot carries the ORIGINAL type/color. Returns null when empty
   /// (sent as an explicit clear). `color_name` has no catalogue on mobile, so
   /// the hex stands in — the backend uses it only for display messages.
-  /// The web's `printerOverridesForPlate`: a job for one printer carries only
-  /// the slots whose filament was changed (#3133) — the mapping was matched
-  /// against them, and the scheduler needs them if it maps again at
-  /// dispatch. A force-colour flag on its own stays behind, as the web's
-  /// does: printer mode never sent one.
-  List<Map<String, dynamic>>? _buildPrinterOverrides() {
-    final entries = [
-      for (final o
-          in _buildFilamentOverrides() ?? const <Map<String, dynamic>>[])
-        if (_overrides.containsKey(o['slot_id'])) o,
-    ];
-    return entries.isEmpty ? null : entries;
-  }
-
   List<Map<String, dynamic>>? _buildFilamentOverrides() {
     final catalog = ref.readColorNames();
     final entries = <Map<String, dynamic>>[];
-    for (final r in _requirements()) {
+    final rows = _requirements(watch: false);
+    final slots = [
+      ...rows,
+      // With the file not read, the rows are guessed from the job's summary: a
+      // pick on a slot they miss is still the job's, and the web sends it too.
+      if (_parsedRequirements(watch: false).isEmpty)
+        for (final MapEntry(key: slot, value: ov) in _overrides.entries)
+          if (!rows.any((r) => r.slotId == slot))
+            (slotId: slot, type: ov.type, color: ov.color),
+    ];
+    for (final r in slots) {
       final ov = _overrides[r.slotId];
       final force = _forceColorMatch[r.slotId] ?? false;
       if (ov == null && !force) continue;
@@ -1221,19 +1675,26 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         'type': type,
         'color': color,
         // The web's `getColorName`: the server quotes it back in its waiting
-        // reasons, where a bare hex tells the reader nothing.
-        'color_name': colorNameForServer(catalog, color),
-        ...?_storedVariant(r.slotId, type, color),
+        // reasons, where a bare hex tells the reader nothing. An inventory pick
+        // goes under the entry's own name, a stored one under what it came with.
+        'color_name': ov?.colorName ?? colorNameForServer(catalog, color),
+        // A pick says its own variant, or none: it must not get a stored one
+        // back (#3590). Only a force-colour flag on its own keeps that.
+        if (ov == null)
+          ...?_storedVariant(r.slotId, type, color)
+        else if (ov.idx.isNotEmpty)
+          'tray_info_idx': ov.idx,
         'force_color_match': force,
       });
     }
     return entries.isEmpty ? null : entries;
   }
 
-  /// The web's `storedVariantFor`: a slot still asking for the filament its
-  /// stored override named keeps that override's `tray_info_idx` — the exact
-  /// variant a forced colour match is held to (`print_scheduler.py`). Any
-  /// change of type or colour drops it. Only an edit has stored overrides.
+  /// The web's `storedVariantFor`: a slot with no pick of its own, still asking
+  /// for the filament its stored override named, keeps that override's
+  /// `tray_info_idx` — the exact variant a forced colour match is held to
+  /// (`print_scheduler.py`). Any change of type or colour drops it. Only an edit
+  /// has stored overrides.
   Map<String, String>? _storedVariant(int slotId, String type, String color) {
     if (widget._isCreate) return null;
     String hex(Object? c) {
@@ -1248,7 +1709,16 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       final same =
           (o['type']?.toString() ?? '').toUpperCase() == type.toUpperCase() &&
           hex(o['color']) == hex(color);
-      return idx is String && idx.isNotEmpty && same
+      // A variant the file itself does not name was a pick, and this slot has
+      // none any more: unlike the web, which would go on asking for it. With no
+      // parsed file to compare, it is kept.
+      final file = _parsedRequirements(
+        watch: false,
+      ).where((r) => r.slotId == slotId).firstOrNull;
+      return idx is String &&
+              idx.isNotEmpty &&
+              same &&
+              (file == null || idx == file.trayInfoIdx)
           ? {'tray_info_idx': idx}
           : null;
     }
@@ -1468,9 +1938,52 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             ),
             announce: true,
           ),
+          if (_offersClearsPlate(watch: true)) _clearsPlateRow(l10n),
+          if (ref.watch(queueLabelProvider).orFalse) ...[
+            const SizedBox(height: DashSpace.md),
+            QueueLabelField(id: 'queue_edit.label', controller: _label),
+          ],
         ],
       ),
     );
+  }
+
+  /// The job clears its own plate (#3576). Hidden where the server would drop
+  /// the flag, and for a job with printer alternatives, which one switch cannot
+  /// speak for: its files carry their own (the web hides it there too).
+  bool _offersClearsPlate({required bool watch}) {
+    final served = watch
+        ? ref.watch(clearsPlateProvider)
+        : ref.read(clearsPlateProvider);
+    return served.orFalse && !widget.item.isCrossModel;
+  }
+
+  /// The row's value: the user's choice, else what the item, the file or the
+  /// archive says.
+  bool get _clearsPlate => _clearsPlateChoice ?? widget.item.clearsPlate;
+
+  Widget _clearsPlateRow(AppLocalizations l10n) {
+    // Switching it on takes `printers:clear_plate`; a job that already has it
+    // can be switched off and back on (the web's `clearsPlateLocked`).
+    final locked =
+        !ref.watch(permissionProvider(Permissions.printersClearPlate)) &&
+        !widget.item.clearsPlate &&
+        !_clearsPlate;
+    return _CheckRow(
+      id: 'queue_edit.clears_plate',
+      icon: Icons.layers_clear_outlined,
+      label: l10n.queueOptClearsPlate,
+      value: _clearsPlate,
+      onChanged: locked ? null : (v) => setState(() => _clearsPlateChoice = v),
+    );
+  }
+
+  /// The flag for a PATCH, sent only when it changed, so a save about something
+  /// else cannot rewrite what another client set meanwhile.
+  bool? get _clearsPlateUpdate {
+    final choice = _clearsPlateChoice;
+    if (!_offersClearsPlate(watch: false)) return null;
+    return choice == widget.item.clearsPlate ? null : choice;
   }
 
   Widget _scheduleTimeRow(AppLocalizations l10n, DashTokens t) {
@@ -1512,15 +2025,21 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
 
   // --- Save ---
   Future<void> _submit() async {
+    // The button is disabled only from the next frame on.
+    if (_saving) return;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
-    if (_modelMode && (_targetModel == null || _targetModel!.isEmpty)) {
+    // A job with versions has no target to be missing.
+    final pickedTarget = !widget.item.isCrossModel;
+    if (pickedTarget &&
+        _modelMode &&
+        (_targetModel == null || _targetModel!.isEmpty)) {
       messenger.snack(l10n.queueEditNoModel);
       return;
     }
-    if (!_modelMode && _printerId == null) {
+    if (pickedTarget && !_modelMode && _printerId == null) {
       messenger.snack(l10n.queueEditNoPrinter);
       return;
     }
@@ -1529,7 +2048,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     setState(() => _saving = true);
     try {
       _logGcodeInjection();
-      _sentMapping = _modelMode ? null : await _matchMapping();
+      await _readFileForOverrides();
+      if (!mounted) return;
+      _sentTrays = null;
+      _sentMapping = _modelMode || !pickedTarget ? null : await _matchMapping();
+      // Left while the file was read or the mapping matched: nothing to read the form from.
+      if (!mounted) return;
 
       final result = await ref
           .read(queueProvider.notifier)
@@ -1562,6 +2086,20 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     }
   }
 
+  /// The overrides name the file's slots. Saved while the file is still being
+  /// read, they would be built from the job's summary strings instead.
+  Future<void> _readFileForOverrides() async {
+    final key = _requirementsKey;
+    if (key == null || (_overrides.isEmpty && _forceColorMatch.isEmpty)) return;
+    final file = ref.read(printRequirementsProvider(key));
+    if (file.hasValue || file.hasError) return;
+    try {
+      await ref.read(printRequirementsProvider(key).future);
+    } on AppApiException {
+      // As when it failed before the tap: the summary strings stand in.
+    }
+  }
+
   /// The web's rule for the filament overrides when the target model or the
   /// plate changes (`PrintModal/index.tsx`): they go, unless this is the first
   /// model after none — a choice, not a change — or an edit of a job that had
@@ -1575,7 +2113,15 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     if (modelChanged && !plateChanged && previous == null) return;
     if (widget._isCreate || previous != null) {
       _overrides.clear();
-      _forceColorMatch.clear();
+      // A slot of unknown type has no box to untick once its pick is gone.
+      for (final r in _requirements(watch: false)) {
+        if (r.type.isEmpty) _forceColorMatch.remove(r.slotId);
+      }
+      // A tick the user set stays, as on the web: slot ids belong to the file,
+      // not the model (#3733). One an inventory pick set goes with that pick.
+      _autoForced
+        ..forEach(_forceColorMatch.remove)
+        ..clear();
     }
   }
 
@@ -1583,28 +2129,29 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   /// before; null is "send none".
   List<int>? _sentMapping;
 
+  /// What the printer had loaded when [_sentMapping] was matched; null for a
+  /// job that names no printer.
+  List<LoadedFilament>? _sentTrays;
+
   /// The mapping the web sends on save (`getMappingForPrinter`): matched
   /// afresh against the printer as it is now, from the form's own picks. None
   /// when the printer reports no loaded slot, which keeps the stored one.
   Future<List<int>?> _matchMapping() async {
     final printerId = _printerId;
-    final it = widget.item;
-    final source = it.archiveId ?? it.libraryFileId;
-    if (printerId == null || source == null) return null;
+    final key = _requirementsKey;
+    if (printerId == null || key == null) return null;
+    // Unread until the printer answers.
+    _sentTrays = const [];
     try {
       return await queueMappingToSend(
         // The provider the form already watches, so this is no second fetch.
-        requirements: await ref.read(
-          printRequirementsProvider((
-            isArchive: it.archiveId != null,
-            id: source,
-            plate: _plateId ?? 1,
-          )).future,
-        ),
+        requirements: await ref.read(printRequirementsProvider(key).future),
         printers: ref.read(printersRepositoryProvider),
         printerId: printerId,
-        startFrom: _amsMapping ?? const [],
+        policies: ref.read(filamentPoliciesProvider),
+        startFrom: _pickedMapping,
         preferLowestSetting: ref.read(preferLowestFilamentProvider).value,
+        onLoaded: (loaded) => _sentTrays = loaded,
       );
     } on Object {
       // A lost session surfaces on the write itself; the mapping only rides
@@ -1695,9 +2242,14 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         'on': _gcodeInjection,
         'sent': _gcodeInjectionPayload != null,
         'models': models.length,
+        // A job with versions matches when every one of them does.
         'match':
             _gcodeInjection &&
-            models.contains(_resolvedTargetModel(watch: false)),
+            (widget.item.isCrossModel
+                ? widget.item.variants.every(
+                    (v) => models.contains(v.targetModel),
+                  )
+                : models.contains(_resolvedTargetModel(watch: false))),
       },
     );
   }
@@ -1746,17 +2298,33 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
 
   Future<void> _update(QueueRepository repo) => repo.updateItem(
     widget.item.id,
-    printerId: _modelMode ? null : _printerId,
-    targetModel: _modelMode ? _targetModel : null,
-    targetLocation: _modelMode ? _targetLocation : null,
-    amsMapping: _modelMode
+    // None of the four is a job with versions' to change: see
+    // [_versionsSection].
+    printerId: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _modelMode
+        ? null
+        : _printerId,
+    targetModel: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _modelMode
+        ? _targetModel
+        : null,
+    targetLocation: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _modelMode
+        ? _targetLocation
+        : null,
+    amsMapping: widget.item.isCrossModel || _modelMode
         ? kQueueUpdateUnset
         : _sentMapping ?? kQueueUpdateUnset,
     // Null, not unset: a job moved to a printer must not keep a model job's
     // overrides it no longer carries (#3133).
-    filamentOverrides: _modelMode
+    filamentOverrides: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _modelMode
         ? _buildFilamentOverrides()
-        : _buildPrinterOverrides(),
+        : _buildPrinterOverrides(trays: _sentTrays),
     scheduledTime: _scheduledTimeIso,
     requirePreviousSuccess: _requirePreviousSuccess,
     autoOffAfter: _autoOffAfter,
@@ -1771,17 +2339,34 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         : null,
     gcodeInjection: _gcodeInjectionPayload,
     confirmOutcome: _confirmOutcomeUpdate,
+    clearsPlate: _clearsPlateUpdate,
     preheatOverride: _preheatOverride,
     preheatChamberTargetOverride: _chamberTargetValue,
     nozzleRackChoice: _rackChoiceUpdate,
     costCenterId: _costCenterPayload,
+    label: _labelUpdate,
   );
+
+  String? get _typedLabel {
+    final text = _label.text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  /// Only a change is sent, so saving another setting cannot undo a label set
+  /// elsewhere meanwhile. A blank field takes the label off.
+  Object? get _labelUpdate =>
+      ref.read(queueLabelProvider).orFalse && _typedLabel != widget.item.label
+      ? _typedLabel
+      : kQueueUpdateUnset;
 
   /// The rack pick for a PATCH: the chosen positions, `null` to clear one the
   /// item still carries, and [kQueueUpdateUnset] when there is nothing to say —
   /// which is every item on every printer without a rack, and the only shape a
   /// server that predates the field ever sees.
   Object? get _rackChoiceUpdate {
+    // Each version has its own, and the row's column is rewritten from the one
+    // picked at dispatch.
+    if (widget.item.isCrossModel) return kQueueUpdateUnset;
     final stored = widget.item.nozzleRackChoice ?? const <int, int>{};
     final picked = _modelMode ? const <int, int>{} : _nozzleRackChoice;
     if (picked.isEmpty && stored.isEmpty) return kQueueUpdateUnset;
@@ -1808,7 +2393,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         targetLocation: _modelMode ? _targetLocation : null,
         filamentOverrides: _modelMode
             ? _buildFilamentOverrides()
-            : _buildPrinterOverrides(),
+            : _buildPrinterOverrides(trays: _sentTrays),
         amsMapping: _modelMode ? null : _sentMapping,
         scheduledTime: _scheduledTimeIso,
         requirePreviousSuccess: _requirePreviousSuccess,
@@ -1821,10 +2406,15 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         timelapse: _timelapse,
         nozzleOffsetCali: _showNozzleOffset ? _nozzleOffsetCali : null,
         gcodeInjection: _gcodeInjectionPayload,
+        // Only a choice made: untouched, the server takes the file's own flag.
+        clearsPlate: _offersClearsPlate(watch: false)
+            ? _clearsPlateChoice
+            : null,
         preheatOverride: _preheatOverride,
         preheatChamberTargetOverride: _chamberTargetValue,
         nozzleRackChoice: _modelMode ? null : _nozzleRackChoice,
         costCenterId: _costCenterPayload,
+        label: ref.read(queueLabelProvider).orFalse ? _typedLabel : null,
       ),
     );
     _orderRefused = outcome.orderRefused;
@@ -1944,7 +2534,18 @@ class _Dropdown<T> extends StatelessWidget {
   final String label;
   final T value;
   final String placeholder;
-  final List<({T value, String label, Color? swatch})> items;
+  final List<
+    ({
+      T value,
+      String label,
+      Color? swatch,
+      String? group,
+      String? meta,
+      bool warns,
+      String? blocked,
+    })
+  >
+  items;
   final ValueChanged<T> onChanged;
 
   @override
@@ -1974,14 +2575,28 @@ class _Dropdown<T> extends StatelessWidget {
             ),
           ),
           menuChildren: [
-            for (final it in items)
+            for (final (i, it) in items.indexed) ...[
+              if (it.group != null && it.group != items[i - 1].group)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    DashSpace.md,
+                    DashSpace.md,
+                    DashSpace.md,
+                    DashSpace.xs,
+                  ),
+                  child: SectionLabel(it.group!),
+                ),
               _menuItem(
                 t,
                 it.label,
                 it.swatch,
                 it.value == value,
                 () => onChanged(it.value),
+                meta: it.meta,
+                warns: it.warns,
+                blocked: it.blocked,
               ),
+            ],
           ],
           builder: (context, controller, _) => _field(
             t,
@@ -2001,10 +2616,15 @@ class _Dropdown<T> extends StatelessWidget {
     String label,
     Color? swatch,
     bool selected,
-    VoidCallback onTap,
-  ) {
+    VoidCallback onTap, {
+    String? meta,
+    bool warns = false,
+    String? blocked,
+  }) {
+    // Listed, not selectable, with the reason in the place of the stock line.
+    final detail = blocked ?? meta;
     return MenuItemButton(
-      onPressed: onTap,
+      onPressed: blocked == null ? onTap : null,
       leadingIcon: swatch != null
           ? ColorDot(
               color: swatch,
@@ -2026,7 +2646,26 @@ class _Dropdown<T> extends StatelessWidget {
           fontWeight: DashWeight.semibold,
         ),
       ),
-      child: Text(label),
+      child: detail == null
+          ? Text(label)
+          : Padding(
+              padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(label),
+                  Text(
+                    detail,
+                    style: blocked != null
+                        ? t.labelSoft.copyWith(color: t.dangerInk)
+                        : warns
+                        ? t.labelSoft.copyWith(color: t.accentOrangeInk)
+                        : t.labelSoft,
+                  ),
+                ],
+              ),
+            ),
     ).tagged('queue_edit.menu_item', selected: selected);
   }
 

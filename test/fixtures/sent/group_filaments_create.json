@@ -1,0 +1,18 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/groups/",
+    "body": {
+      "name": "Students",
+      "permissions": [],
+      "restrict_filaments": true,
+      "filament_rule_mode": "block",
+      "filament_rules": [
+        {
+          "match": "material",
+          "value": "ABS"
+        }
+      ]
+    }
+  }
+]

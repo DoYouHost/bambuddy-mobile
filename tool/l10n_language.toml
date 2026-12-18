@@ -61,16 +61,102 @@ ignored_rules = [
   "PREP_VERBECONJUGUE",
   "CONFUSION_SENT_S_EN",
   "ON_ONT",
+  # Portuguese (pt-PT and pt-BR), each rule checked against its hits in both files:
+  #   FINAL_STOPS          a UI label takes no full stop (as BRAK_KROPKI)
+  #   BARBARISMS_PT_PT_V4, PT_BARBARISMS_REPLACE_*  "app", "status", "backup",
+  #                        "offline" are the words the UI uses, as the web UI's pt-BR does
+  #   USAR_UTILIZAR, PEDIR_SOLICITAR_V3, WORDINESS, VERBO_ESTAR_A_VERBO_INF
+  #                        register advice; UI copy takes the short plain word
+  #   PT_SMART_QUOTES      the copy quotes with straight marks in every locale
+  #   PORTUGUESE_WORD_REPEAT_BEGINNING_RULE  fires across two strings the
+  #                        checker joins into one batch
+  #   SENT_START_NUM       a placeholder that resolves to the numeral 5
+  #   UPPERCASE_AFTER_COMMA  a menu name after a colon or in a list ("Arquivo")
+  #   SIMBOLO_DE_GRAU_ESPACAMENTO_NENHUM  "5°C" without a space in every locale
+  #   ALERTAS_BR           "alertas" is a plain plural
+  #   PESQUISA_INVESTIGAÇÃO, TAMANHO_DIMENSÃO, DEPOIS_DE_APÓS, DE_FORMA-MODO_ADJ,
+  #   ATRAVES_DE_POR_VIA, CHEGAR_AO_FIM_FINDAR_TERMINAR, QUE_HÁ_QUE_NÃO_HÁ,
+  #   POR_ISSO_V_3PESSOA_SINGULAR_PLURAL_GERUNDIO, E_É_SÃO_FOI_FORAM_SENDO_SIDO,
+  #   EM_QUE_ONDE_NO_QUAL, DENTRO_DE_DA_DAS_DO_DOS_EM_NA_NAS_NO_NOS, REDUNDANCY_*,
+  #   PT_REDUNDANCY_*, PT_WORDINESS_*, VERB_COMMA_CONJUNCTION,
+  #   COLOCACAO_PRONOMINAL_COM_ATRATOR_SIMPLES
+  #                        register and style advice; a plain UI word wins
+  #   NUMBER_ABREVIATION   "nº" is the Brazilian abbreviation
+  #   CHEMICAL_FORMULAS_TYPOGRAPHY  the printer series "H2"
+  #   SPACE_BEFORE_PUNCTUATION2  the no-break space before ".gcode.3mf"
+  #   PUNCTUATION_PARAGRAPH_END  a label at the end of a batch
+  #   DE_N_EM_N-A_CADA_N   "de 5 em 5" is a placeholder numeral followed by "em"
+  #   GENERAL_NUMBER_AGREEMENT_ERRORS, A_WORD,
+  #   CONFUSÃO_ESTA_ESTÁ, CONFUSÃO_À_HÁ, VERBO_HIFENIZADOR_VERBOS_2
+  #                        hit only on "AMS 3H", Samsung, "esta expirar" and
+  #                        "grupo lhe concedia"; the "pipeline" gender is fixed in the copy
+  #   PT_BARBARISMS_REPLACE_*  "Sport", "ZIP", "apps", "Site" as the web UI writes them
+  "PESQUISA_INVESTIGAÇÃO",
+  "TAMANHO_DIMENSÃO",
+  "DEPOIS_DE_APÓS",
+  "DE_FORMA-MODO_ADJ",
+  "ATRAVES_DE_POR_VIA",
+  "CHEGAR_AO_FIM_FINDAR_TERMINAR",
+  "QUE_HÁ_QUE_NÃO_HÁ",
+  "POR_ISSO_V_3PESSOA_SINGULAR_PLURAL_GERUNDIO",
+  "E_É_SÃO_FOI_FORAM_SENDO_SIDO",
+  "EM_QUE_ONDE_NO_QUAL",
+  "DENTRO_DE_DA_DAS_DO_DOS_EM_NA_NAS_NO_NOS",
+  "PT_WORDINESS_REPLACE_AINDA_ESTÃO",
+  "PT_REDUNDANCY_REPLACE_TODO_O_RESTO",
+  "REDUNDANCY_VOLTAR_ATRAS",
+  "REDUNDANCY_JUNTO_COM",
+  "REDUNDANCY_34_JUNTAMENTE",
+  "VERB_COMMA_CONJUNCTION",
+  "COLOCACAO_PRONOMINAL_COM_ATRATOR_SIMPLES",
+  "NUMBER_ABREVIATION",
+  "CHEMICAL_FORMULAS_TYPOGRAPHY",
+  "SPACE_BEFORE_PUNCTUATION2",
+  "PUNCTUATION_PARAGRAPH_END",
+  "DE_N_EM_N-A_CADA_N",
+  "GENERAL_NUMBER_AGREEMENT_ERRORS",
+  "CONFUSÃO_ESTA_ESTÁ",
+  "CONFUSÃO_À_HÁ",
+  "VERBO_HIFENIZADOR_VERBOS_2",
+  "PT_BARBARISMS_REPLACE_SPORT",
+  "PT_BARBARISMS_REPLACE_ZIP",
+  "PT_BARBARISMS_REPLACE_APPS",
+  "PT_BARBARISMS_REPLACE_WEBSITE",
+  "DASH_RULE",
+  "A_WORD",
+  "PT_BARBARISMS_REPLACE_SITE",
+  "FINAL_STOPS",
+  "BARBARISMS_PT_PT_V4",
+  "PT_BARBARISMS_REPLACE_APP",
+  "PT_BARBARISMS_REPLACE_STATUS",
+  "PT_BARBARISMS_REPLACE_E_MAIL",
+  "USAR_UTILIZAR",
+  "PEDIR_SOLICITAR_V3",
+  "WORDINESS",
+  "VERBO_ESTAR_A_VERBO_INF",
+  "PT_SMART_QUOTES",
+  "PORTUGUESE_WORD_REPEAT_BEGINNING_RULE",
+  "SENT_START_NUM",
+  "UPPERCASE_AFTER_COMMA",
+  "SIMBOLO_DE_GRAU_ESPACAMENTO_NENHUM",
+  "ALERTAS_BR",
 ]
 
 # Words a dictionary hit on says nothing about, matched case-insensitively.
 known_words = [
+  # The channel's own name, "DoYouHost news", and its host, news.doyouhost.dev:
+  # a brand and an address, kept untranslated in every language.
+  "doyouhost",
+  "news",
+  "dev",
   # Product names, materials and protocol names are in neither dictionary.
   "Bambu", "Bambuddy", "MakerWorld", "Spoolman", "SpoolBuddy",
   "PLA", "PETG", "ABS", "ASA", "TPU", "PVA", "PA", "PC", "PET",
   "X1C", "X1E", "P1S", "P1P", "P2S", "H2C", "H2D", "H2S", "X2D",
   "AMS", "HMS", "FTP", "FTPS", "API", "QR", "JWT", "LDAP", "MQTT", "OIDC",
   "REST", "CIDR", "PDF", "BOM", "°C", "Wi-Fi", "G-code", "Orca", "Avery",
+  # The statistics software the usage screen names outright.
+  "Aptabase",
   # Units and file extensions as they appear mid-sentence: "6 h", ".gcode.3mf".
   "h", "gcode", "dpi",
   # Brands and licences the copy names outright, and the US paper size.
@@ -79,6 +165,8 @@ known_words = [
   "Lab", "Studio", "Cloud", "Brother", "Authenticator", "Ludicrous",
   # BIQU's chamber heater, which the copy names as its maker does.
   "Panda", "Breath",
+  # The catalogue "3D Filament Profiles" (#2981).
+  "Filament", "Profiles",
   # Google's name for the wallpaper-derived palette, quoted as Android shows it.
   "Material", "You",
   "US", "Aux", "Temp", "Z", "hash", "hex", "proxy", "relay", "robin", "Keys", "code",
@@ -106,6 +194,14 @@ known_words = [
   # French: the Docker setting the copy quotes, and bambuddy's own French word
   # for unassigning a spool.
   "host", "désassigner", "désassignée",
+  # Portuguese: English terms the copy keeps (the Bambu Studio and web UI
+  # vocabulary: "slot", "preset", "heat soak", "rack", "ringing") and the
+  # Manyfold API scopes, plus words the pt-PT or pt-BR dictionary lacks.
+  "manyfold", "slot", "slots", "presets", "soak", "heat", "rack", "farm",
+  "skirt", "ringing", "polling", "info", "public", "read", "slicing",
+  "extrusor", "extrusora", "extrusores", "extrudar", "extrudido", "extrusão",
+  "subextrusão", "subprojetos", "fatiamento", "agendador", "reenfileirar",
+  "recodifica", "recodificando", "reaplicado", "docker", "store",
 ]
 
 # Each file with its LanguageTool language and the plural arm whose wording
@@ -130,6 +226,14 @@ language = "fr-FR"
 [[files]]
 path = "lib/l10n/app_es.arb"
 language = "es-ES"
+
+[[files]]
+path = "lib/l10n/app_pt.arb"
+language = "pt-PT"
+
+[[files]]
+path = "lib/l10n/app_pt_BR.arb"
+language = "pt-BR"
 
 # What a named placeholder becomes, so the checker sees a sentence; any other
 # placeholder becomes the numeral 5.

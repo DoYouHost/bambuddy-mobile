@@ -189,6 +189,7 @@ Widget queueFormScreen(
   int createStatus = 200,
   Duration? platesDelay,
   List<Override> extra = const [],
+  double textScale = 1,
 }) => ProviderScope(
   retry: neverRetry,
   overrides: layerOverrides([
@@ -208,6 +209,7 @@ Widget queueFormScreen(
   ], extra),
   child: plApp(
     QueueEditScreen(item: item, mode: mode, initialSchedule: schedule),
+    builder: textScaled(textScale),
   ),
 );
 

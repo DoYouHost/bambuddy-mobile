@@ -1,0 +1,11 @@
+[
+  {
+    "method": "PUT",
+    "path": "/api/v1/settings/",
+    "body": {
+      "label_printer_type": "brother_ql",
+      "label_printer_host": "10.0.0.9",
+      "label_printer_tape": "29x90"
+    }
+  }
+]

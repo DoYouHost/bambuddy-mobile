@@ -1,18 +1,8 @@
-import 'dart:convert';
-
 import 'package:bambuddy_mobile/core/api/dio_json.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
-
-ResponseBody _json(Object? body, [int status = 200]) => ResponseBody.fromString(
-  jsonEncode(body),
-  status,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
 
 Dio _dio(Object Function(RequestOptions) reply) =>
     Dio(BaseOptions(baseUrl: 'http://s.local'))
@@ -23,7 +13,7 @@ int _id(Map<String, dynamic> json) => json['id'] as int? ?? -1;
 void main() {
   group('getObject', () {
     test('decodes a map', () async {
-      final dio = _dio((_) => _json({'id': 7}));
+      final dio = _dio((_) => jsonReply({'id': 7}));
       expect(await dio.getObject('/x', _id), 7);
     });
 
@@ -46,7 +36,7 @@ void main() {
     });
 
     test('sends the path, the query and the options', () async {
-      final dio = _dio((_) => _json({'id': 1}));
+      final dio = _dio((_) => jsonReply({'id': 1}));
       final log = captureRequests(dio);
       await dio.getObject(
         '/x',
@@ -60,7 +50,7 @@ void main() {
     });
 
     test('a 404 stays a DioException', () async {
-      final dio = _dio((_) => _json({'detail': 'Not Found'}, 404));
+      final dio = _dio((_) => jsonReply({'detail': 'Not Found'}, 404));
       await expectLater(
         dio.getObject('/x', _id),
         throwsA(
@@ -74,7 +64,7 @@ void main() {
     });
 
     test('a list body is not decoded as an object', () async {
-      final dio = _dio((_) => _json([1, 2]));
+      final dio = _dio((_) => jsonReply([1, 2]));
       await expectLater(dio.getObject('/x', _id), throwsA(isA<DioException>()));
     });
   });
@@ -82,7 +72,7 @@ void main() {
   group('getList', () {
     test('decodes a list and drops a record that is no object', () async {
       final dio = _dio(
-        (_) => _json([
+        (_) => jsonReply([
           {'id': 1},
           'junk',
           {'id': 3},
@@ -92,7 +82,7 @@ void main() {
     });
 
     test('an empty list is empty', () async {
-      final dio = _dio((_) => _json([]));
+      final dio = _dio((_) => jsonReply([]));
       expect(await dio.getList('/x', _id), isEmpty);
     });
 
@@ -102,19 +92,19 @@ void main() {
     });
 
     test('sends the query', () async {
-      final dio = _dio((_) => _json([]));
+      final dio = _dio((_) => jsonReply([]));
       final log = captureRequests(dio);
       await dio.getList('/x', _id, query: {'printer_id': 4});
       expect(log.requests.single.queryParameters, {'printer_id': 4});
     });
 
     test('a 404 stays a DioException', () async {
-      final dio = _dio((_) => _json({'detail': 'Not Found'}, 404));
+      final dio = _dio((_) => jsonReply({'detail': 'Not Found'}, 404));
       await expectLater(dio.getList('/x', _id), throwsA(isA<DioException>()));
     });
 
     test('a body that is an object is a cast failure, as before', () async {
-      final dio = _dio((_) => _json({'id': 1}));
+      final dio = _dio((_) => jsonReply({'id': 1}));
       await expectLater(dio.getList('/x', _id), throwsA(isA<DioException>()));
     });
   });
@@ -148,7 +138,7 @@ void main() {
   for (final MapEntry(key: verb, value: write) in writers.entries) {
     group('${verb.toLowerCase()}Object', () {
       test('sends the verb, body, query and options, decodes a map', () async {
-        final dio = _dio((_) => _json({'id': 7}));
+        final dio = _dio((_) => jsonReply({'id': 7}));
         final log = captureRequests(dio);
         expect(await write(dio, data: {'name': 'a'}), 7);
         expect(log.calls, ['$verb /x']);
@@ -163,7 +153,7 @@ void main() {
       });
 
       test('a 409 stays a DioException', () async {
-        final dio = _dio((_) => _json({'detail': 'taken'}, 409));
+        final dio = _dio((_) => jsonReply({'detail': 'taken'}, 409));
         await expectLater(
           write(dio),
           throwsA(
@@ -177,7 +167,7 @@ void main() {
       });
 
       test('a list body is not decoded as an object', () async {
-        final dio = _dio((_) => _json([1, 2]));
+        final dio = _dio((_) => jsonReply([1, 2]));
         await expectLater(write(dio), throwsA(isA<DioException>()));
       });
     });

@@ -11,6 +11,10 @@ PrintVariant _$PrintVariantFromJson(Map<String, dynamic> json) => PrintVariant(
   filename: json['filename'] as String,
   targetModel: json['target_model'] as String,
   position: (json['position'] as num).toInt(),
+  clearsPlate: json['clears_plate'] as bool? ?? false,
+  plateId: (json['plate_id'] as num?)?.toInt(),
+  plateReported: _plateReported(json, 'plate_reported') as bool? ?? false,
+  filamentOverrides: _overridesFromJson(json['filament_overrides']),
 );
 
 VariantGroup _$VariantGroupFromJson(Map<String, dynamic> json) => VariantGroup(

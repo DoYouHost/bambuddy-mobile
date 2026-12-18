@@ -9,10 +9,12 @@ void main() {
         'total_bytes': 104857600,
         'sample_filenames': ['benchy_1.3mf', 'stand.3mf'],
         'older_than_days': 30,
+        'favorites_kept': 3,
       };
 
       final preview = ArchivePurgePreview.fromJson(json);
 
+      expect(preview.favoritesKept, 3);
       expect(preview.count, 15);
       expect(preview.totalBytes, 104857600);
       expect(preview.sampleFilenames, ['benchy_1.3mf', 'stand.3mf']);
@@ -35,6 +37,10 @@ void main() {
       expect(preview.sampleFilenames, isEmpty);
       expect(preview.olderThanDays, 14);
       expect(preview.isEmpty, isFalse);
+    });
+
+    test('a server from before the purge kept favourites reads as none', () {
+      expect(ArchivePurgePreview.fromJson({'count': 2}).favoritesKept, 0);
     });
 
     test('isEmpty is true when count is 0', () {

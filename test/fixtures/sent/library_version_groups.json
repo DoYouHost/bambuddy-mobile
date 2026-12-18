@@ -1,0 +1,42 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/queue/",
+    "body": {
+      "variants": [
+        {
+          "library_file_id": 1
+        },
+        {
+          "library_file_id": 2
+        },
+        {
+          "library_file_id": 3
+        }
+      ],
+      "quantity": 1
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/library/variant-groups/7/members/2",
+    "body": null
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/library/variant-groups/7",
+    "body": null
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/library/bulk-delete",
+    "body": {
+      "file_ids": [
+        1,
+        2,
+        3
+      ],
+      "folder_ids": []
+    }
+  }
+]

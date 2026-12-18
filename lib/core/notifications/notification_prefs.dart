@@ -43,6 +43,11 @@ enum NotifEvent {
   /// behind it stops until the user signs in again or replaces the token. Source:
   /// the probe on the app's own requests, not a server frame.
   edgeSessionEnded,
+
+  /// A queued job waits for filament (#3590). Source: REST `/queue/todo`,
+  /// checked periodically in the background. The server has only a narrower
+  /// event of its own, for filament out of stock, sent through its providers.
+  filamentWait,
 }
 
 /// User's notification preferences: which events trigger notifications and with what thresholds.
@@ -55,6 +60,7 @@ class NotificationPrefs {
     required this.enabled,
     this.alertsEnabled = true,
     this.finishPhoto = true,
+    this.filamentWaitNoStockOnly = false,
     this.bedCooledTemp = defaultBedCooledTemp,
     this.amsHumidityThreshold = defaultAmsHumidity,
     this.lowFilamentThreshold = defaultLowFilament,
@@ -76,6 +82,10 @@ class NotificationPrefs {
   /// rather than in [enabled], and the download it costs is opt-out for anyone
   /// watching their data.
   final bool finishPhoto;
+
+  /// Narrows [NotifEvent.filamentWait] to filament the inventory has none left
+  /// of; off, every wait for filament alerts.
+  final bool filamentWaitNoStockOnly;
 
   /// The alarm (#61). Independent of [alertsEnabled] and [enabled]: it is its
   /// own switch, and an alarm with its notification turned off is a choice.
@@ -145,6 +155,7 @@ class NotificationPrefs {
   NotificationPrefs copyWith({
     bool? alertsEnabled,
     bool? finishPhoto,
+    bool? filamentWaitNoStockOnly,
     Set<NotifEvent>? enabled,
     int? bedCooledTemp,
     int? amsHumidityThreshold,
@@ -153,6 +164,8 @@ class NotificationPrefs {
   }) => NotificationPrefs(
     alertsEnabled: alertsEnabled ?? this.alertsEnabled,
     finishPhoto: finishPhoto ?? this.finishPhoto,
+    filamentWaitNoStockOnly:
+        filamentWaitNoStockOnly ?? this.filamentWaitNoStockOnly,
     enabled: enabled ?? this.enabled,
     bedCooledTemp: bedCooledTemp ?? this.bedCooledTemp,
     amsHumidityThreshold: amsHumidityThreshold ?? this.amsHumidityThreshold,
@@ -174,6 +187,7 @@ class NotificationPrefs {
   Map<String, dynamic> toJson() => {
     'alertsEnabled': alertsEnabled,
     'finishPhoto': finishPhoto,
+    'filamentWaitNoStockOnly': filamentWaitNoStockOnly,
     'enabled': [for (final e in enabled) e.name],
     // Which switches this build actually offered. `enabled` alone cannot say
     // whether a missing event was declined or simply did not exist yet.
@@ -222,6 +236,7 @@ class NotificationPrefs {
           ? json['finishPhoto'] as bool
           : true,
       enabled: enabled,
+      filamentWaitNoStockOnly: json['filamentWaitNoStockOnly'] == true,
       bedCooledTemp: _asInt(json['bedCooledTemp'], defaultBedCooledTemp),
       amsHumidityThreshold: _asInt(
         json['amsHumidityThreshold'],

@@ -56,21 +56,25 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
         .firstOrNull
         ?.printer;
     final dual = status?.isDualNozzle(printer?.nozzleCount) ?? false;
-    // A rack printer (H3C) has nine external inputs, one per hotend, stored as
-    // tray 0-8 of unit 255, and an AMS 3H; known by its model before any
-    // status arrives (`TrayLayout.from_state`).
-    final rack =
-        (status?.trayLayout.rack ?? false) ||
-        isRackPrinterModel(printer?.model);
-    // AMS units detected live (their ids) — if none, provide 0..3, or the AMS
-    // 3H on a rack printer.
+    // A rack printer has one external input per hotend, stored as trays of unit
+    // 255, and a rack AMS; known by its model before any status arrives
+    // (`TrayLayout.from_state`).
+    final modelRackAms = rackAmsOfModel(printer?.model);
+    final layout = status?.trayLayout;
+    final rack = (layout?.rack ?? false) || modelRackAms != null;
+    // The roster's model too: a status frame can come without one.
+    final rackInputs = rackSlotCount(
+      layout?.rackAms ?? modelRackAms ?? AmsType.zmultiA,
+    );
+    // AMS units detected live (their ids) — if none, provide 0..3, or the rack
+    // AMS on a rack printer.
     final unitIds =
         (status?.ams ?? const []).map((u) => u.id ?? 0).toSet().toList()
           ..sort();
     final unitOptions = unitIds.isNotEmpty
         ? unitIds
         : rack
-        ? const [ams3hUnit]
+        ? [rackUnitId(modelRackAms ?? AmsType.zmultiA)]
         : const [0, 1, 2, 3];
     // Keep the persisted selection in sync with the current printer's actual
     // units — without this, switching to a printer with fewer AMS units only
@@ -80,12 +84,16 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
     if (!unitOptions.contains(_amsUnit)) {
       _amsUnit = unitOptions.first;
     }
-    // Nine on an AMS 3H, four everywhere else; the same stale-value trap.
+    // A rack AMS's own count, four everywhere else; the same stale-value trap.
     final unit = status?.ams?.where((u) => u.id == _amsUnit).firstOrNull;
-    final slotCount = isRackAms(unitAmsType(_amsUnit, unit?.amsType))
-        ? rackSlotCount
-        : 4;
+    final unitType = unitAmsType(_amsUnit, unit?.amsType);
+    final slotCount = isRackAms(unitType) ? rackSlotCount(unitType) : 4;
     if (_amsSlot >= slotCount) _amsSlot = 0;
+    // An input the last printer had and this one lacks (a P3C has seven).
+    if (rack && externalHotend(externalTrayId(_externalTray)) >= rackInputs) {
+      _externalTray = externalSlotIndex(255);
+      _inputPicked = false;
+    }
     // A tray past the holder's two sides names nothing off a rack printer,
     // and with one holder only its tray 0 exists.
     if (rack && !_inputPicked) _externalTray = externalSlotIndex(255);
@@ -164,7 +172,7 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
                   label: l10n.inventoryAssignInput,
                   value: _externalTray,
                   items: {
-                    for (var n = 1; n <= rackSlotCount; n++)
+                    for (var n = 1; n <= rackInputs; n++)
                       externalSlotIndex(256 - n): _inputLabel(
                         l10n,
                         status,
@@ -269,10 +277,12 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
     );
     setState(() => _saving = true);
     try {
-      await ref.read(inventoryProvider.notifier).assignSpool(draft);
+      final outcome = await ref
+          .read(inventoryProvider.notifier)
+          .assignSpool(draft);
       if (!mounted) return;
       Navigator.of(context).pop();
-      messenger.snack(l10n.inventorySpoolAssigned);
+      messenger.snack(spoolAssignedMessage(l10n, outcome));
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       showApiFailure(

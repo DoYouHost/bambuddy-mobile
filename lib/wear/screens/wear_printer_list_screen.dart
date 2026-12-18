@@ -7,10 +7,12 @@ import '../wear_providers.dart';
 import '../wear_status.dart';
 import '../wear_theme.dart';
 import '../widgets/wear_header.dart';
+import '../widgets/wear_row.dart';
 import '../widgets/wear_scroll_view.dart';
 import '../widgets/wear_settings_entry.dart';
 import '../widgets/wear_spinner.dart';
 import 'wear_printer_control_screen.dart';
+import 'wear_queue_screen.dart';
 
 /// Printer picker (shown only when more than one printer). Tapping a row pushes
 /// its control screen.
@@ -59,6 +61,8 @@ class WearPrinterListBody extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: WearSpace.betweenGroups),
+          WearQueueEntry(pending: fleet?.queuePending),
+          const SizedBox(height: WearSpace.inGroup),
           const WearSettingsEntry(),
         ],
       ),
@@ -80,64 +84,16 @@ class _PrinterRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: wearSurface,
-    borderRadius: BorderRadius.circular(wearRadiusRow),
-    child: InkWell(
-      // The same radius twice is not a repetition to fold away: Material
-      // clips the fill and InkWell clips the splash, and a splash with
-      // squarer corners than the row it lands in is what a literal here
-      // used to drift into.
-      borderRadius: BorderRadius.circular(wearRadiusRow),
-      onTap: onTap,
-      // A Wear Material 3 tonal button with a second line: its height, inset
-      // and the two label styles.
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: wearButtonHeight),
-        child: Padding(
-          padding: wearButtonPadding,
-          child: Row(
-            children: [
-              Container(
-                width: DashSize.d12,
-                height: DashSize.d12,
-                decoration: BoxDecoration(
-                  color: stateColor,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: DashSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: wearButtonLabel,
-                    ),
-                    // One line, like the name above it. Without this the
-                    // row grows a second line for any state whose label does
-                    // not fit — "Oczekiwanie na płytę" is 20 characters in a
-                    // ~100 dp column — and 16 dp of a 75 dp row is a lot to
-                    // spend on a wrapped word nobody needs to read twice.
-                    Text(
-                      stateLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: wearButtonSecondaryLabel.copyWith(
-                        color: stateColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, size: DashIcon.md),
-            ],
-          ),
-        ),
-      ),
+  Widget build(BuildContext context) => WearRow(
+    title: name,
+    // One line: the longest state label is 20 characters in a ~100 dp column.
+    lines: [wearRowLine(stateLabel, color: stateColor)],
+    leading: Container(
+      width: DashSize.d12,
+      height: DashSize.d12,
+      decoration: BoxDecoration(color: stateColor, shape: BoxShape.circle),
     ),
+    trailing: const Icon(Icons.chevron_right, size: DashIcon.md),
+    onTap: onTap,
   );
 }

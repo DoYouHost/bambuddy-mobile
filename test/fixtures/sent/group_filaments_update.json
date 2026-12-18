@@ -1,0 +1,16 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/groups/3",
+    "body": {
+      "restrict_filaments": true,
+      "filament_rule_mode": "allow",
+      "filament_rules": [
+        {
+          "match": "material",
+          "value": "PETG"
+        }
+      ]
+    }
+  }
+]

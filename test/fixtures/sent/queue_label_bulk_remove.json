@@ -1,0 +1,13 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/queue/bulk",
+    "body": {
+      "item_ids": [
+        79,
+        81
+      ],
+      "label": null
+    }
+  }
+]

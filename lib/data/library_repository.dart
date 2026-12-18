@@ -31,7 +31,10 @@ typedef FileMoveOutcome = ({
 });
 
 class LibraryRepository {
-  LibraryRepository(this._dio, [this._serverVersion]);
+  LibraryRepository(this._dio, [this._serverVersion, this._sharedClearsPlate]);
+
+  /// The app hands both repositories one latch (`clearsPlateCapabilityProvider`).
+  final ObservedCapability? _sharedClearsPlate;
 
   final Dio _dio;
 
@@ -61,6 +64,14 @@ class LibraryRepository {
     _serverVersion,
   );
 
+  /// Whether a library file can be marked as clearing its own plate (#3576).
+  /// Observed on the listing: `clears_plate` is a defaulted field of every file
+  /// row from that commit on, and an older server drops it from an upload or an
+  /// update without a word.
+  late final clearsPlateCapability =
+      _sharedClearsPlate ??
+      ObservedCapability(ServerFeature.clearsPlate, _serverVersion);
+
   /// Records whether a listing carried the 1.2.6 variant fields and the #3077
   /// extras. A listing with no rows at all is left unobserved — an empty
   /// library reveals nothing either way.
@@ -68,7 +79,12 @@ class LibraryRepository {
     final first = rows.whereType<Map<String, dynamic>>().firstOrNull;
     variantsCapability.observeKey(first, 'variant_count');
     fileExtrasCapability.observeKey(first, 'photo_count');
+    clearsPlateCapability.observeKey(first, 'clears_plate');
   }
+
+  /// Adds the group's versions from other folders and what the group is called
+  /// (#3628). An older server ignores the parameter.
+  static const _versions = {'with_variant_members': true};
 
   /// GET /library/files — files in folder [folderId] (null = root).
   /// Defensive parsing: unparseable entries are skipped.
@@ -76,6 +92,7 @@ class LibraryRepository {
     final query = <String, dynamic>{
       'folder_id': folderId,
       'include_root': folderId == null,
+      ..._versions,
     }..removeWhere((_, v) => v == null);
     final body = await guard(() async {
       final res = await _dio.get<List<dynamic>>(
@@ -94,7 +111,7 @@ class LibraryRepository {
     final body = await guard(() async {
       final res = await _dio.get<List<dynamic>>(
         Endpoints.libraryFiles,
-        queryParameters: {'include_root': false},
+        queryParameters: {'include_root': false, ..._versions},
       );
       return res.data ?? const [];
     });
@@ -113,7 +130,7 @@ class LibraryRepository {
     final body = await guard(() async {
       final res = await _dio.get<List<dynamic>>(
         Endpoints.libraryFiles,
-        queryParameters: {'tag_ids': tagIds},
+        queryParameters: {'tag_ids': tagIds, ..._versions},
       );
       return res.data ?? const [];
     });
@@ -211,19 +228,14 @@ class LibraryRepository {
   // Gate every entry point on [variantsCapability]: an older server
   // 404s these paths, which would surface as a generic failure.
 
-  /// GET /library/variant-groups/by-file/{id} — the group [fileId] belongs to.
-  ///
-  /// Null rather than an exception when it belongs to none: the server says so
-  /// with a 404, and "this file is not grouped" is the ordinary answer, not a
-  /// failure. A 404 from an older server that has no such route reads the same
-  /// and is equally harmless.
-  Future<VariantGroup?> variantGroupForFile(int fileId) =>
-      guardAbsent(() async {
-        final res = await _dio.get<Map<String, dynamic>>(
-          Endpoints.libraryVariantGroupByFile(fileId),
-        );
-        return VariantGroup.fromJson(res.data ?? const <String, dynamic>{});
-      }, null);
+  /// GET /library/variant-groups/{id}. Null when it is gone (404). Asked by
+  /// the group's own id: a file of it may have left since the listing.
+  Future<VariantGroup?> variantGroup(int groupId) => guardAbsent(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      Endpoints.libraryVariantGroup(groupId),
+    );
+    return VariantGroup.fromJson(res.data ?? const <String, dynamic>{});
+  }, null);
 
   /// GET /library/files/{id}/plates — the plates of a multi-plate 3MF.
   ///
@@ -350,6 +362,9 @@ class LibraryRepository {
     final res = await _dio.get<Map<String, dynamic>>(
       Endpoints.libraryFile(fileId),
     );
+    // A file row always carries it from #3576 on, so this answer settles the
+    // gate as the listing would, for a screen opened before any listing.
+    clearsPlateCapability.observeKey(res.data, 'clears_plate');
     return LibraryFileDetail.fromJson(res.data ?? const {});
   });
 
@@ -361,6 +376,17 @@ class LibraryRepository {
       data: <String, dynamic>{'external_url': url},
     ),
   );
+
+  /// PUT /library/files/{id} — mark the file as clearing its own plate, or not
+  /// (#3576). Switching it on takes `printers:clear_plate` and is refused with a
+  /// 403 whose sentence is the only thing that says so, hence the detail kept.
+  Future<void> setFileClearsPlate(int fileId, {required bool clearsPlate}) =>
+      guardKeepingDetail(
+        () => _dio.put<dynamic>(
+          Endpoints.libraryFile(fileId),
+          data: <String, dynamic>{'clears_plate': clearsPlate},
+        ),
+      );
 
   /// PUT /library/files/{id} — [notes] `""` clears them.
   Future<void> setFileNotes(int fileId, String notes) => guard(
@@ -503,13 +529,18 @@ class LibraryRepository {
     required String filePath,
     required String filename,
     int? folderId,
+    bool clearsPlate = false,
     void Function(double? progress)? onProgress,
   }) async {
     final query = <String, dynamic>{
       'folder_id': ?folderId,
       'generate_stl_thumbnails': true,
+      // Only when set: the query is read by the server's `Query(default=False)`
+      // and an older one ignores it, so the caller offers the switch only where
+      // the library says it is served.
+      if (clearsPlate) 'clears_plate': true,
     };
-    await guard(() async {
+    await guardKeepingDetail(() async {
       await postFile<dynamic>(
         _dio,
         Endpoints.libraryFiles,

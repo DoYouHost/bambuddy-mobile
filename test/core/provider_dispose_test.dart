@@ -38,6 +38,7 @@ void main() {
       'projectsList': projectsListProvider,
       'queue': queueProvider,
       'queueSkipped': queueSkippedProvider,
+      'queueTodo': queueTodoProvider,
       'setupController': setupControllerProvider,
       'stats': statsProvider,
       'failureAnalysis': failureAnalysisProvider,

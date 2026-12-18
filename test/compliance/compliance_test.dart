@@ -10,6 +10,7 @@ void main() {
   const doc = 'docs/play-compliance.md';
   const phoneManifest = 'android/app/src/main/AndroidManifest.xml';
   const wearManifest = 'android/app/src/wear/AndroidManifest.xml';
+  const mobileManifest = 'android/app/src/mobile/AndroidManifest.xml';
   const gradle = 'android/app/build.gradle.kts';
 
   String read(String path) => File(path).readAsStringSync();
@@ -70,7 +71,7 @@ void main() {
   });
 
   test('every component sets android:exported (Component_Export)', () {
-    for (final path in [phoneManifest, wearManifest]) {
+    for (final path in [phoneManifest, wearManifest, mobileManifest]) {
       final tags = RegExp(
         r'<(activity|service|receiver|provider)\b[^>]*>',
       ).allMatches(read(path)).map((m) => m.group(0)!);
@@ -180,7 +181,10 @@ void main() {
           .where((l) => l != 'en');
       expect(locales, isNotEmpty);
       for (final lang in locales) {
-        expect(listing, contains('($lang-'), reason: 'no $lang section');
+        // `pt_BR` is listed as "(pt-BR)", a bare `de` as "(de-DE)".
+        final tag = lang.replaceAll('_', '-');
+        final header = tag.contains('-') ? '($tag)' : '($tag-';
+        expect(listing, contains(header), reason: 'no $lang section');
       }
     });
   });

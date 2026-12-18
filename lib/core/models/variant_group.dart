@@ -12,6 +12,7 @@ part 'variant_group.g.dart';
 /// fields and the same meaning. Parsed here once: a group's members become a
 /// queue item's candidates verbatim when the group is queued, so a divergence
 /// between the two would be a server bug, not a shape we need to model twice.
+/// [plateId] and [filamentOverrides] are the queue candidate's alone.
 @JsonSerializable(createToJson: false, fieldRename: FieldRename.snake)
 class PrintVariant {
   const PrintVariant({
@@ -19,6 +20,10 @@ class PrintVariant {
     required this.filename,
     required this.targetModel,
     required this.position,
+    this.clearsPlate = false,
+    this.plateId,
+    this.plateReported = false,
+    this.filamentOverrides,
   });
 
   factory PrintVariant.fromJson(Map<String, dynamic> json) =>
@@ -35,7 +40,35 @@ class PrintVariant {
   /// Priority order within the set. Decides which candidate wins when more than
   /// one printer is idle at the same moment.
   final int position;
+
+  /// This candidate's slice clears its own plate (#3576). Per alternative, since
+  /// a plate-swap rig may be fitted to one printer model and not another.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
+
+  /// The plate of a queued candidate's file that prints, null for its first.
+  final int? plateId;
+
+  /// Whether the server says which plate that is (#3846). Without it a null
+  /// [plateId] means nothing, and a plate or a colour read off the first plate
+  /// could be another print's.
+  @JsonKey(readValue: _plateReported)
+  final bool plateReported;
+
+  /// The colours picked for this candidate, as `QueueItem.filamentOverrides`.
+  @JsonKey(fromJson: _overridesFromJson)
+  final List<Map<String, dynamic>>? filamentOverrides;
 }
+
+bool _plateReported(Map<dynamic, dynamic> json, String key) =>
+    json.containsKey('plate_id');
+
+List<Map<String, dynamic>>? _overridesFromJson(dynamic value) => value is List
+    ? [
+        for (final o in value)
+          if (o is Map) o.cast<String, dynamic>(),
+      ]
+    : null;
 
 /// A library variant group: the same job sliced for different printers
 /// (`VariantGroupResponse`).

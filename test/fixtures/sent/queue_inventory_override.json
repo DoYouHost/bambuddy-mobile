@@ -1,0 +1,31 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/queue/",
+    "body": {
+      "archive_id": 77,
+      "quantity": 1,
+      "target_model": "X2D",
+      "filament_overrides": [
+        {
+          "slot_id": 1,
+          "type": "PLA",
+          "color": "#8B4513",
+          "color_name": "Earth Brown",
+          "tray_info_idx": "GFA00",
+          "force_color_match": true
+        }
+      ],
+      "require_previous_success": false,
+      "auto_off_after": false,
+      "manual_start": false,
+      "bed_levelling": true,
+      "flow_cali": true,
+      "vibration_cali": true,
+      "layer_inspect": true,
+      "timelapse": false,
+      "nozzle_offset_cali": true,
+      "preheat_override": "inherit"
+    }
+  }
+]

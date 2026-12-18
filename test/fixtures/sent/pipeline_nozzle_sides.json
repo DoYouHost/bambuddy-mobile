@@ -1,0 +1,31 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/slicer-pipelines/",
+    "body": {
+      "name": "Two colour H2D",
+      "printer_preset": {
+        "source": "standard",
+        "id": "Bambu Lab H2D 0.4 nozzle"
+      },
+      "process_preset": {
+        "source": "standard",
+        "id": "0.20mm Standard @BBL H2D"
+      },
+      "filament_presets": [
+        {
+          "source": "standard",
+          "id": "Bambu PLA Basic @BBL H2D"
+        },
+        {
+          "source": "standard",
+          "id": "Bambu PLA Basic @BBL H2D"
+        }
+      ],
+      "filament_map": [
+        0,
+        2
+      ]
+    }
+  }
+]

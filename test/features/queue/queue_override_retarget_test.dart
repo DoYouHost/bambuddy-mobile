@@ -8,9 +8,9 @@ import 'queue_form_harness.dart';
 import '../../helpers.dart';
 
 /// The filament overrides of a new model job across a plate switch — only a
-/// new job can change plate. The web drops them when the plate changes
-/// (`PrintModal/index.tsx`): they were picked for the slots of the plate on
-/// screen then.
+/// new job can change plate. The web drops the picks when the plate changes
+/// (`PrintModal/index.tsx`): they were made for the slots of the plate on screen
+/// then.
 void main() {
   setUp(setUpQueueForm);
 
@@ -23,7 +23,7 @@ void main() {
     'has_gcode': true,
   });
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {int? plateId = 1}) async {
     await tester.pumpWidget(
       queueFormScreen(
         QueueItem.fromJson({
@@ -32,7 +32,7 @@ void main() {
           'status': 'pending',
           'archive_id': 77,
           'target_model': 'X2D',
-          'plate_id': 1,
+          'plate_id': plateId,
           'filament_overrides': [
             {
               'slot_id': 1,
@@ -58,7 +58,9 @@ void main() {
     expect(capturedBody?['filament_overrides'], isNotEmpty);
   });
 
-  testWidgets('another plate drops them', (tester) async {
+  testWidgets('another plate drops the picks and keeps the ticks', (
+    tester,
+  ) async {
     await pump(tester);
     await tester.scrollUntilVisible(
       find.text(pl.queueEditPlateNamed(1, 'Plate 1')),
@@ -71,6 +73,30 @@ void main() {
     await tester.pumpAndSettle();
     await submitQueueForm(tester);
 
-    expect(capturedBody?['filament_overrides'], isNull);
+    // The PETG pick is gone; the colour match it had is the user's, and stays
+    // on the slot's own filament (web #3733).
+    final sent = capturedBody?['filament_overrides'] as List<dynamic>;
+    expect(sent.single, containsPair('type', 'PLA'));
+    expect(sent.single, containsPair('color', '#FF0000'));
+    expect(sent.single, containsPair('force_color_match', true));
+  });
+
+  testWidgets('choosing plate 1 when none was picked changes nothing', (
+    tester,
+  ) async {
+    await pump(tester, plateId: null);
+    await tester.scrollUntilVisible(
+      find.text(pl.queueEditPlateSelected(1)),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text(pl.queueEditPlateSelected(1)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(pl.queueEditPlateNamed(1, 'Plate 1')).last);
+    await tester.pumpAndSettle();
+    await submitQueueForm(tester);
+
+    final sent = capturedBody?['filament_overrides'] as List<dynamic>;
+    expect(sent.single, containsPair('type', 'PETG'));
   });
 }

@@ -1,7 +1,13 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../core/api/api_exceptions.dart';
 import '../../core/models/printer_status.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../dashboard/ws_providers.dart';
+import 'api_failure_snack.dart';
 import 'dash_async.dart';
 
 /// Whether this server releases the plate-clear gate on a printer it cannot
@@ -36,9 +42,26 @@ bool plateClearPending(
 /// Reads `awaitingPlateClear` before it watches anything: a card whose plate is
 /// clean must not subscribe every printer on the dashboard to the settings
 /// fetch, which is the same reason [plateClearPending] takes a callback.
-ControlOffer plateClearOffer(WidgetRef ref, PrinterStatus? status) {
+///
+/// [printerOverride] is the printer's own `require_plate_clear` (#2860): when
+/// set it decides alone, and the app-wide setting is not even fetched. The
+/// server raises `awaiting_plate_clear` at every print end and lets the policy
+/// decide whether anything waits on it, so the button follows the same policy.
+///
+/// [required] is the setting's value where the caller was handed it with the
+/// status, as the watch is by its fleet; null reads it from the server.
+ControlOffer plateClearOffer(
+  WidgetRef ref,
+  PrinterStatus? status, {
+  bool? required,
+  bool? printerOverride,
+}) {
   if (status?.awaitingPlateClear != true) return ControlOffer.hidden;
-  final offer = ref.watch(requirePlateClearProvider).offer;
+  final offer = switch (printerOverride ?? required) {
+    true => ControlOffer.offered,
+    false => ControlOffer.hidden,
+    null => ref.watch(requirePlateClearProvider).offer,
+  };
   if (offer == ControlOffer.hidden) return ControlOffer.hidden;
   if (status?.connected != true && !ref.watch(offlinePlateClearProvider)) {
     return ControlOffer.hidden;
@@ -48,8 +71,54 @@ ControlOffer plateClearOffer(WidgetRef ref, PrinterStatus? status) {
 
 /// [plateClearOffer] for a caller with no disabled state to render — the watch,
 /// whose action list is built from plain callbacks.
-bool plateClearOffered(WidgetRef ref, PrinterStatus? status) =>
-    plateClearOffer(ref, status) == ControlOffer.offered;
+bool plateClearOffered(
+  WidgetRef ref,
+  PrinterStatus? status, {
+  bool? required,
+  bool? printerOverride,
+}) =>
+    plateClearOffer(
+      ref,
+      status,
+      required: required,
+      printerOverride: printerOverride,
+    ) ==
+    ControlOffer.offered;
+
+/// Posts the plate-clear acknowledgement for [printerId] and says how it went:
+/// the card's button and the to-do list's are the same call with the same
+/// refusal handling. [action] names the control for a report.
+///
+/// Everything the answer needs is read before the first await: the control that
+/// asked can be gone by then (the printer reconnects and the card swaps layout,
+/// the list loses its entry) and `ref` throws once it is.
+Future<void> acknowledgePlateCleared(
+  BuildContext context,
+  WidgetRef ref,
+  int printerId, {
+  required String action,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final commands = ref.read(printerCommandsRepositoryProvider);
+  final statuses = ref.read(printerStatusesProvider.notifier);
+  final gate = ref.read(offlinePlateClearProvider.notifier);
+  try {
+    await commands.clearPlate(printerId);
+    statuses.plateGateAcknowledged(printerId);
+    messenger.snack(l10n.plateClearedSnack);
+  } on AppApiException catch (e) {
+    showApiFailure(
+      messenger,
+      e,
+      l10n,
+      action: action,
+      message: recordPlateClearRefusal(gate, e.detail)
+          ? l10n.plateClearNeedsOnline
+          : null,
+    );
+  }
+}
 
 /// The server's words rather than an exception: the phone has the status code
 /// and the detail, the watch's relay forwards the detail alone. Follows

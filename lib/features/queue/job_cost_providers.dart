@@ -41,6 +41,7 @@ final jobCostProvider = FutureProvider.autoDispose.family<JobCost?, JobCostKey>(
       requirements: requirements,
       printers: ref.watch(printersRepositoryProvider),
       printerId: key.printerId,
+      policies: ref.watch(filamentPoliciesProvider),
       startFrom: key.mapping.isEmpty
           ? null
           : [for (final n in key.mapping.split(',')) int.parse(n)],

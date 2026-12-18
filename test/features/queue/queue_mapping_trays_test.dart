@@ -1,4 +1,6 @@
+import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -90,12 +92,15 @@ void main() {
     List<int>? stored,
     List<int>? startFrom,
     ({int printerId, List<int> mapping})? slicer,
+    List<FilamentPolicy>? policies,
   }) async {
     printers = _Printers(status);
     commands = _Commands();
     answer = null;
     await tester.pumpWidget(
       ProviderScope(
+        // A second open starts over: a kept notifier would keep the first user.
+        key: UniqueKey(),
         retry: neverRetry,
         overrides: [
           fakeServerProfileOverride(),
@@ -103,6 +108,14 @@ void main() {
           inventoryBackendOverride(),
           inventoryProvider.overrideWith(_Shelf.new),
           serverSettingsOverride(const {}),
+          currentUserOverride(
+            CurrentUser(
+              id: 5,
+              username: 'u',
+              isAdmin: false,
+              filamentPolicies: policies,
+            ),
+          ),
           printRequirementsProvider.overrideWith(
             (ref, key) async => requirements,
           ),
@@ -154,6 +167,167 @@ void main() {
     await open(tester);
     await confirm(tester);
     expect(answer, [0]);
+  });
+
+  testWidgets('a spool the user may not print with is not matched', (
+    tester,
+  ) async {
+    // The first red tray carries the one blocked preset (#3522).
+    const status = PrinterStatus(
+      id: 1,
+      ams: [
+        AmsUnit(
+          id: 0,
+          trays: [
+            AmsTray(
+              id: 0,
+              trayType: 'PLA',
+              trayColor: 'FF0000FF',
+              trayInfoIdx: 'GFA01',
+            ),
+            AmsTray(id: 1, trayType: 'PLA', trayColor: 'FF0000FF'),
+          ],
+        ),
+      ],
+    );
+    await open(tester, status: status);
+    await confirm(tester);
+    expect(answer, [0]);
+
+    await open(
+      tester,
+      status: status,
+      policies: const [
+        FilamentPolicy(
+          mode: 'block',
+          rules: [FilamentRule('filament_id', 'GFA01')],
+        ),
+      ],
+    );
+    await confirm(tester);
+    expect(answer, [1]);
+  });
+
+  const noRedTray = [
+    FilamentPolicy(
+      mode: 'block',
+      rules: [FilamentRule('filament_id', 'GFA01')],
+    ),
+  ];
+  const oneBlocked = PrinterStatus(
+    id: 1,
+    ams: [
+      AmsUnit(
+        id: 0,
+        trays: [
+          AmsTray(
+            id: 0,
+            trayType: 'PLA',
+            trayColor: 'FF0000FF',
+            trayInfoIdx: 'GFA01',
+          ),
+          AmsTray(id: 1, trayType: 'PLA', trayColor: 'FF0000FF'),
+        ],
+      ),
+    ],
+  );
+  final reason = pl.filamentBlockedSlot('PLA (GFA01)');
+
+  testWidgets('the picker lists a blocked slot with the reason and will not '
+      'take it', (tester) async {
+    await open(tester, status: oneBlocked, policies: noRedTray);
+    await tester.tap(find.text('PLA').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text(reason), findsOneWidget);
+    await tester.tap(find.text(reason));
+    await tester.pumpAndSettle();
+    // Still open: nothing was picked.
+    expect(byLogId('queue_mapping.tray_auto'), findsOneWidget);
+  });
+
+  testWidgets('with only blocked slots the row says why, not that nothing is '
+      'loaded', (tester) async {
+    await open(
+      tester,
+      status: oneBlocked,
+      policies: const [
+        FilamentPolicy(mode: 'block', rules: [FilamentRule('material', 'PLA')]),
+      ],
+    );
+
+    expect(find.text(pl.mappingTypeNotLoaded), findsNothing);
+    expect(find.text(reason), findsOneWidget);
+    expect(find.text(pl.mappingStatusBlocked), findsOneWidget);
+    expect(find.text(pl.filamentBlockedFile('PLA')), findsOneWidget);
+  });
+
+  testWidgets('a type whose only spool is blocked reads blocked, not missing', (
+    tester,
+  ) async {
+    // The file names no preset, so nothing of its own is refused.
+    await open(
+      tester,
+      status: const PrinterStatus(
+        id: 1,
+        ams: [
+          AmsUnit(
+            id: 0,
+            trays: [
+              AmsTray(
+                id: 0,
+                trayType: 'PLA',
+                trayColor: 'FF0000FF',
+                trayInfoIdx: 'GFA01',
+              ),
+            ],
+          ),
+        ],
+      ),
+      policies: noRedTray,
+    );
+
+    expect(find.text(pl.mappingStatusBlocked), findsOneWidget);
+    expect(find.text(pl.mappingStatusTypeNotFound), findsNothing);
+    expect(find.text(reason), findsOneWidget);
+  });
+
+  testWidgets('a blocked spool on the other nozzle is not the reason', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      status: const PrinterStatus(
+        id: 1,
+        amsExtruderMap: {0: 1},
+        ams: [
+          AmsUnit(
+            id: 0,
+            trays: [
+              AmsTray(
+                id: 0,
+                trayType: 'PLA',
+                trayColor: 'FF0000FF',
+                trayInfoIdx: 'GFA01',
+              ),
+            ],
+          ),
+        ],
+      ),
+      requirements: const [
+        FilamentRequirement(
+          slotId: 1,
+          type: 'PLA',
+          color: '#FF0000',
+          nozzleId: 0,
+        ),
+      ],
+      policies: noRedTray,
+    );
+
+    expect(find.text(reason), findsNothing);
+    expect(find.text(pl.mappingTypeNotLoaded), findsOneWidget);
+    expect(find.text(pl.mappingStatusTypeNotFound), findsOneWidget);
   });
 
   testWidgets('a stored mapping is where it starts', (tester) async {

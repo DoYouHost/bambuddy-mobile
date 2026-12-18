@@ -10,8 +10,14 @@ PreferredSizeWidget photoViewerAppBar(String title, {List<Widget>? actions}) =>
       AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
-        actionsIconTheme: const IconThemeData(color: Colors.white),
+        iconTheme: const IconThemeData(
+          color: Colors.white,
+          applyTextScaling: true,
+        ),
+        actionsIconTheme: const IconThemeData(
+          color: Colors.white,
+          applyTextScaling: true,
+        ),
         actions: actions,
         title: Text(
           title,

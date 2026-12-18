@@ -3,6 +3,7 @@ import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http_mock_adapter/http_mock_adapter.dart';
 
 /// A queue a test drives instead of a server: a list it can change under the
 /// screen, and a record of every write the screen asked for. Nothing it is
@@ -69,3 +70,20 @@ class FakeQueue extends QueueNotifier {
     return ActionOutcome.ok;
   }
 }
+
+/// The two reads the queue screen opens with, one per status.
+void mockActiveQueue(
+  DioAdapter server, {
+  List<Object> pending = const [],
+  List<Object> printing = const [],
+}) => server
+  ..onGet(
+    '/api/v1/queue/',
+    (s) => s.reply(200, pending),
+    queryParameters: {'status': 'pending'},
+  )
+  ..onGet(
+    '/api/v1/queue/',
+    (s) => s.reply(200, printing),
+    queryParameters: {'status': 'printing'},
+  );

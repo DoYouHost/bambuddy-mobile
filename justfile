@@ -18,6 +18,9 @@ wear_apk := "build/dist/app-wear-release.apk"
 aab := "build/dist/app-mobile-release.aab"
 wear_aab := "build/dist/app-wear-release.aab"
 repo := "DoYouHost/bambuddy-mobile"
+# Usage statistics (docs/usage-stats.md); the key is this app's, the host is the shared Aptabase server.
+usage_app_key := "A-SH-1874404113"
+usage_host := "https://stats.doyouhost.dev"
 
 emulator_bin := "$HOME/Android/Sdk/emulator/emulator"
 # Pixel 7, API 35. Every local recipe takes `avd=`; `just emu-list` shows the
@@ -42,14 +45,20 @@ default:
 # on-device ones: the phone's integration_test/ and the watch's patrol_test/ on
 # both watch AVDs. A machine without them (CI, the Claude GitHub Action) runs
 # the host half and says the rest was skipped; it never passes silently.
-[doc('run unit and widget tests, plus on-device tests when an emulator is available')]
+[doc('run unit and widget tests (`test no` skips a11y), plus on-device tests when an emulator is available')]
 [group('1-develop')]
-test:
+test a11y='yes':
     #!/usr/bin/env bash
     set -euo pipefail
     # Piped (ship, ship-dev, an agent) the default reporter prints a line per
-    # test — ~5000 lines; this one prints failures and the summary.
-    flutter test -r failures-only
+    # test — ~5000 lines; this one prints failures and the summary. `no` leaves
+    # out test/a11y (most of the wall clock), as ship-dev does; ship keeps it.
+    if [ '{{a11y}}' = 'no' ]; then
+        mapfile -t files < <(find test -name '*_test.dart' -not -path 'test/a11y/*' | LC_ALL=C sort)
+        flutter test -r failures-only "${files[@]}"
+    else
+        flutter test -r failures-only
+    fi
     if ! command -v adb >/dev/null || [ ! -x "{{emulator_bin}}" ]; then
         echo "On-device tests SKIPPED: no adb or Android emulator on this machine." >&2
         exit 0
@@ -398,8 +407,10 @@ _build kind flavor name code:
     fi
     echo "Building {{flavor}} $ext $name (versionCode $shown)"
     just _clean-artifacts
+    # The key and host are public (every install carries them), so they live here, not in a secret.
     flutter build {{kind}} --release --flavor {{flavor}} "${target[@]}" \
-        --build-name="$name" --build-number="$code"
+        --build-name="$name" --build-number="$code" \
+        --dart-define=USAGE_APP_KEY={{usage_app_key}} --dart-define=USAGE_HOST={{usage_host}}
     mkdir -p build/dist
     cp "$src" "build/dist/app-{{flavor}}-release.$ext"
     # The watch APK is the one artifact whose contents nothing else checks, and
@@ -487,6 +498,15 @@ _require-release-branch ver:
     branch=$(just _branch)
     if [ "$branch" != "release/{{ver}}" ]; then
         echo "ship {{ver}} runs from release/{{ver}}, not '$branch'. Start it with: just release-start {{ver}}" >&2
+        exit 1
+    fi
+    # Every released version lives on master. A release branch cut from a dev
+    # that never got master merged back silently drops whatever the last
+    # release carried that dev did not (a hotfix, a fix made on its branch).
+    git fetch --quiet origin master
+    if ! git merge-base --is-ancestor origin/master HEAD; then
+        echo "release/{{ver}} does not contain origin/master: the last release would be lost." >&2
+        echo "Merge it in first: git merge origin/master (and merge master back into dev)." >&2
         exit 1
     fi
 
@@ -788,7 +808,7 @@ ship-dev target='' bundles='yes':
         just play-internal
         exit 0
     fi
-    just test
+    just test no
     just build "$name" "$code"
     just build-wear "$name" "$code"
     # Renamed only here: unlike the bundles, these APKs are published as release

@@ -2,19 +2,23 @@ import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
+import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
+import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/orders/orders_providers.dart';
 import 'package:bambuddy_mobile/features/queue/color_substitution_chip.dart';
-import 'package:bambuddy_mobile/features/queue/queue_filament_chips.dart';
+import 'package:bambuddy_mobile/features/queue/queue_filament_row.dart';
 import 'package:bambuddy_mobile/features/queue/queue_item_view.dart';
 import 'package:bambuddy_mobile/features/queue/queue_mapping_sheet.dart';
 import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_screen.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderPointerListener;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,20 +27,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import 'queue_fakes.dart';
 
-/// Fake notifier — returns the given list without touching the repository/network.
-class _FakeQueueNotifier extends QueueNotifier {
-  _FakeQueueNotifier(this._items);
-
-  final List<QueueItem> _items;
-
-  @override
-  Future<List<QueueItem>> build() async => _items;
-}
-
 Widget _screen(List<QueueItem> items) => ProviderScope(
   retry: neverRetry,
   overrides: [
-    queueProvider.overrideWith(() => _FakeQueueNotifier(items)),
+    queueProvider.overrideWith(() => FakeQueue(items)),
     noServerProfileOverride,
   ],
   child: plApp(const QueueScreen()),
@@ -57,12 +51,16 @@ void main() {
         find.text('Multi-material drawer fronts - Plate 4'),
         findsOneWidget,
       );
+      // The grey line is one rich text: the status in its colour, then the facts.
       expect(
-        find.text(pl.queueStatusPrinting),
+        find.textContaining(pl.queueStatusPrinting, findRichText: true),
         findsOneWidget,
         reason: 'status printing → pl',
       );
-      expect(find.textContaining('X2D-3DP'), findsOneWidget);
+      expect(
+        find.textContaining('X2D-3DP', findRichText: true),
+        findsOneWidget,
+      );
     },
   );
 
@@ -80,7 +78,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
-          queueProvider.overrideWith(() => _FakeQueueNotifier([item])),
+          queueProvider.overrideWith(() => FakeQueue([item])),
           noServerProfileOverride,
           batchListingProvider.overrideWithValue(const AsyncData(true)),
         ],
@@ -103,7 +101,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
-          queueProvider.overrideWith(() => _FakeQueueNotifier(const [])),
+          queueProvider.overrideWith(() => FakeQueue(const [])),
           noServerProfileOverride,
           batchListingProvider.overrideWithValue(const AsyncData(false)),
         ],
@@ -171,7 +169,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
-          queueProvider.overrideWith(() => _FakeQueueNotifier([item])),
+          queueProvider.overrideWith(() => FakeQueue([item])),
           noServerProfileOverride,
         ],
         child: plApp(const QueueScreen(), builder: textScaled(scale)),
@@ -185,12 +183,12 @@ void main() {
         '${scale}x text', (tester) async {
       await pumpPhone(tester, substituted(), scale: scale);
 
-      // One slot: the pill has no text, so the only text in the chip row is
-      // the filament's label.
+      // One slot: the pill has no text, so the only text in the row is the
+      // capsule's.
       final filament = tester.getCenter(
         find.descendant(
-          of: find.byType(QueueFilamentChips),
-          matching: find.byType(Text),
+          of: find.byType(QueueFilamentRow),
+          matching: find.textContaining('PLA', findRichText: true),
         ),
       );
       final pill = tester.getCenter(
@@ -211,12 +209,13 @@ void main() {
 
       // An overflow is an exception in a widget test; it must not be there.
       expect(tester.takeException(), isNull);
-      // The name shares no column with the chips, so the text size does not
-      // narrow it. Beside the handle, the picture and a 48 dp menu it has 130
-      // dp; from 150% text it has the row to itself, next to the menu, 246 dp.
+      // The name shares no column with the capsule, so the text size does not
+      // narrow it. Beside the handle, the picture and the menu it has 170 dp on
+      // a 360 dp phone; from 150% text it has the card's width under the bar,
+      // 266 dp.
       expect(
         tester.getSize(find.text(item.displayName)).width,
-        greaterThanOrEqualTo(scale >= 1.5 ? 240 : 120),
+        greaterThanOrEqualTo(scale >= 1.5 ? 260 : 160),
       );
       // Handle and menu keep their 24 dp: the theme scales icons with the
       // text, and a 48 dp menu glyph is what narrowed the name to 102 dp.
@@ -244,7 +243,7 @@ void main() {
           )
           .first,
     );
-    expect(box.size, const Size(48, 56));
+    expect(box.size, const Size(48, 48));
     Set<RenderPointerListener> listenersAt(Offset at) => tester
         .hitTestOnBinding(at)
         .path
@@ -260,7 +259,7 @@ void main() {
 
   for (final scale in [1.0, 1.5, 2.0]) {
     testWidgets(
-      'the name sits ${scale >= 1.5 ? 'above' : 'beside'} the picture '
+      'the name sits ${scale >= 1.5 ? 'under the bar' : 'beside the picture'} '
       'at ${scale}x text',
       (tester) async {
         final item = substituted(slots: 0, status: 'pending');
@@ -269,16 +268,228 @@ void main() {
         final name = tester.getRect(find.text(item.displayName));
         final picture = tester.getRect(find.byType(QueueThumbnail));
         if (scale >= 1.5) {
-          // From 150% text the name takes a row of its own.
-          expect(name.bottom, lessThanOrEqualTo(picture.top));
+          // From 150% text the handle, the picture and the menu are a bar of
+          // their own and the name starts under it, on the picture's left edge.
+          expect(name.top, greaterThanOrEqualTo(picture.bottom));
+          expect(name.left, picture.left);
         } else {
           // Below it the name is on the picture's row, to its right.
           expect(name.left, greaterThanOrEqualTo(picture.right));
-          expect(name.center.dy, inInclusiveRange(picture.top, picture.bottom));
+          expect(name.top, lessThan(picture.bottom));
+          expect(name.bottom, greaterThan(picture.top));
         }
       },
     );
   }
+
+  group('where the handle, the picture and the menu stand', () {
+    QueueItem pending(int id, {String? name, String? batch, String? printer}) =>
+        QueueItem.fromJson({
+          'id': id,
+          'position': id,
+          'status': 'pending',
+          'archive_name': name ?? 'Hook $id',
+          'batch_name': ?batch,
+          'printer_name': ?printer,
+        });
+
+    Future<void> pumpList(
+      WidgetTester tester,
+      List<QueueItem> items, {
+      double scale = 1,
+    }) async {
+      useLogicalWindow(tester, const Size(360, 1600));
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: neverRetry,
+          overrides: [
+            queueProvider.overrideWith(() => FakeQueue(items)),
+            noServerProfileOverride,
+          ],
+          child: plApp(const QueueScreen(), builder: textScaled(scale)),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // A card of one line, a card of a two-line name with a batch and a printer,
+    // and one in between: the three heights the position must not depend on.
+    final cards = [
+      pending(1),
+      pending(
+        2,
+        name: 'Gridfinity baseplate 6x6 with magnets and label slot',
+        batch: 'Gridfinity bins ×8',
+        printer: 'X1 Carbon',
+      ),
+      pending(3, batch: 'Keychains ×6', printer: 'A1 mini'),
+    ];
+
+    testWidgets('are centred on the height of the card, whatever it holds', (
+      tester,
+    ) async {
+      await pumpList(tester, cards);
+
+      for (final item in cards) {
+        final card = tester.getRect(
+          find.ancestor(
+            of: find.text(item.displayName),
+            matching: byLogId('queue.card'),
+          ),
+        );
+        double centreOf(Finder f) =>
+            tester.getCenter(f.at(cards.indexOf(item))).dy;
+        for (final part in [
+          find.byIcon(Icons.drag_indicator),
+          find.byType(QueueThumbnail),
+          find.byIcon(Icons.more_vert),
+        ]) {
+          expect(
+            centreOf(part),
+            closeTo(card.center.dy, 0.5),
+            reason: '${item.displayName}: $part',
+          );
+        }
+      }
+      // The three cards really differ in height, or the check proves nothing.
+      final heights = {
+        for (final item in cards)
+          tester
+              .getSize(
+                find.ancestor(
+                  of: find.text(item.displayName),
+                  matching: byLogId('queue.card'),
+                ),
+              )
+              .height,
+      };
+      expect(heights.length, 3);
+    });
+
+    testWidgets('keep one column on a printing card, which has no handle', (
+      tester,
+    ) async {
+      final printing = QueueItem.fromJson({
+        'id': 9,
+        'position': 0,
+        'status': 'printing',
+        'archive_name': 'Bag dispenser',
+      });
+      await pumpList(tester, [printing, pending(1)]);
+
+      final pictures = find.byType(QueueThumbnail);
+      expect(pictures, findsNWidgets(2));
+      // Only the waiting card has a handle; the printing one keeps its slot.
+      expect(find.byIcon(Icons.drag_indicator), findsOneWidget);
+      expect(
+        tester.getTopLeft(pictures.at(0)).dx,
+        tester.getTopLeft(pictures.at(1)).dx,
+      );
+    });
+
+    testWidgets('are a bar on top from 150% text, the same 48 dp on every '
+        'card', (tester) async {
+      await pumpList(tester, cards, scale: 2);
+
+      for (final item in cards) {
+        final card = tester.getRect(
+          find.ancestor(
+            of: find.text(item.displayName),
+            matching: byLogId('queue.card'),
+          ),
+        );
+        final i = cards.indexOf(item);
+        // The picture sits at the same distance from the card's top on all of
+        // them: a bar, not a position that follows the card's height.
+        expect(tester.getSize(find.byType(QueueThumbnail).at(i)).height, 48);
+        expect(
+          tester.getCenter(find.byIcon(Icons.drag_indicator).at(i)).dy,
+          closeTo(tester.getCenter(find.byType(QueueThumbnail).at(i)).dy, 0.5),
+        );
+        expect(
+          tester.getTopLeft(find.byType(QueueThumbnail).at(i)).dy - card.top,
+          closeTo(DashSpace.xs + DashStroke.hairline + DashSpace.md, 0.5),
+        );
+        expect(
+          tester.getCenter(find.byIcon(Icons.more_vert).at(i)).dy,
+          closeTo(tester.getCenter(find.byType(QueueThumbnail).at(i)).dy, 0.5),
+        );
+      }
+    });
+  });
+
+  group('the status', () {
+    testWidgets('of a waiting job is not written but is spoken', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final item = QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'pending',
+        'archive_name': 'Hook',
+        'printer_name': 'A1 mini',
+      });
+      await tester.pumpWidget(_screen([item]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(pl.queueStatusPending, findRichText: true),
+        findsNothing,
+      );
+      // What is drawn is the facts alone, with no stray separator in front.
+      expect(find.text('A1 mini', findRichText: true), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          RegExp('Hook, ${pl.queueStatusPending}, A1 mini'),
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('of a waiting job with nothing else to say is still spoken', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final item = QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'pending',
+        'archive_name': 'Hook',
+      });
+      await tester.pumpWidget(_screen([item]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel(RegExp('Hook, ${pl.queueStatusPending}\$')),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('of a job that is scheduled leads the grey line', (
+      tester,
+    ) async {
+      final item = QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'scheduled',
+        'archive_name': 'Hook',
+        'printer_name': 'A1 mini',
+      });
+      await tester.pumpWidget(_screen([item]));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining(
+          '${pl.queueStatusScheduled} · A1 mini',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+    });
+  });
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('a long name is cut after two lines at ${scale}x text', (
@@ -299,7 +510,7 @@ void main() {
           retry: neverRetry,
           overrides: [
             queueProvider.overrideWith(
-              () => _FakeQueueNotifier([named(1, 'Hook'), named(2, long)]),
+              () => FakeQueue([named(1, 'Hook'), named(2, long)]),
             ),
             noServerProfileOverride,
           ],
@@ -372,7 +583,7 @@ void main() {
     Widget screen({required bool held}) => ProviderScope(
       retry: neverRetry,
       overrides: [
-        queueProvider.overrideWith(() => _FakeQueueNotifier([waiting])),
+        queueProvider.overrideWith(() => FakeQueue([waiting])),
         noServerProfileOverride,
         awaitingReviewProvider.overrideWithValue(held),
       ],
@@ -385,7 +596,10 @@ void main() {
       await tester.pumpWidget(screen(held: true));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.queueBadgeAwaitingReview), findsOneWidget);
+      expect(
+        find.textContaining(pl.queueBadgeAwaitingReview, findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text(pl.queueStartNext), findsNothing);
       await tester.tap(byLogId('queue.actions'));
       await tester.pumpAndSettle();
@@ -399,11 +613,110 @@ void main() {
       await tester.pumpWidget(screen(held: false));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.queueBadgeStaged), findsOneWidget);
+      expect(
+        find.textContaining(pl.queueBadgeStaged, findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text(pl.queueStartNext), findsOneWidget);
       await tester.tap(byLogId('queue.actions'));
       await tester.pumpAndSettle();
       expect(byLogId('queue.action.start'), findsOneWidget);
+    });
+  });
+
+  testWidgets('offers no mapping on a job the server would not save one for', (
+    tester,
+  ) async {
+    // The fixture is printing; the route changes pending rows only.
+    final printing = QueueItem.fromJson({
+      ...readFixture('queue_item.json') as Map<String, dynamic>,
+      'printer_id': 1,
+    });
+
+    await tester.pumpWidget(_screen([printing]));
+    await tester.pumpAndSettle();
+    await tester.tap(byLogId('queue.actions'));
+    await tester.pumpAndSettle();
+
+    expect(byLogId('queue.action.preview'), findsOneWidget);
+    expect(byLogId('queue.action.mapping'), findsNothing);
+  });
+
+  group('the plate-clear icon on a row (#3576)', () {
+    QueueItem job({
+      bool clears = false,
+      List<bool> alternatives = const [],
+      String status = 'pending',
+    }) => QueueItem.fromJson({
+      ...readFixture('queue_item.json') as Map<String, dynamic>,
+      'status': status,
+      'clears_plate': clears,
+      if (alternatives.isNotEmpty)
+        'variants': [
+          for (final (i, f) in alternatives.indexed)
+            {
+              'library_file_id': i + 1,
+              'filename': 'f$i.3mf',
+              'target_model': i == 0 ? 'P1S' : 'X1C',
+              'position': i,
+              'clears_plate': f,
+            },
+        ],
+    });
+
+    final icon = find.byIcon(Icons.layers_clear_outlined);
+
+    /// The queue with [item] on it, from a bare tree: a scope that is still
+    /// there keeps the queue it was built with.
+    Future<void> show(WidgetTester tester, QueueItem item) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_screen([item]));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a job that clears its plate wears it, one that does not '
+        'does not', (tester) async {
+      await show(tester, job(clears: true));
+      expect(icon, findsOneWidget);
+
+      await show(tester, job());
+      expect(icon, findsNothing);
+    });
+
+    testWidgets('alternatives that differ wear it dimmed, all or none do not '
+        'differ', (tester) async {
+      await show(tester, job(alternatives: [true, false]));
+      final some = tester.widget<Icon>(icon).color;
+
+      await show(tester, job(clears: true, alternatives: [true, true]));
+      final all = tester.widget<Icon>(icon).color;
+
+      expect(icon, findsOneWidget);
+      expect(some, isNot(all), reason: 'some is not the colour of all');
+
+      await show(tester, job(alternatives: [false, false]));
+      expect(icon, findsNothing);
+    });
+
+    testWidgets('the screen reader hears it, and hears "some printers" for '
+        'alternatives that differ', (tester) async {
+      final handle = tester.ensureSemantics();
+      await show(tester, job(clears: true));
+      expect(
+        find.bySemanticsLabel(RegExp(pl.queueOptClearsPlate)),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(pl.queueClearsPlateSome)),
+        findsNothing,
+      );
+
+      await show(tester, job(alternatives: [true, false]));
+      expect(
+        find.bySemanticsLabel(RegExp(pl.queueClearsPlateSome)),
+        findsOneWidget,
+      );
+      handle.dispose();
     });
   });
 
@@ -437,6 +750,7 @@ void main() {
             ),
           ),
           requirePlateClearProvider.overrideWithValue(const AsyncData(false)),
+          printerStatusesProvider.overrideWith(_CleanPlateStatuses.new),
         ],
         child: plApp(const QueueScreen()),
       ),
@@ -531,7 +845,13 @@ void main() {
     late FakeQueue queue;
     late _HeldCommands commands;
 
-    Widget screen({AsyncValue<bool> gate = const AsyncValue.data(true)}) {
+    Widget screen({
+      AsyncValue<bool> gate = const AsyncValue.data(true),
+      bool? policy,
+      Future<List<Printer>> Function()? printers,
+      PrinterStatusesNotifier Function()? statuses,
+      PrintersRepository? printersRepository,
+    }) {
       queue = FakeQueue([pending]);
       commands = _HeldCommands();
       return ProviderScope(
@@ -543,7 +863,18 @@ void main() {
           // The scheduler gates on the plate, and this printer's is dirty —
           // the branch that sends a request before the start does.
           requirePlateClearProvider.overrideWithValue(gate),
-          printerStatusesProvider.overrideWith(_DirtyPlateStatuses.new),
+          printerStatusesProvider.overrideWith(
+            statuses ?? _DirtyPlateStatuses.new,
+          ),
+          if (printersRepository != null)
+            printersRepositoryProvider.overrideWithValue(printersRepository),
+          printerListProvider.overrideWith(
+            (ref) =>
+                printers?.call() ??
+                Future.value([
+                  Printer(id: 1, name: 'X1C', requirePlateClear: policy),
+                ]),
+          ),
           // The mapping sheet with nothing to map: one confirm button.
           printRequirementsProvider.overrideWith((ref, key) async => const []),
           mappingStatusProvider.overrideWith((ref, printerId) async => null),
@@ -570,6 +901,148 @@ void main() {
       await tester.pumpAndSettle();
       expect(commands.acks, 1, reason: 'the acknowledgement is on the wire');
     }
+
+    // The printer's own policy (#2860) decides before the app setting does, as
+    // the server applies it: the prompt must follow it in both directions.
+    for (final (setting, policy, asks) in [
+      (false, true, true),
+      (true, false, false),
+    ]) {
+      testWidgets(
+        'setting $setting with the printer saying $policy asks: $asks',
+        (tester) async {
+          await tester.pumpWidget(
+            screen(gate: AsyncValue.data(setting), policy: policy),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.byIcon(Icons.more_vert));
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(ListTile, pl.queueStart));
+          await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(FilledButton, pl.queueStart));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(pl.plateClearConfirm),
+            asks ? findsOneWidget : findsNothing,
+          );
+          if (!asks) {
+            expect(queue.started, [(item: 78, printer: 1)]);
+          }
+        },
+      );
+    }
+
+    /// Menu, Start, then the mapping sheet's confirm: the flow is now reading
+    /// the printer's policy.
+    Future<void> startThroughMapping(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile, pl.queueStart));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, pl.queueStart));
+      await tester.pump();
+    }
+
+    testWidgets('a plate cleared while the policy is read is not asked about', (
+      tester,
+    ) async {
+      // The reads after the first look are awaited, and the plate can be
+      // cleared on the dashboard or the web meanwhile: the prompt would end in
+      // the server's 400 and the start would be abandoned.
+      final held = Completer<List<Printer>>();
+      await tester.pumpWidget(
+        screen(gate: const AsyncValue.data(true), printers: () => held.future),
+      );
+      await tester.pumpAndSettle();
+
+      await startThroughMapping(tester);
+      ProviderScope.containerOf(
+        tester.element(find.byType(QueueScreen)),
+      ).read(printerStatusesProvider.notifier).plateGateAcknowledged(1);
+      held.complete([const Printer(id: 1, name: 'X1C')]);
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.plateClearConfirm), findsNothing);
+      expect(commands.acks, 0);
+      expect(queue.started, [(item: 78, printer: 1)]);
+    });
+
+    testWidgets('a status fetched for want of a cached one is read again', (
+      tester,
+    ) async {
+      // Nothing keeps a fetched status fresh, so the plate cleared while the
+      // policy is read would otherwise still be asked about, ending in a 400.
+      final held = Completer<List<Printer>>();
+      final repo = _ScriptedStatuses([true, false]);
+      await tester.pumpWidget(
+        screen(
+          gate: const AsyncValue.data(true),
+          printers: () => held.future,
+          statuses: _NoStatuses.new,
+          printersRepository: repo,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await startThroughMapping(tester);
+      held.complete([const Printer(id: 1, name: 'X1C')]);
+      await tester.pumpAndSettle();
+
+      expect(repo.asked, 2);
+      expect(find.text(pl.plateClearConfirm), findsNothing);
+      expect(queue.started, [(item: 78, printer: 1)]);
+    });
+
+    testWidgets('a printer that does not gate on the plate is not asked about '
+        'its status twice', (tester) async {
+      final repo = _ScriptedStatuses([true]);
+      await tester.pumpWidget(
+        screen(
+          policy: false,
+          statuses: _NoStatuses.new,
+          printersRepository: repo,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await startThroughMapping(tester);
+      await tester.pumpAndSettle();
+
+      expect(repo.asked, 1);
+      expect(queue.started, [(item: 78, printer: 1)]);
+    });
+
+    testWidgets(
+      'a policy edited since the list was last read is the one used',
+      (tester) async {
+        // A screen keeping the autoDispose list alive hands back what it read
+        // before the printer was edited, so the flow asks the server again.
+        bool? policy;
+        await tester.pumpWidget(
+          screen(
+            gate: const AsyncValue.data(false),
+            printers: () => Future.value([
+              Printer(id: 1, name: 'X1C', requirePlateClear: policy),
+            ]),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(QueueScreen)),
+        );
+        final keepAlive = container.listen(printerListProvider, (_, _) {});
+        addTearDown(keepAlive.close);
+        await container.read(printerListProvider.future);
+
+        policy = true; // edited in Edit printer after the list was read
+        await startThroughMapping(tester);
+        await tester.pumpAndSettle();
+
+        expect(find.text(pl.plateClearConfirm), findsOneWidget);
+      },
+    );
 
     testWidgets('a failure nobody predicted still reaches the user', (
       tester,
@@ -644,6 +1117,38 @@ void main() {
 }
 
 /// A plate the scheduler is waiting on, on a printer that is not reachable.
+class _CleanPlateStatuses extends PrinterStatusesNotifier {
+  @override
+  Map<int, PrinterStatus> build() => const {
+    1: PrinterStatus(id: 1, connected: true),
+  };
+}
+
+class _NoStatuses extends PrinterStatusesNotifier {
+  @override
+  Map<int, PrinterStatus> build() => const {};
+}
+
+/// Answers each status fetch with the next flag of the script, then the last.
+class _ScriptedStatuses extends PrintersRepository {
+  _ScriptedStatuses(this._script) : super(Dio());
+
+  final List<bool> _script;
+  int asked = 0;
+
+  @override
+  Future<PrinterStatus?> fetchStatus(int printerId) async {
+    final awaiting =
+        _script[asked < _script.length ? asked : _script.length - 1];
+    asked++;
+    return PrinterStatus(
+      id: printerId,
+      connected: true,
+      awaitingPlateClear: awaiting,
+    );
+  }
+}
+
 class _DirtyPlateStatuses extends PrinterStatusesNotifier {
   @override
   Map<int, PrinterStatus> build() => const {

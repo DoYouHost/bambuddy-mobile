@@ -160,6 +160,26 @@ class QueueSettingsScreen extends ConsumerWidget {
                 ? (v) => write(QueueSetting.shortestFirst, v)
                 : null,
           ),
+        if (has(QueueSetting.rereadSpools))
+          SettingsSwitchRow(
+            tag: 'queue_settings.reread_spools',
+            title: l10n.queueSettingsRereadSpoolsTitle,
+            subtitle: l10n.queueSettingsRereadSpoolsDesc,
+            value: settings.flag(QueueSetting.rereadSpools),
+            onChanged: writable
+                ? (v) => write(QueueSetting.rereadSpools, v)
+                : null,
+          ),
+        if (has(QueueSetting.inventoryColours))
+          SettingsSwitchRow(
+            tag: 'queue_settings.inventory_colours',
+            title: l10n.queueSettingsInventoryColoursTitle,
+            subtitle: l10n.queueSettingsInventoryColoursDesc,
+            value: settings.flag(QueueSetting.inventoryColours),
+            onChanged: writable
+                ? (v) => write(QueueSetting.inventoryColours, v)
+                : null,
+          ),
         if (has(QueueSetting.maxConcurrentUploads))
           _slider(
             ref,

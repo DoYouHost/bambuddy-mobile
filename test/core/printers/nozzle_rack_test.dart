@@ -69,6 +69,20 @@ void main() {
       expect(card.where((p) => p.mounted), isEmpty);
     });
 
+    test("a P3C's rack draws its seven positions", () {
+      final card = rackCardPositions(
+        [
+          nozzle(0, addr: 2),
+          for (var i = 0; i < 7; i++)
+            if (i != 2) nozzle(16 + i),
+        ],
+        rackPrinter: true,
+        rackSize: 7,
+      )!;
+      expect(card, hasLength(7));
+      expect(card[2].mounted, isTrue);
+    });
+
     test('an addr_id outside the rack places nothing', () {
       final card = rackCardPositions([
         nozzle(0, addr: 12),
@@ -369,33 +383,9 @@ void main() {
     });
   });
 
-  group('nozzleHighFlowStated', () {
-    test('HH is high flow, HS standard, and nothing else is stated', () {
-      expect(nozzleHighFlowStated('HH01'), isTrue);
-      expect(nozzleHighFlowStated('HS00'), isFalse);
-      expect(nozzleHighFlowStated('HT01'), isNull);
-      expect(nozzleHighFlowStated(''), isNull);
-      expect(nozzleHighFlowStated(null), isNull);
-    });
-
-    test('highFlowFromCode is built on it, and differs only where the server '
-        'and the web do', () {
-      // What the code states is the same answer in both ...
-      for (final code in ['HH01', 'hh00', ' HS00 ', 'HS']) {
-        expect(
-          highFlowFromCode(code),
-          nozzleHighFlowStated(code.trim().toUpperCase()),
-          reason: code,
-        );
-      }
-      // ... and the two differ only for a code that names neither: the web's
-      // card states nothing, the server's dispatch calls it standard.
-      expect(nozzleHighFlowStated('HT01'), isNull);
-      expect(highFlowFromCode('HT01'), isFalse);
-      expect(highFlowFromCode('X9'), isFalse);
-      // A blank is nothing in both, never standard.
-      expect(highFlowFromCode(''), isNull);
-      expect(nozzleHighFlowStated(''), isNull);
-    });
+  test('a code naming neither HH nor HS is standard to the dispatch', () {
+    expect(highFlowFromCode('HT01'), isFalse);
+    expect(highFlowFromCode('X9'), isFalse);
+    expect(highFlowFromCode(' hh00 '), isTrue);
   });
 }

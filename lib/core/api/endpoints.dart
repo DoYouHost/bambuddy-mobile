@@ -70,6 +70,11 @@ abstract final class Endpoints {
   // and `/printers` (without slash) returns 404 for authenticated requests.
   static const printers = '$apiPrefix/printers/';
 
+  /// The built-in inventory per type, colour and variant (server #3590). Takes
+  /// `queue:create` and `inventory:read`; empty on a Spoolman install.
+  static const printersInventoryFilaments =
+      '$apiPrefix/printers/inventory-filaments';
+
   /// Filaments currently loaded on active printers of a model (query `model`,
   /// optional `location`) — options for model-based filament overrides.
   static const printersAvailableFilaments =
@@ -159,6 +164,11 @@ abstract final class Endpoints {
   static String cameraSnapshot(int printerId) =>
       '$apiPrefix/printers/$printerId/camera/snapshot';
 
+  /// `{allowed}`: whether the camera may be opened now (#3854). Asked only for
+  /// an account on `camera:view_own`, so only of a server that has the route.
+  static String cameraAccess(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/access';
+
   // --- Printer storage / file manager ---
   // Browse the printer's own storage (SD/eMMC) over the server's FTP bridge.
   // All require the `PRINTERS_FILES` permission. `path` is a query parameter.
@@ -234,6 +244,12 @@ abstract final class Endpoints {
   static String printerClearPlate(int printerId) =>
       '$apiPrefix/printers/$printerId/clear-plate';
 
+  /// Put the plate changer's count back to its capacity once it was refilled
+  /// (`POST`, empty body; answers the printer row). 400 when the printer has no
+  /// capacity set. Bambuddy-side state only, so it needs no connection.
+  static String printerRefillPlates(int printerId) =>
+      '$apiPrefix/printers/$printerId/refill-plates';
+
   /// Clear the printer's active error dialog (`clean_print_error`) — one call
   /// per printer, not per error. Empty body. 400 when it is not connected.
   static String hmsClear(int printerId) =>
@@ -268,9 +284,8 @@ abstract final class Endpoints {
   /// own `MAX_CHAMBER_TEMP_C` — **60 up to 1.2.5.x, 65 from 1.2.6** (commit
   /// `b04664c6`). The bound is a `Query(le=…)`, so an older server answers 422
   /// rather than clamping; gate on [ServerVersion.chamberMaxTargetC]. Returns
-  /// 400 unless the model has an active chamber heater (H2C/H2D/H2D
-  /// Pro/H2S/X2D) — gate client-side via `supportsChamberHeater` before
-  /// calling.
+  /// 400 unless the model has an active chamber heater, which the status says
+  /// ([PrinterStatus.supportsChamberHeater]) — gate on it before calling.
   static String chamberTemperature(int printerId) =>
       '$apiPrefix/printers/$printerId/temperature/chamber';
 
@@ -376,6 +391,11 @@ abstract final class Endpoints {
   static String amsUnload(int printerId) =>
       '$apiPrefix/printers/$printerId/ams/unload';
 
+  /// Unload every loaded slot of an H3C's AMS 3H. 400 when the printer has no
+  /// AMS 3H or is not connected, 409 when no slot has its filament in a hotend.
+  static String amsUnloadAll(int printerId) =>
+      '$apiPrefix/printers/$printerId/ams/unload-all';
+
   /// Re-read one AMS slot's RFID tag. Path ids are **local** (unit id, slot
   /// within the unit) — not the global number [amsLoad] takes. Gated on
   /// `printers:ams_rfid`, a permission of its own: a key allowed to control the
@@ -470,6 +490,19 @@ abstract final class Endpoints {
   /// Present since server v0.1.2.
   static const queueBulk = '$apiPrefix/queue/bulk';
 
+  /// `POST` — `{item_ids}` (1 to 500): another copy of each queued or printing
+  /// job at the end of the queue. Answers `{created_ids, skipped_count}`: the
+  /// jobs it may not copy are counted, not refused. Needs `queue:create` (a key
+  /// with `can_queue`). Since server 1.3.3.
+  static const queueDuplicate = '$apiPrefix/queue/duplicate';
+
+  /// `GET` — what the waiting queue needs a person for, grouped by printer
+  /// (`QueueTodoResponse`, #3615): a plate to clear, a plate changer to refill,
+  /// filament to load, a staged job to start, a sensor or a power-on in the way.
+  /// Needs `queue:read` (a key's `can_read_status`). An older server reads
+  /// `todo` as a job id and answers 422.
+  static const queueTodo = '$apiPrefix/queue/todo';
+
   /// `POST` — acknowledge the failed prints behind a printer's
   /// `require_previous_success` gate and put the jobs it skipped back to
   /// `pending` (`print_queue.py::resume_queue_after_failure`, #1818). A printer
@@ -494,6 +527,11 @@ abstract final class Endpoints {
   /// (issue #35 — a print that failed on the machine while the row stayed
   /// `printing`). Present and unchanged since server v0.1.2.
   static String queueItemStop(int itemId) => '$apiPrefix/queue/$itemId/stop';
+
+  /// Ends the preheat or heat soak a job is in and sends it (`POST`, #3839);
+  /// 409 when the job is not in one.
+  static String queueItemStartNow(int itemId) =>
+      '$apiPrefix/queue/$itemId/start-now';
 
   /// `GET` since server v0.2.3, `POST` (group by hand) since v0.2.4.8; orders
   /// with per-plate targets, `PATCH` and [queueBatchDispatch] since 1.2.5.3
@@ -997,6 +1035,29 @@ abstract final class Endpoints {
   static String maintenanceHistory(int itemId) =>
       '$apiPrefix/maintenance/items/$itemId/history';
 
+  /// A printer's maintenance log, newest first (`MaintenanceLogPage`): `GET`
+  /// with `limit` (1..500, default 50) and `offset`; `DELETE` with
+  /// `older_than_days` (1..36500) removes the entries older than that and answers
+  /// `{deleted}`. Since server 1.3.2 (#3557).
+  static String maintenancePrinterLog(int printerId) =>
+      '$apiPrefix/maintenance/printers/$printerId/log';
+
+  /// `GET` — that printer's log as CSV.
+  static String maintenancePrinterLogExport(int printerId) =>
+      '$apiPrefix/maintenance/printers/$printerId/log/export';
+
+  /// `DELETE` with `older_than_days`: the cleanup across every printer the
+  /// caller may see (`{deleted}`). Needs `maintenance:delete`, which no API key
+  /// scope but `can_manage_maintenance` carries.
+  static const maintenanceLog = '$apiPrefix/maintenance/log';
+
+  /// `GET` — the log of every printer the caller may see, as CSV.
+  static const maintenanceLogExport = '$apiPrefix/maintenance/log/export';
+
+  /// `DELETE` — one entry of the log. The task's last reset stays as it is.
+  static String maintenanceLogEntry(int entryId) =>
+      '$apiPrefix/maintenance/log/$entryId';
+
   // --- Filaments: spool inventory ---
   //
   // Two backends under common interface (see [SpoolInventorySource]):
@@ -1006,6 +1067,11 @@ abstract final class Endpoints {
   /// List spools. Query: `include_archived=true|false`. Also `POST` —
   /// create spool (body `SpoolCreate`, returns `SpoolResponse`).
   static const inventorySpools = '$apiPrefix/inventory/spools';
+
+  /// `GET ?slicer_filament=` — the nozzle temperature range that preset
+  /// carries (#3769), all null when it cannot be told. Absent on older servers.
+  static const inventoryPresetNozzleRange =
+      '$apiPrefix/inventory/preset-nozzle-range';
 
   /// Bulk-create identical spools ("restock"). `POST` body
   /// `SpoolBulkCreate` (`{spool: SpoolCreate, quantity: 1..100}`), returns
@@ -1171,6 +1237,18 @@ abstract final class Endpoints {
   /// 500 ids and 404s if any id is unknown.
   static const inventoryLabels = '$apiPrefix/inventory/labels';
 
+  /// The server's own label printer (#3612): `202 {job_id, total}`, then
+  /// [labelPrintJob]. `inventory:update`, as a print uses up tape.
+  static const inventoryLabelsPrint = '$inventoryLabels/print';
+  static const projectLabelsPrint = '$apiPrefix/projects/labels/print';
+
+  /// `{id, state, total, printed, error}`, kept 15 minutes after it ends.
+  static String labelPrintJob(String id) => '$apiPrefix/labels/print-jobs/$id';
+
+  /// Prints a small label with the values sent, saved or not.
+  /// `settings:update`.
+  static const labelPrinterTest = '$apiPrefix/settings/label-printer/test';
+
   /// Saved custom label sheets (`LabelTemplateResponse[]`, server #3296) —
   /// `POST` here, `PUT`/`DELETE` on [labelTemplate]. One list for both
   /// inventory backends, and everyone on the install sees it.
@@ -1284,6 +1362,7 @@ abstract final class Endpoints {
   /// Spoolman counterpart of [inventoryLabels]. Note the path is NOT under
   /// `/spoolman/inventory/` — the label routes live at `/spoolman/labels`.
   static const spoolmanLabels = '$apiPrefix/spoolman/labels';
+  static const spoolmanLabelsPrint = '$spoolmanLabels/print';
 
   /// Spoolman counterpart of [inventorySpoolFilamentPresets]. Spoolman owns the
   /// spool, bambuddy owns the override rows, so they are stored locally and
@@ -1408,6 +1487,26 @@ abstract final class Endpoints {
   /// `{file_ids, tag_ids, action}` → `TagBulkAssignResponse`).
   static const libraryTagsBulkAssign = '$apiPrefix/library/tags/bulk-assign';
 
+  // --- 3D Filament Profiles (server #2981) ---
+
+  static const threedfpStatus = '$apiPrefix/threedfp/status';
+  static const threedfpAccount = '$apiPrefix/threedfp/account';
+  static const threedfpDeviceStart = '$apiPrefix/threedfp/device/start';
+  static const threedfpDevicePoll = '$apiPrefix/threedfp/device/poll';
+  static const threedfpDisconnect = '$apiPrefix/threedfp/disconnect';
+
+  /// `GET ?q=` — a barcode, a filament id or a link to a filament's page.
+  static const threedfpLookup = '$apiPrefix/threedfp/lookup';
+  static String threedfpFilament(int id) => '$apiPrefix/threedfp/filaments/$id';
+
+  /// `GET`/`PUT {filament_id}`. A Spoolman spool's id is Spoolman's own.
+  static String threedfpSpoolLink({
+    required bool spoolman,
+    required int spoolId,
+  }) =>
+      '$apiPrefix/threedfp/spool-links/'
+      '${spoolman ? 'spoolman' : 'inventory'}/$spoolId';
+
   // --- Library variant groups (server #671) ---
   //
   // The same job sliced for different printer models, grouped so a queue item
@@ -1428,11 +1527,6 @@ abstract final class Endpoints {
   /// files themselves are untouched).
   static String libraryVariantGroup(int groupId) =>
       '$apiPrefix/library/variant-groups/$groupId';
-
-  /// The group a file belongs to (`GET`) → `VariantGroupResponse`. 404 when the
-  /// file is in none, which is the ordinary case and not an error.
-  static String libraryVariantGroupByFile(int fileId) =>
-      '$apiPrefix/library/variant-groups/by-file/$fileId';
 
   /// Add a member (`POST`, body `{library_file_id, target_model?}`).
   static String libraryVariantGroupMembers(int groupId) =>
@@ -1618,6 +1712,14 @@ abstract final class Endpoints {
   /// which the built-in table cannot name. Needs a cloud login: without one
   /// the answer is an error, and the built-in names are all there is.
   static const cloudFilamentIdMap = '$apiPrefix/cloud/filament-id-map';
+
+  /// `POST` a JSON list of filament ids (`tray_info_idx`) → `{id: {name, k}}`, one
+  /// entry for **every** id asked, with an empty `name` where nothing resolved. The
+  /// server looks in its cache, then the caller's Bambu Cloud presets, then the
+  /// imported profiles, then the built-in table, so without a cloud login the answer
+  /// is still 200. An API key needs the cloud scope (403 without it, 401 for a key
+  /// that predates per-user ownership). This is the web's `cloudInfo` (`PrintersPage`).
+  static const cloudFilamentInfo = '$apiPrefix/cloud/filament-info';
 
   /// `GET` → the colour catalogue, `{colors: {hex: name}, by_material:
   /// {"material|hex": name}}`. Not gated on an inventory permission:

@@ -333,10 +333,19 @@ void main() {
       await pumpTile(tester, _printing, camera: true);
       await tester.pump();
       await tester.pump();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump();
+      // The decode runs on a real thread, so a fixed wait is too short on a
+      // loaded machine (a parallel run): wait until it lands, with a ceiling.
+      for (var i = 0; i < 100; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pump();
+        if (find.byType(RawImage).evaluate().isNotEmpty &&
+            tester.widget<RawImage>(find.byType(RawImage).first).image !=
+                null) {
+          break;
+        }
+      }
 
       expect(find.text(pl.wallLivePaused), findsOneWidget);
       final shot = tester.widget<RawImage>(find.byType(RawImage).first);

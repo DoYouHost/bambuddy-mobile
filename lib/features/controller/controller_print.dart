@@ -11,9 +11,11 @@ import '../../core/ams/filament_mapping.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/format/duration_format.dart';
 import '../../core/format/filament_colour.dart';
+import '../../core/ams/filament_scope.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/printer.dart';
+import '../../core/models/printer_capabilities.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/printers/gcode_compat.dart';
@@ -26,6 +28,7 @@ import '../archive/archive_providers.dart';
 import '../common/color_catalog.dart';
 import '../common/dash_async.dart';
 import '../queue/job_cost_providers.dart';
+import '../queue/mapping_slot_options.dart';
 import '../queue/queue_cost_center_state.dart';
 import '../queue/queue_create_service.dart';
 import '../queue/queue_drafts.dart';
@@ -166,6 +169,13 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
   Printer get _printer => widget.printer;
   QueueItem get _source => widget.draft;
   bool get _isArchive => _source.archiveId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final user = ref.read(currentUserProvider.notifier);
+    Future.microtask(user.rereadFilamentRules);
+  }
 
   /// The archive's id or the library file's: every route below is keyed by it
   /// together with [_isArchive].
@@ -459,6 +469,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     final comparison = queueMappingComparison(
       requirements: reqs.value ?? const [],
       status: status.value,
+      policies: ref.watch(filamentPoliciesProvider),
       startFrom: _manualMapping,
       remain: remain?.grams,
       preferLowestSetting: preferLowest,
@@ -466,7 +477,17 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     final waiting =
         (!reqs.hasValue && reqs.isLoading) ||
         (!status.hasValue && status.isLoading);
+    final policies = ref.watch(filamentPoliciesProvider);
+    final loaded = buildLoadedFilaments(status.value, policies: policies);
+    final blocked = blockedFilaments(reqs.value ?? const [], null, policies);
+    final blockedNote = blocked.isEmpty
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(bottom: DashSpace.sm),
+            child: FilamentBlockedNote(blocked),
+          );
     Widget row(int i) => _FilamentRow(
+      refused: blockedTrayFor(comparison[i], loaded, status.value),
       comparison: comparison[i],
       catalog: catalog,
       status: status.value,
@@ -505,6 +526,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
           children: [
             caption,
             const SizedBox(height: DashSpace.sm),
+            ?blockedNote,
             if (waiting)
               const Padding(
                 padding: EdgeInsets.all(DashSpace.lg),
@@ -530,6 +552,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
         children: [
           caption,
           const SizedBox(height: DashSpace.sm),
+          ?blockedNote,
           Expanded(
             child: waiting
                 ? const Center(child: CircularProgressIndicator())
@@ -747,6 +770,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     copies: _copies,
     costKey: _costKey,
     confirmOutcomeSticky: _confirmOutcomeSticky,
+    sourceClearsPlate: _source.clearsPlate,
     onOptions: (next) => setState(() => _options = next),
     onExtras: (next) => setState(() => _extras = next),
   );
@@ -766,6 +790,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     final comparison = queueMappingComparison(
       requirements: reqs ?? const [],
       status: ref.watch(mappingStatusProvider(_printer.id)).value,
+      policies: ref.watch(filamentPoliciesProvider),
       startFrom: _manualMapping,
     );
     final unmapped = comparison.where((c) => c.loaded == null).length;
@@ -810,6 +835,11 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
         refused == null &&
         compatible &&
         reqs != null &&
+        blockedFilaments(
+          reqs,
+          null,
+          ref.watch(filamentPoliciesProvider),
+        ).isEmpty &&
         costCenterAllowsCreate(billing);
     final noteText = Text(
       note,
@@ -954,6 +984,10 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
                     ? _options.nozzleOffsetCali
                     : null,
                 gcodeInjection: _injectionPayload,
+                // Only a choice made: untouched, the server takes the file's own.
+                clearsPlate: ref.read(clearsPlateProvider).orFalse
+                    ? _extras.clearsPlate
+                    : null,
                 preheatOverride: _extras.preheatOverride,
                 preheatChamberTargetOverride: _chamberPayload,
                 costCenterId: _costCenterPayload,
@@ -991,8 +1025,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
     _extras.costCenterId,
   )?.id;
 
-  bool get _dualNozzle =>
-      queueDualNozzleModels.contains(_printer.model?.toUpperCase());
+  bool get _dualNozzle => hasDualNozzle(_printer.model);
 
   /// Only while the server holds snippets: the flag does nothing without them.
   bool? get _injectionPayload =>
@@ -1011,6 +1044,7 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
         ),
         printers: ref.read(printersRepositoryProvider),
         printerId: _printer.id,
+        policies: ref.read(filamentPoliciesProvider),
         startFrom: _manualMapping ?? const [],
         preferLowestSetting: ref.read(preferLowestFilamentProvider).value,
       );
@@ -1261,12 +1295,16 @@ class _BarButtons extends StatelessWidget {
 class _FilamentRow extends StatelessWidget {
   const _FilamentRow({
     required this.comparison,
+    required this.refused,
     required this.catalog,
     required this.status,
     required this.onTap,
   });
 
   final FilamentComparison comparison;
+
+  /// The slot the user's filament rules keep this filament off (#3522).
+  final LoadedFilament? refused;
   final ColorCatalog catalog;
 
   /// The printer the file maps onto, which names its external inputs.
@@ -1280,7 +1318,9 @@ class _FilamentRow extends StatelessWidget {
     final req = comparison.requirement;
     final loaded = comparison.loaded;
     final unmatched =
-        loaded == null || comparison.status != FilamentMatch.match;
+        refused != null ||
+        loaded == null ||
+        comparison.status != FilamentMatch.match;
     final radius = BorderRadius.circular(DashSpace.md);
     return logTag(
       'controller.print.filament',
@@ -1325,7 +1365,16 @@ class _FilamentRow extends StatelessWidget {
                     color: t.textTertiary,
                   ),
                   Expanded(
-                    child: loaded == null
+                    child: refused != null
+                        ? _Slot(
+                            colour: refused!.color,
+                            title:
+                                '${_slotName(l10n, refused!)} · '
+                                '${refused!.type}',
+                            subtitle: blockedSlotText(l10n, refused!),
+                            warn: true,
+                          )
+                        : loaded == null
                         ? _Slot(
                             colour: null,
                             title: l10n.controllerPrintNotLoaded,

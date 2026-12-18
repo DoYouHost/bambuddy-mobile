@@ -610,9 +610,12 @@ void main() {
   });
 
   group('what is, by another road', () {
-    Future<AppErrorCode> codeOf(Dio dio) async {
+    Future<AppErrorCode> codeOf(
+      Dio dio, {
+      String url = 'https://printers.example.com/api/v1/x',
+    }) async {
       try {
-        await dio.get<Object?>('https://printers.example.com/api/v1/x');
+        await dio.get<Object?>(url);
       } on DioException catch (e) {
         return mapDioException(e).code;
       }
@@ -656,21 +659,18 @@ void main() {
     );
 
     test(
-      'is a refusal when the credential is for that canonical host',
+      'needs one when the request was only redirected to the credential\'s host',
       () async {
-        useTls(
-          null,
-          null,
-          ServiceToken(
-            host: 'www.example.com',
-            clientId: 'a',
-            clientSecret: 'b',
-          ),
-        );
+        // `dart:io` followed the redirect, so the credential never left.
+        useTls(null, null, _token);
+        final heard = <String>[];
+        EdgeSessionSignal.listener = (host, _) => heard.add(host);
         final code = await codeOf(
-          _dio(_Answer(hops: ['https://www.example.com/x', _login])),
+          _dio(_Answer(hops: ['https://printers.example.com/x', _login])),
+          url: 'https://example.com/api/v1/x',
         );
-        expect(code, AppErrorCode.edgeAccessRejected);
+        expect(code, AppErrorCode.edgeAccessRequired);
+        expect(heard, isEmpty);
       },
     );
 
@@ -681,7 +681,9 @@ void main() {
         useTls(null, null, _token);
         Object? error;
         try {
-          await _dio(_Answer()).get<Object?>('http://printers.example.com/x');
+          await _dio(
+            _Answer(hops: ['https://printers.example.com/x', _login]),
+          ).get<Object?>('http://printers.example.com/x');
         } on DioException catch (e) {
           error = e.error;
         }

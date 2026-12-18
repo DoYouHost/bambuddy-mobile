@@ -67,9 +67,12 @@ List<FactRow> _nozzleRows(
     // The code as the printer sent it, as the web does.
     null => type,
   };
-  final flow = switch (nozzleHighFlowStated(type)) {
-    true => l10n.nozzleFlowHigh,
-    false => l10n.nozzleFlowStandard,
+  final flow = switch (nozzleFlowOf(type)) {
+    NozzleFlow.standard => l10n.nozzleFlowStandard,
+    NozzleFlow.highFlow => l10n.nozzleFlowHigh,
+    NozzleFlow.tpuHighFlow => l10n.nozzleFlowTpuHigh,
+    NozzleFlow.tpu285 => l10n.nozzleFlowTpu285,
+    NozzleFlow.e3dHighFlow => l10n.nozzleFlowE3dHigh,
     null => '',
   };
   final wear = slot.wear;

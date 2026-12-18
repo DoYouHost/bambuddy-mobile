@@ -65,9 +65,14 @@ class MakerWorldDesign {
 }
 
 /// Model instance (plate/profile). `profileId` is what we send as `profile_id`
-/// on import.
+/// on import; `id` is what a model's address names (below).
 class MakerWorldInstance {
-  const MakerWorldInstance({this.profileId, required this.name, this.coverUrl});
+  const MakerWorldInstance({
+    this.instanceId,
+    this.profileId,
+    required this.name,
+    this.coverUrl,
+  });
 
   factory MakerWorldInstance.fromJson(Map<String, dynamic> json) {
     final profileId = _pickInt(json, ['profileId', 'profile_id', 'id']);
@@ -75,6 +80,7 @@ class MakerWorldInstance {
         _pickString(json, ['name', 'title', 'profileName']) ??
         (profileId != null ? 'Plate $profileId' : 'Plate');
     return MakerWorldInstance(
+      instanceId: toIntOrNull(json['id']),
       profileId: profileId,
       name: name,
       coverUrl: _pickString(json, [
@@ -87,6 +93,7 @@ class MakerWorldInstance {
     );
   }
 
+  final int? instanceId;
   final int? profileId;
   final String name;
   final String? coverUrl;
@@ -141,7 +148,9 @@ class MakerWorldResolvedModel {
 
   final int modelId;
 
-  /// Profile from URL fragment (`#profileId-`), if present.
+  /// The number in the address's `#profileId-` fragment, if any. Despite both
+  /// names it is an instance's `id`, not its `profileId` ([MakerWorldInstance]):
+  /// measured on makerworld.com and a live resolve answer.
   final int? profileId;
   final MakerWorldDesign design;
   final List<MakerWorldInstance> instances;

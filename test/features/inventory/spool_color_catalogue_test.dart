@@ -118,6 +118,15 @@ Future<_Shelf> _openForm(
 }
 
 Future<void> _openCatalogue(WidgetTester tester) async {
+  // The sheet's list builds lazily, and at large text the colour section is
+  // past what it has built.
+  await tester.scrollUntilVisible(
+    byLogId('spool_form.color_catalog'),
+    200,
+    scrollable: find
+        .descendant(of: find.byType(Form), matching: find.byType(Scrollable))
+        .first,
+  );
   await tester.ensureVisible(byLogId('spool_form.color_catalog'));
   await settle(tester);
   await tester.tap(byLogId('spool_form.color_catalog'));

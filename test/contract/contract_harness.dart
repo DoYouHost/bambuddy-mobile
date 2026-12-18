@@ -26,11 +26,13 @@ import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/group_write.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_create.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/user_write.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/account_repository.dart';
 import 'package:bambuddy_mobile/data/api_keys_repository.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
+import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/data/users_repository.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
@@ -38,6 +40,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
+import 'sent_writes.dart';
 
 /// Reason to skip, or `null` when a server was supplied. Pass straight to the
 /// `skip:` argument of `group`.
@@ -69,6 +72,17 @@ String? get brokerSkipReason =>
         ? 'BAMBUDDY_CONTRACT_BROKER / _BROKER_IP are unset'
         : null);
 
+/// A Bambu Studio sidecar (`ghcr.io/maziggy/bambu-studio-api`) the server under
+/// test can reach, for the tests that really slice.
+String? get contractSlicerUrl =>
+    Platform.environment['BAMBUDDY_CONTRACT_SLICER_URL'];
+
+String? get slicerSkipReason =>
+    brokerSkipReason ??
+    ((contractSlicerUrl ?? '').isEmpty
+        ? 'BAMBUDDY_CONTRACT_SLICER_URL is unset'
+        : null);
+
 /// A Spoolman the server under test can reach, as the server would address it:
 /// `http://<ip>:8000` on Docker's default bridge, which resolves no names. The Spoolman tests point the server at it for
 /// their own run and put the setting back after.
@@ -80,6 +94,28 @@ String? get contractSpoolmanUrl =>
 /// server's container wherever the host firewall drops that traffic.
 String? get contractWledUrl =>
     Platform.environment['BAMBUDDY_CONTRACT_WLED_URL'];
+
+/// The address of `tool/ci/fake_brother_ql.py` as the server reaches it, for
+/// the server's own label printer.
+String? get contractBrotherQlIp =>
+    Platform.environment['BAMBUDDY_CONTRACT_BROTHER_QL'];
+
+/// Set where the server under test was started with `THREEDFP_BASE_URL` on
+/// `tool/ci/fake_threedfp.py`; without it a lookup would leave for the real
+/// service.
+String? get threedfpSkipReason =>
+    contractSkipReason ??
+    (Platform.environment['BAMBUDDY_CONTRACT_THREEDFP'] == '1'
+        ? null
+        : 'BAMBUDDY_CONTRACT_THREEDFP is unset');
+
+/// Set where `tool/ci/fake_printer_ftp.py` takes the stand-in printer's files:
+/// without it a queued job is never dispatched.
+String? get printerFtpSkipReason =>
+    brokerSkipReason ??
+    (Platform.environment['BAMBUDDY_CONTRACT_PRINTER_FTP'] == '1'
+        ? null
+        : 'BAMBUDDY_CONTRACT_PRINTER_FTP is unset');
 
 String? get spoolmanSkipReason =>
     contractSkipReason ??
@@ -279,6 +315,74 @@ ProviderContainer contractContainer(Dio dio) {
   return container;
 }
 
+/// A printer of a test's own on the stand-in broker, for the caller to delete:
+/// the seeded X1C then stays as the other files expect it. Returns its id.
+Future<int> createBrokerPrinter(
+  Dio dio, {
+  required String name,
+  required String serial,
+  String model = 'X1C',
+}) async =>
+    (await dio.post<Map<String, dynamic>>(
+          Endpoints.printers,
+          data: {
+            'name': name,
+            'serial_number': serial,
+            'ip_address': contractBrokerIp,
+            'access_code': '12345678',
+            'model': model,
+          },
+        )).data!['id']
+        as int;
+
+/// The first status [ready] accepts of printer [printerId] while it publishes
+/// [report]. Published again on every poll: the server subscribes some time
+/// after the printer is created, and a report before that is lost.
+Future<PrinterStatus> reportUntil(
+  Dio dio, {
+  required int printerId,
+  required String serial,
+  required Map<String, Object?> report,
+  required String what,
+  required bool Function(PrinterStatus status) ready,
+  Duration within = const Duration(seconds: 30),
+}) {
+  final printers = PrintersRepository(dio);
+  return pollUntil(
+    what,
+    () async {
+      await publishReport(serial, report);
+      final status = await printers.fetchStatus(printerId);
+      return status != null && ready(status) ? status : null;
+    },
+    within: within,
+    every: const Duration(seconds: 2),
+  );
+}
+
+/// Replays the one write a widget test recorded as [recording] on printer
+/// [printerId], expects the server to take it, and returns its answer with the
+/// [command] the stand-in printer got for it.
+Future<({Response<dynamic> answer, Map<String, dynamic> command})>
+replayToPrinter(
+  Dio dio, {
+  required String serial,
+  required String recording,
+  required int printerId,
+  required String command,
+}) async {
+  final sent = recordedWrites(recording);
+  late List<Response<dynamic>> answers;
+  final received = await firstRequest(
+    serial,
+    () async => answers = await replayWrites(dio, sent, item: printerId),
+    where: (print) => print['command'] == command,
+  );
+  final answer = answers.single;
+  expect(answer.statusCode, 200, reason: '${answer.data}');
+  return (answer: answer, command: received);
+}
+
 /// One report from the stand-in printer, as a Bambu printer publishes it.
 Future<void> publishReport(String serial, Map<String, Object?> print) =>
     publishTopic('device/$serial/report', jsonEncode({'print': print}));
@@ -319,11 +423,13 @@ Future<Map<String, dynamic>> firstRequest(
   String serial,
   Future<void> Function() send, {
   required bool Function(Map<String, dynamic> print) where,
+  Duration within = const Duration(seconds: 15),
 }) async {
   final message = await firstMessage(
     'device/$serial/request',
     send,
     where: (m) => m['print'] is Map<String, dynamic> && where(m['print']),
+    within: within,
   );
   return message['print'] as Map<String, dynamic>;
 }
@@ -339,6 +445,7 @@ Future<Map<String, dynamic>> firstMessage(
   String topic,
   Future<void> Function() send, {
   required bool Function(Map<String, dynamic> message) where,
+  Duration within = const Duration(seconds: 15),
 }) async {
   final sub = await Process.start('docker', [
     'exec',
@@ -358,7 +465,7 @@ Future<Map<String, dynamic>> firstMessage(
     '-t',
     topic,
     '-W',
-    '20',
+    '${within.inSeconds + 5}',
   ]);
   final subscribed = Completer<void>();
   final found = Completer<Map<String, dynamic>>();
@@ -381,7 +488,7 @@ Future<Map<String, dynamic>> firstMessage(
   try {
     await subscribed.future.timeout(const Duration(seconds: 10));
     await send();
-    return await found.future.timeout(const Duration(seconds: 15));
+    return await found.future.timeout(within);
   } finally {
     await lines.cancel();
     sub.kill();
@@ -424,15 +531,18 @@ const _same = Object();
 /// The edit form's save of [printer] as the server holds it: every field its
 /// own, and every key the server served sent with its current value.
 ///
-/// [model], [wearCostPerHour] and [dispatchPriority] replace the row's value,
-/// and a null given is a null sent — which clears the field; leave one out to
-/// keep it. [served] narrows which optional keys go out, as an older server's
-/// row would.
+/// [model], [wearCostPerHour], [dispatchPriority], [requirePlateClear] and
+/// [plateCapacity] replace the row's value, and a null given is a null sent —
+/// which clears the field; leave one out to keep it. [served] narrows which
+/// optional keys go out, as an older server's row would.
 PrinterUpdate saveOf(
   Printer printer, {
   Object? model = _same,
   Object? wearCostPerHour = _same,
   Object? dispatchPriority = _same,
+  Object? requirePlateClear = _same,
+  Object? plateCapacity = _same,
+  bool? plateChangerShowCount,
   Set<String>? served,
 }) => PrinterUpdate(
   name: printer.name,
@@ -448,5 +558,12 @@ PrinterUpdate saveOf(
   dispatchPriority: identical(dispatchPriority, _same)
       ? printer.dispatchPriority
       : dispatchPriority as int?,
+  requirePlateClear: identical(requirePlateClear, _same)
+      ? printer.requirePlateClear
+      : requirePlateClear as bool?,
+  plateCapacity: identical(plateCapacity, _same)
+      ? printer.plateCapacity
+      : plateCapacity as int?,
+  plateChangerShowCount: plateChangerShowCount ?? printer.plateChangerShowCount,
   served: served ?? printer.servedKeys,
 );

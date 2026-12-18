@@ -40,23 +40,9 @@ class SmartPlugsState {
   /// Sticky: command returned 403 (key lacks permissions) → block control.
   final bool forbidden;
 
-  /// Plug the printer card shows as its power: assigned, enabled and marked
-  /// visible, and — when several qualify — the one the server would call the
-  /// main plug ([SmartPlug.compareAsMainPlug]). Taking the first match instead
-  /// put the power button on whichever plug the server listed first, an
-  /// enclosure fan as readily as the outlet the printer is plugged into.
-  ///
-  /// Unlike the server we still drop disabled and hidden plugs rather than only
-  /// ranking them down: hiding a plug is a preference the user set here, and we
-  /// poll live status for enabled plugs only.
-  SmartPlug? plugForPrinterCard(int printerId) {
-    SmartPlug? best;
-    for (final p in plugs) {
-      if (p.printerId != printerId || !p.visibleOnCard) continue;
-      if (best == null || SmartPlug.compareAsMainPlug(p, best) < 0) best = p;
-    }
-    return best;
-  }
+  /// The plug the printer card shows as its power ([SmartPlug.forPrinterCard]).
+  SmartPlug? plugForPrinterCard(int printerId) =>
+      SmartPlug.forPrinterCard(plugs, printerId);
 
   SmartPlugStatus? statusFor(int plugId) => statuses[plugId];
 

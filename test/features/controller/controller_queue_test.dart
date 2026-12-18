@@ -8,6 +8,7 @@ import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
@@ -153,6 +154,9 @@ void main() {
         overrides: [
           queueProvider.overrideWith(() => queue),
           requirePlateClearProvider.overrideWithValue(const AsyncData(false)),
+          // The dashboard has already told the app this printer's plate is
+          // clean; the start reads that before it asks anything of the server.
+          printerStatusesProvider.overrideWith(_CleanPlateStatuses.new),
           // The mapping step with nothing to map: one confirm button.
           printRequirementsProvider.overrideWith((ref, key) async => const []),
           mappingStatusProvider.overrideWith((ref, printerId) async => null),
@@ -436,9 +440,14 @@ void main() {
           fakeServerProfileOverride(),
           queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
           requirePlateClearProvider.overrideWithValue(const AsyncData(false)),
+          // Both filaments of `contract-probe.3mf`, which the recording is
+          // replayed on: a mapping that leaves one out is matched again by the
+          // server. Trays the other way round from the seeded printer's, so a
+          // mapping the server worked out itself would differ.
           printRequirementsProvider.overrideWith(
             (ref, key) async => const [
               FilamentRequirement(slotId: 1, type: 'PLA', color: '#FF0000'),
+              FilamentRequirement(slotId: 2, type: 'PLA', color: '#00FF00'),
             ],
           ),
           mappingStatusProvider.overrideWith(
@@ -448,7 +457,7 @@ void main() {
                 AmsUnit(
                   id: 0,
                   trays: [
-                    AmsTray(id: 0, trayType: 'PETG', trayColor: '00FF00FF'),
+                    AmsTray(id: 0, trayType: 'PLA', trayColor: '00FF00FF'),
                     AmsTray(id: 1, trayType: 'PLA', trayColor: 'FF0000FF'),
                   ],
                 ),
@@ -550,4 +559,14 @@ class _SlowQueue extends FakeQueue {
     state = const AsyncLoading<List<QueueItem>>();
     return Completer<void>().future;
   }
+}
+
+class _CleanPlateStatuses extends PrinterStatusesNotifier {
+  @override
+  Map<int, PrinterStatus> build() => const {
+    controllerTestPrinterId: PrinterStatus(
+      id: controllerTestPrinterId,
+      connected: true,
+    ),
+  };
 }

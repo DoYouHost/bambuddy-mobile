@@ -1,0 +1,17 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/maintenance/types",
+    "body": {
+      "name": "Purge chute",
+      "default_interval_hours": 50.0,
+      "interval_type": "prints",
+      "icon": "Droplet"
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/maintenance/printers/1/assign/9",
+    "body": null
+  }
+]

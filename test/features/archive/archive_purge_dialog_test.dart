@@ -29,7 +29,11 @@ class _HeldPreviews extends ArchiveRepository {
 }
 
 /// The archive screen with [repository] behind it, and its purge dialog open.
-Future<void> _openDialog(WidgetTester tester, _HeldPreviews repository) async {
+Future<void> _openDialog(
+  WidgetTester tester,
+  _HeldPreviews repository, {
+  double textScale = 1,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
@@ -44,7 +48,7 @@ Future<void> _openDialog(WidgetTester tester, _HeldPreviews repository) async {
         archiveRepositoryProvider.overrideWithValue(repository),
         noServerProfileOverride,
       ],
-      child: plApp(const ArchiveScreen()),
+      child: plApp(const ArchiveScreen(), builder: textScaled(textScale)),
     ),
   );
   await tester.pumpAndSettle();
@@ -94,4 +98,64 @@ void main() {
     expect(find.text(pl.archivePurgePreviewError), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
+
+  testWidgets('the favourites the purge keeps are named, under the count and '
+      'under "nothing to purge"', (tester) async {
+    final repository = _HeldPreviews();
+    await _openDialog(tester, repository);
+
+    repository.pending[90]!.complete(
+      const ArchivePurgePreview(count: 12, totalBytes: 2048, favoritesKept: 2),
+    );
+    await tester.pump();
+    expect(find.text(pl.archivePurgeFavoritesKept(2)), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownMenu<int>));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text(pl.archivePurgeDaysOption(365)).last);
+    await tester.pump(const Duration(milliseconds: 500));
+    repository.pending[365]!.complete(
+      const ArchivePurgePreview(favoritesKept: 5),
+    );
+    await tester.pump();
+
+    expect(find.text(pl.archivePurgeNothing), findsOneWidget);
+    expect(find.text(pl.archivePurgeFavoritesKept(5)), findsOneWidget);
+  });
+
+  testWidgets('with none kept, or a server that does not say, there is no '
+      'line', (tester) async {
+    final repository = _HeldPreviews();
+    await _openDialog(tester, repository);
+
+    repository.pending[90]!.complete(
+      const ArchivePurgePreview(count: 12, totalBytes: 2048),
+    );
+    await tester.pump();
+
+    expect(find.byIcon(Icons.star), findsNothing);
+  });
+
+  for (final scale in [1.0, 1.5, 2.0]) {
+    testWidgets(
+      'fits a small phone with the favourites line at ${scale}x text',
+      (tester) async {
+        useLogicalWindow(tester, const Size(360, 640));
+        final repository = _HeldPreviews();
+        await _openDialog(tester, repository, textScale: scale);
+
+        repository.pending[90]!.complete(
+          const ArchivePurgePreview(
+            count: 1234,
+            totalBytes: 987654321,
+            favoritesKept: 1234,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text(pl.archivePurgeFavoritesKept(1234)), findsOneWidget);
+      },
+    );
+  }
 }

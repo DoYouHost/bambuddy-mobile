@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/cost_center.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/printer.dart';
+import '../../core/models/printer_capabilities.dart';
 import '../../core/settings/print_options.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -26,6 +28,7 @@ import 'scale_to_fit.dart';
 class ControllerJobExtras {
   const ControllerJobExtras({
     this.confirmOutcome,
+    this.clearsPlate,
     this.preheatOverride = 'inherit',
     this.chamberTarget,
     this.requirePreviousSuccess = false,
@@ -36,6 +39,10 @@ class ControllerJobExtras {
 
   /// Null until the user touches the switch: the server's default applies.
   final bool? confirmOutcome;
+
+  /// Null until the user touches the row (#3576): the file's or archive's own
+  /// flag applies, which the server reads itself when none is sent.
+  final bool? clearsPlate;
 
   /// `inherit`, `on` or `off`, as the queue form sends it.
   final String preheatOverride;
@@ -51,6 +58,7 @@ class ControllerJobExtras {
 
   ControllerJobExtras copyWith({
     bool? confirmOutcome,
+    bool? clearsPlate,
     String? preheatOverride,
     ValueGetter<int?>? chamberTarget,
     bool? requirePreviousSuccess,
@@ -59,6 +67,7 @@ class ControllerJobExtras {
     int? costCenterId,
   }) => ControllerJobExtras(
     confirmOutcome: confirmOutcome ?? this.confirmOutcome,
+    clearsPlate: clearsPlate ?? this.clearsPlate,
     preheatOverride: preheatOverride ?? this.preheatOverride,
     chamberTarget: chamberTarget == null ? this.chamberTarget : chamberTarget(),
     requirePreviousSuccess:
@@ -86,6 +95,7 @@ Future<void> showControllerMoreOptions(
   required int copies,
   required JobCostKey? costKey,
   required bool confirmOutcomeSticky,
+  required bool sourceClearsPlate,
   required ValueChanged<PrintOptions> onOptions,
   required ValueChanged<ControllerJobExtras> onExtras,
 }) {
@@ -100,6 +110,7 @@ Future<void> showControllerMoreOptions(
       copies: copies,
       costKey: costKey,
       confirmOutcomeSticky: confirmOutcomeSticky,
+      sourceClearsPlate: sourceClearsPlate,
       onOptions: onOptions,
       onExtras: onExtras,
     ),
@@ -116,6 +127,7 @@ class _MoreDialog extends ConsumerStatefulWidget {
     required this.copies,
     required this.costKey,
     required this.confirmOutcomeSticky,
+    required this.sourceClearsPlate,
     required this.onOptions,
     required this.onExtras,
   });
@@ -132,6 +144,9 @@ class _MoreDialog extends ConsumerStatefulWidget {
   /// whatever the switch says, so it shows on and cannot be turned off, as on
   /// the phone's print form.
   final bool confirmOutcomeSticky;
+
+  /// What the file or archive being printed says about clearing its own plate.
+  final bool sourceClearsPlate;
   final ValueChanged<PrintOptions> onOptions;
   final ValueChanged<ControllerJobExtras> onExtras;
 
@@ -219,7 +234,7 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
     final held = ref.watch(awaitingReviewProvider);
     final snippets = ref.watch(gcodeSnippetModelsProvider).value ?? {};
     final model = widget.printer.model;
-    final dualNozzle = queueDualNozzleModels.contains(model?.toUpperCase());
+    final dualNozzle = hasDualNozzle(model);
     final chamberMax = ref.watch(chamberMaxTargetProvider);
     final target = _extras.chamberTarget;
     String onOff(bool v) => v ? l10n.commonOn : l10n.commonOff;
@@ -252,6 +267,7 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
         (v) => _setOptions(_options.copyWith(layerInspect: v)),
       ),
       if (ref.watch(queueOutcomeProvider).orFalse) _confirmOutcomeRow(l10n),
+      if (ref.watch(clearsPlateProvider).orFalse) _clearsPlateRow(l10n),
       if (dualNozzle)
         PrintOptionRow(
           id: 'controller.print.more.nozzle_offset',
@@ -362,6 +378,25 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
       onTap: unanswered || sticky
           ? null
           : () => _setExtras(_extras.copyWith(confirmOutcome: !value)),
+    );
+  }
+
+  /// The job clears its own plate (#3576). Locked without `printers:clear_plate`
+  /// unless the file already does, as on the phone's form.
+  Widget _clearsPlateRow(AppLocalizations l10n) {
+    final value = _extras.clearsPlate ?? widget.sourceClearsPlate;
+    final locked =
+        !ref.watch(permissionProvider(Permissions.printersClearPlate)) &&
+        !widget.sourceClearsPlate &&
+        !value;
+    return PrintOptionRow(
+      id: 'controller.print.more.clears_plate',
+      label: l10n.queueOptClearsPlate,
+      value: value ? l10n.commonOn : l10n.commonOff,
+      on: value,
+      onTap: locked
+          ? null
+          : () => _setExtras(_extras.copyWith(clearsPlate: !value)),
     );
   }
 

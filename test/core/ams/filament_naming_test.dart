@@ -59,6 +59,17 @@ void main() {
       expect(filamentIdFromSettingId('GFSL05'), 'GFL05');
     });
 
+    test('a support filament id is not read as a setting id', () {
+      expect(filamentIdFromSettingId('GFS99'), 'GFS99');
+      expect(filamentIdFromSettingId('GFS98'), 'GFS98');
+      expect(filamentIdFromSettingId('GFSS99_09'), 'GFS99');
+    });
+
+    test('SUNLU spells its setting ids its own way', () {
+      expect(filamentIdFromSettingId('GFSNLS03_04'), 'GFSNL03');
+      expect(filamentIdFromSettingId('GFSNL03'), 'GFSNL03');
+    });
+
     test('keeps a user preset id, minus the version suffix', () {
       expect(
         filamentIdFromSettingId('PFUS9ac902733670a9_02'),

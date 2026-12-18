@@ -338,6 +338,9 @@ void main() {
 /// Answers every poll with one printer, counting the calls. [hold] parks the
 /// next answer so a test can background the app mid-fetch.
 class _CountingTransport implements WearTransport {
+  @override
+  Future<Never?> getPlug(int printerId) async => null;
+
   _CountingTransport(this.onCall);
 
   final void Function() onCall;

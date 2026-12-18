@@ -21,6 +21,9 @@ import '../helpers.dart';
 /// before the watch gives up on it, which is the whole window this feature
 /// exists to fill.
 class _HangingTransport implements WearTransport {
+  @override
+  Future<Never?> getPlug(int printerId) async => null;
+
   final _answers = <Completer<WearFleet>>[];
   int calls = 0;
 

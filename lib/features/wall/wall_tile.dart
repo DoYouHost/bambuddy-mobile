@@ -1,13 +1,17 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:clock/clock.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/models/queue_preheat.dart';
+import '../common/queue_preheat_view.dart';
 import '../../core/format/duration_format.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/notifications/hms_catalog.dart';
 import '../../core/printers/offline_debounce.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../data/printers_repository.dart';
+import '../camera/camera_access.dart';
 import '../camera/camera_view.dart';
 import '../dashboard/widgets/printer_state_pill.dart';
 import 'wall_camera.dart';
@@ -18,7 +22,7 @@ import '../../l10n/app_localizations.dart';
 ///
 /// Offline follows the printer card's rule ([OfflineDebounce]), so the wall and
 /// the dashboard beneath it never disagree about the same printer.
-class WallTile extends StatefulWidget {
+class WallTile extends ConsumerStatefulWidget {
   const WallTile({
     super.key,
     required this.item,
@@ -36,10 +40,10 @@ class WallTile extends StatefulWidget {
   final DateTime? inTouchSince;
 
   @override
-  State<WallTile> createState() => _WallTileState();
+  ConsumerState<WallTile> createState() => _WallTileState();
 }
 
-class _WallTileState extends State<WallTile> {
+class _WallTileState extends ConsumerState<WallTile> {
   final _debounce = OfflineDebounce();
 
   // No status at all is the roster without a frame: unreachable, as the
@@ -86,8 +90,13 @@ class _WallTileState extends State<WallTile> {
             describe: HmsCatalog.instance.describe,
           );
     final printing = !offline && (status?.isPrinting ?? false);
+    final preheat = offline ? null : status?.shownPreheat;
     final progress = status?.progress;
-    if (widget.camera && !offline) {
+    // An account that may not watch gets the tile without a picture.
+    if (widget.camera &&
+        !offline &&
+        ref.watch(cameraAccessProvider(widget.item.printer.id)) ==
+            CameraAccess.allowed) {
       return _cameraTile(context, status: status, fault: fault);
     }
 
@@ -145,6 +154,7 @@ class _WallTileState extends State<WallTile> {
               ),
             ),
             if (printing) ..._progress(t, l10n, status!),
+            if (preheat != null) _preheating(t, l10n, status!, preheat),
           ],
         ),
       ),
@@ -268,6 +278,11 @@ class _WallTileState extends State<WallTile> {
                                         const SizedBox(height: DashSpace.sm),
                                         ..._progress(t, l10n, status!),
                                       ],
+                                      if (status?.shownPreheat
+                                          case final preheat?) ...[
+                                        const SizedBox(height: DashSpace.sm),
+                                        _preheating(t, l10n, status!, preheat),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -295,6 +310,45 @@ class _WallTileState extends State<WallTile> {
     accentInk: t.dangerInk,
     icon: Icons.error_outline_rounded,
     dense: true,
+  );
+
+  /// A job preheating the printer (#3839): the bar, the soak's countdown and
+  /// the job. No Start now, as on the web's wall.
+  Widget _preheating(
+    DashTokens t,
+    AppLocalizations l10n,
+    PrinterStatus status,
+    QueuePreheat preheat,
+  ) => PreheatClock(
+    preheat: preheat,
+    builder: (context, now) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PreheatBar(
+          preheat: preheat,
+          temperatures: status.temperatures,
+          height: DashSize.d4,
+          now: now,
+        ),
+        const SizedBox(height: DashSpace.sm),
+        Wrap(
+          spacing: DashSpace.md,
+          runSpacing: DashSpace.xs,
+          children: [
+            if (preheatTimeLeft(l10n, preheat, now) case final left?)
+              Text(left, style: t.monoValue),
+            if (preheat.jobName case final name?)
+              Text(
+                name,
+                style: t.monoLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
+        ),
+      ],
+    ),
   );
 
   List<Widget> _progress(

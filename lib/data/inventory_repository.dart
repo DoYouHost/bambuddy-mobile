@@ -7,6 +7,8 @@ import '../core/models/inventory.dart';
 import '../core/models/inventory_bulk.dart';
 import '../core/models/inventory_reference.dart';
 import '../core/models/spool_label.dart';
+import '../core/models/server_label_printer.dart';
+import '../core/models/spool_nozzle_range.dart';
 import '../core/models/spool_preset_override.dart';
 import 'inventory_source.dart';
 
@@ -113,7 +115,7 @@ class InventoryRepository {
   Future<List<SpoolAssignment>> fetchAssignments({int? printerId}) =>
       _on((s) => s.fetchAssignments(printerId: printerId));
 
-  Future<void> assignSpool(SpoolAssignmentDraft draft) =>
+  Future<SlotConfigOutcome> assignSpool(SpoolAssignmentDraft draft) =>
       _on((s) => s.assignSpool(draft));
 
   Future<void> unassignSpool(int printerId, int amsId, int trayId) =>
@@ -137,7 +139,7 @@ class InventoryRepository {
   Future<Spool> createSpool(SpoolDraft draft) =>
       _on((s) => s.createSpool(draft));
 
-  Future<int> bulkCreateSpools(SpoolDraft draft, int quantity) =>
+  Future<List<int?>> bulkCreateSpools(SpoolDraft draft, int quantity) =>
       _on((s) => s.bulkCreateSpools(draft, quantity));
 
   Future<Spool> updateSpool(int spoolId, SpoolDraft draft) =>
@@ -173,6 +175,9 @@ class InventoryRepository {
 
   Future<List<ColorEntry>> fetchColors() => _on((s) => s.fetchColors());
 
+  Future<NozzleRange?> fetchPresetNozzleRange(String slicerFilament) =>
+      _on((s) => s.fetchPresetNozzleRange(slicerFilament));
+
   Future<List<FilamentPreset>> fetchFilamentPresets() =>
       _on((s) => s.fetchFilamentPresets());
 
@@ -181,6 +186,9 @@ class InventoryRepository {
 
   Future<Uint8List> renderLabels(SpoolLabelRequest request) =>
       _on((s) => s.renderLabels(request));
+
+  Future<QueuedLabelJob> printLabels(SpoolLabelRequest request) =>
+      _on((s) => s.printLabels(request));
 
   /// Stock and spend per material number; [from]/[to] are inclusive calendar
   /// days and narrow only the consumption and cost. Empty on Spoolman, whose

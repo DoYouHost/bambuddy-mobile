@@ -270,6 +270,29 @@ it is shown and, for a session that may write server settings, edited on the not
 settings screen (`LowStockThresholdRow`); the stored `lowFilamentThreshold` stays where it
 is, used by the fallback and by a server that states no threshold.
 
+## A job waiting for filament
+
+`FilamentWaitMonitor`, from `GET /queue/todo` (the `load_filament` entries). Off by
+default. The server's own event (`on_filament_out_of_stock`, #3590) covers only filament
+out of stock and goes through its notification providers, so a user with both gets two.
+
+- **Polled** on service start and every five minutes: no socket frame says a job started
+  waiting.
+- **Which waits:** every one (the default), or only those with a `no_stock` filament. The
+  server sets `no_stock` only while `filament_override_inventory` is on, and only for a
+  filament the inventory once held (`_no_stock_left`): one it never had reads as "load it".
+- **Once per job** for "load it", once more if the inventory then runs out. A job is not
+  forgotten when it leaves the list: the server drops a hold while its printers are busy.
+  The last 200 are remembered, a job still waiting counting as the newest, and a change of
+  server forgets them all.
+- **One alert per thing to do**, so a batch waiting together is one notification. A model
+  job with several ways to go ahead names them all ("or"), and counts as out of stock only
+  when none of them can be opened by a spool on the shelf.
+- **Remembered before posted:** a service stopped in between loses an alert instead of
+  repeating it on every start.
+- A server without the route, or a session refused it, says nothing, and the switch is
+  hidden for the former.
+
 ## The alarm (#61)
 
 An alarm on top of the alerts, for the events worth waking up for. Settings:

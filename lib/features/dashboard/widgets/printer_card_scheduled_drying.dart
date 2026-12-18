@@ -132,11 +132,7 @@ class _ScheduledDryingRowState extends ConsumerState<_ScheduledDryingRow> {
         DashSpace.sm,
         DashSpace.sm,
       ),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: DashAlpha.faint),
-        borderRadius: BorderRadius.circular(DashRadius.md),
-        border: Border.all(color: accent.withValues(alpha: DashAlpha.outline)),
-      ),
+      decoration: t.tintBox(accent, radius: DashRadius.md),
       child: Row(
         children: [
           Icon(

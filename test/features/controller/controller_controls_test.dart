@@ -12,6 +12,7 @@ import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
 import 'package:bambuddy_mobile/features/controller/controller_overview.dart';
 import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/smart_plugs_providers.dart';
+import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,14 @@ class _Plugs extends SmartPlugsNotifier {
     calls.add((id: plugId, action: action));
     return ActionOutcome.ok;
   }
+}
+
+/// The socket's frames, pushed by hand.
+class _LiveStatuses extends PrinterStatusesNotifier {
+  @override
+  Map<int, PrinterStatus> build() => const {};
+
+  void push(PrinterStatus status) => state = {status.id: status};
 }
 
 SmartPlugsState _plug({bool monitorOnly = false, bool reachable = true}) =>
@@ -111,6 +120,7 @@ void main() {
     WidgetTester tester,
     PrinterStatus status, {
     SmartPlugsState? plugState,
+    _LiveStatuses? statuses,
   }) async {
     useLogicalWindow(tester, _phone);
     commands = RecordingCommands();
@@ -135,7 +145,9 @@ void main() {
             ],
           ),
         ),
-        inertStatusesOverride,
+        statuses == null
+            ? inertStatusesOverride
+            : printerStatusesProvider.overrideWith(() => statuses),
       ],
     );
     await tester.pump();
@@ -505,6 +517,28 @@ void main() {
 
       expect(plugs.calls, isEmpty);
     });
+
+    testWidgets(
+      'a print that starts while the question is up keeps the power',
+      (tester) async {
+        final statuses = _LiveStatuses();
+        await pump(
+          tester,
+          _printing(state: 'IDLE'),
+          plugState: _plug(),
+          statuses: statuses,
+        );
+        await tester.tap(byLogId('controller.smart_plug'));
+        await settle(tester);
+
+        statuses.push(_printing());
+        await tester.pump();
+        await tester.tap(byLogId('controller.smart_plug_confirm.confirm'));
+        await settle(tester);
+
+        expect(plugs.calls, isEmpty);
+      },
+    );
 
     testWidgets('confirming switches it off', (tester) async {
       await pump(tester, _printing(state: 'IDLE'), plugState: _plug());

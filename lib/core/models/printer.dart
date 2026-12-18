@@ -21,6 +21,10 @@ class Printer {
     this.autoArchive,
     this.wearCostPerHour,
     this.dispatchPriority,
+    this.requirePlateClear,
+    this.plateCapacity,
+    this.platesRemaining,
+    this.plateChangerShowCount = true,
     this.servedKeys = const {},
     this.wledConfig,
   });
@@ -51,6 +55,22 @@ class Printer {
   /// `priority` (#2915): lowest first, null last.
   final int? dispatchPriority;
 
+  /// This printer's own answer to the app-wide **Require plate clear** setting
+  /// (#2860): true or false decides for it, null follows the setting.
+  final bool? requirePlateClear;
+
+  /// How many plates the printer's plate changer holds (#3575); null = no
+  /// changer, so nothing is counted.
+  final int? plateCapacity;
+
+  /// Plates left in it. Null with a [plateCapacity] set reads as empty, the
+  /// same fail-safe the server's scheduler uses.
+  final int? platesRemaining;
+
+  /// Whether the card shows the count; an empty changer is shown regardless.
+  @JsonKey(defaultValue: true)
+  final bool plateChangerShowCount;
+
   /// Every key the server sent for this printer, null values included. A field
   /// that landed in a later release is a silent drop on an older server — a
   /// `PATCH` takes it and keeps nothing — so its key being here is the only
@@ -64,6 +84,24 @@ class Printer {
   /// `dispatch_priority` (#2915) is sent, null or not, from 1.3.2.
   bool get servesDispatchPriority =>
       servedKeys.contains(PrinterKey.dispatchPriority);
+
+  /// `require_plate_clear` (#2860) is sent, null or not, from 1.3.3.
+  bool get servesRequirePlateClear =>
+      servedKeys.contains(PrinterKey.requirePlateClear);
+
+  /// `plate_capacity` (#3575) is sent, null or not, from 1.3.3. Its sibling
+  /// fields landed with it.
+  bool get servesPlateChanger => servedKeys.contains(PrinterKey.plateCapacity);
+
+  /// Plates left, floored at zero; null where nothing is counted. A capacity
+  /// below 1 is no changer: the server refuses to store one, but a row read back
+  /// is not checked, and `clamp` throws on an upper bound under the lower.
+  int? get platesLeft {
+    final capacity = plateCapacity;
+    return capacity == null || capacity < 1
+        ? null
+        : (platesRemaining ?? 0).clamp(0, capacity);
+  }
 
   /// Null both for a printer with no WLED mapping and for a server older than
   /// it; `PrintersRepository.wledCapability` tells the two apart.
@@ -82,6 +120,9 @@ Object? _keysOf(Map<dynamic, dynamic> json, String _) =>
 abstract final class PrinterKey {
   static const wearCostPerHour = 'wear_cost_per_hour';
   static const dispatchPriority = 'dispatch_priority';
+  static const requirePlateClear = 'require_plate_clear';
+  static const plateCapacity = 'plate_capacity';
+  static const plateChangerShowCount = 'plate_changer_show_count';
 }
 
 /// The distinct models of [printers], sorted, spelled exactly as the server

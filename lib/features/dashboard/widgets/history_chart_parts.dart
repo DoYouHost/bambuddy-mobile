@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'package:app_util/app_util.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -119,36 +122,77 @@ HistoryWindow historyWindow(BuildContext context, int hours) {
   );
 }
 
-/// Axis titles of a history chart: the value on the left, four time labels
-/// across [window] at the bottom. Both sheets share this exact layout.
+/// Axis titles of a history chart: the value on the left, time labels across
+/// [window] at the bottom, up to four as the text size allows. Both sheets share
+/// this exact layout.
+///
+/// Neither axis labels its upper end, and the bottom one neither end: fl_chart
+/// puts those beside the ticks of the interval, where they run into them.
 FlTitlesData historyAxes({
+  required BuildContext context,
   required TextStyle? axis,
   required HistoryWindow window,
-}) => FlTitlesData(
-  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-  leftTitles: AxisTitles(
-    sideTitles: SideTitles(
-      showTitles: true,
-      reservedSize: DashSize.d40,
-      getTitlesWidget: (v, meta) => Text(v.toInt().toString(), style: axis),
-    ),
-  ),
-  bottomTitles: AxisTitles(
-    sideTitles: SideTitles(
-      showTitles: true,
-      reservedSize: DashSize.d24,
-      interval: (window.maxX - window.minX) / 4,
-      getTitlesWidget: (v, meta) => Padding(
-        padding: const EdgeInsets.only(top: DashSpace.xs),
-        child: Text(
-          window.bottomLabel(DateTime.fromMillisecondsSinceEpoch(v.toInt())),
-          style: axis,
-        ),
+}) {
+  // One width for every tick, the widest a time or date gets. Measured one by
+  // one, "12:47 PM" and "6:47 AM" disagree on which ticks to name, and name
+  // two that touch or none at all.
+  final width = [
+    for (final hour in const [10, 22])
+      textWidth(
+        context,
+        window.bottomLabel(DateTime(2026, 12, 28, hour, 58)),
+        axis ?? const TextStyle(),
+      ),
+  ].reduce(math.max);
+  return FlTitlesData(
+    topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+    rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+    leftTitles: AxisTitles(
+      sideTitles: SideTitles(
+        showTitles: true,
+        maxIncluded: false,
+        reservedSize: DashSize.d40,
+        getTitlesWidget: (v, meta) => Text(v.toInt().toString(), style: axis),
       ),
     ),
-  ),
-);
+    bottomTitles: AxisTitles(
+      sideTitles: SideTitles(
+        showTitles: true,
+        minIncluded: false,
+        maxIncluded: false,
+        reservedSize: MediaQuery.textScalerOf(context).scale(DashSize.d24),
+        interval: (window.maxX - window.minX) / 4,
+        getTitlesWidget: (v, meta) {
+          // Centred on its tick: nearer an end than half its width, it would be
+          // cut at the chart's edge or run into the other axis.
+          if (meta.axisPosition < width / 2 ||
+              meta.axisPosition > meta.parentAxisSize - width / 2) {
+            return const SizedBox.shrink();
+          }
+          // At a large text size the ticks stand closer than a label is wide.
+          final spacing =
+              meta.parentAxisSize *
+              meta.appliedInterval /
+              (meta.max - meta.min);
+          final every = ((width + DashSpace.sm) / spacing).ceil();
+          // Counted from the first tick that fits, so one is always named.
+          final fitting = ((meta.axisPosition - width / 2) / spacing).floor();
+          if (fitting % every != 0) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(top: DashSpace.xs),
+            child: Text(
+              window.bottomLabel(
+                DateTime.fromMillisecondsSinceEpoch(v.toInt()),
+              ),
+              style: axis,
+              softWrap: false,
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
 
 /// One plotted series, in the app's line-chart style.
 ///

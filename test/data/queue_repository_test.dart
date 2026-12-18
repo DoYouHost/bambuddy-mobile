@@ -2,6 +2,7 @@ import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/core/models/calibration_option.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/core/models/variant_group.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -610,6 +611,217 @@ void main() {
     });
   });
 
+  group('clears its own plate (#3576)', () {
+    Map<String, dynamic> row({
+      bool? clears,
+      List<Map<String, dynamic>>? variants,
+    }) => {
+      ...readFixture('queue_item.json') as Map<String, dynamic>,
+      'clears_plate': ?clears,
+      'variants': ?variants,
+    };
+
+    test('a row that carries the flag shows the server keeps it', () async {
+      adapter.onGet(
+        '/api/v1/queue/',
+        (server) => server.reply(200, [row(clears: true)]),
+      );
+
+      final item = (await repo.fetch()).single;
+
+      expect(repo.clearsPlateCapability.observedAnswer, isTrue);
+      expect(item.clearsPlate, isTrue);
+    });
+
+    test('a row without it is an older server', () async {
+      adapter.onGet(
+        '/api/v1/queue/',
+        (server) => server.reply(200, [readFixture('queue_item.json')]),
+      );
+
+      final item = (await repo.fetch()).single;
+
+      expect(repo.clearsPlateCapability.observedAnswer, isFalse);
+      expect(item.clearsPlate, isFalse);
+    });
+
+    test('an empty queue says nothing either way', () async {
+      adapter.onGet('/api/v1/queue/', (server) => server.reply(200, []));
+
+      await repo.fetch();
+
+      expect(repo.clearsPlateCapability.observedAnswer, isNull);
+    });
+
+    test('alternatives that differ read as partial, all or none do not', () {
+      PrintVariant v(bool clears) => PrintVariant(
+        libraryFileId: 1,
+        filename: 'a.3mf',
+        targetModel: 'X1C',
+        position: 0,
+        clearsPlate: clears,
+      );
+      QueueItem item(List<bool> flags) => QueueItem.fromJson({
+        ...readFixture('queue_item.json') as Map<String, dynamic>,
+        'variants': [
+          for (final (i, f) in flags.indexed)
+            {
+              'library_file_id': i,
+              'filename': 'a$i.3mf',
+              'target_model': 'X1C',
+              'position': i,
+              'clears_plate': f,
+            },
+        ],
+      });
+
+      expect(item([true, false]).clearsPlatePartially, isTrue);
+      expect(item([true, true]).clearsPlatePartially, isFalse);
+      expect(item([false, false]).clearsPlatePartially, isFalse);
+      expect(item(const []).clearsPlatePartially, isFalse);
+      expect(v(true).clearsPlate, isTrue);
+    });
+
+    test('the flag rides with a create, an update and a bulk update', () async {
+      adapter
+        ..onPost(
+          '/api/v1/queue/',
+          (server) => server.reply(200, null),
+          data: {'archive_id': 77, 'quantity': 1, 'clears_plate': true},
+        )
+        ..onPatch(
+          '/api/v1/queue/5',
+          (server) => server.reply(200, null),
+          data: {'clears_plate': false},
+        )
+        ..onPatch(
+          '/api/v1/queue/bulk',
+          (server) =>
+              server.reply(200, {'updated_count': 2, 'skipped_count': 0}),
+          data: {
+            'item_ids': [5, 6],
+            'clears_plate': true,
+          },
+        );
+
+      await repo.addFromArchive(
+        77,
+        options: const QueueCreateOptions(clearsPlate: true),
+      );
+      await repo.updateItem(5, clearsPlate: false);
+      final result = await repo.bulkUpdate([
+        5,
+        6,
+      ], const QueueBulkChanges(clearsPlate: true));
+
+      expect(result.updated, 2);
+    });
+
+    test('an untouched flag is left out, so the server inherits it', () async {
+      adapter.onPost(
+        '/api/v1/queue/',
+        (server) => server.reply(200, null),
+        data: {'archive_id': 77, 'quantity': 1},
+      );
+
+      await repo.addFromArchive(77, options: const QueueCreateOptions());
+    });
+
+    test('a bulk change with only the flag is not empty, and none is', () {
+      expect(const QueueBulkChanges(clearsPlate: false).isEmpty, isFalse);
+      expect(const QueueBulkChanges().isEmpty, isTrue);
+    });
+
+    test(
+      'a refused switch-on keeps the sentence that names the permission',
+      () async {
+        adapter.onPatch(
+          '/api/v1/queue/5',
+          (server) => server.reply(403, {
+            'detail': 'Setting clears_plate requires printers:clear_plate',
+          }),
+          data: {'clears_plate': true},
+        );
+
+        await expectLater(
+          repo.updateItem(5, clearsPlate: true),
+          throwsA(
+            isA<AuthException>().having(
+              (e) => e.detail,
+              'detail',
+              contains('printers:clear_plate'),
+            ),
+          ),
+        );
+      },
+    );
+  });
+
+  group('the to-do list (#3615)', () {
+    const todo = '/api/v1/queue/todo';
+
+    test('a 200 is read, and says the server has the route', () async {
+      adapter.onGet(
+        todo,
+        (server) => server.reply(200, {
+          'count': 1,
+          'groups': [
+            {
+              'printer_id': 3,
+              'printer_name': 'A1 mini',
+              'entries': [
+                {'kind': 'plate_clear', 'jobs': <Object>[]},
+              ],
+            },
+          ],
+        }),
+      );
+
+      final got = await repo.fetchTodo();
+
+      expect(got.count, 1);
+      expect(repo.todoCapability.observedAnswer, isTrue);
+    });
+
+    for (final status in [422, 404]) {
+      test(
+        'an older server\'s $status is nothing to do, and no route',
+        () async {
+          // `todo` is read as a job id there, which is no int.
+          adapter.onGet(
+            todo,
+            (server) => server.reply(status, {'detail': 'x'}),
+          );
+
+          final got = await repo.fetchTodo();
+
+          expect(got.count, 0);
+          expect(repo.todoCapability.observedAnswer, isFalse);
+        },
+      );
+    }
+
+    test('a refusal is this session\'s, not the server\'s age', () async {
+      adapter.onGet(todo, (server) => server.reply(403, {'detail': 'no'}));
+
+      final got = await repo.fetchTodo();
+
+      expect(got.count, 0);
+      expect(
+        repo.todoCapability.observedAnswer,
+        isFalse,
+        reason: 'refused reads as unavailable to this session',
+      );
+    });
+
+    test('a 500 is an error, not an old server', () async {
+      adapter.onGet(todo, (server) => server.reply(500, {'detail': 'boom'}));
+
+      await expectLater(repo.fetchTodo(), throwsA(isA<ApiException>()));
+      expect(repo.todoCapability.observedAnswer, isNull);
+    });
+  });
+
   group('calibrations on save', () {
     /// Repository asking the stubbed server for its version.
     QueueRepository repoFor(String version) {
@@ -1003,6 +1215,45 @@ void main() {
         expect(got.total, 230);
         expect(got.serverOrdered, isTrue);
       });
+
+      test(
+        'the history alone answers whether the flag is kept (#3576)',
+        () async {
+          // The active queue can be empty, and then it answers nothing.
+          for (final (rows, kept) in [
+            (
+              [
+                {
+                  'id': 1,
+                  'position': 1,
+                  'status': 'completed',
+                  'clears_plate': false,
+                },
+              ],
+              true,
+            ),
+            (
+              [
+                {'id': 1, 'position': 1, 'status': 'completed'},
+              ],
+              false,
+            ),
+          ]) {
+            dio = testDio();
+            adapter = mockServer(dio);
+            repo = QueueRepository(dio);
+            adapter.onGet(
+              history,
+              (server) => server.reply(200, {'items': rows, 'total': 1}),
+              queryParameters: page,
+            );
+
+            await read();
+
+            expect(repo.clearsPlateCapability.observedAnswer, kept);
+          }
+        },
+      );
 
       test(
         'an older server: the whole history, asked once per server',

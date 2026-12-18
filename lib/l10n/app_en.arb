@@ -2587,19 +2587,19 @@
       }
     }
   },
-  "maintenanceDueIn": "Due in {hours} h",
+  "maintenanceDueIn": "Due in {duration}",
   "@maintenanceDueIn": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },
-  "maintenanceOverdueBy": "Overdue by {hours} h",
+  "maintenanceOverdueBy": "Overdue by {duration}",
   "@maintenanceOverdueBy": {
     "placeholders": {
-      "hours": {
-        "type": "int"
+      "duration": {
+        "type": "String"
       }
     }
   },
@@ -3007,10 +3007,10 @@
   "fmNotesNone": "No notes",
   "fmNotesEdit": "Edit notes",
   "fmNotesSaved": "Notes saved",
-  "fmGroupAsVariants": "Group as alternatives",
+  "fmGroupAsVariants": "Group as versions",
   "fmQueueAsVariants": "Queue as one job",
-  "fmUngroupVariants": "Ungroup alternatives",
-  "fmVariantsGrouped": "{count} files grouped as alternatives",
+  "fmUngroupVariants": "Ungroup",
+  "fmVariantsGrouped": "{count} files grouped as versions",
   "@fmVariantsGrouped": {
     "placeholders": {
       "count": {
@@ -3018,8 +3018,8 @@
       }
     }
   },
-  "fmVariantsUngrouped": "Alternatives ungrouped",
-  "fmVariantsMemberCount": "{count} alternatives",
+  "fmVariantsUngrouped": "Versions ungrouped",
+  "fmVariantsMemberCount": "{count} versions",
   "@fmVariantsMemberCount": {
     "placeholders": {
       "count": {
@@ -3492,7 +3492,6 @@
   "@mfErrFailed": {
     "description": "Manyfold tab: error text for server code manyfold_failed"
   },
-  "mwIntro": "Paste a MakerWorld model URL to import and print it directly from Bambuddy.",
   "mwUrlHint": "https://makerworld.com/en/models/… or any MakerWorld link",
   "mwResolve": "Resolve",
   "mwEnterUrl": "Enter a MakerWorld URL",
@@ -7077,7 +7076,7 @@
   },
   "announcementsNew": "New",
   "announcementsReadMore": "Read more",
-  "announcementsSource": "From the Bambuddy maintainers, fetched from GitHub.",
+  "announcementsSource": "Bambuddy entries come from its maintainers, fetched from GitHub.",
   "announcementLevelInfo": "Info",
   "announcementLevelImportant": "Important",
   "announcementLevelCritical": "Critical",
@@ -7971,5 +7970,1281 @@
   "edgeSessionBanner": "Cloudflare session expired",
   "notifEdgeTokenTitle": "Cloudflare refused the service token",
   "notifEdgeTokenBody": "Alerts are off. Replace the service token to turn them back on.",
-  "edgeTokenBanner": "Cloudflare refused the service token"
+  "edgeTokenBanner": "Cloudflare refused the service token",
+  "amsUnloadAll": "Unload all",
+  "amsUnloadAllTitle": "Unload all slots?",
+  "amsUnloadAllMessage": "The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.",
+  "@amsUnloadAllMessage": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "amsUnloadAllStarted": "Unloading all loaded slots. When the printer asks, pull the filament out of the {unit} by hand.",
+  "@amsUnloadAllStarted": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "amsUnloadAllNoneLoaded": "No slot has its filament in a hotend",
+  "queueDuplicateAdded": "{count, plural, =1{Added 1 copy to the end of the queue} other{Added {count} copies to the end of the queue}}",
+  "@queueDuplicateAdded": {
+    "description": "Toast after duplicating queue jobs: the copies made",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueDuplicateSkipped": "{count, plural, =1{Added 1 copy} other{Added {count} copies}}; {skipped, plural, =1{1 job can't be duplicated} other{{skipped} jobs can't be duplicated}}",
+  "@queueDuplicateSkipped": {
+    "description": "Toast after duplicating queue jobs when the server left some out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "queueDuplicateNone": "None of these can be duplicated",
+  "queueDuplicate": "Duplicate",
+  "@queueDuplicate": {
+    "description": "Row menu entry and selection-bar tooltip that queues another copy of the job (queue duplicate)."
+  },
+  "maintenanceLog": "Maintenance log",
+  "@maintenanceLog": {
+    "description": "Tooltip of the Maintenance app-bar icon that opens the log of resets."
+  },
+  "maintenanceLogTitle": "Log · {printer}",
+  "@maintenanceLogTitle": {
+    "description": "Title of the maintenance log screen: the printer whose log is shown.",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogEmpty": "No maintenance has been logged for this printer yet",
+  "maintenanceLogLoadMore": "Load more · {shown} of {total}",
+  "@maintenanceLogLoadMore": {
+    "description": "Button under the maintenance log: how many entries are shown of how many the server holds.",
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceLogHours": "{hours} h",
+  "@maintenanceLogHours": {
+    "description": "The printer's running hours when a task was reset, in a log row.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceLogExportPrinter": "Export CSV, this printer",
+  "maintenanceLogExportAll": "Export CSV, all printers",
+  "maintenanceLogCleanUpPrinter": "Clean up, this printer…",
+  "maintenanceLogCleanUpAll": "Clean up, all printers…",
+  "maintenanceLogSaved": "Log saved: {name}",
+  "@maintenanceLogSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogCleanUpTitle": "Delete old log entries?",
+  "maintenanceLogCleanUpMessage": "Permanently deletes the entries of {printer} older than the age you choose. The last day always stays, and the tasks' counters are not changed. Export the log first to keep a copy.",
+  "@maintenanceLogCleanUpMessage": {
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogCleanUpMessageAll": "Permanently deletes the entries of every printer you can see that are older than the age you choose. The last day always stays, and the tasks' counters are not changed. Export the log first to keep a copy.",
+  "maintenanceLogAge": "{days, plural, one{{days} day} other{{days} days}}",
+  "@maintenanceLogAge": {
+    "description": "A choice of how old log entries must be to be cleaned up.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceLogCleanedUp": "{count, plural, =0{No entries deleted} =1{Deleted 1 entry} other{Deleted {count} entries}}",
+  "@maintenanceLogCleanedUp": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceLogDeleteEntryTitle": "Delete this log entry?",
+  "maintenanceLogDeleteEntryMessage": "“{task}” from {date} is permanently removed from the log. The task's last reset stays as it is: deleting the entry does not undo it.",
+  "@maintenanceLogDeleteEntryMessage": {
+    "placeholders": {
+      "task": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogEntryDeleted": "Log entry deleted",
+  "maintenanceLogDelete": "Delete",
+  "maintenanceLogYear": "1 year",
+  "@maintenanceLogYear": {
+    "description": "The oldest choice of the log cleanup, one year in days."
+  },
+  "spoolScanTitle": "Scan a spool",
+  "@spoolScanTitle": {
+    "description": "Title of the spool scanner when it offers both the camera and NFC."
+  },
+  "spoolScanModeCamera": "Camera",
+  "@spoolScanModeCamera": {
+    "description": "Segment of the spool scanner's switch: read a QR code with the camera."
+  },
+  "spoolScanModeNfc": "NFC",
+  "@spoolScanModeNfc": {
+    "description": "Segment of the spool scanner's switch: read the spool's NFC tag."
+  },
+  "spoolScanNfcHint": "Hold the spool to the back of the phone",
+  "spoolScanNfcHelp": "Its tag is read where the NFC antenna is, usually near the camera.",
+  "spoolScanNfcOff": "NFC is off",
+  "spoolScanNfcOffHelp": "Turn it on in the system settings to scan tags.",
+  "spoolScanNfcOpenSettings": "Open settings",
+  "spoolScanTagUnknown": "No spool has this tag",
+  "spoolScanTagUnknownHelp": "Tag {tag} is not linked to any spool in Filaments. Link it with SpoolBuddy, then try again.",
+  "@spoolScanTagUnknownHelp": {
+    "description": "{tag} is the tag's number, upper-case hex.",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "spoolScanOpening": "Opening {name}",
+  "@spoolScanOpening": {
+    "description": "Shown after a tag was read; {name} is the spool's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceLogPrinter": "Printer",
+  "@maintenanceLogPrinter": {
+    "description": "Label of the printer select of the maintenance log, shown when there are too many printers for chips."
+  },
+  "externalSpoolShort": "E",
+  "announcementsSourceMobile": "Mobile app",
+  "appUpdateTitle": "New app version available",
+  "appUpdateBody": "Available on Google Play.",
+  "appUpdateDownloading": "Downloading…",
+  "appUpdateButton": "Update",
+  "appUpdateReady": "Update downloaded",
+  "appUpdateRestart": "Restart",
+  "mwBrowse": "Browse MakerWorld",
+  "@mwBrowse": {
+    "description": "Button opening makerworld.com in a browser tab inside the app"
+  },
+  "mwOrPaste": "Or paste a model link",
+  "@mwOrPaste": {
+    "description": "Line above the model link field, under the Browse MakerWorld button"
+  },
+  "mwImportToBambuddy": "Import to Bambuddy",
+  "@mwImportToBambuddy": {
+    "description": "Button under the MakerWorld page in the browser tab; returns to the app with the model on screen"
+  },
+  "mwSelectedOnMakerworld": "Selected on MakerWorld",
+  "@mwSelectedOnMakerworld": {
+    "description": "Label above the print profile that the model link points at"
+  },
+  "mwNotAModel": "Open a model page first",
+  "@mwNotAModel": {
+    "description": "Shown when Import to Bambuddy was tapped on a MakerWorld page that is not a model"
+  },
+  "mappingAuto": "Auto",
+  "mappingNeedsShort": "Needs:",
+  "amsLoadAms3pEmpty": "Slot {slot} holds no filament. Put a spool in the slot, set its filament, then load again.",
+  "@amsLoadAms3pEmpty": {
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceIntervalPrints": "Number of prints",
+  "maintenanceIntervalGrams": "Filament (g)",
+  "maintenanceEveryPrints": "{count, plural, one{Every print} other{Every {count} prints}}",
+  "@maintenanceEveryPrints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceEveryWeight": "Every {weight}",
+  "@maintenanceEveryWeight": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceDurationPrints": "{count, plural, one{{count} print} other{{count} prints}}",
+  "@maintenanceDurationPrints": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationDays": "{count, plural, one{{count} day} other{{count} days}}",
+  "@maintenanceDurationDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationWeeks": "{count, plural, one{{count} week} other{{count} weeks}}",
+  "@maintenanceDurationWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDurationMonths": "{count, plural, one{{count} month} other{{count} months}}",
+  "@maintenanceDurationMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "maintenanceDueToday": "Due today",
+  "maintenanceOverdueNow": "Overdue",
+  "maintenanceTimeLeft": "{duration} left",
+  "@maintenanceTimeLeft": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceDisabled": "Disabled",
+  "archivePurgeFavoritesKept": "{count, plural, =1{1 favorite is kept} other{{count} favorites are kept}}",
+  "@archivePurgeFavoritesKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inventorySpoolAssignedWaitsPrinter": "Assigned. The slot will be configured when the printer is back online.",
+  "inventorySpoolAssignedWaitsSpool": "Assigned. The slot will be configured when you insert the spool.",
+  "queueSettingsRereadSpoolsTitle": "Read new spools before a job",
+  "queueSettingsRereadSpoolsDesc": "Reads AMS spools loaded during a print. Holds the printer for up to 2 minutes.",
+  "printerCardLayoutTitle": "Printer card layout",
+  "printerCardLayoutPreview": "Printers screen with one printer and an AMS",
+  "printerCardLayoutStandard": "Standard",
+  "printerCardLayoutStandardDesc": "Labelled controls. Filament under Details.",
+  "printerCardLayoutDense": "Dense",
+  "printerCardLayoutDenseDesc": "State in the printer icon, tools in one row, filament always shown.",
+  "ctrlFans": "Fans",
+  "amsViewTitle": "AMS filament view",
+  "amsViewHint": "How the filament slots are drawn on every printer card.",
+  "amsViewList": "Detailed list",
+  "amsViewListDesc": "One line per slot with the filament name.",
+  "amsViewTiles": "Tiles",
+  "amsViewTilesDesc": "Colour, material, name and amount.",
+  "amsViewShort": "Short tiles",
+  "amsViewShortDesc": "Colour, material and amount, no name.",
+  "amsQuickLook": "Detailed filament list",
+  "editPrinterPlateClear": "Require plate clear",
+  "editPrinterPlateClearFollowOn": "Follow setting (on)",
+  "editPrinterPlateClearFollowOff": "Follow setting (off)",
+  "editPrinterPlateClearOn": "On",
+  "editPrinterPlateClearOff": "Off",
+  "editPrinterPlateClearHelp": "Overrides the server setting for this printer. Off suits a printer with an automatic plate changer.",
+  "editPrinterPlateCapacity": "Plate changer capacity",
+  "editPrinterPlateCapacityHelp": "Plates the changer holds. Leave empty for no changer.",
+  "editPrinterPlateCapacityInvalid": "Enter a whole number from 1 to 999",
+  "editPrinterPlateShowCount": "Show the count on the card",
+  "editPrinterPlateShowCountHelp": "An empty changer is shown regardless.",
+  "plateRefillAction": "Refill",
+  "plateRefillTitle": "Refill the plate changer?",
+  "plateRefillBody": "Sets the count of {printer} back to {capacity}. Queued jobs for this printer start again.",
+  "@plateRefillBody": {
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      },
+      "capacity": {
+        "type": "int"
+      }
+    }
+  },
+  "plateRefilledSnack": "Plate changer refilled",
+  "plateChangerLast": "Last plate · {remaining}/{capacity}",
+  "@plateChangerLast": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "capacity": {
+        "type": "int"
+      }
+    }
+  },
+  "plateChangerEmpty": "Changer empty · {remaining}/{capacity}",
+  "@plateChangerEmpty": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "capacity": {
+        "type": "int"
+      }
+    }
+  },
+  "plateChangerLabel": "Plate changer: {remaining} of {capacity} left. Tap to refill.",
+  "@plateChangerLabel": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "capacity": {
+        "type": "int"
+      }
+    }
+  },
+  "queueOptClearsPlate": "Clears its plate",
+  "queueClearsPlateSome": "Clears its plate on some printers",
+  "queueTodoTab": "To do",
+  "queueTodoTabLabel": "To do: {count}",
+  "@queueTodoTabLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueTodoEmpty": "Nothing to do. The queue is not waiting on anyone.",
+  "queueTodoPlateClear": "Confirm the plate is clear",
+  "queueTodoPlateChangerEmpty": "Plate changer empty",
+  "queueTodoLoadFilament": "Load filament",
+  "queueTodoLoadFilamentOn": "Load filament on {printers}",
+  "@queueTodoLoadFilamentOn": {
+    "placeholders": {
+      "printers": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTodoReplaceSpool": "Replace spool",
+  "queueTodoReplaceSpoolOn": "Replace spool on {printers}",
+  "@queueTodoReplaceSpoolOn": {
+    "placeholders": {
+      "printers": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTodoOr": "or",
+  "queueTodoStartStaged": "Start the staged job",
+  "queueTodoSensor": "Blocked by a sensor",
+  "queueTodoPowerOnFailed": "Printer did not power on",
+  "queueTodoUnknown": "Needs attention",
+  "queueTodoJobs": "{count, plural, =1{1 job} other{{count} jobs}}",
+  "@queueTodoJobs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueTodoNoStock": "none left in inventory",
+  "queueTodoShortPlain": "Not enough {filament}",
+  "@queueTodoShortPlain": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTodoShortIn": "Not enough {filament} in {slots}",
+  "@queueTodoShortIn": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      },
+      "slots": {
+        "type": "String"
+      }
+    }
+  },
+  "queueTodoShortHas": "Not enough {filament}: {slots} has {remaining} g",
+  "@queueTodoShortHas": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      },
+      "slots": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "queueTodoShortNeeds": "Not enough {filament}: {slots} has {remaining} g, the job needs {required} g",
+  "@queueTodoShortNeeds": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      },
+      "slots": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "int"
+      },
+      "required": {
+        "type": "int"
+      }
+    }
+  },
+  "queuePrinterWrongGcode": "incompatible with {model} G-code",
+  "@queuePrinterWrongGcode": {
+    "description": "Under a printer a file cannot be sent to: the model the file was sliced for",
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "queuePrinterWrongGcodeNote": "Sliced for {sliced}, cannot print on {model}",
+  "@queuePrinterWrongGcodeNote": {
+    "description": "Error under the printer select of a queued job whose printer cannot run its file",
+    "placeholders": {
+      "sliced": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "wearPrinterOtherModel": "Other model",
+  "@wearPrinterOtherModel": {
+    "description": "Watch printer picker: this printer's model cannot run the job's file"
+  },
+  "inventoryFieldNozzleMin": "Nozzle min.",
+  "@inventoryFieldNozzleMin": {
+    "description": "Spool form: lowest nozzle temperature of the spool, in °C"
+  },
+  "inventoryFieldNozzleMax": "Max.",
+  "@inventoryFieldNozzleMax": {
+    "description": "Spool form: highest nozzle temperature, beside the lowest"
+  },
+  "inventoryNozzleFromPreset": "From preset",
+  "@inventoryNozzleFromPreset": {
+    "description": "Under the nozzle temperature fields when the slicer preset filled them"
+  },
+  "inventoryNozzleIncomplete": "Enter both temperatures or neither",
+  "@inventoryNozzleIncomplete": {
+    "description": "Error: only one end of the nozzle temperature range is filled in"
+  },
+  "inventoryNozzleInvalid": "Whole degrees 1–500, min. not above max.",
+  "@inventoryNozzleInvalid": {
+    "description": "Error: the nozzle temperature range is not whole degrees from 1 to 500 in ascending order"
+  },
+  "sliceNozzle": "Nozzle",
+  "@sliceNozzle": {
+    "description": "Slice form card: the nozzle choice of a single-nozzle printer"
+  },
+  "sliceNozzles": "Nozzles",
+  "@sliceNozzles": {
+    "description": "Slice form card and sheet: the nozzle choices of a dual-nozzle printer"
+  },
+  "sliceNozzleAsFitted": "As fitted on {name}",
+  "@sliceNozzleAsFitted": {
+    "description": "Nozzle card: the flow was read off this printer",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceNozzleFlowUnknown": "No printer reports its flow",
+  "@sliceNozzleFlowUnknown": {
+    "description": "Nozzle card: no online printer says which flow its nozzle is"
+  },
+  "sliceNozzleFlowSection": "Flow",
+  "@sliceNozzleFlowSection": {
+    "description": "Heading of the flow choice in the nozzle sheet"
+  },
+  "sliceNozzleSideSection": "Side per filament",
+  "@sliceNozzleSideSection": {
+    "description": "Heading of the per-filament nozzle side in the nozzle sheet"
+  },
+  "sliceSideLeft": "Left",
+  "@sliceSideLeft": {
+    "description": "Left nozzle"
+  },
+  "sliceSideRight": "Right",
+  "@sliceSideRight": {
+    "description": "Right nozzle"
+  },
+  "sliceSideAuto": "Auto",
+  "@sliceSideAuto": {
+    "description": "The server picks the nozzle side"
+  },
+  "sliceSideAutoTo": "Auto: {side}",
+  "@sliceSideAutoTo": {
+    "description": "Auto, naming the side the nozzle sizes decide",
+    "placeholders": {
+      "side": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceNozzleMisfit": "{printer} has a {size} mm nozzle there, the profile is for {profile} mm",
+  "@sliceNozzleMisfit": {
+    "description": "Warning under a filament's side: the nozzle there is another size",
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceNozzleMisfitRow": "Filament {n}, {side}: {size} mm nozzle, profile {profile} mm",
+  "@sliceNozzleMisfitRow": {
+    "description": "The same warning on the closed nozzle card",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      },
+      "side": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "queueLabelField": "Label",
+  "queueLabelPlaceholder": "e.g. #7652",
+  "queueLabelFilterHint": "Filter by label",
+  "queueLabelSet": "Set to",
+  "queueLabelRemove": "Remove",
+  "queueLabelSemantic": "Label: {label}",
+  "@queueLabelSemantic": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "queueHistoryClearLabelledMessage": "{count, plural, =1{Remove the 1 job shown by this filter from the history?} other{Remove the {count} jobs shown by this filter from the history?}}",
+  "@queueHistoryClearLabelledMessage": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileDoneOfTarget": "Done {done} / {target}",
+  "@projectFileDoneOfTarget": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileDoneCount": "Done: {count}",
+  "@projectFileDoneCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFilePrinting": "{count} printing",
+  "@projectFilePrinting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileQueued": "{count} queued",
+  "@projectFileQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileFailed": "{count} failed",
+  "@projectFileFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileRejected": "{count} rejected",
+  "@projectFileRejected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectPlannedSets": "{count} planned",
+  "@projectPlannedSets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileFilterLabel": "Print status",
+  "projectFileFilterAll": "All",
+  "projectFileFilterNotStarted": "Not started",
+  "projectFileFilterQueued": "Queued",
+  "projectFileFilterPrinting": "Printing",
+  "projectFileFilterFailed": "Failed",
+  "projectFileFilterDone": "Done",
+  "projectFileFilterRemaining": "Remaining",
+  "projectFileFilterOption": "{name} ({count})",
+  "@projectFileFilterOption": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "projectFileFilterNoMatch": "No files match the filter.",
+  "queueVersions": "Versions",
+  "queueVersionsNote": "These versions were set when the job was queued. Cancel it and queue it again to change them.",
+  "fmVersionsDeleteAll": "Delete all versions",
+  "fmVersionsDeleteConfirm": "This deletes all {count} versions of “{name}”.",
+  "@fmVersionsDeleteConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fmVersionsDeleteElsewhere": "{count, plural, one{{count} of them is in another folder.} other{{count} of them are in other folders.}}",
+  "@fmVersionsDeleteElsewhere": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fmVersionsUngroupConfirm": "The {count} versions of “{name}” become separate files again. No file is deleted.",
+  "@fmVersionsUngroupConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fmVersionsRemove": "Remove from group",
+  "fmVersionsRemoved": "Removed from the group",
+  "fmVersionsLocked": "You may not change this group",
+  "fmVersionsDeleteDenied": "You may not delete every version",
+  "fmVersionsInFolder": "in {folder}",
+  "@fmVersionsInFolder": {
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "fmVersionsInRoot": "in the library root",
+  "fmVersionsElsewhere": "in another folder",
+  "fmVersionsMixed": "Mixed",
+  "fmVersionsPartialTitle": "Add as one job?",
+  "fmVersionsPartialMessage": "{selected} of {total} versions of “{name}” are selected. Add all {total} as one job with printer alternatives?",
+  "@fmVersionsPartialMessage": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fmVersionsAsOneJob": "As one job",
+  "fmVersionsSelectedOnly": "Selected only",
+  "preheatHeating": "Preheating",
+  "preheatSoaking": "Heat soak",
+  "preheatSoakLeft": "{time} left",
+  "@preheatSoakLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "preheatBed": "Bed {now} / {target} °C",
+  "@preheatBed": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatChamber": "Chamber {now} / {target} °C",
+  "@preheatChamber": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatStartNow": "Start now",
+  "preheatGone": "The job is no longer preheating",
+  "preheatShortChamber": "Chamber reached {reached} of {target} °C, starting anyway",
+  "@preheatShortChamber": {
+    "placeholders": {
+      "reached": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatShortBed": "Bed reached {reached} of {target} °C, starting anyway",
+  "@preheatShortBed": {
+    "placeholders": {
+      "reached": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatNoteChamber": "After {minutes} min of preheating the chamber was at {reached} of {target} °C. Sent anyway.",
+  "@preheatNoteChamber": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "reached": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "preheatNoteBed": "After {minutes} min of preheating the bed was at {reached} of {target} °C. Sent anyway.",
+  "@preheatNoteBed": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "reached": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "threedfpDescription": "Look up filaments by barcode and see store prices with a Reorder link in the spool form. Every user connects their own account; a free account allows 100 lookups a month.",
+  "threedfpConnected": "Connected",
+  "threedfpConnectedAs": "Connected as {email}",
+  "@threedfpConnectedAs": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "threedfpConnectedToast": "Connected to 3D Filament Profiles",
+  "threedfpPlan": "Plan: {plan}",
+  "@threedfpPlan": {
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "threedfpPlanFree": "Free",
+  "threedfpPlanApi": "API access",
+  "threedfpQuota": "{remaining} of {limit} requests left this month",
+  "@threedfpQuota": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "threedfpSyncNeedsApi": "Spool sync needs API access on 3D Filament Profiles.",
+  "threedfpUpgrade": "Get API access",
+  "threedfpDisconnect": "Disconnect",
+  "threedfpDisconnected": "Disconnected from 3D Filament Profiles",
+  "threedfpDeviceInstruction": "Open 3D Filament Profiles, check that it shows this code, and approve. Bambuddy connects as soon as you do.",
+  "threedfpDeviceOpen": "Open 3D Filament Profiles",
+  "threedfpDeviceWaiting": "Waiting for approval… (code expires in {time})",
+  "@threedfpDeviceWaiting": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "threedfpStartFailed": "Could not start connecting to 3D Filament Profiles.",
+  "threedfpDenied": "The connection was denied on 3D Filament Profiles.",
+  "threedfpExpired": "The code expired. Tap Connect to try again.",
+  "threedfpPollFailed": "Lost contact while waiting for approval. Please try again.",
+  "threedfpAccountFailed": "Could not load the account details from 3D Filament Profiles.",
+  "threedfpDisconnectFailed": "Could not disconnect from 3D Filament Profiles.",
+  "threedfpPlaceholder": "Barcode, filament ID or link",
+  "threedfpLookup": "Look up",
+  "threedfpPick": "Several filaments match. Pick one:",
+  "threedfpNoResults": "Nothing found on 3D Filament Profiles.",
+  "threedfpApplied": "Filled in from 3D Filament Profiles",
+  "threedfpLinkedTo": "Linked to 3D Filament Profiles filament #{id}",
+  "@threedfpLinkedTo": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "threedfpViewOn": "View on 3D Filament Profiles",
+  "threedfpUnlink": "Unlink",
+  "threedfpReorder": "Reorder",
+  "threedfpNoStores": "No store price known.",
+  "threedfpDiscontinued": "Discontinued",
+  "threedfpInStock": "in stock",
+  "threedfpOutOfStock": "out of stock",
+  "threedfpLinkSaveFailed": "The spool was saved, but its 3D Filament Profiles link was not.",
+  "threedfpErrorDisconnected": "3D Filament Profiles no longer accepts the connection. Connect again in Settings.",
+  "threedfpErrorNoAccess": "Your 3D Filament Profiles plan does not include this.",
+  "threedfpErrorRateLimited": "The 3D Filament Profiles request limit is reached. Try again later.",
+  "threedfpErrorBadQuery": "Enter a barcode, a filament ID or a link to a filament.",
+  "threedfpErrorFailed": "3D Filament Profiles could not be reached.",
+  "serverSettingsThreedfpSubtitle": "Filament lookup by barcode and shop prices",
+  "threedfpConnect": "Connect",
+  "threedfpConnectHint": "Connect it in server settings to look spools up",
+  "threedfpFill": "Fill from a barcode, ID or link",
+  "threedfpScan": "Scan barcode",
+  "threedfpScanHint": "Point the camera at the barcode on the box or spool",
+  "threedfpShops": "Shops: {count}",
+  "@threedfpShops": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "threedfpSearchAnother": "Search another",
+  "threedfpTitle": "3D Filament Profiles",
+  "threedfpLinkReadFailed": "The link of this spool could not be read. Tap to retry.",
+  "cameraNoPermission": "You do not have permission to view cameras",
+  "cameraOwnPrintOnly": "You can only watch the camera while a print you queued is running here",
+  "groupCameraViewOwnHint": "Only while the printer runs a print they queued themselves.",
+  "queueSettingsInventoryColoursTitle": "Show inventory colours",
+  "queueSettingsInventoryColoursDesc": "Offers inventory colours no printer has loaded, with their stock, when a job targets any printer of a model.",
+  "queueOverrideGroupLoaded": "Loaded now",
+  "queueOverrideGroupInventory": "In inventory, not loaded",
+  "queueOverrideGroupSaved": "Saved with this job",
+  "queueStockSpools": "{count, plural, =1{1 spool} other{{count} spools}}",
+  "@queueStockSpools": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueStockNone": "none left in inventory",
+  "queueStockNoneWarning": "None of this filament is left in the inventory.",
+  "queueStockNoneWaits": "The job will wait until it is loaded.",
+  "queueStockShortWarning": "This job needs {required} g of this filament; the inventory has {remaining} g.",
+  "@queueStockShortWarning": {
+    "placeholders": {
+      "required": {
+        "type": "int"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "notifEvtFilamentWait": "Job waiting for filament",
+  "notifEvtFilamentWaitDesc": "A queued job needs filament loaded or bought",
+  "notifFilamentWaitWhen": "Filament alert",
+  "notifFilamentWaitAlways": "Always",
+  "notifFilamentWaitNoStock": "None in stock",
+  "notifFilamentWaitNeedsSetting": "Only sent while “Show inventory colours” is on.",
+  "notifFilamentOutOfStockTitle": "Filament out of stock",
+  "notifFilamentWaitLoadBody": "{jobs} ({printer}): load {filament}",
+  "@notifFilamentWaitLoadBody": {
+    "placeholders": {
+      "jobs": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      },
+      "filament": {
+        "type": "String"
+      }
+    }
+  },
+  "notifFilamentWaitNoStockBody": "{jobs} ({printer}) is waiting for {filament}",
+  "@notifFilamentWaitNoStockBody": {
+    "placeholders": {
+      "jobs": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      },
+      "filament": {
+        "type": "String"
+      }
+    }
+  },
+  "notifFilamentWaitShortBody": "{jobs} ({printer}): {detail}",
+  "@notifFilamentWaitShortBody": {
+    "placeholders": {
+      "jobs": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      },
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "filamentBlockedSlot": "Your group can't use {filament}",
+  "@filamentBlockedSlot": {
+    "placeholders": {
+      "filament": {
+        "type": "String"
+      }
+    }
+  },
+  "filamentBlockedFile": "This file uses a filament your group can't print with: {filaments}",
+  "@filamentBlockedFile": {
+    "placeholders": {
+      "filaments": {
+        "type": "String"
+      }
+    }
+  },
+  "mappingStatusBlocked": "Blocked",
+  "groupFilamentsTitle": "Filament access",
+  "groupFilamentsAdmins": "Administrators can always use every filament.",
+  "groupFilamentsLimit": "Limit filaments",
+  "groupFilamentsOpen": "Not limited: members may print with any filament.",
+  "groupFilamentsBlockMode": "Block these filaments",
+  "groupFilamentsAllowMode": "Allow only these filaments",
+  "groupFilamentsMaterial": "Material type",
+  "groupFilamentsId": "Filament ID",
+  "groupFilamentsValue": "Rule value",
+  "groupFilamentsMaterialExample": "e.g. PETG",
+  "groupFilamentsIdExample": "e.g. GFG03",
+  "groupFilamentsAddRule": "Add rule",
+  "groupFilamentsRemoveRule": "Remove {value}",
+  "@groupFilamentsRemoveRule": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFilamentsNoRules": "No rules yet.",
+  "groupFilamentsEmptyAllow": "With no rules, an allow list blocks every filament.",
+  "groupFilamentsHint": "A material type matches by its name (PETG does not match PETG-CF); PA-CF, PA12-CF and PAHT-CF count as one material, as the printer treats them. A filament ID is the slicer preset ID, e.g. GFG03 for Bambu PETG Matte. A member may use a filament if any of their limited groups allows it.",
+  "groupFilamentsSummaryOpen": "Not limited",
+  "groupFilamentsSummaryBlock": "Blocks: {values}",
+  "@groupFilamentsSummaryBlock": {
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFilamentsSummaryAllow": "Only: {values}",
+  "@groupFilamentsSummaryAllow": {
+    "placeholders": {
+      "values": {
+        "type": "String"
+      }
+    }
+  },
+  "groupFilamentsDone": "Done",
+  "nozzleFlowTpuHigh": "TPU High Flow",
+  "nozzleFlowTpu285": "TPU 2.85 mm",
+  "nozzleFlowE3dHigh": "E3D High Flow",
+  "serverLabelPrinterSubtitle": "Brother QL on the server's network, for everyone",
+  "serverLabelPrinterType": "Printer type",
+  "serverLabelPrinterOff": "Off",
+  "serverLabelPrinterBrotherQl": "Brother QL (network)",
+  "serverLabelPrinterAddress": "Address",
+  "serverLabelPrinterModel": "Printer model",
+  "serverLabelPrinterTape": "Loaded tape",
+  "serverLabelPrinterTest": "Test print",
+  "serverLabelPrinterTestSent": "Test label sent.",
+  "serverLabelPrinterTestAnswered": "Test label sent. Printer answered: {width} mm {media} tape",
+  "@serverLabelPrinterTestAnswered": {
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "media": {
+        "type": "String"
+      }
+    }
+  },
+  "serverLabelPrinterTestErrors": "Printer reports: {errors}",
+  "@serverLabelPrinterTestErrors": {
+    "placeholders": {
+      "errors": {
+        "type": "String"
+      }
+    }
+  },
+  "serverLabelPrinterSaved": "Label printer saved",
+  "labelRollTemplate": "Roll (label printer tape)",
+  "labelRollTemplateHint": "Continuous tape cut to the length you choose.",
+  "labelRollMedia": "Media size",
+  "labelRollLength": "Length (mm)",
+  "labelRollLengthInvalid": "Enter a length from {min} to {max} mm.",
+  "@labelRollLengthInvalid": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "labelSendServerPrinter": "Server's printer",
+  "labelServerPrintNote": "Printed in black and white on the label printer.",
+  "labelServerPrintMono": "Always black and white on the label printer.",
+  "labelServerPrintWrongTape": "The label printer holds {media} tape.",
+  "@labelServerPrintWrongTape": {
+    "placeholders": {
+      "media": {
+        "type": "String"
+      }
+    }
+  },
+  "labelServerPrintTooMany": "At most {max} labels at once. Pick fewer spools.",
+  "@labelServerPrintTooMany": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "labelServerPrintTooLong": "{total} mm of tape is over the {max} mm limit of one print. Pick fewer or shorter labels.",
+  "@labelServerPrintTooLong": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "labelJobPrinting": "Printing labels: {count}…",
+  "@labelJobPrinting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelJobPrinted": "Labels printed: {count}",
+  "@labelJobPrinted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelJobError": "Could not print: {reason}",
+  "@labelJobError": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "labelJobFailed": "The labels were not printed.",
+  "labelJobUnknown": "The server no longer knows this print. Check whether the labels came out.",
+  "labelJobTimedOut": "Still printing after 30 minutes. Check the label printer.",
+  "labelJobUnreachable": "The server stopped answering. Check whether the labels came out.",
+  "spoolPrintLabelAfterSave": "Print label after saving",
+  "spoolPrintLabelAfterSaveHint": "On the server's label printer",
+  "spoolLabelPrintFailed": "Spool saved, but the label did not print: {reason}",
+  "@spoolLabelPrintFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "spoolLabelPrintPartial": "Spools saved, but printing stopped after {printed} of {total} labels: {reason}",
+  "@spoolLabelPrintPartial": {
+    "placeholders": {
+      "printed": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "projectLabelAction": "Print label",
+  "projectLabelTitle": "Project label",
+  "projectLabelQuantity": "Quantity in the bag",
+  "projectLabelQuantityHint": "Leave empty to print none",
+  "projectLabelQuantityInvalid": "Enter a whole number from 1 to {max}.",
+  "@projectLabelQuantityInvalid": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "projectLabelNote": "Note",
+  "projectLabelCopies": "Number of labels",
+  "projectLabelPrint": "Print on the server's printer",
+  "labelServerPrintRollOnly": "The server's printer takes the roll format only.",
+  "labelServerPrintTooLongFixed": "{total} mm of labels is over the {max} mm limit of one print. Pick fewer.",
+  "@labelServerPrintTooLongFixed": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "spoolLabelsPrintFailed": "Spools saved, but the labels did not print: {reason}",
+  "@spoolLabelsPrintFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "newsTitle": "DoYouHost news",
+  "newsDesc": "Announcements about the app, fetched from news.doyouhost.dev. Off: the app does not contact that server.",
+  "newsTurnOff": "Turn off DoYouHost news",
+  "newsOffNote": "DoYouHost news is off.",
+  "newsTurnOn": "Turn on",
+  "newsLoadFailed": "Could not load this post",
+  "newsVideoFailed": "Could not download the video",
+  "newsDownloading": "{received} of {total}",
+  "@newsDownloading": {
+    "placeholders": {
+      "received": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "newsPostGone": "This post is no longer available.",
+  "usageSectionTitle": "Usage statistics",
+  "usageSwitchTitle": "Anonymous usage statistics",
+  "usageSwitchDesc": "Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.",
+  "usageDetailsTitle": "What is sent",
+  "usageDetailsSubtitle": "The list and an example",
+  "usagePromptTitle": "Help improve the app?",
+  "usagePromptBody": "Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.",
+  "usagePromptDetails": "What exactly is sent",
+  "usagePromptAllow": "I agree",
+  "usagePromptDecline": "No, thanks",
+  "usageSentHeader": "Sent",
+  "usageSentScreens": "Opened screens",
+  "usageSentScreensEx": "e.g., Queue",
+  "usageSentTaps": "Pressed buttons",
+  "usageSentTapsEx": "e.g., Add to queue",
+  "usageSentWrites": "Writes the server accepted",
+  "usageSentWritesEx": "e.g., Start print",
+  "usageSentSystem": "App and Android version, language",
+  "usageSentNote": "Once a day at most, with no count or time of use.",
+  "usageExampleHeader": "Example: one day",
+  "usageNotSentHeader": "Not sent",
+  "usageNotSentNames": "Names of printers, files and filaments",
+  "usageNotSentSecrets": "Server address, passwords and keys",
+  "usageNotSentDevice": "Phone model",
+  "usageSentServer": "Version of your bambuddy server, numbers only",
+  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server."
 }

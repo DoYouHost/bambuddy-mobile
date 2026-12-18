@@ -26,7 +26,12 @@ void main() {
     await tester.pumpAndSettle();
 
     final field = tester.getSize(find.byType(TextField));
-    final button = tester.getSize(find.byType(FilledButton));
+    final button = tester.getSize(
+      find.descendant(
+        of: byLogId('makerworld.resolve'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
 
     expect(button.height, field.height);
   });

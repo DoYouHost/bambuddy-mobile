@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/inventory_reference.dart';
 import 'package:bambuddy_mobile/core/models/location_sensor.dart';
@@ -11,6 +12,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 void main() {
   group('inventory contract', skip: contractSkipReason, () {
@@ -52,6 +54,64 @@ void main() {
       addTearDown(() => repo.unassignSpool(printerId, 0, trayId));
       return spool;
     }
+
+    // A local preset is the one source that needs no Bambu Cloud or GitHub.
+    test('preset nozzle range: read where the server has the route, refused '
+        'where it does not (#3769)', () async {
+      final preset = (await dio.post<Map<String, dynamic>>(
+        '/api/v1/local-presets/',
+        data: {
+          'name': 'Contract range ${DateTime.now().millisecondsSinceEpoch}',
+          'preset_type': 'filament',
+          'setting': {
+            'nozzle_temperature_range_low': ['205'],
+            'nozzle_temperature_range_high': ['235'],
+          },
+        },
+      )).data!;
+      addTearDown(
+        () => dio.delete<dynamic>('/api/v1/local-presets/${preset['id']}'),
+      );
+
+      try {
+        expect(await repo.fetchPresetNozzleRange('${preset['id']}'), (
+          min: 205,
+          max: 235,
+        ));
+        // Unknown is an empty answer, never an error.
+        expect(await repo.fetchPresetNozzleRange('999999'), isNull);
+      } on AppApiException catch (e) {
+        expect(e.statusCode, anyOf(404, 405, 422), reason: '$e');
+      }
+    });
+
+    // The form's own writes, recorded by `spool_nozzle_range_form_test.dart`.
+    test(
+      'the nozzle range the spool form sends is stored, and cleared',
+      () async {
+        final made = (await replayWrites(
+          dio,
+          recordedWrites('spool_nozzle_from_preset'),
+        )).single;
+        expect(made.statusCode, 200, reason: '${made.data}');
+        final id = (made.data as Map<String, dynamic>)['id'] as int;
+        createdSpoolIds.add(id);
+        Future<Spool> read() async =>
+            (await repo.fetchSpools()).firstWhere((s) => s.id == id);
+
+        var stored = await read();
+        expect((stored.nozzleTempMin, stored.nozzleTempMax), (190, 230));
+
+        final cleared = (await replayWrites(
+          dio,
+          recordedWrites('spool_nozzle_cleared'),
+          item: id,
+        )).single;
+        expect(cleared.statusCode, 200, reason: '${cleared.data}');
+        stored = await read();
+        expect((stored.nozzleTempMin, stored.nozzleTempMax), (null, null));
+      },
+    );
 
     tearDownAll(() async {
       for (final id in createdSpoolIds) {

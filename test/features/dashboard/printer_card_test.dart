@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math' show max, min;
 import 'dart:ui' show Tristate;
 
+import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
+import 'package:bambuddy_mobile/features/camera/camera_pane.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
 import 'package:bambuddy_mobile/core/ams/color_names.dart';
@@ -19,9 +21,11 @@ import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/pause_marker.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/core/models/scheduled_drying.dart';
 import 'package:bambuddy_mobile/core/models/smart_plug.dart';
 import 'package:bambuddy_mobile/core/notifications/hms_catalog.dart';
@@ -32,6 +36,7 @@ import 'package:bambuddy_mobile/features/dashboard/temp_readings.dart';
 import 'package:bambuddy_mobile/core/printers/hms_readback.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/firmware_providers.dart';
+import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
@@ -48,7 +53,6 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_history_sheet.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/heater_history_sheet.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_slot_config_sheet.dart';
-import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/common/filament_dot.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/printer_card.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -57,6 +61,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:http_mock_adapter/http_mock_adapter.dart' show Matchers;
 import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -348,6 +353,8 @@ Widget _cardWithPlugs(PrinterWithStatus item, SmartPlugsNotifier stub) =>
         inertFirmwareOverride,
         inertTotalPrintHoursOverride,
         inertChamberMaxOverride,
+        ...inertCompactAmsOverrides,
+        inertFilamentNamesOverride,
         ...inertHistorySupportOverrides,
         smartPlugsProvider.overrideWith(() => stub),
         aiDetectionOverride(),
@@ -406,11 +413,7 @@ Widget _scope(
     else
       inventoryBackendOverride(backend),
     mediaAuthProvider.overrideWith((ref) async => media),
-    inertFirmwareOverride,
-    inertTotalPrintHoursOverride,
-    inertChamberMaxOverride,
-    ...inertHistorySupportOverrides,
-    ...inertDashboardPollOverrides,
+    ...inertPrinterCardOverrides,
   ], extra),
   // On the app, not on the card: a sheet is a route above the card and would
   // otherwise open at 100 %.
@@ -451,11 +454,7 @@ Widget _cardSwap(
   overrides: [
     fakeServerProfileOverride(),
     mediaAuthOverride(),
-    inertFirmwareOverride,
-    inertTotalPrintHoursOverride,
-    inertChamberMaxOverride,
-    ...inertHistorySupportOverrides,
-    ...inertDashboardPollOverrides,
+    ...inertPrinterCardOverrides,
   ],
   child: plApp(
     Scaffold(
@@ -471,12 +470,26 @@ Widget _cardSwap(
   ),
 );
 
-/// The shared status map without the WebSocket client behind it — the banner
-/// only reaches for it to lower the plate-clear gate after an acknowledgement,
-/// and building the real notifier would have this test dial a server.
-class _InertStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
+/// Fixed pumps for a card or a sheet to finish moving: the card animates for
+/// ever, so `pumpAndSettle` never returns.
+Future<void> _settleCard(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+}
+
+/// Opens the sheet of the first slot holding PLA on an expanded card.
+Future<void> _openPlaSlot(WidgetTester tester) async {
+  final row = find
+      .byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
+      )
+      .first;
+  await tester.ensureVisible(row);
+  await tester.tap(row);
+  await _settleCard(tester);
 }
 
 void main() {
@@ -739,6 +752,88 @@ void main() {
       findsNothing,
       reason: 'the sheet is not left waiting for a write that is not coming',
     );
+  });
+
+  group('the movement sheet with the camera', () {
+    Future<void> openMovement(WidgetTester tester, Size size) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _cardWithProviders(
+          const PrinterWithStatus(
+            printer: Printer(id: 3, name: 'X2D'),
+            status: PrinterStatus(id: 3, connected: true, state: 'IDLE'),
+          ),
+          extra: [cameraTokenProvider.overrideWith((ref) async => 'tok')],
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('printer.details_toggle'));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('printer.move'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the head above the buttons it is moved with', (
+      tester,
+    ) async {
+      await openMovement(tester, const Size(411, 900));
+
+      final picture = tester.getRect(find.byType(CameraPane));
+      expect(picture.height, closeTo(picture.width * 9 / 16, 0.5));
+      expect(
+        picture.bottom,
+        lessThan(tester.getRect(find.byTooltip(pl.ctrlMoveAxisPlus('Y'))).top),
+      );
+    });
+
+    testWidgets('keeps the picture and Home where they are while the controls '
+        'scroll under them', (tester) async {
+      // Short enough that the controls cannot all be shown.
+      await openMovement(tester, const Size(411, 640));
+      final controls = find.descendant(
+        of: byLogId('sheet.movement'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      final picture = tester.getRect(find.byType(CameraPane));
+      final home = tester.getRect(find.text(pl.ctrlMoveHome));
+      final up = tester.getRect(find.byTooltip(pl.ctrlMoveAxisPlus('Y')));
+
+      await tester.drag(controls, const Offset(0, -150));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(find.byType(CameraPane)), picture);
+      expect(tester.getRect(find.text(pl.ctrlMoveHome)), home);
+      expect(
+        tester.getRect(find.byTooltip(pl.ctrlMoveAxisPlus('Y'))).top,
+        lessThan(up.top),
+        reason: 'the controls did scroll',
+      );
+    });
+
+    testWidgets('on a phone held sideways the picture leaves the controls '
+        'their room', (tester) async {
+      await openMovement(tester, const Size(844, 390));
+
+      expect(tester.takeException(), isNull, reason: 'nothing overflows');
+      final picture = tester.getRect(find.byType(CameraPane));
+      expect(picture.height, lessThanOrEqualTo(390 * 0.35 + 0.5));
+      final controls = find.descendant(
+        of: byLogId('sheet.movement'),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getSize(controls).height, greaterThan(100));
+    });
+
+    testWidgets('the picture opens the full-screen camera', (tester) async {
+      await openMovement(tester, const Size(411, 900));
+
+      await tester.tap(byLogId('camera.enlarge'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CameraView), findsOneWidget);
+    });
   });
 
   group('the movement sheet, when a move fails with an unexpected error', () {
@@ -1084,6 +1179,676 @@ void main() {
       expect(find.text(pl.doorClosed.toUpperCase()), findsOneWidget);
     });
 
+    group('filament names from the server', () {
+      Future<List<String>> pumpWithNames(
+        WidgetTester tester, {
+        Map<String, String> names = const {},
+        bool compact = false,
+      }) async {
+        final asked = <String>[];
+        tester.view.physicalSize = const Size(420, 4000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(child: PrinterCard(item: realItem())),
+            ),
+            extra: [
+              filamentNamesProvider.overrideWith((ref, key) {
+                asked.add(key);
+                return names;
+              }),
+              amsViewOverride(compact ? AmsView.tiles : AmsView.list),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        return asked;
+      }
+
+      testWidgets('a row takes the server name of its filament id', (
+        tester,
+      ) async {
+        await pumpWithNames(
+          tester,
+          names: {
+            'GFG02': 'Bambu PETG HF',
+            'GFA00': 'Bambu PLA Basic',
+            'GFU01': 'Bambu TPU 95A',
+          },
+        );
+
+        // Three AMS slots and no sub-brand: PETG, now named.
+        expect(find.text('Bambu PETG HF'), findsNWidgets(3));
+        // The web puts the server's name before the sub-brand, so the slot
+        // reporting "PLA Basic" reads "Bambu PLA Basic", and so does the
+        // second external spool that has the same id.
+        expect(find.text('Bambu PLA Basic'), findsNWidgets(2));
+        expect(find.text('Bambu TPU 95A'), findsOneWidget);
+        expect(find.text('PETG'), findsNothing);
+      });
+
+      testWidgets('a row keeps the older name where the server gives none', (
+        tester,
+      ) async {
+        await pumpWithNames(tester, names: {'GFA00': 'Bambu PLA Basic'});
+
+        expect(find.text('PETG'), findsNWidgets(3));
+        expect(find.text('Bambu PLA Basic'), findsNWidgets(2));
+      });
+
+      testWidgets('one request per card asks for the distinct ids, sorted', (
+        tester,
+      ) async {
+        final asked = await pumpWithNames(tester);
+
+        // AMS: GFG02 ×3 and GFA00; external: GFU01 and GFA00.
+        expect(asked, ['GFA00,GFG02,GFU01']);
+      });
+
+      testWidgets('rows keep their names while a changed set of ids loads', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(420, 4000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final pending = Completer<Map<String, String>>();
+        final overrides = [
+          filamentNamesProvider.overrideWith(
+            (ref, key) => key == 'GFA00,GFG02,GFU01'
+                ? {
+                    'GFG02': 'Bambu PETG HF',
+                    'GFA00': 'Bambu PLA Basic',
+                    'GFU01': 'Bambu TPU 95A',
+                  }
+                : pending.future,
+          ),
+          amsViewOverride(AmsView.list),
+        ];
+        Widget card(PrinterWithStatus item) => _scope(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: PrinterCard(key: const ValueKey('card'), item: item),
+            ),
+          ),
+          extra: overrides,
+        );
+
+        await tester.pumpWidget(card(realItem()));
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('Bambu PETG HF'), findsNWidgets(3));
+
+        // A spool with a new id goes into slot 3: a new key, which has no answer
+        // yet. The other two PETG rows must not fall back to "PETG" meanwhile.
+        await tester.pumpWidget(
+          card(
+            realItem(
+              trays: {
+                2: {'tray_info_idx': 'GFB00'},
+              },
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Bambu PETG HF'), findsNWidgets(2));
+        expect(find.text('PETG'), findsOneWidget);
+        pending.complete(const {});
+      });
+
+      testWidgets('the compact tiles neither ask nor use the names', (
+        tester,
+      ) async {
+        final asked = await pumpWithNames(
+          tester,
+          names: {'GFG02': 'Bambu PETG HF'},
+          compact: true,
+        );
+
+        expect(asked, isEmpty);
+        expect(find.text('Bambu PETG HF'), findsNothing);
+        expect(find.text('PETG'), findsWidgets);
+      });
+    });
+
+    group('compact AMS tiles', () {
+      Future<void> pumpCompact(
+        WidgetTester tester, {
+        double width = 420,
+        double scale = 1.0,
+        bool compact = true,
+        AmsView? view,
+        PrinterWithStatus? item,
+        List<Override> overrides = const [],
+      }) async {
+        tester.view.physicalSize = Size(width, 4000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(
+              textScaler: TextScaler.linear(scale),
+              size: Size(width, 4000),
+            ),
+            child: _scope(
+              Scaffold(
+                body: SingleChildScrollView(
+                  child: PrinterCard(item: item ?? realItem()),
+                ),
+              ),
+              extra: [
+                amsViewOverride(
+                  view ?? (compact ? AmsView.tiles : AmsView.list),
+                ),
+                ...overrides,
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+
+      final slots = find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            (w.properties.identifier ?? '').startsWith('printer.ams_slot'),
+      );
+      final heading = find.text(pl.externalSpool.toUpperCase());
+      Set<double> rowTops(WidgetTester tester) => {
+        for (final e in slots.evaluate())
+          tester.getRect(find.byWidget(e.widget)).top.roundToDouble(),
+      };
+
+      group('slot name', () {
+        // Slot 3 reports the sub-brand "PLA Basic"; the preset saved for it
+        // carries the brand and the printer, as bambuddy writes it.
+        final presets = {
+          (0, 3): const SlotPreset(
+            amsId: 0,
+            trayId: 3,
+            presetId: 'GFSL99',
+            presetName: 'Bambu PLA Basic @BBL X1C',
+            trayInfoIdx: 'GFA00',
+          ),
+        };
+        final withPreset = [
+          slotPresetsProvider(1).overrideWith((ref) async => presets),
+        ];
+
+        testWidgets(
+          'a tile says the printer\'s short name, not the preset\'s',
+          (tester) async {
+            await pumpCompact(tester, overrides: withPreset);
+
+            expect(
+              find.descendant(of: slots, matching: find.text('PLA Basic')),
+              findsOneWidget,
+            );
+            expect(find.text('Bambu PLA Basic'), findsNothing);
+          },
+        );
+
+        testWidgets(
+          'a tile drops the brand the server wrote into the sub-brand',
+          (tester) async {
+            await pumpCompact(
+              tester,
+              item: realItem(
+                trays: {
+                  3: {'tray_type': 'PLA', 'tray_sub_brands': 'Bambu PLA Matte'},
+                },
+              ),
+            );
+
+            expect(
+              find.descendant(of: slots, matching: find.text('PLA Matte')),
+              findsOneWidget,
+            );
+            expect(find.text('Bambu PLA Matte'), findsNothing);
+          },
+        );
+
+        testWidgets('the detailed row still leads with the preset', (
+          tester,
+        ) async {
+          await pumpCompact(tester, compact: false, overrides: withPreset);
+
+          expect(
+            find.descendant(of: slots, matching: find.text('Bambu PLA Basic')),
+            findsOneWidget,
+          );
+        });
+      });
+
+      testWidgets('the detailed rows stay the default', (tester) async {
+        await pumpCompact(tester, compact: false);
+
+        // One slot per row, so six tops.
+        expect(slots, findsNWidgets(6));
+        expect(rowTops(tester), hasLength(6));
+        expect(heading, findsOneWidget);
+      });
+
+      testWidgets('four AMS tiles and two external spools share a row when '
+          'they fit, with no heading', (tester) async {
+        await pumpCompact(tester);
+
+        expect(slots, findsNWidgets(6));
+        expect(rowTops(tester), hasLength(1));
+        expect(heading, findsNothing);
+        // The slot numbers and the sides stay on the tiles, not only in the
+        // AMS header's own side badge.
+        for (final badge in [
+          '1',
+          '2',
+          '3',
+          '4',
+          pl.extruderLeftShort,
+          pl.extruderRightShort,
+        ]) {
+          expect(
+            find.descendant(of: slots, matching: find.text(badge)),
+            findsOneWidget,
+            reason: badge,
+          );
+        }
+      });
+
+      testWidgets('the external group moves, whole, under its heading when it '
+          'does not fit', (tester) async {
+        await pumpCompact(tester, width: 360);
+
+        expect(slots, findsNWidgets(6));
+        final tops = rowTops(tester);
+        expect(tops, hasLength(2));
+        expect(heading, findsOneWidget);
+        // Four tiles above the heading, two below it.
+        final headingTop = tester.getRect(heading).top;
+        final above = [
+          for (final e in slots.evaluate())
+            if (tester.getRect(find.byWidget(e.widget)).top < headingTop) e,
+        ];
+        expect(above, hasLength(4));
+      });
+
+      testWidgets('the tile area is the phone minus 100 dp', (tester) async {
+        // The layout rule leans on this number; it is read off the real card.
+        await pumpCompact(tester, width: 360);
+
+        final area = find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_CompactTiles',
+        );
+        expect(tester.getSize(area).width, 360 - 100);
+      });
+
+      testWidgets('six tiles share one row on a 411.43 dp phone and span its '
+          'area exactly', (tester) async {
+        // 1080 px at 420 dpi: the area is 311.43 dp, 0.57 under six whole slots.
+        const phone = 1080 / (420 / 160);
+        await pumpCompact(tester, width: phone);
+
+        expect(slots, findsNWidgets(6));
+        expect(rowTops(tester), hasLength(1));
+        expect(heading, findsNothing);
+        final area = tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_CompactTiles',
+          ),
+        );
+        final rects = [
+          for (final e in slots.evaluate())
+            tester.getRect(find.byWidget(e.widget)),
+        ]..sort((a, b) => a.left.compareTo(b.left));
+        expect(rects.first.left, closeTo(area.left, 0.01));
+        expect(rects.last.right, closeTo(area.right, 0.01));
+        for (final r in rects) {
+          expect(r.width, greaterThanOrEqualTo(48));
+        }
+      });
+
+      for (final width in [1080 / (420 / 160), 360.0]) {
+        for (final scale in [1.0, 1.5, 2.0]) {
+          testWidgets('the material sits at its swatch\'s centre and clear of '
+              'the pill at $width dp, $scale× text', (tester) async {
+            await pumpCompact(tester, width: width, scale: scale);
+
+            expect(slots, findsNWidgets(6));
+            for (final e in slots.evaluate()) {
+              final slot = find.byWidget(e.widget);
+              final text = find
+                  .descendant(of: slot, matching: find.byType(Text))
+                  .first;
+              final swatch = tester.getRect(
+                find.ancestor(of: text, matching: find.byType(Stack)).first,
+              );
+              final name = tester.getRect(text);
+              final pill = tester.getRect(
+                find.descendant(
+                  of: slot,
+                  matching: find.byWidgetPredicate(
+                    (w) => w.runtimeType.toString() == '_SlotPill',
+                  ),
+                ),
+              );
+              expect(name.center.dy, closeTo(swatch.center.dy, 0.5));
+              expect(name.center.dx, closeTo(swatch.center.dx, 0.5));
+              expect(pill.overlaps(name), isFalse, reason: '$pill over $name');
+            }
+          });
+        }
+      }
+
+      testWidgets('the filament title sits above the unit header, which sits '
+          '8 dp over the tiles', (tester) async {
+        await pumpCompact(tester, width: 1080 / (420 / 160));
+
+        final title = tester.getRect(
+          find.text(pl.amsSlotFilament.toUpperCase()),
+        );
+        final header = tester.getRect(
+          find
+              .ancestor(
+                of: find.textContaining('AMS').first,
+                matching: find.byType(Wrap),
+              )
+              .first,
+        );
+        final tiles = tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w.runtimeType.toString() == '_CompactTiles',
+          ),
+        );
+        expect(header.top, greaterThanOrEqualTo(title.bottom));
+        expect(tiles.top - header.bottom, 8);
+      });
+
+      group('the three views', () {
+        Set<String> texts(WidgetTester tester) => {
+          for (final e
+              in find
+                  .descendant(of: slots.first, matching: find.byType(Text))
+                  .evaluate())
+            (e.widget as Text).data ?? '',
+        };
+
+        for (final view in AmsView.values) {
+          testWidgets('${view.name}: no card has a switch of its own', (
+            tester,
+          ) async {
+            await pumpCompact(tester, view: view);
+
+            expect(byLogId('printer.ams_layout'), findsNothing);
+          });
+        }
+
+        testWidgets('short tiles are shorter than tiles, and drop only the '
+            'colour name', (tester) async {
+          await pumpCompact(tester, view: AmsView.tiles);
+          final tilesHeight = tester.getSize(slots.first).height;
+          final tilesTexts = texts(tester);
+
+          await tester.pumpWidget(const SizedBox());
+          await pumpCompact(tester, view: AmsView.short);
+
+          expect(slots, findsNWidgets(6));
+          expect(tester.getSize(slots.first).height, lessThan(tilesHeight));
+          expect(tilesTexts.difference(texts(tester)), hasLength(1));
+        });
+
+        testWidgets('the list stays a list while a card has spools alone', (
+          tester,
+        ) async {
+          await pumpCompact(
+            tester,
+            view: AmsView.short,
+            item: realItem(top: {'ams': const <Object?>[]}),
+          );
+
+          // Nothing to switch without an AMS: the spools keep their rows.
+          expect(rowTops(tester), hasLength(2));
+        });
+      });
+
+      testWidgets('external spools are still drawn when the last AMS unit '
+          'reports no trays', (tester) async {
+        await pumpCompact(tester, item: realItem(unit: {'tray': const []}));
+
+        // Only the two spools: the unit has none to draw, and a dash stands in.
+        expect(slots, findsNWidgets(2));
+        expect(heading, findsOneWidget);
+      });
+
+      testWidgets('with two AMS units the spools ride on the second only', (
+        tester,
+      ) async {
+        final first =
+            ((readFixture('ws_printer_status.json') as Map)['data']
+                    as Map)['ams']
+                as List;
+        final second = {
+          ...Map<String, dynamic>.from(first.first as Map),
+          'id': 1,
+        };
+        await pumpCompact(
+          tester,
+          item: realItem(
+            top: {
+              'ams': [first.first, second],
+            },
+          ),
+        );
+
+        expect(slots, findsNWidgets(10));
+        for (final side in [pl.extruderLeftShort, pl.extruderRightShort]) {
+          expect(
+            find.descendant(of: slots, matching: find.text(side)),
+            findsOneWidget,
+            reason: side,
+          );
+        }
+        // The spools share the second unit's row, so the first stays at four.
+        final tops = rowTops(tester).toList()..sort();
+        expect(tops, hasLength(2));
+        int tilesAt(double top) => slots
+            .evaluate()
+            .where(
+              (e) =>
+                  tester.getRect(find.byWidget(e.widget)).top.roundToDouble() ==
+                  top,
+            )
+            .length;
+        expect(tilesAt(tops.first), 4);
+        expect(tilesAt(tops.last), 6);
+        expect(heading, findsNothing);
+        // One quick look for the printer, in the first unit's header.
+        expect(byLogId('printer.ams_quick_look'), findsOneWidget);
+      });
+
+      group('a rack printer (H3C, P3C)', () {
+        // Unit 32 is the AMS 3H, which is what makes a printer a rack printer.
+        final rackItem = realItem(unit: {'id': 32});
+
+        testWidgets('is a list where the list is chosen', (tester) async {
+          await pumpCompact(tester, item: rackItem, view: AmsView.list);
+
+          expect(slots, findsNWidgets(6));
+          expect(rowTops(tester), hasLength(6));
+        });
+
+        for (final view in [AmsView.tiles, AmsView.short]) {
+          testWidgets('is tiles for ${view.name}, not a row per slot', (
+            tester,
+          ) async {
+            await pumpCompact(tester, item: rackItem, view: view);
+
+            expect(slots, findsNWidgets(6));
+            expect(rowTops(tester).length, lessThan(6));
+            expect(
+              find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_CompactSlotTile',
+              ),
+              findsNWidgets(6),
+            );
+          });
+        }
+
+        testWidgets('badges its input with the number of its hotend', (
+          tester,
+        ) async {
+          // Nine inputs, one per hotend; 250 feeds hotend 5, shown as 6.
+          await pumpCompact(
+            tester,
+            view: AmsView.short,
+            item: realItem(
+              unit: {'id': 32},
+              top: {
+                'vt_tray': [
+                  for (var id = 247; id <= 255; id++)
+                    {
+                      'id': id,
+                      'tray_type': id == 250 ? 'PA6-CF' : '',
+                      'tray_color': id == 250 ? '2FBF5AFF' : '',
+                    },
+                ],
+              },
+            ),
+          );
+
+          // Beside the AMS tiles where they fit, with no heading; the heading a
+          // group gets when it does not fit is "External inputs", never
+          // "External spool".
+          expect(find.text(pl.externalSpool.toUpperCase()), findsNothing);
+          expect(
+            find.byWidgetPredicate(
+              (w) => w.runtimeType.toString() == '_CompactSlotTile',
+            ),
+            findsWidgets,
+          );
+          expect(
+            find.descendant(of: slots, matching: find.text('6')),
+            findsOneWidget,
+            reason: 'the input of hotend 6, as the row badges it',
+          );
+        });
+      });
+
+      testWidgets('a single-nozzle spool is badged with its short name', (
+        tester,
+      ) async {
+        await pumpCompact(
+          tester,
+          item: realItem(
+            oneHolder: true,
+            top: {
+              'temperatures': {'nozzle': 140.0, 'bed': 70.0},
+            },
+          ),
+        );
+
+        expect(
+          find.descendant(
+            of: slots,
+            matching: find.text(pl.externalSpoolShort),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: slots, matching: find.text(pl.extruderLeftShort)),
+          findsNothing,
+        );
+      });
+
+      for (final scale in [1.0, 1.5, 2.0]) {
+        for (final width in [360.0, 420.0]) {
+          testWidgets('every tile is a 48 dp target and the material fits at '
+              '$width dp, text scale $scale', (tester) async {
+            await pumpCompact(
+              tester,
+              width: width,
+              scale: scale,
+              item: realItem(
+                trays: {
+                  3: {'tray_sub_brands': 'PLA Basic Matte'},
+                },
+              ),
+            );
+
+            expect(slots, findsNWidgets(6));
+            for (final e in slots.evaluate()) {
+              final size = tester.getSize(find.byWidget(e.widget));
+              expect(size.height, greaterThanOrEqualTo(48));
+              expect(size.width, greaterThanOrEqualTo(48 * scale));
+            }
+            // The material sits above the percent: a swatch too short for two
+            // lines pushes it over the line under it.
+            final material = tester.getRect(find.text('PLA Basic Matte'));
+            final percent = tester.getRect(find.text('66%'));
+            expect(material.bottom, lessThanOrEqualTo(percent.top));
+            // And under the pill's inner half (8 dp): a swatch too short for the
+            // lines centres them up into it.
+            final top = tester
+                .getRect(
+                  find
+                      .ancestor(
+                        of: find.text('PLA Basic Matte'),
+                        matching: slots,
+                      )
+                      .first,
+                )
+                .top;
+            expect(material.top - top, greaterThanOrEqualTo(8 - 0.01));
+          });
+        }
+      }
+
+      testWidgets('a screen reader hears a loaded slot once and a blank one '
+          'in words', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpCompact(
+          tester,
+          item: realItem(
+            trays: {
+              // State 9 is a slot the printer reports empty; 11 with no
+              // material is a spool it sees but cannot name.
+              0: {'tray_type': '', 'tray_sub_brands': '', 'state': 9},
+              1: {'tray_type': '', 'tray_sub_brands': '', 'state': 11},
+            },
+          ),
+        );
+
+        SemanticsData dataAround(Finder inner) => tester
+            .getSemantics(
+              find
+                  .ancestor(of: inner, matching: find.byType(MergeSemantics))
+                  .first,
+            )
+            .getSemanticsData();
+        String labelAround(Finder inner) => dataAround(inner).label;
+        expect('66%'.allMatches(labelAround(find.text('66%'))), hasLength(1));
+        // The bar's own "66%" would arrive as the value of the merged node.
+        expect(dataAround(find.text('66%')).value, isEmpty);
+
+        final empty = labelAround(find.text(pl.traySlotEmpty));
+        expect(empty, isNot(contains('0%')));
+        expect(empty, isNot(contains('–')));
+        expect(dataAround(find.text(pl.traySlotEmpty)).value, isEmpty);
+        final unnamed = labelAround(find.text(pl.traySlotUnconfigured));
+        expect(unnamed, isNot(contains('0%')));
+        expect(unnamed, isNot(contains('?')));
+        semantics.dispose();
+      });
+    });
+
     // Three rows of the card overflowed at 200 % text (by 14, 49 and 63 px):
     // the print buttons, the Wi-Fi and door line, and the AMS header. Width,
     // text scale, columns of print buttons, and whether the door shares the
@@ -1184,9 +1949,7 @@ void main() {
       for (final scale in [1.0, 1.5, 2.0]) {
         testWidgets('reads "?", or the spool assigned to it, at text scale '
             '$scale', (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           await tester.pumpWidget(
             MediaQuery(
               data: MediaQueryData(
@@ -1252,9 +2015,7 @@ void main() {
           );
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
+          await _settleCard(tester);
           // An overflow is a FlutterError, which fails the test on its own.
           expect(find.text(pl.traySlotUnconfigured), findsOneWidget);
           expect(find.text('?'), findsOneWidget);
@@ -1270,9 +2031,7 @@ void main() {
           'Load and Unload on an AMS-HT slot: '
           '${supported ? 'sent by its unit id' : 'hidden on an older server'}',
           (tester) async {
-            tester.view.physicalSize = const Size(360, 3000);
-            tester.view.devicePixelRatio = 1;
-            addTearDown(tester.view.reset);
+            useLogicalWindow(tester, const Size(360, 3000));
             final dio = testDio();
             mockServer(dio).onPost(
               '/api/v1/printers/1/ams/load',
@@ -1301,25 +2060,11 @@ void main() {
                 ],
               ),
             );
-            Future<void> settle() async {
-              for (var i = 0; i < 5; i++) {
-                await tester.pump(const Duration(milliseconds: 200));
-              }
-            }
 
             await tester.pump();
             await tester.tap(find.text(pl.detailsShow));
-            await settle();
-            final row = find
-                .byWidgetPredicate(
-                  (w) =>
-                      w is Semantics &&
-                      (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
-                )
-                .first;
-            await tester.ensureVisible(row);
-            await tester.tap(row);
-            await settle();
+            await _settleCard(tester);
+            await _openPlaSlot(tester);
 
             if (!supported) {
               expect(byLogId('assign_spool.ams_load'), findsNothing);
@@ -1328,7 +2073,7 @@ void main() {
             }
             expect(byLogId('assign_spool.ams_unload'), findsOneWidget);
             await tester.tap(byLogId('assign_spool.ams_load'));
-            await settle();
+            await _settleCard(tester);
             // Replayed by `ams_ht_load_contract_test.dart`.
             expectSentAsRecorded('ams_ht_load', writesOf(log.requests));
           },
@@ -1364,10 +2109,9 @@ void main() {
         double scale,
         PrinterWithStatus item, {
         bool expand = true,
+        List<Override> extra = const [],
       }) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         await tester.pumpWidget(
           MediaQuery(
             data: MediaQueryData(
@@ -1378,6 +2122,7 @@ void main() {
               Scaffold(
                 body: SingleChildScrollView(child: PrinterCard(item: item)),
               ),
+              extra: extra,
             ),
           ),
         );
@@ -1451,9 +2196,7 @@ void main() {
       testWidgets('starting a drying cycle sends what the server replays', (
         tester,
       ) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         final dio = testDio();
         mockServer(dio).onPost(
           '/api/v1/printers/1/drying/start',
@@ -1474,22 +2217,16 @@ void main() {
             ],
           ),
         );
-        // The card animates for ever: fixed pumps, never pumpAndSettle.
-        Future<void> settle() async {
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
-        }
 
         await tester.pump();
         await tester.tap(find.text(pl.detailsShow));
-        await settle();
+        await _settleCard(tester);
 
         await tester.tap(byLogId('printer.drying'));
-        await settle();
+        await _settleCard(tester);
         await tester.ensureVisible(byLogId('drying.start'));
         await tester.tap(byLogId('drying.start'));
-        await settle();
+        await _settleCard(tester);
 
         // Replayed on an H3C by `h3c_contract_test.dart`.
         expectSentAsRecorded('ams3h_drying_start', writesOf(log.requests));
@@ -1515,9 +2252,7 @@ void main() {
             ),
           );
           await tester.tap(byLogId('printer.drying'));
-          for (var i = 0; i < 5; i++) {
-            await tester.pump(const Duration(milliseconds: 200));
-          }
+          await _settleCard(tester);
           expect(find.text(pl.dryAms3hSlots(2, 4)), findsOneWidget);
           final combo = find.descendant(
             of: byLogId('drying.filament'),
@@ -1532,9 +2267,7 @@ void main() {
       ) async {
         await pumpAt(tester, 1.0, realItem(top: {'state': 'IDLE'}));
         await tester.tap(byLogId('printer.drying'));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
         final combo = find.descendant(
           of: byLogId('drying.filament'),
           matching: find.byType(EditableText),
@@ -1545,9 +2278,7 @@ void main() {
 
       for (final (status, expected) in [(200, 'unload'), (409, 'load409')]) {
         testWidgets('the AMS 3H snackbar after $expected', (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           final dio = testDio();
           mockServer(dio)
             ..onPost(
@@ -1579,25 +2310,11 @@ void main() {
               ],
             ),
           );
-          Future<void> settle() async {
-            for (var i = 0; i < 5; i++) {
-              await tester.pump(const Duration(milliseconds: 200));
-            }
-          }
 
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          await settle();
-          final row = find
-              .byWidgetPredicate(
-                (w) =>
-                    w is Semantics &&
-                    (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
-              )
-              .first;
-          await tester.ensureVisible(row);
-          await tester.tap(row);
-          await settle();
+          await _settleCard(tester);
+          await _openPlaSlot(tester);
           await tester.tap(
             byLogId(
               expected == 'unload'
@@ -1605,7 +2322,7 @@ void main() {
                   : 'assign_spool.ams_load',
             ),
           );
-          await settle();
+          await _settleCard(tester);
 
           expect(
             find.text(
@@ -1658,9 +2375,7 @@ void main() {
         testWidgets('$action on an AMS 3H slot sends what the server replays', (
           tester,
         ) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           final dio = testDio();
           mockServer(dio)
             ..onPost(
@@ -1693,32 +2408,531 @@ void main() {
               ],
             ),
           );
-          Future<void> settle() async {
-            for (var i = 0; i < 5; i++) {
-              await tester.pump(const Duration(milliseconds: 200));
-            }
-          }
 
           await tester.pump();
           await tester.tap(find.text(pl.detailsShow));
-          await settle();
+          await _settleCard(tester);
           // Slot 4 of the AMS 3H, the fixture's one PLA: global 28 + 3.
-          final row = find
-              .byWidgetPredicate(
-                (w) =>
-                    w is Semantics &&
-                    (w.properties.identifier ?? '') == 'printer.ams_slot@PLA',
-              )
-              .first;
-          await tester.ensureVisible(row);
-          await tester.tap(row);
-          await settle();
+          await _openPlaSlot(tester);
           await tester.tap(byLogId(action));
-          await settle();
+          await _settleCard(tester);
 
           // Replayed on an H3C by `h3c_contract_test.dart`.
           expectSentAsRecorded(recording, writesOf(log.requests));
         });
+      }
+
+      // Unload All of an AMS 3H (#3531): under the slots, only while a slot has
+      // its filament in the hotend, on a server that has the route.
+      final unloadAllGate = ams3hUnloadAllProvider.overrideWithValue(
+        const AsyncData(true),
+      );
+      final idle = {'state': 'IDLE'};
+      Finder unloadAll() => byLogId('printer.ams3h_unload_all');
+      bool unloadAllEnabled(WidgetTester tester) =>
+          tester
+              .widget<ButtonStyleButton>(
+                find.descendant(
+                  of: unloadAll(),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is ButtonStyleButton,
+                  ),
+                ),
+              )
+              .onPressed !=
+          null;
+
+      for (final scale in [1.0, 1.5, 2.0]) {
+        testWidgets('Unload all sits under the slots at text scale $scale', (
+          tester,
+        ) async {
+          await pumpAt(
+            tester,
+            scale,
+            realItem(unit: dryer, top: idle),
+            extra: [unloadAllGate],
+          );
+
+          expect(find.text(pl.amsUnloadAll), findsOneWidget);
+          expect(tester.getSize(unloadAll()).height, greaterThanOrEqualTo(48));
+          expect(unloadAllEnabled(tester), isTrue);
+        });
+      }
+
+      // Each case in a test of its own: a scope cannot change its overrides.
+      for (final (why, build, extra)
+          in <(String, PrinterWithStatus Function(), List<Override>)>[
+            (
+              // State 26 is the inlet, not the hotend.
+              'no slot has its filament in a hotend',
+              () => realItem(
+                unit: dryer,
+                top: idle,
+                trays: {
+                  for (var i = 0; i < 4; i++) i: {'state': 26},
+                },
+              ),
+              [unloadAllGate],
+            ),
+            (
+              'the server predates the route',
+              () => realItem(unit: dryer, top: idle),
+              [],
+            ),
+            (
+              'the key may not drive the printer',
+              () => realItem(unit: dryer, top: idle),
+              [
+                unloadAllGate,
+                controlRefusedProvider(
+                  ControlPermission.control,
+                ).overrideWithValue(true),
+              ],
+            ),
+            (
+              // State 27 on a regular AMS is not an AMS 3H slot in its hotend.
+              'the unit is a regular AMS',
+              () => realItem(top: idle),
+              [unloadAllGate],
+            ),
+          ]) {
+        testWidgets('Unload all is not offered when $why', (tester) async {
+          await pumpAt(tester, 1.0, build(), extra: extra);
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(unloadAll(), findsNothing);
+        });
+      }
+
+      testWidgets('Unload all waits while a print runs', (tester) async {
+        await pumpAt(
+          tester,
+          1.0,
+          realItem(unit: dryer, top: {'state': 'RUNNING'}),
+          extra: [unloadAllGate],
+        );
+
+        expect(unloadAll(), findsOneWidget);
+        expect(unloadAllEnabled(tester), isFalse);
+      });
+
+      testWidgets('Unload all stays available on a paused print', (
+        tester,
+      ) async {
+        await pumpAt(
+          tester,
+          1.0,
+          realItem(unit: dryer, top: {'state': 'PAUSE'}),
+          extra: [unloadAllGate],
+        );
+
+        expect(unloadAllEnabled(tester), isTrue);
+      });
+
+      testWidgets(
+        'Unload all locks when the printer drops off, before the card '
+        'goes offline',
+        (tester) async {
+          useLogicalWindow(tester, const Size(360, 3000));
+          Widget card(PrinterWithStatus item) => _scope(
+            Scaffold(
+              body: SingleChildScrollView(child: PrinterCard(item: item)),
+            ),
+            extra: [unloadAllGate],
+          );
+          await tester.pumpWidget(card(realItem(unit: dryer, top: idle)));
+          await tester.pump();
+          await tester.tap(find.text(pl.detailsShow));
+          await _settleCard(tester);
+          expect(unloadAllEnabled(tester), isTrue);
+
+          // The frame that says the printer is gone, inside the debounce.
+          await tester.pumpWidget(
+            card(realItem(unit: dryer, top: {...idle, 'connected': false})),
+          );
+          await tester.pump();
+
+          expect(unloadAll(), findsOneWidget);
+          expect(unloadAllEnabled(tester), isFalse);
+        },
+      );
+
+      testWidgets(
+        'a slot sheet opened as the printer drops off locks Load, Unload '
+        'and the RFID re-read',
+        (tester) async {
+          useLogicalWindow(tester, const Size(360, 3000));
+          Widget card(PrinterWithStatus item) => _scope(
+            Scaffold(
+              body: SingleChildScrollView(child: PrinterCard(item: item)),
+            ),
+          );
+          bool enabled(String id) =>
+              tester
+                  .widget<ButtonStyleButton>(
+                    find.descendant(
+                      of: byLogId(id),
+                      matching: find.byWidgetPredicate(
+                        (w) => w is ButtonStyleButton,
+                      ),
+                    ),
+                  )
+                  .onPressed !=
+              null;
+
+          await tester.pumpWidget(card(realItem(unit: dryer, top: idle)));
+          await tester.pump();
+          await tester.tap(find.text(pl.detailsShow));
+          await _settleCard(tester);
+          // The frame that says the printer is gone, inside the debounce.
+          await tester.pumpWidget(
+            card(realItem(unit: dryer, top: {...idle, 'connected': false})),
+          );
+          await tester.pump();
+          await _openPlaSlot(tester);
+
+          expect(enabled('assign_spool.ams_load'), isFalse);
+          expect(enabled('assign_spool.ams_unload'), isFalse);
+          expect(enabled('assign_spool.rfid_reread'), isFalse);
+        },
+      );
+
+      testWidgets('assigning from the slot sheet says an offline printer gets '
+          'the settings later', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        final server = mockServer(dio)
+          ..onGet(
+            '/api/v1/inventory/spools',
+            (s) => s.reply(200, [
+              {'id': 7, 'material': 'PLA', 'brand': 'Loose'},
+            ]),
+            queryParameters: {'include_archived': true},
+          )
+          ..onGet('/api/v1/inventory/assignments', (s) => s.reply(200, []));
+        server.onPost(
+          '/api/v1/inventory/assignments',
+          (s) =>
+              s.reply(200, {'pending_config': true, 'printer_offline': true}),
+          data: Matchers.any,
+        );
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: realItem(unit: dryer, top: idle),
+                ),
+              ),
+            ),
+            extra: [
+              inventorySourceProvider.overrideWith(
+                (ref) => NativeInventorySource(dio),
+              ),
+              printerCommandsRepositoryProvider.overrideWithValue(
+                RecordingCommands(),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        await _openPlaSlot(tester);
+
+        final option = byLogId('assign_spool.option@PLA');
+        await tester.ensureVisible(option);
+        await tester.tap(option);
+        await _settleCard(tester);
+
+        expect(
+          find.text(pl.inventorySpoolAssignedWaitsPrinter),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('Unload all asks first, and a cancel sends nothing', (
+        tester,
+      ) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        final log = captureRequests(dio);
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: realItem(unit: dryer, top: idle),
+                ),
+              ),
+            ),
+            extra: [
+              unloadAllGate,
+              printerCommandsRepositoryProvider.overrideWithValue(
+                PrinterCommandsRepository(dio),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+
+        await tester.ensureVisible(unloadAll());
+        await tester.tap(unloadAll());
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text(pl.amsUnloadAllTitle), findsOneWidget);
+        await tester.tap(byLogId('printer.ams3h_unload_all_confirm.cancel'));
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(log.requests, isEmpty);
+        expect(find.text(pl.amsUnloadAllTitle), findsNothing);
+      });
+
+      testWidgets(
+        'Unload all words the 409 of slots that were unloaded since',
+        (tester) async {
+          useLogicalWindow(tester, const Size(360, 3000));
+          final dio = testDio();
+          mockServer(dio).onPost(
+            '/api/v1/printers/1/ams/unload-all',
+            (server) =>
+                server.reply(409, {'detail': 'No AMS 3H slot is loaded'}),
+          );
+          await tester.pumpWidget(
+            _scope(
+              Scaffold(
+                body: SingleChildScrollView(
+                  child: PrinterCard(
+                    item: realItem(unit: dryer, top: idle),
+                  ),
+                ),
+              ),
+              extra: [
+                unloadAllGate,
+                printerCommandsRepositoryProvider.overrideWithValue(
+                  PrinterCommandsRepository(dio),
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.tap(find.text(pl.detailsShow));
+          await _settleCard(tester);
+
+          await tester.ensureVisible(unloadAll());
+          await tester.tap(unloadAll());
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.tap(byLogId('printer.ams3h_unload_all_confirm.confirm'));
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump(const Duration(milliseconds: 400));
+
+          expect(find.text(pl.amsUnloadAllNoneLoaded), findsOneWidget);
+        },
+      );
+
+      testWidgets('Unload all sends what the server replays, once, and says '
+          'what to do next', (tester) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        mockServer(dio).onPost(
+          '/api/v1/printers/1/ams/unload-all',
+          (server) => server.reply(200, {
+            'success': true,
+            'message': 'x',
+            'count': 2,
+          }, delay: const Duration(seconds: 1)),
+        );
+        final log = captureRequests(dio);
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: realItem(unit: dryer, top: idle),
+                ),
+              ),
+            ),
+            extra: [
+              unloadAllGate,
+              printerCommandsRepositoryProvider.overrideWithValue(
+                PrinterCommandsRepository(dio),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+
+        await tester.ensureVisible(unloadAll());
+        await tester.tap(unloadAll());
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(byLogId('printer.ams3h_unload_all_confirm.confirm'));
+        await tester.pump(const Duration(milliseconds: 400));
+        // In the air: the button is locked, so a second tap cannot send again.
+        expect(unloadAllEnabled(tester), isFalse);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(const Duration(milliseconds: 400));
+
+        // Replayed on an H3C by `h3c_contract_test.dart`.
+        expectSentAsRecorded('ams3h_unload_all', writesOf(log.requests));
+        expect(find.text(pl.amsUnloadAllStarted('AMS 3H')), findsOneWidget);
+        // Still there after the usual four seconds: the next step is by hand.
+        await tester.pump(const Duration(seconds: 5));
+        expect(find.text(pl.amsUnloadAllStarted('AMS 3H')), findsOneWidget);
+      });
+
+      // The P3C's AMS 3P (#3737): state 27 on every slot, so only `in_hotend`
+      // says which is loaded, and only a server that sends it takes the slot
+      // commands.
+      const ams3p = {'id': 33, 'ams_type': 7, 'module_type': 'n11a'};
+      PrinterWithStatus p3c({required bool? inHotend}) => realItem(
+        unit: ams3p,
+        top: {'tray_now': 255, 'state': 'IDLE'},
+        trays: {
+          for (var i = 0; i < 4; i++)
+            i: {
+              'state': ams3hTrayInHotend,
+              if (inHotend != null) 'in_hotend': inHotend && i == 3,
+            },
+        },
+      );
+
+      Future<RequestLog> openP3cSlot(
+        WidgetTester tester,
+        PrinterWithStatus item, {
+        int status = 200,
+      }) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        mockServer(dio)
+          ..onPost(
+            '/api/v1/printers/1/ams/load',
+            (server) => server.reply(status, {'detail': 'no filament'}),
+            queryParameters: {'tray_id': 40},
+          )
+          ..onPost(
+            '/api/v1/printers/1/ams/unload',
+            (server) => server.reply(status, {'success': true}),
+            queryParameters: {'tray_id': 40},
+          );
+        final log = captureRequests(dio);
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(child: PrinterCard(item: item)),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                PrinterCommandsRepository(dio),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.text(pl.detailsShow));
+        await _settleCard(tester);
+        await _openPlaSlot(tester);
+        return log;
+      }
+
+      for (final (action, status, expected, recording) in [
+        ('assign_spool.ams_load', 200, () => pl.amsLoadStarted, 'ams3p_load'),
+        (
+          'assign_spool.ams_unload',
+          200,
+          () => pl.amsUnloadStarted,
+          'ams3p_unload',
+        ),
+        ('assign_spool.ams_load', 409, () => pl.amsLoadAms3pEmpty(4), null),
+      ]) {
+        testWidgets('$action on an AMS 3P slot, answered $status', (
+          tester,
+        ) async {
+          final log = await openP3cSlot(
+            tester,
+            p3c(inHotend: true),
+            status: status,
+          );
+          await tester.tap(byLogId(action));
+          await _settleCard(tester);
+
+          // Slot 4 of the AMS 3P: global 37 + 3. Replayed on a P3C by
+          // `p3c_contract_test.dart`.
+          expect(writesOf(log.requests).single.query, {'tray_id': 40});
+          if (recording != null) {
+            expectSentAsRecorded(recording, writesOf(log.requests));
+          }
+          expect(find.text(expected()), findsOneWidget);
+        });
+      }
+
+      testWidgets('an AMS 3P from a server without in_hotend offers no Load '
+          'or Unload', (tester) async {
+        await openP3cSlot(tester, p3c(inHotend: null));
+
+        expect(byLogId('assign_spool.ams_load'), findsNothing);
+        expect(byLogId('assign_spool.ams_unload'), findsNothing);
+        expect(byLogId('assign_spool.rfid_reread'), findsOneWidget);
+      });
+
+      for (final (why, inHotend, offered) in [
+        ('a slot is in its hotend', true, true),
+        ('no slot is', false, false),
+        ('the server sends no in_hotend, whatever the state', null, false),
+      ]) {
+        testWidgets('AMS 3P Unload all when $why', (tester) async {
+          await pumpAt(
+            tester,
+            1.0,
+            p3c(inHotend: inHotend),
+            extra: [unloadAllGate],
+          );
+
+          expect(unloadAll(), offered ? findsOneWidget : findsNothing);
+        });
+      }
+
+      testWidgets('AMS 3P Unload all names the AMS 3P', (tester) async {
+        await pumpAt(tester, 1.0, p3c(inHotend: true), extra: [unloadAllGate]);
+        await tester.ensureVisible(unloadAll());
+        await tester.tap(unloadAll());
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(find.text(pl.amsUnloadAllMessage('AMS 3P')), findsOneWidget);
+      });
+
+      // The demo's P3C is the widest case: seven slots, one in its hotend, and
+      // seven docks in the rack.
+      for (final scale in [1.0, 1.5, 2.0]) {
+        for (final compact in [false, true]) {
+          testWidgets('a full P3C card fits at text scale $scale, '
+              '${compact ? 'compact' : 'detailed'}', (tester) async {
+            final item = PrinterWithStatus(
+              printer: const Printer(id: 1, name: 'P3C', model: 'P3C'),
+              status: PrinterStatus.fromJson({
+                ...DemoBackend.fresh().statusData(8),
+                'id': 1,
+              }),
+            );
+            await pumpAt(
+              tester,
+              scale,
+              item,
+              extra: [
+                unloadAllGate,
+                amsViewOverride(compact ? AmsView.tiles : AmsView.list),
+              ],
+            );
+            await tester.pump(const Duration(seconds: 1));
+
+            // An overflow is a FlutterError, which fails the test on its own.
+            expect(tester.takeException(), isNull);
+            expect(find.textContaining('AMS 3P'), findsWidgets);
+            expect(unloadAll(), findsOneWidget);
+          });
+        }
       }
 
       testWidgets('without the drying control a chip shows the readings', (
@@ -1789,9 +3003,7 @@ void main() {
       testWidgets('an empty input with a spool assigned keeps its row', (
         tester,
       ) async {
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         // Input 251, Ext-5, is tray 6 under unit 255.
         await tester.pumpWidget(
           _scope(
@@ -1823,9 +3035,7 @@ void main() {
         );
         await tester.pump();
         await tester.tap(find.text(pl.detailsShow));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
         expect(find.text(pl.externalInputsEmpty(9)), findsNothing);
         // The input's badge, its hotend number.
         expect(find.text('5'), findsOneWidget);
@@ -1974,6 +3184,22 @@ void main() {
           ]);
         });
       }
+
+      testWidgets('a TPU nozzle is named by its flow', (tester) async {
+        await pumpAt(
+          tester,
+          1.0,
+          realItem(
+            unit: dryer,
+            top: {
+              'nozzle_rack': figuredRack(extra: {'nozzle_type': 'HT01'}),
+            },
+          ),
+        );
+        await tapPosition(tester, 2);
+
+        expect(find.text(pl.nozzleFlowTpu285), findsOneWidget);
+      });
 
       for (final scale in [1.0, 2.0]) {
         testWidgets('every value sits against the right edge of its row, at '
@@ -2289,9 +3515,7 @@ void main() {
           realItem(unit: dryer, top: {'vt_tray': inputs(loaded: 254)}),
         );
         await tester.tap(find.text('PA6-CF'));
-        for (var i = 0; i < 5; i++) {
-          await tester.pump(const Duration(milliseconds: 200));
-        }
+        await _settleCard(tester);
         // The web keeps assigning and configuring; load and unload go.
         expect(find.textContaining('Ext-2'), findsWidgets);
         expect(byLogId('assign_spool.ams_load'), findsNothing);
@@ -2305,9 +3529,7 @@ void main() {
           '$scale', (tester) async {
         // At 2.0 the Polish closed-door label beside its icon was 1.6 px wider
         // than the card; it now wraps onto a second line.
-        tester.view.physicalSize = const Size(360, 3000);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
+        useLogicalWindow(tester, const Size(360, 3000));
         await tester.pumpWidget(
           MediaQuery(
             data: MediaQueryData(
@@ -2695,9 +3917,7 @@ void main() {
       for (final scale in [1.0, 1.5, 2.0]) {
         testWidgets('white, green, translucent and black slots hold on a '
             '360 dp phone at text scale $scale', (tester) async {
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           await tester.pumpWidget(
             _scope(
               Scaffold(
@@ -2989,9 +4209,7 @@ void main() {
               ],
             ),
           );
-          tester.view.physicalSize = const Size(360, 3000);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
+          useLogicalWindow(tester, const Size(360, 3000));
           await tester.pumpWidget(
             MediaQuery(
               data: MediaQueryData(
@@ -3410,6 +4628,88 @@ void main() {
       expect(sheet.target.nozzleDiameter, '0.8');
     });
 
+    testWidgets('a rack AMS slot is configured on its own hotend', (
+      tester,
+    ) async {
+      // The toolhead wears a 0.4; slot 4 feeds hotend 4, a 0.6 high flow. The
+      // size picks the calibration table and travels with the write (#3828).
+      final frame =
+          readFixture('ws_printer_status.json') as Map<String, dynamic>;
+      final data = Map<String, dynamic>.from(frame['data'] as Map);
+      data['id'] = frame['printer_id'];
+      data.remove('cover_url');
+      data['nozzles'] = const [
+        {'nozzle_diameter': '0.4', 'nozzle_type': 'HS01'},
+        {'nozzle_diameter': '0.4', 'nozzle_type': 'HS01'},
+      ];
+      data['ams'] = [
+        {
+          'id': 32,
+          'ams_type': 6,
+          'tray': [
+            for (var i = 0; i < 9; i++)
+              {
+                'id': i,
+                'tray_type': i == 3 ? 'ASA' : '',
+                'remain': -1,
+                if (i == 3) 'cali_idx': 4,
+                if (i == 3) 'k': 0.025,
+              },
+          ],
+        },
+      ];
+      data['vt_tray'] = const <Object>[];
+      data['nozzle_rack'] = const [
+        {'id': 19, 'nozzle_diameter': '0.6', 'nozzle_type': 'HH01'},
+      ];
+
+      await tester.pumpWidget(
+        _scope(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: PrinterCard(
+                item: PrinterWithStatus(
+                  printer: const Printer(id: 1, name: 'H3C'),
+                  status: PrinterStatus.fromJson(data),
+                ),
+              ),
+            ),
+          ),
+          extra: [inventoryProvider.overrideWith(_emptyInventory)],
+        ),
+      );
+
+      await tester.ensureVisible(find.text(pl.detailsShow));
+      await tester.tap(find.text(pl.detailsShow));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final row = find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            (w.properties.identifier ?? '') == 'printer.ams_slot@ASA',
+      );
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      await tester.tap(find.text(pl.amsSlotConfigure));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final sheet = tester.widget<AmsSlotConfigSheet>(
+        find.byType(AmsSlotConfigSheet),
+      );
+      expect(sheet.target.trayId, 3);
+      expect(sheet.target.currentCaliIdx, 4);
+      expect(sheet.target.currentK, 0.025);
+      expect(sheet.target.nozzleDiameter, '0.6');
+      expect(sheet.target.nozzleFlow, NozzleFlow.highFlow);
+      expect(sheet.target.rackHotend!.position, 3);
+      expect(sheet.target.rackHotend!.nozzle!.id, 19);
+    });
+
     testWidgets('a switch-bound AMS is configured on the nozzle it rests on', (
       tester,
     ) async {
@@ -3615,11 +4915,7 @@ void main() {
         overrides: [
           fakeServerProfileOverride(),
           mediaAuthOverride(),
-          inertFirmwareOverride,
-          inertTotalPrintHoursOverride,
-          inertChamberMaxOverride,
-          ...inertHistorySupportOverrides,
-          ...inertDashboardPollOverrides,
+          ...inertPrinterCardOverrides,
           inventoryBackendOverride(),
           inventoryProvider.overrideWith(_assignedInventory),
           // The spool card fetches its usage on open; the repository behind it
@@ -4130,6 +5426,41 @@ void main() {
       },
     );
 
+    testWidgets(
+      'a print that starts while the question is up keeps the power',
+      (tester) async {
+        final stub = _StubSmartPlugsNotifier(
+          SmartPlugsState(
+            plugs: const [
+              SmartPlug(id: 10, name: 'Szafa', printerId: 1, enabled: true),
+            ],
+            statuses: {10: SmartPlugStatus(state: 'ON', reachable: true)},
+          ),
+        );
+        PrinterWithStatus item(String state) => PrinterWithStatus(
+          printer: const Printer(id: 1, name: 'X1C'),
+          status: PrinterStatus(
+            id: 1,
+            connected: true,
+            state: state,
+            progress: 10,
+            remainingTime: 30,
+          ),
+        );
+        await tester.pumpWidget(_cardWithPlugs(item('IDLE'), stub));
+        await tester.tap(find.byIcon(Icons.power));
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(_cardWithPlugs(item('RUNNING'), stub));
+        await tester.pump();
+        await tester.tap(find.text(pl.smartPlugTurnOff));
+        await tester.pumpAndSettle();
+
+        expect(stub.calls, isEmpty);
+        expect(find.text(pl.smartPlugCantPowerOff), findsOneWidget);
+      },
+    );
+
     testWidgets('offline plug (disconnected printer) remains controllable', (
       tester,
     ) async {
@@ -4499,6 +5830,7 @@ void main() {
         fakeServerProfileOverride(),
         mediaAuthOverride(),
         ...inertDashboardPollOverrides,
+        ...inertCompactAmsOverrides,
         printerFirmwareProvider(1).overrideWithValue(info),
       ],
       child: plApp(
@@ -4572,6 +5904,8 @@ void main() {
           inertFirmwareOverride, // returns null
           inertTotalPrintHoursOverride,
           inertChamberMaxOverride,
+          ...inertCompactAmsOverrides,
+          inertFilamentNamesOverride,
         ], inertHistorySupportOverrides),
       );
       await tester.pumpAndSettle();
@@ -4822,6 +6156,7 @@ void main() {
               status: PrinterStatus(
                 id: 1,
                 model: 'H2D',
+                supportsChamberHeater: true,
                 connected: true,
                 state: 'IDLE',
                 // Heating: on a cooling flap the sheet locks the target.
@@ -4847,6 +6182,63 @@ void main() {
         expect(commands.calls, ['chamber:1:65']);
       },
     );
+
+    // As the web, the server's word decides (`supports_chamber_heater ===
+    // true`), whatever the model is called.
+    for (final (model, heater) in [
+      ('X1E', true),
+      ('H2D', false),
+      ('H2D', null),
+    ]) {
+      testWidgets('the chamber of a $model the server says $heater of', (
+        tester,
+      ) async {
+        useLogicalWindow(tester, const Size(360, 3000));
+        final dio = testDio();
+        mockServer(dio).onPost(
+          '/api/v1/printers/1/temperature/chamber',
+          (server) => server.reply(200, {'success': true}),
+          queryParameters: {'target': 45},
+        );
+        final log = captureRequests(dio);
+        await tester.pumpWidget(
+          _cardWithProviders(
+            PrinterWithStatus(
+              printer: Printer(id: 1, name: model),
+              status: PrinterStatus(
+                id: 1,
+                model: model,
+                supportsChamberHeater: heater,
+                connected: true,
+                state: 'IDLE',
+                temperatures: const {'chamber': 30, 'chamber_target': 45},
+              ),
+            ),
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(
+                PrinterCommandsRepository(dio),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          byLogId('printer.temperature_chamber'),
+          warnIfMissed: false,
+        );
+        await tester.pumpAndSettle();
+
+        if (heater != true) {
+          expect(byLogId('temperature.set'), findsNothing);
+          return;
+        }
+        await tester.tap(byLogId('temperature.set'));
+        await tester.pumpAndSettle();
+        // Replayed on an X1E by `chamber_heater_contract_test.dart`.
+        expectSentAsRecorded('chamber_target', writesOf(log.requests));
+      });
+    }
 
     testWidgets('"turn off" and "set" in the sheet are two different names', (
       tester,
@@ -4886,6 +6278,7 @@ void main() {
       status: PrinterStatus(
         id: 1,
         model: 'H2D',
+        supportsChamberHeater: true,
         connected: true,
         state: 'IDLE',
         airductMode: 1,
@@ -4952,6 +6345,7 @@ void main() {
                       status: PrinterStatus(
                         id: 1,
                         model: 'H2D',
+                        supportsChamberHeater: true,
                         connected: true,
                         state: 'IDLE',
                         airductMode: 0,
@@ -4991,6 +6385,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
+        expect(find.byType(CameraPane), findsOneWidget);
         expect(byLogId('movement.step_preset'), findsWidgets);
         final chips = [
           for (final chip in byLogId('movement.step_preset').evaluate())
@@ -5013,10 +6408,19 @@ void main() {
         );
         final up = button(pl.ctrlMoveZUp);
         final down = button(pl.ctrlMoveZDown);
-        expect(down.left, greaterThan(up.right), reason: 'jogs side by side');
         expect(down.right, lessThan(411));
-        if (up.left < 40) {
-          expect(down.right, greaterThan(411 - 40));
+        if (dashLargeTextScale < scale) {
+          expect(down.left, greaterThan(up.right), reason: 'jogs side by side');
+          if (up.left < 40) {
+            expect(down.right, greaterThan(411 - 40));
+            expect(down.width, closeTo(up.width, 0.5));
+          }
+        } else {
+          // Beside the pad, one under the other, so the camera, the step, the
+          // pad and the extruder fit one screen.
+          final pad = tester.getRect(find.byTooltip(pl.ctrlMoveAxisPlus('X')));
+          expect(up.left, greaterThan(pad.right), reason: 'Z beside the pad');
+          expect(down.top, greaterThan(up.bottom), reason: 'jogs stacked');
           expect(down.width, closeTo(up.width, 0.5));
         }
       });
@@ -5142,6 +6546,55 @@ void main() {
       expect(find.widgetWithText(FilledButton, pl.ctrlStop), findsOneWidget);
       expect(find.textContaining('Asystent'), findsNothing);
     });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('the folded fault panel is its header target, edge to edge, '
+          'at text scale $scale', (tester) async {
+        tester.view.physicalSize = const Size(411, 3000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(
+              textScaler: TextScaler.linear(scale),
+              size: const Size(411, 3000),
+            ),
+            child: _cardWithProviders(itemWith(const [_runoutWithActions])),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final header = byLogId('printer.hms_expand').first;
+        final panel = find
+            .ancestor(
+              of: header,
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is Container &&
+                    w.decoration is BoxDecoration &&
+                    (w.decoration! as BoxDecoration).border != null,
+              ),
+            )
+            .first;
+        // Inside the 1 dp border, nothing of the panel is outside the target.
+        expect(tester.getRect(header), tester.getRect(panel).deflate(1));
+        expect(tester.getSize(header).height, greaterThanOrEqualTo(48));
+        final content = tester.getRect(
+          find.descendant(of: header, matching: find.byType(Row)).first,
+        );
+        expect(
+          content.top - tester.getRect(header).top,
+          greaterThanOrEqualTo(DashSpace.xs),
+        );
+
+        // A tap on the top edge, where the old padding used to swallow it.
+        await tester.tapAt(
+          tester.getRect(panel).topCenter + const Offset(0, 3),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(pl.hmsDismissAll), findsOneWidget);
+      });
+    }
 
     for (final scale in [1.0, 2.0]) {
       testWidgets('the fault panel is made of 48 dp targets at text scale '
@@ -5516,7 +6969,7 @@ void main() {
       extra: [
         requirePlateClearProvider.overrideWithValue(AsyncValue.data(true)),
         printerCommandsRepositoryProvider.overrideWithValue(commands),
-        printerStatusesProvider.overrideWith(_InertStatuses.new),
+        inertStatusesOverride,
       ],
     );
 
@@ -5643,6 +7096,46 @@ void main() {
         expect(find.text(pl.plateClearBadge), findsNothing);
       },
     );
+
+    // The server raises the flag at every print end and lets the printer's own
+    // policy (#2860) decide whether anything waits on it, so the button has to
+    // follow the printer first and the app setting only where it has none.
+    PrinterWithStatus withOverride(bool? override) => PrinterWithStatus(
+      printer: Printer(id: 4, name: 'X2D-3DP', requirePlateClear: override),
+      status: awaitingOffline.status,
+    );
+
+    for (final (setting, override, offered) in [
+      (false, true, true),
+      (true, false, false),
+      (true, null, true),
+      (false, null, false),
+    ]) {
+      testWidgets(
+        'setting $setting with the printer saying $override offers it: $offered',
+        (tester) async {
+          await tester.pumpWidget(
+            _cardWithProviders(
+              withOverride(override),
+              extra: [
+                requirePlateClearProvider.overrideWithValue(
+                  AsyncValue.data(setting),
+                ),
+                printerCommandsRepositoryProvider.overrideWithValue(
+                  RecordingCommands(),
+                ),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(pl.plateClearBadge),
+            offered ? findsOneWidget : findsNothing,
+          );
+        },
+      );
+    }
   });
 
   group('scheduled drying', () {
@@ -7188,7 +8681,7 @@ void main() {
     group('a plate waiting to be cleared', () {
       List<Override> gate() => [
         requirePlateClearProvider.overrideWithValue(AsyncValue.data(true)),
-        printerStatusesProvider.overrideWith(_InertStatuses.new),
+        inertStatusesOverride,
       ];
 
       testWidgets('is flagged in place of the glyph, offline too', (
@@ -7249,7 +8742,7 @@ void main() {
               requirePlateClearProvider.overrideWithValue(
                 AsyncValue.data(false),
               ),
-              printerStatusesProvider.overrideWith(_InertStatuses.new),
+              inertStatusesOverride,
             ],
           ),
         );
@@ -7280,12 +8773,12 @@ void main() {
       );
     });
 
-    Future<_JogRecorder> openMovement(
+    Future<RecordingCommands> openMovement(
       WidgetTester tester,
       String? model,
       BedJogConvention convention,
     ) async {
-      final repo = _JogRecorder();
+      final repo = RecordingCommands();
       await tester.pumpWidget(
         _cardWithProviders(
           idle(model),
@@ -7315,7 +8808,7 @@ void main() {
 
       await tester.tap(find.text(pl.ctrlMoveZUp));
       await tester.pumpAndSettle();
-      expect(repo.distances, [10.0]);
+      expect(repo.calls, ['bedJog:3:10.0:false']);
     });
 
     testWidgets('A1 mini on a flipping server keeps the sign it always had', (
@@ -7329,7 +8822,7 @@ void main() {
 
       await tester.tap(find.text(pl.ctrlMoveZUp));
       await tester.pumpAndSettle();
-      expect(repo.distances, [-10.0]);
+      expect(repo.calls, ['bedJog:3:-10.0:false']);
     });
 
     testWidgets('A1 mini with the sign unknown: a note, no Z buttons', (
@@ -7344,7 +8837,7 @@ void main() {
       expect(find.text(pl.ctrlMoveZUnknownDirection), findsOneWidget);
       expect(find.text(pl.ctrlMoveZUp), findsNothing);
       expect(find.text(pl.ctrlMoveZDown), findsNothing);
-      expect(repo.distances, isEmpty);
+      expect(repo.calls, isEmpty);
     });
 
     testWidgets('no model: a note, no Z buttons, whatever the server', (
@@ -7354,13 +8847,13 @@ void main() {
 
       expect(find.text(pl.ctrlMoveZNoModel), findsOneWidget);
       expect(find.text(pl.ctrlMoveZUp), findsNothing);
-      expect(repo.distances, isEmpty);
+      expect(repo.calls, isEmpty);
     });
 
     testWidgets('a convention that failed to resolve reads as unknown', (
       tester,
     ) async {
-      final repo = _JogRecorder();
+      final repo = RecordingCommands();
       await tester.pumpWidget(
         _cardWithProviders(
           idle('A1'),
@@ -7380,6 +8873,7 @@ void main() {
 
       expect(find.text(pl.ctrlMoveZUnknownDirection), findsOneWidget);
       expect(find.text(pl.ctrlMoveZUp), findsNothing);
+      expect(repo.calls, isEmpty);
     });
 
     testWidgets('X1C: up raises the plate, whatever the server', (
@@ -7390,7 +8884,7 @@ void main() {
 
       await tester.tap(find.text(pl.ctrlMoveZUp));
       await tester.pumpAndSettle();
-      expect(repo.distances, [-10.0]);
+      expect(repo.calls, ['bedJog:3:-10.0:false']);
     });
   });
 
@@ -7640,21 +9134,6 @@ void main() {
   });
 }
 
-/// Records bed jogs; anything else the card calls is a test bug.
-class _JogRecorder implements PrinterCommandsRepository {
-  final distances = <double>[];
-
-  @override
-  Future<void> bedJog(int printerId, double distance, {bool force = false}) {
-    distances.add(distance);
-    return Future.value();
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('${invocation.memberName}');
-}
-
 /// A server that remembers the presets a slot is given: what the card reads
 /// back after the configure sheet saves one.
 class _SlotPresetRepo implements AmsSlotConfigRepository {
@@ -7700,12 +9179,15 @@ class _SlotPresetRepo implements AmsSlotConfigRepository {
   Future<ColorCatalog> colorCatalog() async => ColorCatalog.empty;
 
   @override
-  Future<void> configureSlot(
+  Future<String?> configureSlot(
     int printerId, {
     required int amsId,
     required int trayId,
     required SlotConfiguration configuration,
-  }) async => written = configuration;
+  }) async {
+    written = configuration;
+    return null;
+  }
 
   @override
   Future<void> saveSlotPreset(

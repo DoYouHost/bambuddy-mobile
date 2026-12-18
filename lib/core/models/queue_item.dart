@@ -3,6 +3,7 @@ import 'package:json_annotation/json_annotation.dart';
 
 import 'calibration_option.dart';
 import 'json_utils.dart';
+import 'queue_preheat.dart';
 import 'variant_group.dart';
 
 part 'queue_item.g.dart';
@@ -64,6 +65,7 @@ class QueueItem {
     this.requirePreviousSuccess = false,
     this.autoOffAfter = false,
     this.manualStart = false,
+    this.cleanupLibraryAfterDispatch = false,
     this.plateId,
     this.bedLevelling = CalibrationOption.auto,
     this.flowCali = CalibrationOption.auto,
@@ -76,6 +78,9 @@ class QueueItem {
     this.preheatChamberTargetOverride,
     this.gcodeInjection = false,
     this.confirmOutcome = false,
+    this.clearsPlate = false,
+    this.label,
+    this.preheatNote,
     this.nozzleMapping,
     this.nozzleRackChoice,
     this.slicedForModel,
@@ -117,6 +122,7 @@ class QueueItem {
     int? createdById,
     bool manualStart = false,
     bool confirmOutcome = false,
+    bool clearsPlate = false,
   }) {
     final isArchive = archiveId != null;
     return QueueItem(
@@ -140,6 +146,7 @@ class QueueItem {
       createdById: createdById,
       manualStart: manualStart,
       confirmOutcome: confirmOutcome,
+      clearsPlate: clearsPlate,
     );
   }
 
@@ -243,6 +250,11 @@ class QueueItem {
   @JsonKey(defaultValue: false)
   final bool manualStart;
 
+  /// A printer-card upload: its temporary library file is deleted when the job
+  /// dispatches (#2819), so there is nothing left to copy a second job from.
+  @JsonKey(defaultValue: false)
+  final bool cleanupLibraryAfterDispatch;
+
   /// 1-indexed plate for multi-plate 3MF; null = auto/plate 1.
   final int? plateId;
 
@@ -288,6 +300,28 @@ class QueueItem {
   /// `QueueRepository.outcomeCapability` observes.
   @JsonKey(defaultValue: false)
   final bool confirmOutcome;
+
+  /// The job clears its own plate when it finishes (#3576), so the plate-clear
+  /// confirmation is skipped after it. For a pending job with alternatives the
+  /// server reports "every alternative clears"; see [PrintVariant.clearsPlate]
+  /// for the single ones. Absent (false) on an older server; its presence is what
+  /// `QueueRepository.clearsPlateCapability` observes.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
+
+  /// Some alternatives of a cross-model job clear their plate and some do not.
+  bool get clearsPlatePartially =>
+      variants.any((v) => v.clearsPlate) &&
+      !variants.every((v) => v.clearsPlate);
+
+  /// The user's own label on the job, such as an order number (#3847); the
+  /// server stores it trimmed and a blank one as null. Absent on an older
+  /// server; its presence is what `QueueRepository.labelCapability` observes.
+  final String? label;
+
+  /// Set when the job was sent before its preheat targets were reached (#3839).
+  @JsonKey(fromJson: preheatNoteFromJson)
+  final PreheatNote? preheatNote;
 
   /// Dual-nozzle-rack physical pick (H2C/O1C2); opaque, forwarded verbatim.
   final List<int>? nozzleMapping;
@@ -375,6 +409,16 @@ class QueueItem {
         return QueueItemStatusKind.unknown;
     }
   }
+
+  /// Whether `POST /queue/duplicate` can copy this job, as the web's
+  /// `canDuplicate`: queued or printing, with a file that outlives dispatch.
+  /// The wire status, not [statusKind]: the route compares it exactly. Beyond
+  /// the web's rule, a job whose archive was deleted is left out: the route
+  /// answers that archive as missing and skips the job.
+  bool get canDuplicate =>
+      (status == 'pending' || status == 'printing') &&
+      !archiveDeleted &&
+      !(cleanupLibraryAfterDispatch && archiveId == null);
 
   /// Whether item is active (pending, scheduled, printing, or paused).
   bool get isActive =>
@@ -487,3 +531,28 @@ List<GateBlockedModel> gateBlockedModels(Iterable<QueueItem> items) {
   return [for (final e in counts.entries) (model: e.key, waiting: e.value)]
     ..sort((a, b) => compareIgnoringCase(a.model, b.model));
 }
+
+/// The longest label the server takes (`QueueLabel`, a 422 past it).
+const queueLabelMaxLength = 100;
+
+/// Whether [label] holds [filter], as the web narrows the queue by label and the
+/// server its history (`icontains`, #3847). A blank filter matches every job.
+bool queueLabelMatches(String? label, String filter) {
+  final wanted = filter.trim().toLowerCase();
+  return wanted.isEmpty || (label ?? '').toLowerCase().contains(wanted);
+}
+
+/// Printing rows sort before every waiting one.
+int queuePrintingFirst(QueueItem i) =>
+    i.statusKind == QueueItemStatusKind.printing ? 0 : 1;
+
+/// The queue as the app lists it: the active rows, printing pinned on top, the
+/// rest by `position` with `id` as the tiebreaker — the server gives every job
+/// position 1 until the queue is arranged.
+List<QueueItem> activeQueue(List<QueueItem> items) =>
+    items.where((i) => i.isActive).toList()..sort((a, b) {
+      final byPrinting = queuePrintingFirst(a).compareTo(queuePrintingFirst(b));
+      if (byPrinting != 0) return byPrinting;
+      final byPos = a.position.compareTo(b.position);
+      return byPos != 0 ? byPos : a.id.compareTo(b.id);
+    });

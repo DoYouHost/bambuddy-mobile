@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/discovery.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_create.dart';
 import '../../core/models/printer_diagnostic.dart';
@@ -17,9 +18,10 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
+import '../common/plate_changer.dart';
 import 'providers.dart';
 import '../../core/models/printer_location.dart';
-import '../../core/printers/model_code.dart';
+import '../../core/printers/model_registry.dart';
 import '../locations/printer_locations_providers.dart';
 import 'dashboard_filters.dart';
 
@@ -27,7 +29,8 @@ import 'dashboard_filters.dart';
 /// to mirror the web form. `value` is the code stored on the server; `label` is
 /// what the user sees (e.g. X1C → "X1 Carbon"). Free-form on the server, but a
 /// fixed list avoids typos.
-const _modelGroups = <(String, List<(String, String)>)>[
+@visibleForTesting
+const addPrinterModelGroups = <(String, List<(String, String)>)>[
   ('A1 Series', [('A1', 'A1'), ('A1 Mini', 'A1 Mini')]),
   ('A2 Series', [('A2L', 'A2L')]),
   (
@@ -35,7 +38,10 @@ const _modelGroups = <(String, List<(String, String)>)>[
     [('H2C', 'H2C'), ('H2D', 'H2D'), ('H2D Pro', 'H2D Pro'), ('H2S', 'H2S')],
   ),
   ('H3 Series', [('H3C', 'H3C')]),
-  ('P Series', [('P1P', 'P1P'), ('P1S', 'P1S'), ('P2S', 'P2S')]),
+  (
+    'P Series',
+    [('P1P', 'P1P'), ('P1S', 'P1S'), ('P2S', 'P2S'), ('P3C', 'P3C')],
+  ),
   ('X1 Series', [('X1', 'X1'), ('X1C', 'X1 Carbon'), ('X1E', 'X1E')]),
   ('X2 Series', [('X2D', 'X2D')]),
 ];
@@ -48,7 +54,7 @@ const _modelNone = '';
 /// All known model codes (flat) — used to decide whether a discovered/prefilled
 /// model matches an entry we can show in the dropdown.
 Set<String> get _modelCodes => {
-  for (final (_, models) in _modelGroups)
+  for (final (_, models) in addPrinterModelGroups)
     for (final (v, _) in models) v,
 };
 
@@ -78,6 +84,9 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   final _location = TextEditingController();
   final _wearCost = TextEditingController();
   final _dispatchPriority = TextEditingController();
+  final _plateCapacity = TextEditingController();
+  _PlateClearPolicy _plateClear = _PlateClearPolicy.follow;
+  bool _showPlateCount = true;
   String _model = _modelNone;
   bool _obscureAccessCode = true;
   bool _autoArchive = true;
@@ -134,6 +143,9 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     final rate = p.wearCostPerHour;
     if (rate != null && rate > 0) _wearCost.text = fmtRate(rate);
     _dispatchPriority.text = p.dispatchPriority?.toString() ?? '';
+    _plateClear = _PlateClearPolicy.of(p.requirePlateClear);
+    _plateCapacity.text = p.plateCapacity?.toString() ?? '';
+    _showPlateCount = p.plateChangerShowCount;
   }
 
   @override
@@ -145,6 +157,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     _location.dispose();
     _wearCost.dispose();
     _dispatchPriority.dispose();
+    _plateCapacity.dispose();
     _customSubnet.dispose();
     super.dispose();
   }
@@ -383,7 +396,10 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
               isActive: _isActive,
               wearCostPerHour: parseUserDecimal(_wearCost.text),
               dispatchPriority: parseDispatchPriority(_dispatchPriority.text),
-              served: printer.servedKeys,
+              requirePlateClear: _plateClear.required,
+              plateCapacity: parsePlateCapacity(_plateCapacity.text),
+              plateChangerShowCount: _showPlateCount,
+              served: _keysToSend(printer),
             ),
           );
       await ref.read(dashboardProvider.notifier).refresh();
@@ -651,13 +667,120 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
         label: l10n.editPrinterDispatchPriority,
         helper: l10n.editPrinterDispatchPriorityHelp,
         keyboardType: TextInputType.number,
-        textInputAction: TextInputAction.done,
+        textInputAction: widget.printer!.servesPlateChanger
+            ? TextInputAction.next
+            : TextInputAction.done,
         validator: (v) => dispatchPriorityIsValid(v ?? '')
             ? null
             : l10n.editPrinterDispatchPriorityInvalid,
       ),
     ],
+    if (widget.printer!.servesRequirePlateClear) ...[
+      const SizedBox(height: DashSpace.md),
+      _plateClearSelect(t, l10n),
+    ],
+    if (widget.printer!.servesPlateChanger) ..._plateChangerFields(t, l10n),
   ];
+
+  /// The keys this save sends: every one the server served, except a plate
+  /// changer field left as it was. The server reads a capacity in the body as a
+  /// reset when the count is missing, so only a changed one goes out, as on the
+  /// web (`EditPrinterModal`).
+  Set<String> _keysToSend(Printer printer) => printer.servedKeys.difference({
+    if (parsePlateCapacity(_plateCapacity.text) == printer.plateCapacity)
+      PrinterKey.plateCapacity,
+    if (_showPlateCount == printer.plateChangerShowCount)
+      PrinterKey.plateChangerShowCount,
+  });
+
+  /// The first row names what the server setting is, as the web does, so
+  /// "follow" is a choice with a visible consequence rather than a blank.
+  Widget _plateClearSelect(DashTokens t, AppLocalizations l10n) {
+    final settingOn = ref.watch(requirePlateClearProvider).orFalse;
+    String label(_PlateClearPolicy o) => switch (o) {
+      _PlateClearPolicy.follow =>
+        settingOn
+            ? l10n.editPrinterPlateClearFollowOn
+            : l10n.editPrinterPlateClearFollowOff,
+      _PlateClearPolicy.on => l10n.editPrinterPlateClearOn,
+      _PlateClearPolicy.off => l10n.editPrinterPlateClearOff,
+    };
+    return dashCombo<_PlateClearPolicy>(
+      context,
+      id: 'add_printer.plate_clear',
+      // The "follow" row spells the setting, which can arrive after the first
+      // frame; a menu keeps the label it was built with, so it is rebuilt.
+      fieldKey: ValueKey(settingOn),
+      label: Text(l10n.editPrinterPlateClear),
+      helperText: l10n.editPrinterPlateClearHelp,
+      textStyle: _fieldTextStyle(t),
+      initialSelection: _plateClear,
+      enabled: !_busy,
+      onSelected: (o) {
+        if (o != null) setState(() => _plateClear = o);
+      },
+      entries: [
+        for (final o in _PlateClearPolicy.values)
+          DropdownMenuEntry(
+            value: o,
+            label: label(o),
+            labelWidget: logTag(
+              'add_printer.plate_clear.${o.name}',
+              Text(label(o)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<Widget> _plateChangerFields(DashTokens t, AppLocalizations l10n) {
+    final printer = widget.printer!;
+    final typed = parsePlateCapacity(_plateCapacity.text) != null;
+    return [
+      const SizedBox(height: DashSpace.md),
+      _field(
+        t,
+        controller: _plateCapacity,
+        label: l10n.editPrinterPlateCapacity,
+        helper: l10n.editPrinterPlateCapacityHelp,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.done,
+        onChanged: (_) => setState(() {}),
+        validator: (v) => plateCapacityIsValid(v ?? '')
+            ? null
+            : l10n.editPrinterPlateCapacityInvalid,
+      ),
+      if (typed)
+        SettingsSwitchRow(
+          tag: 'add_printer.plate_show_count',
+          title: l10n.editPrinterPlateShowCount,
+          subtitle: l10n.editPrinterPlateShowCountHelp,
+          value: _showPlateCount,
+          onChanged: _busy ? null : (v) => setState(() => _showPlateCount = v),
+        ),
+      // Only a saved capacity can be refilled: the route answers 400 for none.
+      if (printer.platesLeft != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed:
+                _busy ||
+                    !ref.watch(
+                      permissionProvider(Permissions.printersClearPlate),
+                    )
+                ? null
+                : () => refillPlateChanger(
+                    context,
+                    ref,
+                    printer,
+                    action: 'add_printer.plate_refill',
+                  ),
+            icon: const Icon(Icons.inventory_2_outlined),
+            label: Text(l10n.plateRefillAction),
+          ).tagged('add_printer.plate_refill'),
+        ),
+    ];
+  }
 
   Widget _saveWarningSection(
     DashTokens t,
@@ -981,7 +1104,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
             label: _model,
             labelWidget: logTag('add_printer.model_option', Text(_model)),
           ),
-        for (final (series, models) in _modelGroups) ...[
+        for (final (series, models) in addPrinterModelGroups) ...[
           DropdownMenuEntry(
             value: '::$series',
             label: series,
@@ -1014,6 +1137,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     TextInputAction? textInputAction,
     bool readOnly = false,
     String? helper,
+    ValueChanged<String>? onChanged,
   }) {
     return TextFormField(
       controller: controller,
@@ -1023,6 +1147,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       validator: validator,
+      onChanged: onChanged,
       style: _fieldTextStyle(t),
       decoration: dashFieldDecoration(
         t,
@@ -1050,13 +1175,17 @@ bool rateIsValid(String text) {
   return v != null && v >= 0 && v <= 100000;
 }
 
-/// A priority as typed: ASCII digits only, so `0x10`, `+5` and `1e3` are not
-/// numbers here (`int.tryParse` reads the first as 16). Null for empty or odd
-/// input.
-int? parseDispatchPriority(String text) {
+/// ASCII digits only, so `0x10`, `+5` and `1e3` are not numbers here
+/// (`int.tryParse` reads the first as 16). Null for empty or odd input.
+int? _asciiInt(String text, {required int maxDigits}) {
   final t = text.trim();
-  return RegExp(r'^\d{1,6}$').hasMatch(t) ? int.parse(t) : null;
+  return t.length <= maxDigits && RegExp(r'^\d+$').hasMatch(t)
+      ? int.parse(t)
+      : null;
 }
+
+/// A priority as typed.
+int? parseDispatchPriority(String text) => _asciiInt(text, maxDigits: 6);
 
 /// The server's own bound (`Field(ge=0, le=100000)`) on a whole number, checked
 /// before it 422s. Empty is allowed: it clears the priority, which sorts last.
@@ -1064,6 +1193,39 @@ bool dispatchPriorityIsValid(String text) {
   if (text.trim().isEmpty) return true;
   final v = parseDispatchPriority(text);
   return v != null && v <= PrinterUpdate.maxDispatchPriority;
+}
+
+/// A capacity as typed. Zero and empty both mean "no changer", as the web reads
+/// them, so both give null.
+int? parsePlateCapacity(String text) {
+  final v = _asciiInt(text, maxDigits: 3);
+  return v == 0 ? null : v;
+}
+
+/// The server's own bound (`Field(ge=1, le=999)`), checked before it 422s.
+/// Empty and 0 are allowed: they turn counting off.
+bool plateCapacityIsValid(String text) =>
+    text.trim().isEmpty || _asciiInt(text, maxDigits: 3) != null;
+
+/// A printer's own answer to the server's plate-clear setting (#2860): follow
+/// it, or decide for itself.
+enum _PlateClearPolicy {
+  follow,
+  on,
+  off;
+
+  static _PlateClearPolicy of(bool? stored) => switch (stored) {
+    null => follow,
+    true => on,
+    false => off,
+  };
+
+  /// The wire value: null hands the decision back to the setting.
+  bool? get required => switch (this) {
+    follow => null,
+    on => true,
+    off => false,
+  };
 }
 
 /// A stored rate back into the field, without a trailing `.0`.

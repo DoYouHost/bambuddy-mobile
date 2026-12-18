@@ -17,6 +17,7 @@ import '../common/device_files.dart';
 import '../files/file_manager_providers.dart';
 import '../queue/queue_drafts.dart';
 import '../files/library_thumbnail.dart';
+import '../files/upload_clears_plate.dart';
 import '../stats/stats_common.dart';
 import 'controller_controls.dart';
 import 'controller_file_dialog.dart';
@@ -63,6 +64,11 @@ class _ControllerFilesState extends ConsumerState<ControllerFiles> {
       }
       return;
     }
+    final clears = await askUploadClearsPlate(context, ref, file.name);
+    if (clears == null || !mounted) {
+      if (mounted) setState(() => _uploading = false);
+      return;
+    }
     try {
       await container
           .read(libraryRepositoryProvider)
@@ -70,6 +76,7 @@ class _ControllerFilesState extends ConsumerState<ControllerFiles> {
             filePath: file.path,
             filename: file.name,
             folderId: s.currentFolderId,
+            clearsPlate: clears,
             onProgress: (p) {
               if (mounted) setState(() => _progress = p);
             },
@@ -332,13 +339,7 @@ class _QueryChip extends StatelessWidget {
               minHeight: kMinInteractiveDimension,
             ),
             padding: const EdgeInsets.symmetric(horizontal: DashSpace.md),
-            decoration: BoxDecoration(
-              color: t.accentInk.withValues(alpha: DashAlpha.faint),
-              borderRadius: radius,
-              border: Border.all(
-                color: t.accentInk.withValues(alpha: DashAlpha.outline),
-              ),
-            ),
+            decoration: t.tintBox(t.accentInk, radius: DashSpace.md),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

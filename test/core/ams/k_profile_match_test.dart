@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/ams/k_profile_match.dart';
 import 'package:bambuddy_mobile/core/models/k_profile.dart';
+import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 KProfile profile(
@@ -8,15 +9,134 @@ KProfile profile(
   String k = '0.020000',
   String filamentId = '',
   int extruderId = 0,
+  NozzleFlow? flow,
+  int? nozzlePos,
 }) => KProfile(
   slotId: slotId,
   name: name,
   kValue: k,
   filamentId: filamentId,
   extruderId: extruderId,
+  flow: flow,
+  nozzlePos: nozzlePos,
 );
 
 void main() {
+  group('the nozzle a profile was measured on', () {
+    List<int> ids(List<KProfile> profiles) => [
+      for (final p in profiles) p.slotId,
+    ];
+
+    test('another flow is not a match, and unknown matches', () {
+      final choices = matchKProfiles(
+        profiles: [
+          profile('PLA hf', slotId: 1, flow: NozzleFlow.highFlow),
+          profile('PLA std', slotId: 2, flow: NozzleFlow.standard),
+          profile('PLA any', slotId: 3),
+        ],
+        presetName: 'Generic PLA',
+        fittedFlow: NozzleFlow.standard,
+      );
+
+      expect(ids(choices.matching), [2, 3]);
+      expect(ids(choices.other), [1]);
+    });
+
+    test('an unknown fitted flow matches every profile', () {
+      final choices = matchKProfiles(
+        profiles: [profile('PLA hf', flow: NozzleFlow.highFlow)],
+        presetName: 'Generic PLA',
+      );
+
+      expect(choices.matching, hasLength(1));
+    });
+
+    test('another rack hotend is not a match, even with the same name', () {
+      // Hotends 3 and 4 hold the same filament under one name and K (#3828).
+      final choices = matchKProfiles(
+        profiles: [
+          profile('PLA', slotId: 1, nozzlePos: 18),
+          profile('PLA', slotId: 2, nozzlePos: 19),
+          profile('PLA toolhead', slotId: 3, nozzlePos: 0),
+          profile('PLA unfiled', slotId: 4),
+        ],
+        presetName: 'Generic PLA',
+        hotend: 4,
+      );
+
+      expect(ids(choices.matching), [2, 3, 4]);
+      expect(ids(choices.other), [1]);
+      expect(choices.byOptionId(choices.other.single.optionId)!.slotId, 1);
+    });
+
+    test('off the rack a nozzle position decides nothing', () {
+      // An H2C files its rack profiles too, but its slots feed the toolhead.
+      final choices = matchKProfiles(
+        profiles: [profile('PLA', nozzlePos: 18)],
+        presetName: 'Generic PLA',
+      );
+
+      expect(choices.matching, hasLength(1));
+    });
+
+    test(
+      'the other extruder is not a match where the table names this one',
+      () {
+        final choices = matchKProfiles(
+          profiles: [
+            profile('PLA right', slotId: 1, extruderId: 0),
+            profile('PLA left', slotId: 2, extruderId: 1),
+          ],
+          presetName: 'Generic PLA',
+          extruderId: 1,
+        );
+
+        expect(ids(choices.matching), [2]);
+        expect(ids(choices.other), [1]);
+      },
+    );
+
+    test('a table naming no profile for the extruder is not scoped by it', () {
+      // An X2D's second AMS points at the same entries as its first (#3044).
+      final choices = matchKProfiles(
+        profiles: [profile('PLA', slotId: 7, extruderId: 0)],
+        presetName: 'Generic PLA',
+        extruderId: 1,
+        activeCaliIdx: 7,
+      );
+
+      expect(ids(choices.matching), [7]);
+    });
+
+    test('the active profile is not forced into another filament', () {
+      // Picked for the new preset, the server moved the slot back to the old
+      // filament (bambuddy #3216).
+      final choices = matchKProfiles(
+        profiles: [
+          profile('Devil PLA', slotId: 9),
+          profile('Azurefilm PETG', slotId: 2),
+        ],
+        presetName: 'Azurefilm PETG',
+        activeCaliIdx: 9,
+        onSlotsOwnPreset: false,
+      );
+
+      expect(ids(choices.matching), [2]);
+      expect(ids(choices.other), [9]);
+    });
+
+    test('the active profile stays whatever nozzle it was measured on', () {
+      final choices = matchKProfiles(
+        profiles: [profile('Old', slotId: 9, nozzlePos: 17)],
+        presetName: 'Generic PLA',
+        hotend: 4,
+        activeCaliIdx: 9,
+      );
+
+      expect(ids(choices.matching), [9]);
+    });
+  });
+
   group('matching', () {
     test('a shared filament id matches whatever the profile is called', () {
       // The user names a profile after the colour they calibrated; the id is
@@ -149,8 +269,33 @@ void main() {
   });
 
   group('duplicates', () {
-    test('one row per calibration, taking the nozzle the slot feeds', () {
-      // A dual-nozzle printer reports the same calibration once per extruder.
+    test('one row per calibration, however often the printer lists it', () {
+      final choices = matchKProfiles(
+        profiles: [
+          profile('PLA basic', slotId: 1),
+          profile('PLA basic', slotId: 2),
+        ],
+        presetName: 'Generic PLA',
+      );
+
+      expect(choices.matching.single.slotId, 1);
+      expect(choices.other, isEmpty);
+    });
+
+    test('the slot\'s own index is the one row of a pair that stays', () {
+      final choices = matchKProfiles(
+        profiles: [
+          profile('PLA basic', slotId: 1),
+          profile('PLA basic', slotId: 2),
+        ],
+        presetName: 'Generic PLA',
+        activeCaliIdx: 2,
+      );
+
+      expect(choices.matching.single.slotId, 2);
+    });
+
+    test('each extruder\'s calibration is its own, as on the web', () {
       final choices = matchKProfiles(
         profiles: [
           profile('PLA basic', slotId: 1, extruderId: 0),
@@ -160,8 +305,27 @@ void main() {
         extruderId: 1,
       );
 
-      expect(choices.matching, hasLength(1));
-      expect(choices.matching.single.extruderId, 1);
+      expect(choices.matching.single.slotId, 2);
+      expect(choices.other.single.slotId, 1);
+      expect(choices.byOptionId(choices.other.single.optionId)!.slotId, 1);
+    });
+
+    test('two flows under one name stay two selectable rows', () {
+      // The slot prints with the Standard one on a High Flow nozzle.
+      final choices = matchKProfiles(
+        profiles: [
+          profile('PLA basic', slotId: 1, flow: NozzleFlow.standard),
+          profile('PLA basic', slotId: 2, flow: NozzleFlow.highFlow),
+        ],
+        presetName: 'Generic PLA',
+        fittedFlow: NozzleFlow.highFlow,
+        activeCaliIdx: 1,
+      );
+
+      expect([for (final p in choices.matching) p.slotId], [1, 2]);
+      for (final p in choices.matching) {
+        expect(choices.byOptionId(p.optionId)!.slotId, p.slotId);
+      }
     });
 
     test('same name, different K is two different profiles', () {
@@ -193,22 +357,6 @@ void main() {
         containsAll([1, 2]),
       );
     });
-
-    test('a matched profile does not turn up in the other group as well', () {
-      final choices = matchKProfiles(
-        profiles: [
-          profile('PLA basic', slotId: 1, extruderId: 0),
-          profile('PLA basic', slotId: 2, extruderId: 1),
-        ],
-        presetName: 'Generic PLA',
-      );
-
-      expect(
-        choices.other,
-        isEmpty,
-        reason: 'the duplicate row is the same calibration, not another one',
-      );
-    });
   });
 
   test('everything the printer holds stays selectable', () {
@@ -230,7 +378,7 @@ void main() {
         presetName: 'Generic PLA',
       );
 
-      expect(choices.byOptionId('PLA basic|0.020000|')?.slotId, 3);
+      expect(choices.byOptionId(choices.matching.single.optionId)?.slotId, 3);
       expect(choices.byOptionId(''), isNull, reason: 'the default');
       expect(choices.byOptionId('heading:other'), isNull);
     });

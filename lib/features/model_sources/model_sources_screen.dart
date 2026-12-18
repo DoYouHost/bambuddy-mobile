@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../makerworld/makerworld_browser.dart';
 import '../makerworld/makerworld_tab.dart';
 import '../manyfold/manyfold_providers.dart';
 import '../manyfold/manyfold_tab.dart';
@@ -11,11 +12,20 @@ import '../manyfold/manyfold_tab.dart';
 /// Where models come into the library from, one tab each — the web's Model
 /// Sources page (`ModelSourcesPage.tsx`, #1471). The tab bar appears only
 /// once there is a second source to switch to.
-class ModelSourcesScreen extends ConsumerWidget {
+class ModelSourcesScreen extends ConsumerStatefulWidget {
   const ModelSourcesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ModelSourcesScreen> createState() => _ModelSourcesScreenState();
+}
+
+class _ModelSourcesScreenState extends ConsumerState<ModelSourcesScreen> {
+  /// The Manyfold status arrives after the screen does and moves the MakerWorld
+  /// tab into a tab view: the key keeps what was typed there.
+  final _makerWorld = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final status = ref.watch(manyfoldStatusProvider).value;
     final manyfold = ref.watch(manyfoldTabShownProvider) && status != null;
@@ -25,15 +35,20 @@ class ModelSourcesScreen extends ConsumerWidget {
         child: Scaffold(
           backgroundColor: Colors.transparent,
           appBar: title,
-          body: const MakerWorldTab(),
+          body: MakerWorldTab(key: _makerWorld),
         ),
       );
     }
     return DefaultTabController(
       length: 2,
-      child: Builder(
-        builder: (context) {
+      child: Consumer(
+        builder: (context, ref, _) {
           final tabs = DefaultTabController.of(context);
+          // A share can arrive with the other tab in front, where the MakerWorld
+          // tab is not built to take it.
+          ref.listen(makerWorldPickedProvider, (_, picked) {
+            if (picked != null) tabs.animateTo(0);
+          });
           return DashBackground(
             child: Scaffold(
               backgroundColor: Colors.transparent,
@@ -61,7 +76,7 @@ class ModelSourcesScreen extends ConsumerWidget {
               ),
               body: TabBarView(
                 children: [
-                  const MakerWorldTab(),
+                  MakerWorldTab(key: _makerWorld),
                   ManyfoldTab(status: status),
                 ],
               ),

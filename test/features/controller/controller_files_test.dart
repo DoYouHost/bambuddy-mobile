@@ -132,6 +132,7 @@ class _Repo extends LibraryRepository {
   _Repo() : super(testDio());
 
   final deleted = <int>[];
+  final clearsSeen = <bool>[];
   final uploads = <({String path, String name, int? folderId})>[];
 
   /// What a delete and an upload fail with, when they do.
@@ -152,8 +153,10 @@ class _Repo extends LibraryRepository {
     required String filePath,
     required String filename,
     int? folderId,
+    bool clearsPlate = false,
     void Function(double? progress)? onProgress,
   }) async {
+    clearsSeen.add(clearsPlate);
     uploads.add((path: filePath, name: filename, folderId: folderId));
     onProgress?.call(0.25);
     await uploadGate?.future;
@@ -1287,6 +1290,104 @@ void main() {
       ]);
       expect(library.calls, contains('refresh'));
       expect(find.text(pl.fmUploaded('new.gcode.3mf')), findsOneWidget);
+    });
+
+    group('and the plate (#3576)', () {
+      final served = clearsPlateProvider.overrideWithValue(
+        const AsyncData(true),
+      );
+
+      Future<void> startServed(
+        WidgetTester tester, {
+        List<Override> extra = const [],
+      }) async {
+        await pump(
+          tester,
+          extra: [libraryRepositoryProvider.overrideWithValue(repo), ...extra],
+        );
+        await openFiles(tester);
+      }
+
+      testWidgets('a server that does not serve the flag asks nothing', (
+        tester,
+      ) async {
+        await startServed(tester);
+
+        await tapUpload(tester);
+
+        expect(byLogId('files.upload_options.upload'), findsNothing);
+        expect(repo.clearsSeen, [false]);
+      });
+
+      testWidgets('one that does asks first, and the answer goes with the '
+          'file', (tester) async {
+        await startServed(tester, extra: [served]);
+
+        await tapUpload(tester);
+        expect(find.text('new.gcode.3mf'), findsOneWidget);
+        expect(find.text(pl.queueOptClearsPlate), findsOneWidget);
+        expect(repo.uploads, isEmpty, reason: 'nothing before the answer');
+        await tester.tap(byLogId('files.upload_options.clears_plate'));
+        await tester.pump();
+        await tester.tap(byLogId('files.upload_options.upload'));
+        await settle(tester);
+
+        expect(repo.clearsSeen, [true]);
+      });
+
+      testWidgets('left off, the file goes up as it always did', (
+        tester,
+      ) async {
+        await startServed(tester, extra: [served]);
+
+        await tapUpload(tester);
+        await tester.tap(byLogId('files.upload_options.upload'));
+        await settle(tester);
+
+        expect(repo.clearsSeen, [false]);
+      });
+
+      testWidgets('backing out uploads nothing, and unlocks the tab', (
+        tester,
+      ) async {
+        await startServed(tester, extra: [served]);
+
+        await tapUpload(tester);
+        await tester.tap(byLogId('files.upload_options.cancel'));
+        await settle(tester);
+
+        expect(repo.uploads, isEmpty);
+        // Unlocked: the button answers a second time.
+        await tapUpload(tester);
+        expect(byLogId('files.upload_options.upload'), findsOneWidget);
+      });
+
+      testWidgets('without printers:clear_plate the switch cannot be moved', (
+        tester,
+      ) async {
+        await startServed(
+          tester,
+          extra: [
+            served,
+            currentUserOverride(
+              const CurrentUser(id: 7, username: 'op', isAdmin: false),
+            ),
+          ],
+        );
+
+        await tapUpload(tester);
+        final tile = tester.widget<SwitchListTile>(
+          find.descendant(
+            of: byLogId('files.upload_options.clears_plate'),
+            matching: find.byType(SwitchListTile),
+          ),
+        );
+
+        expect(tile.onChanged, isNull);
+        await tester.tap(byLogId('files.upload_options.upload'));
+        await settle(tester);
+        expect(repo.clearsSeen, [false]);
+      });
     });
 
     testWidgets('the library stats are invalidated after it', (tester) async {

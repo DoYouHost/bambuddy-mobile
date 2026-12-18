@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
@@ -11,7 +12,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import 'queue_settings_pump.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 
 /// The screen answers two questions the wire cannot: which rows this server
@@ -19,6 +22,78 @@ import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 /// silently when wrong — an unknown key is written and dropped, a refused write
 /// leaves a row reading the opposite of the truth — so both are pinned here.
 void main() {
+  group('inventory colours', () {
+    Future<RequestLog> pumpColours(
+      WidgetTester tester,
+      Map<String, dynamic> served, {
+      AuthMode authMode = AuthMode.none,
+      double textScale = 1,
+    }) => pumpQueueSettings(
+      tester,
+      served,
+      authMode: authMode,
+      textScale: textScale,
+      routes: (server) => server.onPut(
+        Endpoints.appSettingsUpdate,
+        (s) => s.reply(200, {...served, 'filament_override_inventory': true}),
+        data: {'filament_override_inventory': true},
+      ),
+    );
+
+    final row = find.text(pl.queueSettingsInventoryColoursTitle);
+    const off = {'filament_override_inventory': false};
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('turning them on sends that key alone, at $scale', (
+        tester,
+      ) async {
+        final log = await pumpColours(tester, off, textScale: scale);
+
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+
+        expect(log.statuses.last, 200, reason: 'the exact-body mock matched');
+        expect(tester.takeException(), isNull);
+        // Replayed by `inventory_colours_contract_test.dart`.
+        expectSentAsRecorded(
+          'queue_inventory_colours',
+          writesOf(log.requests.where((r) => r.method == 'PUT')),
+        );
+      });
+    }
+
+    testWidgets('a server before them has no such switch', (tester) async {
+      await pumpColours(tester, const {'queue_shortest_first': false});
+
+      expect(row, findsNothing);
+    });
+
+    // The web hides it too: the built-in inventory is not used there.
+    testWidgets('neither does a Spoolman install', (tester) async {
+      await pumpColours(tester, const {...off, 'spoolman_enabled': 'true'});
+
+      expect(row, findsNothing);
+    });
+
+    testWidgets('an API key sees the state and cannot change it', (
+      tester,
+    ) async {
+      await pumpColours(tester, const {
+        'filament_override_inventory': true,
+      }, authMode: AuthMode.apiKey);
+
+      final toggle = tester.widget<Switch>(
+        find.descendant(
+          of: find.ancestor(of: row, matching: find.byType(Row)),
+          matching: find.byType(Switch),
+        ),
+      );
+      expect(toggle.value, isTrue);
+      expect(toggle.onChanged, isNull);
+    });
+  });
+
   /// The queue block as a current server answers it. `GET /settings` always
   /// carries every field the schema knows, so a modern server has all of them.
   Map<String, dynamic> modernSettings({
@@ -238,6 +313,72 @@ void main() {
         {'confirm_default_good_on_plate_clear': true},
       ]);
     });
+  });
+
+  group('reading new spools before a job (server #3131)', () {
+    Map<String, dynamic> served({bool? on = false}) => {
+      ...modernSettings(),
+      'queue_reread_unidentified_spools': ?on,
+    };
+
+    Future<RequestLog> pumpReal(
+      WidgetTester tester,
+      Map<String, dynamic> settings, {
+      AuthMode authMode = AuthMode.none,
+      double textScale = 1,
+    }) => pumpQueueSettings(
+      tester,
+      settings,
+      authMode: authMode,
+      textScale: textScale,
+      routes: (server) => server.onPut(
+        Endpoints.appSettingsUpdate,
+        (s) => s.reply(200, served(on: true)),
+        data: {'queue_reread_unidentified_spools': true},
+      ),
+    );
+
+    testWidgets('a server without the key has no such switch', (tester) async {
+      await pumpReal(tester, served(on: null));
+
+      expect(find.text(pl.queueSettingsRereadSpoolsTitle), findsNothing);
+      expect(find.text(pl.queueSettingsShortestFirstTitle), findsOneWidget);
+    });
+
+    testWidgets('turning it on sends that key alone', (tester) async {
+      final log = await pumpReal(tester, served());
+
+      await tester.tap(find.text(pl.queueSettingsRereadSpoolsTitle));
+      await tester.pumpAndSettle();
+
+      expect(log.statuses.last, 200, reason: 'the exact-body mock matched');
+      expect(
+        switchFor(tester, pl.queueSettingsRereadSpoolsTitle).value,
+        isTrue,
+      );
+      // Replayed by `settings_contract_test.dart`.
+      expectSentAsRecorded(
+        'queue_reread_spools',
+        writesOf(log.requests.where((r) => r.method == 'PUT')),
+      );
+    });
+
+    testWidgets('an API key reads it and cannot change it', (tester) async {
+      await pumpReal(tester, served(on: true), authMode: AuthMode.apiKey);
+
+      final row = switchFor(tester, pl.queueSettingsRereadSpoolsTitle);
+      expect(row.value, isTrue);
+      expect(row.onChanged, isNull);
+    });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('lays out at ${scale}x text', (tester) async {
+        // An overflow is a FlutterError, which fails the test on its own.
+        await pumpReal(tester, served(), textScale: scale);
+
+        expect(find.text(pl.queueSettingsRereadSpoolsDesc), findsOneWidget);
+      });
+    }
   });
 
   group('writing', () {

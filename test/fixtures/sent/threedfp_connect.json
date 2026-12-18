@@ -1,0 +1,22 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/threedfp/device/start",
+    "body": null
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/threedfp/device/poll",
+    "body": null
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/threedfp/device/poll",
+    "body": null
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/threedfp/disconnect",
+    "body": null
+  }
+]

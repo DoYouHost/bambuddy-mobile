@@ -4,9 +4,14 @@ part of 'printer_card.dart';
 /// the printer is idle. Opens [_MovementSheet]. Self-hides when control is
 /// forbidden (API key lacks `can_control_printer`).
 class _MovementTile extends ConsumerWidget {
-  const _MovementTile({required this.printerId, required this.model});
+  const _MovementTile({
+    required this.printerId,
+    required this.printerName,
+    required this.model,
+  });
 
   final int printerId;
+  final String printerName;
   final String? model;
 
   @override
@@ -29,8 +34,11 @@ class _MovementTile extends ConsumerWidget {
           InkWell(
             onTap: () => dashSurfaceSheet<void>(
               context,
-              builder: (_) =>
-                  _MovementSheet(printerId: printerId, model: model),
+              builder: (_) => _MovementSheet(
+                printerId: printerId,
+                printerName: printerName,
+                model: model,
+              ),
             ),
             child: Container(
               constraints: const BoxConstraints(
@@ -72,9 +80,14 @@ class _MovementTile extends ConsumerWidget {
 /// (you jog repeatedly). Commands are momentary (no optimistic overlay); while
 /// one is in flight the whole pad locks and the pressed button spins.
 class _MovementSheet extends ConsumerStatefulWidget {
-  const _MovementSheet({required this.printerId, required this.model});
+  const _MovementSheet({
+    required this.printerId,
+    required this.printerName,
+    required this.model,
+  });
 
   final int printerId;
+  final String printerName;
   final String? model;
 
   @override
@@ -166,66 +179,143 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
     return logTag(
       'sheet.movement',
       FittedSheetSurface(
-        // Scrolls rather than overflows on a short screen or at a large text
-        // size.
+        // The title and the camera stay put while the controls scroll under
+        // them: a jog is never pressed without the head in view, and a short
+        // screen or a large text size scrolls the buttons, not the picture.
         child: Flexible(
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                DashSpace.gutter,
-                DashSpace.lg,
-                DashSpace.gutter,
-                DashSpace.xl,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Text(l10n.ctrlMove, style: t.titleLg),
-                      const Spacer(),
-                      _JogAction(
-                        icon: Icons.home_outlined,
-                        label: l10n.ctrlMoveHome,
-                        busy: _spin == 'home',
-                        enabled: !locked,
-                        onTap: _home,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  DashSpace.gutter,
+                  DashSpace.lg,
+                  DashSpace.gutter,
+                  DashSpace.md,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Text(l10n.ctrlMove, style: t.titleLg),
+                        const Spacer(),
+                        _JogAction(
+                          icon: Icons.home_outlined,
+                          label: l10n.ctrlMoveHome,
+                          busy: _spin == 'home',
+                          enabled: !locked,
+                          onTap: _home,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: DashSpace.md),
+                    // Never more than a share of the screen: on a phone held
+                    // sideways a 16:9 picture as wide as the sheet is taller than
+                    // the screen, and the controls under it get no room at all.
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight:
+                              MediaQuery.sizeOf(context).height *
+                              _cameraMaxHeight,
+                        ),
+                        child: AspectRatio(
+                          aspectRatio: _cameraAspect,
+                          child: CameraPane(
+                            printerId: widget.printerId,
+                            printerName: widget.printerName,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: DashSpace.lg),
-                  _StepSelector(
-                    id: 'movement.step',
-                    label: l10n.ctrlMoveStep,
-                    presets: _stepPresets,
-                    value: _step,
-                    onChanged: (v) => setState(() => _step = v),
-                  ),
-                  const SizedBox(height: DashSpace.lg),
-                  _buildXyPad(t, locked),
-                  const SizedBox(height: DashSpace.xl),
-                  _buildZRow(t, l10n, locked),
-                  const SizedBox(height: DashSpace.xl),
-                  Divider(color: t.subCardBorder, height: 1),
-                  const SizedBox(height: DashSpace.xl),
-                  _StepSelector(
-                    id: 'movement.length',
-                    label: l10n.ctrlMoveLength,
-                    presets: _lengthPresets,
-                    value: _length,
-                    onChanged: (v) => setState(() => _length = v),
-                  ),
-                  const SizedBox(height: DashSpace.lg),
-                  _buildExtruderRow(t, l10n, locked),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      DashSpace.gutter,
+                      0,
+                      DashSpace.gutter,
+                      DashSpace.xl,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _StepSelector(
+                          id: 'movement.step',
+                          label: l10n.ctrlMoveStep,
+                          presets: _stepPresets,
+                          value: _step,
+                          onChanged: (v) => setState(() => _step = v),
+                        ),
+                        const SizedBox(height: DashSpace.lg),
+                        _buildPadAndZ(t, l10n, locked),
+                        const SizedBox(height: DashSpace.xl),
+                        Divider(color: t.subCardBorder, height: 1),
+                        const SizedBox(height: DashSpace.xl),
+                        _StepSelector(
+                          id: 'movement.length',
+                          label: l10n.ctrlMoveLength,
+                          presets: _lengthPresets,
+                          value: _length,
+                          onChanged: (v) => setState(() => _length = v),
+                        ),
+                        const SizedBox(height: DashSpace.lg),
+                        _buildExtruderRow(t, l10n, locked),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  /// The camera's shape: what the printers send.
+  static const _cameraAspect = 16 / 9;
+
+  /// The most of the screen's height the picture may take.
+  static const _cameraMaxHeight = 0.35;
+
+  /// The pad is three buttons and the gaps between them wide.
+  static const _padWidth = 3 * DashSize.d56 + 2 * DashSpace.sm;
+
+  /// The least room Z's two stacked buttons get beside the pad; narrower, or at
+  /// a large text size, Z goes under the pad as it always did.
+  static const _zBesideMin = DashSize.d96;
+
+  /// The X/Y pad with Z beside it, which is what lets camera, step, pad and
+  /// extruder share one screen. Where Z does not fit beside the pad it goes under.
+  Widget _buildPadAndZ(DashTokens t, AppLocalizations l10n, bool locked) =>
+      LayoutBuilder(
+        builder: (context, box) {
+          final room = box.maxWidth - _padWidth - DashSpace.lg;
+          if (dashLargeText(context) || room < _zBesideMin) {
+            return Column(
+              children: [
+                _buildXyPad(t, locked),
+                const SizedBox(height: DashSpace.xl),
+                _buildZRow(t, l10n, locked),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              _buildXyPad(t, locked),
+              const SizedBox(width: DashSpace.lg),
+              Expanded(child: _buildZRow(t, l10n, locked, stacked: true)),
+            ],
+          );
+        },
+      );
 
   /// Directional X/Y pad. The center cell shows the active step for feedback.
   Widget _buildXyPad(DashTokens t, bool locked) {
@@ -317,7 +407,12 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
 
   /// Z up/down pair. The sign each arrow sends is [bedJogDistance]'s; where it
   /// cannot be known the pair is replaced by a note rather than guessed.
-  Widget _buildZRow(DashTokens t, AppLocalizations l10n, bool locked) {
+  Widget _buildZRow(
+    DashTokens t,
+    AppLocalizations l10n,
+    bool locked, {
+    bool stacked = false,
+  }) {
     final model = widget.model;
     // Only the A1 family's sign depends on the server, so nothing is fetched
     // for any other printer.
@@ -373,6 +468,19 @@ class _MovementSheetState extends ConsumerState<_MovementSheet> {
         busy: _spin == btn,
         enabled: !locked && d != null,
         onTap: () => _send(btn, () => _notifier.bedJog(widget.printerId, d!)),
+      );
+    }
+
+    if (stacked) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          label,
+          const SizedBox(height: DashSpace.sm),
+          jog('z+', Icons.keyboard_arrow_up, l10n.ctrlMoveZUp, true),
+          const SizedBox(height: DashSpace.sm),
+          jog('z-', Icons.keyboard_arrow_down, l10n.ctrlMoveZDown, false),
+        ],
       );
     }
 
@@ -574,7 +682,14 @@ class _JogAction extends StatelessWidget {
                     ? const DashSpinner(size: DashSize.d16)
                     : Icon(icon, size: DashIcon.sm, color: fg),
                 const SizedBox(width: DashSpace.sm),
-                Text(label, style: t.bodyBold.copyWith(color: fg)),
+                Flexible(
+                  child: Text(
+                    label,
+                    style: t.bodyBold.copyWith(color: fg),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ),

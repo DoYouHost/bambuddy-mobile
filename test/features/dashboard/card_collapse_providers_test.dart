@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -67,5 +68,107 @@ void main() {
 
     final prefs = container.read(sharedPreferencesProvider);
     expect(prefs.getKeys(), isEmpty);
+  });
+
+  group('AMS view', () {
+    AmsView read(ProviderContainer c) => c.read(amsViewProvider);
+
+    test('an install that never chose keeps the detailed rows', () async {
+      expect(read(await _container()), AmsView.list);
+    });
+
+    test('an install that turned the old switch on keeps its tiles', () async {
+      expect(
+        read(await _container({'compact_ams_layout': true})),
+        AmsView.tiles,
+      );
+    });
+
+    test('an install that turned the old switch off keeps its rows', () async {
+      expect(
+        read(await _container({'compact_ams_layout': false})),
+        AmsView.list,
+      );
+    });
+
+    test('a choice made since wins over the old switch', () async {
+      final container = await _container({
+        'compact_ams_layout': true,
+        'ams_view': 'short',
+      });
+
+      expect(read(container), AmsView.short);
+    });
+
+    test('a value a later version wrote reads as the list, not the old '
+        'switch', () async {
+      final container = await _container({
+        'compact_ams_layout': true,
+        'ams_view': 'grid',
+      });
+
+      expect(read(container), AmsView.list);
+    });
+
+    test(
+      'choosing forgets the old compact flag, so it cannot come back',
+      () async {
+        final container = await _container({'compact_ams_layout': true});
+
+        await container.read(amsViewProvider.notifier).set(AmsView.list);
+
+        expect(
+          container
+              .read(sharedPreferencesProvider)
+              .containsKey('compact_ams_layout'),
+          isFalse,
+        );
+      },
+    );
+
+    test('the choice is read from the key it is written to', () async {
+      final container = await _container();
+
+      await container.read(amsViewProvider.notifier).set(AmsView.short);
+
+      expect(
+        container.read(sharedPreferencesProvider).getString('ams_view'),
+        'short',
+      );
+      container.invalidate(amsViewProvider);
+      expect(read(container), AmsView.short);
+    });
+
+    test('choosing forgets the stored per-printer switches', () async {
+      final container = await _container({
+        'compact_ams_printers': '{"1":true}',
+      });
+
+      await container.read(amsViewProvider.notifier).set(AmsView.tiles);
+
+      expect(
+        container
+            .read(sharedPreferencesProvider)
+            .containsKey('compact_ams_printers'),
+        isFalse,
+      );
+    });
+
+    test('a choice that outlives its container does not throw', () async {
+      final container = await _container();
+
+      final pending = container
+          .read(amsViewProvider.notifier)
+          .set(AmsView.short);
+      container.dispose();
+
+      await expectLater(pending, completes);
+    });
+
+    test('the choice does not share a key with another setting', () async {
+      final container = await _container({'printer_cards_collapsed': true});
+
+      expect(read(container), AmsView.list);
+    });
   });
 }

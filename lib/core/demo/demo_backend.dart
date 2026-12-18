@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -6,12 +7,16 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'package:app_util/app_util.dart';
 
+import '../ams/filament_naming.dart';
 import '../ams/slot_addressing.dart';
 import '../models/json_utils.dart';
+import '../models/queue_item.dart' show queueLabelMatches, queueLabelMaxLength;
+import '../printers/model_registry.dart';
 import '../models/pipeline_run.dart';
 import '../models/print_run.dart';
 import '../models/queue_item.dart'
     show kModelGateWaitReason, kPreviousFailureGate;
+import '../models/server_label_printer.dart';
 import '../models/label_template.dart';
 import '../models/panda_breath.dart';
 import '../models/spool_label.dart';
@@ -20,7 +25,9 @@ import 'demo_result.dart';
 import 'demo_label_templates.dart';
 import 'demo_labels.dart';
 import 'demo_finance.dart';
+import 'demo_groups.dart';
 import 'demo_manyfold.dart';
+import 'demo_nfc.dart';
 
 /// In-process fake bambuddy server for demo mode (see [DemoConfig]).
 ///
@@ -56,6 +63,17 @@ class DemoBackend {
   /// card's next-pause marker has something to show.
   static const _demoPauseLayers = [96, 192];
   static const _demoWearCostPerHour = 0.25;
+
+  /// What every printer row carries since the plate changer and the per-printer
+  /// plate-clear policy (#3575, #2860): the keys are always there, null when
+  /// unset, and their presence is what the editor reads as "this server knows
+  /// them".
+  static const _demoPlateFields = <String, Object?>{
+    'require_plate_clear': null,
+    'plate_capacity': null,
+    'plates_remaining': null,
+    'plate_changer_show_count': true,
+  };
 
   /// How many machines the demo runs a print on at once, from app settings.
   ///
@@ -406,13 +424,13 @@ class DemoBackend {
         // gated control appears over data that is not there — and the queue
         // form would offer two states over three-state calibrations.
         //
-        // 1.3.1 is the newest row of the gate table (`move` on an assignment);
+        // 1.3.3 is the newest row of the gate table (Unload All on an AMS 3H);
         // the beta suffix because that is where the contract really lives
         // today. Every older row is below it, so no gate hides a demo feature —
         // the users listing is the one thing decided by probing instead.
         if (at(1, 'version')) {
           return demoOk(const {
-            'version': '1.3.1b1',
+            'version': '1.3.3b1',
             'repo': 'maziggy/bambuddy',
           });
         }
@@ -422,16 +440,22 @@ class DemoBackend {
         if (s.length == 1) return demoOk(_printers);
         if (at(1, 'camera')) return demoOk({'token': 'demo-camera-token'});
         if (at(1, 'available-filaments')) return demoOk(_availableFilaments());
+        if (at(1, 'inventory-filaments')) return demoOk(_inventoryFilaments());
         final pid = id(1);
         if (pid == null) return demoNotFound();
         if (s.length == 2) {
           final p = rowById(_printers, pid);
           if (p == null) return demoNotFound();
           // The access code is write-only on the real server too.
-          if (m == 'PATCH') p.addAll(body..remove('access_code'));
+          if (m == 'PATCH') return _patchPrinter(p, body);
           return demoOk(p);
         }
         if (at(2, 'status')) return demoOk(statusJson(pid));
+        // The demo's user holds camera:view, so the app never asks; kept for the
+        // route table to be whole.
+        if (at(2, 'camera') && at(3, 'access')) {
+          return demoOk(const {'allowed': true});
+        }
         if (at(2, 'print')) {
           if (at(3, 'objects')) return demoOk(_printObjectsResponse(pid));
           if (at(3, 'skip-objects')) return _skipObjects(pid, rawBody);
@@ -498,7 +522,22 @@ class DemoBackend {
             at(2, 'home-axes')) {
           return demoOk(const {'success': true});
         }
-        if (at(2, 'clear-plate')) return demoOk(const {'ok': true});
+        if (at(2, 'clear-plate')) {
+          _plateAwaiting.remove(pid);
+          return demoOk(const {'ok': true});
+        }
+        if (at(2, 'refill-plates') && m == 'POST') {
+          final p = rowById(_printers, pid);
+          if (p == null) return demoNotFound();
+          if (p['plate_capacity'] == null) {
+            return demoRefuse(
+              400,
+              'This printer has no plate changer capacity set',
+            );
+          }
+          p['plates_remaining'] = p['plate_capacity'];
+          return demoOk(p);
+        }
         if (at(2, 'wled') && s.length == 4 && m == 'POST') {
           return switch (s[3]) {
             'presets' => demoOk(_wledPresets),
@@ -550,7 +589,7 @@ class DemoBackend {
           });
         }
         if (at(2, 'kprofiles')) {
-          return demoOk(_kProfilesResponse(q['nozzle_diameter'] ?? '0.4'));
+          return demoOk(_kProfilesResponse(pid, q['nozzle_diameter'] ?? '0.4'));
         }
         if (at(2, 'slot-presets')) return _slotPresetRoute(m, pid, s, q);
         // `slots/{ams}/{tray}/configure` — ids are local to the unit.
@@ -560,6 +599,23 @@ class DemoBackend {
         if (at(2, 'ams')) {
           // `ams/{ams}/tray/{tray}/reset` — the tray id sits past the literal.
           if (at(6, 'reset')) return _resetSlot(pid, id(3) ?? 0, id(5) ?? 0);
+          // Unload All names its refusals: only the H3C and the P3C have a
+          // rack AMS, each with one slot's filament in its hotend.
+          if (at(3, 'unload-all')) {
+            final unit = switch (pid) {
+              7 => 'AMS 3H',
+              8 => 'AMS 3P',
+              _ => null,
+            };
+            if (unit == null) {
+              return demoRefuse(400, 'Unload all needs an AMS 3H or AMS 3P');
+            }
+            return demoOk({
+              'success': true,
+              'message': 'Unloading 1 $unit slots',
+              'count': 1,
+            });
+          }
           // Load, unload and the RFID re-read change nothing a demo can show:
           // there is no filament path to move anything along.
           return demoOk(const {'ok': true});
@@ -615,10 +671,13 @@ class DemoBackend {
         return _plugsRoute(m, s, body);
 
       case 'maintenance':
-        return _maintenanceRoute(m, s, body);
+        return _maintenanceRoute(m, s, q, body);
 
       case 'inventory':
         return _inventoryRoute(m, s, q, body, rawBody);
+
+      case 'threedfp':
+        return _threeDfpRoute(m, s, q, body);
 
       case 'spoolman':
         // Demo runs the native backend, and says so where the app asks.
@@ -712,6 +771,9 @@ class DemoBackend {
           return demoRefuse(401, 'Not authenticated');
         }
         if (at(1, 'builtin-filaments')) return demoOk(_builtinFilaments);
+        if (at(1, 'filament-info') && m == 'POST') {
+          return demoOk(_filamentInfo(rawBody));
+        }
         return _fallback(m);
 
       case 'local-presets':
@@ -722,7 +784,18 @@ class DemoBackend {
         // a partial body — so the demo has to merge rather than replace, or a
         // switch would take every other value on the screen down with it.
         if (m == 'PUT' || m == 'PATCH') _settingsWrites.addAll(body);
-        return demoOk({..._settings, ..._settingsWrites});
+        // The test print answers for the tape the form holds.
+        if (at(1, 'label-printer') && m == 'POST') {
+          final tape = LabelTape.of('${body['tape']}');
+          return demoOk({
+            'status': {
+              'media_width_mm': tape?.widthMm ?? int.tryParse(tape?.id ?? ''),
+              'media_type': tape?.isDieCut ?? false ? 'die-cut' : 'continuous',
+              'errors': const <String>[],
+            },
+          });
+        }
+        return demoOk(_servedSettings);
 
       case 'slice-jobs':
         return _sliceJobRoute(id(1));
@@ -740,17 +813,37 @@ class DemoBackend {
       case 'users':
         return demoOk(DemoFinance.users);
 
+      case 'groups':
+        return _groups.route(m, s, body);
+
       case 'finance':
         return _finance.route(m, s.skip(1).toList(), q, body);
 
       case 'label-templates':
         return _labelTemplates.route(m, s, body);
+
+      // A demo print is over by the time it is asked about.
+      case 'labels':
+        final total = at(1, 'print-jobs') && s.length > 2
+            ? _printJobs[s[2]]
+            : null;
+        return total == null
+            ? demoNotFound()
+            : demoOk({
+                'id': s[2],
+                'state': 'done',
+                'total': total,
+                'printed': total,
+                'error': null,
+              });
     }
     return null;
   }
 
   /// Saved custom label sheets: two to start with, and state.
   final _labelTemplates = DemoLabelTemplates();
+
+  final _groups = DemoGroups();
 
   /// Billing: the cost centers, their members and the ledger.
   final _finance = DemoFinance();
@@ -778,6 +871,44 @@ class DemoBackend {
       });
     }
     return demoRefuse(401, 'Incorrect username or password');
+  }
+
+  /// `GET /settings`: what was written over the fixture, and the one key the
+  /// server derives.
+  Map<String, dynamic> get _servedSettings {
+    final all = <String, dynamic>{..._settings, ..._settingsWrites};
+    all['label_printer_configured'] =
+        '${all['label_printer_type'] ?? ''}'.isNotEmpty &&
+        '${all['label_printer_host'] ?? ''}'.isNotEmpty;
+    return all;
+  }
+
+  final _printJobs = <String, int>{};
+
+  /// The server's own label printer (#3612): the refusals of `printer_for`,
+  /// then a job.
+  DemoResult _queueLabelPrint(int labels, Map<String, dynamic> body) {
+    final settings = _servedSettings;
+    if (settings['label_printer_configured'] != true) {
+      return demoRefuse(400, 'No label printer is set up');
+    }
+    final roll = body['roll'];
+    if (body['template'] != 'roll' || roll is! Map) {
+      return demoRefuse(
+        400,
+        'Choose the roll format to print on a label printer',
+      );
+    }
+    final held = '${settings['label_printer_tape']}';
+    if (roll['tape'] != held) {
+      return demoRefuse(400, 'The label printer is set up for $held mm tape');
+    }
+    if (labels < 1 || labels > maxServerPrintLabels) {
+      return demoRefuse(422, 'Print 1 to $maxServerPrintLabels labels');
+    }
+    final id = 'demo-${_printJobs.length + 1}';
+    _printJobs[id] = labels;
+    return demoOk({'job_id': id, 'total': labels});
   }
 
   /// What `PUT /settings/` has been asked to change this session. Kept apart
@@ -833,6 +964,9 @@ class DemoBackend {
     // rather than falling back — and the two masters are on, so the sliders
     // they gate are live without a tap.
     'queue_shortest_first': true,
+    'queue_reread_unidentified_spools': true,
+    // On, so the print form's override shows the shelf (#3590).
+    'filament_override_inventory': true,
     'queue_max_concurrent_uploads': 2,
     'preheat_enabled': true,
     'preheat_max_wait_seconds': 1200,
@@ -849,6 +983,12 @@ class DemoBackend {
     // Off the server's default of 20, so the spool list and the notification
     // settings row visibly read it. The Silk Gold spool (9.5% left) is below it.
     'low_stock_threshold': 15.0,
+    // A label printer on the server's network, so printing on it is offered
+    // (#3612). 62 mm, off the server's default of 50.
+    'label_printer_type': 'brother_ql',
+    'label_printer_host': '192.168.1.60',
+    'label_printer_model': 'QL-820NWB',
+    'label_printer_tape': '62',
   };
 
   Map<String, dynamic> get _demoUser => {
@@ -870,8 +1010,24 @@ class DemoBackend {
   static const _slicerPresets = {
     'local': {
       'printer': [
-        {'source': 'local', 'id': 'p-x1c-04', 'name': 'X1C 0.4 nozzle'},
-        {'source': 'local', 'id': 'p-p1s-04', 'name': 'P1S 0.4 nozzle'},
+        {
+          'source': 'local',
+          'id': 'p-x1c-04',
+          'name': 'X1C 0.4 nozzle',
+          'inherits': 'Bambu Lab X1C 0.4 nozzle',
+        },
+        {
+          'source': 'local',
+          'id': 'p-p1s-04',
+          'name': 'P1S 0.4 nozzle',
+          'inherits': 'Bambu Lab P1S 0.4 nozzle',
+        },
+        {
+          'source': 'local',
+          'id': 'p-h2d-04',
+          'name': 'H2D 0.4 nozzle',
+          'inherits': 'Bambu Lab H2D 0.4 nozzle',
+        },
       ],
       'process': [
         {'source': 'local', 'id': 'q-020-std', 'name': '0.20mm Standard @X1C'},
@@ -1003,7 +1159,36 @@ class DemoBackend {
               ],
               'external_holders':
                   (status['vt_tray'] as List? ?? const []).length,
+              ..._fittedNozzles('${printer['model']}'),
             },
+      ],
+    };
+  }
+
+  /// The nozzle keys of a loaded-spools row (#3136). The H2D carries a 0.6 on
+  /// the right, so the slice form's side warning has something to say; the
+  /// H2C's rack is all High Flow.
+  Map<String, dynamic> _fittedNozzles(String model) {
+    Map<String, dynamic> nozzle(int extruder, String size, String flow) => {
+      'extruder_id': extruder,
+      'diameter': size,
+      'flow': flow,
+    };
+    final dual = printerModelOf(model)?.dualNozzle ?? false;
+    final rack = printerModelOf(model)?.nozzleRack ?? false;
+    return {
+      'nozzles': [
+        if (dual) ...[
+          nozzle(1, '0.4', 'Standard'),
+          nozzle(0, model == 'H2D' ? '0.6' : '0.4', 'High Flow'),
+        ] else
+          nozzle(0, '0.4', 'Standard'),
+      ],
+      'rack': [
+        if (rack) ...[
+          nozzle(0, '0.4', 'High Flow'),
+          nozzle(0, '0.4', 'High Flow'),
+        ],
       ],
     };
   }
@@ -1015,6 +1200,129 @@ class DemoBackend {
   /// older than the endpoint is the common cause of an unresolved answer, and
   /// it is the only way to reach the panel's "opened on the schema's own
   /// defaults, and here is why" state.
+  // 3D Filament Profiles (#2981): connected from the start, so the spool form
+  // shows the feature, with the first spool already linked.
+  bool _threeDfpConnected = true;
+  final Map<String, int> _threeDfpLinks = {'inventory/1': 101};
+
+  Map<String, dynamic> _threeDfpSummary(int id) => switch (id) {
+    101 => {
+      'id': 101,
+      'brand_name': 'Prusament',
+      'material': 'PLA',
+      'color': 'Galaxy Black',
+      'rgb': '#2B2B2E',
+    },
+    _ => {
+      'id': 102,
+      'brand_name': 'Polymaker',
+      'material': 'PETG',
+      'color': 'Teal',
+      'rgb': '#00968F',
+    },
+  };
+
+  Map<String, dynamic> _threeDfpFilament(int id) => {
+    ..._threeDfpSummary(id),
+    'material_type': 'Basic',
+    'discontinued': false,
+    'url': 'https://3dfilamentprofiles.com/filament/details/$id',
+    'nominal_weight': 1000,
+    'spool_weight': 201,
+    'stores': const [
+      {
+        'region': 'eu',
+        'price': 29.99,
+        'currency': 'EUR',
+        'availability': 'in_stock',
+        'url': 'https://3dfilamentprofiles.com',
+      },
+      {
+        'region': 'us',
+        'price': 32.5,
+        'currency': 'USD',
+        'availability': 'out_of_stock',
+        'url': 'https://3dfilamentprofiles.com',
+      },
+    ],
+  };
+
+  DemoResult _threeDfpRoute(
+    String m,
+    List<String> s,
+    Map<String, String> q,
+    Map<String, dynamic> body,
+  ) {
+    final path = s.skip(1).join('/');
+    if (s.length == 4 && s[1] == 'spool-links') {
+      final key = '${s[2]}/${s[3]}';
+      if (m == 'PUT') {
+        final filament = body['filament_id'];
+        filament is int
+            ? _threeDfpLinks[key] = filament
+            : _threeDfpLinks.remove(key);
+      }
+      return demoOk({'filament_id': _threeDfpLinks[key]});
+    }
+    switch (path) {
+      case 'status':
+        return demoOk({
+          'connected': _threeDfpConnected,
+          'email': _threeDfpConnected ? 'demo@example.com' : null,
+        });
+      case 'device/start':
+        return demoOk(const {
+          'user_code': 'DEMO-2981',
+          'verification_uri_complete': 'https://3dfilamentprofiles.com/device',
+          'interval': 2,
+          'expires_in': 600,
+        });
+      case 'device/poll':
+        _threeDfpConnected = true;
+        return demoOk(const {'status': 'complete', 'connected': true});
+      case 'disconnect':
+        _threeDfpConnected = false;
+        return demoOk(const {'success': true});
+    }
+    if (!_threeDfpConnected) {
+      return demoRefuse(409, '3D Filament Profiles is not connected.');
+    }
+    if (path == 'account') {
+      return demoOk(const {
+        'email': 'demo@example.com',
+        'plan': 'free',
+        'active_scopes': ['filaments:read'],
+        'quota': {'limit': 100, 'remaining': 93},
+        'upgrade_url': 'https://3dfilamentprofiles.com',
+      });
+    }
+    if (path.startsWith('filaments/')) {
+      final id = int.tryParse(s[2]);
+      return id == 101 || id == 102
+          ? demoOk(_threeDfpFilament(id!))
+          : demoNotFound();
+    }
+    if (path == 'lookup') {
+      final query = (q['q'] ?? '').trim();
+      final linked = RegExp(r'/filament/details/(\d+)').firstMatch(query);
+      final digits = linked?.group(1) ?? query;
+      if (!RegExp(r'^\d{1,14}$').hasMatch(digits)) {
+        return demoRefuse(400, 'Enter a barcode, an id or a link.');
+      }
+      if (digits.length >= 8) {
+        // Every barcode is two filaments here, so picking one shows.
+        return demoOk({
+          'results': [_threeDfpSummary(101), _threeDfpSummary(102)],
+        });
+      }
+      final id = int.parse(digits);
+      return demoOk({
+        'results': [if (id == 101 || id == 102) _threeDfpFilament(id)],
+      });
+    }
+    return demoNotFound();
+  }
+
   DemoResult _presetValues(Map<String, String> q) {
     if ((q['slot'] ?? 'process') != 'process') {
       return demoRefuse(400, "Only the 'process' slot is supported");
@@ -1105,7 +1413,11 @@ class DemoBackend {
             // this backend produced itself.
             'print_time_seconds': toIntOrNull(file['print_time_seconds']),
             'filament_used_grams': toDoubleOrNull(file['filament_used_grams']),
-            'filaments': <Object>[],
+            // The plate's own slots, as the requirements route answers them: a
+            // queue row draws its colours from these.
+            'filaments': _libraryFilaments(file, {
+              'plate_id': '$i',
+            })['filaments'],
           },
       ],
       'is_multi_plate': count > 1,
@@ -1444,6 +1756,7 @@ class DemoBackend {
       'wear_cost': null,
       'created_at': isoUtc(DateTime.now()),
     };
+    _setRunTotals(archive, _printLog);
     _archives.insert(0, archive);
     return archive;
   }
@@ -1515,6 +1828,7 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': 2,
+      ..._demoPlateFields,
       'nozzle_count': 1,
       'wear_cost_per_hour': _demoWearCostPerHour,
       'wled_config': {
@@ -1534,6 +1848,9 @@ class DemoBackend {
       'location': 'Office',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
+      'plate_capacity': 8,
+      'plates_remaining': 1,
       'nozzle_count': 1,
     },
     {
@@ -1546,6 +1863,11 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
+      // Decides for itself (#2860): the plate is cleared by hand here.
+      'require_plate_clear': true,
+      'plate_capacity': 10,
+      'plates_remaining': 7,
       'nozzle_count': 1,
     },
     // Carries both P2S accessory fan kits — the only configuration that shows
@@ -1561,6 +1883,10 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
+      'plate_capacity': 6,
+      'plates_remaining': 0,
+      'require_plate_clear': false,
       'nozzle_count': 1,
     },
     // The second X1C, and the only reason the fleet is five rather than four:
@@ -1580,6 +1906,7 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': 1,
+      ..._demoPlateFields,
       'nozzle_count': 1,
     },
     // The only machine with two nozzles and a chamber heater, so the four
@@ -1595,10 +1922,11 @@ class DemoBackend {
       'location': 'Workshop',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
       'nozzle_count': 2,
     },
-    // The only rack printer: an AMS 3H numbered 28-36 with its dryer, nine
-    // external inputs and the nine-nozzle rack, none of which another machine
+    // A rack printer: an AMS 3H numbered 28-36 with its dryer, nine external
+    // inputs and the nine-nozzle rack, none of which a regular machine
     // reports.
     {
       'id': 7,
@@ -1610,9 +1938,210 @@ class DemoBackend {
       'location': 'Office',
       'is_active': true,
       'dispatch_priority': null,
+      ..._demoPlateFields,
+      'nozzle_count': 1,
+    },
+    // The other rack printer, for the AMS 3P: seven slots numbered 37-43, told
+    // apart as loaded only by `in_hotend`, seven inputs and seven nozzles.
+    {
+      'id': 8,
+      'name': 'P3C',
+      'serial_number': '33189A0C0400000',
+      'ip_address': '192.168.4.28',
+      'access_code': '64820517',
+      'model': 'P3C',
+      'location': 'Office',
+      'is_active': true,
+      'dispatch_priority': null,
+      ..._demoPlateFields,
       'nozzle_count': 1,
     },
   ];
+
+  /// Printers whose last print is done and whose plate nobody has confirmed.
+  final Set<int> _plateAwaiting = {3};
+
+  /// `GET /queue/todo` (`build_todo`): what the pending jobs wait on, built from
+  /// the live queue and printers so that a start, a refill or a plate
+  /// confirmation takes its entry away. A printer entry needs a pending job that
+  /// could go to that printer; the count is entries, not jobs.
+  Map<String, dynamic> _queueTodo() {
+    final pending = [
+      for (final item in _queue)
+        if (item['status'] == 'pending') item,
+    ];
+    Map<String, dynamic> job(Map<String, dynamic> item) => {
+      'id': item['id'],
+      'name': item['archive_name'] ?? item['library_file_name'] ?? '',
+      'can_start': item['manual_start'] == true,
+    };
+    Map<String, dynamic> entry(
+      String kind,
+      List<Map<String, dynamic>> jobs, {
+      List<Map<String, dynamic>> filaments = const [],
+      List<Map<String, dynamic>> printers = const [],
+      String? detail,
+      int? plateCapacity,
+    }) => {
+      'kind': kind,
+      'jobs': jobs,
+      'filaments': filaments,
+      'printers': printers,
+      'detail': detail,
+      'plate_capacity': plateCapacity,
+    };
+    Map<String, dynamic> group(
+      Map<String, dynamic>? printer,
+      String? model,
+      List<Map<String, dynamic>> entries,
+    ) => {
+      'printer_id': printer?['id'],
+      'printer_name': printer?['name'] ?? model ?? '',
+      'target_model': printer == null ? model : null,
+      'printer_model': printer?['model'] ?? model,
+      'entries': entries,
+    };
+    final groups = <Map<String, dynamic>>[];
+    for (final printer in _printers) {
+      final id = printer['id'];
+      final waiting = [
+        for (final item in pending)
+          if (item['printer_id'] == id) job(item),
+      ];
+      if (waiting.isEmpty) continue;
+      final entries = [
+        if (_plateAwaiting.contains(id)) entry('plate_clear', waiting),
+        if (printer['plate_capacity'] != null &&
+            (printer['plates_remaining'] ?? 0) == 0)
+          entry(
+            'plate_changer_empty',
+            waiting,
+            plateCapacity: printer['plate_capacity'] as int?,
+          ),
+        if (id == 1)
+          entry('sensor_interlock', waiting, detail: 'Enclosure door is open'),
+        if (id == 1)
+          entry(
+            'load_filament',
+            waiting,
+            filaments: const [
+              {
+                'type': 'PETG',
+                'color': '#FFFFFF',
+                'color_name': 'White',
+                'no_stock': false,
+                'nozzle': null,
+                'short': false,
+                'short_trays': <Object>[],
+                'required_grams': null,
+              },
+            ],
+          ),
+      ];
+      if (entries.isNotEmpty) groups.add(group(printer, null, entries));
+    }
+    // The X1C jobs: a spool that holds too little, on the one printer where
+    // loading it lets them start.
+    final x1c = [
+      for (final item in pending)
+        if (item['printer_id'] == null && item['target_model'] == 'X1C')
+          job(item),
+    ];
+    if (x1c.isNotEmpty) {
+      groups.add(
+        group(null, 'X1C', [
+          entry(
+            'load_filament',
+            x1c,
+            filaments: const [
+              {
+                'type': 'PLA',
+                'color': '#FF6A13',
+                'color_name': 'Orange',
+                'no_stock': false,
+                'nozzle': null,
+                'short': true,
+                'short_trays': [
+                  {'ams_id': 0, 'tray_id': 1, 'remaining_grams': 12.0},
+                ],
+                'required_grams': 30.0,
+              },
+              {
+                'type': 'PETG',
+                'color': '#1E88E5',
+                'color_name': 'Blue',
+                'no_stock': true,
+                'nozzle': null,
+                'short': false,
+                'short_trays': <Object>[],
+                'required_grams': null,
+              },
+            ],
+            printers: [
+              {'id': 5, 'name': rowById(_printers, 5)?['name'] ?? ''},
+            ],
+          ),
+        ]),
+      );
+    }
+    // A staged job with no printer and no model: the server files it under a
+    // group with no name.
+    final staged = [
+      for (final item in pending)
+        if (item['printer_id'] == null &&
+            item['target_model'] == null &&
+            item['manual_start'] == true)
+          job(item),
+    ];
+    if (staged.isNotEmpty) {
+      groups.add(group(null, null, [entry('start_staged', staged)]));
+    }
+    return {
+      'count': groups.fold<int>(0, (n, g) => n + (g['entries'] as List).length),
+      'groups': groups,
+    };
+  }
+
+  /// `PATCH /printers/{id}` as the server applies it: the access code is
+  /// write-only, an explicit null display flag means "unchanged", and the plate
+  /// count follows the capacity (a fresh capacity starts full, a lowered one
+  /// clamps the count, no capacity clears it).
+  DemoResult _patchPrinter(
+    Map<String, dynamic> row,
+    Map<String, dynamic> body,
+  ) {
+    final update = {...body}..remove('access_code');
+    if (update.containsKey('plate_changer_show_count') &&
+        update['plate_changer_show_count'] == null) {
+      update.remove('plate_changer_show_count');
+    }
+    if (update.containsKey('plate_capacity') ||
+        update.containsKey('plates_remaining')) {
+      final capacity = update.containsKey('plate_capacity')
+          ? update['plate_capacity'] as int?
+          : row['plate_capacity'] as int?;
+      final sent = update['plates_remaining'] as int?;
+      if (capacity == null) {
+        update['plates_remaining'] = null;
+      } else if (sent != null) {
+        if (sent > capacity) {
+          return demoRefuse(
+            400,
+            'plates_remaining cannot exceed plate_capacity',
+          );
+        }
+      } else if (row['plate_capacity'] == null ||
+          row['plates_remaining'] == null) {
+        update['plates_remaining'] = capacity;
+      } else {
+        update.remove('plates_remaining');
+        final left = row['plates_remaining'] as int;
+        if (left > capacity) update['plates_remaining'] = capacity;
+      }
+    }
+    row.addAll(update);
+    return demoOk(row);
+  }
 
   /// Full status for the REST endpoint (`id`+`name` included).
   /// For WS frames use [statusData] (id travels as `printer_id`).
@@ -1630,6 +2159,7 @@ class DemoBackend {
       5 => _maybePrinting(5, _statusSecondX1c(), 'Server rack – plate 22'),
       6 => _maybePrinting(6, _statusDualNozzle(), 'Gear set'),
       7 => _statusH3c(),
+      8 => _statusP3c(),
       // Printer 3, and anything the fleet does not list. Written as the
       // fallback rather than as `3 =>` because an id that reached here at all
       // is one nothing should have asked about.
@@ -1642,7 +2172,54 @@ class DemoBackend {
     },
     // Written for every printer, null where none is bound, as the server does.
     'panda_breath': printerId == 2 ? _pandaBreathJson() : null,
+    // Likewise (#3839).
+    'queue_preheat': null,
+    if (printerId == _preheatPrinterId && _preheating) ..._preheatStatus(),
+    // A finished print that still waits for its plate to be cleared (#2860's
+    // per-printer policy is on for printer 3, so the gate is up there).
+    if (_plateAwaiting.contains(printerId)) 'awaiting_plate_clear': true,
   });
+
+  /// The second X1C soaks for the queue's job [_preheatJobId] until that job
+  /// is started, cancelled or removed, or the printer is set printing.
+  static const _preheatPrinterId = 5;
+  static const _preheatJobId = 110;
+  static const _preheatSoakSeconds = 600;
+
+  bool get _preheating =>
+      !_printsNow(_preheatPrinterId) &&
+      rowById(_queue, _preheatJobId)?['status'] == 'pending';
+
+  Map<String, dynamic> _preheatStatus() => {
+    'queue_preheat': {
+      'queue_item_id': _preheatJobId,
+      'created_by_id': null,
+      'job_name': 'Server rack – plate 12',
+      'stage': 'soak',
+      'bed_target': 90,
+      'chamber_target': 45,
+      'chamber_measured': true,
+      'soak_seconds': _preheatSoakSeconds,
+      // Starts over once it runs out, so the demo never stands at zero.
+      'soak_ends_at': isoUtc(
+        DateTime.now().add(
+          Duration(
+            seconds: _preheatSoakSeconds - _elapsedSec % _preheatSoakSeconds,
+          ),
+        ),
+      ),
+      'timed_out': false,
+      'bed_reached': null,
+      'chamber_reached': null,
+    },
+    'temperatures': {
+      'nozzle': _r1(31 + _wiggle(0.3, phase: 25)),
+      'nozzle_target': 0.0,
+      'bed': _r1(90 + _wiggle(0.4, phase: 60)),
+      'bed_target': 90.0,
+      'chamber': _r1(45 + _wiggle(0.4, phase: 80)),
+    },
+  };
 
   Map<String, dynamic> _pandaBreathJson() {
     final drying = _pandaOn && _pandaMode == 'filament drying';
@@ -1852,6 +2429,7 @@ class DemoBackend {
       'hms_errors': const <Object>[],
       'firmware_version': '01.08.02.00',
       'cover_url': printing ? '/api/v1/printers/1/cover' : null,
+      'supports_chamber_heater': false,
       'supports_drying': true,
       'current_plate_id': 1,
       'awaiting_plate_clear': false,
@@ -1861,10 +2439,12 @@ class DemoBackend {
     };
   }
 
-  Map<String, dynamic> _statusIdle() => {
-    'name': 'P1S',
-    'model': 'P1S',
+  /// What a connected, idle printer of the demo reports. Each machine spreads it
+  /// first and then writes what is its own, which wins.
+  Map<String, dynamic> _idleReport(int id) => {
     'connected': true,
+    // Sent on every printer, true on the ones that heat their chamber.
+    'supports_chamber_heater': false,
     'state': 'IDLE',
     'current_print': null,
     'gcode_file': null,
@@ -1872,32 +2452,38 @@ class DemoBackend {
     'remaining_time': 0,
     'layer_num': 0,
     'total_layers': 0,
+    'cooling_fan_speed': 0,
+    'big_fan1_speed': 0,
+    'big_fan2_speed': 0,
+    'heatbreak_fan_speed': 0,
+    'speed_level': _speedLevel[id] ?? 2,
+    'chamber_light': _chamberLight[id] ?? false,
+    'door_open': false,
+    'ams_exists': true,
+    'tray_now': 255,
+    'active_extruder': 0,
+    'hms_errors': const <Object>[],
+    'cover_url': null,
+    'awaiting_plate_clear': false,
+    'sdcard': true,
+    'ipcam': true,
+  };
+
+  Map<String, dynamic> _statusIdle() => {
+    ..._idleReport(2),
+    'name': 'P1S',
+    'model': 'P1S',
     'temperatures': {
       'nozzle': _r1(23.8 + _wiggle(0.3, phase: 10)),
       'nozzle_target': 0.0,
       'bed': _r1(23.5 + _wiggle(0.2, phase: 45)),
       'bed_target': 0.0,
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[2] ?? 2,
-    'chamber_light': _chamberLight[2] ?? false,
     'wifi_signal': -61,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnit2()],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.07.01.00',
-    'cover_url': null,
     'supports_drying': false,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// The second X1C: idle, and loaded with PLA only.
@@ -1908,16 +2494,9 @@ class DemoBackend {
   /// the state the per-printer breakdown exists for, and one that needs two
   /// machines of one model to reach.
   Map<String, dynamic> _statusSecondX1c() => {
+    ..._idleReport(5),
     'name': 'X1 Carbon #2',
     'model': 'X1C',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.1 + _wiggle(0.3, phase: 25)),
       'nozzle_target': 0.0,
@@ -1925,41 +2504,19 @@ class DemoBackend {
       'bed_target': 0.0,
       'chamber': _r1(25.0 + _wiggle(0.3, phase: 80)),
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[5] ?? 2,
-    'chamber_light': _chamberLight[5] ?? false,
     'wifi_signal': -54,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnitPlaOnly()],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.08.02.00',
-    'cover_url': null,
     'supports_drying': true,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// An idle H2D: `nozzle_2` in the temperatures is what says it has two heads
   /// (the plain `nozzle` key is the left one), and it has a chamber heater.
   Map<String, dynamic> _statusDualNozzle() => {
+    ..._idleReport(6),
     'name': 'H2D',
     'model': 'H2D',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.6 + _wiggle(0.3, phase: 35)),
       'nozzle_target': 0.0,
@@ -1970,19 +2527,22 @@ class DemoBackend {
       'chamber': _r1(25.4 + _wiggle(0.3, phase: 90)),
       'chamber_target': 0.0,
     },
-    'cooling_fan_speed': 0,
-    'big_fan1_speed': 0,
-    'big_fan2_speed': 0,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[6] ?? 2,
-    'chamber_light': _chamberLight[6] ?? false,
     'airduct_mode': _airductMode[6] ?? 0,
     'wifi_signal': -49,
-    'door_open': false,
-    'ams_exists': true,
     'ams': [_amsUnitPlaOnly()],
-    'vt_tray': const <Object>[],
-    'tray_now': 255,
+    // Both holders of a dual machine, the left one loaded: with the four AMS
+    // slots they are the six tiles the compact view lays out.
+    'vt_tray': [
+      {
+        'id': 254,
+        'tray_type': 'TPU',
+        'tray_sub_brands': 'TPU 95A HF',
+        'tray_color': '4FAE7AFF',
+        'tray_info_idx': 'GFU01',
+        'remain': 71,
+      },
+      {'id': 255, 'tray_type': '', 'tray_color': '', 'remain': 0},
+    ],
     // The left head, which is the plain `nozzle` key and the one a print here
     // heats ([_maybePrinting] sets only that one): index 0 is the right head,
     // `nozzle_2`, which would be marked active while it sat cold.
@@ -2012,13 +2572,9 @@ class DemoBackend {
         'serial_number': '09K00A9H2D0L001',
       },
     ],
-    'hms_errors': const <Object>[],
     'firmware_version': '01.01.00.00',
-    'cover_url': null,
+    'supports_chamber_heater': true,
     'supports_drying': true,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// The H3C as the server reports the live capture in `test_h3c_ams3h.py`:
@@ -2037,16 +2593,9 @@ class DemoBackend {
     ];
     final drying = (_dryTime[ams3hUnit] ?? 0) > 0;
     return {
+      ..._idleReport(7),
       'name': 'H3C',
       'model': 'H3C',
-      'connected': true,
-      'state': 'IDLE',
-      'current_print': null,
-      'gcode_file': null,
-      'progress': 0,
-      'remaining_time': 0,
-      'layer_num': 0,
-      'total_layers': 0,
       'temperatures': {
         'nozzle': _r1(25.1 + _wiggle(0.3, phase: 15)),
         'nozzle_target': 0.0,
@@ -2055,16 +2604,8 @@ class DemoBackend {
         'chamber': _r1(26.0 + _wiggle(0.3, phase: 65)),
         'chamber_target': 0.0,
       },
-      'cooling_fan_speed': 0,
-      'big_fan1_speed': 0,
-      'big_fan2_speed': 0,
-      'heatbreak_fan_speed': 0,
-      'speed_level': _speedLevel[7] ?? 2,
-      'chamber_light': _chamberLight[7] ?? false,
       'airduct_mode': _airductMode[7] ?? 0,
       'wifi_signal': -55,
-      'door_open': false,
-      'ams_exists': true,
       'ams': [
         {
           'id': ams3hUnit,
@@ -2088,6 +2629,8 @@ class DemoBackend {
                       'tray_color': colour,
                       'tray_info_idx': 'GFA00',
                       'remain': 40 + i * 6,
+                      // Slot 6 is the one on the toolhead.
+                      if (i == 6) 'state': ams3hTrayInHotend,
                     },
           ],
         },
@@ -2106,14 +2649,17 @@ class DemoBackend {
               : {'id': id, 'tray_type': '', 'tray_color': '', 'remain': 0},
       ],
       'tray_now': globalTrayId(amsId: ams3hUnit, trayId: 6),
-      'active_extruder': 0,
       'nozzle_rack': [
-        for (var i = 0; i < rackSlotCount; i++)
+        for (var i = 0; i < maxRackSlotCount; i++)
           {
             // The toolhead's nozzle reports id 0 and its home in addr_id.
             'id': i == 6 ? 0 : 16 + i,
             'addr_id': i,
-            'nozzle_type': i == 7 ? 'HT01' : 'HS01',
+            'nozzle_type': switch (i) {
+              3 => 'HH01',
+              7 => 'HT01',
+              _ => 'HS01',
+            },
             'nozzle_diameter': i == 3 ? '0.6' : '0.4',
             'filament_color': colours[i] ?? '00000000',
             'filament_type': colours[i] == null ? '' : 'PLA',
@@ -2129,13 +2675,85 @@ class DemoBackend {
             'serial_number': '0K00A9${i}C3X00${i + 1}',
           },
       ],
-      'hms_errors': const <Object>[],
       'firmware_version': '01.01.03.00',
-      'cover_url': null,
+      'supports_chamber_heater': true,
       'supports_drying': true,
-      'awaiting_plate_clear': false,
-      'sdcard': true,
-      'ipcam': true,
+    };
+  }
+
+  /// The P3C as the server reports the live capture in `test_p3c_ams3p.py`:
+  /// slots 1-5 loaded, 6 and 7 empty, the hotend of slot 5 on the toolhead.
+  /// The AMS 3P says state 27 for every slot; `in_hotend` tells them apart.
+  Map<String, dynamic> _statusP3c() {
+    const colours = [
+      '00AE42FF',
+      '5E43B7FF',
+      'F4EE2AFF',
+      'FFFFFFFF',
+      'BB3D43FF',
+    ];
+    return {
+      ..._idleReport(8),
+      'name': 'P3C',
+      'model': 'P3C',
+      'temperatures': {
+        'nozzle': _r1(24.8 + _wiggle(0.3, phase: 25)),
+        'nozzle_target': 0.0,
+        'bed': _r1(24.1 + _wiggle(0.2, phase: 50)),
+        'bed_target': 0.0,
+        // A sensor and no heater.
+        'chamber': _r1(25.7 + _wiggle(0.3, phase: 70)),
+      },
+      'airduct_mode': _airductMode[8] ?? 0,
+      'wifi_signal': -52,
+      'ams': [
+        {
+          'id': ams3pUnit,
+          'ams_type': AmsType.zmultiB,
+          'module_type': 'n11a',
+          'humidity': 27,
+          'temp': 33.0,
+          'tray': [
+            for (var i = 0; i < rackSlotCount(AmsType.zmultiB); i++)
+              i < colours.length
+                  ? {
+                      'id': i,
+                      'state': ams3hTrayInHotend,
+                      'in_hotend': i == 4,
+                      'tray_type': 'PLA',
+                      'tray_sub_brands': 'PLA Basic',
+                      'tray_color': colours[i],
+                      'tray_info_idx': 'GFA00',
+                      'remain': 93 - i * 11,
+                    }
+                  : {'id': i, 'state': ams3hTrayInHotend, 'in_hotend': false},
+          ],
+        },
+      ],
+      // One input per hotend, Ext-1 to Ext-7, all empty.
+      'vt_tray': [
+        for (var id = 249; id <= 255; id++)
+          {'id': id, 'tray_type': '', 'tray_color': '', 'remain': 0},
+      ],
+      'tray_now': globalTrayId(amsId: ams3pUnit, trayId: 4),
+      'nozzle_rack': [
+        for (var i = 0; i < colours.length; i++)
+          {
+            'id': i == 4 ? 0 : 16 + i,
+            'addr_id': i,
+            'nozzle_type': 'HS01',
+            'nozzle_diameter': '0.4',
+            'filament_color': colours[i],
+            'filament_type': 'PLA',
+            'wear': 4 + i * 6,
+            'print_time_s': 3600 * (i + 1),
+            'stat': i == 4 ? 1 : 0,
+            'max_temp': 300,
+            'serial_number': '33189${i}P3C00${i + 1}',
+          },
+      ],
+      'firmware_version': '01.01.00.00',
+      'supports_drying': false,
     };
   }
 
@@ -2145,16 +2763,9 @@ class DemoBackend {
   /// A base P2S sends the same payload with `left_aux_fan_speed: null` and
   /// `exhaust_fan_present: false`, which hides both.
   Map<String, dynamic> _statusAccessoryFans() => {
+    ..._idleReport(4),
     'name': 'P2S',
     'model': 'P2S',
-    'connected': true,
-    'state': 'IDLE',
-    'current_print': null,
-    'gcode_file': null,
-    'progress': 0,
-    'remaining_time': 0,
-    'layer_num': 0,
-    'total_layers': 0,
     'temperatures': {
       'nozzle': _r1(24.1 + _wiggle(0.3, phase: 20)),
       'nozzle_target': 0.0,
@@ -2167,24 +2778,13 @@ class DemoBackend {
     'left_aux_fan_speed': _fanSpeeds['aux2'] ?? 0,
     'big_fan2_speed': _fanSpeeds['chamber'] ?? 0,
     'exhaust_fan_present': true,
-    'heatbreak_fan_speed': 0,
-    'speed_level': _speedLevel[4] ?? 2,
-    'chamber_light': _chamberLight[4] ?? false,
     'airduct_mode': _airductMode[4] ?? 0,
     'wifi_signal': -49,
-    'door_open': false,
     'ams_exists': false,
     'ams': const <Object>[],
     'vt_tray': const <Object>[],
-    'tray_now': 255,
-    'active_extruder': 0,
-    'hms_errors': const <Object>[],
     'firmware_version': '01.02.00.00',
-    'cover_url': null,
     'supports_drying': false,
-    'awaiting_plate_clear': false,
-    'sdcard': true,
-    'ipcam': true,
   };
 
   /// [tagUid] / [trayUuid] are what the AMS read off an RFID spool. Null on a
@@ -2217,6 +2817,19 @@ class DemoBackend {
     'state': type == null && !present ? 9 : 11,
   };
 
+  /// Whether an AMS tray reports the firmware's empty states, 9 or 10.
+  static bool _readsEmpty(Map<String, dynamic> status, int amsId, int trayId) {
+    for (final unit in (status['ams'] as List? ?? const [])) {
+      if (unit['id'] != amsId) continue;
+      for (final tray in (unit['tray'] as List? ?? const [])) {
+        if (tray['id'] == trayId) {
+          return tray['state'] == 9 || tray['state'] == 10;
+        }
+      }
+    }
+    return false;
+  }
+
   // --- AMS slot configuration ---
 
   /// Long printer-preset name → short model code, as `/slicer/printer-models`
@@ -2243,9 +2856,46 @@ class DemoBackend {
     {'filament_id': 'GFB99', 'name': 'Generic ABS'},
   ];
 
+  /// `POST /cloud/filament-info`: an entry for every id asked, named from the
+  /// built-in table and empty where it has none, as the server answers without
+  /// a cloud login. The detailed rows lead with these names.
+  Map<String, dynamic> _filamentInfo(Object? ids) {
+    final names = {
+      for (final f in _builtinFilaments) f['filament_id']!: f['name']!,
+    };
+    return {
+      for (final id in (ids is List ? ids : const []).whereType<String>())
+        id: {'name': names[id] ?? '', 'k': null},
+    };
+  }
+
   /// Presets imported from a slicer bundle. The P1S one is here to show the
   /// printer filter doing something on the X1C card, and the ASA one to show a
   /// preset that declares no compatibility staying visible anyway.
+  /// A local preset states its own range; Bambu's go by the material in their
+  /// name.
+  Map<String, dynamic> _presetNozzleRange(String preset) {
+    for (final local in _localPresets) {
+      if ('${local['id']}' != preset) continue;
+      return {
+        'nozzle_temp_min': local['nozzle_temp_min'],
+        'nozzle_temp_max': local['nozzle_temp_max'],
+        'source': 'local',
+      };
+    }
+    final range = nozzleTemperaturesFor(
+      _builtinFilaments.firstWhere(
+        (f) => f['filament_id'] == preset,
+        orElse: () => {'name': preset},
+      )['name']!,
+    );
+    return {
+      'nozzle_temp_min': range.min,
+      'nozzle_temp_max': range.max,
+      'source': 'system',
+    };
+  }
+
   static const _localPresets = [
     {
       'id': 1,
@@ -2316,10 +2966,35 @@ class DemoBackend {
     },
   ];
 
-  Map<String, dynamic> _kProfilesResponse(String nozzleDiameter) => {
+  /// The H3C files each calibration under the rack hotend it was measured on
+  /// (`nozzle_pos` = 16 + position): hotends 1 and 2 share one name and K, and
+  /// hotend 4 is its 0.6 high flow.
+  static final _rackKProfiles = [
+    for (final (slot, pos, flow, diameter) in const [
+      (11, 16, 'HS00', '0.4'),
+      (12, 17, 'HS00', '0.4'),
+      (13, 19, 'HH00', '0.6'),
+    ])
+      {
+        'slot_id': slot,
+        'extruder_id': 0,
+        'nozzle_id': '$flow-$diameter',
+        'nozzle_diameter': diameter,
+        'filament_id': 'GFA00',
+        'name': 'Bambu PLA Basic',
+        // The 0.6's value is the one the first demo spool carries.
+        'k_value': diameter == '0.6' ? '0.022000' : '0.020000',
+        'nozzle_pos': pos,
+      },
+  ];
+
+  Map<String, dynamic> _kProfilesResponse(
+    int printerId,
+    String nozzleDiameter,
+  ) => {
     'nozzle_diameter': nozzleDiameter,
     'profiles': [
-      for (final p in _kProfiles)
+      for (final p in printerId == 7 ? _rackKProfiles : _kProfiles)
         if (p['nozzle_diameter'] == nozzleDiameter) p,
     ],
   };
@@ -2848,6 +3523,9 @@ class DemoBackend {
       libraryFileId: 5,
       // AMS-A slot 4 of the X1 Carbon, which is empty.
       amsMapping: const [3],
+      // On a plate-swap rig: the queue row's "clears its plate" badge.
+      clearsPlate: true,
+      label: '#7652',
     ),
     _queueItem(
       id: 102,
@@ -2863,6 +3541,7 @@ class DemoBackend {
       // Shows the Staged chip; the demo's admin is never held for review.
       manualStart: true,
       libraryFileId: 2,
+      label: '#7652',
     ),
     // Plate-swap job on the one model demo has snippets for: opening it shows
     // the injection checkbox already ticked, with no "nothing will be injected"
@@ -2899,6 +3578,16 @@ class DemoBackend {
       libraryFileId: 3,
       slicedForModel: 'P1S',
       errorMessage: 'Filament ran out',
+      label: '#7581',
+      // Sent before its chamber was warm (#3839).
+      preheatNote: const {
+        'kind': 'max_wait',
+        'waited_seconds': 900,
+        'bed': 90.0,
+        'bed_target': 90,
+        'chamber': 38.0,
+        'chamber_target': 45,
+      },
       // The blue spool was empty, so the slot was sent with a yellow one.
       colorSubstitutions: const [
         {
@@ -2975,7 +3664,91 @@ class DemoBackend {
       slicedForModel: 'P1S',
       waitingReason: kModelGateWaitReason,
     ),
+    // One job offered in two versions (#671), each in its own colour: what the
+    // card spells out per model.
+    _queueItem(
+      id: 109,
+      printerId: null,
+      position: 9,
+      name: 'Cable clip (all versions)',
+      status: 'pending',
+      timeSec: 1500,
+      grams: 9.8,
+      type: 'PLA',
+      color: '#E8B923',
+      createdDaysAgo: 0,
+      variants: const [
+        {
+          'library_file_id': 3,
+          'filename': 'Server rack – plate 14.gcode.3mf',
+          'target_model': 'P1S',
+          'position': 0,
+          'plate_id': null,
+          'filament_overrides': [
+            {'slot_id': 1, 'type': 'PLA', 'color': '#E8B923'},
+          ],
+        },
+        {
+          'library_file_id': 5,
+          'filename': 'Gridfinity bin 2×1×9.gcode.3mf',
+          'target_model': 'X1C',
+          'position': 1,
+          'plate_id': null,
+          'filament_overrides': [
+            {'slot_id': 1, 'type': 'PETG', 'color': '#2D7FF9'},
+          ],
+        },
+      ],
+    ),
+    // What the second X1C is heating for (#3839).
+    _queueItem(
+      id: _preheatJobId,
+      printerId: _preheatPrinterId,
+      position: 8,
+      name: 'Server rack – plate 12',
+      status: 'pending',
+      timeSec: 3540,
+      grams: 15.8,
+      type: 'ABS',
+      color: '#161616',
+      createdDaysAgo: 0,
+      libraryFileId: 1,
+    ),
   ];
+
+  /// The shelf per material, colour and line, from the demo's own spools; a
+  /// colour whose spools are all used up or archived reads as none left.
+  Map<String, dynamic> _inventoryFilaments() {
+    final entries = <String, Map<String, dynamic>>{};
+    for (final spool in _spools) {
+      final rgba = spool['rgba'] as String;
+      final entry = entries.putIfAbsent(
+        '${spool['material']}|${spool['subtype']}|$rgba',
+        () => {
+          'type': spool['material'],
+          'color': '#${rgba.substring(0, 6)}',
+          'tray_info_idx': '',
+          'subtype': spool['subtype'],
+          'color_name': spool['color_name'],
+          'rgba': rgba,
+          'extra_colors': spool['extra_colors'],
+          'effect_type': spool['effect_type'],
+          'spool_count': 0,
+          'remaining_grams': 0.0,
+        },
+      );
+      final left =
+          (spool['label_weight'] as num) - (spool['weight_used'] as num);
+      if (spool['archived_at'] != null || left <= 0) continue;
+      entry['spool_count'] = (entry['spool_count'] as int) + 1;
+      entry['remaining_grams'] =
+          (entry['remaining_grams'] as double) + left.toDouble();
+    }
+    return {
+      'inventory_available': true,
+      'filaments': [...entries.values],
+    };
+  }
 
   /// Demo filaments "loaded on other printers of the model" — options for the
   /// Edit Queue Item filament-override dropdowns. Static set covering the common
@@ -3042,8 +3815,15 @@ class DemoBackend {
     int? costCenterId = 1,
     String? errorMessage,
     String? waitingReason,
+    // The job clears its own plate (#3576).
+    bool clearsPlate = false,
+    // The user's own label, such as an order number (#3847).
+    String? label,
+    Map<String, dynamic>? preheatNote,
   }) => {
     'id': id,
+    'label': label,
+    'preheat_note': preheatNote,
     'error_message': errorMessage,
     'waiting_reason': waitingReason,
     'cost_center_id': costCenterId,
@@ -3063,6 +3843,7 @@ class DemoBackend {
     'require_previous_success': false,
     'gcode_injection': gcodeInjection,
     'confirm_outcome': confirmOutcome,
+    'clears_plate': clearsPlate,
     'filament_short': false,
     'color_substitutions': colorSubstitutions.isEmpty
         ? null
@@ -3111,6 +3892,14 @@ class DemoBackend {
     String name,
     Map<String, dynamic>? batch,
   ) {
+    // What the server stores (`print_queue.py`): the value sent, else the
+    // alternatives' (all of them), else the library file's, else the archive's.
+    final single = rowById(_libraryFiles, body['library_file_id']);
+    final clears = body['clears_plate'] is bool
+        ? body['clears_plate'] as bool
+        : variantFiles.isNotEmpty
+        ? variantFiles.every((f) => f['clears_plate'] == true)
+        : (single?['clears_plate'] ?? archive?['clears_plate']) == true;
     _queue.add(
       _queueItem(
         id: _nextQueueId++,
@@ -3131,6 +3920,8 @@ class DemoBackend {
         createdDaysAgo: 0,
         gcodeInjection: body['gcode_injection'] == true,
         confirmOutcome: body['confirm_outcome'] == true,
+        clearsPlate: clears,
+        label: _storedLabel(body['label']),
         slicedForModel: '${lead?['sliced_for_model'] ?? 'X1C'}',
         variants: [
           for (final (position, f) in variantFiles.indexed)
@@ -3139,6 +3930,12 @@ class DemoBackend {
               'filename': f['filename'],
               'target_model': f['sliced_for_model'],
               'position': position,
+              // A sent value is every alternative's, else each file's own.
+              'clears_plate': body['clears_plate'] is bool
+                  ? body['clears_plate']
+                  : f['clears_plate'] == true,
+              'plate_id': null,
+              'filament_overrides': null,
             },
         ],
         batchId: batch?['id'] as int?,
@@ -3239,6 +4036,7 @@ class DemoBackend {
           grams * 0.025 * copies,
         );
         if (overBudget != null) return overBudget;
+        if (_labelRefusal(body['label']) case final refused?) return refused;
         final batch = _batchForCopies(body['batch_id'] as int?, copies, name);
         if (batch case DemoResult refused) return refused;
         final batchMap = batch as Map<String, dynamic>?;
@@ -3253,9 +4051,15 @@ class DemoBackend {
     if (s.length == 2 && s[1] == 'history' && m == 'GET') {
       return demoOk(_queueHistory(q));
     }
+    if (s.length == 2 && s[1] == 'todo' && m == 'GET') {
+      return demoOk(_queueTodo());
+    }
     if (s.length == 3 && s[1] == 'history' && s[2] == 'clear' && m == 'POST') {
-      final cleared = _queue.where(_inHistory).length;
-      _queue.removeWhere(_inHistory);
+      bool gone(Map<String, dynamic> i) =>
+          _inHistory(i) &&
+          queueLabelMatches(i['label'] as String?, q['label'] ?? '');
+      final cleared = _queue.where(gone).length;
+      _queue.removeWhere(gone);
       return demoOk({'cleared': cleared, 'kept': 0});
     }
     if (s.length == 2 && s[1] == 'bulk' && m == 'PATCH') {
@@ -3266,6 +4070,9 @@ class DemoBackend {
     }
     if (s.length == 4 && s[1] == 'model' && s[3] == 'resume' && m == 'POST') {
       return _resumeModelAfterFailure(Uri.decodeComponent(s[2]));
+    }
+    if (s.length == 2 && s[1] == 'duplicate' && m == 'POST') {
+      return _duplicateQueued(body);
     }
     if (s.length >= 2 && s[1] == 'reorder') {
       final items = body['items'];
@@ -3298,6 +4105,8 @@ class DemoBackend {
     }
     final item = rowById(_queue, itemId);
     if (item == null) return demoNotFound();
+    // One row, which the watch's queue reads before a start or a mapping.
+    if (m == 'GET' && s.length == 2) return demoOk(item);
     if (m == 'DELETE') {
       _queue.remove(item);
       return demoOk(const {'ok': true});
@@ -3310,6 +4119,7 @@ class DemoBackend {
           : item['cost_center_id'];
       final overBudget = _budgetRefusal(center, _jobCost(item));
       if (overBudget != null) return overBudget;
+      if (_labelRefusal(body['label']) case final refused?) return refused;
       item['cost_center_id'] = center;
       if (body.containsKey('printer_id')) {
         item['printer_id'] = body['printer_id'];
@@ -3324,11 +4134,25 @@ class DemoBackend {
       if (body.containsKey('confirm_outcome')) {
         item['confirm_outcome'] = body['confirm_outcome'];
       }
+      if (body['clears_plate'] is bool) {
+        _setClearsPlate(item, body['clears_plate'] as bool);
+      }
+      if (body.containsKey('label')) {
+        item['label'] = _storedLabel(body['label']);
+      }
       return demoOk(item);
     }
     if (s.length >= 3 && s[2] == 'cancel') {
       item['status'] = 'cancelled';
       return demoOk(const {'ok': true});
+    }
+    if (s.length == 3 && s[2] == 'start-now') {
+      if (itemId != _preheatJobId || !_preheating) {
+        return demoRefuse(409, 'This job is not preheating');
+      }
+      item['status'] = 'printing';
+      item['started_at'] = isoUtc(DateTime.now());
+      return demoOk(const {'message': 'Starting now'});
     }
     if (s.length >= 3 && s[2] == 'start') {
       final overBudget = _budgetRefusal(item['cost_center_id'], _jobCost(item));
@@ -3341,6 +4165,45 @@ class DemoBackend {
   }
 
   int _nextQueueId = 200;
+
+  /// `POST /queue/duplicate`: a copy of each queued or printing job at the end
+  /// of the queue, and a count of the ones it may not copy (not queued or
+  /// printing, or a printer-card upload whose file goes with the original).
+  DemoResult _duplicateQueued(Map<String, dynamic> body) {
+    final asked = body['item_ids'];
+    if (asked is! List || asked.isEmpty || asked.length > 500) {
+      return demoRefuse(422, 'item_ids takes 1 to 500 ids');
+    }
+    final created = <int>[];
+    for (final id in asked.toSet()) {
+      final source = rowById([?_printingRow, ..._queue], id);
+      final copiable =
+          source != null &&
+          (source['status'] == 'pending' || source['status'] == 'printing') &&
+          source['archive_deleted'] != true &&
+          !(source['cleanup_library_after_dispatch'] == true &&
+              source['archive_id'] == null);
+      if (!copiable) continue;
+      final copy = {
+        ...source,
+        'id': _nextQueueId++,
+        'status': 'pending',
+        'position': _queue.length + 1,
+        'started_at': null,
+        'completed_at': null,
+        'batch_id': null,
+        'batch_name': null,
+        'manual_start': false,
+        'created_at': isoUtc(DateTime.now()),
+      };
+      _queue.add(copy);
+      created.add(copy['id'] as int);
+    }
+    return demoOk({
+      'created_ids': created,
+      'skipped_count': asked.toSet().length - created.length,
+    });
+  }
 
   /// The job printer 1 is running, as the queue lists it while it runs: the
   /// card on the Printers tab and the top of the queue are the same print. Built
@@ -3369,6 +4232,16 @@ class DemoBackend {
           ),
         };
 
+  /// An edit of `clears_plate` on a job: the item column and every alternative
+  /// of a cross-model job, as `_apply_clears_plate_update` does.
+  void _setClearsPlate(Map<String, dynamic> item, bool value) {
+    item['clears_plate'] = value;
+    for (final v
+        in (item['variants'] as List?)?.whereType<Map>() ?? const <Map>[]) {
+      v['clears_plate'] = value;
+    }
+  }
+
   /// `PATCH /queue/bulk` (`bulk_update_queue_items`): the same keys on every
   /// pending item named, the others only counted. A calibration sent as a
   /// boolean is stored as the string it maps to, as the server's validator does.
@@ -3381,15 +4254,19 @@ class DemoBackend {
     if (changes.isEmpty) {
       return demoRefuse(400, 'No fields to update');
     }
+    if (_labelRefusal(changes['label']) case final refused?) return refused;
     final printerId = changes['printer_id'];
     final printer = rowById(_printers, printerId);
     if (printerId != null && printer == null) {
       return demoRefuse(400, 'Printer not found');
     }
-    Object? stored(String key, Object? value) =>
-        const {'bed_levelling', 'flow_cali', 'nozzle_offset_cali'}.contains(key)
-        ? (value is bool ? (value ? 'on' : 'off') : value)
-        : value;
+    Object? stored(String key, Object? value) => switch (key) {
+      'label' => _storedLabel(value),
+      'bed_levelling' ||
+      'flow_cali' ||
+      'nozzle_offset_cali' when value is bool => value ? 'on' : 'off',
+      _ => value,
+    };
     var updated = 0;
     var skipped = 0;
     for (final item in _queue.where((e) => ids.contains(e['id']))) {
@@ -3399,6 +4276,9 @@ class DemoBackend {
       }
       for (final e in changes.entries) {
         item[e.key] = stored(e.key, e.value);
+      }
+      if (changes['clears_plate'] is bool) {
+        _setClearsPlate(item, changes['clears_plate'] as bool);
       }
       if (changes.containsKey('printer_id')) {
         item['printer_name'] = printer?['name'];
@@ -3422,6 +4302,19 @@ class DemoBackend {
   static bool _inHistory(Map<String, dynamic> item) =>
       _historyStatuses.contains(item['status']);
 
+  /// The 422 `QueueLabel` answers a label it cannot take with.
+  static DemoResult? _labelRefusal(Object? value) =>
+      value == null ||
+          value is String && value.trim().runes.length <= queueLabelMaxLength
+      ? null
+      : demoRefuse(422, 'label: at most $queueLabelMaxLength characters');
+
+  /// A label as the server stores it: trimmed, a blank one as null.
+  static String? _storedLabel(Object? value) {
+    final text = value is String ? value.trim() : '';
+    return text.isEmpty ? null : text;
+  }
+
   /// `GET /queue/history` as `list_queue_history` shapes it: the page in
   /// `sort_by` order, then the other runs of the batches on it.
   Map<String, dynamic> _queueHistory(Map<String, String> q) {
@@ -3431,29 +4324,38 @@ class DemoBackend {
         ((i[key] ?? '') as String).toLowerCase();
     String when(Map<String, dynamic> i) =>
         (i['completed_at'] ?? i['created_at'] ?? '') as String;
-    final all = _queue.where(_inHistory).toList()
-      ..sort((a, b) {
-        final cmp = switch (q['sort_by']) {
-          'name' =>
-            text(
-              a,
-              a['archive_name'] == null ? 'library_file_name' : 'archive_name',
-            ).compareTo(
-              text(
-                b,
-                b['archive_name'] == null
-                    ? 'library_file_name'
-                    : 'archive_name',
-              ),
-            ),
-          'printer' => text(
-            a,
-            'printer_name',
-          ).compareTo(text(b, 'printer_name')),
-          _ => when(b).compareTo(when(a)),
-        };
-        return reverse ? -cmp : cmp;
-      });
+    final all =
+        _queue
+            .where(
+              (i) =>
+                  _inHistory(i) &&
+                  queueLabelMatches(i['label'] as String?, q['label'] ?? ''),
+            )
+            .toList()
+          ..sort((a, b) {
+            final cmp = switch (q['sort_by']) {
+              'name' =>
+                text(
+                  a,
+                  a['archive_name'] == null
+                      ? 'library_file_name'
+                      : 'archive_name',
+                ).compareTo(
+                  text(
+                    b,
+                    b['archive_name'] == null
+                        ? 'library_file_name'
+                        : 'archive_name',
+                  ),
+                ),
+              'printer' => text(
+                a,
+                'printer_name',
+              ).compareTo(text(b, 'printer_name')),
+              _ => when(b).compareTo(when(a)),
+            };
+            return reverse ? -cmp : cmp;
+          });
     final page = all.take(limit).toList();
     final batches = {for (final i in page) ?i['batch_id']};
     return {
@@ -3858,7 +4760,14 @@ class DemoBackend {
 
   // --- Archives + stats ---
 
-  late final List<Map<String, dynamic>> _archives = _buildArchives();
+  late final List<Map<String, dynamic>> _archiveRows = _buildArchives();
+
+  /// Reading the archives builds the print log first: the run totals on each
+  /// row are summed from it (`_setRunTotals`).
+  List<Map<String, dynamic>> get _archives {
+    _printLog;
+    return _archiveRows;
+  }
 
   List<Map<String, dynamic>> _buildArchives() {
     var id = 40;
@@ -3888,6 +4797,8 @@ class DemoBackend {
       // The outcome prompt (#1898): whether the run asked for one, and the
       // verdict it got with where it came from.
       bool confirmRequested = false,
+      // The print cleared its own plate (#3576); a reprint inherits it.
+      bool clearsPlate = false,
       String? verdict,
       String? verdictSource,
       // What the archive detail shows beyond the numbers: the project chip,
@@ -3907,6 +4818,7 @@ class DemoBackend {
       // for what the camera saw when the print ended.
       String? media,
       List<String> photos = const [],
+      bool favorite = false,
     }) {
       final started = _daysAgo(daysAgo, hours: 3);
       final actualSec = status == 'completed'
@@ -3948,7 +4860,7 @@ class DemoBackend {
         'completed_at': isoUtc(started.add(Duration(seconds: actualSec))),
         'extra_data': <String, dynamic>{'filament_slots': ?filamentSlots},
         'external_url': externalUrl,
-        'is_favorite': false,
+        'is_favorite': favorite,
         'tags': tags,
         'notes': notes,
         'cost': cost ?? _r1(grams * 0.025),
@@ -3972,6 +4884,7 @@ class DemoBackend {
         'successful_run_count': goodRuns ?? (status == 'completed' ? 1 : 0),
         'failed_run_count': failedRuns ?? (status == 'failed' ? 1 : 0),
         'confirm_requested': confirmRequested,
+        'clears_plate': clearsPlate,
         'user_verdict': verdict,
         'user_verdict_source': verdictSource,
         'user_verdict_at': verdict == null
@@ -3999,6 +4912,7 @@ class DemoBackend {
         goodRuns: 2,
         failedRuns: 1,
         media: 'bag-dispenser',
+        clearsPlate: true,
         photos: const ['bag-dispenser'],
         // Listed per plate, as the server's parser stores a multi-plate
         // export: slot 1 twice, which the app sums.
@@ -4134,6 +5048,8 @@ class DemoBackend {
         type: 'TPU',
         color: '#0ACC38',
         media: 'vacuum-diffuser',
+        // The one the purge preview counts as kept.
+        favorite: true,
       ),
       // The same file printed again before each print was a run of one
       // archive: the duplicate "Merge duplicates" offers to fold into the
@@ -4236,7 +5152,7 @@ class DemoBackend {
       };
     }
 
-    final multi = _archives.firstWhere((a) => a['run_count'] == 3);
+    final multi = _archiveRows.firstWhere((a) => a['run_count'] == 3);
 
     Map<String, dynamic> orphan(
       String name,
@@ -4276,7 +5192,7 @@ class DemoBackend {
       };
     }
 
-    return [
+    final log = [
       // Newest first, the order the server sorts by.
       orphan(
         'Bracket v3 (deleted archive)',
@@ -4286,7 +5202,7 @@ class DemoBackend {
         failureReason: 'cloggedNozzle',
         energyKwh: 0.06,
       ),
-      for (final a in _archives) row(a),
+      for (final a in _archiveRows) row(a),
       earlier(
         multi,
         plateId: 1,
@@ -4304,6 +5220,47 @@ class DemoBackend {
       ),
       orphan('Test cube', 2, 30, status: 'cancelled', durationSeconds: 420),
     ];
+    for (final a in _archiveRows) {
+      _setRunTotals(a, log);
+    }
+    return log;
+  }
+
+  /// The run counts and totals of an archive whose prints were moved or
+  /// deleted, read again from the print log.
+  void _syncRuns(Map<String, dynamic> archive) {
+    final runs = _printLog.where((e) => e['archive_id'] == archive['id']);
+    archive['run_count'] = runs.length;
+    archive['successful_run_count'] = runs
+        .where((e) => e['status'] == 'completed')
+        .length;
+    archive['failed_run_count'] = runs
+        .where((e) => e['status'] == 'failed')
+        .length;
+    _setRunTotals(archive, _printLog);
+  }
+
+  /// The four `total_*` figures the server sums over an archive's prints
+  /// (`_load_run_aggregates`, #3609); null where no print has the figure.
+  void _setRunTotals(
+    Map<String, dynamic> archive,
+    List<Map<String, dynamic>> log,
+  ) {
+    final runs = log.where((e) => e['archive_id'] == archive['id']);
+    double? sum(String key, int digits) {
+      final values = [
+        for (final r in runs)
+          if (r[key] case final num v) v,
+      ];
+      if (values.isEmpty) return null;
+      final total = values.reduce((a, b) => a + b);
+      return double.parse(total.toStringAsFixed(digits));
+    }
+
+    archive['total_cost'] = sum('cost', 2);
+    archive['total_energy_kwh'] = sum('energy_kwh', 3);
+    archive['total_energy_cost'] = sum('energy_cost', 2);
+    archive['total_wear_cost'] = sum('wear_cost', 2);
   }
 
   String? _printerName(int? printerId) {
@@ -4340,6 +5297,7 @@ class DemoBackend {
         // Clears every row, ignoring the filters above — as the route does.
         final deleted = _printLog.length;
         _printLog.clear();
+        _archives.forEach(_syncRuns);
         return demoOk({'deleted': deleted});
       }
       return _fallback(m);
@@ -4352,6 +5310,8 @@ class DemoBackend {
 
     if (m == 'DELETE') {
       _printLog.remove(entry);
+      final owner = rowById(_archives, entry['archive_id']);
+      if (owner != null) _syncRuns(owner);
       return demoOk({'status': 'deleted', 'id': entryId});
     }
     if (m == 'PATCH') {
@@ -4523,7 +5483,12 @@ class DemoBackend {
         case 'purge':
           if (s.length >= 3 && s[2] == 'preview') {
             final days = intQuery(q, 'older_than_days', 0);
-            final old = _archivesOlderThan(days);
+            // Favourites are never purged, only counted (#3700).
+            final past = _archivesOlderThan(days);
+            final old = [
+              for (final a in past)
+                if (a['is_favorite'] != true) a,
+            ];
             return demoOk({
               'count': old.length,
               'total_bytes': old.fold<int>(
@@ -4532,6 +5497,7 @@ class DemoBackend {
               ),
               'sample_filenames': [for (final a in old.take(3)) a['filename']],
               'older_than_days': days,
+              'favorites_kept': past.length - old.length,
             });
           }
           if (m == 'POST') return demoOk(const {'deleted': 0});
@@ -4716,14 +5682,7 @@ class DemoBackend {
           run['archive_id'] = survivor['id'];
         }
       }
-      final runs = _printLog.where((e) => e['archive_id'] == survivor['id']);
-      survivor['run_count'] = runs.length;
-      survivor['successful_run_count'] = runs
-          .where((e) => e['status'] == 'completed')
-          .length;
-      survivor['failed_run_count'] = runs
-          .where((e) => e['status'] == 'failed')
-          .length;
+      _syncRuns(survivor);
       _archives.removeWhere(others.contains);
       merged.add({
         'survivor_id': survivor['id'],
@@ -5833,16 +6792,51 @@ class DemoBackend {
       'wiki_url': null,
       'is_system': true,
     },
+    // The other three units, as a user's own tasks.
+    {
+      'id': 5,
+      'name': 'Empty Purge Chute',
+      'description': null,
+      'default_interval_hours': 1000.0,
+      'interval_type': 'grams',
+      'icon': 'Filter',
+      'wiki_url': null,
+      'is_system': false,
+    },
+    {
+      'id': 6,
+      'name': 'Clean Build Plate',
+      'description': null,
+      'default_interval_hours': 50.0,
+      'interval_type': 'prints',
+      'icon': 'Sparkles',
+      'wiki_url': null,
+      'is_system': false,
+    },
+    {
+      'id': 7,
+      'name': 'Replace Desiccant',
+      'description': null,
+      'default_interval_hours': 90.0,
+      'interval_type': 'days',
+      'icon': 'Wind',
+      'wiki_url': null,
+      'is_system': false,
+    },
   ];
 
-  /// itemId → {printer_id, type_id, hours_since, enabled, last_performed_at}.
+  /// itemId → {printer_id, type_id, since, enabled, last_performed_at}; [since]
+  /// is in the unit of the task: hours, days, prints or grams.
   late final Map<int, Map<String, dynamic>> _maintenanceItems = {
-    10: {'printer_id': 1, 'type_id': 1, 'hours_since': 236.0, 'enabled': true},
-    11: {'printer_id': 1, 'type_id': 2, 'hours_since': 112.0, 'enabled': true},
-    12: {'printer_id': 1, 'type_id': 3, 'hours_since': 310.0, 'enabled': true},
-    20: {'printer_id': 2, 'type_id': 1, 'hours_since': 41.0, 'enabled': true},
-    21: {'printer_id': 2, 'type_id': 2, 'hours_since': 63.0, 'enabled': true},
-    30: {'printer_id': 3, 'type_id': 2, 'hours_since': 12.0, 'enabled': true},
+    10: {'printer_id': 1, 'type_id': 1, 'since': 236.0, 'enabled': true},
+    11: {'printer_id': 1, 'type_id': 2, 'since': 112.0, 'enabled': true},
+    12: {'printer_id': 1, 'type_id': 3, 'since': 310.0, 'enabled': true},
+    20: {'printer_id': 2, 'type_id': 1, 'since': 41.0, 'enabled': true},
+    21: {'printer_id': 2, 'type_id': 2, 'since': 63.0, 'enabled': true},
+    30: {'printer_id': 3, 'type_id': 2, 'since': 12.0, 'enabled': true},
+    13: {'printer_id': 1, 'type_id': 5, 'since': 2200.0, 'enabled': true},
+    14: {'printer_id': 1, 'type_id': 6, 'since': 38.0, 'enabled': true},
+    22: {'printer_id': 2, 'type_id': 7, 'since': 45.0, 'enabled': true},
   };
 
   static const Map<int, double> _printerHours = {1: 412.5, 2: 96.3, 3: 44.1};
@@ -5856,8 +6850,15 @@ class DemoBackend {
     final interval =
         (item['custom_interval_hours'] as double?) ??
         type['default_interval_hours'] as double;
-    final since = item['hours_since'] as double;
+    final unit =
+        (item['custom_interval_type'] as String?) ??
+        type['interval_type'] as String;
+    final since = item['since'] as double;
     final until = interval - since;
+    // Each unit fills its own fields, as `_get_printer_maintenance_internal`
+    // does: on every other unit nothing is left in hours, while the hours run
+    // since the reset are still counted.
+    final counted = unit == 'prints' || unit == 'grams';
     return {
       'id': itemId,
       'printer_id': printer['id'],
@@ -5869,12 +6870,14 @@ class DemoBackend {
       'maintenance_type_wiki_url': type['wiki_url'],
       'enabled': item['enabled'],
       'interval_hours': interval,
-      'interval_type': 'hours',
+      'interval_type': unit,
       'current_hours': _printerHours[printer['id']],
-      'hours_since_maintenance': _r1(since),
-      'hours_until_due': _r1(until),
-      'days_since_maintenance': null,
-      'days_until_due': null,
+      'hours_since_maintenance': unit == 'hours' ? _r1(since) : 61.5,
+      'hours_until_due': unit == 'hours' ? _r1(until) : 0,
+      'days_since_maintenance': unit == 'days' ? since : null,
+      'days_until_due': unit == 'days' ? until : null,
+      'count_since_maintenance': counted ? since : null,
+      'count_until_due': counted ? until : null,
       'is_due': until <= 0,
       'is_warning': until > 0 && until <= interval * 0.1,
       'last_performed_at': item['last_performed_at'],
@@ -5893,8 +6896,13 @@ class DemoBackend {
       'printer_name': printer['name'],
       'printer_model': printer['model'],
       'total_print_hours': _printerHours[printerId],
-      'due_count': items.where((i) => i['is_due'] == true).length,
-      'warning_count': items.where((i) => i['is_warning'] == true).length,
+      // A muted task counts as neither, as on the server (`if enabled`).
+      'due_count': items
+          .where((i) => i['enabled'] == true && i['is_due'] == true)
+          .length,
+      'warning_count': items
+          .where((i) => i['enabled'] == true && i['is_warning'] == true)
+          .length,
       'maintenance_items': items,
     };
   }
@@ -5902,8 +6910,13 @@ class DemoBackend {
   DemoResult? _maintenanceRoute(
     String m,
     List<String> s,
+    Map<String, String> q,
     Map<String, dynamic> body,
   ) {
+    if (s.length >= 2 && s[1] == 'log') return _maintenanceLogRoute(m, s, q);
+    if (s.length >= 4 && s[1] == 'printers' && s[3] == 'log') {
+      return _maintenanceLogRoute(m, s, q);
+    }
     if (s.length >= 2 && s[1] == 'overview') {
       return demoOk([
         for (final p in _printers) _maintenanceOverviewFor(p['id'] as int),
@@ -5920,7 +6933,7 @@ class DemoBackend {
           _maintenanceItems[newId] = {
             'printer_id': pid,
             'type_id': typeId,
-            'hours_since': 0.0,
+            'since': 0.0,
             'enabled': true,
             'last_performed_at': isoUtc(DateTime.now()),
           };
@@ -5955,7 +6968,13 @@ class DemoBackend {
       final typeId = int.tryParse(s[2]);
       final type = rowById(_maintenanceTypes, typeId);
       if (type != null && m == 'PATCH') {
-        for (final k in ['name', 'description', 'icon', 'wiki_url']) {
+        for (final k in [
+          'name',
+          'description',
+          'icon',
+          'wiki_url',
+          'interval_type',
+        ]) {
           if (body.containsKey(k)) type[k] = body[k];
         }
         if (body['default_interval_hours'] is num) {
@@ -5975,9 +6994,10 @@ class DemoBackend {
       final item = itemId == null ? null : _maintenanceItems[itemId];
       if (item == null) return demoNotFound();
       if (s.length >= 4 && s[3] == 'perform') {
-        item['hours_since'] = 0.0;
+        item['since'] = 0.0;
         item['last_performed_at'] = isoUtc(DateTime.now());
-        return demoOk(_maintenanceStatus(itemId!));
+        _logReset(itemId!, body['notes'] as String?);
+        return demoOk(_maintenanceStatus(itemId));
       }
       if (s.length >= 4 && s[3] == 'history') {
         final last = item['last_performed_at'];
@@ -5998,12 +7018,152 @@ class DemoBackend {
           final v = body['custom_interval_hours'];
           item['custom_interval_hours'] = (v as num?)?.toDouble();
         }
+        if (body.containsKey('custom_interval_type')) {
+          item['custom_interval_type'] = body['custom_interval_type'];
+        }
         return demoOk(_maintenanceStatus(itemId!));
       }
       if (m == 'DELETE') {
         _maintenanceItems.remove(itemId);
         return demoOk(const {'ok': true});
       }
+    }
+    return _fallback(m);
+  }
+
+  /// The log of resets, newest first as the server lists it: a few from the
+  /// past, and one more for every reset made in the demo.
+  late final List<Map<String, dynamic>> _maintenanceLog = [
+    for (final (id, printer, type, days, hours, notes) in const [
+      (6, 3, 2, 5, 40.0, null),
+      (5, 2, 2, 10, 90.5, null),
+      (4, 1, 3, 20, 390.0, 'Replaced the PTFE tube'),
+      (3, 2, 1, 45, 50.0, 'Cleaned the rods'),
+      (2, 1, 2, 60, 300.0, null),
+      (1, 1, 1, 120, 176.5, 'Cleaned and greased the rods'),
+    ])
+      _logEntry(
+        id: id,
+        printerId: printer,
+        typeId: type,
+        performedAt: _daysAgo(days),
+        hours: hours,
+        notes: notes,
+      ),
+  ];
+  int _nextLogId = 7;
+
+  Map<String, dynamic> _logEntry({
+    required int id,
+    required int printerId,
+    required int typeId,
+    required DateTime performedAt,
+    required double hours,
+    String? notes,
+  }) => {
+    'id': id,
+    'printer_id': printerId,
+    'printer_name': rowById(_printers, printerId)?['name'],
+    'maintenance_type_id': typeId,
+    'maintenance_type_name': rowById(_maintenanceTypes, typeId)?['name'],
+    'hours_at_maintenance': hours,
+    'notes': notes,
+    'performed_by_id': 1,
+    'performed_by_username': DemoConfig.username,
+    'performed_at': isoUtc(performedAt),
+  };
+
+  /// A reset of item [itemId] enters the log, as the server writes it.
+  void _logReset(int itemId, String? notes) {
+    final item = _maintenanceItems[itemId];
+    if (item == null) return;
+    final printerId = item['printer_id'] as int;
+    _maintenanceLog.insert(
+      0,
+      _logEntry(
+        id: _nextLogId++,
+        printerId: printerId,
+        typeId: item['type_id'] as int,
+        performedAt: DateTime.now(),
+        hours: _printerHours[printerId] ?? 0,
+        notes: (notes ?? '').isEmpty ? null : notes,
+      ),
+    );
+  }
+
+  /// The routes of the log, in the server's order of checks: 404 for a printer
+  /// that is not there, 422 for a query out of range.
+  DemoResult _maintenanceLogRoute(
+    String m,
+    List<String> s,
+    Map<String, String> q,
+  ) {
+    // `printers/{id}/log[/export]` or `log[/export|/{entry}]`.
+    final perPrinter = s[1] == 'printers';
+    final printerId = perPrinter ? int.tryParse(s[2]) : null;
+    if (perPrinter && rowById(_printers, printerId) == null) {
+      return demoRefuse(404, 'Printer not found');
+    }
+    final tail = s.skip(perPrinter ? 4 : 2).toList();
+    final rows = [
+      for (final e in _maintenanceLog)
+        if (printerId == null || e['printer_id'] == printerId) e,
+    ];
+    if (tail.isEmpty && m == 'GET' && perPrinter) {
+      final limit = intQuery(q, 'limit', 50);
+      final offset = intQuery(q, 'offset', 0);
+      if (limit < 1 || limit > 500 || offset < 0) {
+        return demoRefuse(422, 'limit takes 1..500 and offset 0 or more');
+      }
+      return demoOk({
+        'items': rows.skip(offset).take(limit).toList(),
+        'total': rows.length,
+      });
+    }
+    if (tail.length == 1 && tail.first == 'export' && m == 'GET') {
+      final lines = [
+        'Performed at (UTC),Printer,Task,Performed by,Print hours,Comment',
+        for (final e in rows)
+          [
+            e['performed_at'],
+            e['printer_name'],
+            e['maintenance_type_name'],
+            e['performed_by_username'],
+            (e['hours_at_maintenance'] as num).toStringAsFixed(1),
+            e['notes'] ?? '',
+          ].map((v) => '"$v"').join(','),
+      ];
+      return _file(
+        Uint8List.fromList([
+          0xEF,
+          0xBB,
+          0xBF,
+          ...utf8.encode('${lines.join('\n')}\n'),
+        ]),
+        'text/csv; charset=utf-8',
+      );
+    }
+    if (tail.isEmpty && m == 'DELETE') {
+      final days = int.tryParse(q['older_than_days'] ?? '');
+      if (days == null || days < 1 || days > 36500) {
+        return demoRefuse(422, 'older_than_days takes 1..36500');
+      }
+      final cutoff = DateTime.now().subtract(Duration(days: days));
+      final gone = rows
+          .where(
+            (e) => DateTime.parse(e['performed_at'] as String).isBefore(cutoff),
+          )
+          .toList();
+      _maintenanceLog.removeWhere(gone.contains);
+      return demoOk({'deleted': gone.length});
+    }
+    if (!perPrinter && tail.length == 1 && m == 'DELETE') {
+      final entry = rowById(_maintenanceLog, int.tryParse(tail.first));
+      if (entry == null) {
+        return demoRefuse(404, 'Maintenance log entry not found');
+      }
+      _maintenanceLog.remove(entry);
+      return demoOk({'status': 'deleted', 'id': entry['id']});
     }
     return _fallback(m);
   }
@@ -6029,6 +7189,8 @@ class DemoBackend {
       String? archivedAt,
       int? lowStockPct,
       double baseline = 0,
+      String? tagUid,
+      List<Object> kProfiles = const [],
     }) => {
       'id': id++,
       'material': material,
@@ -6049,11 +7211,11 @@ class DemoBackend {
       'note': null,
       'nozzle_temp_min': material == 'PETG' ? 230 : 190,
       'nozzle_temp_max': material == 'PETG' ? 260 : 230,
-      'tag_uid': null,
+      'tag_uid': tagUid,
       'archived_at': archivedAt,
       'last_used': isoUtc(_daysAgo(id % 6)),
       'created_at': isoUtc(_daysAgo(30 + id)),
-      'k_profiles': const <Object>[],
+      'k_profiles': kProfiles,
       'suppliers': <Map<String, dynamic>>[],
       'material_number': null,
       'last_dried_at': null,
@@ -6069,6 +7231,21 @@ class DemoBackend {
         '000000FF',
         used: 340,
         location: 'Shelf A',
+        // What the demo's NFC reader holds to the phone (`demo_nfc.dart`).
+        tagUid: demoNfcSpoolTag,
+        // Measured on the H3C's fourth hotend, so the details name it (#3828).
+        kProfiles: [
+          {
+            'id': 1,
+            'printer_id': 7,
+            'extruder': 0,
+            'nozzle_diameter': '0.6',
+            'nozzle_type': 'HH',
+            'nozzle_pos': 19,
+            'k_value': 0.022,
+            'name': 'Bambu PLA Basic',
+          },
+        ],
       ),
       spool(
         'PLA',
@@ -6750,6 +7927,26 @@ class DemoBackend {
       return demoRefuse(422, 'invalid sheet layout');
     }
 
+    // `roll_only_for_roll`.
+    final rawRoll = body['roll'];
+    if ((template == SpoolLabelTemplate.roll) != (rawRoll is Map)) {
+      return demoRefuse(
+        422,
+        'roll is required for template "roll" and not allowed otherwise',
+      );
+    }
+    final tape = rawRoll is Map ? LabelTape.of('${rawRoll['tape']}') : null;
+    final length = rawRoll is Map
+        ? (rawRoll['length_mm'] as num?)?.toDouble()
+        : null;
+    if (rawRoll != null &&
+        (tape == null ||
+            length == null ||
+            length < rollMinLengthMm ||
+            length > rollMaxLengthMm)) {
+      return demoRefuse(422, 'invalid roll');
+    }
+
     final capacity = layout?.capacity ?? template.sheetCapacity;
     final start = (body['starting_position'] as num?)?.toInt() ?? 1;
     if (start < 1 || start > (capacity ?? 1)) {
@@ -6795,6 +7992,13 @@ class DemoBackend {
           DemoLabelSpool.fromJson(_spools.firstWhere((x) => x['id'] == id)),
       ],
       template: template,
+      roll: tape == null || length == null
+          ? null
+          : (
+              widthMm: (tape.widthMm ?? int.parse(tape.id)).toDouble(),
+              lengthMm: tape.lengthMm?.toDouble() ?? length,
+            ),
+
       layout: layout,
       fields: fields,
       monochrome: body['monochrome'] == true,
@@ -6815,6 +8019,12 @@ class DemoBackend {
     if (s.length < 2) return demoNotFound();
     switch (s[1]) {
       case 'labels':
+        if (m == 'POST' && s.length == 3 && s[2] == 'print') {
+          return _queueLabelPrint(
+            (body['spool_ids'] as List? ?? const []).length,
+            body,
+          );
+        }
         return m == 'POST' && s.length == 2
             ? _renderLabels(body)
             : demoNotFound();
@@ -6950,7 +8160,22 @@ class DemoBackend {
               'tray_id': body['tray_id'],
               'printer_name': rowById(_printers, body['printer_id'])?['name'],
             });
-            return demoOk(_assignments.last);
+            // As `slot_assignment.py`: nothing is sent to a slot that reads
+            // empty, and an offline printer gets nothing until it is back
+            // (#3771).
+            final status = statusData(toInt(body['printer_id']));
+            final empty = _readsEmpty(
+              status,
+              toInt(body['ams_id']),
+              toInt(body['tray_id']),
+            );
+            final offline = !empty && status['connected'] != true;
+            return demoOk({
+              ..._assignments.last,
+              'configured': !empty && !offline,
+              'pending_config': empty || offline,
+              'printer_offline': offline,
+            });
           }
         }
         if (s.length == 5 && m == 'DELETE') {
@@ -6980,6 +8205,8 @@ class DemoBackend {
         return demoOk(_coreWeights);
       case 'colors':
         return demoOk(_colorCatalog);
+      case 'preset-nozzle-range':
+        return demoOk(_presetNozzleRange('${q['slicer_filament']}'));
       case 'locations':
         return demoOk(const [
           {'id': 1, 'name': 'Shelf A', 'spool_count': 3},
@@ -7723,6 +8950,7 @@ class DemoBackend {
       'id': 1,
       'name': 'Server rack',
       'parent_id': null,
+      'project_id': 1,
       'file_count': 3,
       'children': <Object>[],
     },
@@ -7730,7 +8958,7 @@ class DemoBackend {
       'id': 2,
       'name': 'Household',
       'parent_id': null,
-      'file_count': 2,
+      'file_count': 3,
       'children': <Object>[],
     },
   ];
@@ -7759,6 +8987,7 @@ class DemoBackend {
       timeSec: 1620,
       grams: 6.1,
       media: 'rack-plate-13',
+      clearsPlate: true,
     ),
     _libFile(
       3,
@@ -7837,6 +9066,23 @@ class DemoBackend {
       fileType: 'step',
       model: null,
     ),
+    // One job sliced for two printers, grouped, with the second kept in a
+    // folder: what the file manager folds into a card (#3628).
+    for (final (id, folder, model, timeSec) in [
+      (10, null, 'X1C', 1500),
+      (11, 2, 'P1S', 1860),
+    ])
+      _libFile(
+          id,
+          'Cable clip – $model.gcode.3mf',
+          folder,
+          412500,
+          timeSec: timeSec,
+          grams: 14,
+          model: model,
+        )
+        ..['variant_group_id'] = 1
+        ..['variant_count'] = 2,
   ];
 
   final List<Map<String, dynamic>> _libraryTrash = [];
@@ -7860,6 +9106,8 @@ class DemoBackend {
     // upload has no answer to give.
     String? model = 'X1C',
     String? media,
+    // Marked as clearing its own plate (#3576): a plate-swap rig's file.
+    bool clearsPlate = false,
   }) => {
     'id': id,
     'folder_id': folderId,
@@ -7877,6 +9125,7 @@ class DemoBackend {
     'sliced_for_model': model,
     'variant_group_id': null,
     'variant_count': 0,
+    'clears_plate': clearsPlate,
     // #3077 — the listing and the detail are one map here, so both halves
     // of the contract ride on it.
     'external_url': null,
@@ -7894,8 +9143,80 @@ class DemoBackend {
   /// is already grouped, a file that is not sliced output, and two members
   /// sliced for the same printer — the last one being the whole point, since a
   /// group of two X1C files expresses no choice for the scheduler.
-  final List<Map<String, dynamic>> _variantGroups = [];
-  int _nextVariantGroupId = 1;
+  late final List<Map<String, dynamic>> _variantGroups = [
+    {
+      'id': 1,
+      'name': 'Cable clip',
+      'members': [
+        for (final (position, id, model) in [(0, 10, 'X1C'), (1, 11, 'P1S')])
+          {
+            'library_file_id': id,
+            'filename': 'Cable clip – $model.gcode.3mf',
+            'target_model': model,
+            'position': position,
+            'clears_plate': false,
+          },
+      ],
+    },
+  ];
+  int _nextVariantGroupId = 2;
+
+  /// What `with_variant_members` adds to a listing (#3628): the group's name,
+  /// each version's place, and the versions kept elsewhere.
+  List<Map<String, dynamic>> _withVariantMembers(
+    List<Map<String, dynamic>> shown,
+  ) {
+    final ids = {for (final f in shown) f['id']};
+    final groups = {for (final f in shown) ?f['variant_group_id']};
+    final rows = [
+      ...shown,
+      for (final f in _libraryFiles)
+        if (groups.contains(f['variant_group_id']) && !ids.contains(f['id']))
+          {
+            ...f,
+            'variant_elsewhere': true,
+            'folder_name': rowById(_libraryFolders, f['folder_id'])?['name'],
+          },
+    ];
+    return [
+      for (final f in rows)
+        if (rowById(_variantGroups, f['variant_group_id']) case final group?)
+          {
+            ...f,
+            'variant_group_name': group['name'],
+            'variant_position': (group['members'] as List).indexWhere(
+              (m) => (m as Map)['library_file_id'] == f['id'],
+            ),
+            'variant_group_editable': true,
+          }
+        else
+          f,
+    ];
+  }
+
+  /// Takes deleted or removed files out of their groups; a group left with one
+  /// version is dissolved, as on the server.
+  void _leaveVariantGroups(Iterable<Object?> fileIds) {
+    final gone = fileIds.toSet();
+    for (final group in [..._variantGroups]) {
+      final members = group['members'] as List;
+      final kept = [
+        for (final m in members)
+          if (!gone.contains((m as Map)['library_file_id'])) m,
+      ];
+      if (kept.length == members.length) continue;
+      final left = kept.length < 2
+          ? <Object?>{}
+          : {for (final m in kept) m['library_file_id']};
+      for (final f in _libraryFiles) {
+        if (f['variant_group_id'] != group['id']) continue;
+        if (!left.contains(f['id'])) f['variant_group_id'] = null;
+        f['variant_count'] = left.contains(f['id']) ? left.length : 0;
+      }
+      group['members'] = kept;
+      if (kept.length < 2) _variantGroups.remove(group);
+    }
+  }
 
   DemoResult _variantGroupRoute(
     String m,
@@ -7962,6 +9283,7 @@ class DemoBackend {
               'filename': f['filename'],
               'target_model': f['sliced_for_model'],
               'position': position,
+              'clears_plate': f['clears_plate'] == true,
             },
         ],
       };
@@ -7985,6 +9307,15 @@ class DemoBackend {
     final groupId = int.tryParse(s.length > 2 ? s[2] : '');
     final group = rowById(_variantGroups, groupId);
     if (group == null) return demoNotFound();
+    if (s.length == 5 && s[3] == 'members' && m == 'DELETE') {
+      final fileId = int.tryParse(s[4]);
+      final inGroup = (group['members'] as List).any(
+        (m) => (m as Map)['library_file_id'] == fileId,
+      );
+      if (!inGroup) return demoNotFound();
+      _leaveVariantGroups([fileId]);
+      return demoOk(const {'ok': true});
+    }
     if (s.length == 3 && m == 'GET') return demoOk(group);
     if (s.length == 3 && m == 'DELETE') {
       _variantGroups.remove(group);
@@ -8008,18 +9339,18 @@ class DemoBackend {
     switch (s[1]) {
       case 'files':
         if (s.length == 2 && m == 'GET') {
-          if (q.containsKey('project_id')) return demoOk(const <Object>[]);
-          final folderId = int.tryParse(q['folder_id'] ?? '');
-          if (folderId != null) {
-            return demoOk(
-              _libraryFiles.where((f) => f['folder_id'] == folderId).toList(),
-            );
+          if (q['project_id'] case final String pid) {
+            return demoOk(_projectFiles(int.tryParse(pid)));
           }
+          final folderId = int.tryParse(q['folder_id'] ?? '');
           // include_root=false → whole library; otherwise root level only.
+          final shown = folderId == null && q['include_root'] == 'false'
+              ? _libraryFiles
+              : _libraryFiles.where((f) => f['folder_id'] == folderId).toList();
           return demoOk(
-            q['include_root'] == 'false'
-                ? _libraryFiles
-                : _libraryFiles.where((f) => f['folder_id'] == null).toList(),
+            q['with_variant_members'] == 'true'
+                ? _withVariantMembers(shown)
+                : shown,
           );
         }
         if (s.length == 2 && m == 'POST') {
@@ -8054,6 +9385,7 @@ class DemoBackend {
                 type: 'PLA',
                 color: '#808080',
                 createdDaysAgo: 0,
+                clearsPlate: f['clears_plate'] == true,
               ),
             );
           }
@@ -8068,6 +9400,9 @@ class DemoBackend {
             if (body.containsKey('filename')) {
               file['filename'] = body['filename'];
             }
+            if (body['clears_plate'] is bool) {
+              file['clears_plate'] = body['clears_plate'];
+            }
             // An empty string clears either, as on the server.
             final url = body['external_url'];
             if (url is String) file['external_url'] = url.isEmpty ? null : url;
@@ -8079,6 +9414,7 @@ class DemoBackend {
             return demoOk(file);
           }
           if (m == 'DELETE') {
+            _leaveVariantGroups([file['id']]);
             _libraryFiles.remove(file);
             _libraryTrash.add({
               'id': file['id'],
@@ -8124,13 +9460,20 @@ class DemoBackend {
           return demoOk(folder);
         }
         if (s.length >= 3 && s[2] == 'by-project') {
-          return demoOk(const <Object>[]);
+          final pid = int.tryParse(s.length > 3 ? s[3] : '');
+          return demoOk([
+            for (final f in _libraryFolders)
+              if (pid != null && f['project_id'] == pid) f,
+          ]);
         }
         final folderId = int.tryParse(s.length > 2 ? s[2] : '');
         final folder = rowById(_libraryFolders, folderId);
         if (folder == null) return _fallback(m);
         if (m == 'PUT') {
           if (body.containsKey('name')) folder['name'] = body['name'];
+          if (body['project_id'] case final int project) {
+            folder['project_id'] = project == 0 ? null : project;
+          }
           // `0` lifts the folder to the root, as on the server.
           if (body['parent_id'] case final int parent) {
             folder['parent_id'] = parent == 0 ? null : parent;
@@ -8157,6 +9500,7 @@ class DemoBackend {
 
       case 'bulk-delete':
         final fileIds = (body['file_ids'] as List?) ?? const [];
+        _leaveVariantGroups(fileIds);
         _libraryFiles.removeWhere((f) => fileIds.contains(f['id']));
         return demoOk(const {'ok': true});
 
@@ -8208,6 +9552,7 @@ class DemoBackend {
       'status': 'active',
       'target_count': 12,
       'target_parts_count': null,
+      'target_sets': 4,
       'budget': 60.0,
       'priority': 'normal',
       'tags': 'organization,workshop',
@@ -8258,6 +9603,42 @@ class DemoBackend {
   };
   int _nextBomId = 10;
   int _nextProjectId = 10;
+
+  /// The files of the folders linked to [projectId].
+  List<Map<String, dynamic>> _projectFiles(int? projectId) {
+    // An unreadable id is no project, not every folder without one.
+    final linked = {
+      for (final f in _libraryFolders)
+        if (projectId != null && f['project_id'] == projectId) f['id'],
+    };
+    return [
+      for (final f in _libraryFiles)
+        if (linked.contains(f['folder_id'])) f,
+    ];
+  }
+
+  /// `get_project_file_progress`: one file done, one printing with another job
+  /// waiting and a failed run, one waiting with a rejected run. A file with
+  /// nothing would be left out.
+  List<Map<String, dynamic>> _fileProgress(int projectId) {
+    const counts = {
+      1: (done: 4, queued: 0, printing: 0, failed: 0, rejected: 0),
+      2: (done: 1, queued: 1, printing: 1, failed: 1, rejected: 0),
+      3: (done: 0, queued: 2, printing: 0, failed: 0, rejected: 1),
+    };
+    return [
+      for (final f in _projectFiles(projectId))
+        if (counts[f['id']] case final c?)
+          {
+            'file_id': f['id'],
+            'completed_count': c.done,
+            'queued_count': c.queued,
+            'printing_count': c.printing,
+            'failed_count': c.failed,
+            'rejected_count': c.rejected,
+          },
+    ];
+  }
 
   Map<String, dynamic> _projectListJson(Map<String, dynamic> p) {
     final isFirst = p['id'] == 1;
@@ -8336,6 +9717,12 @@ class DemoBackend {
     Map<String, String> q,
     Map<String, dynamic> body,
   ) {
+    if (m == 'POST' && s.length == 3 && s[1] == 'labels' && s[2] == 'print') {
+      return _queueLabelPrint(
+        (body['items'] as List? ?? const []).length,
+        body,
+      );
+    }
     if (s.length == 1) {
       if (m == 'GET') {
         var list = _projects;
@@ -8389,6 +9776,8 @@ class DemoBackend {
           );
         case 'queue':
           return demoOk(const <Object>[]);
+        case 'file-progress':
+          return demoOk(_fileProgress(pid!));
         case 'timeline':
           return demoOk(const <Object>[]);
         case 'bom':

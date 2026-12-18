@@ -215,6 +215,14 @@ void main() {
     await repo.amsUnload(1, trayId: 0);
   });
 
+  test('unload-all posts to the printer, with nothing else', () async {
+    adapter.onPost(
+      '/api/v1/printers/7/ams/unload-all',
+      (s) => s.reply(200, {'success': true, 'message': 'x', 'count': 2}),
+    );
+    await repo.amsUnloadAll(7);
+  });
+
   test('the RFID re-read addresses the slot locally, in the path', () async {
     adapter.onPost(
       '/api/v1/printers/2/ams/1/slot/3/refresh',
@@ -263,6 +271,16 @@ void main() {
       // A unit 7 would land on 28 as well; the server refuses that on a
       // printer without an AMS 3H.
       expect(amsLoadTrayId(amsId: 7, trayId: 0), isNull);
+    });
+
+    test('numbers the AMS 3P 37..43, and only the AMS 3P', () {
+      expect(amsLoadTrayId(amsId: 33, trayId: 0), 37);
+      expect(amsLoadTrayId(amsId: 33, trayId: 6), 43);
+      // It has seven slots.
+      expect(amsLoadTrayId(amsId: 33, trayId: 7), isNull);
+      // Units 9 and 10 land in 36..43 and must not name a rack slot.
+      expect(amsLoadTrayId(amsId: 9, trayId: 1), isNull);
+      expect(amsLoadTrayId(amsId: 10, trayId: 0), isNull);
     });
 
     test('answers null for a unit between the AMS and A2L windows', () {

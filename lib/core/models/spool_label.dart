@@ -11,6 +11,7 @@ import 'dart:ui' show Color;
 
 import 'json_utils.dart';
 import 'label_template.dart';
+import 'server_label_printer.dart';
 
 /// Label stock the server can render onto. Wire values must match the
 /// backend's `LabelRequest.template` literals exactly — anything else is a 400.
@@ -30,6 +31,10 @@ enum SpoolLabelTemplate {
     'avery_5160',
     sheet: (columns: 3, rows: 10, widthMm: 66.675, heightMm: 25.4),
   ),
+
+  /// A label cut from a printer's tape (server #3612), as long as asked: the
+  /// request carries it as [SpoolLabelRequest.roll].
+  roll('roll'),
 
   /// A sheet of the user's own measures (server #3296): the request carries it
   /// as [SpoolLabelRequest.layout]. It has no `sheet` of its own — the grid is
@@ -217,7 +222,12 @@ class SpoolLabelRequest {
     this.format = SpoolLabelFormat.pdf,
     this.dpi = 300,
     this.layout,
+    this.roll,
   }) : assert(startingPosition >= 1, 'sheet positions are numbered from 1'),
+       assert(
+         (template == SpoolLabelTemplate.roll) == (roll != null),
+         'a roll goes with the roll template and with no other',
+       ),
        assert(
          (template == SpoolLabelTemplate.custom) == (layout != null),
          'a layout goes with the custom template and with no other',
@@ -254,6 +264,19 @@ class SpoolLabelRequest {
   /// with the request, and the saved list is never read to print.
   final SheetLayout? layout;
 
+  /// The tape and length, for [SpoolLabelTemplate.roll] only.
+  final RollSpec? roll;
+
+  /// `LabelPrintRequest`, for the server's own label printer: a download
+  /// without format, resolution and sheet position, and always black on white.
+  Map<String, dynamic> toPrintJson() => {
+    'spool_ids': spoolIds,
+    'template': template.wire,
+    'roll': ?roll?.toJson(),
+    'monochrome': true,
+    if (fields != null) 'fields': [for (final f in fields!) f.wire],
+  };
+
   Map<String, dynamic> toJson() => {
     'spool_ids': spoolIds,
     'template': template.wire,
@@ -268,6 +291,7 @@ class SpoolLabelRequest {
     if (fields != null) 'fields': [for (final f in fields!) f.wire],
     if (format != SpoolLabelFormat.pdf) ...{'format': format.wire, 'dpi': dpi},
     if (layout != null) 'layout': layout!.toJson(),
+    'roll': ?roll?.toJson(),
   };
 }
 

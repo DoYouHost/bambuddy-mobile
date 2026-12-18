@@ -9,6 +9,9 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 
+import 'core/ams/filament_scope.dart';
+import 'core/demo/demo_nfc.dart';
+import 'core/nfc/nfc_reader.dart';
 import 'core/api/api_client.dart';
 import 'core/api/api_exceptions.dart';
 import 'core/api/camera_token.dart';
@@ -49,12 +52,15 @@ import 'core/models/inventory.dart'
 import 'core/models/printer.dart';
 import 'core/models/label_template.dart';
 import 'core/models/makerworld.dart';
+import 'core/models/server_label_printer.dart';
 import 'data/account_repository.dart';
 import 'data/ai_detection_repository.dart';
 import 'data/ams_history_repository.dart';
 import 'data/api_keys_repository.dart';
 import 'data/archive_repository.dart';
 import 'data/cloud_repository.dart';
+import 'data/threedfp_repository.dart';
+import 'core/models/threedfp.dart';
 import 'data/discovery_repository.dart';
 import 'data/finance_repository.dart';
 import 'data/external_links_repository.dart';
@@ -83,6 +89,7 @@ import 'data/projects_repository.dart';
 import 'data/batch_repository.dart';
 import 'data/queue_repository.dart';
 import 'data/scheduled_drying_repository.dart';
+import 'data/server_label_printer_repository.dart';
 import 'data/server_settings_repository.dart';
 import 'data/skip_objects_repository.dart';
 import 'data/slicer_repository.dart';
@@ -135,6 +142,7 @@ final watchConfigSyncProvider = Provider<WatchConfigSync>(
 final wearRelayHandlerProvider = Provider<WearRelayHandler>((ref) {
   final handler = WearRelayHandler(
     watch: ref.watch(watchConnectivityProvider),
+    authMode: () => ref.read(serverProfileProvider)?.authMode,
     dio: () => ref.read(serverProfileProvider) == null
         ? null
         : ref.read(apiClientProvider).dio,
@@ -194,6 +202,9 @@ class NotificationPrefsNotifier extends Notifier<NotificationPrefs> {
   Future<void> setFinishPhoto(bool on) =>
       _save(state.copyWith(finishPhoto: on));
 
+  Future<void> setFilamentWaitNoStockOnly(bool on) =>
+      _save(state.copyWith(filamentWaitNoStockOnly: on));
+
   Future<void> setBedCooledTemp(int value) =>
       _save(state.copyWith(bedCooledTemp: value));
 
@@ -240,9 +251,9 @@ final diagnosticRecorderProvider = Provider<DiagnosticRecorder>(
     loadFacts: ref.watch(sessionFactsProvider),
     sessionDuration: recordingLimit,
     sessionBytes: recordingSizeLimit,
-    // The socket probe is bambuddy's own, so the recorder cannot know to open
-    // and flush it; it is handed over here instead.
-    listeners: const [WsSessionListener()],
+    // bambuddy's own probes, which the recorder cannot know to open and flush;
+    // they are handed over here instead.
+    listeners: const [WsSessionListener(), PlayCheckProbe()],
   ),
 );
 
@@ -677,6 +688,19 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
     state = AsyncData(user);
   }
 
+  /// Reads the signed-in user's filament rules again (#3522): a print form acts
+  /// on them, and one set or lifted since the app started would mislead it. A
+  /// read that fails keeps the answer already held.
+  Future<void> rereadFilamentRules() async {
+    if (state.value == null) return;
+    final profile = ref.read(serverProfileProvider);
+    try {
+      final me = await ref.read(accountRepositoryProvider).me();
+      if (!ref.mounted || ref.read(serverProfileProvider) != profile) return;
+      state = AsyncData(me);
+    } on AppApiException catch (_) {}
+  }
+
   /// Re-reads `GET /auth/me`. Group membership and permissions can change on
   /// the server while the app is open.
   Future<void> refresh() async {
@@ -691,6 +715,12 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
     state = next;
   }
 }
+
+/// The signed-in user's filament rules (#3522); null is "every filament", which
+/// is also the answer for an unknown identity.
+final filamentPoliciesProvider = Provider<List<FilamentPolicy>?>(
+  (ref) => ref.watch(currentUserProvider).value?.filamentPolicies,
+);
 
 /// Whether the current user may do [permission] — see [Permissions] for the strings.
 /// **Answers `true` whenever the identity is unknown**: the server is the only
@@ -740,7 +770,16 @@ final usersRepositoryProvider = Provider<UsersRepository>(
 
 /// The groups on the server (`GET /groups/`).
 final groupsRepositoryProvider = Provider<GroupsRepository>(
-  (ref) => GroupsRepository(ref.watch(apiClientProvider).dio),
+  (ref) => GroupsRepository(
+    ref.watch(apiClientProvider).dio,
+    ref.watch(serverVersionServiceProvider),
+  ),
+);
+
+/// Whether a group can be limited to some filaments (#3522). See
+/// `GroupsRepository.filamentRulesCapability`.
+final groupFilamentRulesProvider = capabilityGate(
+  (ref) => ref.watch(groupsRepositoryProvider).filamentRulesCapability,
 );
 
 final apiKeysRepositoryProvider = Provider<ApiKeysRepository>(
@@ -804,6 +843,13 @@ final printerCommandsRepositoryProvider = Provider<PrinterCommandsRepository>(
 /// `PrinterCommandsRepository.amsHtLoadCapability`.
 final amsHtLoadProvider = capabilityGate(
   (ref) => ref.watch(printerCommandsRepositoryProvider).amsHtLoadCapability,
+);
+
+/// Whether the server has Unload All for an AMS 3H. See
+/// `PrinterCommandsRepository.ams3hUnloadAllCapability`.
+final ams3hUnloadAllProvider = capabilityGate(
+  (ref) =>
+      ref.watch(printerCommandsRepositoryProvider).ams3hUnloadAllCapability,
 );
 
 /// Filament presets and the two slot-configuration commands.
@@ -945,6 +991,10 @@ final archiveChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
 /// reading it re-fetches when it is the tab being looked at.
 final inventoryChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
 
+/// Bumped when a printer's plate changer count moves; the dashboard re-reads its
+/// roster, which is where the count lives.
+final platesChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
+
 /// Bumped when the server says its announcements changed.
 final announcementsChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
 
@@ -981,10 +1031,21 @@ final serverVersionLabelProvider = FutureProvider.autoDispose<String?>((ref) {
   });
 });
 
+/// One latch for the queue and the library (server #3576 added `clears_plate` to
+/// both rows at once), so whichever payload is read first answers for both. A
+/// test that overrides a repository does not feed this: override the gate too.
+final clearsPlateCapabilityProvider = Provider<ObservedCapability>(
+  (ref) => ObservedCapability(
+    ServerFeature.clearsPlate,
+    ref.watch(serverVersionServiceProvider),
+  ),
+);
+
 final queueRepositoryProvider = Provider<QueueRepository>(
   (ref) => QueueRepository(
     ref.watch(apiClientProvider).dio,
     ref.watch(serverVersionServiceProvider),
+    ref.watch(clearsPlateCapabilityProvider),
   ),
 );
 
@@ -1002,10 +1063,28 @@ final triStateCalibrationProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).triStateCapability,
 );
 
+/// Whether the server has `POST /queue/duplicate`. See
+/// `QueueRepository.duplicateCapability`.
+final queueDuplicateProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).duplicateCapability,
+);
+
 /// Whether a queued job can ask for its outcome (#1898) — the print form's
 /// "Ask for outcome" switch. See `QueueRepository.outcomeCapability`.
 final queueOutcomeProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).outcomeCapability,
+);
+
+/// Whether a job or a library file can clear its own plate (#3576): the print
+/// form's switch, the upload switch and the file's own flag.
+final clearsPlateProvider = capabilityGate(
+  (ref) => ref.watch(clearsPlateCapabilityProvider),
+);
+
+/// Whether a queued job can carry the user's own label (#3847): the label field,
+/// the card's label and the filter. See `QueueRepository.labelCapability`.
+final queueLabelProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).labelCapability,
 );
 
 /// What the server's own print dialog starts the switch at
@@ -1031,9 +1110,20 @@ final crossModelVariantsProvider = capabilityGate(
   (ref) => ref.watch(libraryRepositoryProvider).variantsCapability,
 );
 
+/// Whether the server has `GET /queue/todo` (#3615). See
+/// `QueueRepository.todoCapability`.
+final queueTodoSupportedProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).todoCapability,
+);
+
 /// Whether the slice sheet may offer `auto_orient` / `auto_arrange`.
 final sliceLayoutOptionsProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).layoutOptionsCapability,
+);
+
+/// Whether the slice sheet may offer the nozzle flow and side.
+final sliceNozzlesProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).nozzlesCapability,
 );
 
 /// Whether the slice sheet may offer the process-override panel. Asks the
@@ -1085,7 +1175,16 @@ final timelapseRepositoryProvider = Provider<TimelapseRepository>(
 
 /// Projects (group prints toward a goal + BOM/stats/timeline).
 final projectsRepositoryProvider = Provider<ProjectsRepository>(
-  (ref) => ProjectsRepository(ref.watch(apiClientProvider).dio),
+  (ref) => ProjectsRepository(
+    ref.watch(apiClientProvider).dio,
+    ref.watch(serverVersionServiceProvider),
+  ),
+);
+
+/// Whether a project's files carry queued, printing and failed counts (#3745):
+/// the status filter, the planned sets and the counts beside the finished one.
+final projectFileStatusProvider = capabilityGate(
+  (ref) => ref.watch(projectsRepositoryProvider).fileStatusCapability,
 );
 
 final smartPlugsRepositoryProvider = Provider<SmartPlugsRepository>(
@@ -1113,8 +1212,33 @@ final statsRepositoryProvider = Provider<StatsRepository>(
   (ref) => StatsRepository(ref.watch(apiClientProvider).dio),
 );
 
+/// The phone's NFC reader; tests replace it with a fake. The demo has its own, so
+/// that every feature shows on a device without NFC.
+final nfcReaderProvider = Provider<NfcReader>(
+  // Only whether it is the demo: a profile that changes otherwise must not make
+  // a second reader, whose event channel would take the first one's handler.
+  (ref) => ref.watch(serverProfileProvider.select((p) => p?.isDemo ?? false))
+      ? const DemoNfcReader()
+      : ChannelNfcReader(),
+);
+
 final maintenanceRepositoryProvider = Provider<MaintenanceRepository>(
-  (ref) => MaintenanceRepository(ref.watch(apiClientProvider).dio),
+  (ref) => MaintenanceRepository(
+    ref.watch(apiClientProvider).dio,
+    ref.watch(serverVersionServiceProvider),
+  ),
+);
+
+/// Whether the server keeps the log of maintenance resets. See
+/// `MaintenanceRepository.logCapability`.
+final maintenanceLogSupportedProvider = capabilityGate(
+  (ref) => ref.watch(maintenanceRepositoryProvider).logCapability,
+);
+
+/// Whether a maintenance interval can be counted in prints or grams. See
+/// `MaintenanceRepository.countedCapability`.
+final maintenanceCountedIntervalsProvider = capabilityGate(
+  (ref) => ref.watch(maintenanceRepositoryProvider).countedCapability,
 );
 
 final firmwareRepositoryProvider = Provider<FirmwareRepository>(
@@ -1126,6 +1250,7 @@ final libraryRepositoryProvider = Provider<LibraryRepository>(
   (ref) => LibraryRepository(
     ref.watch(apiClientProvider).dio,
     ref.watch(serverVersionServiceProvider),
+    ref.watch(clearsPlateCapabilityProvider),
   ),
 );
 
@@ -1172,6 +1297,25 @@ final serverSettingsProvider =
 final serverUiFlagsProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
   (ref) => ref.watch(serverSettingsRepositoryProvider).fetchUiFlags(),
 );
+
+/// The UI flags as the label screens read them: a read of their own, because
+/// [serverUiFlagsProvider] stays alive for a session without `settings:read`
+/// (the low-stock threshold watches it), and a tape changed on the server would
+/// then never arrive.
+final serverLabelFlagsProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>(
+      (ref) => ref.watch(serverSettingsRepositoryProvider).fetchUiFlags(),
+    );
+
+/// The server's own label printer (#3612), null on a server without it.
+final serverLabelPrinterProvider = Provider.autoDispose<ServerLabelPrinter?>(
+  (ref) => serverLabelPrinterFrom(ref.watch(serverLabelFlagsProvider).value),
+);
+
+final serverLabelPrinterRepositoryProvider =
+    Provider<ServerLabelPrinterRepository>(
+      (ref) => ServerLabelPrinterRepository(ref.watch(apiClientProvider).dio),
+    );
 
 /// Whether the server enforces cost-center billing, which makes every queue
 /// create, edit and start need a `cost_center_id` (maziggy/bambuddy #3256),
@@ -1432,6 +1576,26 @@ final gcodeSnippetModelsProvider = serverGate<Set<String>>(
 final makerworldRepositoryProvider = Provider<MakerWorldRepository>(
   (ref) => MakerWorldRepository(ref.watch(apiClientProvider).dio),
 );
+
+final threedfpRepositoryProvider = Provider<ThreeDfpRepository>(
+  (ref) => ThreeDfpRepository(ref.watch(apiClientProvider).dio),
+);
+
+/// Whether this session may connect and use a 3D Filament Profiles account.
+final threedfpProvider = capabilityGate(
+  (ref) => ref.watch(threedfpRepositoryProvider).capability,
+);
+
+/// What the server holds of the user's account; null where it holds none to
+/// speak of (see [ThreeDfpRepository.capability]).
+final threedfpStatusProvider = FutureProvider.autoDispose<ThreeDfpStatus?>(
+  (ref) => ref.watch(threedfpRepositoryProvider).status(),
+);
+
+final threedfpFilamentProvider = FutureProvider.autoDispose
+    .family<ThreeDfpFilament, int>(
+      (ref, id) => ref.watch(threedfpRepositoryProvider).filament(id),
+    );
 
 /// Bambu Cloud login (prerequisite for downloads).
 final cloudRepositoryProvider = Provider<CloudRepository>(

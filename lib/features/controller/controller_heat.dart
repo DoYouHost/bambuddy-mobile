@@ -268,7 +268,7 @@ class _HeaterCard extends ConsumerWidget {
 
   bool get _editable => switch (reading.kind) {
     TempKind.nozzle || TempKind.bed => true,
-    TempKind.chamber => supportsChamberHeater(model),
+    TempKind.chamber => status.supportsChamberHeater == true,
     TempKind.unknown => false,
   };
 

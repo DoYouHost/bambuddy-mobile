@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exceptions.dart';
+import '../data/printers_repository.dart';
 import '../core/notifications/ongoing_text.dart';
 import '../core/printers/hms_readback.dart';
 import '../core/serial_queue.dart';
 import '../core/watch/watch_config_sync.dart';
+import '../data/smart_plugs_repository.dart';
+import '../data/watch_queue_gateway.dart';
 import '../providers.dart';
 import 'wear_fleet_cache.dart';
 import 'wear_ongoing.dart';
@@ -70,6 +73,13 @@ final wearTransportProvider = Provider<HybridWearTransport>((ref) {
     commands: ref.watch(printerCommandsRepositoryProvider),
     queue: ref.watch(queueRepositoryProvider),
     serverVersion: ref.watch(serverVersionServiceProvider),
+    plugs: ref.watch(smartPlugsRepositoryProvider),
+    queueGateway: WatchQueueGateway(
+      ref.watch(apiClientProvider).dio,
+      authMode: () => profile?.authMode,
+      serverVersion: ref.watch(serverVersionServiceProvider),
+      demo: profile?.isDemo ?? false,
+    ),
   );
   // Demo runs in this process, so there is nothing for the phone to answer.
   if (profile != null && profile.isDemo) {
@@ -209,6 +219,32 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
     _timer = Timer(interval, refresh);
   }
 
+  /// Marks [printerId]'s plate gate released on the fleet at hand, so that a
+  /// start tried again before the next good poll does not release it twice,
+  /// which the server refuses.
+  void plateGateAcknowledged(int printerId) {
+    final fleet = state.value;
+    if (fleet == null) return;
+    state = AsyncData(
+      WearFleet(
+        printers: [
+          for (final p in fleet.printers)
+            if (p.printer.id == printerId && p.status != null)
+              PrinterWithStatus(
+                printer: p.printer,
+                status: p.status!.plateGateCleared(),
+              )
+            else
+              p,
+        ],
+        queuePending: fleet.queuePending,
+        plateGate: fleet.plateGate,
+        raw: fleet.raw,
+        stale: fleet.stale,
+      ),
+    );
+  }
+
   /// Stops the poll until something asks for a [refresh] again — which is what
   /// coming back to the foreground does.
   void stopPolling() {
@@ -283,6 +319,137 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   }
 }
 
+/// A 403 on switching a plug, sticky for this server like the phone's: one
+/// refusal stops offering the switch rather than letting every tap fail.
+final wearPlugForbiddenProvider = NotifierProvider<WearPlugForbidden, bool>(
+  WearPlugForbidden.new,
+);
+
+class WearPlugForbidden extends Notifier<bool> {
+  int _server = 0;
+
+  @override
+  bool build() {
+    ref.watch(serverProfileProvider);
+    _server++;
+    return false;
+  }
+
+  /// Taken before a switch goes out, so that a 403 arriving after the watch
+  /// moved to another server does not lock that one.
+  void Function() latcher() {
+    final server = _server;
+    return () {
+      if (server == _server) state = true;
+    };
+  }
+}
+
+/// A plug reading, and the state a switch just asked for while the server has
+/// not caught up with it.
+typedef WearPlug = ({SmartPlugReading reading, bool? wanted});
+
+extension WearPlugView on WearPlug {
+  /// The same order as the phone: the switch just made, the live status, the
+  /// config's last known state.
+  bool get isOn =>
+      wanted ?? reading.status?.isOn ?? reading.plug.lastIsOn ?? false;
+}
+
+/// One printer's card plug, read again after every fleet poll. A request of its
+/// own rather than part of the fleet: an unreachable plug takes seconds to
+/// answer ([wearPlugTimeout]) and must not hold the printers back.
+final wearPlugProvider = NotifierProvider.autoDispose
+    .family<WearPlugNotifier, WearPlug?, int>(WearPlugNotifier.new);
+
+class WearPlugNotifier extends Notifier<WearPlug?> {
+  WearPlugNotifier(this.printerId);
+
+  final int printerId;
+
+  /// As long as the phone holds its optimistic state.
+  static const _wantedHold = Duration(seconds: 8);
+
+  Timer? _hold;
+
+  /// Which server the state is about.
+  int _server = 0;
+
+  /// Bumped by a new server and by a switch: a read asked before either of them
+  /// answers about something that is gone.
+  int _epoch = 0;
+
+  /// The run with a read in flight: a slow plug outlasts the fleet's tick.
+  int? _reading;
+
+  @override
+  WearPlug? build() {
+    // Another server means other plugs, so nothing carries over.
+    ref.watch(wearTransportProvider);
+    _server++;
+    _epoch++;
+    ref.onDispose(() => _hold?.cancel());
+    ref.listen(wearFleetProvider, (_, fleet) {
+      if (fleet.hasValue) unawaited(refresh());
+    });
+    unawaited(Future.microtask(refresh));
+    return null;
+  }
+
+  /// Keeps the last reading when this one fails.
+  Future<void> refresh() async {
+    if (!ref.mounted) return;
+    final epoch = _epoch;
+    if (_reading == epoch) return;
+    _reading = epoch;
+    try {
+      final reading = await ref.read(wearTransportProvider).getPlug(printerId);
+      if (!ref.mounted || epoch != _epoch) return;
+      state = reading == null
+          ? null
+          : (reading: reading, wanted: state?.wanted);
+    } on Object catch (e) {
+      if (!_isTransportError(e)) rethrow;
+    } finally {
+      if (_reading == epoch) _reading = null;
+    }
+  }
+
+  /// Switches [plugId], the plug the user confirmed. Throws what the transport
+  /// threw.
+  Future<void> switchPlug(int plugId, {required bool on}) async {
+    final refused = ref.read(wearPlugForbiddenProvider.notifier).latcher();
+    final server = _server;
+    try {
+      await ref.read(wearTransportProvider).setPlug(printerId, plugId, on: on);
+    } on Object catch (e) {
+      if (_isForbidden(e)) refused();
+      rethrow;
+    }
+    if (!ref.mounted || server != _server) return;
+    _epoch++;
+    final current = state;
+    if (current != null) state = (reading: current.reading, wanted: on);
+    _hold?.cancel();
+    _hold = Timer(_wantedHold, () {
+      final held = state;
+      if (held != null) state = (reading: held.reading, wanted: null);
+    });
+    unawaited(refresh());
+  }
+}
+
+/// A failure of the way to the server, as opposed to a bug in the app.
+bool _isTransportError(Object e) =>
+    e is WearRelayUnreachable ||
+    e is WearRelayTimeout ||
+    e is WearRelayRemoteError ||
+    e is AppApiException;
+
+bool _isForbidden(Object e) =>
+    (e is WearRelayRemoteError && e.code == AppErrorCode.forbidden.name) ||
+    (e is AppApiException && e.code == AppErrorCode.forbidden);
+
 /// What a screen should draw out of [wearFleetProvider]: an error is always the
 /// answer, never the old frame Riverpod keeps behind it (docs/wear-fleet-poll.md, "WearFleetView.drawable").
 extension WearFleetView on AsyncValue<WearFleet> {
@@ -333,13 +500,8 @@ class WearActions {
             .where((p) => p.printer.id == printerId)
             .firstOrNull
             ?.status;
-      } on WearRelayUnreachable {
-        return null;
-      } on WearRelayTimeout {
-        return null;
-      } on WearRelayRemoteError {
-        return null;
-      } on AppApiException {
+      } on Object catch (e) {
+        if (!_isTransportError(e)) rethrow;
         return null;
       }
     });

@@ -8,9 +8,12 @@ import '../../core/api/action_outcome.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/available_filament.dart';
 import '../../core/models/current_user.dart';
+import '../../core/models/inventory_filament.dart';
 import '../../core/models/printer.dart';
+import '../../core/models/queue_access.dart';
 import '../../core/models/queue_item.dart';
-import '../../core/settings/server_profile.dart';
+import '../../core/models/queue_todo.dart';
+import '../../core/settings/server_settings.dart';
 import '../../data/queue_repository.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
@@ -19,6 +22,28 @@ final queueProvider =
     AsyncNotifierProvider.autoDispose<QueueNotifier, List<QueueItem>>(
       QueueNotifier.new,
     );
+
+/// What is typed into the label filter (#3847), shared by the queue and its
+/// history as the web's one field is.
+final queueLabelQueryProvider =
+    NotifierProvider.autoDispose<QueueLabelQueryNotifier, String>(
+      QueueLabelQueryNotifier.new,
+    );
+
+class QueueLabelQueryNotifier extends Notifier<String> {
+  @override
+  String build() => '';
+
+  void set(String query) => state = query;
+}
+
+/// The label filter in force: none on a server without labels, where a leftover
+/// query would hide every job with no field on screen to clear it. The query is
+/// watched either way, so it stays what the field shows.
+final queueLabelFilterProvider = Provider.autoDispose<String>((ref) {
+  final query = ref.watch(queueLabelQueryProvider).trim();
+  return ref.watch(queueLabelProvider).orFalse ? query : '';
+});
 
 /// Print queue (M5). Shows only ACTIVE items (pending, scheduled, printing, paused)
 /// sorted by `position` — history (completed/cancelled) lives in archive, not queue.
@@ -35,22 +60,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     final profile = ref.watch(serverProfileProvider);
     if (profile == null) return const [];
     final all = await ref.read(queueRepositoryProvider).fetchActive();
-    return _activeSorted(all);
-  }
-
-  static int _printingFirst(QueueItem i) =>
-      i.statusKind == QueueItemStatusKind.printing ? 0 : 1;
-
-  List<QueueItem> _activeSorted(List<QueueItem> items) {
-    // Printing always on top (pinned, non-reorderable in UI), then rest by
-    // `position` with `id` as tiebreaker: server defaults all to `position == 1`
-    // until queue is arranged, so stable tiebreaker is needed or order is undefined.
-    return items.where((i) => i.isActive).toList()..sort((a, b) {
-      final byPrinting = _printingFirst(a).compareTo(_printingFirst(b));
-      if (byPrinting != 0) return byPrinting;
-      final byPos = a.position.compareTo(b.position);
-      return byPos != 0 ? byPos : a.id.compareTo(b.id);
-    });
+    return activeQueue(all);
   }
 
   /// Pull-to-refresh / refresh after mutation. Keeps previous list underneath
@@ -66,18 +76,30 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     if (!ref.mounted) return;
     // No profile (mid server-change) → nothing to fetch; mirrors [build].
     if (ref.read(serverProfileProvider) == null) return;
+    final mine = ++_refreshes;
+    _refreshing++;
     state = const AsyncLoading<List<QueueItem>>();
     final skipped = ref.exists(queueSkippedProvider)
         ? ref.read(queueSkippedProvider.notifier).refresh()
         : Future<void>.value();
+    // The to-do list follows the queue the same way: it is what the queue waits on.
+    final todo = ref.exists(queueTodoProvider)
+        ? ref.read(queueTodoProvider.notifier).refresh()
+        : Future<void>.value();
     final next = await AsyncValue.guard(
       () async =>
-          _activeSorted(await ref.read(queueRepositoryProvider).fetchActive()),
+          activeQueue(await ref.read(queueRepositoryProvider).fetchActive()),
     );
+    _refreshing--;
     if (!ref.mounted) return;
-    state = next;
-    await skipped;
+    // A newer one is out, and its answer is the later truth.
+    if (mine == _refreshes) state = next;
+    await Future.wait([skipped, todo]);
   }
+
+  /// Refreshes started and still out, for [reorder] to know one overlapped it.
+  int _refreshes = 0;
+  int _refreshing = 0;
 
   /// Optimistic reorder (drag&drop). Indices in `onReorderItem` convention from
   /// `ReorderableListView` — `newIndex` is already adjusted for removing from
@@ -89,38 +111,68 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   /// One at a time: the payload is the whole list, so a second drag sent while
   /// the first is out would carry the first one's order to the server even if
   /// that one is refused. A drag meanwhile is dropped and the row snaps back.
-  Future<ActionOutcome> reorder(int oldIndex, int newIndex) async {
+  ///
+  /// [shown] is the label filter's rows (#3847), and the indices then count
+  /// among them. The hidden jobs keep their places: the shown ones swap among
+  /// the positions they hold, as the web's `positionsFor` does.
+  Future<ActionOutcome> reorder(
+    int oldIndex,
+    int newIndex, {
+    bool Function(QueueItem item)? shown,
+  }) async {
     final current = state.value;
+    final rows = shown == null ? current : current?.where(shown).toList();
     // No rows are rendered while the queue is unloaded, so there was nothing
     // to drag: nothing was sent and there is nothing to report. Indices past
     // the end come from a list a poll shortened after it was drawn.
     if (current == null ||
+        rows == null ||
         _reordering ||
         oldIndex == newIndex ||
         oldIndex < 0 ||
         newIndex < 0 ||
-        oldIndex >= current.length ||
-        newIndex >= current.length) {
+        oldIndex >= rows.length ||
+        newIndex >= rows.length) {
       return ActionOutcome.ok;
     }
 
-    final list = [...current];
-    final moved = list.removeAt(oldIndex);
-    list.insert(newIndex, moved);
+    final reordered = [...rows];
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    var next = 0;
+    final list = [
+      for (final i in current)
+        shown == null || shown(i) ? reordered[next++] : i,
+    ];
     state = AsyncValue.data(list); // optimistic
 
-    final payload = [
-      for (var i = 0; i < list.length; i++) (id: list[i].id, position: i + 1),
-    ];
+    final refreshes = _refreshes;
+    final refreshOut = _refreshing > 0;
     _reordering = true;
     try {
-      await ref.read(queueRepositoryProvider).reorder(payload);
+      final repo = ref.read(queueRepositoryProvider);
+      await repo.reorder(
+        shown == null
+            ? [
+                for (var i = 0; i < list.length; i++)
+                  (id: list[i].id, position: i + 1),
+              ]
+            : await _filteredPositions(repo, reordered),
+      );
+      // A poll asked before the server had the drag may have put the old order
+      // back over it.
+      if (ref.mounted && (refreshOut || _refreshes != refreshes)) {
+        unawaited(refresh());
+      }
       return ActionOutcome.ok;
     } catch (e) {
       final live = ref.mounted ? state.value : null;
       final row = live?.where((i) => i.id == moved.id).firstOrNull;
-      // Gone meanwhile (deleted, finished): there is no row left to move.
-      if (row != null) {
+      // Gone meanwhile (deleted, finished): there is no row left to move. A
+      // filtered drag shifted other rows too, which go back either way.
+      if (live != null && shown != null) {
+        state = AsyncValue.data(_shownBack(shown, current, live));
+      } else if (row != null) {
         state = AsyncValue.data(_placedBack(row, current, live!));
       }
       if (e is! AppApiException) rethrow;
@@ -132,12 +184,65 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
 
   bool _reordering = false;
 
+  /// The positions to send for a filtered drag, read fresh since a reorder
+  /// leaves the rows here with their old `position`. The shown waiting rows swap
+  /// among the positions they already hold, as the web does it. Where positions
+  /// are shared (a pipeline run's jobs all get 0) a swap would change nothing,
+  /// so every waiting row is numbered, the hidden ones keeping their places.
+  Future<List<({int id, int position})>> _filteredPositions(
+    QueueRepository repo,
+    List<QueueItem> reordered,
+  ) async {
+    final waiting = [
+      for (final i in activeQueue(await repo.fetchActive()))
+        if (queuePrintingFirst(i) != 0) i,
+    ];
+    final held = {for (final i in waiting) i.id: i.position};
+    final ids = [
+      for (final i in reordered)
+        if (held.containsKey(i.id)) i.id,
+    ];
+    if (held.values.toSet().length == held.length) {
+      final slots = [for (final id in ids) held[id]!]..sort();
+      return [
+        for (var i = 0; i < ids.length; i++) (id: ids[i], position: slots[i]),
+      ];
+    }
+    final moved = ids.toSet();
+    var next = 0;
+    return [
+      for (final (i, row) in waiting.indexed)
+        (id: moved.contains(row.id) ? ids[next++] : row.id, position: i + 1),
+    ];
+  }
+
+  /// [rows] with the filtered ones in the order [before] had them.
+  List<QueueItem> _shownBack(
+    bool Function(QueueItem item) shown,
+    List<QueueItem> before,
+    List<QueueItem> rows,
+  ) {
+    final was = {for (final (i, item) in before.indexed) item.id: i};
+    final back = rows.where(shown).toList()
+      ..sort((a, b) {
+        final byPrinting = queuePrintingFirst(
+          a,
+        ).compareTo(queuePrintingFirst(b));
+        if (byPrinting != 0) return byPrinting;
+        return (was[a.id] ?? before.length).compareTo(
+          was[b.id] ?? before.length,
+        );
+      });
+    var next = 0;
+    return [for (final item in rows) shown(item) ? back[next++] : item];
+  }
+
   /// [rows] with [item] moved to where [before] had it: just below the lowest
   /// of the rows that stood above it there. Only that one row moves — the rest
   /// keep the order they have *now*, so a delete, a reorder or a refresh that
   /// landed while the request was out survives its rollback.
   ///
-  /// Not [_activeSorted]: a reorder that succeeded leaves the rows' `position`
+  /// Not [activeQueue]: a reorder that succeeded leaves the rows' `position`
   /// fields as they were, so sorting by them would undo it.
   List<QueueItem> _placedBack(
     QueueItem item,
@@ -149,8 +254,8 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     // the pin below is the queue's own.
     var at = restoredPositionOf(out, item, before, idOf: (i) => i.id);
     // Printing rows stay pinned on top whatever the rows around them did.
-    final pinned = out.takeWhile((i) => _printingFirst(i) == 0).length;
-    at = _printingFirst(item) == 0
+    final pinned = out.takeWhile((i) => queuePrintingFirst(i) == 0).length;
+    at = queuePrintingFirst(item) == 0
         ? math.min(at, pinned)
         : math.max(at, pinned);
     return out..insert(at, item);
@@ -227,6 +332,61 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
       onSuccess: refresh,
     );
     return (outcome: outcome, result: result);
+  }
+
+  /// Another copy of each of [items] at the end of the queue
+  /// (`POST /queue/duplicate`). Only what the route can copy is sent, as the
+  /// web does; [notCopied] adds those left out here to the ones the server
+  /// skipped, because a 200 is not "all done". The list is reloaded on success.
+  /// [logId] is the control that asked, in the `logTag` vocabulary: a row's
+  /// action and the selection's bar are two different controls.
+  Future<({ActionOutcome outcome, int added, int notCopied})> duplicate(
+    List<QueueItem> items, {
+    required String logId,
+  }) async {
+    duplicating = true;
+    try {
+      return await _duplicate(items, logId: logId);
+    } finally {
+      duplicating = false;
+    }
+  }
+
+  /// True while a copy request is in flight: a second tap meanwhile would add a
+  /// second set of copies, so [duplicateQueueItems] ignores it.
+  bool duplicating = false;
+
+  Future<({ActionOutcome outcome, int added, int notCopied})> _duplicate(
+    List<QueueItem> items, {
+    required String logId,
+  }) async {
+    final copiable = [
+      for (final item in items)
+        if (item.canDuplicate) item.id,
+    ];
+    var notCopied = items.length - copiable.length;
+    var added = 0;
+    if (copiable.isEmpty) {
+      return (outcome: ActionOutcome.ok, added: 0, notCopied: notCopied);
+    }
+    final outcome = await runAction(
+      () async {
+        final result = await ref
+            .read(queueRepositoryProvider)
+            .duplicate(copiable);
+        added = result.created.length;
+        notCopied += result.skipped;
+      },
+      logId: logId,
+      onSuccess: refresh,
+    );
+    // A list longer than one request goes in pieces, and an early piece may have
+    // been copied before a later one failed: show what is there.
+    if (!outcome.isOk &&
+        copiable.length > QueueRepository.duplicateBatchLimit) {
+      await refresh();
+    }
+    return (outcome: outcome, added: added, notCopied: notCopied);
   }
 
   /// Clear the previous-print gate on [printerId] and restore the jobs it
@@ -363,59 +523,45 @@ class QueueSkippedNotifier extends AsyncNotifier<List<QueueItem>> {
 /// OFFLINE printers (bambuddy will wake them before start).
 typedef PrinterCandidate = ({Printer printer, bool online, bool hasPlug});
 
-/// Whether the signed-in user's jobs wait for a reviewer to start them, and
-/// they may start none (#1620) — the web's `needsReview`. No for an unknown
-/// identity and for a server not known to have the gate: the server says so
-/// itself then (`queueWriteMessage`).
-final awaitingReviewProvider = Provider<bool>((ref) {
-  if (!ref.watch(queueReviewGateProvider).orFalse) return false;
-  final me = ref.watch(currentUserProvider).value;
-  return me != null &&
-      !me.can(Permissions.queueStartUnreviewed) &&
-      !me.can(Permissions.queueUpdateAll);
-});
+/// [queueAwaitingReview] for the signed-in user.
+final awaitingReviewProvider = Provider<bool>(
+  (ref) => queueAwaitingReview(
+    reviewGate: ref.watch(queueReviewGateProvider).orFalse,
+    me: ref.watch(currentUserProvider).value,
+  ),
+);
 
 /// The job a Start is asked about: who queued it, and the printer it already
 /// has.
 typedef StartTarget = ({int? createdById, int? printerId});
 
-/// Whether starting a job [createdById] queued would claim it: it has no owner
-/// and the user may only touch their own jobs. The server then refuses every
-/// `PATCH` (`print_queue.py::update_queue_item`) until `/start` has made the
-/// job theirs (#1670), so such a start can neither assign a printer nor save a
-/// mapping first — it goes straight to the route, as the web's Play does.
-final startClaimsJobProvider = Provider.family<bool, int?>((ref, createdById) {
-  if (createdById != null) return false;
-  if (ref.watch(serverProfileProvider)?.authMode == AuthMode.apiKey) {
-    return false;
-  }
-  final me = ref.watch(currentUserProvider).value;
-  return me != null && !me.can(Permissions.queueUpdateAll);
-});
+/// [queueStartClaims] for this session.
+final startClaimsJobProvider = Provider.family<bool, int?>(
+  (ref, createdById) => queueStartClaims(
+    createdById: createdById,
+    authMode: ref.watch(serverProfileProvider)?.authMode,
+    me: ref.watch(currentUserProvider).value,
+  ),
+);
 
-/// Whether to offer Start on [target] — the server's rule
-/// (`print_queue.py::start_queue_item`, `auth.py::may_start_queue_item`) plus
-/// #1620, not the web's. The web greys Start on a job with no owner unless the
-/// user holds update-all, but the route lets update-own start one and makes
-/// them its owner: jobs from the virtual printer arrive that way (#1670). Only
-/// with a printer already on it — see [startClaimsJobProvider].
-///
-/// An API key is checked against update-all alone
-/// (`require_ownership_permission`), so its owner's own jobs are not enough.
-final mayStartQueueItemProvider = Provider.family<bool, StartTarget>((
-  ref,
-  target,
-) {
-  if (ref.watch(awaitingReviewProvider)) return false;
-  final me = ref.watch(currentUserProvider).value;
-  if (ref.watch(serverProfileProvider)?.authMode == AuthMode.apiKey) {
-    return me?.can(Permissions.queueUpdateAll) ?? true;
-  }
-  if (me == null || me.can(Permissions.queueUpdateAll)) return true;
-  if (!me.can(Permissions.queueUpdateOwn)) return false;
-  return target.createdById == me.id ||
-      (target.createdById == null && target.printerId != null);
-});
+/// [mayStartQueuedJob] for this session.
+final mayStartQueueItemProvider = Provider.family<bool, StartTarget>(
+  (ref, target) => mayStartQueuedJob(
+    createdById: target.createdById,
+    printerId: target.printerId,
+    awaitingReview: ref.watch(awaitingReviewProvider),
+    authMode: ref.watch(serverProfileProvider)?.authMode,
+    me: ref.watch(currentUserProvider).value,
+  ),
+);
+
+/// Whether to offer Duplicate: the route needs `queue:create` and exists since
+/// server 1.3.3. Hidden, not greyed, where it cannot work (the web greys it).
+final mayDuplicateQueueProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(queueDuplicateProvider).orFalse &&
+      ref.watch(permissionProvider(Permissions.queueCreate)),
+);
 
 /// Filaments loaded on active printers of a model, for the Edit Queue Item
 /// filament-override dropdowns. Keyed by `(model, location)` — location `''`
@@ -429,6 +575,25 @@ final availableFilamentsProvider = FutureProvider.autoDispose
             location: key.$2.isEmpty ? null : key.$2,
           ),
     );
+
+/// Whether the print form offers the inventory's colours (#3590): the server's
+/// "Show inventory colours" is on, it runs the built-in inventory, and the
+/// account holds both permissions the route takes. A server before it never sets
+/// the flag.
+final inventoryColoursOnProvider = Provider.autoDispose<bool>((ref) {
+  final flags = ref.watch(serverUiFlagsProvider).value;
+  return (flags?.settingBool('filament_override_inventory') ?? false) &&
+      !(flags?.settingBool('spoolman_enabled') ?? false) &&
+      ref.watch(permissionProvider(Permissions.inventoryRead)) &&
+      ref.watch(permissionProvider(Permissions.queueCreate));
+});
+
+/// The inventory's colours, empty while they are not offered.
+final inventoryFilamentsProvider =
+    FutureProvider.autoDispose<List<InventoryFilament>>((ref) async {
+      if (!ref.watch(inventoryColoursOnProvider)) return const [];
+      return ref.watch(printersRepositoryProvider).fetchInventoryFilaments();
+    });
 
 /// Printers available to start next print on. Only exclude those ACTUALLY busy
 /// (printing/paused) — OFFLINE printers stay in list because bambuddy will wake
@@ -466,3 +631,71 @@ final availablePrintersProvider =
             ),
       ];
     });
+
+/// What the waiting queue needs a person for (#3615), read only while a screen
+/// shows it and only where the server has the route. A failed reload keeps the
+/// list as it was: an error has no place over what is otherwise fine. The
+/// queue's own refresh reloads it ([QueueNotifier.refresh]), so it is as fresh
+/// as the queue and has no timer of its own.
+final queueTodoProvider =
+    AsyncNotifierProvider.autoDispose<QueueTodoNotifier, QueueTodo>(
+      QueueTodoNotifier.new,
+    );
+
+class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
+  /// Bumped by every load, so an answer overtaken by a newer one is dropped: the
+  /// build the screen opened with can still be out when a refresh comes and
+  /// goes, and the older answer must not land on top of the newer.
+  int _generation = 0;
+
+  /// The newest generation whose answer reached [state] as a real list. A build
+  /// older than it has been overtaken; one that merely sees a value in [state]
+  /// has not, since a rebuild keeps the previous list there while it loads.
+  int _answered = 0;
+
+  @override
+  Future<QueueTodo> build() async {
+    // Watched here, read in [_load]: a profile that changes rebuilds the list,
+    // a refresh only repeats the request. A plate changer's count moving is
+    // news to it too.
+    ref
+      ..watch(serverProfileProvider)
+      ..watch(platesChangedProvider);
+    final generation = ++_generation;
+    try {
+      final loaded = await _load();
+      // A refresh that started after this build has answered already: its list is
+      // the newer one. When it has not, this answer stands until it does.
+      if (generation < _answered) return state.requireValue;
+      _answered = generation;
+      return loaded;
+    } on Object {
+      // The same for a failure: it must not replace a list a newer refresh got.
+      if (generation < _answered) return state.requireValue;
+      rethrow;
+    }
+  }
+
+  Future<QueueTodo> _load() async {
+    if (ref.read(serverProfileProvider) == null) return QueueTodo.empty;
+    final repo = ref.read(queueRepositoryProvider);
+    // A server known to lack the route is not asked.
+    if (repo.todoCapability.observedAnswer == false) return QueueTodo.empty;
+    return repo.fetchTodo();
+  }
+
+  /// Keeps the list on screen while the new answer is out.
+  Future<void> refresh() async {
+    if (!ref.mounted) return;
+    final generation = ++_generation;
+    // With nothing to keep on screen (the first load failed) a retry shows its
+    // spinner, or the button would look dead for as long as the request takes.
+    if (state.value == null) state = const AsyncLoading<QueueTodo>();
+    final next = await AsyncValue.guard(_load);
+    if (!ref.mounted || generation != _generation) return;
+    // Read after the wait: the build this overlapped may have put a list there.
+    final keep = state.value;
+    if (!next.hasError) _answered = generation;
+    state = next.hasError && keep != null ? AsyncData(keep) : next;
+  }
+}

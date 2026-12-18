@@ -40,6 +40,10 @@ void main() {
         'likewise',
     'queue_create.order':
         'the order the Save button makes before the copies go in — likewise',
+    'spool_form.save_threedfp':
+        'the filament link the Save button writes after the spool — likewise',
+    'threedfp.poll':
+        'the poll of a pairing, which runs itself while the code is shown',
   };
 
   /// Every way a control declares its id, including the material variant and

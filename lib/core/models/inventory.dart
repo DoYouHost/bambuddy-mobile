@@ -542,9 +542,10 @@ class SpoolDraft {
 
   /// The fields the per-spool form edits and the user can blank, by native wire
   /// key: how to read each from a stored [Spool] and from a draft. `rgba` and
-  /// the weights are left out (blanking them is not a clear), and so are
-  /// `nozzle_temp_*` and `last_scale_weight`, which the form does not manage
-  /// or the server does not clear.
+  /// the weights are left out (blanking them is not a clear), and so is
+  /// `last_scale_weight`, which the server does not clear. `nozzle_temp_*` are
+  /// out too: a draft that leaves them empty has usually just not touched them
+  /// (#3768), so the form names them in [clears] itself.
   static final _clearable =
       <
         String,
@@ -809,6 +810,30 @@ class SpoolAssignment {
   String get slotLabel => amsSlotName(amsId, trayId, unit: amsLabel);
 }
 
+/// What an accepted assignment did to the printer's slot, read from the answer
+/// to the assign request of either backend.
+enum SlotConfigOutcome {
+  /// Sent to the printer, or the server says nothing about it (Spoolman before
+  /// server #3771).
+  configured,
+
+  /// The slot read empty, so it is configured when the spool goes in (#1680).
+  waitsForSpool,
+
+  /// The printer was not connected, so it is configured once it is back
+  /// (#3771). Before that the built-in inventory reports it as
+  /// [waitsForSpool], and Spoolman as [configured].
+  waitsForPrinter;
+
+  /// `printer_offline` comes first: the server sets `pending_config` with it.
+  static SlotConfigOutcome fromAssignResponse(Object? json) {
+    if (json is! Map) return configured;
+    if (json['printer_offline'] == true) return waitsForPrinter;
+    if (json['pending_config'] == true) return waitsForSpool;
+    return configured;
+  }
+}
+
 /// Spool-to-slot assignment request (`SpoolAssignmentCreate`). Physical key
 /// is triple (printer, AMS unit, tray); for external spool `amsId=255`,
 /// `trayId` distinguishes extruder (0=left, 1=right — see [SpoolAssignment]).
@@ -881,6 +906,7 @@ class SpoolKProfile {
     this.name,
     this.kValue,
     this.nozzleDiameter,
+    this.nozzlePos,
   });
 
   factory SpoolKProfile.fromJson(Map<String, dynamic> json) => SpoolKProfile(
@@ -888,12 +914,16 @@ class SpoolKProfile {
     name: toStringOrNull(json['name']),
     kValue: toDoubleOrNull(json['k_value']),
     nozzleDiameter: toStringOrNull(json['nozzle_diameter']),
+    nozzlePos: toIntOrNull(json['nozzle_pos']),
   );
 
   final int id;
   final String? name;
   final double? kValue;
   final String? nozzleDiameter;
+
+  /// 16 + rack position on a hotend rack (server #3828), null elsewhere.
+  final int? nozzlePos;
 }
 
 /// What the server's `low_stock_threshold` setting amounts to: the schema's 20

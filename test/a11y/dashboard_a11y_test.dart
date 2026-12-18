@@ -47,6 +47,22 @@ void main() {
     shows: find.text('X1 Carbon'),
   );
 
+  // The demo's second X1C, heating a queue job (#3839).
+  a11ySurface(
+    'dashboard, a printer preheating',
+    overrides: _dashboard,
+    home: () => const DashboardScreen(),
+    arrange: (tester) async {
+      await tester.scrollUntilVisible(
+        byLogId('printer.start_now'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await a11ySettle(tester, const Duration(milliseconds: 700));
+    },
+    shows: byLogId('printer.start_now'),
+  );
+
   a11ySurface(
     'dashboard, a section folded',
     overrides: _dashboard,

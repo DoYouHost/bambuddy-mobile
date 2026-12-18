@@ -79,6 +79,8 @@ void main() {
       expect(isGcodeCompatible('O1D', 'H2D'), isTrue);
       expect(isGcodeCompatible('O1C2', 'H2C'), isTrue);
       expect(isGcodeCompatible('N10', 'H3C'), isTrue);
+      expect(isGcodeCompatible('N11', 'P3C'), isTrue);
+      expect(isGcodeCompatible('N11', 'N10'), isFalse);
       expect(isGcodeCompatible('H3C', 'N10'), isTrue);
       expect(isGcodeCompatible('N10', 'H2C'), isFalse);
     });
@@ -116,6 +118,7 @@ void main() {
       expect(isGcodeCompatible('Bambu Lab A1 mini', 'A1 Mini'), isTrue);
       expect(isGcodeCompatible('Bambu Lab H2D', 'O1D'), isTrue);
       expect(isGcodeCompatible('Bambu Lab H3C', 'N10'), isTrue);
+      expect(isGcodeCompatible('Bambu Lab P3C', 'N11'), isTrue);
     });
 
     test('are matched whatever their case', () {
@@ -132,6 +135,21 @@ void main() {
     test('keep their family', () {
       expect(isGcodeCompatible('Bambu Lab X1 Carbon', 'P1S'), isTrue);
       expect(isGcodeCompatible('Bambu Lab P1S', 'H2D'), isFalse);
+    });
+  });
+
+  // `_GCODE_MODEL_ALIASES` (#3843): bare names the maps only know with a brand.
+  group('bare long names', () {
+    test('resolve to their short names', () {
+      expect(isGcodeCompatible('X1 Carbon', 'X1C'), isTrue);
+      expect(isGcodeCompatible('X1C', 'x1-carbon'), isTrue);
+      expect(isGcodeCompatible('A1M', 'A1 Mini'), isTrue);
+      expect(isGcodeCompatible('Bambu Lab A1M', 'N1'), isTrue);
+    });
+
+    test('keep their family', () {
+      expect(isGcodeCompatible('X1 Carbon', 'P1S'), isTrue);
+      expect(isGcodeCompatible('A1M', 'A1'), isFalse);
     });
   });
 

@@ -15,6 +15,8 @@ import '../../../core/format/filament_colour.dart';
 import '../../../core/models/ams_filament_preset.dart';
 import '../../../core/models/inventory_reference.dart';
 import '../../../core/models/k_profile.dart';
+import '../../../core/models/printer_status.dart';
+import '../../../core/printers/nozzle_rack.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
 import '../../../core/theme/dash_theme.dart';
@@ -39,9 +41,12 @@ class AmsSlotTarget {
     this.printerName,
     this.printerModel,
     this.nozzleDiameter,
+    this.nozzleFlow,
+    this.rackHotend,
     this.currentFilamentId,
     this.currentColour,
     this.currentCaliIdx,
+    this.currentK,
     this.extruderId,
   });
 
@@ -60,6 +65,12 @@ class AmsSlotTarget {
   /// here rather than in the model, which answers null so the gap stays visible.
   final String? nozzleDiameter;
 
+  /// That nozzle's flow, null when the printer has not said.
+  final NozzleFlow? nozzleFlow;
+
+  /// On a hotend rack, the hotend this slot feeds.
+  final RackHotend? rackHotend;
+
   /// `tray_info_idx` the slot currently holds — identifies the preset in force
   /// when no saved mapping exists.
   final String? currentFilamentId;
@@ -70,6 +81,9 @@ class AmsSlotTarget {
   /// `cali_idx` the slot is printing with — the calibration profile to
   /// preselect, so reopening the sheet does not offer to drop it.
   final int? currentCaliIdx;
+
+  /// Pressure advance that goes with [currentCaliIdx].
+  final double? currentK;
 
   /// Which nozzle this slot feeds on a dual-extruder printer, null on a single
   /// one. Only tells apart the duplicate calibration rows such a printer
@@ -109,11 +123,18 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// printer filter, and turning that off has to give it another chance.
   bool _preselected = false;
 
-  /// The user has chosen a preset themselves, which nothing may overwrite.
+  /// What it found is the preset the server remembers. A stand-in matched by
+  /// filament id may still give way to that one, and to nothing else.
+  bool _remembered = false;
+
+  /// The user has chosen a preset or a calibration, which nothing may
+  /// overwrite.
   bool _userPicked = false;
 
   /// [SlotPreset.presetId] the server remembers for this slot, once it answers.
   String? _savedPresetId;
+
+  bool _savedLoading = true;
 
   /// What the slot was already set to when the sheet opened, if the picker
   /// could name it. Deliberately not `_picked`: it is fixed for the life of the
@@ -141,6 +162,9 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// calibration it already has instead of being reset to the printer default.
   bool _kProfileAnswered = false;
 
+  /// "Default" was picked by hand, so the spool's stored profile goes too.
+  bool _kProfileCleared = false;
+
   @override
   void initState() {
     super.initState();
@@ -163,6 +187,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     final saved = ref.watch(slotPresetProvider(target.key));
 
     _savedPresetId = saved.value?.presetId;
+    _savedLoading = saved.isLoading;
 
     final view = sources.value == null ? null : _view(sources.requireValue);
 
@@ -242,7 +267,17 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
                     ),
                   ],
                   const SizedBox(height: DashSpace.md),
-                  _kProfileField(l10n, t, choices, failed: table?.failed),
+                  _kProfileField(
+                    l10n,
+                    t,
+                    choices,
+                    failed: table?.failed,
+                    // The web names a profile's side only where the table
+                    // spans both extruders.
+                    dual:
+                        {...?table?.profiles.map((p) => p.extruderId)}.length >
+                        1,
+                  ),
                   const SizedBox(height: DashSpace.lg),
                   Text(l10n.amsSlotFilament, style: theme.textTheme.labelLarge),
                   const SizedBox(height: DashSpace.sm),
@@ -285,7 +320,9 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// the write with a row the user cannot see is how a slot gets configured with
   /// a preset nobody chose.
   void _preselectFrom(List<AmsFilamentPreset> visible) {
-    if (_preselected || _userPicked || visible.isEmpty) return;
+    if (_remembered || _userPicked || _savedLoading || visible.isEmpty) {
+      return;
+    }
 
     final loaded = widget.target.currentFilamentId;
     final mapped = _savedPresetId;
@@ -300,13 +337,14 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
           _picked = preset;
           _currentPresetId = preset.pickerId;
           _preselected = true;
+          _remembered = true;
           return;
         }
         break;
       }
     }
 
-    if (loaded == null || loaded.isEmpty) return;
+    if (_preselected || loaded == null || loaded.isEmpty) return;
     for (final preset in visible) {
       if (_filamentIdOf(preset) == loaded) {
         _picked = preset;
@@ -349,7 +387,8 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
   /// The Bambu filament id behind a preset, or null when it has none — an
   /// imported preset carries no Bambu id at all.
   String? _filamentIdOf(AmsFilamentPreset preset) => switch (preset.source) {
-    AmsPresetSource.cloud => filamentIdFromSettingId(preset.id),
+    AmsPresetSource.cloud =>
+      preset.filamentId ?? filamentIdFromSettingId(preset.id),
     AmsPresetSource.builtin => preset.id,
     AmsPresetSource.local => null,
   };
@@ -385,7 +424,13 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       presetName: preset?.name,
       presetFilamentId: preset == null ? null : _filamentIdOf(preset),
       extruderId: widget.target.extruderId,
+      fittedFlow: widget.target.nozzleFlow,
+      hotend: switch (widget.target.rackHotend) {
+        final hotend? => hotend.position + 1,
+        null => null,
+      },
       activeCaliIdx: widget.target.currentCaliIdx,
+      onSlotsOwnPreset: _isSlotsOwn(preset),
     );
 
     // A profile calibrated for one filament means nothing for another, so
@@ -394,11 +439,23 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     if (_kProfileFor != forPreset) {
       _kProfileFor = forPreset;
       _kProfile = _defaultKProfile(choices);
+      _kProfileCleared = false;
       // A decision made about the previous filament says nothing about this
-      // one, so the question reopens with it.
-      _kProfileAnswered = _kProfile != null;
+      // one, so the question reopens with it. A picker with profiles to offer
+      // has put it, and what it shows is what goes out.
+      _kProfileAnswered = choices.any;
     }
     return choices;
+  }
+
+  /// The preset the slot opened on, or any preset of the filament in it.
+  bool _isSlotsOwn(AmsFilamentPreset? preset) {
+    if (preset?.pickerId == _currentPresetId) return true;
+    final id = preset == null ? null : _filamentIdOf(preset);
+    final loaded = widget.target.currentFilamentId;
+    return id != null &&
+        loaded != null &&
+        id == filamentIdFromSettingId(loaded);
   }
 
   /// Which profile a freshly picked preset arms.
@@ -434,11 +491,13 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     DashTokens t,
     KProfileChoices? choices, {
     required bool? failed,
+    required bool dual,
   }) {
     DropdownMenuEntry<String> entry(
       String value,
       String label, {
       bool enabled = true,
+      Widget? content,
     }) => DropdownMenuEntry(
       value: value,
       label: label,
@@ -453,7 +512,10 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       // The menu opens in a route of its own, so the field's own tag does
       // not reach it. The label is a user-chosen profile name and stays out
       // of the identifier.
-      labelWidget: logTag('ams_slot_config.k_profile.option', Text(label)),
+      labelWidget: logTag(
+        'ams_slot_config.k_profile.option',
+        content ?? Text(label),
+      ),
     );
 
     // Three decimals, the precision the slicer calibrates to, through the
@@ -465,35 +527,65 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
 
     final matching = choices?.matching ?? const <KProfile>[];
     final other = choices?.other ?? const <KProfile>[];
+    String factsOf(KProfile p) => [
+      l10n.amsSlotConfigKProfileValue(k.format(p.k)),
+      ?p.flow?.label,
+      if (p.hotendNumber case final n?)
+        l10n.tempNozzleNumbered('$n')
+      else if (dual)
+        p.extruderId == 1 ? l10n.sliceSideLeft : l10n.sliceSideRight,
+    ].join(' · ');
+    DropdownMenuEntry<String> profileEntry(KProfile p) => entry(
+      p.optionId,
+      labelFor(p),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(p.name),
+          Text(
+            factsOf(p),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: t.textSecondary),
+          ),
+        ],
+      ),
+    );
+
+    // Says why there is nothing to pick, which the field alone cannot: an
+    // unread table, a guessed nozzle and an uncalibrated printer all leave it
+    // on "default" and are three different problems.
+    final note = switch ((failed, matching.isEmpty && other.isEmpty)) {
+      (null, _) => null,
+      (true, _) => l10n.amsSlotConfigKProfileUnavailable,
+      // The guess drives a real query now — the calibration table is indexed
+      // by nozzle size — so a printer that never said which nozzle it wears
+      // may be answering about the wrong one. Also what the write sends.
+      _ when widget.target.nozzleDiameter == null =>
+        l10n.amsSlotConfigNozzleGuess(widget.target.effectiveNozzleDiameter),
+      (false, true) => l10n.amsSlotConfigKProfileNone,
+      (false, false) => null,
+    };
+    final helper = [?_hotendLine(l10n), ?note].join('\n');
 
     return dashCombo<String>(
       context,
       id: 'ams_slot_config.k_profile',
       initialSelection: _kProfile?.optionId ?? '',
       label: Text(l10n.amsSlotConfigKProfile),
-      // Says why there is nothing to pick, which the field alone cannot: an
-      // unread table, a guessed nozzle and an uncalibrated printer all leave it
-      // on "default" and are three different problems.
-      helperText: switch ((failed, matching.isEmpty && other.isEmpty)) {
-        (null, _) => null,
-        (true, _) => l10n.amsSlotConfigKProfileUnavailable,
-        // The guess drives a real query now — the calibration table is indexed
-        // by nozzle size — so a printer that never said which nozzle it wears
-        // may be answering about the wrong one. Also what the write sends.
-        _ when widget.target.nozzleDiameter == null =>
-          l10n.amsSlotConfigNozzleGuess(widget.target.effectiveNozzleDiameter),
-        (false, true) => l10n.amsSlotConfigKProfileNone,
-        (false, false) => null,
-      },
+      helperText: helper.isEmpty ? null : helper,
       enabled: matching.isNotEmpty || other.isNotEmpty,
       textStyle: t.body,
       onSelected: (value) => setState(() {
         _kProfile = choices?.byOptionId(value);
         _kProfileAnswered = true;
+        _kProfileCleared = value == '';
+        _userPicked = true;
       }),
       entries: [
         entry('', l10n.amsSlotConfigKProfileDefault(k.format(_defaultK))),
-        for (final p in matching) entry(p.optionId, labelFor(p)),
+        for (final p in matching) profileEntry(p),
         if (other.isNotEmpty) ...[
           // A disabled row is the menu's only grouping device.
           entry(
@@ -501,10 +593,25 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
             l10n.amsSlotConfigKProfileOther,
             enabled: false,
           ),
-          for (final p in other) entry(p.optionId, labelFor(p)),
+          for (final p in other) profileEntry(p),
         ],
       ],
     );
+  }
+
+  /// "Nozzle 4 · 0.6 mm HF": which hotend a rack slot feeds, null elsewhere.
+  String? _hotendLine(AppLocalizations l10n) {
+    final hotend = widget.target.rackHotend;
+    if (hotend == null) return null;
+    final diameter = nozzleDiameterLabel(hotend.nozzle?.nozzleDiameter);
+    final size = [
+      if (diameter.isNotEmpty) l10n.nozzleDiameterValue(diameter),
+      ?widget.target.nozzleFlow?.label,
+    ].join(' ');
+    return [
+      l10n.tempNozzleNumbered('${hotend.position + 1}'),
+      if (size.isNotEmpty) size,
+    ].join(' · ');
   }
 
   /// What the picker shows for the current search and filter state, plus what
@@ -714,13 +821,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       DashSpace.sm,
       DashSpace.sm,
     ),
-    decoration: BoxDecoration(
-      color: t.accentBlue.withValues(alpha: DashAlpha.faint),
-      borderRadius: BorderRadius.circular(DashRadius.lg),
-      border: Border.all(
-        color: t.accentBlue.withValues(alpha: DashAlpha.outline),
-      ),
-    ),
+    decoration: t.tintBox(t.accentBlue),
     child: Row(
       children: [
         Icon(Icons.cloud_off, size: DashIcon.md, color: t.accentBlue),
@@ -851,6 +952,9 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
       // default over a calibration nobody was shown throws away work that
       // costs a recalibration to get back.
       keepCaliIdx: _kProfileAnswered ? null : target.currentCaliIdx,
+      slotFilamentId: target.currentFilamentId,
+      keepK: target.currentK,
+      clearKProfile: _kProfileCleared,
     );
 
     SlotConfigOutcome? result;

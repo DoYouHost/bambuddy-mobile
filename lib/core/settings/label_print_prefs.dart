@@ -1,5 +1,8 @@
+import 'package:app_util/app_util.dart';
+
 import '../models/json_utils.dart';
 import '../models/label_template.dart';
+import '../models/server_label_printer.dart';
 import '../models/spool_label.dart';
 
 /// Where a rendered label file goes.
@@ -19,6 +22,9 @@ enum LabelDestination {
 
   /// The LAN label print server.
   labelPrinter,
+
+  /// The bambuddy server's own label printer (server #3612).
+  serverPrinter,
 }
 
 /// What the label sheet remembers between uses, so the second print does not
@@ -35,6 +41,9 @@ class LabelPrintPrefs {
     this.cutAtEnd = true,
     this.cutEvery = 0,
     this.customLayout,
+    this.rollTape,
+    this.rollLength,
+    this.printAfterSave = false,
   });
 
   final bool monochrome;
@@ -62,6 +71,13 @@ class LabelPrintPrefs {
   /// reads the rest as before.
   final SheetLayout? customLayout;
 
+  /// The tape and length a roll label was last cut to; null until chosen.
+  final String? rollTape;
+  final double? rollLength;
+
+  /// "Print label after saving" on a new spool.
+  final bool printAfterSave;
+
   /// Where the file goes, given what is possible right now: a PNG cannot be
   /// printed or sent to the print server (which takes PDF), and a label printer
   /// that has since been removed leaves nothing to send to.
@@ -69,12 +85,22 @@ class LabelPrintPrefs {
   /// With no choice made yet the label printer is the default only when it is
   /// set up and [printerFits] the template — otherwise the first tap on
   /// "Print" would be a refusal. A choice made by hand is kept either way.
+  ///
+  /// [serverOffered]: the roll format with a printer set up on the server.
+  /// It prints from the server's own rendering, so a PNG choice does not
+  /// matter to it.
   LabelDestination resolveDestination({
     required bool printerSet,
     required bool printerFits,
     required bool png,
+    bool serverOffered = false,
   }) {
-    final chosen = destination;
+    var chosen = destination;
+    if (serverOffered &&
+        (chosen == null || chosen == LabelDestination.serverPrinter)) {
+      return LabelDestination.serverPrinter;
+    }
+    if (chosen == LabelDestination.serverPrinter) chosen = null;
     if (png) {
       return chosen == LabelDestination.save
           ? LabelDestination.save
@@ -104,6 +130,9 @@ class LabelPrintPrefs {
     bool? cutAtEnd,
     int? cutEvery,
     SheetLayout? customLayout,
+    String? rollTape,
+    double? rollLength,
+    bool? printAfterSave,
   }) => LabelPrintPrefs(
     monochrome: monochrome ?? this.monochrome,
     destination: destination ?? this.destination,
@@ -114,6 +143,9 @@ class LabelPrintPrefs {
     cutAtEnd: cutAtEnd ?? this.cutAtEnd,
     cutEvery: cutEvery ?? this.cutEvery,
     customLayout: customLayout ?? this.customLayout,
+    rollTape: rollTape ?? this.rollTape,
+    rollLength: rollLength ?? this.rollLength,
+    printAfterSave: printAfterSave ?? this.printAfterSave,
   );
 
   Map<String, dynamic> toJson() => {
@@ -129,6 +161,9 @@ class LabelPrintPrefs {
     'cut_at_end': cutAtEnd,
     'cut_every': cutEvery,
     if (customLayout != null) 'custom_layout': customLayout!.toJson(),
+    'roll_tape': ?rollTape,
+    'roll_length': ?rollLength,
+    'print_after_save': printAfterSave,
   };
 
   /// Tolerant: a value that is missing, of the wrong type or no longer a known
@@ -154,7 +189,11 @@ class LabelPrintPrefs {
     }
 
     final rawLayout = json['custom_layout'];
+    final length = json['roll_length'];
     return LabelPrintPrefs(
+      rollTape: LabelTape.of(toStringOrNull(json['roll_tape']))?.id,
+      rollLength: length is num ? parseRollLength('$length') : null,
+      printAfterSave: json['print_after_save'] == true,
       monochrome: json['monochrome'] == true,
       destination: enumByName(LabelDestination.values, json['destination']),
       format: SpoolLabelFormat.fromName(json['format']),

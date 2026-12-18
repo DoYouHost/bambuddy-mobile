@@ -21,6 +21,8 @@ QueueItem archiveQueueDraft(Archive archive, {bool manualStart = false}) =>
       manualStart: manualStart,
       // Sticky on the server: a reprint of an archive that asked asks again.
       confirmOutcome: archive.confirmRequested,
+      // A reprint inherits it (#3576).
+      clearsPlate: archive.clearsPlate,
       printTimeSeconds: archive.printTimeSeconds,
       filamentUsedGrams: archive.filamentUsedGrams,
       // Whose print it is: the reprint right is judged by it.
@@ -36,4 +38,5 @@ QueueItem libraryFileQueueDraft(LibraryFile file) => QueueItem.draft(
   slicedForModel: file.slicedForModel,
   printTimeSeconds: file.printTimeSeconds,
   filamentUsedGrams: file.filamentUsedGrams,
+  clearsPlate: file.clearsPlate,
 );

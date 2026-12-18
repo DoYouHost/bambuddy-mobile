@@ -6,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ams/compact_tile_layout.dart';
 import '../../../core/ams/drying_presets.dart';
 import '../../../core/ams/slot_addressing.dart';
 import '../../../core/api/action_outcome.dart';
@@ -15,8 +16,10 @@ import '../../../core/format/duration_format.dart';
 import '../../../core/models/ams_filament_preset.dart';
 import '../../../core/models/inventory.dart';
 import '../../../core/models/panda_breath.dart';
+import '../../../core/models/current_user.dart';
 import '../../../core/models/printer.dart';
 import '../../../core/models/printer_capabilities.dart';
+import '../../../core/models/ai_detection.dart';
 import '../../../core/models/printer_status.dart';
 import '../../../core/models/scheduled_drying.dart';
 import '../../../core/printers/bed_jog.dart';
@@ -27,6 +30,9 @@ import '../../../core/models/smart_plug.dart';
 import '../../../core/notifications/hms_actions.dart';
 import '../../../core/notifications/hms_catalog.dart';
 import '../../../core/slicer/loaded_spool_match.dart';
+import '../../../core/settings/ams_view.dart';
+import '../../../core/settings/printer_card_layout.dart';
+import '../../common/queue_preheat_view.dart';
 import '../../../core/settings/server_profile.dart';
 import '../../../data/inventory_source.dart';
 import '../../../data/printer_commands_repository.dart';
@@ -34,6 +40,8 @@ import '../../../data/printers_repository.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../l10n/error_messages.dart';
 import '../../../providers.dart';
+import '../../camera/camera_pane.dart';
+import '../../camera/camera_access.dart';
 import '../../camera/camera_view.dart';
 import '../../../core/ams/color_names.dart';
 import '../../common/api_failure_snack.dart';
@@ -45,6 +53,7 @@ import '../../common/filament_dot.dart';
 import '../../common/section_label.dart';
 import '../../common/dash_async.dart';
 import '../../../core/app_context.dart';
+import '../../common/plate_changer.dart';
 import '../../common/plate_clear.dart';
 import '../../common/speed_name.dart';
 import '../../common/web_link.dart';
@@ -58,7 +67,8 @@ import '../../inventory/inventory_screen.dart'
         SpoolSwatch,
         assignmentSlotLabel,
         openSpoolInInventory,
-        parseSpoolColor;
+        parseSpoolColor,
+        spoolAssignedMessage;
 import '../../inventory/spool_scanner_screen.dart';
 import '../../maintenance/maintenance_providers.dart';
 import '../add_printer_screen.dart';
@@ -77,6 +87,7 @@ import '../ws_providers.dart';
 import '../skip_objects_screen.dart';
 import '../smart_plugs_providers.dart';
 import '../../../core/theme/dash_theme.dart';
+import '../card_collapse_providers.dart';
 import 'ams_slot_config_sheet.dart';
 import 'ams_history_sheet.dart';
 import 'heater_history_sheet.dart';
@@ -84,6 +95,7 @@ import '../../../core/diagnostics/filament_material.dart';
 import '../../tour/tour_beacon.dart';
 
 part 'printer_card_details.dart';
+part 'printer_card_plates.dart';
 part 'printer_card_scheduled_drying.dart';
 part 'printer_card_panels.dart';
 part 'printer_card_controls.dart';
@@ -92,9 +104,12 @@ part 'printer_card_panda.dart';
 part 'printer_card_target.dart';
 part 'printer_card_movement.dart';
 part 'printer_card_collapsed.dart';
+part 'printer_card_dense.dart';
+part 'printer_card_compact.dart';
+part 'printer_card_filament.dart';
 part 'printer_card_nozzle.dart';
 
-class PrinterCard extends StatefulWidget {
+class PrinterCard extends ConsumerStatefulWidget {
   const PrinterCard({
     super.key,
     required this.item,
@@ -122,10 +137,10 @@ class PrinterCard extends StatefulWidget {
   final DateTime? inTouchSince;
 
   @override
-  State<PrinterCard> createState() => _PrinterCardState();
+  ConsumerState<PrinterCard> createState() => _PrinterCardState();
 }
 
-class _PrinterCardState extends State<PrinterCard> {
+class _PrinterCardState extends ConsumerState<PrinterCard> {
   /// Details section expansion state (AMS, spool, connectivity) — kept locally
   /// to survive polling/WS refreshes (card is keyed by printer id).
   bool _expanded = false;
@@ -206,6 +221,7 @@ class _PrinterCardState extends State<PrinterCard> {
       return _CollapsedCard(
         name: name,
         status: status,
+        printer: widget.item.printer,
         offline: _offline,
         onExpand: onCollapsedChanged == null
             ? null
@@ -231,7 +247,14 @@ class _PrinterCardState extends State<PrinterCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _HeaderLine(
-              leading: _IconSquare(tokens: t, offline: true),
+              leading: _PlateChangerGlyph(
+                printer: widget.item.printer,
+                child: _IconSquare(tokens: t, offline: true),
+              ),
+              leadingWidth: _PlateChangerGlyph.leadingWidth(
+                widget.item.printer,
+              ),
+              leadingGap: _PlateChangerGlyph.leadingGap(widget.item.printer),
               name: name,
               editable: widget.item.printer,
               // Smart plug stays controllable even when OFFLINE — the only way to
@@ -249,7 +272,12 @@ class _PrinterCardState extends State<PrinterCard> {
             // let the queue wake this printer for its next job, and it is
             // bambuddy's own flag rather than anything on the machine.
             if (status != null)
-              _PlateClearBanner(printerId: printerId, status: status),
+              _PlateClearBanner(
+                printerId: printerId,
+                status: status,
+                plateOverride: widget.item.printer.requirePlateClear,
+              ),
+            _PlateChangerBanner(printer: widget.item.printer),
             if (status?.pandaBreath case final panda?)
               _PandaBreathRow(printerId: printerId, panda: panda),
           ],
@@ -283,6 +311,22 @@ class _PrinterCardState extends State<PrinterCard> {
       describe: HmsCatalog.instance.describe,
     );
 
+    if (ref.watch(printerCardLayoutProvider) == PrinterCardLayout.dense) {
+      return _CardShell(
+        tokens: t,
+        child: _DenseCard(
+          item: widget.item,
+          status: status,
+          printing: printing,
+          canMove: canMove,
+          hasFans: hasFans,
+          readings: readings,
+          hmsErrors: hmsErrors,
+          toggle: collapseButton,
+        ),
+      );
+    }
+
     return _CardShell(
       tokens: t,
       child: Column(
@@ -291,12 +335,18 @@ class _PrinterCardState extends State<PrinterCard> {
           // Header: icon + name and status pill (first line), firmware/hours
           // and action icons under it.
           _HeaderLine(
-            leading: _IconSquare(tokens: t, offline: !connected),
+            leading: _PlateChangerGlyph(
+              printer: widget.item.printer,
+              child: _IconSquare(tokens: t, offline: !connected),
+            ),
+            leadingWidth: _PlateChangerGlyph.leadingWidth(widget.item.printer),
+            leadingGap: _PlateChangerGlyph.leadingGap(widget.item.printer),
             name: name,
             editable: widget.item.printer,
             status: _StateChip(
               label: _stateChipLabel(l10n, status),
               offline: !connected,
+              heating: status?.shownPreheat != null,
             ),
             toggle: collapseButton,
           ),
@@ -328,7 +378,12 @@ class _PrinterCardState extends State<PrinterCard> {
             ],
           ),
           if (status != null)
-            _PlateClearBanner(printerId: printerId, status: status),
+            _PlateClearBanner(
+              printerId: printerId,
+              status: status,
+              plateOverride: widget.item.printer.requirePlateClear,
+            ),
+          _PlateChangerBanner(printer: widget.item.printer),
           if (hmsErrors.isNotEmpty) ...[
             const SizedBox(height: DashSpace.md),
             _HmsErrorsPanel(
@@ -340,6 +395,9 @@ class _PrinterCardState extends State<PrinterCard> {
           if (printing) ...[
             const SizedBox(height: DashSpace.md),
             _PrintPanel(printerId: printerId, status: status!),
+          ] else if (status?.shownPreheat case final preheat?) ...[
+            const SizedBox(height: DashSpace.md),
+            PreheatPanel(preheat: preheat, temperatures: status!.temperatures),
           ],
           if (readings.isNotEmpty || status?.pandaBreath != null) ...[
             const SizedBox(height: DashSpace.lg),
@@ -348,6 +406,7 @@ class _PrinterCardState extends State<PrinterCard> {
               panda: status?.pandaBreath,
               printerId: printerId,
               model: model,
+              chamberHeater: status?.supportsChamberHeater == true,
               activeExtruder: status?.activeExtruder,
               printing: printing,
               nozzles: status?.nozzleRack,
@@ -383,7 +442,11 @@ class _PrinterCardState extends State<PrinterCard> {
                             status: status,
                           ),
                         if (canMove)
-                          _MovementTile(printerId: printerId, model: model),
+                          _MovementTile(
+                            printerId: printerId,
+                            printerName: name,
+                            model: model,
+                          ),
                         if (hasFans)
                           _FansGrid(status: status, printerId: printerId),
                         if (hasDetails)
@@ -391,6 +454,7 @@ class _PrinterCardState extends State<PrinterCard> {
                             status: status,
                             serial: widget.item.printer.serialNumber,
                             nozzleCount: widget.item.printer.nozzleCount,
+                            printerName: widget.item.printer.name,
                           ),
                       ],
                     )
@@ -511,10 +575,21 @@ class _HeaderLine extends StatelessWidget {
     this.afterName,
     this.belowName,
     this.editable,
+    this.leadingWidth,
+    this.leadingGap = _leadingGap,
   });
 
   final Widget leading;
   final String name;
+
+  /// The width the leading slot takes when it is wider than the glyph square: a
+  /// glyph that is a button has a 48 dp slot, and the name's room is worked out
+  /// from the slot, not from the glyph. Null is the glyph square, centred.
+  final double? leadingWidth;
+
+  /// The gap between the leading slot and the name; a wider slot spends part of
+  /// the default one, so that a card with a changer moves its name by 3 dp, not 12.
+  final double leadingGap;
 
   /// The printer a long press on the name opens for editing, when the session
   /// may change printers. Null for a header that offers no edit.
@@ -558,8 +633,8 @@ class _HeaderLine extends StatelessWidget {
       builder: (context, constraints) {
         final trailingMaxWidth =
             (constraints.maxWidth -
-                    glyphSquare -
-                    _leadingGap -
+                    (leadingWidth ?? glyphSquare) -
+                    leadingGap -
                     _trailingGap -
                     _minNameWidth)
                 .clamp(0.0, double.infinity);
@@ -568,9 +643,15 @@ class _HeaderLine extends StatelessWidget {
           children: [
             SizedBox(
               height: _lineHeight,
-              child: Center(child: leading),
+              width: leadingWidth,
+              child: leadingWidth == null
+                  ? Center(child: leading)
+                  : Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: leading,
+                    ),
             ),
-            const SizedBox(width: _leadingGap),
+            SizedBox(width: leadingGap),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -728,16 +809,28 @@ class _HeaderActions extends StatelessWidget {
           ),
         ),
         const SizedBox(width: DashSpace.sm),
-        _HeaderIconButton(
-          id: 'printer.camera',
-          tooltip: l10n.cameraTooltip,
-          icon: Icons.videocam_outlined,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) =>
-                  CameraView(printerId: printerId, printerName: printerName),
-            ),
-          ),
+        Consumer(
+          builder: (context, ref, _) {
+            final refusal = cameraRefusal(
+              l10n,
+              ref.watch(cameraAccessProvider(printerId)),
+            );
+            return _HeaderIconButton(
+              id: 'printer.camera',
+              tooltip: refusal ?? l10n.cameraTooltip,
+              icon: Icons.videocam_outlined,
+              onPressed: refusal != null
+                  ? null
+                  : () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => CameraView(
+                          printerId: printerId,
+                          printerName: printerName,
+                        ),
+                      ),
+                    ),
+            );
+          },
         ),
         // Skip objects only makes sense during an active print.
         if (printing) ...[

@@ -11,20 +11,23 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 
-WearFleet _fleet({required bool connected, required bool awaiting}) =>
-    WearFleet(
-      printers: [
-        PrinterWithStatus(
-          printer: const Printer(id: 7, name: 'X1C'),
-          status: PrinterStatus(
-            id: 7,
-            connected: connected,
-            state: connected ? 'FINISH' : null,
-            awaitingPlateClear: awaiting,
-          ),
-        ),
-      ],
-    );
+WearFleet _fleet({
+  required bool connected,
+  required bool awaiting,
+  bool? policy,
+}) => WearFleet(
+  printers: [
+    PrinterWithStatus(
+      printer: Printer(id: 7, name: 'X1C', requirePlateClear: policy),
+      status: PrinterStatus(
+        id: 7,
+        connected: connected,
+        state: connected ? 'FINISH' : null,
+        awaitingPlateClear: awaiting,
+      ),
+    ),
+  ],
+);
 
 /// The watch's plate-clear button, on the printer the gate is normally raised
 /// on: one Auto Power Off has already switched off. The server keeps the gate
@@ -37,9 +40,10 @@ Future<FakeWearTransport> _pumpControl(
   bool connected = false,
   bool awaiting = true,
   bool require = true,
+  bool? policy,
 }) async {
   final transport = FakeWearTransport(
-    fleet: _fleet(connected: connected, awaiting: awaiting),
+    fleet: _fleet(connected: connected, awaiting: awaiting, policy: policy),
   );
   await pumpWear(
     tester,
@@ -80,6 +84,28 @@ void main() {
     tester,
   ) async {
     await _pumpControl(tester, require: false);
+
+    expect(find.widgetWithText(FilledButton, pl.wearClearPlate), findsNothing);
+  });
+
+  testWidgets(
+    'a printer that requires it gets the button whatever the setting',
+    (tester) async {
+      // #2860: the server lets a printer decide for itself, and the watch is
+      // handed that row whole.
+      await _pumpControl(tester, require: false, policy: true);
+
+      expect(
+        find.widgetWithText(FilledButton, pl.wearClearPlate),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('a printer that does not require it loses the button', (
+    tester,
+  ) async {
+    await _pumpControl(tester, require: true, policy: false);
 
     expect(find.widgetWithText(FilledButton, pl.wearClearPlate), findsNothing);
   });

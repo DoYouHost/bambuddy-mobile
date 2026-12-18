@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/ams/color_names.dart';
+import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
 import 'package:bambuddy_mobile/core/ams/job_cost.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/core/models/cost_center.dart';
@@ -156,6 +157,18 @@ class _UnreadableQueue extends QueueNotifier {
   ) async => throw StateError('unreadable answer');
 }
 
+class _Rereading extends CurrentUserNotifier {
+  _Rereading(this.onReread);
+
+  final void Function() onReread;
+
+  @override
+  Future<CurrentUser?> build() async => null;
+
+  @override
+  Future<void> rereadFilamentRules() async => onReread();
+}
+
 void main() {
   setUp(setUpQueueForm);
 
@@ -289,6 +302,48 @@ void main() {
       matching: find.byType(FilledButton),
     ),
   );
+
+  for (final textScale in const [1.0, 2.0]) {
+    testWidgets('a blocked filament is named and cannot be printed, at '
+        '${(textScale * 100).round()} % text', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(
+        tester,
+        extra: [
+          currentUserOverride(
+            const CurrentUser(
+              id: 5,
+              username: 'u',
+              isAdmin: true,
+              filamentPolicies: [
+                FilamentPolicy(
+                  mode: 'block',
+                  rules: [FilamentRule('material', 'PETG')],
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+
+      expect(find.text(pl.filamentBlockedFile('PETG')), findsOneWidget);
+      expect(submitButton(tester).onPressed, isNull);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('opening the print screen reads the rules again', (tester) async {
+    var reads = 0;
+    await pump(
+      tester,
+      extra: [
+        currentUserProvider.overrideWith(() => _Rereading(() => reads++)),
+      ],
+    );
+
+    expect(reads, 1);
+  });
 
   group('the screen', () {
     testWidgets('names the file and locks the printer in the bar', (
@@ -1402,6 +1457,78 @@ void main() {
     });
   });
 
+  group('clears its plate (#3576)', () {
+    final served = clearsPlateProvider.overrideWithValue(const AsyncData(true));
+
+    QueueItem draftOf({required bool clears}) => QueueItem.draft(
+      libraryFileId: 5,
+      name: 'rack.gcode.3mf',
+      clearsPlate: clears,
+    );
+
+    Finder row() => byLogId('controller.print.more.clears_plate');
+
+    testWidgets('needs a server that serves it', (tester) async {
+      await pump(tester);
+      await openMore(tester);
+      await reveal(tester, 'power_off');
+
+      expect(row(), findsNothing);
+    });
+
+    testWidgets('a file that clears starts it on, and an untouched row sends '
+        'nothing so the server keeps the file\'s own', (tester) async {
+      await pump(tester, draft: draftOf(clears: true), extra: [served]);
+
+      await openMore(tester);
+      await reveal(tester, 'clears_plate');
+      expect(
+        find.descendant(of: row(), matching: find.text(pl.commonOn)),
+        findsOneWidget,
+      );
+      await closeMore(tester);
+      await send(tester);
+
+      expect(capturedBody?.containsKey('clears_plate'), isFalse);
+    });
+
+    testWidgets('a touched row is sent, in either direction', (tester) async {
+      await pump(tester, draft: draftOf(clears: true), extra: [served]);
+      await openMore(tester);
+      await tapMore(tester, 'clears_plate');
+      await closeMore(tester);
+      await send(tester);
+
+      expect(capturedBody?['clears_plate'], isFalse);
+    });
+
+    testWidgets('without the permission a file that does not clear stays off', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        draft: draftOf(clears: false),
+        extra: [
+          served,
+          currentUserOverride(
+            const CurrentUser(
+              id: 7,
+              username: 'op',
+              isAdmin: false,
+              permissions: {Permissions.queueCreate},
+            ),
+          ),
+        ],
+      );
+      await openMore(tester);
+      await tapMore(tester, 'clears_plate');
+      await closeMore(tester);
+      await send(tester);
+
+      expect(capturedBody?.containsKey('clears_plate'), isFalse);
+    });
+  });
+
   group('print options', () {
     String valueOf(WidgetTester tester, String id) => tester
         .widgetList<Text>(
@@ -2057,10 +2184,6 @@ void main() {
 
   group('the mapping dialog', () {
     // A row carries its filament's material in the identifier.
-    Finder byLogIdStarting(String id) => find.byWidgetPredicate(
-      (w) => w is Semantics && (w.properties.identifier ?? '').startsWith(id),
-    );
-
     Future<void> openMapping(WidgetTester tester) async {
       await tester.tap(byLogId('controller.print.filament').first);
       await tester.pumpAndSettle();

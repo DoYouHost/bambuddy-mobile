@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/features/archive/archive_screen.dart';
 import 'package:bambuddy_mobile/features/archive/timelapse_screen.dart';
@@ -85,6 +86,17 @@ void main() {
     });
   });
 
+  testWidgets('the player\'s back arrow grows with the text', (tester) async {
+    await pumpPushed(
+      tester,
+      const TimelapseScreen(archiveId: 42),
+      textScale: 2,
+      overrides: [noServerProfileOverride],
+    );
+
+    expect(tester.getSize(find.byType(BackButtonIcon)).width, 2 * DashIcon.md);
+  });
+
   testWidgets(
     'the player with no server profile shows an error, not a spinner',
     (tester) async {
@@ -97,6 +109,8 @@ void main() {
 
       expect(find.text(pl.timelapseError), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      // The player is black under the light harness theme.
+      expect(statusIconsOf(tester), Brightness.light);
     },
   );
 }

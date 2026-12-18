@@ -163,6 +163,8 @@ class SetupController extends Notifier<SetupState> {
       }
       state = SetupState(probe: probe, baseUrl: effectiveUrl);
     } on AppApiException catch (e) {
+      final secured = _underCredential(url, e);
+      if (secured != null && ref.mounted) return probe(secured);
       // A 200 the client could not parse (an HTML page) has no `http` error
       // record of its own; this is the only line that says the probe failed.
       recordActionFailure(
@@ -173,6 +175,23 @@ class SetupController extends Notifier<SetupState> {
       if (!ref.mounted) return;
       state = SetupState(error: e);
     }
+  }
+
+  /// [url] moved to `https` on the host Cloudflare Access guards, when the saved
+  /// credential is for it and [url] did not carry it: a typed `http://` address
+  /// (the default without a scheme) or an alias. Null otherwise, which includes
+  /// the address this returned, so the probe is repeated once (#72).
+  String? _underCredential(String url, AppApiException error) {
+    final access = ref.mounted ? ref.read(edgeAccessProvider) : null;
+    if (access == null || error is! EdgeAccessException) return null;
+    final typed = Uri.parse(url);
+    final secured = typed.replace(
+      scheme: 'https',
+      host: error.host,
+      port: error.httpsPort,
+    );
+    if (access.appliesTo(typed) || !access.appliesTo(secured)) return null;
+    return secured.toString();
   }
 
   Future<void> connectWithApiKey(String apiKey) async {

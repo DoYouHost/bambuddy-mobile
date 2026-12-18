@@ -7,6 +7,9 @@ import 'json_utils.dart';
 
 part 'archive.g.dart';
 
+Object? _sentRunTotals(Map<dynamic, dynamic> json, String key) =>
+    json.containsKey('total_cost');
+
 /// Archive entry from `ArchiveResponse`.
 /// Defensive parsing: all fields except id/filename/status are nullable, unknown
 /// keys ignored — the API is young and evolving.
@@ -55,6 +58,7 @@ class Archive {
     this.userVerdictSource,
     this.userVerdictAt,
     this.confirmRequested = false,
+    this.clearsPlate = false,
     this.failureReason,
     this.slicerAmsMapping,
     this.actualTimeSeconds,
@@ -67,6 +71,11 @@ class Archive {
     this.energyKwh,
     this.energyCost,
     this.wearCost,
+    this.totalFilamentCost,
+    this.totalEnergyKwh,
+    this.totalEnergyCost,
+    this.totalWearCost,
+    this.hasRunTotals = false,
     this.createdByUsername,
     this.filamentSlots = const [],
   });
@@ -233,6 +242,11 @@ class Archive {
   @JsonKey(defaultValue: false)
   final bool confirmRequested;
 
+  /// The print cleared its own plate (#3576); a reprint inherits it. Absent
+  /// (false) on an older server.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
+
   /// Why the print failed, or why a completed one was rejected — an i18n key
   /// from the failure-reason list, or free text an older web build wrote (see
   /// `failureReasonLabel`).
@@ -280,6 +294,21 @@ class Archive {
   final double? energyCost;
   final double? wearCost;
 
+  /// What all the runs of this file cost, summed as Statistics does (#3609);
+  /// the fields above stay the file's own and the first run's. Each is null
+  /// where no run has the figure. `total_cost` is the filament part only.
+  @JsonKey(name: 'total_cost')
+  final double? totalFilamentCost;
+  final double? totalEnergyKwh;
+  final double? totalEnergyCost;
+  final double? totalWearCost;
+
+  /// Whether the server sent the four totals at all. `run_count` is older than
+  /// they are, so a server between the two reports several runs and no totals;
+  /// null there means "not sent", where on a newer one it means "no figure".
+  @JsonKey(readValue: _sentRunTotals, defaultValue: false)
+  final bool hasRunTotals;
+
   final String? createdByUsername;
 
   /// The slicer's per-filament usage, one entry per AMS slot the print drew
@@ -304,9 +333,25 @@ class Archive {
       ? externalUrl
       : ((makerworldUrl ?? '').isNotEmpty ? makerworldUrl : null);
 
-  /// The three costs added up, or null when the server sent none of them.
+  /// The web card's rule (`totals` in `ArchivesPage.tsx`): with more than one
+  /// run the card shows what all of them cost, and a figure no run has stays
+  /// hidden rather than falling back to the first run's.
+  bool get showsRunTotals =>
+      runCount > 1 &&
+      (hasRunTotals ||
+          totalFilamentCost != null ||
+          totalEnergyKwh != null ||
+          totalEnergyCost != null ||
+          totalWearCost != null);
+
+  double? get shownFilamentCost => showsRunTotals ? totalFilamentCost : cost;
+  double? get shownEnergyKwh => showsRunTotals ? totalEnergyKwh : energyKwh;
+  double? get shownEnergyCost => showsRunTotals ? totalEnergyCost : energyCost;
+  double? get shownWearCost => showsRunTotals ? totalWearCost : wearCost;
+
+  /// The three shown costs added up, or null when there are none.
   double? get totalCost {
-    final parts = [?cost, ?energyCost, ?wearCost];
+    final parts = [?shownFilamentCost, ?shownEnergyCost, ?shownWearCost];
     return parts.isEmpty ? null : parts.reduce((a, b) => a + b);
   }
 

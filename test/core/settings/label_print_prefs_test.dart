@@ -220,4 +220,65 @@ void main() {
       expect(repo.loadLabelPrintPrefs().copies, 1);
     });
   });
+
+  group('the roll and the server\'s printer (#3612)', () {
+    test('survive a round trip, and junk costs one setting', () {
+      final back = LabelPrintPrefs.fromJson(
+        const LabelPrintPrefs(
+          rollTape: '29x90',
+          rollLength: 62.5,
+          printAfterSave: true,
+          destination: LabelDestination.serverPrinter,
+        ).toJson(),
+      );
+      expect(back.rollTape, '29x90');
+      expect(back.rollLength, 62.5);
+      expect(back.printAfterSave, isTrue);
+      expect(back.destination, LabelDestination.serverPrinter);
+
+      final junk = LabelPrintPrefs.fromJson({
+        'roll_tape': 99,
+        'roll_length': 'long',
+        'print_after_save': 'yes',
+      });
+      expect(junk.rollTape, isNull);
+      expect(junk.rollLength, isNull);
+      expect(junk.printAfterSave, isFalse);
+      expect(
+        LabelPrintPrefs.fromJson({'roll_length': 5000}).rollLength,
+        isNull,
+      );
+    });
+
+    LabelDestination go(
+      LabelDestination? chosen, {
+      required bool offered,
+      bool png = false,
+    }) => LabelPrintPrefs(destination: chosen).resolveDestination(
+      printerSet: false,
+      printerFits: false,
+      png: png,
+      serverOffered: offered,
+    );
+
+    test('is the default for a roll, and keeps a choice made by hand', () {
+      expect(go(null, offered: true), LabelDestination.serverPrinter);
+      expect(go(LabelDestination.share, offered: true), LabelDestination.share);
+      expect(
+        go(LabelDestination.serverPrinter, offered: true, png: true),
+        LabelDestination.serverPrinter,
+      );
+    });
+
+    test('a remembered server printer falls back where it is not offered', () {
+      expect(
+        go(LabelDestination.serverPrinter, offered: false),
+        LabelDestination.system,
+      );
+      expect(
+        go(LabelDestination.serverPrinter, offered: false, png: true),
+        LabelDestination.share,
+      );
+    });
+  });
 }

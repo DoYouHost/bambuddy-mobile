@@ -8,6 +8,7 @@ import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
@@ -19,8 +20,11 @@ class _HeldDeletes extends QueueRepository {
   final deletes = <int, Completer<bool>>{};
   Completer<void>? reorders;
 
+  List<({int id, int position})>? sent;
+
   @override
   Future<void> reorder(List<({int id, int position})> positions) {
+    sent = positions;
     reorderCalls++;
     return (reorders = Completer()).future;
   }
@@ -191,6 +195,101 @@ void main() {
     repository.reorders!.completeError(_refused);
     await first;
     expect(ids(container), [1, 2, 3, 4]);
+  });
+
+  // A label filter that hides row 2 (#3847).
+  bool shown(QueueItem item) => item.id != 2;
+
+  test('a failed filtered reorder puts every shifted row back', () async {
+    final (repository, container) = await open();
+    final notifier = container.read(queueProvider.notifier);
+
+    // 1, 3 and 4 are shown; 4 goes to the front of them.
+    final reorder = notifier.reorder(2, 0, shown: shown);
+    expect(ids(container), [4, 2, 1, 3]);
+    await pumpEventQueue();
+    repository.reorders!.completeError(_refused);
+    await reorder;
+
+    expect(ids(container), [1, 2, 3, 4]);
+  });
+
+  test('a filtered reorder keeps the positions the shown rows held', () async {
+    final (repository, container) = await open();
+    final reorder = container
+        .read(queueProvider.notifier)
+        .reorder(2, 0, shown: shown);
+    await pumpEventQueue();
+    repository.reorders!.complete();
+    await reorder;
+
+    expect(repository.sent, [
+      (id: 4, position: 1),
+      (id: 1, position: 3),
+      (id: 3, position: 4),
+    ]);
+  });
+
+  test('where positions are shared, every waiting row is numbered', () async {
+    final (repository, container) = await open();
+    // As a pipeline run leaves its jobs: all on position 0.
+    repository.active = [
+      for (final id in [1, 2, 3, 4])
+        QueueItem(id: id, position: 0, status: 'pending'),
+    ];
+    final reorder = container
+        .read(queueProvider.notifier)
+        .reorder(2, 0, shown: shown);
+    await pumpEventQueue();
+    repository.reorders!.complete();
+    await reorder;
+
+    expect(repository.sent, [
+      (id: 4, position: 1),
+      (id: 2, position: 2),
+      (id: 1, position: 3),
+      (id: 3, position: 4),
+    ]);
+  });
+
+  test('a poll that overlapped a drag is followed by another', () async {
+    final (repository, container) = await open();
+    final notifier = container.read(queueProvider.notifier);
+
+    final reorder = notifier.reorder(0, 2);
+    // The poll still reads the old order, then the server takes the drag.
+    await notifier.refresh();
+    expect(ids(container), [1, 2, 3, 4]);
+    repository.active = [
+      for (final (position, id) in [2, 3, 1, 4].indexed)
+        QueueItem(id: id, position: position + 1, status: 'pending'),
+    ];
+    repository.reorders!.complete();
+    await reorder;
+    await pumpEventQueue();
+
+    expect(ids(container), [2, 3, 1, 4]);
+  });
+
+  test('the typed filter survives the gate going off and on', () async {
+    final served = StateProvider<AsyncValue<bool>>(
+      (ref) => const AsyncData(true),
+    );
+    final container = ProviderContainer(
+      overrides: [queueLabelProvider.overrideWith((ref) => ref.watch(served))],
+    );
+    addTearDown(container.dispose);
+    container.listen(queueLabelFilterProvider, (_, _) {});
+    container.read(queueLabelQueryProvider.notifier).set('7652');
+    container.read(queueLabelFilterProvider);
+
+    container.read(served.notifier).state = const AsyncData(false);
+    expect(container.read(queueLabelFilterProvider), '');
+    // Disposal of what nothing watches happens between frames, not at once.
+    await container.pump();
+    container.read(served.notifier).state = const AsyncData(true);
+
+    expect(container.read(queueLabelFilterProvider), '7652');
   });
 
   test('indices from a list that has since shrunk change nothing', () async {

@@ -189,6 +189,18 @@ void main() {
     });
   });
 
+  test('the spool re-read exists only where the server answers it', () {
+    expect(
+      QueueSettings.fromSettings(const {
+        'queue_shortest_first': true,
+      }).known.contains(QueueSetting.rereadSpools),
+      isFalse,
+    );
+    expect(QueueSettings.patch(QueueSetting.rereadSpools, true), {
+      'queue_reread_unidentified_spools': true,
+    });
+  });
+
   group('withValue', () {
     test('changes the one setting and leaves the rest', () {
       final before = QueueSettings.fromSettings(const {

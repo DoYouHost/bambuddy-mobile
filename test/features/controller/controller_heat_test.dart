@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import 'controller_harness.dart';
 
 const _phone = Size(844, 390);
 
@@ -22,9 +23,11 @@ PrinterStatus _status({
   String state = 'IDLE',
   int? extruder,
   int? airduct,
+  bool? heater,
 }) => PrinterStatus(
   id: 1,
   connected: true,
+  supportsChamberHeater: heater,
   state: state,
   activeExtruder: extruder,
   airductMode: airduct,
@@ -52,41 +55,21 @@ void main() {
     Size size = _phone,
     bool refused = false,
   }) async {
-    useLogicalWindow(tester, size);
     commands = RecordingCommands();
-    SharedPreferences.setMockInitialValues({});
-    final sp = await SharedPreferences.getInstance();
-    await pumpPhone(
+    await pumpControllerPanel(
       tester,
-      const Scaffold(
-        body: Padding(
-          padding: EdgeInsets.all(16),
-          // Scaled as the screen scales its body.
-          child: ScaleToFit(child: ControllerHeat(printerId: 1)),
-        ),
-      ),
+      scaledControllerBody(const ControllerHeat(printerId: 1)),
+      status: status,
+      model: model,
+      size: size,
       overrides: [
-        sharedPreferencesProvider.overrideWithValue(sp),
-        noServerProfileOverride,
         printerCommandsRepositoryProvider.overrideWithValue(commands),
         if (refused)
           controlRefusedProvider(
             ControlPermission.control,
           ).overrideWithValue(true),
-        fixedDashboardOverride(
-          DashboardState(
-            printers: [
-              PrinterWithStatus(
-                printer: Printer(id: 1, name: 'P', model: model),
-                status: status,
-              ),
-            ],
-          ),
-        ),
-        inertStatusesOverride,
       ],
     );
-    await tester.pump();
   }
 
   Future<void> tapStep(WidgetTester tester, String id, {int index = 0}) async {
@@ -149,21 +132,18 @@ void main() {
       expect(find.text(pl.ctrlOff), findsNWidgets(2), reason: 'bed, chamber');
     });
 
-    testWidgets('plus raises the nozzle by one step', (tester) async {
-      await pump(tester, _status());
+    testWidgets(
+      'plus raises the nozzle and minus lowers the bed, one step each',
+      (tester) async {
+        await pump(tester, _status());
 
-      await tapStep(tester, 'controller.heat_plus');
+        await tapStep(tester, 'controller.heat_plus');
+        expect(commands.calls, ['nozzle:1:225:0']);
 
-      expect(commands.calls, ['nozzle:1:225:0']);
-    });
-
-    testWidgets('minus lowers the bed by one step', (tester) async {
-      await pump(tester, _status());
-
-      await tapStep(tester, 'controller.heat_minus', index: 1);
-
-      expect(commands.calls, ['bed:1:55']);
-    });
+        await tapStep(tester, 'controller.heat_minus', index: 1);
+        expect(commands.calls, ['nozzle:1:225:0', 'bed:1:55']);
+      },
+    );
 
     testWidgets('at zero the target reads Off and cannot go lower', (
       tester,
@@ -259,7 +239,7 @@ void main() {
     });
 
     testWidgets('holds a number to the ceiling of that heater', (tester) async {
-      await pump(tester, _status(), model: 'H2D');
+      await pump(tester, _status(heater: true), model: 'H2D');
       await openKeypad(tester, index: 2);
 
       await typeDigits(tester, '999');
@@ -708,7 +688,7 @@ void main() {
         // Chamber off, so its button says "Off" and not a number.
         await pump(
           tester,
-          _status(temps: dual),
+          _status(temps: dual, heater: true),
           model: 'H2D',
           size: size,
         );
@@ -873,10 +853,32 @@ void main() {
       expect(byLogId('controller.heat_plus'), findsNWidgets(2));
     });
 
+    // As the web: `supports_chamber_heater === true`, whatever the model.
+    for (final (model, heater) in [
+      ('X1E', true),
+      ('H2D', false),
+      ('H2D', null),
+    ]) {
+      testWidgets('takes a target on a $model the server says $heater of', (
+        tester,
+      ) async {
+        await pump(tester, _status(heater: heater), model: model);
+
+        expect(
+          byLogId('controller.heat_plus'),
+          findsNWidgets(heater == true ? 3 : 2),
+        );
+        expect(
+          find.text(pl.controllerNoChamberHeater),
+          heater == true ? findsNothing : findsOneWidget,
+        );
+      });
+    }
+
     testWidgets('of a printer with a heater has a stepper of its own', (
       tester,
     ) async {
-      await pump(tester, _status(), model: 'H2D');
+      await pump(tester, _status(heater: true), model: 'H2D');
 
       expect(find.text(pl.controllerNoChamberHeater), findsNothing);
       expect(byLogId('controller.heat_plus'), findsNWidgets(3));

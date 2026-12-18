@@ -48,6 +48,13 @@ class SlicerRepository {
     _serverVersion,
   );
 
+  /// Whether the slice form may offer the nozzle flow and side. A `rack` on a
+  /// `/slicer/loaded-spools` row outranks the version.
+  late final nozzlesCapability = ObservedCapability(
+    ServerFeature.sliceNozzles,
+    _serverVersion,
+  );
+
   /// GET /slicer/presets — printer/process/filament options across all tiers.
   Future<UnifiedPresets> presets({bool refresh = false}) => guard(() async {
     return _dio.getObject(
@@ -68,10 +75,12 @@ class SlicerRepository {
         final res = await _dio.get<Map<String, dynamic>>(
           Endpoints.slicerLoadedSpools,
         );
-        return parseJsonList(
+        final printers = parseJsonList(
           res.data?['printers'],
           LoadedSpoolPrinter.fromJson,
         );
+        nozzlesCapability.observeFirst(printers, (p) => p.reportsRack);
+        return printers;
       });
 
   /// Filament slots a model needs, one per **project** slot.
@@ -102,6 +111,21 @@ class SlicerRepository {
     required bool isArchive,
     int plateId = 1,
     bool fullSlots = true,
+  }) async => FilamentRequirement.parseList(
+    await filamentRequirementsBody(
+      id: id,
+      isArchive: isArchive,
+      plateId: plateId,
+      fullSlots: fullSlots,
+    ),
+  );
+
+  /// The body [filamentRequirements] parses; empty on any failure.
+  Future<Map<String, dynamic>> filamentRequirementsBody({
+    required int id,
+    required bool isArchive,
+    int plateId = 1,
+    bool fullSlots = true,
   }) async {
     final path = isArchive
         ? Endpoints.archiveFilamentRequirements(id)
@@ -114,9 +138,9 @@ class SlicerRepository {
           'plate_id': plateId,
         },
       );
-      return FilamentRequirement.parseList(res.data ?? const {});
+      return res.data ?? const {};
     } on DioException {
-      return const [];
+      return const {};
     }
   }
 

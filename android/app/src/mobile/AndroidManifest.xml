@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- "Share > Bambuddy" for a MakerWorld link; MakerWorldShareActivity has the
+             why of an activity of its own. Phone only. A filter cannot ask for the
+             links of one site, so the entry shows for any shared text. -->
+        <activity
+            android:name=".MakerWorldShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

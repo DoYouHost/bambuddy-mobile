@@ -4,8 +4,11 @@ import 'package:json_annotation/json_annotation.dart';
 
 import '../ams/fts_routing.dart';
 import '../ams/slot_addressing.dart';
+import '../printers/model_registry.dart';
+import '../printers/nozzle_rack.dart';
 import 'next_pause.dart';
 import 'panda_breath.dart';
+import 'queue_preheat.dart';
 import 'value_equality.dart';
 import 'json_utils.dart';
 
@@ -57,6 +60,7 @@ class PrinterStatus {
     this.awaitingPlateClear,
     this.hmsErrors,
     this.supportsDrying,
+    this.supportsChamberHeater,
     this.nozzles,
     this.nozzleRack,
     this.filaSwitch,
@@ -64,6 +68,7 @@ class PrinterStatus {
     this.trayChangeLog,
     this.extruderSlots,
     this.nextPause,
+    this.queuePreheat,
     this.pandaBreath,
   });
 
@@ -223,6 +228,12 @@ class PrinterStatus {
   /// (`supports_drying`, printer-level). Gates the AMS Dry action.
   final bool? supportsDrying;
 
+  /// Whether the printer has an active chamber heater, so takes a chamber target
+  /// (`supports_chamber_heater`). The web offers the control on `true` only
+  /// (`PrintersPage.tsx`). Every server with the route sends it, over REST and
+  /// not in a WebSocket frame.
+  final bool? supportsChamberHeater;
+
   /// Fitted nozzles, index 0 first (left/primary). Read for the diameter, which
   /// the AMS slot configuration has to send and which nothing else reports.
   @JsonKey(fromJson: _toNozzleListOrNull)
@@ -266,6 +277,18 @@ class PrinterStatus {
   @JsonKey(fromJson: nextPauseFromJson)
   final NextPause? nextPause;
 
+  /// The queue job heating this printer before it is sent (#3839). **Not
+  /// inherited by [mergedWith]**, as [nextPause] is not: carried forward, a
+  /// stage that ended would stay on the card.
+  @JsonKey(fromJson: queuePreheatFromJson)
+  final QueuePreheat? queuePreheat;
+
+  /// [queuePreheat] where a screen shows it: a running print outranks it, as on
+  /// the web, and a printer that does not answer shows no stage. The server
+  /// keeps the soak of one that dropped, and a REST read of it is not merged.
+  QueuePreheat? get shownPreheat =>
+      isPrinting || connected == false ? null : queuePreheat;
+
   /// The BIQU Panda Breath bound to this printer, null without one and on a
   /// server before #1466. **Not inherited by [mergedWith]**, for the reason
   /// [nextPause] is not: the server writes the key into every status with null
@@ -292,6 +315,39 @@ class PrinterStatus {
     amsSwitchInlet: amsSwitchInlet,
   );
 
+  /// On a hotend rack (H3C, P3C), the hotend a slot feeds: rack AMS slot k and
+  /// external input 255 - k feed hotend k alone (`rackHotendForSlot`,
+  /// `utils/rackHotend.ts`). [position] is 0-based, [nozzle] null while the
+  /// printer lists none there. Null for every other slot and printer.
+  RackHotend? rackHotendForSlot(int amsId, int trayId) {
+    final layout = trayLayout;
+    final int position;
+    if (amsId == externalHolderUnit) {
+      if (!layout.rack) return null;
+      position = externalHotend(externalTrayId(trayId));
+    } else if (isRackAms(layout.amsTypeOf(amsId))) {
+      position = trayId;
+    } else {
+      return null;
+    }
+    final nozzle = nozzleRack?.firstWhereOrNull(
+      (n) => n.id == 16 + position || (n.id == 0 && n.addrId == position),
+    );
+    return (position: position, nozzle: nozzle);
+  }
+
+  /// The flow of the nozzle one AMS slot feeds, null when the printer has not
+  /// said. A rack slot answers for its own hotend only: the toolhead's nozzle
+  /// says nothing about another one.
+  NozzleFlow? nozzleFlowFor(int amsId, int trayId) {
+    final hotend = rackHotendForSlot(amsId, trayId);
+    if (hotend != null) return nozzleFlowOf(hotend.nozzle?.nozzleType);
+    final fitted = nozzles ?? const <NozzleInfo>[];
+    final own = fitted.elementAtOrNull(extruderForSlot(amsId, trayId) ?? 0);
+    return nozzleFlowOf(own?.nozzleType) ??
+        nozzleFlowOf(fitted.firstOrNull?.nozzleType);
+  }
+
   /// Diameter of the nozzle one AMS slot feeds, as the string the server and the
   /// printer both use (`0.4`). Null when the printer has not reported its
   /// nozzles, and null when it wears two different ones and nothing says which
@@ -302,6 +358,8 @@ class PrinterStatus {
   /// one is an empty stub, which is why the count proves nothing and the
   /// distinct *reported* diameters are what decide whether the side matters.
   String? nozzleDiameterFor(int amsId, int trayId) {
+    final rack = rackHotendForSlot(amsId, trayId)?.nozzle?.nozzleDiameter;
+    if (rack != null && rack.trim().isNotEmpty) return rack.trim();
     final fitted = nozzles ?? const <NozzleInfo>[];
     final reported = [for (final n in fitted) n.nozzleDiameter?.trim() ?? ''];
     final distinct = reported.where((d) => d.isNotEmpty).toSet();
@@ -360,6 +418,7 @@ class PrinterStatus {
     awaitingPlateClear,
     hmsErrors,
     supportsDrying,
+    supportsChamberHeater,
     nozzles,
     nozzleRack,
     filaSwitch,
@@ -368,6 +427,7 @@ class PrinterStatus {
     trayChangeLog,
     nextPause,
     pandaBreath,
+    queuePreheat,
   ];
 
   /// Value equality — `ingestPoll` uses this to skip publishing a merged
@@ -450,6 +510,8 @@ class PrinterStatus {
       awaitingPlateClear: awaitingPlateClear ?? previous.awaitingPlateClear,
       hmsErrors: hmsErrors ?? previous.hmsErrors,
       supportsDrying: supportsDrying ?? previous.supportsDrying,
+      supportsChamberHeater:
+          supportsChamberHeater ?? previous.supportsChamberHeater,
       nozzles: nozzles ?? previous.nozzles,
       nozzleRack: nozzleRack ?? previous.nozzleRack,
       filaSwitch: filaSwitch ?? previous.filaSwitch,
@@ -458,8 +520,19 @@ class PrinterStatus {
       trayChangeLog: trayChangeLog ?? previous.trayChangeLog,
       nextPause: nextPause,
       pandaBreath: pandaBreath,
+      queuePreheat: queuePreheat,
     )._clearedIfOffline();
   }
+
+  /// This status with the plate-clear gate released, ahead of the server
+  /// saying so. What [mergedWith] never inherits has to be carried by hand.
+  PrinterStatus plateGateCleared() => PrinterStatus(
+    id: id,
+    awaitingPlateClear: false,
+    nextPause: nextPause,
+    pandaBreath: pandaBreath,
+    queuePreheat: queuePreheat,
+  ).mergedWith(this);
 
   /// Blank runtime telemetry when the printer is disconnected. On the backend an
   /// MQTT drop flips `connected:false` but never clears the last-known state
@@ -488,8 +561,8 @@ class PrinterStatus {
   /// wins over the inherited value in [mergedWith] the same as any other field.
   ///
   /// Kept: identity/hardware
-  /// (`name`/`model`/`supportsDrying`/`nozzles`/`nozzleRack`/`filaSwitch`/
-  /// `amsFilamentBackup`),
+  /// (`name`/`model`/`supportsDrying`/`supportsChamberHeater`/`nozzles`/
+  /// `nozzleRack`/`filaSwitch`/`amsFilamentBackup`),
   /// the physical AMS inventory
   /// (`ams`/`vtTray`/`amsExtruderMap`/`amsSwitchInlet`/`extruderSlots`/`trayNow`/`activeExtruder`)
   /// which survives a power-off, and `hmsErrors` — [PrintMonitor] pauses its HMS
@@ -503,6 +576,7 @@ class PrinterStatus {
       connected: false,
       model: model,
       supportsDrying: supportsDrying,
+      supportsChamberHeater: supportsChamberHeater,
       nozzles: nozzles,
       nozzleRack: nozzleRack,
       exhaustFanPresent: exhaustFanPresent,
@@ -530,16 +604,13 @@ class PrinterStatus {
   }
 
   /// Whether this model calls its enclosure fan the *exhaust* fan rather than
-  /// the chamber fan. P2S/X2D follow the printer's own screen and Bambu Studio
-  /// here; every other enclosed model (X1/P1S/H2*) says "chamber". Mirrors the
-  /// server's `uses_exhaust_fan_label`, including its normalization, so a model
-  /// reported as an internal code (`N7`/`N6`) resolves the same way.
-  bool get usesExhaustFanLabel => const {
-    'P2S',
-    'X2D',
-    'N7',
-    'N6',
-  }.contains(model?.trim().toUpperCase().replaceAll(RegExp(r'[ -]'), ''));
+  /// the chamber fan, as Bambu Studio does on the P2S, X2D, H2, H3C and P3C.
+  /// Mirrors the server's `uses_exhaust_fan_label`
+  /// (`EXHAUST_FAN_LABEL_MODELS`, #3521, #3737), including its normalization, so
+  /// a model reported as an internal code resolves the same way.
+  bool get usesExhaustFanLabel =>
+      (printerModelOf(model)?.fan ?? EnclosureFan.chamber) !=
+      EnclosureFan.chamber;
 
   /// Whether to offer the enclosure fan (big fan 2) at all.
   ///
@@ -548,10 +619,12 @@ class PrinterStatus {
   /// so the speed alone cannot tell a fitted machine from a base one. Servers
   /// from 1.2.5.2 answer that with [exhaustFanPresent]; older ones don't know,
   /// and `null` there keeps the pre-1.2.5.2 behaviour of showing the fan rather
-  /// than hiding a control that works.
+  /// than hiding a control that works. Everywhere else the fan is built in and
+  /// always offered (`MODELS_WITH_EXHAUST_KIT`, `PrintersPage.tsx`).
   bool get chamberFanAvailable =>
       bigFan2Speed != null &&
-      (!usesExhaustFanLabel || (exhaustFanPresent ?? true));
+      (printerModelOf(model)?.fan != EnclosureFan.exhaustKit ||
+          (exhaustFanPresent ?? true));
 
   /// true = heating, false = cooling, null = none/unknown mode.
   bool? get airductIsHeating => switch (airductMode) {
@@ -947,6 +1020,24 @@ class AmsUnit with ValueEquality {
   /// The H3C's nine-slot AMS 3H.
   bool get isAms3h => unitAmsType(id ?? -1, amsType) == AmsType.zmultiA;
 
+  /// The P3C's seven-slot AMS 3P.
+  bool get isAms3p => unitAmsType(id ?? -1, amsType) == AmsType.zmultiB;
+
+  /// Whether the server takes Load and Unload for this unit's slots. Only the
+  /// AMS 3P can say no: a server that sends no [AmsTray.inHotend] refuses its
+  /// tray ids with a 400.
+  bool get takesSlotCommands =>
+      !isAms3p || (trays ?? const <AmsTray>[]).any((t) => t.inHotend != null);
+
+  /// Whether any slot of a rack AMS has its filament in its hotend: what the
+  /// web's Unload all waits for (`rackHasLoadedSlot`). A server without
+  /// [AmsTray.inHotend] can only say it of the AMS 3H, through the state.
+  bool get hasRackSlotInHotend =>
+      isRackAms(unitAmsType(id ?? -1, amsType)) &&
+      (trays ?? const <AmsTray>[]).any(
+        (t) => t.inHotend ?? (isAms3h && t.state == ams3hTrayInHotend),
+      );
+
   /// Wider than [isDrying]: the web lights the dryer through every phase from
   /// checking to stopping (`ams3hDryerActive`, `PrintersPage.tsx`), not only 2.
   /// Unlike the web's dryer box, a parked timer stays dark — the server flags
@@ -1014,10 +1105,12 @@ class AmsTray with ValueEquality {
     this.remain,
     this.trayInfoIdx,
     this.caliIdx,
+    this.k,
     this.tagUid,
     this.trayUuid,
     this.state,
     this.exists,
+    this.inHotend,
   });
 
   factory AmsTray.fromJson(Map<String, dynamic> json) =>
@@ -1050,6 +1143,10 @@ class AmsTray with ValueEquality {
   @JsonKey(fromJson: toIntOrNull)
   final int? caliIdx;
 
+  /// Pressure advance the slot prints with, as the server resolves it.
+  @JsonKey(fromJson: toDoubleOrNull)
+  final double? k;
+
   /// RFID identifiers of the physical spool in the slot. The server sends both
   /// as null when the firmware reports an unwritten tag (empty or all-zero
   /// string), so a non-null value here means a real, readable tag.
@@ -1064,6 +1161,12 @@ class AmsTray with ValueEquality {
   /// The firmware's presence bit (`tray_exist_bits`); null where the printer
   /// did not send it, and always on an external spool.
   final bool? exists;
+
+  /// A rack AMS slot's filament is in its hotend (server #3737, null on any
+  /// other unit and from an older server). The server decides it: the AMS 3H
+  /// from [state], the AMS 3P from its hotends, as it reports the same state
+  /// for every slot.
+  final bool? inHotend;
 
   /// Why a slot with no material is blank: `amsHelpers.ts::getEmptySlotKind`.
   /// [EmptySlotKind.unconfigured] is a spool the printer sees but cannot name
@@ -1104,10 +1207,12 @@ class AmsTray with ValueEquality {
     remain,
     trayInfoIdx,
     caliIdx,
+    k,
     tagUid,
     trayUuid,
     state,
     exists,
+    inHotend,
   ];
 }
 
@@ -1132,6 +1237,9 @@ class NozzleInfo with ValueEquality {
   @override
   List<Object?> get props => [nozzleType, nozzleDiameter];
 }
+
+/// The hotend a slot feeds: its 0-based rack position, and the nozzle there.
+typedef RackHotend = ({int position, NozzleRackSlot? nozzle});
 
 /// One position of the H2C's six-nozzle tool-changer rack, from `nozzle_rack`.
 ///

@@ -68,14 +68,6 @@ class _FailingJwtStore extends InMemoryCredentialsStore {
   }
 }
 
-ResponseBody _json(Object body, int status) => ResponseBody.fromString(
-  jsonEncode(body),
-  status,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
-
 void main() {
   late Dio dio;
   late DioAdapter adapter;
@@ -960,7 +952,7 @@ void main() {
   group('silentReLogin', () {
     test('null when nothing was remembered, and no request is made', () async {
       final counting = _CountingAdapter(
-        (o, _) async => _json(<String, dynamic>{}, 200),
+        (o, _) async => jsonReply(<String, dynamic>{}, 200),
       );
       final localDio = Dio()..httpClientAdapter = counting;
       final localService = AuthService(bareDio: localDio, credentials: store);
@@ -1151,7 +1143,7 @@ void main() {
       final gate = Completer<void>();
       final counting = _CountingAdapter((options, _) async {
         await gate.future;
-        return _json(readFixture('login_response_ok.json'), 200);
+        return jsonReply(readFixture('login_response_ok.json'), 200);
       });
       final localDio = Dio()..httpClientAdapter = counting;
       final localService = AuthService(bareDio: localDio, credentials: store);
@@ -1176,7 +1168,8 @@ void main() {
         ..username = 'tester'
         ..password = 'sekret';
       final counting = _CountingAdapter(
-        (options, _) async => _json(readFixture('login_response_ok.json'), 200),
+        (options, _) async =>
+            jsonReply(readFixture('login_response_ok.json'), 200),
       );
       final localDio = Dio()..httpClientAdapter = counting;
       final localService = AuthService(bareDio: localDio, credentials: store);
@@ -1195,8 +1188,8 @@ void main() {
           ..password = 'sekret';
         final counting = _CountingAdapter(
           (options, callNo) async => callNo == 1
-              ? _json({'detail': 'Internal Server Error'}, 500)
-              : _json(readFixture('login_response_ok.json'), 200),
+              ? jsonReply({'detail': 'Internal Server Error'}, 500)
+              : jsonReply(readFixture('login_response_ok.json'), 200),
         );
         final localDio = Dio()..httpClientAdapter = counting;
         final localService = AuthService(bareDio: localDio, credentials: store);
@@ -1222,7 +1215,7 @@ void main() {
         ..username = 'tester'
         ..password = 'stare-haslo';
       final counting = _CountingAdapter(
-        (options, _) async => _json({'detail': 'no'}, status),
+        (options, _) async => jsonReply({'detail': 'no'}, status),
       );
       final rejections = <SignInReason>[];
       final localService = AuthService(
@@ -1419,7 +1412,7 @@ void main() {
       // `TwoFAVerifyResponse` carries the same `user` object as a one-step
       // login, so the code path that has it must not throw it away.
       final r = recording(
-        (o) async => _json({
+        (o) async => jsonReply({
           'access_token': 'eyJ.po.2fa',
           'user': {
             'id': 9,
@@ -1444,7 +1437,7 @@ void main() {
 
     test('finishing 2FA drops a pair saved by an earlier sign-in', () async {
       final r = recording(
-        (o) async => _json({'access_token': 'eyJ.po.2fa'}, 200),
+        (o) async => jsonReply({'access_token': 'eyJ.po.2fa'}, 200),
       );
       r.store
         ..username = 'previous'
@@ -1466,7 +1459,7 @@ void main() {
       // (`peek_pre_auth_token`). Dio carries no cookie jar, so losing this
       // header turns every correct code into "invalid or expired token".
       final r = recording(
-        (o) async => _json({'access_token': 'eyJ.po.2fa'}, 200),
+        (o) async => jsonReply({'access_token': 'eyJ.po.2fa'}, 200),
       );
 
       await r.service.verifyTwoFactor(
@@ -1486,7 +1479,9 @@ void main() {
       // A reverse proxy that strips Set-Cookie leaves us nothing to send. Made
       // up values would fail the comparison anyway; the omission is what the
       // log record marks so the report points at the proxy.
-      final r = recording((o) async => _json({'access_token': 'eyJ.x'}, 200));
+      final r = recording(
+        (o) async => jsonReply({'access_token': 'eyJ.x'}, 200),
+      );
 
       await r.service.verifyTwoFactor(
         baseUrl: baseUrl,
@@ -1504,7 +1499,9 @@ void main() {
     test('the code is trimmed and upper-cased before it goes out', () async {
       // The server's own validator rejects surrounding space with a 422 and
       // upper-cases backup codes; both are one keyboard slip away on a watch.
-      final r = recording((o) async => _json({'access_token': 'eyJ.x'}, 200));
+      final r = recording(
+        (o) async => jsonReply({'access_token': 'eyJ.x'}, 200),
+      );
 
       await r.service.verifyTwoFactor(
         baseUrl: baseUrl,
@@ -1532,7 +1529,7 @@ void main() {
           AppErrorCode.twoFactorChallengeExpired,
         ),
       ]) {
-        final r = recording((o) async => _json({'detail': detail}, 401));
+        final r = recording((o) async => jsonReply({'detail': detail}, 401));
         await expectLater(
           r.service.verifyTwoFactor(
             baseUrl: baseUrl,
@@ -1550,7 +1547,7 @@ void main() {
     test('a 401 with no detail is read as a wrong code', () async {
       // The recoverable reading: it costs the user one more attempt, while the
       // other way round would throw away a challenge that still works.
-      final r = recording((o) async => _json(<String, dynamic>{}, 401));
+      final r = recording((o) async => jsonReply(<String, dynamic>{}, 401));
       await expectLater(
         r.service.verifyTwoFactor(
           baseUrl: baseUrl,
@@ -1571,7 +1568,7 @@ void main() {
     test('429 stays the rate limit, not a wrong code', () async {
       // 5 failed attempts per 15 minutes, checked before the code — a correct
       // one gets this too, and "wrong code" would have them retyping forever.
-      final r = recording((o) async => _json({'detail': 'Too many'}, 429));
+      final r = recording((o) async => jsonReply({'detail': 'Too many'}, 429));
       await expectLater(
         r.service.verifyTwoFactor(
           baseUrl: baseUrl,
@@ -1592,7 +1589,7 @@ void main() {
     test('400 means this method is gone, so offer another', () async {
       final r = recording(
         (o) async =>
-            _json({'detail': 'TOTP is not enabled for this user'}, 400),
+            jsonReply({'detail': 'TOTP is not enabled for this user'}, 400),
       );
       await expectLater(
         r.service.verifyTwoFactor(
@@ -1612,7 +1609,9 @@ void main() {
     });
 
     test('a 200 with no token stores nothing', () async {
-      final r = recording((o) async => _json({'token_type': 'bearer'}, 200));
+      final r = recording(
+        (o) async => jsonReply({'token_type': 'bearer'}, 200),
+      );
       await expectLater(
         r.service.verifyTwoFactor(
           baseUrl: baseUrl,
@@ -1635,7 +1634,7 @@ void main() {
       // `/2fa/email/send` consumes the token it is given and issues another.
       // Carrying the old one forward is a guaranteed 401 at verification.
       final r = recording(
-        (o) async => _json({
+        (o) async => jsonReply({
           'message': 'Code sent',
           'pre_auth_token': 'pre-auth-2',
         }, 200),
@@ -1663,7 +1662,9 @@ void main() {
     test('a send that answers without a token keeps the old one', () async {
       // The server only re-issues after consuming, so a 200 with no token
       // means the original is still the live one.
-      final r = recording((o) async => _json({'message': 'Code sent'}, 200));
+      final r = recording(
+        (o) async => jsonReply({'message': 'Code sent'}, 200),
+      );
 
       final refreshed = await r.service.sendEmailOtp(
         baseUrl: baseUrl,
@@ -1680,7 +1681,7 @@ void main() {
         // only route around by picking another factor.
         final r = recording(
           (o) async =>
-              _json({'detail': 'Email service is not configured'}, 500),
+              jsonReply({'detail': 'Email service is not configured'}, 500),
         );
         await expectLater(
           r.service.sendEmailOtp(baseUrl: baseUrl, challenge: challenge),
@@ -1698,7 +1699,7 @@ void main() {
     test('a failed send leaves the challenge for a retry', () async {
       // The server rolls the transaction back, so the token it was handed is
       // still valid — the caller keeps using the challenge it already has.
-      final r = recording((o) async => _json({'detail': 'nope'}, 500));
+      final r = recording((o) async => jsonReply({'detail': 'nope'}, 500));
 
       await expectLater(
         r.service.sendEmailOtp(baseUrl: baseUrl, challenge: challenge),
@@ -1721,7 +1722,7 @@ void main() {
         ..password = 'sekret'
         ..jwt = 'wygasly';
       final counting = _CountingAdapter(
-        (options, _) async => _json({
+        (options, _) async => jsonReply({
           'requires_2fa': true,
           'pre_auth_token': 'pre-auth-xyz',
           'two_fa_methods': ['totp'],

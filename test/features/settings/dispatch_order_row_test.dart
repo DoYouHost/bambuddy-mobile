@@ -14,12 +14,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import 'queue_settings_pump.dart';
 
 /// The any-model order (server #2915, 1.3.2) on the queue settings screen: a
 /// select that exists only where the server answered the key, writes that key
 /// alone, and puts the old value back when the server refuses.
 void main() {
-  late DioAdapter server;
   late RequestLog log;
 
   /// The block a 1.3.2 server answers; [order] null leaves the key out, as a
@@ -37,27 +37,13 @@ void main() {
     AuthMode authMode = AuthMode.none,
     double textScale = 1,
     void Function(DioAdapter server)? routes,
-  }) async {
-    usePhoneWindow(tester, dp: 2400);
-    final dio = testDio();
-    server = mockServer(dio)
-      ..onGet(Endpoints.appSettings, (s) => s.reply(200, served));
-    routes?.call(server);
-    log = captureRequests(dio);
-    await pumpPhone(
-      tester,
-      const QueueSettingsScreen(),
-      builder: textScaled(textScale),
-      overrides: [
-        fakeServerProfileOverride(authMode: authMode),
-        currentUserOverride(null),
-        serverSettingsRepositoryProvider.overrideWithValue(
-          ServerSettingsRepository(dio),
-        ),
-      ],
-    );
-    await tester.pumpAndSettle();
-  }
+  }) async => log = await pumpQueueSettings(
+    tester,
+    served,
+    authMode: authMode,
+    textScale: textScale,
+    routes: routes,
+  );
 
   Finder combo() => byLogId('queue_settings.dispatch_order');
 

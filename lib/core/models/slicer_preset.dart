@@ -17,6 +17,7 @@ class SlicerPreset {
     this.filamentType,
     this.filamentColour,
     this.compatiblePrinters,
+    this.inherits,
   });
 
   factory SlicerPreset.fromJson(Map<String, dynamic> json) => SlicerPreset(
@@ -28,6 +29,7 @@ class SlicerPreset {
     compatiblePrinters: (json['compatible_printers'] as List?)
         ?.whereType<String>()
         .toList(),
+    inherits: json['inherits'] as String?,
   );
 
   /// One of `local`, `orca_cloud`, `cloud`, `standard`.
@@ -39,6 +41,10 @@ class SlicerPreset {
   final String? filamentType;
   final String? filamentColour;
   final List<String>? compatiblePrinters;
+
+  /// The preset a printer preset was saved from (server #3250): a profile under
+  /// a name of the user's own says its model and nozzle only there.
+  final String? inherits;
 
   bool get isLocal => source == 'local';
 

@@ -81,6 +81,34 @@ is unknown.
 several sliced files, one job, whichever printer frees up first.
 `LibraryRepository.variantsCapability` observes it and outranks the row.
 
+Folding a group into one card in the File Manager (#3628) has no row of its own:
+the listing is asked `with_variant_members`, which an older server ignores, and a
+file with no `variant_position` is never folded.
+
+### Queue preheat (#3839) — no row
+
+`queue_preheat` in a printer status and `preheat_note` on a job are read when
+they are there; an older server sends neither and `POST /queue/{id}/start-now`
+is only reachable from the stage they describe.
+
+### Server label printer (#3612) — no version row
+
+Printing is offered from `GET /settings/ui-flags`: a server with the feature
+always names `label_printer_configured` there (true or false), an older one does
+not, and its absence hides the roll format, the print destination, the spool
+form's checkbox and the project label. Every user may read the flags; the
+printer's address is not in them. The settings screen goes by the
+`label_printer_*` keys of `GET /settings`, because a write to a server without
+them is dropped in silence. Printing needs `inventory:update` (spools) or
+`projects:update` (projects), the settings `settings:update`.
+
+### 3D Filament Profiles (#2981) — no version row
+
+`ThreeDfpRepository.capability` is probed with `GET /threedfp/status`: 404 on an
+older server, 403 for a user without `threedfp:auth` or a key without cloud
+access. The spool links are inventory data with no such fence, so a linked spool
+shows its filament to anyone who may read the inventory.
+
 ### sliceLayoutOptions — 1.2.6 (server #2548)
 
 `auto_orient` / `auto_arrange` on `SliceRequest`. **The reference silent drop:**
@@ -342,6 +370,18 @@ firmware ignores soft endstops on MQTT G-code. So it is decided in
 
 `test/contract/bed_jog_contract_test.dart` reads the G-code the server
 publishes to the stand-in printer, which is the only place the sign is visible.
+
+## Not a row: camera access for one's own prints (server #3854)
+
+`camera:view_own` lets an account watch a printer only while it runs a queue job
+the account created. Nothing is gated: only a server with the feature can grant
+the permission, so on an older one no account holds it and the app asks nothing
+new. `cameraAccessProvider` (`lib/features/camera/camera_access.dart`) is the
+web's rule: `camera:view` always; `camera:view_own` while a print runs and
+`GET /printers/{id}/camera/access` says yes, asked again every 30 s, on another
+file and after regained contact. The server ends such a stream with the print
+and answers the next request 403, on which the full-screen view asks again at
+once. An API key cannot hold the permission.
 
 ## From latch to screen
 
@@ -761,3 +801,154 @@ The three routes settle nothing: a 404 there is a printer gone, a 403 a missing
 the hub entry until the first printer listing comes back without the key. On 1.2.5 the
 three routes answer 405, not 404 (a `GET` route takes the path); the app never calls
 them there, so nothing reads that status.
+
+### ams3hUnloadAll — 1.3.3 (server #3531, commit e45aead)
+
+`POST /printers/{id}/ams/unload-all`: unloads every AMS 3H slot of an H3C whose filament
+is in its hotend, one after another, as the printer's own Unload All. The commit landed
+on the 1.3.3b1 dailies on 2026-11-21, so the row is 1.3.3 and the release that carries it
+is not out yet. Measured on the images (`h3c_contract_test.dart`): 1.3.2 answers 404 or
+405 to the path, the 1.3.3b1 daily serves it. A refusal and not a silent drop, but the app
+sends nothing until the row says yes, so nothing is observed and the row decides. Being early costs one 404 shown after a tap, on a 1.3.3b1 daily older
+than the commit; being late hides the button, as every app version before this one did.
+The route's own refusals are 400 (no AMS 3H on the printer, or the printer not connected)
+and 409 (no slot has its filament in the hotend). The button's visibility rule (`state == 27`
+on a tray of the unit) and its lock while the printer is out of reach keep both from being
+common, but a frame that went stale between the render and the tap still gets a 409, which
+the button words (`amsUnloadAllNoneLoaded`).
+
+The P3C's AMS 3P uses the same route and button (server #3737, commit 4c6996e7). Its tray
+state is 27 whether loaded or not, so the button, and Load and Unload on its slots, follow
+the tray's `in_hotend`, which arrived with the route's support for it. A server that sends
+none refuses the AMS 3P's tray ids (37-43) with a 400, and the app offers neither
+(`AmsUnit.takesSlotCommands`, `p3c_contract_test.dart`).
+
+### queueDuplicate — 1.3.3 (server #3440, commit 42cd1fc)
+
+`POST /queue/duplicate` with `{item_ids}` (1 to 500): another copy of each queued or
+printing job at the end of the queue, cloned on the server so it keeps what the queue
+response cannot carry (project, rack pick, a virtual printer job's slicer mapping). The
+answer is `{created_ids, skipped_count}`: a job the caller may not see or queue, one that
+is not `pending` or `printing`, and a printer-card upload whose file goes when the
+original dispatches, are skipped and counted, never refused, so a 200 is not "all done".
+The commit landed on the 1.3.3b1 dailies on 2026-11-22, so the row is 1.3.3 and the release
+that carries it is not out yet. Measured on the images (`queue_duplicate_contract_test.dart`):
+1.3.2 answers 404 or 405 to the path, the 1.3.3b1 daily serves it. A refusal and not a
+silent drop, but the app sends nothing until the row says yes, so nothing is observed and
+the row decides. Being early costs one 404 shown after a tap, on a 1.3.3b1
+daily older than the commit; being late hides the action, as every app version before this
+one did. The request is cut into pieces of 500 ids, the route's own limit.
+
+### sliceNozzles — 1.3.3 (server #3136, #3270, #3814)
+
+`nozzle_volume_type` and `filament_map` on a slice request, `filament_map` on a
+slicer pipeline, and `nozzles` / `rack` on `GET /slicer/loaded-spools`.
+**A silent drop below it**: `SliceRequest` and the pipeline schemas take the
+unknown field and say nothing, so a High Flow or a Left pick would slice as if
+never made. `SlicerRepository.nozzlesCapability` observes `rack` on a
+loaded-spools row, which outranks the version; with no printer online the
+version decides. The 1.3.3b1 dailies from 2026-11-22 to 12-02 have the flow and
+the sides without `0` (auto) and without `rack`: they are offered by version and
+answer 422 to a map with a 0 in it. `latest` (1.3.2) has none of it.
+
+### clearsPlate — 1.3.3 (server #3576, commit b55335e)
+
+`clears_plate` on a queue job, a library file and an archive: the job skips the
+plate-clear confirmation after it (a plate-swap rig swapped the plate itself). On the
+create, the update and the bulk update of the queue, on the library upload and file update,
+and read back on every one of those rows. **A silent drop below it**: `PrintQueueItemCreate`,
+`PrintQueueItemUpdate` and `FileUpdate` take an unknown field and say nothing, so a switch
+that looked saved would change nothing, and the control is hidden, not merely left unsent.
+Both repositories observe the key on their own listing into one latch
+(`clearsPlateCapabilityProvider`), which outranks the row, since the key's presence
+answers outright what a version can only suggest. Landed on the 1.3.3b1 dailies on
+2026-11-26; `latest` (1.3.2) has no key. Switching it **on** takes `printers:clear_plate`
+and is refused with a 403 whose sentence names it; switching it off, and an edit that sends
+the value a job already has, take nothing (`server-contract-traps.md`).
+
+### groupFilamentRules — 1.3.3 (server #3522, commit 33ecb151)
+
+`restrict_filaments`, `filament_rule_mode` and `filament_rules` on a group, and
+`filament_policies` on `/auth/me`.
+
+- **An older server:** drops the three keys from a create or an update without a
+  word, so an editor offered there would save nothing.
+- **How it is observed:** `restrict_filaments` on a row of `GET /groups/`. The
+  print side needs no gate: an older `/auth/me` has no `filament_policies`, which
+  reads as "every filament".
+- **Server enforcement:** `POST /queue/` answers 403 naming the filament; the
+  scheduler holds a job created any other way.
+
+### queueLabel — 1.3.3 (server #3847, commit 93e9174d)
+
+The user's own label on a queue job (an order number), `?label=` on
+`GET /queue/history` and on `POST /queue/history/clear`.
+
+- **An older server:** drops `label` from a create, an update or a bulk update
+  without a word, and a bulk update of the label alone is a 400 ("No fields to
+  update"). The field, the card's label and the filter are hidden there.
+- **How it is known:** `QueueRepository.labelCapability` watches for the `label`
+  key on queue rows; before any row, the version.
+- **Being early costs:** a typed label that is not stored, and a label-only bulk
+  edit answered with that 400. A filtered clear is not left to the version: a
+  server without labels ignores `?label=` and would clear the whole history, so
+  `clearHistory` sends it only after a row has shown the field.
+
+### projectFileStatus — 1.3.3 (server #3745, commit e16bc4af)
+
+`queued_count`, `printing_count`, `failed_count` and `rejected_count` beside
+`completed_count` on `GET /projects/{id}/file-progress`; `completed_count` also
+stops counting runs the user rejected.
+
+- **An older server:** sends the finished count alone, so the others would read
+  zero and a file whose prints all failed would look untouched. The per-file
+  status line, the filter and the planned sets are hidden there; the complete
+  sets bar stays.
+- **How it is known:** `ProjectsRepository.fileStatusCapability` watches for
+  `queued_count` on the rows; an empty answer leaves it to the version.
+- **Being early costs:** filters that show nothing under Queued and Printing.
+
+### queueTodo — 1.3.3 (server #3615, commit 7439170)
+
+`GET /queue/todo`: what the waiting queue needs a person for, grouped by printer or by
+model. A route, so an older server answers an error and not a silent drop, but not a plain
+404: `todo` falls into the `/queue/{item_id}` path capture and answers **422** ("not an
+int"), which is why the app reads 404, 405 and 422 as "no route" (`treatPathCaptureAsAbsent`)
+and 403 as this session's refusal. `QueueRepository.todoCapability` observes it on the
+route itself and outranks the row; the row only decides before the first answer. The
+provider does not ask a server it has seen answer no. Landed on the 1.3.3b1 dailies on
+2026-11-30; `latest` (1.3.2) answers no (`queue_todo_contract_test.dart` keeps both halves
+true).
+
+### maintenanceLog — 1.3.2 (server #3557, commit fab0025)
+
+A log of every maintenance reset, with who made it, when, the printer's running hours and
+the comment: `GET /maintenance/printers/{id}/log` (pages of 1..500, newest first, `{items,
+total}`), the CSV of one printer (`.../log/export`) and of every printer
+(`/maintenance/log/export`), the cleanup of entries older than N days (`DELETE
+.../log?older_than_days=`, 1..36500, for one printer or all) and the delete of one entry
+(`DELETE /maintenance/log/{id}`, which does not undo the reset). The commit landed on the
+1.3.2b1 dailies on 2026-11-17 and is in the 1.3.2 release: measured on the images
+(`maintenance_log_contract_test.dart`), 1.3.2 and the 1.3.3b1 daily both serve it. A server
+before it was not measured; the routes are new, so 404 or 405 is the expectation. The app
+asks for nothing until the row says yes, so nothing is observed and the row decides; being
+early costs one 404 on a 1.3.2b1 daily older than the commit.
+
+What an API key can do, per surface: reading the log and both exports is `can_read_status`
+(full); the cleanup and the delete need `maintenance:delete`, which maps to
+`can_manage_maintenance` only. A key without it reads and exports but is refused (403) on
+the other two. The CSV starts with a byte order mark (so Excel reads UTF-8) and its text
+columns are written as text, never as formulas; the cleanup keeps at least the last day, and
+an age outside 1..36500 is a 422, not clamped.
+
+### maintenanceCountedIntervals — 1.3.3 (server #3086, commit 7feb5fe4)
+
+`prints` and `grams` as `interval_type` on a maintenance type and as
+`custom_interval_type` on a printer's task, with `count_since_maintenance` and
+`count_until_due` on each task's status. An older server holds both fields to
+`^(hours|days)$`, so a write is a **422** and not a silent drop. Only the type form
+reads the gate: what a task is counted in comes from the task itself.
+`MaintenanceRepository.countedCapability` settles it off the overview, where a server
+from the commit on names the count fields on every task, null on the clock types. A fleet
+with no task leaves the version to decide. Being early costs one refused save on a
+1.3.3b1 daily older than the commit, until the overview has been read.

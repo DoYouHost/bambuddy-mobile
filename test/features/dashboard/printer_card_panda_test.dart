@@ -86,11 +86,7 @@ void main() {
           [
             fakeServerProfileOverride(),
             mediaAuthOverride(),
-            inertFirmwareOverride,
-            inertTotalPrintHoursOverride,
-            inertChamberMaxOverride,
-            ...inertHistorySupportOverrides,
-            ...inertDashboardPollOverrides,
+            ...inertPrinterCardOverrides,
           ],
           [
             printerCommandsRepositoryProvider.overrideWithValue(

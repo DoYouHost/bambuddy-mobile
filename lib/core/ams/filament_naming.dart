@@ -104,10 +104,15 @@ String presetBrand(ParsedPresetName parsed) {
 /// Bambu's own presets differ by one letter — `GFSL05` is the setting, `GFL05`
 /// the filament — and both carry a `_NN` version suffix the printer does not
 /// want. A user preset (`PFUS…`, `PFSP…`) shares its base id with its filament,
-/// so only the suffix comes off.
+/// so only the suffix comes off. A digit after `GFS` is already a filament id
+/// (`GFS99`, generic PVA), and SUNLU's `GFSNLS03` is filament `GFSNL03`
+/// (the web's `settingIdToFilamentId`).
 String filamentIdFromSettingId(String settingId) {
   final baseId = settingId.split('_').first;
-  if (baseId.startsWith('GFS')) return 'GF${baseId.substring(3)}';
+  final sunlu = RegExp(r'^GFSNLS(\d+)$').firstMatch(baseId);
+  if (sunlu != null) return 'GFSNL${sunlu[1]}';
+  if (RegExp(r'^GFSNL\d+$').hasMatch(baseId)) return baseId;
+  if (RegExp('^GFS[A-Z]').hasMatch(baseId)) return 'GF${baseId.substring(3)}';
   return baseId;
 }
 

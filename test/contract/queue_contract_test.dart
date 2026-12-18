@@ -224,6 +224,53 @@ void main() {
       expect(cleared.filamentOverrides, isNull);
     });
 
+    test('a forced slot sent as the print form builds it is kept', () async {
+      // A tick over a hand-picked tray (#3445): the tray's own filament, on a
+      // job for one printer.
+      final printerId =
+          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+                  as Map<String, dynamic>)['id']
+              as int;
+      final file = (await LibraryRepository(
+        dio,
+      ).listFiles()).firstWhere((f) => f.filename == 'contract-probe.3mf');
+      final before = {for (final i in await queue.fetch()) i.id};
+
+      final res = (await replayWrites(
+        dio,
+        recordedWrites('queue_create_forced_tray'),
+        ids: {'library_file_id': file.id, 'printer_id': printerId},
+      )).single;
+
+      expect(res.statusCode, 200, reason: '${res.data}');
+      final job = (await queue.fetch()).firstWhere(
+        (i) => !before.contains(i.id),
+      );
+      addTearDown(() => queue.delete(job.id));
+      // The server drops an override of a slot the plate does not print.
+      final slots = await SlicerRepository(
+        dio,
+      ).filamentRequirements(id: file.id, isArchive: false, fullSlots: false);
+      if (!slots.any((r) => r.slotId == 1)) {
+        return markTestSkipped('the probe file prints no slot 1');
+      }
+      // Before #3133 (1.2.x) only a job for "any model" kept its overrides: the
+      // create is accepted and they are dropped.
+      final version = await contractServerVersion();
+      if (version.major == 1 && version.minor < 3) {
+        expect(job.filamentOverrides, isNull);
+        return;
+      }
+      expect(job.filamentOverrides?.single, {
+        'slot_id': 1,
+        'type': 'PLA',
+        'color': '#0000FF',
+        'color_name': 'Blue',
+        'tray_info_idx': 'GFA00',
+        'force_color_match': true,
+      });
+    });
+
     test('a rack pick comes back keyed by group, null clears it', () async {
       // What the mapping's rack picker writes (#1784): every group once one is
       // picked, as `{group: position}` with the keys stringified on the wire.

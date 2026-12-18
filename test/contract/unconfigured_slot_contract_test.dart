@@ -1,5 +1,4 @@
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
-import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,28 +45,18 @@ void main() {
 
     setUpAll(() async {
       dio = await authenticatedDio();
-      final created = (await dio.post<Map<String, dynamic>>(
-        '/api/v1/printers/',
-        data: {
-          'name': 'Contract unconfigured slot',
-          'serial_number': serial,
-          'ip_address': contractBrokerIp,
-          'access_code': '12345678',
-          'model': 'X1C',
-        },
-      )).data!;
-      printerId = created['id'] as int;
-      final printers = PrintersRepository(dio);
-      // Published on every poll: a report before the server subscribes is lost.
-      status = await pollUntil(
-        'the AMS',
-        () async {
-          await publishReport(serial, report);
-          final s = await printers.fetchStatus(printerId);
-          return (s?.ams?.firstOrNull?.trays?.length ?? 0) == 3 ? s : null;
-        },
-        within: const Duration(seconds: 30),
-        every: const Duration(seconds: 2),
+      printerId = await createBrokerPrinter(
+        dio,
+        name: 'Contract unconfigured slot',
+        serial: serial,
+      );
+      status = await reportUntil(
+        dio,
+        printerId: printerId,
+        serial: serial,
+        report: report,
+        what: 'the AMS',
+        ready: (s) => s.ams?.firstOrNull?.trays?.length == 3,
       );
     });
 

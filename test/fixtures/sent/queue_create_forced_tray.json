@@ -1,0 +1,34 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/queue/",
+    "body": {
+      "library_file_id": 3,
+      "printer_id": 1,
+      "quantity": 1,
+      "filament_overrides": [
+        {
+          "slot_id": 1,
+          "type": "PLA",
+          "color": "#0000FF",
+          "color_name": "Blue",
+          "tray_info_idx": "GFA00",
+          "force_color_match": true
+        }
+      ],
+      "ams_mapping": [
+        1
+      ],
+      "require_previous_success": false,
+      "auto_off_after": false,
+      "manual_start": true,
+      "bed_levelling": true,
+      "flow_cali": true,
+      "vibration_cali": true,
+      "layer_inspect": true,
+      "timelapse": false,
+      "nozzle_offset_cali": true,
+      "preheat_override": "inherit"
+    }
+  }
+]

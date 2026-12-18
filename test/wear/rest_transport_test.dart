@@ -6,6 +6,8 @@ import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
+import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
+import 'package:bambuddy_mobile/data/watch_queue_gateway.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +40,8 @@ RestTransport _transport(PrintersRepository printers, QueueRepository queue) =>
       commands: PrinterCommandsRepository(Dio()),
       queue: queue,
       serverVersion: ServerVersionService(Dio()),
+      plugs: SmartPlugsRepository(Dio()),
+      queueGateway: WatchQueueGateway(Dio(), authMode: () => null),
     );
 
 void main() {

@@ -2,32 +2,18 @@ import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bambuddy_mobile/providers.dart';
 
 import '../../helpers.dart';
 
-/// The spool tile's meta line, where the AMS slot label was being clipped to
-/// "AMS-A ·…".
-///
-/// The cause was a `Spacer` between the weight text and the label: both are flex
-/// children, so whatever space the fixed weight text left over was split evenly
-/// between the label and an empty gap — the label could use only half of it no
-/// matter how wide the row was. A tile is unreadable when it says which printer
-/// holds the spool but not which slot, so this measures the rendered label
-/// against the width its own text needs.
+/// The spool tile's meta line: weight, material number, drying date and AMS
+/// slot. On one line they shared the width, which clipped the slot to
+/// "AMS-A ·…" once and later the weight to "#1 · 6…". Every part now shows in
+/// full, and the line wraps when it has to.
 void main() {
-  /// Width the text would take unconstrained — anything narrower on screen
-  /// means the ellipsis ate part of it.
-  double intrinsicWidth(Text text) {
-    final painter = TextPainter(
-      text: TextSpan(text: text.data, style: text.style),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    return painter.width;
-  }
-
   Future<void> pumpShelf(
     WidgetTester tester, {
     required Size surface,
@@ -70,67 +56,86 @@ void main() {
           ),
           noServerProfileOverride,
         ],
-        child: MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-          child: plApp(const InventoryScreen()),
-        ),
+        child: plApp(const InventoryScreen(), builder: textScaled(textScale)),
       ),
     );
     await settle(tester);
   }
 
-  /// The slot label as [assignmentSlotLabel] builds it for AMS unit 0, tray 0.
-  final slotLabel = find.text('AMS-A · 1');
+  /// The parts of the crowded tile's line, as the Polish app writes them.
+  final weight = find.text('#128 · ${pl.inventoryRemaining('660')} / 1000g');
+  final number = find.text('BL-PLA-BK-1');
+  // Beside its icon, whatever the device's date format makes of the day.
+  final dried = find.descendant(
+    of: find
+        .ancestor(of: find.byIcon(Icons.air), matching: find.byType(Row))
+        .first,
+    matching: find.byType(Text),
+  );
+  final slot = find.text('AMS-A · 1');
 
-  testWidgets('the AMS slot label is not clipped on a 360 dp phone', (
-    tester,
-  ) async {
-    await pumpShelf(tester, surface: const Size(360, 640));
+  /// What [part] was really painted with: a style inherited from above can cut
+  /// a `Text` whose own fields say nothing about it.
+  RenderParagraph paragraphOf(WidgetTester tester, Finder part) =>
+      tester.renderObject<RenderParagraph>(
+        find.descendant(of: part, matching: find.byType(RichText)),
+      );
 
-    expect(slotLabel, findsOneWidget);
-    expect(
-      tester.getSize(slotLabel).width,
-      greaterThanOrEqualTo(intrinsicWidth(tester.widget<Text>(slotLabel))),
-      reason: 'the slot is the half of the row worth keeping whole',
-    );
+  /// How many lines [part] was laid out on.
+  int linesOf(WidgetTester tester, Finder part) {
+    final paragraph = paragraphOf(tester, part);
+    return paragraph
+        .getBoxesForSelection(
+          TextSelection(
+            baseOffset: 0,
+            extentOffset: paragraph.text.toPlainText().length,
+          ),
+        )
+        .map((box) => box.top.round())
+        .toSet()
+        .length;
+  }
+
+  for (final scale in [1.0, 1.5, 2.0]) {
+    testWidgets('every part is whole on a 360 dp phone at ${scale}x text', (
+      tester,
+    ) async {
+      await pumpShelf(
+        tester,
+        surface: const Size(360, 1600),
+        textScale: scale,
+        crowded: true,
+      );
+
+      for (final part in [weight, number, dried, slot]) {
+        expect(part, findsOneWidget);
+        final paragraph = paragraphOf(tester, part);
+        final what = paragraph.text.toPlainText();
+        expect(paragraph.softWrap, isTrue, reason: what);
+        expect(paragraph.maxLines, isNull, reason: what);
+        expect(paragraph.overflow, TextOverflow.clip, reason: what);
+        expect(paragraph.didExceedMaxLines, isFalse, reason: what);
+      }
+      // The short parts have room on a line of their own at any size.
+      for (final part in [number, dried, slot]) {
+        expect(linesOf(tester, part), 1);
+      }
+      expect(tester.takeException(), isNull, reason: 'and nothing overflows');
+    });
+  }
+
+  testWidgets('a line that fits stays one line', (tester) async {
+    await pumpShelf(tester, surface: const Size(600, 900));
+
+    expect(tester.getCenter(slot).dy, tester.getCenter(weight).dy);
+    expect(linesOf(tester, weight), 1);
   });
 
-  testWidgets('nor at the largest system text size', (tester) async {
-    // The weight half has to give way here, and it can: it ends in the label
-    // weight, which the progress bar above already shows.
-    await pumpShelf(tester, surface: const Size(360, 640), textScale: 1.3);
-
-    expect(
-      tester.getSize(slotLabel).width,
-      greaterThanOrEqualTo(intrinsicWidth(tester.widget<Text>(slotLabel))),
-    );
-    expect(tester.takeException(), isNull, reason: 'and nothing overflows');
-  });
-
-  testWidgets('with a number and a drying date too, the slot still fits', (
-    tester,
-  ) async {
+  testWidgets('a line that does not fit wraps and keeps the weight on one '
+      'line', (tester) async {
     await pumpShelf(tester, surface: const Size(360, 640), crowded: true);
 
-    expect(
-      tester.getSize(slotLabel).width,
-      greaterThanOrEqualTo(intrinsicWidth(tester.widget<Text>(slotLabel))),
-    );
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('and at the largest system text size', (tester) async {
-    await pumpShelf(
-      tester,
-      surface: const Size(360, 640),
-      textScale: 1.3,
-      crowded: true,
-    );
-
-    expect(
-      tester.getSize(slotLabel).width,
-      greaterThanOrEqualTo(intrinsicWidth(tester.widget<Text>(slotLabel))),
-    );
-    expect(tester.takeException(), isNull, reason: 'and nothing overflows');
+    expect(linesOf(tester, weight), 1);
+    expect(tester.getCenter(slot).dy, greaterThan(tester.getCenter(weight).dy));
   });
 }

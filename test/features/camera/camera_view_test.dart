@@ -12,6 +12,45 @@ import '../../helpers.dart';
 
 void main() {
   group('CameraView', () {
+    // The harness app is light, and this screen is black whatever the theme.
+    testWidgets('asks for white status icons on its black ground', (
+      tester,
+    ) async {
+      await pumpPhone(
+        tester,
+        const CameraView(printerId: 1, printerName: 'Lab P1S'),
+        overrides: [
+          fakeServerProfileOverride(),
+          cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
+        ],
+      );
+      await tester.pump();
+
+      expect(statusIconsOf(tester), Brightness.light);
+    });
+
+    testWidgets('its back arrow and name read on black under a light theme', (
+      tester,
+    ) async {
+      await pumpPushed(
+        tester,
+        const CameraView(printerId: 1, printerName: 'Lab P1S'),
+        overrides: [
+          fakeServerProfileOverride(),
+          cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
+        ],
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Lab P1S'),
+        ),
+        findsOneWidget,
+      );
+      expectBarReadsOnBlack(tester);
+    });
+
     Future<void> pumpDemo(WidgetTester tester, int printerId) => pumpPhone(
       tester,
       CameraView(printerId: printerId, printerName: 'Demo X1C'),
@@ -48,6 +87,17 @@ void main() {
 
       expect(find.byIcon(Icons.videocam_off), findsOneWidget);
       expect(find.text('Demo X1C'), findsOneWidget);
+    });
+
+    testWidgets('in demo mode the notice does not zoom or pan', (tester) async {
+      await pumpDemo(tester, 3);
+      await settle(tester);
+
+      final viewer = tester.widget<InteractiveViewer>(
+        find.byType(InteractiveViewer),
+      );
+      expect(viewer.scaleEnabled, isFalse);
+      expect(viewer.panEnabled, isFalse);
     });
 
     testWidgets('renders loading view while camera token is loading', (
@@ -134,10 +184,12 @@ void main() {
           tester.widget<MjpegView>(find.byType(MjpegView)).cacheWidth;
       expect(decodeWidth(), 1080);
 
-      // Turned to landscape the picture may be drawn wider again.
+      // Turned to landscape the picture is drawn wider, but never decoded wider
+      // than the camera sends: a 1080p frame is not upscaled, and zooming must
+      // not change the width and restart the decode.
       tester.view.physicalSize = const Size(2400, 1080);
       await tester.pump();
-      expect(decodeWidth(), 2400);
+      expect(decodeWidth(), 1920);
     });
   });
 }

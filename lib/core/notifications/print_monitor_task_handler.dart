@@ -9,8 +9,10 @@ import 'package:watch_connectivity/watch_connectivity.dart';
 
 import 'package:app_util/app_util.dart';
 import '../../data/maintenance_repository.dart';
+import '../../data/queue_repository.dart';
 import '../../data/server_settings_repository.dart';
 import '../../features/dashboard/ws_providers.dart' show wsUrlFor;
+import '../../features/notifications/filament_wait_monitor.dart';
 import '../../features/notifications/maintenance_monitor.dart';
 import '../../features/notifications/print_monitor.dart';
 import 'low_stock_feed.dart';
@@ -55,12 +57,17 @@ import '../widget/multi_widget_publisher.dart';
 import '../widget/widget_cover_cache.dart';
 import 'notification_service.dart';
 import '../demo/demo_backend.dart';
+import '../news/news_background_refresh.dart';
+import '../news/news_client_factory.dart';
 import '../diagnostics/diagnostics_wiring.dart';
 import '../diagnostics/report_config.dart';
 
 /// How often to poll REST for maintenance status. Operating hours only accumulate
 /// during printing, so infrequent checks suffice and don't burden the server.
 const Duration _maintenanceCheckInterval = Duration(minutes: 30);
+
+/// The server announces no job that starts waiting, so the list is polled.
+const Duration _filamentWaitCheckInterval = Duration(minutes: 5);
 
 /// How often the pause warning lead time is read again, and the printer list
 /// checked for deletions. An administrator can change the first on the server
@@ -117,6 +124,8 @@ class PrintMonitorTaskHandler extends TaskHandler {
   FgsNotificationService? _fgs;
   MaintenanceMonitor? _maintenance;
   Timer? _maintenanceTimer;
+  Timer? _filamentWaitTimer;
+  FilamentWaitMonitor? _filamentWait;
 
   /// How many minutes before a slicer pause the monitor warns: the server's
   /// `pause_warning_minutes`, read at start and again every
@@ -124,6 +133,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
   var _pauseLeadMinutes = QueueSetting.pauseWarningMinutes.serverDefault;
   Timer? _pauseLeadTimer;
   Timer? _lowStockTimer;
+  NewsBackgroundRefresh? _news;
   LowStockFeed? _lowStockFeed;
 
   /// The service's feed, for the teardown test.
@@ -318,6 +328,8 @@ class PrintMonitorTaskHandler extends TaskHandler {
     // Set up before [PrintMonitor] to wire the `onPrintEnded` callback.
     _setUpMaintenance(api, notify, prefs, notifPrefs, profile.baseUrl);
     _setUpPauseLead(api);
+    _setUpFilamentWait(api, notify, prefs, notifPrefs, profile.baseUrl);
+    if (!profile.isDemo) _setUpNews();
 
     // Fetched here only when a location is excluded; the 30-minute tick in
     // [_setUpPauseLead] fetches it as well, to find deleted printers.
@@ -507,6 +519,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     _setUpLowStock(api, ws);
     _wearRelay = WearRelayHandler(
       watch: WatchConnectivity(),
+      authMode: () => profile.authMode,
       dio: () => api?.dio,
       liveStatus: (id) => _wsUp ? _rawStatuses[id] : null,
       claim: WearRelayClaim(SettingsRepository(prefs)),
@@ -553,6 +566,23 @@ class PrintMonitorTaskHandler extends TaskHandler {
       if (_statuses.values.any((s) => s.isPrinting)) look();
     });
     look();
+  }
+
+  /// The hourly look at the DoYouHost news feed; the switch is read again on every
+  /// tick, because the user turns it off from the UI isolate.
+  void _setUpNews() {
+    _news = NewsBackgroundRefresh(
+      enabled: () async => (await SettingsRepository(
+        await SharedPreferences.getInstance(),
+      ).reloaded()).loadNewsEnabled(),
+      openClient: openNewsClient,
+      onFailure: (error) => _recording?.store.add(
+        LogSource.fgs,
+        'news_refresh_failed',
+        lvl: LogLevel.error,
+        fields: {'type': error.runtimeType.toString()},
+      ),
+    )..start();
   }
 
   /// Starts proactive JWT refresh in the background isolate (JWT mode only).
@@ -667,6 +697,39 @@ class PrintMonitorTaskHandler extends TaskHandler {
     unawaited(checkQuietly()); // First check immediately after startup
     _maintenanceTimer = Timer.periodic(
       _maintenanceCheckInterval,
+      (_) => unawaited(checkQuietly()),
+    );
+  }
+
+  void _setUpFilamentWait(
+    ApiClient? api,
+    NotificationService notify,
+    SharedPreferences prefs,
+    NotificationPrefs notifPrefs,
+    String serverUrl,
+  ) {
+    if (!notifPrefs.isOn(NotifEvent.filamentWait) || api == null) return;
+
+    final settings = SettingsRepository(prefs);
+    final monitor = _filamentWait = FilamentWaitMonitor(
+      notify,
+      repo: QueueRepository(api.dio),
+      prefs: notifPrefs,
+      initialNotified: settings.loadNotifiedFilamentWaits(),
+      // Reloaded first: the app may have changed server in its own isolate.
+      persist: (keys) async => (await settings.reloaded())
+          .saveNotifiedFilamentWaits(keys, serverUrl: serverUrl),
+    );
+    Future<void> checkQuietly() => monitor.check().catchError((Object error) {
+      NotifProbe.suppressed(
+        NotifSkip.fetchFailed,
+        event: NotifEvent.filamentWait,
+        fields: {'cause': error.runtimeType.toString()},
+      );
+    });
+    unawaited(checkQuietly());
+    _filamentWaitTimer = Timer.periodic(
+      _filamentWaitCheckInterval,
       (_) => unawaited(checkQuietly()),
     );
   }
@@ -813,8 +876,11 @@ class PrintMonitorTaskHandler extends TaskHandler {
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
     _publishWidgets = null;
     _maintenanceTimer?.cancel();
+    _filamentWaitTimer?.cancel();
+    _filamentWait?.stop();
     _pauseLeadTimer?.cancel();
     _lowStockTimer?.cancel();
+    _news?.stop();
     _lowStockFeed?.stop();
     _tokenRefresher?.stop();
     _monitor?.dispose();

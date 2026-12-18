@@ -15,6 +15,9 @@ enum SmartPlugAction {
   String get wire => name;
 }
 
+/// One printer's plug as the watch reads it: its config and its live status.
+typedef SmartPlugReading = ({SmartPlug plug, SmartPlugStatus? status});
+
 /// REST data source for smart plugs (M7): list (with printer assignment), live
 /// status (power/energy), and on/off control.
 ///
@@ -41,6 +44,13 @@ class SmartPlugsRepository {
     final body = res.data;
     return body == null ? null : SmartPlugStatus.fromJson(body);
   });
+
+  /// The printer's card plug with its status, or null when it has none.
+  Future<SmartPlugReading?> fetchForPrinter(int printerId) async {
+    final plug = SmartPlug.forPrinterCard(await fetchPlugs(), printerId);
+    if (plug == null) return null;
+    return (plug: plug, status: await fetchStatus(plug.id));
+  }
 
   /// `POST /smart-plugs/{id}/control` — body `{"action":...}`. Success =
   /// return without exception; 403 (no permission) → [AuthException(forbidden)].

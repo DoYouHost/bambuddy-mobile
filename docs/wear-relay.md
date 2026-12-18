@@ -34,6 +34,55 @@ The watch's own poll is in [wear-fleet-poll.md](wear-fleet-poll.md).
   as an answer: its decoders match on the kind and drop everything else, so an ack
   is silently ignored there and the request keeps the deadline it always had.
 
+### The plate-clear setting (`getFleet`'s `plateGate`)
+
+The "Clear plate" button needs the server's `require_plate_clear`. It travels
+**with the fleet**, and only where a status says `awaiting_plate_clear`; over
+REST `RestTransport` reads it the same way (`WatchQueueGateway.plateGateFor`).
+Until 2026-11-30 the watch asked the server itself, through the phone's shared
+gate: a watch with no profile never showed the button, and one failed read was
+cached as "off" until the app restarted. A read that fails sends the last value
+read, and leaves the key out only while there is none. Without the key (an older phone) the watch still asks for itself, with
+both of those faults.
+
+### The smart plug (`getPlug`, `plugOn`, `plugOff`)
+
+- **Not part of `getFleet`.** The server asks the plug itself and takes 5 s
+  (Tasmota) to 10 s (Home Assistant, REST) to call one unreachable, so inside the
+  fleet it would fail the whole poll. `getPlug` has its own deadline
+  (`wearPlugTimeout`, which `plugOn`/`plugOff` share) and is asked after each fleet poll while a printer's
+  control screen is up, which is a second relay message per tick.
+- The phone picks the plug (`SmartPlug.forPrinterCard`); the switch carries the
+  `plugId` the user confirmed, so it is never picked again.
+- No `toggle` on the wire: `plugOn` and `plugOff` are `idempotent`.
+- **A phone older than these actions stays silent.** The read times out, a watch
+  with its own server profile reads over REST, and without one there is no button.
+
+### The print queue (`queueRead`, `queueWrite`, `queueDuplicate`)
+
+- **One class builds it for both transports**: `WatchQueueGateway`
+  (`lib/data/watch_queue_gateway.dart`) runs on the phone for the relay and on
+  the watch for REST. The request carries the `op` (`WearQueueOp`) and its
+  arguments in `args`; there is **no pass-through of arbitrary requests**, which
+  would widen what a watch can ask the phone's session to do.
+- **The action is the retry class**, so the phone refuses an `op` sent under
+  another action's name (`bad-request`). Only copying a job is destructive: a
+  second start is refused by the server, a second resume finds nothing held.
+- **Rows are cut down** to what the screens read: the Data Layer takes about
+  100 kB a message and a full queue row is several kilobytes. The list is never
+  paged — a reorder renumbers every active job, so a partial list would corrupt
+  the order. A test holds 150 jobs under 90 kB.
+- **Permissions are answered by whoever holds the session** (`startable`,
+  `claims`, `mayDuplicate`, `removable`), from the rules the phone's providers
+  use (`queue_access.dart`). The phone therefore hands the handler its
+  `AuthMode`.
+- Clearing the history first reads one row: only then does
+  `QueueRepository.clearHistory` know the server's one-request route, and on a
+  fresh connection it would otherwise delete only the rows it was handed.
+- A queue request gets `wearQueueTimeout`, being several server requests.
+- A phone older than these actions stays silent: reads fall back to REST where
+  the watch has a profile, commands fail.
+
 ## The phone side (`WearRelayHandler`)
 
 It runs only while a Flutter engine hosts it: the app's own, the foreground

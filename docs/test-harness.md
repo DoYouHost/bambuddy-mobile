@@ -64,9 +64,13 @@ the real one. This file keeps the reasons; the code keeps one line each.
   key, and the auth interceptors differ.
 - **The inert overrides** (`inertFirmwareOverride`, `inertAnnouncementsOverride`,
   `inertExternalLinksOverride`, `inertTotalPrintHoursOverride`, `inertChamberMaxOverride`,
-  `inertHistorySupportOverrides`, `inertSmartPlugsOverride`,
+  `inertCompactAmsOverride`, `inertFilamentNamesOverride`, `inertHistorySupportOverrides`, `inertSmartPlugsOverride`,
   `inertStatusesOverride`) keep a provider the screen reads while it renders off
-  the network. A real fetch leaves a hanging Dio timer, and a live poll
+  the network. `inertCompactAmsOverrides` holds the AMS view (the list) and the printer card
+  layout (the standard card); a test asks for another with `amsViewOverride(AmsView.short)`
+  or `printerCardLayoutOverride(PrinterCardLayout.dense)`, which replace those.
+  A test that builds its own `ProviderScope` around a `PrinterCard` has to include
+  `inertCompactAmsOverrides`, or the card reads `SharedPreferences` and throws. A real fetch leaves a hanging Dio timer, and a live poll
   outlives the test; both trip the framework's pending-timer check.
 - **`usePhoneWindow`**: the default 800×600 is wider than tall, a shape no screen
   here is designed for — a square preview claims the viewport and the list

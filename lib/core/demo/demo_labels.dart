@@ -85,12 +85,23 @@ DemoLabelFile renderDemoLabels({
   required SpoolLabelTemplate template,
   required Set<String> fields,
   SheetLayout? layout,
+  ({double widthMm, double lengthMm})? roll,
   bool monochrome = false,
   int startingPosition = 1,
   bool png = false,
   int dpi = 300,
 }) {
-  final g = layout == null ? _Geometry.of(template) : _Geometry.custom(layout);
+  // A roll label is as long as asked and as wide as its tape.
+  final g = roll != null
+      ? _Geometry(
+          pageW: roll.lengthMm,
+          pageH: roll.widthMm,
+          labelW: roll.lengthMm,
+          labelH: roll.widthMm,
+        )
+      : layout == null
+      ? _Geometry.of(template)
+      : _Geometry.custom(layout);
   final pages = <List<({int slot, DemoLabelSpool spool})>>[];
   final offset = g.sheet == null ? 0 : startingPosition - 1;
   final perPage = g.sheet == null ? 1 : g.columns * g.rows;

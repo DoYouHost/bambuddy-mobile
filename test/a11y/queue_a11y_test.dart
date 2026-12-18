@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
+import 'package:bambuddy_mobile/core/models/available_filament.dart';
 import 'package:bambuddy_mobile/core/models/cost_center.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -122,6 +125,12 @@ Future<void> _openHistory(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _filterBy(WidgetTester tester, String text) async {
+  await tester.enterText(byLogId('queue.label_filter'), text);
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _longPressFirstCard(WidgetTester tester) async {
   await tester.longPress(find.text('Gridfinity bin 2×1×9'));
   await tester.pumpAndSettle();
@@ -137,6 +146,36 @@ Future<void> main() async {
     'queue',
     home: () => const QueueScreen(),
     shows: find.text(pl.queueStartNext),
+  );
+
+  // The demo's job that a printer is heating for (#3839), at the list's end.
+  a11ySurface(
+    'queue, a job preheating',
+    home: () => const QueueScreen(),
+    arrange: (tester) async {
+      // Dragging the screen: which scrollable holds the list depends on the
+      // text size.
+      final button = byLogId('queue.start_now');
+      for (var i = 0; i < 80 && button.evaluate().isEmpty; i++) {
+        await tester.dragFrom(const Offset(200, 600), const Offset(0, -200));
+        await tester.pump();
+      }
+      await tester.ensureVisible(button);
+      await a11ySettle(tester, const Duration(milliseconds: 700));
+    },
+    shows: byLogId('queue.start_now'),
+  );
+
+  // The demo's to-do list: a plate to confirm, a changer, a sensor, filament
+  // short and out of stock, a staged job with no printer.
+  a11ySurface(
+    'queue, to do',
+    home: () => const QueueScreen(),
+    arrange: (tester) async {
+      await tester.tap(byLogId('queue.tab_todo'));
+      await tester.pumpAndSettle();
+    },
+    shows: find.text(pl.queueTodoPlateClear),
   );
 
   a11ySurface(
@@ -289,6 +328,7 @@ Future<void> main() async {
           total: 0,
           serverOrdered: true,
           limit: 50,
+          label: '',
         ),
       ),
     ],
@@ -323,6 +363,7 @@ Future<void> main() async {
     total: 120,
     serverOrdered: true,
     limit: 50,
+    label: '',
   );
 
   a11ySurface(
@@ -378,6 +419,35 @@ Future<void> main() async {
     shows: find.text(pl.queueHistoryRemoveTitle),
   );
 
+  // The demo labels two waiting jobs, so 'queue' above has the chips.
+  a11ySurface(
+    'queue, filtered by label',
+    home: () => const QueueScreen(),
+    arrange: (tester) => _filterBy(tester, '7652'),
+    shows: byLogId('queue.label_filter'),
+  );
+
+  a11ySurface(
+    'queue, label filter matches nothing',
+    home: () => const QueueScreen(),
+    arrange: (tester) => _filterBy(tester, 'zzz'),
+    shows: find.text(pl.noSearchResults('zzz')),
+  );
+
+  a11ySurface(
+    'bulk edit, a label to set',
+    home: () => const QueueBulkEditScreen(itemIds: [101, 102]),
+    arrange: (tester) async {
+      await tester.ensureVisible(byLogId('queue_bulk.label_change'));
+      await tester.tap(byLogId('queue_bulk.label_change'));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('queue_bulk.label_change.set').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(byLogId('queue_bulk.label'));
+    },
+    shows: byLogId('queue_bulk.label'),
+  );
+
   // --- Bulk edit ---
 
   a11ySurface(
@@ -412,6 +482,35 @@ Future<void> main() async {
   );
 
   // --- The print form ---
+
+  // The demo's job offered in two versions: the read-only list in place of the
+  // target and filament sections.
+  a11ySurface(
+    'edit, a job with versions',
+    home: () => QueueEditScreen(
+      item: QueueItem.fromJson({
+        'id': 109,
+        'position': 9,
+        'status': 'pending',
+        'target_model': 'P1S',
+        'library_file_name': 'Cable clip (all versions)',
+        'variants': [
+          for (final (i, model) in ['P1S', 'X1C'].indexed)
+            {
+              'library_file_id': 3 + i * 2,
+              'filename': '$model.gcode.3mf',
+              'target_model': model,
+              'position': i,
+              'plate_id': null,
+              'filament_overrides': [
+                {'slot_id': 1, 'type': 'PLA', 'color': '#E8B923'},
+              ],
+            },
+        ],
+      }),
+    ),
+    shows: find.text(pl.queueVersionsNote),
+  );
 
   QueueEditScreen edit(QueueItem item) => QueueEditScreen(item: item);
 
@@ -734,6 +833,69 @@ Future<void> main() async {
       await tester.pumpAndSettle();
     },
     shows: byLogId('queue_mapping.rack_position_1'),
+  );
+
+  // --- A group's filament rules (#3522) ---
+
+  final limited = [
+    currentUserOverride(
+      const CurrentUser(
+        id: 5,
+        username: 'u',
+        isAdmin: false,
+        filamentPolicies: [
+          FilamentPolicy(
+            mode: 'block',
+            rules: [FilamentRule('filament_id', 'GFG00')],
+          ),
+        ],
+      ),
+    ),
+  ];
+  a11ySurface(
+    'print form, blocked filament in the list',
+    demo: false,
+    overrides: layerOverrides(
+      [noServerProfileOverride],
+      [
+        ...queueFormOverrides(
+          requirements: const [
+            FilamentRequirement(
+              slotId: 1,
+              type: 'PETG',
+              color: '#FF0000',
+              trayInfoIdx: 'GFG00',
+            ),
+          ],
+          availableFilaments: const [
+            AvailableFilament(
+              type: 'PETG',
+              color: '#FF0000',
+              traySubBrands: 'PETG Basic',
+              trayInfoIdx: 'GFG00',
+            ),
+          ],
+        ),
+        ...limited,
+      ],
+    ),
+    home: () => QueueEditScreen(
+      item: QueueItem.fromJson({
+        'id': 5,
+        'position': 0,
+        'status': 'pending',
+        'archive_id': 77,
+        'target_model': 'X2D',
+      }),
+    ),
+    arrange: (tester) async {
+      final field = find.text('${pl.queueEditOriginal}: PETG');
+      await tester.ensureVisible(field);
+      await tester.pumpAndSettle();
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+    },
+    shows: find.text(pl.filamentBlockedSlot('PETG (GFG00)')),
   );
 }
 

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app_util/app_util.dart';
 import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
@@ -8,7 +10,9 @@ import '../core/api/observed_capability.dart';
 import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
 import '../core/models/calibration_option.dart';
+import '../core/models/json_utils.dart';
 import '../core/models/queue_item.dart';
+import '../core/models/queue_todo.dart';
 
 /// Sentinel distinguishing "argument not passed" from an explicit `null` in
 /// [QueueRepository.updateItem], where `null` is a meaningful value that clears
@@ -51,6 +55,8 @@ class QueueCreateOptions {
     this.nozzleOffsetCali,
     this.gcodeInjection,
     this.confirmOutcome,
+    this.clearsPlate,
+    this.label,
     this.preheatOverride,
     this.preheatChamberTargetOverride,
     this.nozzleRackChoice,
@@ -88,6 +94,14 @@ class QueueCreateOptions {
   /// Ask for the outcome when the job completes (#1898). Null leaves it to the
   /// server's default, `False` on the create route.
   final bool? confirmOutcome;
+
+  /// The job clears its own plate (#3576). Null takes it from the file, the
+  /// alternatives or the archive, as the server does; sent only where the server
+  /// serves it, since an older one drops it unseen.
+  final bool? clearsPlate;
+
+  /// The user's own label (#3847). Sent only where the server keeps it.
+  final String? label;
 
   final String? preheatOverride;
   final int? preheatChamberTargetOverride;
@@ -132,6 +146,8 @@ class QueueCreateOptions {
     nozzleOffsetCali: nozzleOffsetCali,
     gcodeInjection: gcodeInjection,
     confirmOutcome: confirmOutcome,
+    clearsPlate: clearsPlate,
+    label: label,
     preheatOverride: preheatOverride,
     preheatChamberTargetOverride: preheatChamberTargetOverride,
     nozzleRackChoice: nozzleRackChoice,
@@ -163,6 +179,8 @@ class QueueCreateOptions {
     'nozzle_offset_cali': ?nozzleOffsetCali?.toCreateWire(triState: triState),
     'gcode_injection': ?gcodeInjection,
     'confirm_outcome': ?confirmOutcome,
+    'clears_plate': ?clearsPlate,
+    'label': ?label,
     'preheat_override': ?preheatOverride,
     'preheat_chamber_target_override': ?preheatChamberTargetOverride,
     'nozzle_rack_choice': ?rackChoiceWire(nozzleRackChoice),
@@ -174,7 +192,7 @@ class QueueCreateOptions {
 /// One change for many queue items — the body of `PATCH /queue/bulk`
 /// (`PrintQueueBulkUpdate`) without the ids. Every field null means "leave it":
 /// the server applies only the keys that are present, so a field the user did
-/// not touch is never sent. The web's modal offers exactly these thirteen and no
+/// not touch is never sent. The web's modal offers exactly these fifteen and no
 /// more, and so does the app.
 ///
 /// [printerId] has three states instead of two, which is why it is an `Object?`
@@ -182,6 +200,8 @@ class QueueCreateOptions {
 /// `null` takes the item off its printer, an `int` puts it on that one. The
 /// route has no `target_model`, so an "any X" item given a printer here keeps its
 /// model, where the single-item edit clears it.
+///
+/// [label] has the same three states: unset, `null` to remove it, or the text.
 class QueueBulkChanges {
   const QueueBulkChanges({
     this.printerId = kQueueUpdateUnset,
@@ -196,10 +216,13 @@ class QueueBulkChanges {
     this.timelapse,
     this.useAms,
     this.confirmOutcome,
+    this.clearsPlate,
     this.nozzleOffsetCali,
+    this.label = kQueueUpdateUnset,
   });
 
   final Object? printerId;
+  final Object? label;
   final bool? manualStart;
   final bool? autoOffAfter;
   final bool? requirePreviousSuccess;
@@ -211,6 +234,10 @@ class QueueBulkChanges {
   final bool? timelapse;
   final bool? useAms;
   final bool? confirmOutcome;
+
+  /// Switching it on takes `printers:clear_plate` (#3576); the server refuses
+  /// the whole call with 403 otherwise.
+  final bool? clearsPlate;
   final CalibrationOption? nozzleOffsetCali;
 
   /// Nothing to send: the server answers such a body with 400 ("No fields to
@@ -233,7 +260,9 @@ class QueueBulkChanges {
     'timelapse': ?timelapse,
     'use_ams': ?useAms,
     'confirm_outcome': ?confirmOutcome,
+    'clears_plate': ?clearsPlate,
     'nozzle_offset_cali': ?nozzleOffsetCali?.toWire(triState: triState),
+    if (label != kQueueUpdateUnset) 'label': label,
   };
 }
 
@@ -246,6 +275,11 @@ typedef QueueBulkResult = ({int updated, int skipped});
 /// longer hold the printer's gate, and [restored] skipped jobs are `pending`
 /// again. Both zero means there was nothing to clear.
 typedef QueueResumeResult = ({int acknowledged, int restored});
+
+/// What `POST /queue/duplicate` did: the ids of the copies made, in the order
+/// asked, and how many jobs got none. A 200 with nothing created is a normal
+/// answer, not an error.
+typedef QueueDuplicateResult = ({List<int> created, int skipped});
 
 /// A page of the queue history: [total] rows match in all. Not [serverOrdered]
 /// when an older server sent the whole history, unsorted.
@@ -262,7 +296,10 @@ typedef QueueHistoryCleared = ({int cleared, int kept});
 /// Auth adds [AuthInterceptor] to the shared Dio.
 /// Each method maps [DioException] to [AppApiException].
 class QueueRepository {
-  QueueRepository(this._dio, [this._serverVersion]);
+  QueueRepository(this._dio, [this._serverVersion, this._sharedClearsPlate]);
+
+  /// The app hands both repositories one latch (`clearsPlateCapabilityProvider`).
+  final ObservedCapability? _sharedClearsPlate;
 
   final Dio _dio;
 
@@ -287,6 +324,38 @@ class QueueRepository {
   /// drops it from a create or an update without a word, so unknown → hidden.
   late final outcomeCapability = ObservedCapability(
     ServerFeature.printOutcome,
+    _serverVersion,
+  );
+
+  /// Whether a queued job can clear its own plate (#3576). Observed like
+  /// [outcomeCapability]: `clears_plate` is a defaulted field of every queue row
+  /// from the feature on, absent before it, and an older server drops it from a
+  /// create, an update or a bulk update without a word, so unknown → hidden.
+  late final clearsPlateCapability =
+      _sharedClearsPlate ??
+      ObservedCapability(ServerFeature.clearsPlate, _serverVersion);
+
+  /// Whether a job can carry the user's own label (#3847). Observed like
+  /// [clearsPlateCapability]: every queue row has `label` from the feature on,
+  /// and an older server drops it from a write without a word, so unknown →
+  /// hidden.
+  late final labelCapability = ObservedCapability(
+    ServerFeature.queueLabel,
+    _serverVersion,
+  );
+
+  /// Whether the server has `GET /queue/todo` (#3615). Observed on the route
+  /// itself: a 200 says yes, and an older server's 422 (`todo` read as a job id)
+  /// or 404 says no. A 403 is this session's refusal, not the server's age.
+  late final todoCapability = ObservedCapability(
+    ServerFeature.queueTodo,
+    _serverVersion,
+  );
+
+  /// Whether the server has `POST /queue/duplicate`. Never observed: the app
+  /// sends nothing until this says yes.
+  late final duplicateCapability = ObservedCapability(
+    ServerFeature.queueDuplicate,
     _serverVersion,
   );
 
@@ -316,6 +385,21 @@ class QueueRepository {
     }
   }
 
+  /// GET /queue/todo — what the waiting queue needs a person for. An older
+  /// server, or a session that may not read the queue (403), answers with nothing
+  /// to do rather than throwing. The tab is hidden only for the older server: a
+  /// refusal is the session's and not the server's age, so there the tab stays
+  /// and its list says there is nothing to do.
+  Future<QueueTodo> fetchTodo() => todoCapability.watching(
+    () async {
+      final res = await _dio.get<Map<String, dynamic>>(Endpoints.queueTodo);
+      return QueueTodo.fromJson(res.data ?? const {});
+    },
+    absent: () => QueueTodo.empty,
+    absentOn: treatPathCaptureAsAbsent,
+    observing: treatPathCaptureAsAbsent,
+  );
+
   /// GET /queue/ — defensive list parsing (skip unparseable entries,
   /// like [PrintersRepository.fetchPrinters]).
   ///
@@ -332,6 +416,8 @@ class QueueRepository {
     });
     _observeCalibrationWire(body);
     outcomeCapability.observeKey(body.firstOrNull, 'confirm_outcome');
+    clearsPlateCapability.observeKey(body.firstOrNull, 'clears_plate');
+    labelCapability.observeKey(body.firstOrNull, 'label');
     return parseJsonList(body, QueueItem.fromJson);
   }
 
@@ -389,11 +475,13 @@ class QueueRepository {
   /// [Endpoints.queueHistory]; on an older server the whole history from
   /// [fetchHistory], for the caller to sort ([QueueHistoryPage.serverOrdered]).
   /// [sortBy] and [reverse] are the route's own: date/name/printer, and newest
-  /// first, A to Z unless reversed.
+  /// first, A to Z unless reversed. [label] narrows it to the jobs whose label
+  /// holds it; only a server with labels takes it, and one has the route.
   Future<QueueHistoryPage> fetchHistoryPage({
     required String sortBy,
     required bool reverse,
     required int limit,
+    String label = '',
   }) async {
     if (_hasHistoryRoute != false) {
       try {
@@ -403,12 +491,16 @@ class QueueRepository {
             'sort_by': sortBy,
             'reverse': reverse,
             'limit': limit,
+            if (label.trim().isNotEmpty) 'label': label.trim(),
           },
         );
         _hasHistoryRoute = true;
         final body = res.data ?? const <String, dynamic>{};
         final rows = body['items'] is List ? body['items'] as List : const [];
         _observeCalibrationWire(rows);
+        // The history can be all there is to see: an empty active queue says nothing.
+        clearsPlateCapability.observeKey(rows.firstOrNull, 'clears_plate');
+        labelCapability.observeKey(rows.firstOrNull, 'label');
         return (
           items: parseJsonList(rows, QueueItem.fromJson),
           total: toInt(body['total']),
@@ -423,17 +515,34 @@ class QueueRepository {
         _hasHistoryRoute = false;
       }
     }
-    final items = await fetchHistory();
+    final items = [
+      for (final item in await fetchHistory())
+        if (queueLabelMatches(item.label, label)) item,
+    ];
     return (items: items, total: items.length, serverOrdered: false);
   }
 
   /// Clears the history: one [Endpoints.queueHistoryClear] where the server
   /// has it, else one `DELETE` per row of [shown], which is then the whole
   /// history. Counts the runs a batch order kept as cancelled instead.
-  Future<QueueHistoryCleared> clearHistory(List<QueueItem> shown) async {
+  ///
+  /// [label] is the filter the history is shown under: without it the one call
+  /// would remove the jobs the filter hides too. A server without labels
+  /// ignores `?label=` and clears everything, so a filtered clear goes only to
+  /// one that has shown the field on a row; there is nothing to match elsewhere.
+  Future<QueueHistoryCleared> clearHistory(
+    List<QueueItem> shown, {
+    String label = '',
+  }) async {
+    if (label.trim().isNotEmpty && labelCapability.observedAnswer != true) {
+      return (cleared: 0, kept: 0);
+    }
     if (_hasHistoryRoute == true) {
       return guard(() async {
-        final res = await _dio.post<dynamic>(Endpoints.queueHistoryClear);
+        final res = await _dio.post<dynamic>(
+          Endpoints.queueHistoryClear,
+          queryParameters: {if (label.trim().isNotEmpty) 'label': label.trim()},
+        );
         final data = res.data;
         return (
           cleared: data is Map ? toIntOrNull(data['cleared']) ?? 0 : 0,
@@ -444,6 +553,7 @@ class QueueRepository {
     var cleared = 0;
     var kept = 0;
     for (final item in shown) {
+      if (!queueLabelMatches(item.label, label)) continue;
       if (await delete(item.id)) {
         cleared++;
       } else {
@@ -522,6 +632,8 @@ class QueueRepository {
     CalibrationOption? nozzleOffsetCali,
     bool? gcodeInjection,
     bool? confirmOutcome,
+    bool? clearsPlate,
+    Object? label = kQueueUpdateUnset,
     String? preheatOverride,
     Object? preheatChamberTargetOverride = kQueueUpdateUnset,
     Object? nozzleRackChoice = kQueueUpdateUnset,
@@ -553,6 +665,8 @@ class QueueRepository {
       'nozzle_offset_cali': ?nozzleOffsetCali?.toWire(triState: triState),
       'gcode_injection': ?gcodeInjection,
       'confirm_outcome': ?confirmOutcome,
+      'clears_plate': ?clearsPlate,
+      if (label != kQueueUpdateUnset) 'label': label,
       'preheat_override': ?preheatOverride,
       if (preheatChamberTargetOverride != kQueueUpdateUnset)
         'preheat_chamber_target_override': preheatChamberTargetOverride,
@@ -587,6 +701,50 @@ class QueueRepository {
       );
     });
   }
+
+  /// POST /queue/duplicate — another copy of each of [itemIds] at the end of the
+  /// queue. The route takes 500 ids at most, so a longer list goes in pieces and
+  /// the answers are added up. The ids are made distinct first, as the server
+  /// does per request, so an id on both sides of a piece is not copied twice.
+  /// Keeps the detail of a 400: billing refuses a copy that would go over a cost
+  /// center's budget, and says so in the text.
+  Future<QueueDuplicateResult> duplicate(List<int> itemIds) async {
+    final ids = itemIds.toSet().toList();
+    final created = <int>[];
+    var skipped = 0;
+    for (var i = 0; i < ids.length; i += duplicateBatchLimit) {
+      final piece = ids.sublist(
+        i,
+        math.min(i + duplicateBatchLimit, ids.length),
+      );
+      await guardKeepingDetail(() async {
+        final res = await _dio.post<dynamic>(
+          Endpoints.queueDuplicate,
+          data: {'item_ids': piece},
+        );
+        final data = res.data;
+        // A 200 that is not the answer (a proxy's page, or an object without
+        // the two keys the model always has) is not "nothing was copied": the
+        // caller would clear its selection over it.
+        if (data is! Map ||
+            data['created_ids'] is! List ||
+            toIntOrNull(data['skipped_count']) == null) {
+          throw ApiException(
+            AppErrorCode.badResponse,
+            statusCode: res.statusCode,
+            method: 'POST',
+            path: Endpoints.queueDuplicate,
+          );
+        }
+        created.addAll(intListFromJson(data['created_ids']));
+        skipped += toIntOrNull(data['skipped_count'])!;
+      });
+    }
+    return (created: created, skipped: skipped);
+  }
+
+  /// The most ids one `POST /queue/duplicate` takes (`max_length` of its model).
+  static const duplicateBatchLimit = 500;
 
   /// POST /queue/printer/{id}/resume — clear the previous-print gate on
   /// [printerId] and restore the jobs it skipped. One atomic route on the server
@@ -741,6 +899,11 @@ class QueueRepository {
   /// item only; see [stop] for the rest and for why the detail is kept.
   Future<void> cancel(int itemId) => guardKeepingDetail(
     () => _dio.post<dynamic>(Endpoints.queueItemCancel(itemId)),
+  );
+
+  /// [Endpoints.queueItemStartNow].
+  Future<void> startNow(int itemId) => guardKeepingDetail(
+    () => _dio.post<dynamic>(Endpoints.queueItemStartNow(itemId)),
   );
 
   /// POST /queue/{id}/stop — stop the print a `printing` item is running and drop the

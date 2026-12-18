@@ -254,13 +254,24 @@ void main() {
     test(
       'every action is classified, and startNext is the destructive one',
       () {
-        const reads = {WearRpcAction.getFleet, WearRpcAction.getServerVersion};
+        const reads = {
+          WearRpcAction.getFleet,
+          WearRpcAction.getServerVersion,
+          WearRpcAction.getPlug,
+          WearRpcAction.queueRead,
+        };
+        const destructive = {
+          WearRpcAction.startNext,
+          WearRpcAction.queueDuplicate,
+        };
         for (final action in reads) {
           expect(action.retry, WearRpcRetry.read, reason: action.name);
         }
-        expect(WearRpcAction.startNext.retry, WearRpcRetry.destructive);
+        for (final action in destructive) {
+          expect(action.retry, WearRpcRetry.destructive, reason: action.name);
+        }
         for (final action in WearRpcAction.values) {
-          if (reads.contains(action) || action == WearRpcAction.startNext) {
+          if (reads.contains(action) || destructive.contains(action)) {
             continue;
           }
           expect(action.retry, WearRpcRetry.idempotent, reason: action.name);

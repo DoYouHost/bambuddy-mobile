@@ -1,0 +1,25 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/inventory/spools",
+    "body": {
+      "material": "PETG",
+      "subtype": "Basic",
+      "brand": "Polymaker",
+      "color_name": "Teal",
+      "rgba": "009999FF",
+      "label_weight": 750,
+      "weight_used": 0.0,
+      "core_weight": 201,
+      "slicer_filament": "GFG99",
+      "slicer_filament_name": "GFG99"
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/threedfp/spool-links/inventory/40",
+    "body": {
+      "filament_id": 102
+    }
+  }
+]

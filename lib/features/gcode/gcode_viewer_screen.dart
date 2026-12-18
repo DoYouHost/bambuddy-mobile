@@ -370,7 +370,6 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
       backgroundColor: _pageBackground(context),
       appBar: loggedAppBar(
         AppBar(
-          backgroundColor: Colors.transparent,
           elevation: 0,
           iconTheme: IconThemeData(color: t.textPrimary),
           title: Text(

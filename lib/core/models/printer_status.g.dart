@@ -43,6 +43,7 @@ PrinterStatus _$PrinterStatusFromJson(Map<String, dynamic> json) =>
       awaitingPlateClear: json['awaiting_plate_clear'] as bool?,
       hmsErrors: _toHmsListOrNull(json['hms_errors']),
       supportsDrying: json['supports_drying'] as bool?,
+      supportsChamberHeater: json['supports_chamber_heater'] as bool?,
       nozzles: _toNozzleListOrNull(json['nozzles']),
       nozzleRack: _toNozzleRackListOrNull(json['nozzle_rack']),
       filaSwitch: _toFilaSwitchOrNull(json['fila_switch']),
@@ -50,6 +51,7 @@ PrinterStatus _$PrinterStatusFromJson(Map<String, dynamic> json) =>
       trayChangeLog: _trayChangeLogOrNull(json['tray_change_log']),
       extruderSlots: _toExtruderSlotMapOrNull(json['extruder_slots']),
       nextPause: nextPauseFromJson(json['next_pause']),
+      queuePreheat: queuePreheatFromJson(json['queue_preheat']),
       pandaBreath: pandaBreathFromJson(json['panda_breath']),
     );
 
@@ -81,10 +83,12 @@ AmsTray _$AmsTrayFromJson(Map<String, dynamic> json) => AmsTray(
   remain: toIntOrNull(json['remain']),
   trayInfoIdx: json['tray_info_idx'] as String?,
   caliIdx: toIntOrNull(json['cali_idx']),
+  k: toDoubleOrNull(json['k']),
   tagUid: json['tag_uid'] as String?,
   trayUuid: json['tray_uuid'] as String?,
   state: toIntOrNull(json['state']),
   exists: json['exists'] as bool?,
+  inHotend: json['in_hotend'] as bool?,
 );
 
 NozzleInfo _$NozzleInfoFromJson(Map<String, dynamic> json) => NozzleInfo(

@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:bambuddy_mobile/features/gcode/gcode_viewer_page.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bambuddy_mobile/features/gcode/gcode_viewer_screen.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../helpers.dart';
 
 GcodeViewerConfig _config({
   String url = '/api/v1/library/files/7/gcode',
@@ -26,6 +29,20 @@ Map<String, Object?> _configFrom(String document) {
 }
 
 void main() {
+  // The harness theme is light, and this bar sits on the theme's own ground.
+  testWidgets('the screen asks for dark status icons on a light theme', (
+    tester,
+  ) async {
+    await pumpPhone(
+      tester,
+      const GcodeViewerScreen(libraryFileId: 1),
+      overrides: [noServerProfileOverride],
+    );
+    await tester.pump();
+
+    expect(statusIconsOf(tester), Brightness.dark);
+  });
+
   group('document', () {
     test('both placeholders are replaced', () {
       final document = buildViewerDocument(

@@ -52,6 +52,9 @@ class PrinterUpdate {
     this.model,
     this.wearCostPerHour,
     this.dispatchPriority,
+    this.requirePlateClear,
+    this.plateCapacity,
+    this.plateChangerShowCount = true,
     this.served = const {},
   });
 
@@ -71,8 +74,21 @@ class PrinterUpdate {
   /// Null clears it; the server accepts 0 to 100000 and answers 422 outside.
   final int? dispatchPriority;
 
-  /// The row's `Printer.servedKeys`. A field from [PrinterKey] is sent only
-  /// when its key is in here: an older server takes it and drops it unseen.
+  /// The printer's own plate-clear policy (#2860): null follows the app setting.
+  final bool? requirePlateClear;
+
+  /// Plates the changer holds (#3575), 1 to 999; null turns counting off. The
+  /// count itself is never sent: the server fills a freshly set capacity and
+  /// clamps the count to a lowered one. Send it only when it changed, as the web
+  /// does: the server reads a capacity in the body as a reset whenever it holds
+  /// no count for the printer (a changer the scheduler treats as empty, not one
+  /// counted down to 0), so repeating it on every save can refill it.
+  final int? plateCapacity;
+  final bool plateChangerShowCount;
+
+  /// The keys to send: the row's `Printer.servedKeys`, less any plate changer
+  /// field the edit left as it was. A field from [PrinterKey] is sent only when
+  /// its key is in here: an older server takes it and drops it unseen.
   /// Every key in here is sent, null included, and null clears the field: give
   /// each one its current value unless the edit means to clear it.
   final Set<String> served;
@@ -97,7 +113,16 @@ class PrinterUpdate {
         0,
         maxDispatchPriority,
       ),
+    if (served.contains(PrinterKey.requirePlateClear))
+      PrinterKey.requirePlateClear: requirePlateClear,
+    if (served.contains(PrinterKey.plateCapacity))
+      PrinterKey.plateCapacity: plateCapacity?.clamp(1, maxPlateCapacity),
+    if (served.contains(PrinterKey.plateChangerShowCount))
+      PrinterKey.plateChangerShowCount: plateChangerShowCount,
   };
+
+  /// `PrinterUpdate.plate_capacity`'s `le=999`.
+  static const maxPlateCapacity = 999;
 
   /// `PrinterUpdate.dispatch_priority`'s `le=100000`.
   static const maxDispatchPriority = 100000;

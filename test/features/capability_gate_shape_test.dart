@@ -29,9 +29,14 @@ void main() {
       '$path:${'\n'.allMatches(source.substring(0, offset)).length + 1}';
 
   test('no capability gate is a FutureProvider<bool>', () {
-    // Not server capabilities: the OS notification permission, and the OS
-    // full-screen intent permission the alarm asks for.
-    const allowed = {'_notificationsBlockedProvider', '_fullScreenProvider'};
+    // Not server capabilities: the OS notification permission, the OS
+    // full-screen intent permission the alarm asks for, and the server's answer
+    // about one running print's camera, asked again while the print runs.
+    const allowed = {
+      '_notificationsBlockedProvider',
+      '_fullScreenProvider',
+      '_ownPrintAnswerProvider',
+    };
     final gate = RegExp(
       r'final\s+(\w+)\s*=\s*FutureProvider(\s*\.\s*autoDispose)?'
       r'(\s*\.\s*family)?\s*<\s*bool\s*[,>]',

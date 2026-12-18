@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
@@ -210,13 +213,55 @@ final projectFilesProvider = FutureProvider.autoDispose
           ref.watch(projectsRepositoryProvider).files(projectId),
     );
 
-/// Finished runs per library file, or `null` on a server without the route
+/// How often the counts are read again while a print of the project is queued or
+/// running, as on the web: a job added elsewhere sends the page no event.
+const projectProgressPoll = Duration(seconds: 30);
+
+/// Print status per library file, or `null` on a server without the route
 /// (< 1.2.5.2) — see [ProjectsRepository.fileProgress].
 final projectFileProgressProvider = FutureProvider.autoDispose
-    .family<List<ProjectFileProgress>?, int>(
-      (ref, projectId) =>
-          ref.watch(projectsRepositoryProvider).fileProgress(projectId),
-    );
+    .family<List<ProjectFileProgress>?, int>((ref, projectId) async {
+      Timer? timer;
+      AppLifecycleListener? returns;
+      ref.onDispose(() {
+        timer?.cancel();
+        returns?.dispose();
+      });
+      void poll() {
+        // The screen can be left, or the counts asked again, mid-request.
+        if (!ref.mounted) return;
+        // Away, nobody sees the counts; the return reads them at once, as the
+        // web does on focus.
+        returns = AppLifecycleListener(onResume: ref.invalidateSelf);
+        timer = Timer(projectProgressPoll, () {
+          final state = WidgetsBinding.instance.lifecycleState;
+          if (state == null || state == AppLifecycleState.resumed) {
+            ref.invalidateSelf();
+          }
+        });
+      }
+
+      try {
+        final rows = await ref
+            .watch(projectsRepositoryProvider)
+            .fileProgress(projectId);
+        if (rows?.any((r) => r.queuedCount > 0 || r.printingCount > 0) ??
+            false) {
+          poll();
+        }
+        return rows;
+      } on ApiException catch (e) {
+        // The app retries no provider, and one dropped request would end the
+        // polling: a server that answered with a refusal is not asked again.
+        if ((e.statusCode ?? 500) >= 500) poll();
+        rethrow;
+      }
+    });
+
+/// The status filter over a project's files (#3745). The detail screen listens
+/// to it, so scrolling the files out of view does not reset the choice.
+final projectFileFilterProvider = StateProvider.autoDispose
+    .family<ProjectFileFilter, int>((ref, projectId) => ProjectFileFilter.all);
 
 /// Folders linked to the project (File Manager folders with `project_id`).
 final projectFoldersProvider = FutureProvider.autoDispose

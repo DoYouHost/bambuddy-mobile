@@ -91,5 +91,42 @@ void main() {
         expect(await heldTrays(), {3});
       },
     );
+
+    // From server #3771 the answer names the offline printer; before it only
+    // `pending_config` says nothing reached the slot.
+    test('an assignment to an offline printer is not read as done', () async {
+      if (brokerSkipReason case final reason?) return markTestSkipped(reason);
+      // The server saves only a printer it can reach, so one is added on the
+      // stand-in broker and then switched off, which drops its connection.
+      final offlineId = await createBrokerPrinter(
+        dio,
+        name: 'Unplugged',
+        serial: '01P00A000000404',
+        model: 'P1S',
+      );
+      addTearDown(() => dio.delete<dynamic>(Endpoints.printer(offlineId)));
+      await dio.patch<dynamic>(
+        Endpoints.printer(offlineId),
+        data: {'is_active': false},
+      );
+
+      final res = await dio.post<Map<String, dynamic>>(
+        Endpoints.inventoryAssignments,
+        data: SpoolAssignmentDraft(
+          spoolId: spoolId,
+          printerId: offlineId,
+          amsId: 0,
+          trayId: 0,
+        ).toNativeJson(),
+      );
+
+      expect(
+        SlotConfigOutcome.fromAssignResponse(res.data),
+        res.data!.containsKey('printer_offline')
+            ? SlotConfigOutcome.waitsForPrinter
+            : SlotConfigOutcome.waitsForSpool,
+        reason: '${res.data}',
+      );
+    });
   });
 }

@@ -70,6 +70,22 @@ whole printer.
 - An assignment carries `printer_model` (#3442), which is how a label reads
   `Ext-n` where no live status is at hand.
 
+### The P3C: the AMS 3P and seven external inputs
+
+Server #3737. The P3C (SSDP code `N11`) is the other rack printer, numbered the
+same way with other counts.
+
+- The **AMS 3P** is unit 33 with seven slots, global **37-43** (37 + slot). 44 and
+  45 are not its slots: the count is per rack type (`rackSlotCount`).
+- Its **seven inputs are 249-255**. How many inputs and nozzle docks a printer has
+  comes from its rack AMS, listed or else its model's (`TrayLayout.rackSlots`); the
+  web asks the listed units only, which gives nine with the AMS 3P unplugged and
+  another unit left.
+- It reports tray state 27 for every slot, so which slot is in its hotend is the
+  server's `in_hotend`. Without that field the app offers no Load, Unload or
+  Unload all on it.
+- No drying: its module is `n11a`.
+
 ## Two backends behind one interface
 
 `SpoolInventorySource` has two implementations: `NativeInventorySource`
@@ -248,6 +264,50 @@ screen.
   (`q5.c`, `a6.n`) and an `r8-map-id`. **Any new dependency that loads classes
   reflectively needs its own rule**, and per [AGENTS.md](../AGENTS.md) broadening
   keep rules is a security-stop decision for the maintainer.
+
+## NFC tags (#71)
+
+The reader is `NfcReader` (`lib/core/nfc/nfc_reader.dart`) over the native `NfcReader.kt`
+of the `mobile` flavor; the watch flavor has a no-op twin, and the Dart side reads the
+missing channels as `NfcStatus.unsupported`.
+
+- **Only the tag's UID is read.** A spool is linked to its tag by that number
+  (`tag_uid` on the spool; `GET /inventory/spools/by-tag` finds it, `tray_uuid` first),
+  so nothing is read from or written to the tag. The UID reaches Dart upper-case hex and
+  goes through `normalizeTagUid`, the server's own rule (the least-significant 16 characters
+  of a longer one). Matching is `InventoryState.spoolForTag`, the same as for an AMS slot.
+- **Reader mode, not foreground dispatch.** `enableReaderMode` needs no intent filter, so
+  the app is never offered for a tag held to the phone for another reason; it runs only
+  while a Dart listener is subscribed and the activity is in the foreground (`onPause` turns
+  it off, `onResume` turns it back on for a listener still waiting).
+- **An EventChannel with no host never says so**: it reports to the framework's error handler
+  and stays open. `tags()` therefore asks `status()` first and ends at once when it says
+  `unsupported`.
+- The `NFC` permission is install-time and shows no dialog; `android.hardware.nfc` is
+  declared `required="false"`. The watch manifest removes the permission
+  (`docs/play-compliance.md`).
+- **The scanner is one screen with two sides** (`spool_scanner_screen.dart`): the camera
+  reads a QR code, and a Camera | NFC switch under the title reads the tag
+  (`spool_nfc_scan.dart`). Both pop the spool's id, so the three callers (the Filaments
+  button, the home-screen widget, assigning to a slot) need no change. The switch is absent
+  where `NfcReader.status()` says `unsupported`, and that screen is the camera one as it was.
+  **The side used last opens next** (`spool_scan_nfc`, a choice of the device kept across
+  servers); a remembered NFC on a phone that has none shows the camera and keeps the choice.
+  While the phone has not yet answered and the last side was NFC, a black screen waits: the
+  camera is not started for that moment. NFC off says so and opens the system settings;
+  coming back (`resumed`) asks again, and `nfc_unavailable` from the stream does too.
+- **A tag no spool has keeps the screen waiting** and says its number. The shelf is reloaded
+  once before saying so (a tag linked in SpoolBuddy a moment ago is the normal case; a
+  shelf still loading is waited for instead), a second tag read during that is ignored and
+  read as any other when held again, tags read while the scanner closes are ignored, and a
+  shelf that cannot be loaded says why instead of "no spool has this tag". The scanner holds `inventoryProvider` while it is open, so the
+  first tag finds the shelf loaded.
+- **The demo has its own reader** (`DemoNfcReader`, `lib/core/demo/demo_nfc.dart`): NFC is on, a
+  tag nobody knows is "held" three seconds after the scanner starts listening, and three seconds
+  later the tag of the first demo spool (PLA Basic Black). The demo shows every feature on a
+  device without NFC, which an emulator is; `nfcReaderProvider` picks it for the demo server.
+- **Not tried on a device** when it was written (no NFC phone to hand): the Kotlin compiles
+  in both flavors and the Dart side is tested through mocked channels, nothing more.
 
 ## Label sheets of the user's own measures (server #3296)
 

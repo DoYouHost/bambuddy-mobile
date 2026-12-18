@@ -109,6 +109,14 @@ class DashboardNotifier extends Notifier<DashboardState> {
       (_, connected) => _retune(connected: connected, generation: generation),
     );
 
+    // The plate changer count is a column of the printer row, which the
+    // socket never carries: its frame says only that the roster is stale. Not
+    // while paused: the background service has the feed then, and
+    // [resumePolling] reads the roster on the way back.
+    ref.listen(platesChangedProvider, (_, _) {
+      if (!_paused) _poll(generation);
+    });
+
     _arm(connected: _wsConnectedNow(), generation: generation);
     ref.onDispose(() => _timer?.cancel());
     Future.microtask(() => _poll(generation));

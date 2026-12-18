@@ -35,6 +35,7 @@ class AmsFilamentPreset with ValueEquality {
     required this.id,
     required this.name,
     this.isUser = false,
+    this.filamentId,
     this.filamentType,
     this.nozzleTempMin,
     this.nozzleTempMax,
@@ -52,6 +53,12 @@ class AmsFilamentPreset with ValueEquality {
       // trusts. They agree in practice, and the id is present even on a
       // response that predates the flag.
       isUser: !id.startsWith('GF') && !id.startsWith('P1'),
+      // A user preset's id cannot be derived from its setting id (server
+      // #3387). A bare `GFS…` is left to the rule: Bambu's list and the server
+      // name two filaments for some (the web's `ambiguous`).
+      filamentId: id.startsWith('GFS') && !id.contains('_')
+          ? null
+          : toStringOrNull(json['filament_id']),
     );
   }
 
@@ -78,6 +85,9 @@ class AmsFilamentPreset with ValueEquality {
       );
 
   final AmsPresetSource source;
+
+  /// The filament id a cloud preset puts in a slot, where Bambu's list says.
+  final String? filamentId;
 
   /// Source-specific: the cloud `setting_id`, the local row id as a string, or
   /// the built-in `filament_id`. Use [pickerId] to tell them apart across

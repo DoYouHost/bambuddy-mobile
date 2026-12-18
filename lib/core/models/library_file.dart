@@ -22,6 +22,7 @@ class LibraryFile {
     this.isExternal = false,
     this.thumbnailPath,
     this.duplicateCount = 0,
+    this.createdById,
     this.createdByUsername,
     this.createdAt,
     this.printName,
@@ -30,7 +31,13 @@ class LibraryFile {
     this.slicedForModel,
     this.tags = const [],
     this.variantGroupId,
+    this.clearsPlate = false,
     this.variantCount = 0,
+    this.variantGroupName,
+    this.variantPosition,
+    this.variantGroupEditable,
+    this.variantElsewhere = false,
+    this.folderName,
     this.externalUrl,
     this.hasNotes = false,
     this.photoCount = 0,
@@ -66,6 +73,8 @@ class LibraryFile {
   @JsonKey(defaultValue: 0)
   final int duplicateCount;
 
+  final int? createdById;
+
   /// Username who uploaded the file.
   final String? createdByUsername;
 
@@ -84,6 +93,11 @@ class LibraryFile {
   /// Printer model this file was sliced for (e.g. "P1S", "X1C").
   final String? slicedForModel;
 
+  /// The file clears its own plate (#3576), which a job made from it inherits.
+  /// Absent (false) on an older server.
+  @JsonKey(defaultValue: false)
+  final bool clearsPlate;
+
   /// Tags on this file — label-only chips, orthogonal to the folder it lives
   /// in. Empty on servers predating the tag catalog, which is also how the UI
   /// decides there is nothing to render.
@@ -100,6 +114,27 @@ class LibraryFile {
   /// [LibraryRepository] tells the two generations apart.
   @JsonKey(defaultValue: 0)
   final int variantCount;
+
+  // The five below come only to a listing that asked `with_variant_members`
+  // (#3628), and only from a server that knows the question.
+
+  /// The group's name; null where the caller may not read it.
+  final String? variantGroupName;
+
+  /// Place among the versions. Null for a file in no group, and from an older
+  /// server, which is why only a file that has one is folded into its group.
+  final int? variantPosition;
+
+  /// False where the server would refuse to ungroup or to take a version out.
+  final bool? variantGroupEditable;
+
+  /// Listed only because its group is: the file itself is in another folder or
+  /// outside the tag filter, so it is no row, selection or type of its own.
+  @JsonKey(defaultValue: false)
+  final bool variantElsewhere;
+
+  /// The folder of a [variantElsewhere] file.
+  final String? folderName;
 
   /// The user's link for this file (#3077) — a design page, a shop. Only
   /// `http`/`https` is accepted by the server's `FileUpdate`.
@@ -130,7 +165,8 @@ class LibraryFile {
   /// Whether file is printable (sliced g-code). Print endpoint only accepts these
   /// — see `FilePrint` in API.
   bool get isPrintable =>
-      fileType.toLowerCase() == 'gcode' || isSlicedFilename(filename);
+      const {'gcode', 'gcode.3mf'}.contains(fileType.toLowerCase()) ||
+      isSlicedFilename(filename);
 }
 
 /// A sliced output's name (`.gcode`, `.gcode.3mf`) — what a library file is

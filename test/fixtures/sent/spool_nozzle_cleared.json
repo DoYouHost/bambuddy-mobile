@@ -1,0 +1,14 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/inventory/spools/3",
+    "body": {
+      "material": "PLA",
+      "label_weight": 0,
+      "weight_used": 0.0,
+      "core_weight": 250,
+      "nozzle_temp_min": null,
+      "nozzle_temp_max": null
+    }
+  }
+]

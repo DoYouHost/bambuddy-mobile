@@ -41,8 +41,11 @@ typedef _PrinterPick = ({bool set, int? id});
 const _keepPrinter = (set: false, id: null);
 const _noPrinter = (set: true, id: null);
 
+/// What the bulk edit does with the picked jobs' labels (#3847).
+enum _LabelChange { keep, set, remove }
+
 /// The web's "Edit N items" modal (`QueuePage.tsx::BulkEditModal`): the same
-/// thirteen settings, each left alone until the user picks a value for it. A
+/// fifteen settings, each left alone until the user picks a value for it. A
 /// setting nobody touched is never sent, so editing the timelapse of ten items
 /// cannot rewrite their calibration.
 class QueueBulkEditScreen extends ConsumerStatefulWidget {
@@ -68,9 +71,25 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
   bool? _timelapse;
   bool? _useAms;
   bool? _confirmOutcome;
+  bool? _clearsPlate;
   CalibrationOption? _nozzleOffsetCali;
+  _LabelChange _labelChange = _LabelChange.keep;
+  final _label = TextEditingController();
 
   bool _saving = false;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
+  }
+
+  /// "Set" with nothing typed changes nothing, as on the web.
+  Object? get _labelPayload => switch (_labelChange) {
+    _LabelChange.set when _label.text.trim().isNotEmpty => _label.text.trim(),
+    _LabelChange.remove => null,
+    _ => kQueueUpdateUnset,
+  };
 
   QueueBulkChanges get _changes => QueueBulkChanges(
     printerId: _printer.set ? _printer.id : kQueueUpdateUnset,
@@ -85,7 +104,14 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
     timelapse: _timelapse,
     useAms: _useAms,
     confirmOutcome: _confirmOutcome,
+    // Not sent once the row is gone: a poll can show the server not to keep the
+    // flag after the pick, and the older one would take the key and say nothing.
+    clearsPlate: ref.read(clearsPlateProvider).orFalse ? _clearsPlate : null,
     nozzleOffsetCali: _nozzleOffsetCali,
+    // Not sent once the row is gone, as [clearsPlate] above.
+    label: ref.read(queueLabelProvider).orFalse
+        ? _labelPayload
+        : kQueueUpdateUnset,
   );
 
   Future<void> _apply() async {
@@ -226,10 +252,70 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
               value: _gcodeInjection,
               onChanged: (v) => setState(() => _gcodeInjection = v),
             ),
+          // Last, as in the form. Switching it on takes `printers:clear_plate`,
+          // and the server refuses the whole call without it. An older server
+          // drops the field, so the row is offered where it is known to be read.
+          if (ref.watch(clearsPlateProvider).orFalse)
+            _SwitchChoice(
+              id: 'queue_bulk.clears_plate',
+              title: l10n.queueOptClearsPlate,
+              value: _clearsPlate,
+              // A pick stays undoable when the permission goes after it was made:
+              // the row is shut otherwise, with `On` in the body.
+              enabled:
+                  ref.watch(
+                    permissionProvider(Permissions.printersClearPlate),
+                  ) ||
+                  _clearsPlate != null,
+              onChanged: (v) {
+                // Switching it on is what the permission is for; a pick made
+                // before it was known to be missing can only be undone or turned off.
+                if (v == true &&
+                    !ref.read(
+                      permissionProvider(Permissions.printersClearPlate),
+                    )) {
+                  return;
+                }
+                setState(() => _clearsPlate = v);
+              },
+            ),
+          if (ref.watch(queueLabelProvider).orFalse) ..._labelRows(l10n),
         ],
       ),
     );
   }
+
+  List<Widget> _labelRows(AppLocalizations l10n) => [
+    const SizedBox(height: DashSpace.md),
+    dashCombo<_LabelChange>(
+      context,
+      id: 'queue_bulk.label_change',
+      label: Text(l10n.queueLabelField),
+      initialSelection: _labelChange,
+      onSelected: (v) => setState(() => _labelChange = v ?? _LabelChange.keep),
+      entries: [
+        for (final (value, text, id) in [
+          (_LabelChange.keep, l10n.queueBulkNoChange, 'keep'),
+          (_LabelChange.set, l10n.queueLabelSet, 'set'),
+          (_LabelChange.remove, l10n.queueLabelRemove, 'remove'),
+        ])
+          DropdownMenuEntry(
+            value: value,
+            label: text,
+            labelWidget: logTag('queue_bulk.label_change.$id', Text(text)),
+          ),
+      ],
+    ),
+    if (_labelChange == _LabelChange.set) ...[
+      const SizedBox(height: DashSpace.md),
+      QueueLabelField(
+        id: 'queue_bulk.label',
+        controller: _label,
+        // Apply follows what is typed.
+        onChanged: (_) => setState(() {}),
+      ),
+    ],
+  ];
 
   Widget _printOptionsSection(AppLocalizations l10n) {
     final triState = ref.watch(triStateCalibrationProvider).orFalse;

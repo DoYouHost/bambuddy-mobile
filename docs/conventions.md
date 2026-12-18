@@ -12,7 +12,7 @@ thing it governs.**
 the rules this copy overrules, the words no dictionary has);
 `LANGUAGETOOL_URL` points it at a self-hosted
 instance instead of the rate-limited public API, and `just l10n-check-all`
-sweeps every locale file (en, pl, de, fr, es). It finds spelling, agreement and punctuation. It does not
+sweeps every locale file (en, pl, de, fr, es, pt-PT, pt-BR; zh has no checker). It finds spelling, agreement and punctuation. It does not
 find a phrase that parses and means nothing ("Wysyłek jednocześnie"), a
 calque, or a sentence stating something untrue about the hardware — those
 have all shipped past a clean run, so read the copy as well.

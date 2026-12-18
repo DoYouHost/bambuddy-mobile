@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_test_kit/app_test_kit.dart';
@@ -8,7 +11,6 @@ import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/announcements/announcements_providers.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
-import 'dart:async';
 import 'dart:io';
 
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
@@ -40,8 +42,14 @@ import 'package:bambuddy_mobile/features/maintenance/maintenance_providers.dart'
 import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
+import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
+import 'package:bambuddy_mobile/core/settings/ams_view.dart';
+import 'package:bambuddy_mobile/core/settings/printer_card_layout.dart';
+import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/wear/wear_shape.dart';
+import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
+import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +63,22 @@ import 'package:watch_connectivity/watch_connectivity.dart';
 export 'package:app_test_kit/app_test_kit.dart';
 export 'package:bambuddy_mobile/core/auth/credentials_store.dart'
     show InMemoryCredentialsStore;
+
+const _jsonHeaders = {
+  Headers.contentTypeHeader: [Headers.jsonContentType],
+};
+
+/// What a `ScriptedAdapter` step answers with: [body] as JSON.
+ResponseBody jsonReply(Object? body, [int status = 200]) =>
+    ResponseBody.fromString(jsonEncode(body), status, headers: _jsonHeaders);
+
+/// [jsonReply] whose body arrives once [gate] completes: the request is out and
+/// the answer is not.
+ResponseBody heldReply(Completer<void> gate, Object? body) => ResponseBody(
+  Stream.fromFuture(gate.future.then((_) => utf8.encode(jsonEncode(body)))),
+  200,
+  headers: _jsonHeaders,
+);
 
 /// Printer firmware kept off the network: the card reads it while it renders. See
 /// "The inert overrides" in docs/test-harness.md.
@@ -84,6 +108,56 @@ final inertTotalPrintHoursOverride = printerTotalPrintHoursProvider
 /// The chamber ceiling at 60, which is what an unknown version resolves to, so
 /// gauges and sliders behave as before the probe lands.
 final inertChamberMaxOverride = chamberMaxTargetProvider.overrideWithValue(60);
+
+/// The AMS view and the card layout held in memory, with no SharedPreferences
+/// behind them: the printer card reads both while it renders. The list and the
+/// standard card, which every earlier version drew.
+final inertCompactAmsOverrides = [
+  amsViewOverride(AmsView.list),
+  printerCardLayoutProvider.overrideWith(_InertPrinterCardLayout.new),
+];
+
+/// The AMS view a test asks for, held in memory.
+Override amsViewOverride(AmsView view) =>
+    amsViewProvider.overrideWith(() => _InertAmsView(view));
+
+class _InertAmsView extends AmsViewNotifier {
+  _InertAmsView(this._view);
+
+  final AmsView _view;
+
+  @override
+  AmsView build() => _view;
+
+  @override
+  Future<void> set(AmsView view) async => state = view;
+}
+
+/// The printer card layout a test asks for, held in memory: the card reads it
+/// while it renders, so any test of a card needs one. [inertCompactAmsOverrides]
+/// carries the standard card for the tests that do not ask.
+Override printerCardLayoutOverride(PrinterCardLayout layout) =>
+    printerCardLayoutProvider.overrideWith(
+      () => _InertPrinterCardLayout(layout),
+    );
+
+class _InertPrinterCardLayout extends PrinterCardLayoutNotifier {
+  _InertPrinterCardLayout([this._layout = PrinterCardLayout.standard]);
+
+  final PrinterCardLayout _layout;
+
+  @override
+  PrinterCardLayout build() => _layout;
+
+  @override
+  Future<void> set(PrinterCardLayout layout) async => state = layout;
+}
+
+/// No filament names from the server: the printer card's detailed rows ask for
+/// them while they render, and a real request leaves a hanging Dio timer.
+final inertFilamentNamesOverride = filamentNamesProvider.overrideWith(
+  (ref, idsKey) => const <String, String>{},
+);
 
 /// History shortcuts on, as any current server answers.
 final inertHistorySupportOverrides = [
@@ -230,6 +304,78 @@ Future<List<Object>> tapCapturingErrors(
     await tester.pumpAndSettle();
   }
   return errors;
+}
+
+/// The status bar icons the app bar on screen asks for.
+Brightness? statusIconsOf(WidgetTester tester) => tester
+    .widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
+      ),
+    )
+    .value
+    .statusBarIconBrightness;
+
+/// [screen] opened over another one, as the app opens it, so that its bar has a
+/// back arrow.
+Future<void> pumpPushed(
+  WidgetTester tester,
+  Widget screen, {
+  List<Override> overrides = const [],
+  double textScale = 1,
+}) async {
+  await pumpPhone(
+    tester,
+    Builder(
+      builder: (context) => TextButton(
+        onPressed: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => screen)),
+        child: const Text('open'),
+      ),
+    ),
+    overrides: overrides,
+    builder: textScaled(textScale),
+  );
+  await tester.tap(find.text('open'));
+  await settle(tester);
+}
+
+/// Every word and glyph of the app bar on screen, the back arrow among them,
+/// reads on black. Pump the screen as a pushed route, so that it has one.
+void expectBarReadsOnBlack(WidgetTester tester) {
+  expect(find.byType(BackButton), findsOneWidget, reason: 'not pushed');
+  // White ink passes below whatever is behind it, so the ground is checked too.
+  expect(
+    tester
+        .widget<Scaffold>(
+          find
+              .ancestor(
+                of: find.byType(AppBar),
+                matching: find.byType(Scaffold),
+              )
+              .first,
+        )
+        .backgroundColor,
+    Colors.black,
+  );
+  expect(
+    tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+    anyOf(isNull, Colors.black, Colors.transparent),
+  );
+  for (final element
+      in find
+          .descendant(of: find.byType(AppBar), matching: find.byType(RichText))
+          .evaluate()) {
+    final text = (element.widget as RichText).text;
+    final ink = Color.alphaBlend(text.style!.color!, Colors.black);
+    expect(
+      (ink.computeLuminance() + 0.05) / 0.05,
+      greaterThanOrEqualTo(4.5),
+      reason: '${text.toPlainText().codeUnits} is painted $ink',
+    );
+  }
 }
 
 /// A window of [size] logical pixels at density 1, given back with the test.
@@ -527,7 +673,11 @@ class FakeWearTransport implements WearTransport {
   /// it.
   List<String> get commands => [
     for (final call in calls)
-      if (call != 'getFleet' && call != 'getServerVersion') call,
+      if (call != 'getFleet' &&
+          call != 'getServerVersion' &&
+          !call.startsWith('getPlug:') &&
+          !call.startsWith('queue:'))
+        call,
   ];
 
   Future<T> _log<T>(String call, T value) {
@@ -575,6 +725,50 @@ class FakeWearTransport implements WearTransport {
     'executeHmsAction:$printerId:$printError:$action:${jobId ?? ''}',
     null,
   );
+
+  /// What `queueCall` answers per op; a missing op answers an empty map.
+  final Map<WearQueueOp, Map<String, dynamic>> queue = {};
+
+  /// Every queue command (not the reads) with its arguments, oldest first.
+  final List<(WearQueueOp, Map<String, dynamic>)> queueCommands = [];
+
+  /// Thrown by queue commands only, with the reads still answering.
+  Exception? queueError;
+
+  @override
+  Future<Map<String, dynamic>> queueCall(
+    WearQueueOp op, [
+    Map<String, dynamic> args = const {},
+  ]) {
+    final answer = _log(
+      'queue:${op.name}',
+      queue[op] ?? const <String, dynamic>{},
+    );
+    if (!op.isRead) {
+      queueCommands.add((op, args));
+      final e = queueError;
+      if (e != null) throw e;
+    }
+    return answer;
+  }
+
+  /// What every `getPlug` answers; null is a printer without a plug.
+  SmartPlugReading? plug;
+
+  /// Thrown by `setPlug` only, with the reads still answering.
+  Exception? plugError;
+
+  @override
+  Future<SmartPlugReading?> getPlug(int printerId) =>
+      _log('getPlug:$printerId', plug);
+
+  @override
+  Future<void> setPlug(int printerId, int plugId, {required bool on}) {
+    final done = _log<void>('setPlug:$printerId:$plugId:$on', null);
+    final e = plugError;
+    if (e != null) throw e;
+    return done;
+  }
 }
 
 /// The notification plugin, faked: every alert recorded as a map, every ongoing
@@ -683,6 +877,9 @@ class _FixedCurrentUser extends CurrentUserNotifier {
 
   @override
   Future<void> refresh() async {}
+
+  @override
+  Future<void> rereadFilamentRules() async {}
 }
 
 /// The user list a screen renders, with nothing behind it.
@@ -759,6 +956,19 @@ final inertDashboardPollOverrides = [
   aiDetectionOverride(),
 ];
 
+/// The printer card's side reads kept off the network. The server profile, media
+/// auth and inventory backend stay with the caller; a test that needs one of
+/// these real layers its own over this (`layerOverrides`).
+final inertPrinterCardOverrides = <Override>[
+  inertFirmwareOverride,
+  inertTotalPrintHoursOverride,
+  inertChamberMaxOverride,
+  ...inertCompactAmsOverrides,
+  inertFilamentNamesOverride,
+  ...inertHistorySupportOverrides,
+  ...inertDashboardPollOverrides,
+];
+
 /// An [Archive] row for a test that does not care what it says: a finished print
 /// with no media. Name only what the test is about.
 Archive testArchive({
@@ -829,6 +1039,11 @@ class RecordingCommands implements PrinterCommandsRepository {
   /// No version behind it, so it answers no, as a server too old to say.
   @override
   final amsHtLoadCapability = ObservedCapability(ServerFeature.amsHtLoad, null);
+  @override
+  final ams3hUnloadAllCapability = ObservedCapability(
+    ServerFeature.ams3hUnloadAll,
+    null,
+  );
 
   @override
   Future<Object?> fetchOpenApi() async => null;
@@ -840,6 +1055,8 @@ class RecordingCommands implements PrinterCommandsRepository {
   Future<void> stop(int id) => _do('stop:$id');
   @override
   Future<void> clearPlate(int id) => _do('clearPlate:$id');
+  @override
+  Future<void> refillPlates(int id) => _do('refillPlates:$id');
   @override
   Future<void> setChamberLight(int id, {required bool on}) =>
       _do('light:$id:$on');
@@ -909,6 +1126,8 @@ class RecordingCommands implements PrinterCommandsRepository {
   Future<void> amsUnload(int id, {int? trayId}) =>
       _do('amsUnload:$id:${trayId ?? '-'}');
   @override
+  Future<void> amsUnloadAll(int id) => _do('amsUnloadAll:$id');
+  @override
   Future<void> refreshAmsSlot(
     int id, {
     required int amsId,
@@ -970,3 +1189,8 @@ class StatusReadBack extends PrintersRepository {
   Future<PrinterStatus?> fetchStatus(int printerId) async =>
       _answers[reads++ < _answers.length ? reads - 1 : _answers.length - 1];
 }
+
+/// [byLogId] for an id with a suffix the data names, such as a material.
+Finder byLogIdStarting(String id) => find.byWidgetPredicate(
+  (w) => w is Semantics && (w.properties.identifier ?? '').startsWith(id),
+);

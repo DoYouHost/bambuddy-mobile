@@ -7,6 +7,8 @@ import 'package:bambuddy_mobile/core/format/filament_colour.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
 import 'package:bambuddy_mobile/core/models/inventory_reference.dart';
 import 'package:bambuddy_mobile/core/models/k_profile.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/printers/nozzle_rack.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/ams_slot_config_repository.dart';
@@ -93,7 +95,13 @@ class _FakeRepo implements AmsSlotConfigRepository {
     int printerId, {
     required int amsId,
     required int trayId,
-  }) async => saved;
+  }) async {
+    await savedAnswers?.future;
+    return saved;
+  }
+
+  /// Held to answer the remembered preset late.
+  Completer<void>? savedAnswers;
 
   @override
   Future<String?> cloudFilamentId(String settingId) async {
@@ -102,7 +110,7 @@ class _FakeRepo implements AmsSlotConfigRepository {
   }
 
   @override
-  Future<void> configureSlot(
+  Future<String?> configureSlot(
     int printerId, {
     required int amsId,
     required int trayId,
@@ -110,7 +118,11 @@ class _FakeRepo implements AmsSlotConfigRepository {
   }) async {
     calls.add('configure:$printerId:$amsId:$trayId');
     written = configuration;
+    return givenTrayInfoIdx;
   }
+
+  /// What the server answers the slot was given; null is an older server.
+  String? givenTrayInfoIdx;
 
   @override
   Future<void> saveSlotPreset(
@@ -303,6 +315,20 @@ void main() {
     // The mapping records the id the slot was given, so the card can tell a
     // later reconfiguration from elsewhere and stop naming the slot after it.
     expect(repo.savedTrayInfoIdx, 'P285e239');
+  });
+
+  testWidgets('the preset is remembered under the filament the server gave', (
+    tester,
+  ) async {
+    // A calibration of another filament moves the slot to it; saved under the
+    // id that was asked for, the card stops showing the preset's name.
+    final repo = _FakeRepo()..givenTrayInfoIdx = 'P4d64437';
+    await openSheet(tester, repo: repo);
+
+    await tapVisible(tester, find.text('Generic PLA'));
+    await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+    expect(repo.savedTrayInfoIdx, 'P4d64437');
   });
 
   testWidgets('a refused mapping save is reported, not swallowed', (
@@ -727,6 +753,7 @@ void main() {
           printerModel: 'X1C',
           nozzleDiameter: '0.6',
           currentCaliIdx: 6,
+          currentK: 0.025,
         ),
       );
 
@@ -769,7 +796,7 @@ void main() {
     testWidgets('the slot keeps the calibration it is printing with', (
       tester,
     ) async {
-      // A profile bound to the slot need not agree with the preset's name;
+      // A profile bound to the slot need not agree with its own filament;
       // dropping it would write the printer back to its default K in silence.
       final repo = _FakeRepo()..profiles = const [calibrated, forPetg];
       await openSheet(
@@ -782,6 +809,7 @@ void main() {
           label: 'AMS-A · 3',
           printerModel: 'X1C',
           nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
           currentCaliIdx: 9,
         ),
       );
@@ -825,6 +853,444 @@ void main() {
       expect(find.text('PLA basic · K\u00A00,035'), findsNothing);
     });
 
+    testWidgets('a rack slot is written its own hotend\'s calibration', (
+      tester,
+    ) async {
+      // Same name and K on hotends 3 and 4: only the slot\'s own may arm.
+      final repo = _FakeRepo()
+        ..profiles = const [
+          KProfile(
+            slotId: 11,
+            name: 'PLA basic',
+            kValue: '0.035000',
+            filamentId: 'GFL99',
+            nozzlePos: 18,
+          ),
+          KProfile(
+            slotId: 12,
+            name: 'PLA basic',
+            kValue: '0.035000',
+            filamentId: 'GFL99',
+            nozzlePos: 19,
+          ),
+        ];
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 32,
+          trayId: 3,
+          label: 'AMS 3H · 4',
+          printerModel: 'H3C',
+          nozzleDiameter: '0.6',
+          rackHotend: (position: 3, nozzle: null),
+        ),
+      );
+
+      await tapVisible(tester, find.text('Generic PLA'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, 12);
+    });
+
+    testWidgets('another filament does not keep the slot\'s calibration', (
+      tester,
+    ) async {
+      // The slot holds PLA on profile 4; configuring PETG must not send it,
+      // or the server moves the slot back to PLA (bambuddy #3216).
+      final repo = _FakeRepo()..profiles = const [calibrated, forPetg];
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+          currentCaliIdx: 4,
+        ),
+      );
+      expect(find.text('PLA basic · K\u00A00,035'), findsOneWidget);
+
+      await tapVisible(tester, find.text('eSUN PETG'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, 9);
+    });
+
+    testWidgets('a new filament with no calibration goes out on the default', (
+      tester,
+    ) async {
+      // The field says "default", so the old filament's profile must not be
+      // what is sent.
+      final repo = _FakeRepo()..profiles = const [calibrated];
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+          currentCaliIdx: 4,
+        ),
+      );
+
+      await tapVisible(tester, find.text('eSUN PETG'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, -1);
+    });
+
+    testWidgets('nor with a table that could not be read', (tester) async {
+      final repo = _FakeRepo()..profilesError = Exception('nope');
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+          currentCaliIdx: 4,
+        ),
+      );
+
+      await tapVisible(tester, find.text('eSUN PETG'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, -1);
+    });
+
+    const hotend3 = KProfile(
+      slotId: 11,
+      name: 'PLA basic',
+      kValue: '0.035000',
+      filamentId: 'GFL99',
+      flow: NozzleFlow.highFlow,
+      nozzlePos: 18,
+    );
+    const hotend4 = KProfile(
+      slotId: 12,
+      name: 'PLA basic',
+      kValue: '0.035000',
+      filamentId: 'GFL99',
+      flow: NozzleFlow.highFlow,
+      nozzlePos: 19,
+    );
+    const rackSlot = AmsSlotTarget(
+      printerId: 1,
+      amsId: 32,
+      trayId: 3,
+      label: 'AMS 3H · 4',
+      printerModel: 'H3C',
+      nozzleDiameter: '0.6',
+      nozzleFlow: NozzleFlow.highFlow,
+      rackHotend: (
+        position: 3,
+        nozzle: NozzleRackSlot(
+          id: 19,
+          nozzleDiameter: '0.6',
+          nozzleType: 'HH01',
+        ),
+      ),
+    );
+    final field = byLogId('ams_slot_config.k_profile');
+    String facts(String tail) => 'K\u00A00,035 · $tail';
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      testWidgets('a rack slot names its nozzle and each profile\'s, and the '
+          'one picked is written, at $scale', (tester) async {
+        final repo = _FakeRepo()..profiles = const [hotend3, hotend4];
+        await openSheet(tester, repo: repo, slot: rackSlot, scale: scale);
+        await tapVisible(tester, find.text('Generic PLA'));
+
+        expect(
+          find.text(
+            '${pl.tempNozzleNumbered('4')} · '
+            '${pl.nozzleDiameterValue('0.6')} HF',
+          ),
+          findsOneWidget,
+        );
+
+        await tapVisible(tester, field);
+        expect(find.text(pl.amsSlotConfigKProfileOther), findsWidgets);
+        expect(
+          find.text(facts('HF · ${pl.tempNozzleNumbered('4')}')),
+          findsWidgets,
+        );
+        // The other nozzle's twin is offered, told apart by its number.
+        await tester.tap(
+          find.text(facts('HF · ${pl.tempNozzleNumbered('3')}')).last,
+        );
+        await tester.pumpAndSettle();
+        await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+        expect(repo.written!.caliIdx, 11);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('an unlisted rack nozzle is named by its number alone', (
+      tester,
+    ) async {
+      await openSheet(
+        tester,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 32,
+          trayId: 3,
+          label: 'AMS 3H · 4',
+          printerModel: 'H3C',
+          nozzleDiameter: '0.4',
+          rackHotend: (position: 3, nozzle: null),
+        ),
+      );
+
+      // With nothing to pick, the line stands above the reason.
+      expect(
+        find.text(
+          '${pl.tempNozzleNumbered('4')}\n${pl.amsSlotConfigKProfileNone}',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a table of two extruders names the side of each profile', (
+      tester,
+    ) async {
+      final repo = _FakeRepo()
+        ..profiles = const [
+          KProfile(slotId: 1, name: 'PLA right', kValue: '0.035000'),
+          KProfile(
+            slotId: 2,
+            name: 'PLA left',
+            kValue: '0.035000',
+            extruderId: 1,
+          ),
+        ];
+      await openSheet(tester, repo: repo);
+      await tapVisible(tester, find.text('Generic PLA'));
+      await tapVisible(tester, field);
+
+      expect(find.text(facts(pl.sliceSideRight)), findsWidgets);
+      expect(find.text(facts(pl.sliceSideLeft)), findsWidgets);
+    });
+
+    testWidgets('the remembered preset wins however late it arrives', (
+      tester,
+    ) async {
+      // An imported preset wrote GFG99, which a cloud preset also carries.
+      // Matched by that id first, the sheet armed the write with the wrong one.
+      final repo = _FakeRepo()
+        ..cloudPresets = const [
+          AmsFilamentPreset(
+            source: AmsPresetSource.cloud,
+            id: 'GFSG99_01',
+            name: 'Generic PETG cloud',
+          ),
+        ]
+        ..savedAnswers = Completer<void>()
+        ..saved = const SlotPreset(
+          amsId: 0,
+          trayId: 2,
+          presetId: 'local_7',
+          presetName: 'eSUN PETG',
+        )
+        ..profilesError = Exception('nope');
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFG99',
+          currentCaliIdx: 4,
+          currentK: 0.025,
+        ),
+      );
+      repo.savedAnswers!.complete();
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      // The imported preset has no setting id; the cloud one would send one.
+      expect(repo.written!.settingId, '');
+      expect(repo.written!.trayInfoIdx, 'GFG99');
+      expect(repo.written!.caliIdx, 4);
+    });
+
+    const calibratedSlot = AmsSlotTarget(
+      printerId: 1,
+      amsId: 0,
+      trayId: 2,
+      label: 'AMS-A · 3',
+      printerModel: 'X1C',
+      nozzleDiameter: '0.6',
+      currentFilamentId: 'GFL99',
+      currentCaliIdx: 4,
+      currentK: 0.025,
+    );
+
+    testWidgets('a kept calibration goes out with its own value', (
+      tester,
+    ) async {
+      // The server records the value with the slot\'s spool: zero would wipe
+      // what is stored there.
+      final repo = _FakeRepo()..profilesError = Exception('nope');
+      await openSheet(tester, repo: repo, slot: calibratedSlot);
+
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.toQuery(), containsPair('cali_idx', 4));
+      expect(repo.written!.toQuery(), containsPair('k_value', 0.025));
+      expect(repo.written!.toQuery(), isNot(contains('clear_k_profile')));
+    });
+
+    testWidgets('"Default" picked by hand drops the stored profile', (
+      tester,
+    ) async {
+      final repo = _FakeRepo()..profiles = const [calibrated];
+      await openSheet(tester, repo: repo, slot: calibratedSlot);
+
+      await tapVisible(tester, find.text('PLA basic · K\u00A00,035'));
+      await tester.tap(
+        find.text(pl.amsSlotConfigKProfileDefault('0,020')).last,
+      );
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.toQuery(), containsPair('cali_idx', -1));
+      expect(repo.written!.toQuery(), containsPair('clear_k_profile', true));
+    });
+
+    testWidgets('a default nobody picked leaves the stored profile', (
+      tester,
+    ) async {
+      // Nothing matches the new filament, so the field shows the default.
+      final repo = _FakeRepo()..profiles = const [calibrated];
+      await openSheet(tester, repo: repo, slot: calibratedSlot);
+
+      await tapVisible(tester, find.text('eSUN PETG'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.toQuery(), containsPair('cali_idx', -1));
+      expect(repo.written!.toQuery(), isNot(contains('clear_k_profile')));
+      expect(repo.written!.toQuery(), containsPair('k_value', 0));
+    });
+
+    testWidgets('a "Default" on show is what goes out', (tester) async {
+      // The slot\'s index is not in the table, so nothing is armed: sending it
+      // anyway would write something other than what the field says.
+      final repo = _FakeRepo()..profiles = const [forPetg];
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+          currentCaliIdx: 7,
+          currentK: 0.025,
+        ),
+      );
+
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, -1);
+      expect(repo.written!.toQuery(), isNot(contains('clear_k_profile')));
+    });
+
+    testWidgets('searching does not swap the preset the sheet stands on', (
+      tester,
+    ) async {
+      // The remembered preset is gone, so a cloud one stands in by filament id.
+      // A search that hides it must not hand the write to the next match.
+      final repo = _FakeRepo()
+        ..cloudPresets = const [
+          AmsFilamentPreset(
+            source: AmsPresetSource.cloud,
+            id: 'GFSL99_01',
+            name: 'Cloud PLA',
+          ),
+        ]
+        ..saved = const SlotPreset(
+          amsId: 0,
+          trayId: 2,
+          presetId: 'local_99',
+          presetName: 'gone',
+        );
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentFilamentId: 'GFL99',
+        ),
+      );
+
+      await tester.enterText(
+        find.descendant(
+          of: byLogId('ams_slot_config.search'),
+          matching: find.byType(EditableText),
+        ),
+        'Generic',
+      );
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.settingId, 'GFSL99_01');
+    });
+
+    testWidgets('an unread table and an unknown value send the default', (
+      tester,
+    ) async {
+      // Keeping the index would store 0 as the spool's K.
+      final repo = _FakeRepo()..profilesError = Exception('nope');
+      await openSheet(
+        tester,
+        repo: repo,
+        slot: const AmsSlotTarget(
+          printerId: 1,
+          amsId: 0,
+          trayId: 2,
+          label: 'AMS-A · 3',
+          printerModel: 'X1C',
+          nozzleDiameter: '0.6',
+          currentCaliIdx: 6,
+        ),
+      );
+
+      await tapVisible(tester, find.text('Generic PLA'));
+      await tapVisible(tester, find.text(pl.amsSlotConfigApply));
+
+      expect(repo.written!.caliIdx, -1);
+      expect(repo.written!.toQuery(), isNot(contains('clear_k_profile')));
+    });
+
     testWidgets('every calibration the printer holds stays reachable', (
       tester,
     ) async {
@@ -837,7 +1303,8 @@ void main() {
       await tapVisible(tester, find.text('PLA basic · K\u00A00,035'));
 
       expect(find.text(pl.amsSlotConfigKProfileOther), findsOneWidget);
-      expect(find.text('eSUN PETG dry · K\u00A00,048'), findsOneWidget);
+      expect(find.text('eSUN PETG dry'), findsWidgets);
+      expect(find.text('K\u00A00,048'), findsWidgets);
     });
   });
 

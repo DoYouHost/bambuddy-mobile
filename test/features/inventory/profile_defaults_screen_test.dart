@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:bambuddy_mobile/data/profile_defaults_repository.dart';
@@ -33,14 +31,6 @@ class _UnreadableDefaults extends ProfileDefaultsRepository {
   @override
   Future<int> apply(int id) async => throw StateError('unreadable answer');
 }
-
-ResponseBody _json(Object? body, [int status = 200]) => ResponseBody.fromString(
-  jsonEncode(body),
-  status,
-  headers: {
-    Headers.contentTypeHeader: [Headers.jsonContentType],
-  },
-);
 
 Map<String, dynamic> _row(
   int id, {
@@ -85,12 +75,12 @@ void main() {
     ];
     inventory = _FakeInventory();
     server = ScriptedAdapter((o) {
-      if (o.method == 'GET' && o.path == _list) return _json(rows);
+      if (o.method == 'GET' && o.path == _list) return jsonReply(rows);
       if (onWrite != null) {
         final answered = onWrite(o);
         if (answered != null) return answered;
       }
-      return _json({'detail': 'Not Found'}, 404);
+      return jsonReply({'detail': 'Not Found'}, 404);
     });
     final dio = testDio()..httpClientAdapter = server;
     await pumpPhone(
@@ -189,7 +179,7 @@ void main() {
       await open(
         tester,
         onWrite: (o) => o.method == 'POST' && o.path == '$_list/2/apply'
-            ? _json({'updated': 3})
+            ? jsonReply({'updated': 3})
             : null,
       );
 
@@ -206,7 +196,7 @@ void main() {
     ) async {
       await open(
         tester,
-        onWrite: (o) => o.method == 'POST' ? _json({'updated': 0}) : null,
+        onWrite: (o) => o.method == 'POST' ? jsonReply({'updated': 0}) : null,
       );
 
       await tester.tap(find.text(pl.profileDefaultsApply).first);
@@ -224,17 +214,7 @@ void main() {
         tester,
         onWrite: (o) => o.method == 'POST'
             // The body arrives only when the test says so.
-            ? ResponseBody(
-                Stream.fromFuture(
-                  gate.future.then(
-                    (_) => Uint8List.fromList(utf8.encode('{"updated":1}')),
-                  ),
-                ),
-                200,
-                headers: {
-                  Headers.contentTypeHeader: [Headers.jsonContentType],
-                },
-              )
+            ? heldReply(gate, {'updated': 1})
             : null,
       );
 
@@ -266,7 +246,7 @@ void main() {
       await open(
         tester,
         onWrite: (o) => o.method == 'POST'
-            ? _json({'detail': 'Missing required permissions'}, 403)
+            ? jsonReply({'detail': 'Missing required permissions'}, 403)
             : null,
       );
 
@@ -308,7 +288,7 @@ void main() {
         onWrite: (o) {
           if (o.method == 'DELETE' && o.path == '$_list/2') {
             rows.removeWhere((r) => r['id'] == 2);
-            return _json({'status': 'deleted'});
+            return jsonReply({'status': 'deleted'});
           }
           return null;
         },
@@ -338,7 +318,7 @@ void main() {
         onWrite: (o) {
           if (o.method != 'DELETE') return null;
           rows.removeWhere((r) => r['id'] == 2);
-          return _json({'status': 'deleted'});
+          return jsonReply({'status': 'deleted'});
         },
       );
 
@@ -355,7 +335,7 @@ void main() {
       await open(
         tester,
         onWrite: (o) => o.method == 'DELETE'
-            ? _json({'detail': 'This default holds K profiles'}, 403)
+            ? jsonReply({'detail': 'This default holds K profiles'}, 403)
             : null,
       );
 
@@ -374,7 +354,7 @@ void main() {
 
   testWidgets('a failed read offers a retry', (tester) async {
     usePhoneWindow(tester);
-    server = ScriptedAdapter((_) => _json({'detail': 'boom'}, 500));
+    server = ScriptedAdapter((_) => jsonReply({'detail': 'boom'}, 500));
     final dio = testDio()..httpClientAdapter = server;
     await pumpPhone(
       tester,
