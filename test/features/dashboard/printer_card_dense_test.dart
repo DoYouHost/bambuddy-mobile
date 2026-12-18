@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:ui' show Tristate;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
 
@@ -594,6 +595,48 @@ void main() {
       expect(paused, isNotNull);
       expect(failed, isNotNull);
       expect(failed, isNot(paused));
+    });
+  });
+
+  group('the progress ring', () {
+    testWidgets('starts at the top centre and runs counterclockwise', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        item: _x2d(state: 'RUNNING', patch: {'progress': 30}),
+      );
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((c) => c.foregroundPainter)
+          .whereType<CustomPainter>()
+          .firstWhere((p) => p.runtimeType.toString() == '_ProgressRing');
+
+      // The glyph square is 36 dp; the ring stands 3 dp off it, so on a canvas
+      // padded by 10 its line runs at 7 (left, top) and 49 (right).
+      const side = 36.0;
+      const pad = 10.0;
+      const size = 56;
+      final bytes = (await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder)..translate(pad, pad);
+        painter.paint(canvas, const Size(side, side));
+        final image = await recorder.endRecording().toImage(size, size);
+        return image.toByteData();
+      }))!;
+      bool inked(int x, int y) => bytes.getUint8((y * size + x) * 4 + 3) > 128;
+
+      expect(inked(28, 7), isTrue, reason: 'the top centre is where it starts');
+      expect(
+        inked(7, 28),
+        isTrue,
+        reason: 'the left edge is next, so it runs counterclockwise',
+      );
+      expect(
+        inked(49, 28),
+        isFalse,
+        reason: 'the right edge is where a clockwise ring would be',
+      );
     });
   });
 

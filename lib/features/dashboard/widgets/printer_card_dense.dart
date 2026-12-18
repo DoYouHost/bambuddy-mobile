@@ -182,23 +182,61 @@ class _DenseGlyph extends StatelessWidget {
   }
 }
 
-/// An arc round the glyph square, from the top, as long as the print is done.
+/// An arc round the glyph square, from the top centre and counterclockwise, as
+/// long as the print is done.
 class _ProgressRing extends CustomPainter {
   const _ProgressRing({required this.fraction, required this.color});
 
   final double fraction;
   final Color color;
 
-  /// How far the ring stands off the square.
+  /// How far the ring stands off the square. Its corner radius grows by the
+  /// same amount, so the ring stays concentric with the square's corners.
   static const _outset = 3.0;
+
+  /// `addRRect` always starts on the left edge, so the path is built by hand to
+  /// start at the top centre.
+  static Path _path(Rect rect, double r) {
+    const quarter = -pi / 2;
+    return Path()
+      ..moveTo(rect.center.dx, rect.top)
+      ..lineTo(rect.left + r, rect.top)
+      ..arcTo(
+        Rect.fromLTWH(rect.left, rect.top, 2 * r, 2 * r),
+        -pi / 2,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.left, rect.bottom - r)
+      ..arcTo(
+        Rect.fromLTWH(rect.left, rect.bottom - 2 * r, 2 * r, 2 * r),
+        pi,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.right - r, rect.bottom)
+      ..arcTo(
+        Rect.fromLTWH(rect.right - 2 * r, rect.bottom - 2 * r, 2 * r, 2 * r),
+        pi / 2,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.right, rect.top + r)
+      ..arcTo(
+        Rect.fromLTWH(rect.right - 2 * r, rect.top, 2 * r, 2 * r),
+        0,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.center.dx, rect.top);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).inflate(_outset);
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(DashRadius.md)),
-      );
+    final path = _path(
+      (Offset.zero & size).inflate(_outset),
+      DashRadius.md + _outset,
+    );
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = DashStroke.regular
