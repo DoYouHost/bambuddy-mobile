@@ -297,6 +297,37 @@ void main() {
       expect(find.text(pl.archiveSelectedCount(1)), findsOneWidget);
     });
 
+    testWidgets(
+      'a swiped row that leaves the tree under a finger does not hold '
+      'the selection off',
+      (tester) async {
+        usePhoneWindow(tester);
+        await tester.pumpWidget(_screen([_archive(1), _archive(2)]));
+        await tester.pumpAndSettle();
+
+        final swipe = await tester.startGesture(
+          tester.getCenter(find.text('Part 1')),
+        );
+        await swipe.moveBy(const Offset(-60, 0));
+        await swipe.moveBy(const Offset(-60, 0));
+        await tester.pump();
+
+        // The calendar replaces the list, and the list comes back: the row's
+        // swipe was disposed without ever reporting that it ended.
+        await tester.tap(find.byIcon(Icons.calendar_month));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.view_list));
+        await tester.pumpAndSettle();
+        await swipe.up();
+        await tester.pumpAndSettle();
+
+        await tester.longPress(find.text('Part 2'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(pl.archiveSelectedCount(1)), findsOneWidget);
+      },
+    );
+
     testWidgets('a swipe does nothing while rows are being picked', (
       tester,
     ) async {

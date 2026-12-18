@@ -74,12 +74,14 @@ class _MediaImageState extends ConsumerState<MediaImage>
   bool get _holdsPicture => _hadPicture || _sawFrame;
 
   /// A crop or a clip that appears or goes away changes what [_clipped] wraps
-  /// the `Image` in, which builds a new `Image` with no pixels to keep.
+  /// the `Image` in, and a new key replaces it outright: either builds a new
+  /// `Image` with no pixels to keep.
   @override
   void didUpdateWidget(MediaImage old) {
     super.didUpdateWidget(old);
     if ((old.zoom == 1) != (widget.zoom == 1) ||
-        (old.borderRadius == null) != (widget.borderRadius == null)) {
+        (old.borderRadius == null) != (widget.borderRadius == null) ||
+        old.imageKey != widget.imageKey) {
       _forgetPicture();
     }
   }

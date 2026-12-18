@@ -262,11 +262,15 @@ The app only chooses where a value follows data.
   The swipe stays in the tree while rows are being picked, with no direction, so
   starting a selection does not build every card (and play its rise) again; a
   selection does not start while a swipe is under way (`_swiping`, from
-  `Dismissible.onUpdate`), because taking the direction away under a finger leaves
+  `Dismissible.onUpdate`, and dropped by `_SwipeTracker` when the row leaves the
+  tree, since a `Dismissible` disposed under a finger never says its swipe
+  ended), because taking the direction away under a finger leaves
   the row stuck half-way and a fling that finishes later would ask to delete in the
   middle of picking. Known,
-  and not fixed here: the same wrapper drop remounts the card of the dashboard and
-  the queue when their rise ends; the cure is one `GlobalKey` on the child inside
+  and not fixed here: the same wrapper drop remounts the card when a rise ends, on
+  the dashboard and the queue and in the archive (its card is inside the rise, so
+  the thumbnail drops `_hadPicture`: one that is mid-fade snaps to full or goes
+  back to its placeholder). The cure is one `GlobalKey` on the child inside
   `DashRiseIn`, in app-shared.
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.

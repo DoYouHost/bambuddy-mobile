@@ -237,9 +237,6 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
             onRetry: () => ref.read(archiveProvider.notifier).refresh(),
             data: (all) {
               final items = applyArchiveFilters(all, filters);
-              // A row that went away under a swipe (another device deleted it)
-              // must not hold the selection off for good.
-              _swiping.retainWhere((id) => items.any((a) => a.id == id));
               final indexOfRow = {
                 for (var i = 0; i < items.length; i++) _rowKey(items[i].id): i,
               };
@@ -405,45 +402,49 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
   /// notifier's optimistic removal stays in sync with the dismiss animation.
   Widget _deletable(Archive archive, Widget child) {
     final t = DashTokens.of(context);
-    return Dismissible(
-      key: ValueKey('archive_dismiss_${archive.id}'),
-      // Kept in the tree while multi-selecting, with no direction: taking it
-      // out would build every card again (and play its rise again) each time
-      // the selection starts or ends.
-      direction: _selectionMode
-          ? DismissDirection.none
-          : DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: DashSpace.xl),
-        margin: const EdgeInsets.symmetric(
-          horizontal: DashSpace.gutter,
-          vertical: DashSpace.xs,
-        ),
-        decoration: BoxDecoration(
-          color: t.danger.withValues(alpha: DashAlpha.wash),
-          borderRadius: BorderRadius.circular(DashRadius.xl),
-          border: Border.all(
-            color: t.danger.withValues(alpha: DashAlpha.outline),
+    return _SwipeTracker(
+      archiveId: archive.id,
+      swiping: _swiping,
+      child: Dismissible(
+        key: ValueKey('archive_dismiss_${archive.id}'),
+        // Kept in the tree while multi-selecting, with no direction: taking it
+        // out would build every card again (and play its rise again) each time
+        // the selection starts or ends.
+        direction: _selectionMode
+            ? DismissDirection.none
+            : DismissDirection.endToStart,
+        background: Container(
+          alignment: Alignment.centerRight,
+          padding: const EdgeInsets.only(right: DashSpace.xl),
+          margin: const EdgeInsets.symmetric(
+            horizontal: DashSpace.gutter,
+            vertical: DashSpace.xs,
           ),
+          decoration: BoxDecoration(
+            color: t.danger.withValues(alpha: DashAlpha.wash),
+            borderRadius: BorderRadius.circular(DashRadius.xl),
+            border: Border.all(
+              color: t.danger.withValues(alpha: DashAlpha.outline),
+            ),
+          ),
+          child: Icon(Icons.delete_outline, color: t.dangerInk),
         ),
-        child: Icon(Icons.delete_outline, color: t.dangerInk),
-      ),
-      confirmDismiss: (_) async {
-        final purge = await _askDelete(archive);
-        if (purge == null) return false;
-        _pendingPurge = purge;
-        return true;
-      },
-      onUpdate: (details) => details.progress > 0
-          ? _swiping.add(archive.id)
-          : _swiping.remove(archive.id),
-      onDismissed: (_) {
-        _swiping.remove(archive.id);
-        _deleteArchive(archive, _pendingPurge);
-      },
-      child: child,
-    ).tagged('archive.swipe_delete');
+        confirmDismiss: (_) async {
+          final purge = await _askDelete(archive);
+          if (purge == null) return false;
+          _pendingPurge = purge;
+          return true;
+        },
+        onUpdate: (details) => details.progress > 0
+            ? _swiping.add(archive.id)
+            : _swiping.remove(archive.id),
+        onDismissed: (_) {
+          _swiping.remove(archive.id);
+          _deleteArchive(archive, _pendingPurge);
+        },
+        child: child,
+      ).tagged('archive.swipe_delete'),
+    );
   }
 
   /// Slice from the bottom sheet: close it, open the slice modal.
@@ -902,6 +903,36 @@ class _FilterFadeState extends State<_FilterFade>
   @override
   Widget build(BuildContext context) =>
       SliverFadeTransition(opacity: _opacity, sliver: widget.sliver);
+}
+
+/// Drops [archiveId] from [swiping] when its row leaves the tree: a `Dismissible`
+/// that is disposed under a finger (the calendar replacing the list, a scroll
+/// past the cache, the print deleted elsewhere) never reports that its swipe
+/// ended, and the id left behind would hold every selection off.
+class _SwipeTracker extends StatefulWidget {
+  const _SwipeTracker({
+    required this.archiveId,
+    required this.swiping,
+    required this.child,
+  });
+
+  final int archiveId;
+  final Set<int> swiping;
+  final Widget child;
+
+  @override
+  State<_SwipeTracker> createState() => _SwipeTrackerState();
+}
+
+class _SwipeTrackerState extends State<_SwipeTracker> {
+  @override
+  void dispose() {
+    widget.swiping.remove(widget.archiveId);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class _ArchiveCard extends StatelessWidget {

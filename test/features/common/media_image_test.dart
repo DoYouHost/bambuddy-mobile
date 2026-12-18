@@ -461,6 +461,7 @@ void main() {
       String path, {
       double placeholderSize = 52,
       double zoom = 1.4,
+      Key? imageKey,
       bool reduceMotion = false,
     }) async {
       await tester.pumpWidget(
@@ -476,6 +477,7 @@ void main() {
                 width: 52,
                 height: 52,
                 zoom: zoom,
+                imageKey: imageKey,
                 placeholder: (status) => SizedBox(
                   key: tile,
                   width: placeholderSize,
@@ -691,6 +693,23 @@ void main() {
       expect(centre.dx, closeTo(26, 0.01));
       expect(centre.dy, closeTo(26, 0.01));
       gates['/slow']!.complete();
+      await network(tester);
+      await tester.pumpAndSettle();
+    });
+
+    connected('a new image key under a loaded picture makes the next one an '
+        'arrival again', (tester) async {
+      await mount(tester, '/a', imageKey: const ValueKey('a'));
+      await network(tester);
+      await tester.pumpAndSettle();
+
+      gates['/c'] = Completer<void>();
+      await mount(tester, '/c', imageKey: const ValueKey('c'));
+      await tester.pump();
+      await network(tester);
+
+      expect(find.text('loading'), findsOneWidget);
+      gates['/c']!.complete();
       await network(tester);
       await tester.pumpAndSettle();
     });
