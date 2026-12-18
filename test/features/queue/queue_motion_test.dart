@@ -1,18 +1,22 @@
 import 'dart:ui' show Tristate;
 
+import 'package:bambuddy_mobile/core/api/action_outcome.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
+import 'package:bambuddy_mobile/features/queue/queue_history.dart';
 import 'package:bambuddy_mobile/features/queue/queue_item_view.dart';
 import 'package:bambuddy_mobile/features/queue/queue_providers.dart';
 import 'package:bambuddy_mobile/features/queue/queue_screen.dart';
 import 'package:bambuddy_mobile/features/shell/root_scaffold.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers.dart';
@@ -36,6 +40,38 @@ class _Handle {
   _Live? notifier;
 
   void put(PrinterStatus status) => notifier!.state = {status.id: status};
+}
+
+/// The history, empty: the Queue screen builds it when its tab is opened.
+class _EmptyHistory extends QueueHistoryNotifier {
+  @override
+  Future<void> refresh() async {}
+
+  @override
+  Future<QueueHistoryState> build() async => (
+    items: const <QueueItem>[],
+    total: 0,
+    serverOrdered: true,
+    limit: 50,
+    label: '',
+  );
+}
+
+/// A queue that records the drags the screen reports, instead of sending them.
+class _DragQueue extends FakeQueue {
+  _DragQueue(super.items);
+
+  final moves = <(int, int)>[];
+
+  @override
+  Future<ActionOutcome> reorder(
+    int oldIndex,
+    int newIndex, {
+    bool Function(QueueItem item)? shown,
+  }) async {
+    moves.add((oldIndex, newIndex));
+    return ActionOutcome.ok;
+  }
 }
 
 /// A printer heating the bed for queue item 1, with the bed at [bed] degrees.
@@ -83,18 +119,20 @@ void main() {
     _Handle? live,
     PrinterStatus? status,
     bool reduceMotion = false,
+    List<Override> extra = const [],
   }) => ProviderScope(
     retry: neverRetry,
     overrides: layerOverrides([
       inertQueueOrder,
       queueProvider.overrideWith(() => queue),
       noServerProfileOverride,
+      queueHistoryProvider.overrideWith(_EmptyHistory.new),
       printerListProvider.overrideWith((ref) async => const <Printer>[]),
       if (live != null)
         printerStatusesProvider.overrideWith(() => _Live({1: ?status}, live))
       else
         inertStatusesOverride,
-    ], const []),
+    ], extra),
     child: plApp(
       const QueueScreen(),
       builder: (context, child) => MediaQuery(
@@ -209,6 +247,13 @@ void main() {
       await startPick(tester, 1);
       await tester.pumpAndSettle();
 
+      Finder inCard(int id, Finder what) =>
+          find.descendant(of: card(id), matching: what);
+      // The picked card is a tick and no picture, the other a picture and no tick.
+      expect(inCard(1, find.byIcon(Icons.check)), findsOneWidget);
+      expect(inCard(1, find.byType(QueueThumbnail)), findsNothing);
+      expect(inCard(2, find.byIcon(Icons.check)), findsNothing);
+      expect(inCard(2, find.byType(QueueThumbnail)), findsOneWidget);
       expect(
         tester.getSemantics(card(1)).flagsCollection.isSelected,
         Tristate.isTrue,
@@ -263,6 +308,104 @@ void main() {
 
       expect(find.text('Part 2'), findsOneWidget);
       expect(fading(tester), 0);
+    });
+
+    testWidgets('a card that scrolls into view after the window is simply '
+        'there', (tester) async {
+      await open(
+        tester,
+        screen(FakeQueue([for (var i = 1; i <= 14; i++) item(i)])),
+      );
+
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -2500));
+      await tester.pump();
+
+      expect(find.text('Part 14'), findsOneWidget);
+      expect(fading(tester), 0);
+    });
+
+    testWidgets('a card in the air does not play its entrance again', (
+      tester,
+    ) async {
+      await open(tester, screen(FakeQueue([item(1), item(2), item(3)])));
+      final handle = find.descendant(
+        of: card(2),
+        matching: find.byIcon(Icons.drag_indicator),
+      );
+
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 40));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(fading(tester), 0);
+      await drag.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a job that starts printing inside the window does not rise '
+        'again', (tester) async {
+      final queue = FakeQueue([
+        QueueItem.fromJson({
+          'id': 1,
+          'position': 1,
+          'status': 'printing',
+          'archive_name': 'Part 1',
+        }),
+        item(2),
+        item(3),
+      ]);
+      usePhoneWindow(tester);
+      await tester.pumpWidget(screen(queue));
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+
+      queue.replace([
+        QueueItem.fromJson({
+          'id': 1,
+          'position': 1,
+          'status': 'printing',
+          'archive_name': 'Part 1',
+        }),
+        QueueItem.fromJson({
+          'id': 2,
+          'position': 2,
+          'status': 'printing',
+          'archive_name': 'Part 2',
+        }),
+        item(3),
+      ]);
+      await tester.pump();
+
+      expect(fading(tester), 0);
+    });
+
+    testWidgets('a queue that fills while the History tab is open plays the '
+        'entrance when the Queue tab is back', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final queue = FakeQueue();
+      usePhoneWindow(tester);
+      await tester.pumpWidget(
+        screen(
+          queue,
+          extra: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(byLogId('queue.tab_history'));
+      await tester.pumpAndSettle();
+      queue.replace([item(1), item(2)]);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 3));
+
+      await tester.tap(byLogId('queue.tab_queue'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(fading(tester), greaterThan(0));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('an empty queue waits for its first job to play it', (
@@ -343,6 +486,196 @@ void main() {
         ).data,
         isNotNull,
       );
+    });
+  });
+
+  group('a job that starts printing', () {
+    QueueItem printing(int id) => QueueItem.fromJson({
+      'id': id,
+      'position': id,
+      'status': 'printing',
+      'archive_name': 'Part $id',
+    });
+
+    testWidgets('keeps its card, and the border goes green gradually', (
+      tester,
+    ) async {
+      final queue = FakeQueue([printing(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+      final rest = borderOf(tester, 2);
+      final pinned = borderOf(tester, 1);
+      expect(pinned, isNot(rest));
+
+      // Job 2 starts: it leaves the list for the pinned header in this frame.
+      queue.replace([printing(1), printing(2), item(3)]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.text('Part 2'), findsOneWidget);
+      expect(borderOf(tester, 2), isNot(rest));
+      expect(borderOf(tester, 2), isNot(pinned));
+      await tester.pumpAndSettle();
+      expect(borderOf(tester, 2), pinned);
+    });
+
+    testWidgets('a card that is printing from the first frame is not '
+        'animated', (tester) async {
+      usePhoneWindow(tester);
+      await tester.pumpWidget(screen(FakeQueue([printing(1), item(2)])));
+      await tester.pump();
+      final first = borderOf(tester, 1);
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(borderOf(tester, 1), first);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('where animations are off the border is green at once', (
+      tester,
+    ) async {
+      final queue = FakeQueue([printing(1), item(2)]);
+      await open(tester, screen(queue, reduceMotion: true));
+      final pinned = borderOf(tester, 1);
+
+      queue.replace([printing(1), printing(2)]);
+      await tester.pump();
+
+      expect(borderOf(tester, 2), pinned);
+    });
+
+    testWidgets('a waiting card can still be dragged beside a pinned one, and '
+        'never twice in the tree', (tester) async {
+      final queue = _DragQueue([printing(1), item(2), item(3)]);
+      await open(tester, screen(queue));
+
+      final handle = find.descendant(
+        of: card(2),
+        matching: find.byIcon(Icons.drag_indicator),
+      );
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 100));
+      // Past the next card's middle, in two steps as a finger would.
+      await drag.moveBy(const Offset(0, 80));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 120));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // While it is in the air the card is in the overlay and nowhere else.
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsOneWidget);
+
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsOneWidget);
+      expect(queue.moves, hasLength(1));
+      // The pinned card is not part of what was dragged.
+      expect(queue.moves.single.$1, 1);
+    });
+
+    /// Drags card 2 into the air, lets [land] replace the queue, and checks that
+    /// the screen took it without a key conflict and that card 2 is drawn once.
+    Future<void> pollMidDrag(
+      WidgetTester tester,
+      _DragQueue queue,
+      List<QueueItem> landing,
+    ) async {
+      await open(tester, screen(queue));
+      final handle = find.descendant(
+        of: card(2),
+        matching: find.byIcon(Icons.drag_indicator),
+      );
+      final drag = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      queue.replace(landing);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await drag.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(tester.takeException(), isNull);
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Part 2'), findsOneWidget);
+      expect(tester.getSize(card(2)).height, greaterThan(40));
+    }
+
+    testWidgets('a poll that promotes the dragged job lands without a key '
+        'conflict', (tester) async {
+      await pollMidDrag(tester, _DragQueue([printing(1), item(2), item(3)]), [
+        printing(2),
+        item(1),
+        item(3),
+      ]);
+    });
+
+    testWidgets(
+      'a card that moved can be dragged without its border moving again',
+      (tester) async {
+        final queue = _DragQueue([printing(1), item(2), item(3)]);
+        await open(tester, screen(queue));
+        queue.replace([item(1), item(2), item(3)]);
+        await tester.pump();
+        await tester.pumpAndSettle();
+        final rest = borderOf(tester, 2);
+        expect(borderOf(tester, 1), rest);
+
+        final handle = find.descendant(
+          of: card(1),
+          matching: find.byIcon(Icons.drag_indicator),
+        );
+        final drag = await tester.startGesture(tester.getCenter(handle));
+        await tester.pump(const Duration(milliseconds: 100));
+        await drag.moveBy(const Offset(0, 30));
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(borderOf(tester, 1), rest);
+        await drag.up();
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets('a card that moved and scrolls back into view is simply grey', (
+      tester,
+    ) async {
+      final queue = FakeQueue([
+        printing(1),
+        for (var i = 2; i <= 14; i++) item(i),
+      ]);
+      await open(tester, screen(queue));
+      queue.replace([for (var i = 1; i <= 14; i++) item(i)]);
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pump();
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      final rest = borderOf(tester, 2);
+      expect(borderOf(tester, 1), rest);
+    });
+
+    testWidgets('a printing job that goes back to waiting fades back to grey', (
+      tester,
+    ) async {
+      final queue = FakeQueue([printing(1), item(2)]);
+      await open(tester, screen(queue));
+      final pinned = borderOf(tester, 1);
+
+      queue.replace([item(1), item(2)]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+
+      final rest = borderOf(tester, 2);
+      expect(borderOf(tester, 1), isNot(pinned));
+      expect(borderOf(tester, 1), isNot(rest));
+      await tester.pumpAndSettle();
+      expect(borderOf(tester, 1), rest);
     });
   });
 

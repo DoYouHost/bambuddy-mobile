@@ -195,8 +195,20 @@ The app only chooses where a value follows data.
   once the fade ends only the picture *or* the tick is in the tree. Keeping both in
   the tree and fading one of them looked the same and cost a hidden thumbnail per
   card, and it broke every test that counts ticks. A job that starts printing
-  leaves the list for the pinned header, which is another widget, so its card does
-  not fade to green: only a pick animates the border. `DashPill(rolling: true)`
+  leaves the list for the pinned header in one frame and is built again there.
+  `_QueueListState` compares the previous and the new items (`_moved`) and hands
+  the card the side it came from (`wasPinned`), which becomes the `begin` of the
+  border's `ColorTween`: grey to green instead of a card that appears green. The
+  entries live for the frame that builds the moved cards, so a card that scrolls
+  back into view later is simply grey. A
+  `GlobalKey` that carried the card's state across was tried and dropped: a refresh
+  that lands while a card is dragged puts the same card in the header and in the
+  drag overlay in one frame, and a key cannot be in two places (a test holds the
+  promoted case). The entrance window closes with a `setState`, because the list
+  reads it as a prop when it builds a card, and it opens only while the Queue tab
+  is the one on screen. Known and not ours: a refresh that moves the card being
+  dragged to another index throws `Duplicate GlobalKey` from
+  `ReorderableListView`'s own wrapper key, with or without these animations. `DashPill(rolling: true)`
   is for a count on a pill, and `DashRollingText(maxLines: null)` for a line that
   may wrap (the heating line).
 - **Not covered:** the wall mode, the watch and the controller screen keep their

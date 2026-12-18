@@ -37,6 +37,7 @@ class QueueCard extends ConsumerWidget {
     required this.item,
     this.pinned = false,
     this.dragIndex,
+    this.wasPinned,
   });
 
   final QueueItem item;
@@ -48,6 +49,12 @@ class QueueCard extends ConsumerWidget {
   /// Index in reorderable list; when provided, the handle is a drag handle
   /// (`ReorderableDragStartListener`). Null for pinned items.
   final int? dragIndex;
+
+  /// Whether this card was pinned a moment ago, when the list knows it moved
+  /// (a job that started printing, or stopped). A card that moves between the
+  /// list and the header is built again, so the border starts from the colour it
+  /// had there and the move reads as a change of colour. Null: it did not move.
+  final bool? wasPinned;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,6 +89,7 @@ class QueueCard extends ConsumerWidget {
         child: _CardSurface(
           selected: selected,
           pinned: pinned,
+          wasPinned: wasPinned,
           child: _CardLayout(
             item: item,
             dragIndex: dragIndex,
@@ -143,12 +151,6 @@ class QueueCard extends ConsumerWidget {
   }
 }
 
-/// Where the handle, the picture, the text and the menu stand.
-///
-/// Below [queueBarFromTextScale] they are one row, centred on its height. From it the
-/// handle, the picture and the menu are a bar of their own, a fixed 48 dp on
-/// every card, and the text takes the width under it, starting on the picture's
-/// left edge.
 /// The card's ground: the gradient, with the pick laid over it as a wash that
 /// fades in and out (a gradient cannot be interpolated into a flat colour), and
 /// a border that changes colour in place — green once the job is printing or
@@ -158,23 +160,31 @@ class _CardSurface extends StatelessWidget {
     required this.selected,
     required this.pinned,
     required this.child,
+    this.wasPinned,
   });
 
   final bool selected;
   final bool pinned;
+  final bool? wasPinned;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final duration = DashMotion.of(context, DashMotion.tint);
-    final border = selected
+    Color borderOf(bool pinned) => selected
         ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
         : pinned
         ? t.accentGreen.withValues(alpha: DashAlpha.soft)
         : t.cardBorder;
+    final was = wasPinned;
     return TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: border),
+      // `begin` only counts when the card is first built, which is exactly when
+      // a card that moved between the list and the header has one to start from.
+      tween: ColorTween(
+        begin: was == null ? null : borderOf(was),
+        end: borderOf(pinned),
+      ),
       duration: duration,
       builder: (context, border, child) => Container(
         margin: const EdgeInsets.symmetric(
@@ -213,6 +223,12 @@ class _CardSurface extends StatelessWidget {
   }
 }
 
+/// Where the handle, the picture, the text and the menu stand.
+///
+/// Below [queueBarFromTextScale] they are one row, centred on its height. From it the
+/// handle, the picture and the menu are a bar of their own, a fixed 48 dp on
+/// every card, and the text takes the width under it, starting on the picture's
+/// left edge.
 class _CardLayout extends StatelessWidget {
   const _CardLayout({
     required this.item,

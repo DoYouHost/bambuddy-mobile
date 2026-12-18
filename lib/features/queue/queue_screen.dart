@@ -235,8 +235,14 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final all = async.value ?? const <QueueItem>[];
     final filter = ref.watch(queueLabelFilterProvider);
     final items = _matching(all, filter);
-    if (items.isNotEmpty) {
-      _entranceClosing ??= Timer(_entranceWindow, () => _entranceOpen = false);
+    // From the first time the list is on screen with rows in it: a list that
+    // fills while another tab is shown plays its entrance when it is first seen.
+    if (_visible && _onQueue && items.isNotEmpty) {
+      _entranceClosing ??= Timer(_entranceWindow, () {
+        // Rebuilt, so that the list is told: a card built after this (a scroll,
+        // a drag) reads the closed window and does not rise in.
+        if (mounted) setState(() => _entranceOpen = false);
+      });
     }
     final shortestFirst = ref.watch(queueShortestFirstProvider);
     final order = ref.watch(queuePendingOrderProvider);
@@ -501,7 +507,9 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   ) => startQueueItem(context, ref, item, l10n);
 }
 
-class _QueueList extends ConsumerWidget {
+bool _isPrinting(QueueItem i) => i.statusKind == QueueItemStatusKind.printing;
+
+class _QueueList extends ConsumerStatefulWidget {
   const _QueueList({
     required this.items,
     required this.filter,
@@ -520,7 +528,42 @@ class _QueueList extends ConsumerWidget {
   final bool manual;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_QueueList> createState() => _QueueListState();
+}
+
+class _QueueListState extends ConsumerState<_QueueList> {
+  /// The cards that changed side on the last update, by id, with the side they
+  /// came from (true: the pinned header). A job that starts printing leaves the
+  /// list for the header in one frame and is built again there; this is what lets
+  /// the new card start its border from the old colour, so it goes from grey to
+  /// green instead of appearing green.
+  ///
+  /// A key that carried the card across was tried and dropped: a refresh that
+  /// lands while a card is being dragged can put the same card in the header and
+  /// in the drag overlay in one frame, and a global key cannot be in two places.
+  final _moved = <int, bool>{};
+
+  @override
+  void didUpdateWidget(_QueueList old) {
+    super.didUpdateWidget(old);
+    _moved.clear();
+    final before = {for (final i in old.items) i.id: _isPrinting(i)};
+    for (final i in widget.items) {
+      final was = before[i.id];
+      if (was != null && was != _isPrinting(i)) _moved[i.id] = was;
+    }
+    // Only for the frame that builds the moved cards: a card built later (one
+    // that scrolls back into view) did not move, and would play the change again.
+    if (_moved.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _moved.clear());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.items;
+    final filter = widget.filter;
+    final manual = widget.manual;
     final l10n = AppLocalizations.of(context);
     // Printing pinned on top (non-reorderable, outside ReorderableListView);
     // rest is reorderable. Shift reorder indices by pinned count because
@@ -548,7 +591,15 @@ class _QueueList extends ConsumerWidget {
           children: [
             const QueueResumeBanners(),
             for (var n = 0; n < pinned.length; n++)
-              _rise(n, pinned[n].id, QueueCard(item: pinned[n], pinned: true)),
+              _rise(
+                n,
+                pinned[n].id,
+                QueueCard(
+                  item: pinned[n],
+                  pinned: true,
+                  wasPinned: _moved[pinned[n].id],
+                ),
+              ),
           ],
         ),
       ),
@@ -581,6 +632,7 @@ class _QueueList extends ConsumerWidget {
         reorderable[i].id,
         QueueCard(
           key: ValueKey(reorderable[i].id),
+          wasPinned: _moved[reorderable[i].id],
           item: reorderable[i],
           dragIndex: manual ? i : null,
         ),
@@ -588,11 +640,12 @@ class _QueueList extends ConsumerWidget {
     );
   }
 
-  /// [card] as the list's [place]th, rising in while [entering]. The wrapper
-  /// holds the key the reorderable list finds a row by.
+  /// [card] as the list's [place]th, rising in while the entrance is open. The
+  /// wrapper holds the key the reorderable list finds a row by. A card that only
+  /// changed side was on screen already and does not rise.
   Widget _rise(int place, int id, Widget card) => DashRiseIn(
     key: ValueKey(id),
-    play: entering,
+    play: widget.entering && !_moved.containsKey(id),
     delay: DashMotion.stagger * math.min(place, _entranceStaggered),
     child: card,
   );
