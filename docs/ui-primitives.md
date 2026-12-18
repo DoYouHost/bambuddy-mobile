@@ -230,10 +230,11 @@ The app only chooses where a value follows data.
   may wrap (the heating line).
 - **The archive** rises its first screenful like the dashboard (`_entranceOpen`,
   the window opens only while the tab is on screen) and does three things the
-  others do not. The rise sits *inside* the swipe-to-delete: when a rise ends,
-  `DashRiseIn` drops its `Opacity`/`Transform` wrapper and everything under it is
-  built again, which would take a swipe, or the delete dialog it waits on, down
-  with it (measured: a card swiped mid-rise snapped back). The list finds rows by
+  others do not. The rise sits *inside* the swipe-to-delete. Until app-shared v0.17.2,
+  `DashRiseIn` dropped its `Opacity`/`Transform` wrapper when a rise ended and
+  built everything under it again, which took a swipe, or the delete dialog it
+  waited on, down with it (measured: a card swiped mid-rise snapped back); since
+  then the child keeps its state, and the order stays as it was, harmlessly. The list finds rows by
   key (`findChildIndexCallback`), or a filter inside the window would give each
   shifted row a fresh rise: a key on a `SliverList` item does nothing without it.
   A thumbnail (`MediaImage`, so also the queue's, the dashboard's covers and the
@@ -266,11 +267,6 @@ The app only chooses where a value follows data.
   tree, since a `Dismissible` disposed under a finger never says its swipe
   ended), because taking the direction away under a finger leaves
   the row stuck half-way and a fling that finishes later would ask to delete in the
-  middle of picking. Known,
-  and not fixed here: the same wrapper drop remounts the card when a rise ends, on
-  the dashboard and the queue and in the archive (its card is inside the rise, so
-  the thumbnail drops `_hadPicture`: one that is mid-fade snaps to full or goes
-  back to its placeholder). The cure is one `GlobalKey` on the child inside
-  `DashRiseIn`, in app-shared.
+  middle of picking.
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.
