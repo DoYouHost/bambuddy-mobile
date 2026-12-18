@@ -537,5 +537,16 @@
    "*.external_url_from_env"
   ],
   "why": "Printbuddy 0.2.5.7b3 (#92): the External URL is pinned by an environment variable; the app does not read the External URL"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/printers/",
+   "/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.external_camera_use_wallclock_timestamps"
+  ],
+  "why": "Printbuddy's per-printer switch for an external camera's timestamps; the app reads only external_camera_enabled and external_camera_url"
  }
 ]
