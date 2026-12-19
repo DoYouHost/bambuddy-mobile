@@ -1158,6 +1158,10 @@ than assume a provider never reports them; the provider is the cheaper half of i
 holds the printer (the dashboard, the watch's fleet, the monitor's task handler). A threshold on
 progress was considered and left out, since it would move a Bambu's ordering too.
 
+**Superseded 2026-12-19 (issue 89):** neither a provider nor a threshold is needed. The web
+treats `remaining_time: 0` as no estimate for every job, and so does `minutesLeft` now, layers
+or not; the Elegoo SDCP provider's zero (it never fills the field) falls under the same rule.
+
 **Stage 5 result (2026-12-11, first slice: the contract sweep).**
 
 Method: the whole Bambuddy contract suite (84 files besides the seven `printbuddy_*` ones, one of them `save_of_test`, which needs no server), each file alone

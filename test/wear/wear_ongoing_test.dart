@@ -97,16 +97,20 @@ void main() {
     });
   });
 
-  test('a job that counts no layers and states no time has no countdown', () {
-    final args = wearOngoingArgs(
-      _fleet([_printer(1, 'RUNNING', progress: 40, eta: 0, totalLayers: 0)]),
-      pl,
-      _formats,
-      _now,
-    )!;
-    expect(args['body'], '40%', reason: 'not "ETA soon"');
-    expect(args['etaInMs'], isNull);
-  });
+  for (final layers in [0, 157]) {
+    test('a job stating no time has no countdown ($layers layers)', () {
+      final args = wearOngoingArgs(
+        _fleet([
+          _printer(1, 'RUNNING', progress: 40, eta: 0, totalLayers: layers),
+        ]),
+        pl,
+        _formats,
+        _now,
+      )!;
+      expect(args['body'], '40%', reason: 'not "ETA soon"');
+      expect(args['etaInMs'], isNull);
+    });
+  }
 
   group('the background poll', () {
     late int polls;
@@ -182,31 +186,29 @@ void main() {
       });
     });
 
-    test('the last minute gets the next poll in half a minute', () {
+    test('a due print gets the next poll in half a minute', () {
       fakeAsync((async) {
-        // Zero minutes on a machine past preparing: the print is ending.
-        transport.eta = 0;
+        transport.eta = 1;
         final container = start();
         async.flushMicrotasks();
         container.read(wearFleetProvider.notifier).pollInBackground();
 
-        async.elapse(const Duration(seconds: 31));
+        async.elapse(const Duration(seconds: 91));
         expect(polls, 2);
 
         container.read(wearFleetProvider.notifier).stopPolling();
       });
     });
 
-    test('a job with no estimate keeps the slow cadence', () {
+    test('a zero estimate keeps the slow cadence', () {
       fakeAsync((async) {
         transport.eta = 0;
-        transport.totalLayers = 0;
         final container = start();
         async.flushMicrotasks();
         container.read(wearFleetProvider.notifier).pollInBackground();
 
         async.elapse(const Duration(seconds: 31));
-        expect(polls, 1, reason: 'zero is not the last minute here');
+        expect(polls, 1, reason: 'zero is no estimate, layers or not');
 
         container.read(wearFleetProvider.notifier).stopPolling();
       });

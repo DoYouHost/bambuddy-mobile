@@ -37,7 +37,7 @@ OngoingText? ongoingText(
   if (printing.isEmpty) return null;
   final lead = printing.first;
   final percent = (lead.progress ?? 0).round().clamp(0, 100);
-  final eta = _etaText(lead, l, formats, now);
+  final eta = _etaText(lead, formats, now);
   final String title;
   final String body;
   if (printing.length == 1) {
@@ -62,18 +62,10 @@ OngoingText? ongoingText(
 
 /// What goes after "ETA", or null for none; branches in the order of
 /// [PrinterStatus.etaRank].
-String? _etaText(
-  PrinterStatus s,
-  AppLocalizations l,
-  DateTimeFormats formats,
-  DateTime now,
-) {
+String? _etaText(PrinterStatus s, DateTimeFormats formats, DateTime now) {
   final minutes = s.minutesLeft;
   if (minutes == null) return null;
-  if (minutes > 0) {
-    return formats.clockOnDay(now.add(Duration(minutes: minutes)), now: now);
-  }
-  return s.isPreparing ? null : l.notifEtaSoon;
+  return formats.clockOnDay(now.add(Duration(minutes: minutes)), now: now);
 }
 
 /// The job name, falling back to the printer name.

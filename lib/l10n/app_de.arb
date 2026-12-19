@@ -1083,7 +1083,6 @@
   "errApiKeyRejected": "API-Schlüssel abgelehnt — überprüfe den Schlüssel und seinen Scope (can_read_status erforderlich)",
   "errTooManyAttempts": "Zu viele Versuche — der Server blockiert die Anmeldung für einige Minuten. Warte kurz und versuche es erneut, oder verwende einen API-Schlüssel.",
   "notifOngoingBody": "{percent}% · ETA {eta}",
-  "notifEtaSoon": "gleich",
   "@notifOngoingBody": {
     "placeholders": {
       "percent": {

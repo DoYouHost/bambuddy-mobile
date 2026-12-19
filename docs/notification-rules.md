@@ -55,9 +55,13 @@ For any other provider the milestones wait for no layer, only for no named stage
 the server's `main.py` asks `_in_print_preparation` of a Bambu alone. A PrusaLink
 threshold also needs a second frame (`_should_send_progress_milestone`).
 
-A job that counts no layers (`total_layers: 0`: every OctoPrint, some Klipper
-jobs) sends `remaining_time: 0` for "no estimate", which
-`PrinterStatus.minutesLeft` reads as unknown: no ETA, last in "next available".
+A zero `remaining_time` is "no estimate" for every provider and every job, with
+or without layers: `PrinterStatus.minutesLeft` reads it as unknown — no ETA, last in
+"next available" — as the web does (`PrintersPage.tsx` shows a time and ranks a
+machine only for `remaining_time > 0`). That includes a Bambu in its own last
+minute, which the app once announced as "ETA soon". A Printbuddy's Elegoo SDCP
+provider never fills the field (`elegoo_sdcp.py`), so a Centauri Carbon sent zero for
+the whole print and the notification said "soon" at 5 % (issue 89).
 
 ## First layer
 
@@ -206,8 +210,8 @@ faking an end.
 
 - The lead is the printer that **finishes earliest** (`PrinterStatus.etaRank`,
   over `minutesLeft`);
-  the ETA line branches in the same order so it cannot name a printer the
-  ranking would not have picked. It is a concrete finish time ("21:20"), not
+  the ETA line reads the same `minutesLeft`, so it cannot name a printer the
+  ranking would not have picked, and a printer with no estimate shows none. It is a concrete finish time ("21:20"), not
   "in X", and carries the date when the print runs past midnight. The system
   24-hour switch is read per notification, because the user can flip it while
   the service runs.

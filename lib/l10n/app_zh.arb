@@ -613,7 +613,6 @@
   "errApiKeyRejected": "API 密钥被拒绝，请检查密钥及其权限范围（需要 can_read_status）",
   "errTooManyAttempts": "尝试次数过多，服务器已暂时禁止登录数分钟。请稍后重试，或改用 API 密钥。",
   "notifOngoingBody": "{percent}% · 预计 {eta} 完成",
-  "notifEtaSoon": "即将完成",
   "demoSettingsSection": "演示",
   "demoPrintingCountTitle": "正在打印的打印机",
   "demoPrintingCountDesc": "演示中有多少台打印机同时打印，用于查看多台打印机对仪表盘和常驻通知的影响。",

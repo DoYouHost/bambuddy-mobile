@@ -2287,9 +2287,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => 'gleich';
-
-  @override
   String get demoSettingsSection => 'Demo';
 
   @override

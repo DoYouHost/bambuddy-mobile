@@ -882,7 +882,6 @@
   "errApiKeyRejected": "Klucz API odrzucony — sprawdź klucz i jego scope (wymagany can_read_status)",
   "errTooManyAttempts": "Za dużo prób — serwer blokuje logowanie na kilka minut. Odczekaj i spróbuj ponownie albo użyj klucza API.",
   "notifOngoingBody": "{percent}% · ETA {eta}",
-  "notifEtaSoon": "zaraz",
   "demoSettingsSection": "Demo",
   "demoPrintingCountTitle": "Drukarki w trakcie druku",
   "demoPrintingCountDesc": "Ile drukarek w demo drukuje jednocześnie — do zobaczenia, co kilka naraz robi z pulpitem i ze stałym powiadomieniem.",

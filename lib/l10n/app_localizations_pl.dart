@@ -2317,9 +2317,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => 'zaraz';
-
-  @override
   String get demoSettingsSection => 'Demo';
 
   @override

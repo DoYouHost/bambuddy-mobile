@@ -397,7 +397,7 @@ void main() {
       expect(fake.lastBody, isNot(contains('soon')));
     });
 
-    testAt('the last minute of a print keeps the lead', (_) {
+    testAt('a zero estimate does not take the lead from a real one', (_) {
       final fake = RecordingNotifications();
       final m = monitor(fake);
       m.update({
@@ -411,25 +411,36 @@ void main() {
         2: _status(
           id: 2,
           state: 'RUNNING',
-          progress: 99,
+          progress: 5,
           remaining: 0,
-          name: 'P1S',
+          layerNum: 5,
+          totalLayers: 157,
+          name: 'Centauri',
         ),
       });
 
-      // The same zero as the heating case above, and the opposite answer: this
-      // one really is the next to finish.
-      expect(fake.lastBody, contains('P1S (99%'));
-      expect(fake.lastProgress, 99);
+      // Zero is "no estimate" whatever the percentage, as on the web; ranked as
+      // "next to finish" it announced a 5 % print as imminent.
+      expect(fake.lastBody, contains('X1 Carbon (40%'));
+      expect(fake.lastProgress, 40);
     });
 
-    testAt('the last minute of a print reads "soon", not a clock time', (_) {
+    testAt('a running print with a zero estimate shows no ETA (issue 89)', (_) {
       final fake = RecordingNotifications();
       monitor(fake).update({
-        1: _status(state: 'RUNNING', progress: 99, remaining: 0, job: 'cube'),
+        1: _status(
+          state: 'RUNNING',
+          progress: 5,
+          remaining: 0,
+          layerNum: 5,
+          totalLayers: 157,
+          job: 'cube',
+        ),
       });
 
-      expect(fake.lastBody, contains('ETA soon'));
+      expect(fake.lastBody, isNot(contains('ETA')));
+      expect(fake.lastBody, isNot(contains('soon')));
+      expect(fake.lastBody, contains('5%'));
     });
 
     testAt('one printer, still heating: the bar animates, the ETA stays', (_) {

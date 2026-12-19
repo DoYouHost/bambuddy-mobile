@@ -1083,7 +1083,6 @@
   "errApiKeyRejected": "Clé API refusée — vérifiez la clé et ses autorisations (can_read_status requis)",
   "errTooManyAttempts": "Trop de tentatives — le serveur bloque la connexion pendant quelques minutes. Patientez et réessayez ou utilisez une clé API.",
   "notifOngoingBody": "{percent} % · fin {eta}",
-  "notifEtaSoon": "imminente",
   "@notifOngoingBody": {
     "placeholders": {
       "percent": {

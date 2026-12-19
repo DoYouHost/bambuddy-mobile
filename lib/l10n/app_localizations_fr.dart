@@ -2295,9 +2295,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => 'imminente';
-
-  @override
   String get demoSettingsSection => 'Démo';
 
   @override

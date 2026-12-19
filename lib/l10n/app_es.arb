@@ -1083,7 +1083,6 @@
   "errApiKeyRejected": "Clave API rechazada — comprueba la clave y su alcance (se requiere can_read_status)",
   "errTooManyAttempts": "Demasiados intentos — el servidor está bloqueando el inicio de sesión durante unos minutos. Espera e inténtalo de nuevo, o usa una clave API.",
   "notifOngoingBody": "{percent}% · ETA {eta}",
-  "notifEtaSoon": "enseguida",
   "@notifOngoingBody": {
     "placeholders": {
       "percent": {

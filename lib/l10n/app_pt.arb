@@ -613,7 +613,6 @@
   "errApiKeyRejected": "Chave de API rejeitada — verifique a chave e o respetivo âmbito (can_read_status obrigatório)",
   "errTooManyAttempts": "Demasiadas tentativas — o servidor está a bloquear o início de sessão durante alguns minutos. Aguarde e tente novamente, ou utilize uma chave de API.",
   "notifOngoingBody": "{percent}% · ETA {eta}",
-  "notifEtaSoon": "em breve",
   "demoSettingsSection": "Demo",
   "demoPrintingCountTitle": "Impressoras a imprimir",
   "demoPrintingCountDesc": "Quantas impressoras da demo estão a imprimir ao mesmo tempo — para ver o que várias fazem ao painel e à notificação contínua.",

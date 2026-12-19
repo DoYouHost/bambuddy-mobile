@@ -2166,9 +2166,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => '即将完成';
-
-  @override
   String get demoSettingsSection => '演示';
 
   @override

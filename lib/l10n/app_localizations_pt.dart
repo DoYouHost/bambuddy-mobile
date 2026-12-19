@@ -2278,9 +2278,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => 'em breve';
-
-  @override
   String get demoSettingsSection => 'Demo';
 
   @override
@@ -15191,9 +15188,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String notifOngoingBody(int percent, String eta) {
     return '$percent% · ETA $eta';
   }
-
-  @override
-  String get notifEtaSoon => 'em breve';
 
   @override
   String get demoSettingsSection => 'Demo';

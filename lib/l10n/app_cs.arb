@@ -613,7 +613,6 @@
   "errApiKeyRejected": "Klíč API odmítnut – zkontrolujte klíč a jeho rozsah (vyžaduje can_read_status)",
   "errTooManyAttempts": "Příliš mnoho pokusů – server na několik minut zablokoval přihlašování. Vyčkejte a zkuste to znovu nebo použijte klíč API.",
   "notifOngoingBody": "{percent}% · Dokončení {eta}",
-  "notifEtaSoon": "brzy",
   "demoSettingsSection": "Ukázka",
   "demoPrintingCountTitle": "Tisknoucí tiskárny",
   "demoPrintingCountDesc": "Kolik ukázkových tiskáren tiskne současně. Uvidíte tak, jak více tisků ovlivní přehled a průběžné oznámení.",

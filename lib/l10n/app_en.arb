@@ -1428,7 +1428,6 @@
   "errApiKeyRejected": "API key rejected — check the key and its scope (can_read_status required)",
   "errTooManyAttempts": "Too many attempts — the server is blocking sign-in for a few minutes. Wait and try again, or use an API key.",
   "notifOngoingBody": "{percent}% · ETA {eta}",
-  "notifEtaSoon": "soon",
   "@notifOngoingBody": {
     "placeholders": {
       "percent": {

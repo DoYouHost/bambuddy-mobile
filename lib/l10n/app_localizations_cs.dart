@@ -2288,9 +2288,6 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => 'brzy';
-
-  @override
   String get demoSettingsSection => 'Ukázka';
 
   @override

@@ -177,8 +177,9 @@ face as an `OngoingActivity` (`WearOngoing.kt`, `lib/wear/wear_ongoing.dart`).
 - A failed poll does not end it, nor does a failed `build` after a server
   switch: the foreground leaves an error to the retry button, and nobody taps
   one behind a dark screen.
-- A lead at zero minutes that is not preparing is in its last minute and gets
-  the next poll in 30 s; zero on a preparing machine is "not measured yet".
+- A lead with an estimate gets the next poll 30 s past it when that is sooner
+  than the interval; zero is no estimate (`minutesLeft` is null), so it keeps the
+  interval whether the machine is preparing or not.
 - The service is started on `AppLifecycleState.paused`, which Flutter sends
   from `onStop` (`onPause` is `inactive`), still inside the grace period the
   system gives an activity that just left the screen (passes on API 34 and 36);

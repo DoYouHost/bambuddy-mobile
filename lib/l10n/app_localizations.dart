@@ -3789,12 +3789,6 @@ abstract class AppLocalizations {
   /// **'{percent}% · ETA {eta}'**
   String notifOngoingBody(int percent, String eta);
 
-  /// No description provided for @notifEtaSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'soon'**
-  String get notifEtaSoon;
-
   /// No description provided for @demoSettingsSection.
   ///
   /// In en, this message translates to:
