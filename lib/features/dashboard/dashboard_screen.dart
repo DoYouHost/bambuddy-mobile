@@ -1736,7 +1736,7 @@ class _SummaryHeader extends ConsumerWidget {
                           color: t.accentGreenInk,
                         ),
                         const SizedBox(width: DashSpace.xs),
-                        Text(
+                        DashRollingText(
                           l10n.powerWatts(totalPowerW.round()),
                           style: t.monoValue.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],

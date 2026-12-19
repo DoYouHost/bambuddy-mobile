@@ -179,8 +179,13 @@ class SmartPlugStatus {
 
   bool? get isOn => _onOffOrNull(state);
 
-  /// Current active power in watts — null if plug doesn't measure or unreachable.
-  double? get powerW => isReachable ? energy?.power : null;
+  /// Current active power in watts — null if plug doesn't measure or is
+  /// unreachable, and for a reading that is not a number: `toDoubleOrNull` lets
+  /// NaN and Infinity through, and every figure that shows watts rounds them.
+  double? get powerW {
+    final power = isReachable ? energy?.power : null;
+    return power != null && power.isFinite ? power : null;
+  }
 }
 
 /// Energy measurement from plug (SmartPlugEnergy). All optional — not every

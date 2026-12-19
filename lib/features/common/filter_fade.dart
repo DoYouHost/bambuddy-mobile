@@ -28,10 +28,9 @@ class _FilterFadeState extends State<FilterFade>
     duration: DashMotion.value,
     value: 1,
   );
-  late final Animation<double> _opacity = Tween<double>(
-    begin: _dimmed,
-    end: 1,
-  ).animate(CurvedAnimation(parent: _controller, curve: DashMotion.curve));
+  late final Animation<double> _opacity = _controller
+      .drive(CurveTween(curve: DashMotion.curve))
+      .drive(Tween<double>(begin: _dimmed, end: 1));
 
   // The system turning animations off under a dim that is running: let go of
   // it, or the list stays dim until the animation would have ended.

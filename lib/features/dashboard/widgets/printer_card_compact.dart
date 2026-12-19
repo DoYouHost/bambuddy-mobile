@@ -110,72 +110,35 @@ class _CompactSlotTile extends ConsumerWidget {
         ? shortest
         : max(tileWidth * _squareness, shortest);
 
-    final swatch = SizedBox(
-      height: swatchHeight,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _SwatchPainter(
-                fill: shown,
-                edge: active ? t.accentGreen : t.textTertiary,
-                stroke: active ? DashStroke.regular : DashStroke.hairline,
-                dashed: empty && pending == null,
-              ),
+    // The slot's number and the dryer mark do not depend on the colours that
+    // move, so they are built once and not on every frame of a tint.
+    final fixedMarks = <Widget>[
+      if (badge != null)
+        PositionedDirectional(
+          top: -_pillOutset,
+          start: -DashSpace.xs,
+          child: _SlotPill(text: badge!),
+        ),
+      if (dryerInk != null)
+        PositionedDirectional(
+          top: -_pillOutset,
+          end: 0,
+          child: Container(
+            width: DashIcon.sm,
+            height: DashIcon.sm,
+            decoration: BoxDecoration(
+              color: t.overlaySurface,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.local_fire_department,
+              size: DashIcon.xs,
+              color: dryerInk,
+              semanticLabel: l10n.amsDryer,
             ),
           ),
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.all(DashSpace.xs),
-              child: Center(
-                // The dash or question mark is only a picture of "nothing here";
-                // the caption under the swatch says it in words.
-                child: ExcludeSemantics(
-                  excluding: empty && pending == null,
-                  child: Text(
-                    material,
-                    textAlign: TextAlign.center,
-                    maxLines: _materialLines,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.bodyStrong.copyWith(
-                      fontSize: DashFontSize.body,
-                      height: _lineHeight,
-                      color: swatchInk,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          if (badge != null)
-            PositionedDirectional(
-              top: -_pillOutset,
-              start: -DashSpace.xs,
-              child: _SlotPill(text: badge!),
-            ),
-          if (dryerInk != null)
-            PositionedDirectional(
-              top: -_pillOutset,
-              end: 0,
-              child: Container(
-                width: DashIcon.sm,
-                height: DashIcon.sm,
-                decoration: BoxDecoration(
-                  color: t.overlaySurface,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.local_fire_department,
-                  size: DashIcon.xs,
-                  color: dryerInk,
-                  semanticLabel: l10n.amsDryer,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
+        ),
+    ];
 
     // A blank line keeps its height, so an empty tile ends where a full one
     // does and the bars of a row line up.
@@ -187,41 +150,114 @@ class _CompactSlotTile extends ConsumerWidget {
       style: style,
     );
 
-    final tile = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        swatch,
-        const SizedBox(height: DashSpace.xs),
-        if (!short)
-          line(
-            caption,
-            t.bodyStrong.copyWith(color: dim ? t.textTertiary : ink),
+    Widget rolling(String? text, TextStyle style) => text == null
+        ? line(null, style)
+        : DashRollingText(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: style,
+          );
+
+    final gramsLine = rolling(
+      grams == null
+          ? null
+          : l10n.inventoryUsageWeight(grams.toStringAsFixed(0)),
+      t.monoLabel,
+    );
+
+    Widget tileOf(SlotTileLook look) {
+      final swatch = SizedBox(
+        height: swatchHeight,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _SwatchPainter(
+                  fill: look.fill,
+                  edge: look.edge,
+                  stroke: look.stroke,
+                  dashed: empty && pending == null,
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(DashSpace.xs),
+                child: Center(
+                  // The dash or question mark is only a picture of "nothing here";
+                  // the caption under the swatch says it in words.
+                  child: ExcludeSemantics(
+                    excluding: empty && pending == null,
+                    child: Text(
+                      material,
+                      textAlign: TextAlign.center,
+                      maxLines: _materialLines,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.bodyStrong.copyWith(
+                        fontSize: DashFontSize.body,
+                        height: _lineHeight,
+                        color: look.swatchInk,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            ...fixedMarks,
+          ],
+        ),
+      );
+
+      final tile = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          swatch,
+          const SizedBox(height: DashSpace.xs),
+          if (!short) line(caption, t.bodyStrong.copyWith(color: look.caption)),
+          // The reading rolls its changed digits as the print uses the spool up;
+          // an empty slot has none, and keeps its blank line.
+          rolling(
+            percent == null ? null : '$percent%',
+            t.monoValue.copyWith(fontWeight: DashWeight.bold, color: look.ink),
           ),
-        line(
-          percent == null ? null : '$percent%',
-          t.monoValue.copyWith(fontWeight: DashWeight.bold, color: ink),
-        ),
-        line(
-          grams == null
-              ? null
-              : l10n.inventoryUsageWeight(grams.toStringAsFixed(0)),
-          t.monoLabel,
-        ),
-        const SizedBox(height: DashSpace.xs),
-        // The percent above says it; the bar's own "75%" would read twice, and
-        // "0%" on a slot with no reading.
-        ExcludeSemantics(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(DashRadius.xs),
-            child: LinearProgressIndicator(
+          gramsLine,
+          const SizedBox(height: DashSpace.xs),
+          // The percent above says it; the bar's own "75%" would read twice, and
+          // "0%" on a slot with no reading.
+          ExcludeSemantics(
+            child: DashProgressBar(
               value: (percent ?? 0).clamp(0, 100) / 100,
-              minHeight: DashBar.thin,
-              color: active ? t.accentGreen : t.textTertiary,
-              backgroundColor: t.gaugeTrack,
+              height: DashBar.thin,
+              radius: DashRadius.xs,
+              color: look.bar,
             ),
           ),
+        ],
+      );
+      return tile;
+    }
+
+    // Every colour of the tile follows a change over a tint — the green edge
+    // moving to the slot that feeds the print, a spool swapped in — instead of
+    // jumping, and a frame that changes none of them paints at once.
+    final animated = TweenAnimationBuilder<SlotTileLook>(
+      tween: _SlotLookTween(
+        end: SlotTileLook(
+          fill: shown,
+          edge: active ? t.accentGreen : t.textTertiary,
+          swatchInk: swatchInk,
+          ink: ink,
+          caption: dim ? t.textTertiary : ink,
+          bar: active ? t.accentGreen : t.textTertiary,
+          stroke: active ? DashStroke.regular : DashStroke.hairline,
         ),
-      ],
+      ),
+      duration: DashMotion.of(context, DashMotion.tint),
+      curve: DashMotion.curve,
+      builder: (context, look, _) => tileOf(look),
     );
 
     final slot = this.slot;
@@ -238,7 +274,7 @@ class _CompactSlotTile extends ConsumerWidget {
             child: Semantics(
               label: short && caption.isNotEmpty ? caption : null,
               child: slot == null
-                  ? tile
+                  ? animated
                   : logTagMaterial(
                       'printer.ams_slot',
                       tray.trayType,
@@ -248,7 +284,7 @@ class _CompactSlotTile extends ConsumerWidget {
                           context,
                           builder: (_) => _AssignSlotSheet(slot: slot),
                         ),
-                        child: tile,
+                        child: animated,
                       ),
                     ),
             ),
@@ -341,4 +377,66 @@ class _SwatchPainter extends CustomPainter {
       old.edge != edge ||
       old.stroke != stroke ||
       old.dashed != dashed;
+}
+
+/// The colours of a slot tile that move together when the slot changes: the
+/// swatch and its edge and ink, the text inks, the bar and the outline's width.
+@visibleForTesting
+@immutable
+class SlotTileLook {
+  const SlotTileLook({
+    required this.fill,
+    required this.edge,
+    required this.swatchInk,
+    required this.ink,
+    required this.caption,
+    required this.bar,
+    required this.stroke,
+  });
+
+  /// Null for a slot with no colour: the swatch is then only an outline.
+  final Color? fill;
+  final Color edge;
+  final Color swatchInk;
+  final Color ink;
+  final Color caption;
+  final Color bar;
+
+  /// The swatch outline's width: thicker for the slot that feeds the print.
+  final double stroke;
+
+  // By value: a frame that changes none of the values hands the tween an equal
+  // look, and an implicit animation starts nothing for an end it already has.
+  @override
+  bool operator ==(Object other) =>
+      other is SlotTileLook &&
+      other.fill == fill &&
+      other.edge == edge &&
+      other.swatchInk == swatchInk &&
+      other.ink == ink &&
+      other.caption == caption &&
+      other.bar == bar &&
+      other.stroke == stroke;
+
+  @override
+  int get hashCode =>
+      Object.hash(fill, edge, swatchInk, ink, caption, bar, stroke);
+
+  static SlotTileLook lerp(SlotTileLook a, SlotTileLook b, double t) =>
+      SlotTileLook(
+        fill: Color.lerp(a.fill, b.fill, t),
+        edge: Color.lerp(a.edge, b.edge, t)!,
+        swatchInk: Color.lerp(a.swatchInk, b.swatchInk, t)!,
+        ink: Color.lerp(a.ink, b.ink, t)!,
+        caption: Color.lerp(a.caption, b.caption, t)!,
+        bar: Color.lerp(a.bar, b.bar, t)!,
+        stroke: lerpDouble(a.stroke, b.stroke, t)!,
+      );
+}
+
+class _SlotLookTween extends Tween<SlotTileLook> {
+  _SlotLookTween({super.end});
+
+  @override
+  SlotTileLook lerp(double t) => SlotTileLook.lerp(begin!, end!, t);
 }

@@ -44,6 +44,7 @@ class _DenseCard extends ConsumerWidget {
     final traits = traitsOf(item.printer, status);
     final model = traits.bambuModel;
     const gap = SizedBox(height: DashSpace.md);
+    final preheat = status?.shownPreheat;
     final refused = ref.watch(
       controlRefusedProvider(ControlPermission.control),
     );
@@ -73,21 +74,40 @@ class _DenseCard extends ConsumerWidget {
             plateOverride: item.printer.requirePlateClear,
           ),
         _PlateChangerBanner(printer: item.printer),
-        if (hmsErrors.isNotEmpty) ...[
-          gap,
-          _HmsErrorsPanel(
-            printerId: printerId,
-            printerName: name,
-            errors: hmsErrors,
-          ),
-        ],
-        if (printing && status != null) ...[
-          gap,
-          _DensePrintStrip(printerId: printerId, status: status),
-        ] else if (status?.shownPreheat case final preheat?) ...[
-          gap,
-          PreheatPanel(preheat: preheat, temperatures: status!.temperatures),
-        ],
+        // Sections that come and go with the printer's state grow in and
+        // out of the card rather than popping. Keyed, because the widgets
+        // around them come and go too (the plate-clear banner above, the
+        // temperatures and everything from the tools down) when a frame has no
+        // status, and a section matched by place would be built again at once
+        // instead of leaving.
+        DashSectionReveal(
+          key: const ValueKey('section.hms'),
+          gap: DashSpace.md,
+          child: hmsErrors.isEmpty
+              ? null
+              : _HmsErrorsPanel(
+                  printerId: printerId,
+                  printerName: name,
+                  errors: hmsErrors,
+                ),
+        ),
+        DashSectionReveal(
+          key: const ValueKey('section.print'),
+          gap: DashSpace.md,
+          child: printing && status != null
+              ? _DensePrintStrip(printerId: printerId, status: status)
+              : null,
+        ),
+        DashSectionReveal(
+          key: const ValueKey('section.preheat'),
+          gap: DashSpace.md,
+          child: !printing && preheat != null
+              ? PreheatPanel(
+                  preheat: preheat,
+                  temperatures: status!.temperatures,
+                )
+              : null,
+        ),
         if (readings.isNotEmpty || status?.pandaBreath != null) ...[
           gap,
           _TempGrid(
@@ -907,7 +927,12 @@ class _DenseFooter extends ConsumerWidget {
 
 /// The smart plug as a footer button: its icon, and the power draw while it is
 /// on. The tooltip carries the state and the reason a dead button is dead.
-class _PlugPill extends StatelessWidget {
+///
+/// Switching moves: the label grows out of the button (and shrinks away again,
+/// still showing the last reading while it does) over [DashMotion.value]; the
+/// icon cross-fades and the ink, the border and the dimming of a locked button
+/// change over [DashMotion.tint]. The reading itself rolls its changed digits.
+class _PlugPill extends StatefulWidget {
   const _PlugPill({
     required this.tooltip,
     required this.icon,
@@ -925,34 +950,63 @@ class _PlugPill extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
+  State<_PlugPill> createState() => _PlugPillState();
+}
+
+class _PlugPillState extends State<_PlugPill> {
+  /// The last reading there was, kept on screen while the label shrinks away.
+  String? _lastLabel;
+
+  /// A pill that appeared without a reading builds its label's growth only when
+  /// the first one arrives, and that growth has to start from nothing: a tween
+  /// built with only an end starts there.
+  late final bool _startedOff;
+
+  @override
+  void initState() {
+    super.initState();
+    _startedOff = widget.label == null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final radius = BorderRadius.circular(DashRadius.lg);
+    final onPressed = widget.onPressed;
+    _lastLabel = widget.label ?? _lastLabel;
+    final tint = DashMotion.of(context, DashMotion.tint);
     // While it cannot be switched (a print, a key that may not, a monitor-only
     // plug) the icon and the border are dimmed, as the header's icon button is;
     // the power draw is a reading, and stays as readable as it was.
     final locked = onPressed == null;
-    final iconInk = locked ? color.withValues(alpha: DashAlpha.outline) : color;
     final edge = locked
-        ? borderColor.withValues(alpha: borderColor.a * DashAlpha.outline)
-        : borderColor;
+        ? widget.borderColor.withValues(
+            alpha: widget.borderColor.a * DashAlpha.outline,
+          )
+        : widget.borderColor;
     return logTag(
       'printer.smart_plug',
       Semantics(
         button: true,
         enabled: onPressed != null,
-        label: tooltip,
+        label: widget.tooltip,
         // The `InkWell` is excluded with the rest, so the tap is named here.
         onTap: onPressed,
         excludeSemantics: true,
         child: Tooltip(
-          message: tooltip,
+          message: widget.tooltip,
           excludeFromSemantics: true,
-          child: Material(
-            color: t.subCard,
-            shape: RoundedRectangleBorder(
-              borderRadius: radius,
-              side: BorderSide(color: edge),
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: edge),
+            duration: tint,
+            curve: DashMotion.curve,
+            builder: (context, shownEdge, child) => Material(
+              color: t.subCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: radius,
+                side: BorderSide(color: shownEdge!),
+              ),
+              child: child,
             ),
             child: InkWell(
               borderRadius: radius,
@@ -964,16 +1018,33 @@ class _PlugPill extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: DashSpace.md),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(icon, size: DashIcon.md, color: iconInk),
-                      if (label case final text?) ...[
-                        const SizedBox(width: DashSpace.sm),
-                        Text(text, style: t.monoValue.copyWith(color: color)),
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: widget.color),
+                    duration: tint,
+                    curve: DashMotion.curve,
+                    builder: (context, ink, _) => Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        // Dimmed with the border, over the same tint, when the
+                        // button locks.
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(end: locked ? DashAlpha.outline : 1),
+                          duration: tint,
+                          curve: DashMotion.curve,
+                          builder: (context, alpha, _) => AnimatedSwitcher(
+                            duration: tint,
+                            child: Icon(
+                              widget.icon,
+                              key: ValueKey(widget.icon),
+                              size: DashIcon.md,
+                              color: ink!.withValues(alpha: ink.a * alpha),
+                            ),
+                          ),
+                        ),
+                        _label(t, ink!),
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -981,6 +1052,41 @@ class _PlugPill extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  /// The reading, which grows out of the button's width as the plug comes on
+  /// and shrinks back into it as it goes off. At zero width it is not in the
+  /// tree at all, so a plug that is off has no text for a finder to match (a
+  /// reader hears the tooltip, the button's semantics excluding what is inside).
+  Widget _label(DashTokens t, Color ink) {
+    final text = _lastLabel;
+    if (text == null) return const SizedBox.shrink();
+    final reading = Padding(
+      padding: const EdgeInsetsDirectional.only(start: DashSpace.sm),
+      child: DashRollingText(text, style: t.monoValue.copyWith(color: ink)),
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(
+        begin: _startedOff ? 0 : 1,
+        end: widget.label == null ? 0 : 1,
+      ),
+      duration: DashMotion.of(context, DashMotion.value),
+      curve: DashMotion.enterCurve,
+      child: reading,
+      builder: (context, grown, child) {
+        if (grown == 0) return const SizedBox.shrink();
+        // Always an `Opacity` (it paints straight through at 1): a different
+        // widget type under the `Align` at the end of the growth would build
+        // the rolling text again and cut a roll that is still running.
+        return ClipRect(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            widthFactor: grown,
+            child: Opacity(opacity: grown, child: child),
+          ),
+        );
+      },
     );
   }
 }

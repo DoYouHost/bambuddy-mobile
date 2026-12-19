@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show lerpDouble;
 
 import 'package:app_util/app_util.dart';
 import 'package:clock/clock.dart';

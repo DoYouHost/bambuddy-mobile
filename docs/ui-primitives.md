@@ -296,5 +296,45 @@ The app only chooses where a value follows data.
   another spool, which would cross-fade between two unrelated colours. The detail
   sheet keeps a snapshot of the spool it was opened with and does not follow the
   shelf, so there is nothing there to animate.
+- **The printer card** (dense layout) moves what a status frame or the plug poll
+  changes. The plug button's watts roll like any figure; switching the plug moves
+  the label out of and back into the button's width over 450 ms
+  (a `Align.widthFactor` inside a `ClipRect`, **not** `AnimatedSize`, which re-dirties
+  its layout where animations are off), still showing the last reading while it
+  does; the icon cross-fades and the ink, the border and the dimming of a locked
+  button change over 400 ms. The label stays under an `Opacity` even at 1.0: another
+  widget type there would build the rolling text again and cut a roll in flight. At zero width the
+  label is out of the tree, so a plug that is off has no text for a finder to match
+  (a reader hears the tooltip either way: the button excludes what is inside), and a plug that is off from its first frame never builds one. The farm
+  total and the power sheet's figures roll too, and each bar segment tweens its own
+  watts (a segment that stops drawing shrinks to nothing, one that starts grows from
+  it) on the same 450 ms, so the bar and the numbers beside it arrive together. The
+  whole bar narrows to the track's start as the total goes to zero, and widens
+  from it: the shares alone stay at 100 % until the last frame. A run is keyed by
+  its group (the printer it feeds, or the unassigned plugs), not its place, so a
+  group that goes away does not hand its state to the next one; a group added or
+  removed while the sheet is open appears or goes at once (but the first one to
+  draw, on an empty bar, widens the bar from nothing over 450 ms).
+  An AMS slot tile rolls its percent and grams, glides its bar (`DashProgressBar`
+  in place of the stock indicator) and moves every colour it owns (swatch, edge, the
+  inks, bar) and the outline's width (1 to 2 dp for the slot that feeds the print) in one `SlotTileLook` tween, so the green edge moving to the slot that takes
+  over, or a spool swapped in, is one 400 ms change. `SlotTileLook` compares by value, or
+  every status frame would restart the tween under a tile whose colours did not
+  change. A fan cell rolls its speed and moves
+  its ink between neutral and blue. The sections that come and go with the printer's
+  state (HMS panel, print strip, preheat panel) go through `DashSectionReveal`
+  (`app-shared`, `dash_kit`): a non-null child grows to its height
+  while it fades in and rises 8 dp, null shrinks and fades it (sinking the same 8 dp,
+  so a section turned round half-way continues instead of snapping), and the *last* child
+  stays on screen while it leaves, because its data (a print's name) is gone by
+  then. A leaving section is out of semantics and takes no taps, and is dropped from
+  the tree when its controller is dismissed (a status listener builds the frame
+  without it; without one the hidden strip stays and keeps what it ticks alive). A
+  card built with its section already there shows it at once. A test that asserts a
+  section is gone must settle first. The three sections on the dense card are keyed (`section.hms`,
+  `section.print`, `section.preheat`): a frame with no status removes the plate-clear
+  banner above them and the temperatures and everything from the tools down, and a section matched by place
+  would be built again at once instead of leaving. It lives in `app-shared` with
+  `DashRiseIn` and the rest, from v0.17.3.
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.

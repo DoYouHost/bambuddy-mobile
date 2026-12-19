@@ -844,11 +844,18 @@ class _FanCell extends ConsumerWidget {
             style: tokens.micro,
           ),
           const SizedBox(height: DashSpace.xs),
-          Text(
-            '$shown%',
-            style: tokens.monoTitle.copyWith(
-              color: valueColor,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          // The speed rolls its changed digits, and the ink moves between
+          // neutral and blue over a tint when a fan starts or stops.
+          TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: valueColor),
+            duration: DashMotion.of(context, DashMotion.tint),
+            curve: DashMotion.curve,
+            builder: (context, ink, _) => DashRollingText(
+              '$shown%',
+              style: tokens.monoTitle.copyWith(
+                color: ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
