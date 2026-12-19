@@ -138,4 +138,131 @@ void main() {
     expect(linesOf(tester, weight), 1);
     expect(tester.getCenter(slot).dy, greaterThan(tester.getCenter(weight).dy));
   });
+
+  // The *Low* badge shares the title row with the material tag. On a narrow
+  // phone at large text the two together are wider than the row, and the title
+  // between them has nothing left to give: the row overflowed by 14 dp at 320 dp
+  // and 2.0x. From the large-text scale the badge moves to a line of its own
+  // under the title, like a pill does elsewhere in the app.
+  group('a low spool', () {
+    Future<void> pumpLow(
+      WidgetTester tester, {
+      required double textScale,
+      required bool selecting,
+      double width = 320,
+      double used = 950,
+      bool crowded = false,
+    }) async {
+      tester.view.physicalSize = Size(width, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final spool = Spool(
+        id: 128,
+        material: 'PETG-CF',
+        brand: 'Polymaker',
+        subtype: 'Translucent',
+        labelWeight: 1000,
+        weightUsed: used,
+        lowStockThresholdPct: 20,
+        materialNumber: crowded ? 'BL-PLA-BK-1' : null,
+        lastDriedAt: crowded ? DateTime(2026, 10, 28) : null,
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: neverRetry,
+          overrides: [
+            inventoryProvider.overrideWith(
+              () => FixedInventory(InventoryState(spools: [spool])),
+            ),
+            noServerProfileOverride,
+          ],
+          child: plApp(const InventoryScreen(), builder: textScaled(textScale)),
+        ),
+      );
+      await settle(tester);
+      if (selecting) {
+        await tester.longPress(find.textContaining('Polymaker'));
+        await settle(tester);
+      }
+    }
+
+    final badge = find.text(pl.inventoryLowStock.toUpperCase());
+
+    for (final scale in testTextScales) {
+      for (final selecting in [false, true]) {
+        testWidgets('fits a 320 dp phone at ${scale}x text'
+            '${selecting ? ', being picked' : ''}', (tester) async {
+          await pumpLow(tester, textScale: scale, selecting: selecting);
+
+          expect(badge, findsOneWidget);
+          expect(tester.takeException(), isNull, reason: 'nothing overflows');
+        });
+      }
+    }
+
+    // The weight, which starts the meta line.
+    final weightLine = find.textContaining('#128 ·');
+    for (final scale in testTextScales) {
+      testWidgets('a spool that is not low takes no room for a badge, at '
+          '${scale}x text', (tester) async {
+        await pumpLow(
+          tester,
+          textScale: scale,
+          selecting: false,
+          width: 360,
+          used: 300,
+        );
+
+        // Nothing of it is drawn, not even the line's padding.
+        expect(
+          tester.getSize(find.byKey(const ValueKey('low_badge_room'))).height,
+          0,
+        );
+        expect(
+          tester.getTopLeft(weightLine).dx,
+          tester.getTopLeft(find.byType(LinearProgressIndicator)).dx,
+        );
+      });
+
+      testWidgets('crowded and low it still fits 320 dp at ${scale}x text', (
+        tester,
+      ) async {
+        await pumpLow(
+          tester,
+          textScale: scale,
+          selecting: false,
+          crowded: true,
+        );
+
+        expect(badge, findsOneWidget);
+        expect(tester.takeException(), isNull, reason: 'nothing overflows');
+      });
+    }
+
+    testWidgets('keeps the badge beside the title at the default text', (
+      tester,
+    ) async {
+      await pumpLow(tester, textScale: 1.0, selecting: false, width: 360);
+
+      final title = find.text('Polymaker PETG-CF Translucent');
+      expect(tester.getCenter(badge).dy, tester.getCenter(title).dy);
+    });
+
+    testWidgets('drops the badge below the title at large text', (
+      tester,
+    ) async {
+      await pumpLow(
+        tester,
+        textScale: testTextScales.first,
+        selecting: false,
+        width: 360,
+      );
+
+      final title = find.text('Polymaker PETG-CF Translucent');
+      expect(
+        tester.getTopLeft(badge).dy,
+        greaterThan(tester.getBottomLeft(title).dy),
+      );
+    });
+  });
 }

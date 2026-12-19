@@ -256,7 +256,8 @@ The app only chooses where a value follows data.
   when the first frame comes; a zoom or a clip that appears under a loaded picture
   builds a new `Image`, which forgets the old pixels like any other branch. With
   animations off the placeholder is still drawn while loading: only the fade is
-  skipped. A change of filter or sort dims the list to 25 % and brings it back (`_FilterFade`, over a sliver); the search text is left
+  skipped. A change of filter or sort dims the list to 25 % and brings it back (`FilterFade` in `lib/features/common/filter_fade.dart`, over a sliver, shared with the shelf, and letting go of a running dim when
+  the system turns animations off); the search text is left
   out of what it compares, because it re-filters on every pause in typing and a
   fade per pause is a flicker. The rows that leave are simply gone and none
   move: animating their exit would hold the list at the old height at large text.
@@ -268,5 +269,32 @@ The app only chooses where a value follows data.
   ended), because taking the direction away under a finger leaves
   the row stuck half-way and a fling that finishes later would ask to delete in the
   middle of picking.
+- **The shelf** (Filaments tab) takes the archive's list pieces unchanged: the first
+  screenful rises (`_entranceOpen`, rows keyed `spool_row_<id>` and found again by
+  `findChildIndexCallback`, with the header taking place 0), and `FilterFade` dims
+  the list on a change of filter or sort, not of the search text. The key it
+  compares is the filters JSON-encoded, not joined (`{"A,B"}` and `{"A","B"}` must
+  differ), and the direction counts only for a sort that has one: the standard
+  order ignores it, so flipping it moves nothing. On the tile, the weight and the
+  two figures above the shelf (count, consumed) go through `DashRollingText`; the
+  card and the bar's colour move over a tint (`AnimatedContainer`,
+  `TweenAnimationBuilder<Color?>`, since `DashProgressBar` glides its value but
+  switches its colour), and the *Low* badge fades and makes room for itself, in or
+  out, together over one tint (one `TweenAnimationBuilder`: an `AnimatedSwitcher`
+  keeps the outgoing badge's full width until its fade ends, so the title would
+  wait a whole tint for the room back, and a zero-length `AnimatedSize` re-dirties
+  its own layout where animations are off). A tile that is low from its first frame is drawn with the badge, so one
+  scrolling back into view does not play it again. From the large-text scale (`dashLargeText`) the badge leaves the
+  title row for a line of its own under the title, which opens downwards over the
+  same tint: beside the material tag it left the title no room, and the row
+  overflowed (14 dp at 320 dp and 2.0x text; 1.3 dp at 1.33x while picking), as it
+  had before the animations. Not in the meta `Wrap`: a badge growing there would
+  push the weight onto another line the moment it crossed a run's width. `SpoolSwatch` moves between
+  colours only where `animate: true`: the tile and the form's previews, which stay
+  with one spool. Anywhere else (the colour catalogue, the label list, the AMS slot
+  options) a list is matched by place, and a filter hands the same swatch to
+  another spool, which would cross-fade between two unrelated colours. The detail
+  sheet keeps a snapshot of the spool it was opened with and does not follow the
+  shelf, so there is nothing there to animate.
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.

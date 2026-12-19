@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:app_util/app_util.dart';
@@ -22,6 +23,7 @@ import '../common/api_failure_snack.dart';
 import '../common/search_debouncer.dart';
 import '../gcode/gcode_viewer_route.dart';
 import '../common/dash_async.dart';
+import '../common/filter_fade.dart';
 import '../common/print_thumbnail.dart';
 import '../projects/project_common.dart';
 import '../queue/queue_edit_screen.dart';
@@ -278,7 +280,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
                       const SliverToBoxAdapter(child: _No3mfBanner()),
                     if (!_selectionMode)
                       const SliverToBoxAdapter(child: ArchiveMergeBanner()),
-                    _FilterFade(
+                    FilterFade(
                       viewKey: _viewKey(filters),
                       sliver: all.isEmpty
                           ? SliverEmptyState(
@@ -839,13 +841,13 @@ class _No3mfBanner extends ConsumerWidget {
 }
 
 /// What the list shows besides the search text: the filters and the sort. A
-/// change here replaces the rows wholesale, so [_FilterFade] plays. The text is
+/// change here replaces the rows wholesale, so [FilterFade] plays. The text is
 /// left out on purpose: it re-filters on every pause in typing, and a fade per
 /// pause would flash the list for as long as someone types.
-String _viewKey(ArchiveFilters f) => [
+String _viewKey(ArchiveFilters f) => jsonEncode([
   f.printerId,
   f.material,
-  (f.colors.toList()..sort()).join(','),
+  f.colors.toList()..sort(),
   f.colorMode.name,
   f.favoritesOnly,
   f.hideFailed,
@@ -853,57 +855,7 @@ String _viewKey(ArchiveFilters f) => [
   f.awaitingVerdictOnly,
   f.fileType.name,
   f.sort.name,
-].join('|');
-
-/// Fades [sliver] back in from a dim when [viewKey] changes, so a filter does
-/// not swap the rows in a single frame. The rows do not move and the ones that
-/// leave are simply gone: animating their exit would hold the list at the old
-/// height at large text sizes. Nothing plays on the first build or where the
-/// system turned animations off.
-class _FilterFade extends StatefulWidget {
-  const _FilterFade({required this.viewKey, required this.sliver});
-
-  final String viewKey;
-  final Widget sliver;
-
-  @override
-  State<_FilterFade> createState() => _FilterFadeState();
-}
-
-class _FilterFadeState extends State<_FilterFade>
-    with SingleTickerProviderStateMixin {
-  /// Where the fade starts: dim enough to read as a change, not so dim that the
-  /// text underneath looks like it is disappearing.
-  static const _dimmed = 0.25;
-
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: DashMotion.value,
-    value: 1,
-  );
-  late final Animation<double> _opacity = Tween<double>(
-    begin: _dimmed,
-    end: 1,
-  ).animate(CurvedAnimation(parent: _controller, curve: DashMotion.curve));
-
-  @override
-  void didUpdateWidget(_FilterFade old) {
-    super.didUpdateWidget(old);
-    if (old.viewKey != widget.viewKey && !DashMotion.reduced(context)) {
-      _controller.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      SliverFadeTransition(opacity: _opacity, sliver: widget.sliver);
-}
+]);
 
 /// Drops [archiveId] from [swiping] when its row leaves the tree: a `Dismissible`
 /// that is disposed under a finger (the calendar replacing the list, a scroll

@@ -407,6 +407,22 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('tells {"A,B"} from {"A", "B"}', (tester) async {
+      usePhoneWindow(tester);
+      await tester.pumpWidget(_screen([_archive(1), _archive(2)]));
+      await tester.pumpAndSettle();
+      final filters = _container(tester).read(archiveFiltersProvider.notifier);
+      filters.state = const ArchiveFilters(colors: {'A,B'});
+      await tester.pumpAndSettle();
+
+      filters.state = const ArchiveFilters(colors: {'A', 'B'});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(_listOpacity(tester), lessThan(1));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('does not play for typing in the search field', (tester) async {
       usePhoneWindow(tester);
       await tester.pumpWidget(_screen(items));

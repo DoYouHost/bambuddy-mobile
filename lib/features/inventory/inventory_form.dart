@@ -873,6 +873,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
                 ValueListenableBuilder(
                   valueListenable: _c['rgba']!,
                   builder: (context, _, _) => SpoolSwatch(
+                    animate: true,
                     rgba: _c['rgba']!.text,
                     size: DashSize.d40,
                     radius: DashRadius.md,
@@ -1659,6 +1660,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       value: color == null ? null : hex.toUpperCase(),
       valueStyle: t.monoValue,
       leading: SpoolSwatch(
+        animate: true,
         rgba: hex.isEmpty ? null : hex,
         size: DashSize.d24,
         radius: DashRadius.sm,
