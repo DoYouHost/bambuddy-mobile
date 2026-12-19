@@ -306,7 +306,7 @@ void main() {
     _task(4, 'days', left: 45, every: 90, type: 7),
   ];
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('each task says what is left in its unit, behind its glyph, at '
         'text scale $scale', (tester) async {
       await open(
@@ -418,7 +418,7 @@ void main() {
     expect(option('grams'), findsNothing);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a new counted type starts from its unit\'s number, at text '
         'scale $scale', (tester) async {
       await open(

@@ -162,7 +162,7 @@ void main() {
       expect(_field(tester, 'swatch_form.color_name'), name);
     });
 
-    for (final scale in const [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets(
         'with the keyboard open the search and the last result stay above it '
         'at ${scale * 100}% text',

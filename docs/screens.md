@@ -648,3 +648,99 @@ touches how it is mounted: it is placed in `MaterialApp.builder`, **above the
 `Navigator`**, so there is no `Overlay` there and a `tooltip:` inside it throws.
 Use a `Semantics` label, and in a test mount the widget through `builder:`, not
 `home:`.
+
+## Printers that are not Bambus (Printbuddy)
+
+A Printbuddy server lists Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect and
+Elegoo machines beside Bambus. The full plan is [printbuddy-support.md](printbuddy-support.md); what a
+screen has to know is this.
+
+- **A screen asks `traitsOf(printer, status)`, never the model or the provider.** The model of a
+  Klipper is free text and is never looked up in the Bambu table. Speed, skip objects, the camera, the
+  files and what can be sent as G-code each have a trait that mirrors the route's own preconditions
+  (`printer_traits.dart`); a control the route would answer with a bare 500 is not offered.
+- **The camera is the web's rule**: a Bambu has its own, an Elegoo has the stream it serves once connected,
+  any other machine only the camera somebody set up (`Printer.hasExternalCamera`, the fact, never the URL,
+  which the server returns with any `user:pass@` in it). A closed camera says so ("No camera is set up")
+  instead of showing an error frame.
+- **Layers and time are shown only when the machine reports them**: `PrinterStatus.reportsLayers` is
+  `total_layers > 0`. A Klipper or an OctoPrint with a file that carries no slicer metadata reports `0/0`
+  and no time left, and the card then shows the file and the percent alone.
+- **A print under way has no plate to clear**, whatever `awaiting_plate_clear` says: a job started at the
+  printer keeps the flag an earlier finish raised (`plate_clear.dart`).
+- **The file manager adds Upload and Print** on a server that has `files/upload` and `files/start`
+  (`ServerFeature.printerFileUpload`), for the providers whose client can take them; Delete is not offered
+  on a Moonraker, whose delete route Printbuddy gets wrong.
+- **What is deliberately not done yet** (stage 5 of the plan): ETA and progress alerts for a job that
+  reports neither, which need the provider carried to the readers of a status.
+
+## The AMS drying sheet (#3892)
+
+`printer_card_drying.dart`. Idle, it lists the dryer's slots with what the server's drying
+plan gives each spool, then the filament, temperature and duration pickers, which start from
+the plan, and a Start pinned under the scroll (the plan adds about 250 dp, and at large text
+Start was the first thing to go). Running, it shows the time left, the cycle's length and a
+bar (only when `dry_duration_hours` says how long it is: a cycle started at the printer or
+before a server restart has the time alone), the readings, and Change | Stop.
+
+- **The pickers' seed**: the temperature is the plan's **inlet-safe** one, as auto-drying
+  uses, not Studio's higher one, which needs filament ends pulled out of the AMS inlet; the
+  sheet offers it as an opt-in button. A picker the user has touched is not re-seeded by a
+  plan that arrives late (`_edited`), and Change clears them.
+- **Folded slots**: the rows are one "3 spools" line until tapped; the plan's one-line note
+  stays under it either way. A tap on a row opens the same slot sheet as the filament list,
+  where a spool is assigned (not for a rack's bypass inlet, which is an external input).
+- **Stop asks first** (`confirmDialog`): a cycle is hours of heating. **Restart** stops, waits
+  up to 15 s for the AMS to report idle, and only then starts the new cycle; if it never does,
+  nothing is started and the sheet says so. It runs on the handles taken before the first
+  `await`, so closing the sheet mid-wait does not leave the dryer stopped and never restarted.
+- **No plan, no change**: a server before the route, or a unit it does not know, gets the sheet
+  as it was, with no slots and no error line. A plan that fails says so under the slots (above the pickers) and
+  falls back to the material presets.
+- **When the plan is asked again**: on every opening, and when what it depends on changes
+  (a tray, a spool assigned to a slot, a rack's external input, the printer starting to
+  print: the plan is cooler while it does). A plan below the dryer's 45 °C floor is held to the
+  floor, and a spool at the floor is not flagged as over it.
+- **A late presets table never undoes the plan**: the table is adopted, then the plan re-seeds
+  the pickers the user has not touched.
+- **An AMS 3H that has not reported its dryer slots** says so, and seeds no filament from the
+  ambient slots.
+- **Rotate spool during drying** is the web's switch: off by default, sent as `rotate_tray`
+  only when on (every server that dries takes it, 1.2.5 included, so there is no gate), absent
+  on an AMS 3H, which cannot turn its spools. A slot loaded to the toolhead locks the whole
+  unit's spools (`amsHasLoadedTray`: a tray in state 11, the printer's active tray, a hotend's
+  feed), so the switch is off with the reason under it, and a switch left on before a slot was
+  loaded is not sent. Restart and a scheduled run carry it too; a restart decides at the moment it starts, since a spool fed to the toolhead during its wait locks the unit and the firmware refuses a start that turns them. A pull-out note offers only temperatures the dryer reaches, and none when the two come to the same. The contract stack has no dryer
+  that can turn spools, so the request is recorded (`ams_drying_start_rotate.json`) and not
+  replayed.
+- **Not built**: the assign dialog's rules for a tagged spool.
+
+## External inputs: a name and a link (#3874)
+
+A user can name each external spool input ("Feeder", "Dryer") and give it the address of
+the device that feeds it. The name replaces the label the input has without one — the
+extruder, `Ext-n` on a rack printer, or "External spool" — wherever the input is named;
+nothing is added beside it. Gate and routes: [server-gates.md](server-gates.md#externalslots--133-server-3874-commit-ad6c6010).
+
+- **The detailed list** leads a named row with its name and puts what is in it on the
+  second line (`PETG HF · Blue`), with a link icon after a name that has an address. The
+  heading gets a pencil (a 48 dp target) that opens the editor for every input. The
+  web puts the name in the section's heading instead, which truncates on a phone and has
+  no tooltip there; this was chosen on mock-ups.
+- **The compact tiles keep their text.** A tile is 52 dp wide at 100 % text, so there is
+  no room for a name, and the two groups share a row without a heading. The name is on the
+  slot's sheet, which every tile opens. The short tiles have no text line at all.
+- **The slot's sheet** names the slot in its subtitle, offers **Open <name>** when the
+  input has a link that `safeExternalLink` accepts, and **Name and link** (one input,
+  the same editor) for a session that may edit printers. The sheet closes first, as the
+  configuration sheet does.
+- **The editor reads before it draws.** A form opened over names it could not read would
+  save its untouched half as "empty" and clear a link nobody looked at, so it shows a
+  retry instead. Save sends only the inputs that changed, one request each; a failure part
+  way keeps the form open, and what was saved shows on the card either way.
+- **Other places the name is used:** the queue's filament mapping and the controller's
+  print screen (`mappingSlotLabel`), the spool's slot in the inventory and the reassign
+  question (`assignmentSlotLabel`), the slicer's spool picker, and the rack input chooser of
+  the assign dialog. Not used: the to-do list's tray names (`queue_todo_text.dart`) read
+  across printers from a pure function and keep their label, the controller's own slot
+  cards keep their marks (L, R, `Ext-n`), and the watch.

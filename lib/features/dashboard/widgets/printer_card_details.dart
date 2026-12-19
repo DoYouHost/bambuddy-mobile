@@ -587,9 +587,12 @@ class _DetailsToggle extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    expanded ? l10n.detailsHide : l10n.detailsShow,
-                    style: t.label.copyWith(color: t.textSecondary),
+                  Flexible(
+                    child: Text(
+                      expanded ? l10n.detailsHide : l10n.detailsShow,
+                      textAlign: TextAlign.center,
+                      style: t.label.copyWith(color: t.textSecondary),
+                    ),
                   ),
                   const SizedBox(width: DashSpace.sm),
                   AnimatedRotation(
@@ -621,7 +624,13 @@ class _DetailsPanel extends ConsumerStatefulWidget {
     this.printerName,
     this.dense = false,
     this.quickLook = false,
+    this.doorSensor = true,
   });
+
+  /// Whether `door_open` means anything on this printer (`PrinterTraits`): a
+  /// machine with no door sensor sends a constant `false`, which is not a closed
+  /// door.
+  final bool doorSensor;
 
   /// The printer's name, for the quick look's title.
   final String? printerName;
@@ -670,6 +679,16 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
     final presets =
         ref.watch(slotPresetsProvider(printerId)).value ??
         const <(int, int), SlotPreset>{};
+    // Only a printer with an external input has names to ask for.
+    final names = spools.isEmpty
+        ? const ExternalSlotSettings()
+        : ref.watch(externalSlotsProvider(printerId)).orNone;
+    // Any input the printer reports has a name to give, loaded or not (the web's
+    // pencil is there with every input empty too).
+    final canNameExternals =
+        reported.isNotEmpty &&
+        ref.watch(canUpdatePrintersProvider) &&
+        ref.watch(externalSlotsSupportedProvider).orFalse;
     // The 0/1 side the external holder is addressed by everywhere ids are
     // local — the slot routes, the inventory assignment and the load command.
     int trayIdOf(int i) =>
@@ -701,6 +720,27 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
       dual: dual,
       spool: spools[i],
       assigned: assigned,
+      names: names,
+    );
+    int globalOf(int i) => spools[i].id ?? externalTrayIdBase;
+    // Every input the printer reports, loaded or not, as the web's modal lists
+    // `vt_tray`: a name belongs to the input, and the card only draws the ones
+    // in use.
+    Future<void> openExternalEditor() => showExternalSlotEditor(
+      context,
+      printerId: printerId,
+      inputs: [
+        for (final input in rack ? reported.reversed.toList() : reported)
+          (
+            trayId: input.id ?? externalTrayIdBase,
+            defaultLabel: _externalDefaultLabel(
+              AppLocalizations.of(context),
+              rack,
+              dual && !rack ? status.extruderForExternal(input.id) : null,
+              input.id ?? externalTrayIdBase,
+            ),
+          ),
+      ],
     );
     // A unit with no trays draws a dash and no tiles, so the spools cannot ride
     // on it; they get a block of their own instead.
@@ -806,7 +846,10 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           rack: rack,
         ),
       if (rack && spools.isEmpty && reported.isNotEmpty)
-        _ExternalInputsEmpty(count: reported.length),
+        _ExternalInputsEmpty(
+          count: reported.length,
+          onEdit: canNameExternals ? openExternalEditor : null,
+        ),
       if (spools.isNotEmpty && !compact)
         _SpoolSection(
           trays: spools,
@@ -820,6 +863,9 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
           presetOf: (i) => presets[(externalHolderUnit, trayIdOf(i))],
           spoolOf: externalSpool,
           slotRef: externalRef,
+          nameOf: (i) => names.nameOf(globalOf(i)),
+          linkOf: (i) => names.linkOf(globalOf(i)) != null,
+          onEdit: canNameExternals ? openExternalEditor : null,
         ),
     ];
 
@@ -891,7 +937,8 @@ class _DetailsPanelState extends ConsumerState<_DetailsPanel> {
               ),
             ),
           // Connectivity row (has its own top hairline + spacing).
-          if (!widget.dense) _InfoRow(status: status),
+          if (!widget.dense)
+            _InfoRow(status: status, doorSensor: widget.doorSensor),
         ],
       ),
     );
@@ -954,6 +1001,21 @@ List<AmsTray> shownExternals(PrinterStatus status, AssignedSpools assigned) =>
       (trayId) => assigned.assignedAt(externalHolderUnit, trayId),
     );
 
+/// What an external input is called without a name of the user's own: its
+/// hotend on a rack printer, its extruder on a dual-nozzle one.
+String _externalDefaultLabel(
+  AppLocalizations l10n,
+  bool rack,
+  int? extruder,
+  int global,
+) => rack
+    ? rackExternalLabel(global)
+    : switch (extruder) {
+        1 => l10n.extruderLeft,
+        0 => l10n.extruderRight,
+        _ => l10n.externalSpool,
+      };
+
 /// The same for an external spool: addressed by the 0/1 side of its holder
 /// everywhere ids are local, and never asked the Filament Track Switch question.
 _SlotRef _externalSlotRef({
@@ -962,23 +1024,23 @@ _SlotRef _externalSlotRef({
   required bool dual,
   required AmsTray spool,
   required AssignedSpools assigned,
+  ExternalSlotSettings names = const ExternalSlotSettings(),
 }) {
   final rack = status.trayLayout.rack;
   final global = spool.id ?? externalTrayIdBase;
   final side = externalSlotIndex(global);
   final extruder = dual && !rack ? status.extruderForExternal(spool.id) : null;
+  final defaultLabel = _externalDefaultLabel(l10n, rack, extruder, global);
   return _SlotRef(
     printerId: status.id,
     printerName: status.name,
     amsId: externalHolderUnit,
     trayId: side,
-    label: rack
-        ? rackExternalLabel(global)
-        : switch (extruder) {
-            1 => l10n.extruderLeft,
-            0 => l10n.extruderRight,
-            _ => l10n.externalSpool,
-          },
+    // The user's name replaces the label wherever the slot is named (#3874).
+    label: names.nameOf(global) ?? defaultLabel,
+    externalTrayId: global,
+    externalDefaultLabel: defaultLabel,
+    externalLink: names.linkOf(global),
     printing: status.isPrinting && !status.isPaused,
     connected: status.connected != false,
     // The web offers no load or unload on a rack printer's inputs; assigning
@@ -1045,6 +1107,7 @@ Future<void> showExternalSlotSheet(
         ref.read(assignedSpoolsProvider(status.id)),
       )[spoolIndex],
       assigned: ref.read(assignedSpoolsProvider(status.id)),
+      names: ref.read(externalSlotsProvider(status.id)).orNone,
     ),
   ),
 );
@@ -1163,7 +1226,7 @@ class _AmsSection extends ConsumerWidget {
             context,
             printerId: printerId,
             amsId: unit.id ?? unitIndex,
-            amsLabel: amsUnitName(unit.id ?? unitIndex, amsType: unit.amsType),
+            amsLabel: unit.nameAt(unitIndex),
             initialMetric: metric,
           )
         : null;
@@ -1242,8 +1305,13 @@ class _AmsSection extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SectionLabel(
-                    amsUnitName(unit.id ?? unitIndex, amsType: unit.amsType),
+                  // Flexible: a server names its own units (`Snapmaker U1 Feeders`),
+                  // and at 200 % text that is wider than the card.
+                  Flexible(
+                    child: SectionLabel(
+                      unit.nameAt(unitIndex),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   if (extruder != null) ...[
                     const SizedBox(width: DashSpace.sm),
@@ -1269,10 +1337,7 @@ class _AmsSection extends ConsumerWidget {
                       _AmsDryControl(
                         printerId: printerId,
                         amsId: unit.id ?? unitIndex,
-                        amsLabel: amsUnitName(
-                          unit.id ?? unitIndex,
-                          amsType: unit.amsType,
-                        ),
+                        amsLabel: unit.nameAt(unitIndex),
                         unit: unit,
                       ),
                     if (onQuickLook != null)
@@ -1320,7 +1385,7 @@ class _AmsSection extends ConsumerWidget {
             !ref.watch(controlRefusedProvider(ControlPermission.control)))
           _AmsUnloadAllButton(
             printerId: printerId,
-            unitName: amsUnitName(unit.id ?? unitIndex, amsType: unit.amsType),
+            unitName: unit.nameAt(unitIndex),
             locked: printing || !connected,
           ),
       ],
@@ -1410,10 +1475,22 @@ class _SpoolSection extends StatelessWidget {
     required this.presetOf,
     required this.slotRef,
     required this.filamentNameOf,
+    this.nameOf,
+    this.linkOf,
+    this.onEdit,
     this.rack = false,
   });
 
   final List<AmsTray> trays;
+
+  /// The user's name for spool [index] and whether it has a link (#3874); null
+  /// where the printer has none.
+  final String? Function(int index)? nameOf;
+  final bool Function(int index)? linkOf;
+
+  /// Opens the name and link editor, from the heading's pencil. Null where the
+  /// session may not edit, or the server cannot.
+  final VoidCallback? onEdit;
 
   /// [_FilamentRow.filamentName] of spool [index].
   final String? Function(int index) filamentNameOf;
@@ -1436,8 +1513,13 @@ class _SpoolSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _ExternalTitle(rack: rack),
-        const SizedBox(height: DashSpace.md),
+        Row(
+          children: [
+            Expanded(child: _ExternalTitle(rack: rack)),
+            if (onEdit != null) _ExternalEditButton(onPressed: onEdit!),
+          ],
+        ),
+        SizedBox(height: onEdit == null ? DashSpace.md : DashSpace.xs),
         for (var i = 0; i < trays.length; i++)
           _FilamentRow(
             tray: trays[i],
@@ -1455,8 +1537,36 @@ class _SpoolSection extends StatelessWidget {
                   },
             slot: slotRef(i),
             filamentName: filamentNameOf(i),
+            given: nameOf?.call(i),
+            hasLink: linkOf?.call(i) ?? false,
           ),
       ],
+    );
+  }
+}
+
+/// The heading's way into the name and link editor: an icon with no outline or
+/// fill, a 48 dp target, like the tiles' way to the detailed list.
+class _ExternalEditButton extends StatelessWidget {
+  const _ExternalEditButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    return logTag(
+      'printer.external_slots_edit',
+      IconButton(
+        tooltip: AppLocalizations.of(context).externalSlotsEdit,
+        onPressed: onPressed,
+        icon: Icon(Icons.edit_outlined, size: DashIcon.md),
+        style: IconButton.styleFrom(
+          foregroundColor: t.textSecondary,
+          minimumSize: const Size.square(kMinInteractiveDimension),
+          padding: EdgeInsets.zero,
+        ),
+      ),
     );
   }
 }
@@ -1613,9 +1723,10 @@ class _ExternalTitle extends StatelessWidget {
 
 /// A rack printer with none of its inputs loaded: one line, not nine rows.
 class _ExternalInputsEmpty extends StatelessWidget {
-  const _ExternalInputsEmpty({required this.count});
+  const _ExternalInputsEmpty({required this.count, this.onEdit});
 
   final int count;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -1623,7 +1734,12 @@ class _ExternalInputsEmpty extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _ExternalTitle(rack: true),
+        Row(
+          children: [
+            const Expanded(child: _ExternalTitle(rack: true)),
+            if (onEdit != null) _ExternalEditButton(onPressed: onEdit!),
+          ],
+        ),
         const SizedBox(height: DashSpace.sm),
         Text(
           AppLocalizations.of(context).externalInputsEmpty(count),
@@ -1737,10 +1853,19 @@ class _FilamentRow extends ConsumerWidget {
     this.dryerInk,
     this.slot,
     this.filamentName,
+    this.given,
+    this.hasLink = false,
   });
 
   final AmsTray tray;
   final bool active;
+
+  /// The name the user gave an external input (#3874): the row's first line,
+  /// with what is in it on the second. Null for every other slot.
+  final String? given;
+
+  /// Whether the input has a link, which the slot's sheet opens.
+  final bool hasLink;
 
   /// The server's name for the tray's filament id ([filamentNamesProvider]).
   final String? filamentName;
@@ -1794,13 +1919,25 @@ class _FilamentRow extends ConsumerWidget {
         unconfigured &&
         pending == null &&
         this.slot?.amsId != externalHolderUnit;
-    final title =
+    final plainTitle =
         naming?.name ??
         pending?.material ??
         (question ? l10n.traySlotUnconfigured : l10n.traySlotEmpty);
-    final lines = naming != null
+    final plainLines = naming != null
         ? [naming.colour, ?naming.spool]
         : [?_pendingLabel(pending)];
+    final given = this.given;
+    // A named input: its name first, then what is in it on one line.
+    final title = given ?? plainTitle;
+    final lines = given == null
+        ? plainLines
+        : [
+            [
+              plainTitle,
+              if (plainLines.isNotEmpty) plainLines.first,
+            ].where((p) => p.isNotEmpty).join(' · '),
+            ...plainLines.skip(1),
+          ];
 
     final row = Container(
       constraints: const BoxConstraints(
@@ -1837,15 +1974,34 @@ class _FilamentRow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.bodyStrong.copyWith(
-                    color: empty && pending == null && !question
-                        ? t.textTertiary
-                        : ink,
-                  ),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.bodyStrong.copyWith(
+                          color:
+                              given == null &&
+                                  empty &&
+                                  pending == null &&
+                                  !question
+                              ? t.textTertiary
+                              : ink,
+                        ),
+                      ),
+                    ),
+                    if (hasLink) ...[
+                      const SizedBox(width: DashSpace.xs),
+                      Icon(
+                        Icons.open_in_new,
+                        size: DashIcon.sm,
+                        color: t.textSecondary,
+                        semanticLabel: l10n.externalSlotHasLink,
+                      ),
+                    ],
+                  ],
                 ),
                 for (final line in lines)
                   Text(
@@ -2221,506 +2377,6 @@ class _AmsDryControl extends ConsumerWidget {
   }
 }
 
-/// Bottom sheet to start/stop AMS drying for one unit. While a cycle runs it
-/// shows the remaining time and a Stop button; idle it offers temperature
-/// (45–85 °C) and duration (1–24 h) pickers and a Start button. Filament is
-/// backfilled server-side from the loaded tray.
-class _DryingSheet extends ConsumerStatefulWidget {
-  const _DryingSheet({
-    required this.printerId,
-    required this.amsId,
-    required this.amsLabel,
-    required this.unit,
-  });
-
-  final int printerId;
-  final int amsId;
-  final String amsLabel;
-  final AmsUnit unit;
-
-  @override
-  ConsumerState<_DryingSheet> createState() => _DryingSheetState();
-}
-
-class _DryingSheetState extends ConsumerState<_DryingSheet> {
-  static const _durationPresets = [4, 6, 8, 12];
-
-  String _filament = 'PLA';
-  int _temp = 55;
-  int _hours = 4;
-  bool _busy = false;
-
-  /// The table the pickers seed from — the server's own, or the bundled
-  /// fallback until its settings have arrived.
-  Map<String, DryPreset> _presets = defaultDryingPresets;
-
-  /// Whether anything here has been chosen by hand. The server's table can land
-  /// after this sheet opened — on a cold start it usually does — and it is
-  /// adopted then, but only while this is false: a table arriving under the
-  /// user's finger must not move a temperature they have just set.
-  bool _touched = false;
-
-  DryStartMode _startMode = DryStartMode.now;
-  int _delayMinutes = 60;
-
-  /// Chosen in [DryStartMode.atTime]; null until the picker has run once.
-  DateTime? _startAt;
-
-  /// AMS-HT tops out at 85 °C; AMS 2 Pro at 65 °C.
-  bool get _isHt => widget.unit.isHtDryModule;
-  int get _maxTemp => _isHt ? 85 : 65;
-  List<int> get _tempPresets =>
-      _isHt ? const [45, 65, 75, 85] : const [45, 55, 65];
-
-  @override
-  void initState() {
-    super.initState();
-    // Directly, not through `setState`: this runs before the first build.
-    _adopt(ref.read(dryingPresetsProvider));
-  }
-
-  /// The material the sheet opens on, as the web's drying popover picks it:
-  /// the first loaded tray, and on an AMS 3H the first in its dryer's slots,
-  /// the only ones it dries (`openDryingPopover`).
-  String? get _seedType {
-    final unit = widget.unit;
-    final trays = unit.trays ?? const <AmsTray>[];
-    final dryer = unit.isAms3h ? unit.dryerSlots : const <int>[];
-    for (final (i, tray) in trays.indexed) {
-      if (dryer.isNotEmpty && !dryer.contains(unit.slotAt(i))) continue;
-      final type = tray.trayType;
-      if (type != null && type.isNotEmpty) return type;
-    }
-    return null;
-  }
-
-  /// Takes [presets] as the table to seed from, and re-seeds the pickers.
-  void _adopt(Map<String, DryPreset> presets) {
-    _presets = presets;
-    _filament = dryingPresetKey(_seedType, presets);
-    // A table the server configured need not contain PLA — open on the first
-    // filament it does have, so the dropdown always has its own value in it.
-    if (!_presets.containsKey(_filament)) {
-      _filament = _presets.keys.firstOrNull ?? _filament;
-    }
-    _applyFilament(_filament);
-  }
-
-  /// Selecting a filament sets the recommended temp + duration for this AMS
-  /// module type (AMS 2 Pro vs AMS-HT). The user can still fine-tune the
-  /// sliders. Callers own the `setState`, because two of them also have to
-  /// record that the choice was the user's.
-  ///
-  /// A preset above what the module can reach is clamped rather than offered:
-  /// the server validates 45-85 °C whatever the module is, while an AMS 2 Pro
-  /// stops at 65, so a table configured for AMS-HT must not send a temperature
-  /// this hardware cannot hold.
-  void _applyFilament(String filament) {
-    final p = _presets[filament];
-    _filament = filament;
-    if (p != null) {
-      _temp = (_isHt ? p.htTemp : p.temp).clamp(45, _maxTemp);
-      _hours = (_isHt ? p.htHours : p.hours).clamp(1, 24);
-    }
-  }
-
-  Future<void> _run(Future<ActionOutcome> Function() action) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final l10n = AppLocalizations.of(context);
-    setState(() => _busy = true);
-    final result = await action();
-    if (!mounted) return;
-    navigator.pop();
-    snackOutcome(messenger, result, l10n);
-  }
-
-  /// Hands the run to the server's scheduler instead of the printer.
-  ///
-  /// The sheet stays open until the server answers, and closes on the way out.
-  /// The handles are still taken first, because the user can dismiss it under
-  /// the request — see [detachFrom].
-  Future<void> _schedule(DateTime startAfter) async {
-    final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
-    final (:providers, :messenger) = detachFrom(context);
-    final repository = providers.read(scheduledDryingRepositoryProvider);
-    setState(() => _busy = true);
-    try {
-      await repository.create(
-        printerId: widget.printerId,
-        amsId: widget.amsId,
-        temp: _temp,
-        durationHours: _hours,
-        filament: _filament,
-        startAfter: startAfter,
-      );
-      providers.invalidate(scheduledDryingsProvider);
-      if (mounted) navigator.pop();
-      messenger.snack(l10n.ctrlDryScheduled, clearQueue: true);
-    } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'drying.schedule',
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// No `firstDate`: a run can only be scheduled forward, so today is the
-  /// earliest day worth showing.
-  Future<void> _pickStartAt() async {
-    final picked = await pickDateTime(context, initial: _startAt);
-    if (picked == null || !mounted) return;
-    setState(() => _startAt = picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // The server's settings are fetched once per session and can land after
-    // this sheet opened — see [_touched].
-    ref.listen(dryingPresetsProvider, (_, next) {
-      if (mounted && !_touched) setState(() => _adopt(next));
-    });
-
-    final t = DashTokens.of(context);
-    final l10n = AppLocalizations.of(context);
-    final drying = widget.unit.isDrying;
-
-    return logTag(
-      'sheet.drying',
-      FittedSheetSurface(
-        child: // Scrollable, and `Flexible` so a short sheet still ends where
-            // its content does: filament, two sliders, the start-time picker
-            // and the button are more than a 360×640 screen has room for at a
-            // large system text size, and a sheet that overflows hides its
-            // own Start button.
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  DashSpace.gutter,
-                  DashSpace.lg,
-                  DashSpace.gutter,
-                  DashSpace.xl,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Text(l10n.ctrlDry, style: t.titleLg),
-                        const Spacer(),
-                        Text(
-                          widget.amsLabel,
-                          style: t.body.copyWith(color: t.textSecondary),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: DashSpace.lg),
-                    // Above both bodies: it explains a running cycle nobody
-                    // started just as much as it explains one about to be.
-                    const _AutoDryingNote(),
-                    if (drying)
-                      ..._runningBody(t, l10n)
-                    else
-                      ..._setupBody(t, l10n),
-                  ],
-                ),
-              ),
-            ),
-      ),
-    );
-  }
-
-  List<Widget> _runningBody(DashTokens t, AppLocalizations l10n) {
-    final look = _dryLook(widget.unit, t, l10n, noTimer: l10n.ctrlDrying);
-    return [
-      Center(
-        child: Column(
-          children: [
-            Icon(look.icon, size: DashIcon.xl, color: look.color),
-            const SizedBox(height: DashSpace.sm),
-            Text(
-              look.label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: DashTokens.fontMono,
-                fontSize: DashFontSize.hero,
-                fontWeight: DashWeight.bold,
-                color: look.color,
-              ),
-            ),
-            if (widget.unit.isDryingParked) ...[
-              const SizedBox(height: DashSpace.sm),
-              Text(
-                l10n.ctrlDryNotRunningHint,
-                textAlign: TextAlign.center,
-                style: t.bodySoft,
-              ),
-            ],
-          ],
-        ),
-      ),
-      const SizedBox(height: DashSpace.xl),
-      _SheetButton(
-        label: l10n.ctrlStop,
-        id: 'drying.stop',
-        busy: _busy,
-        onTap: _busy
-            ? null
-            : () => _run(
-                () => ref
-                    .read(controlsProvider.notifier)
-                    .stopDrying(widget.printerId, amsId: widget.amsId),
-              ),
-      ),
-    ];
-  }
-
-  List<Widget> _setupBody(DashTokens t, AppLocalizations l10n) => [
-    if (widget.unit.isAms3h && widget.unit.dryerSlots.length == 2) ...[
-      Text(
-        l10n.dryAms3hSlots(
-          widget.unit.dryerSlots[0] + 1,
-          widget.unit.dryerSlots[1] + 1,
-        ),
-        style: t.bodySoft,
-      ),
-      const SizedBox(height: DashSpace.md),
-    ],
-    dashCombo<String>(
-      context,
-      id: 'drying.filament',
-      initialSelection: _filament,
-      menuHeight: 280,
-      label: Text(l10n.ctrlDryFilament),
-      textStyle: t.bodyStrong,
-      // Tighter than the form chrome: this one sits inside a card, where
-      // the 14 px radius and the taller field read as a second card.
-      decorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: t.subCard,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: DashSpace.lg,
-          vertical: DashSpace.md,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(DashRadius.md),
-          borderSide: BorderSide(color: t.subCardBorder),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(DashRadius.md),
-          borderSide: BorderSide(color: t.subCardBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(DashRadius.md),
-          borderSide: BorderSide(color: t.accentGreen),
-        ),
-      ),
-      onSelected: (v) {
-        if (v == null) return;
-        setState(() {
-          _touched = true;
-          _applyFilament(v);
-        });
-      },
-      entries: [
-        // Preset keys are Bambu material names, so the pick rides in the
-        // `mat` field instead of turning the identifier into content.
-        for (final f in _presets.keys)
-          DropdownMenuEntry(
-            value: f,
-            label: f,
-            labelWidget: logTagMaterial('drying.filament_option', f, Text(f)),
-          ),
-      ],
-    ),
-    const SizedBox(height: DashSpace.lg),
-    _DrySlider(
-      id: 'drying.temp',
-      label: l10n.ctrlDryTemp,
-      valueText: '$_temp°',
-      value: _temp,
-      min: 45,
-      max: _maxTemp,
-      presets: _tempPresets,
-      presetLabel: (p) => '$p°',
-      onChanged: (v) => setState(() {
-        _touched = true;
-        _temp = v;
-      }),
-    ),
-    const SizedBox(height: DashSpace.lg),
-    _DrySlider(
-      id: 'drying.hours',
-      label: l10n.ctrlDryDuration,
-      valueText: l10n.ctrlDryHours(_hours),
-      value: _hours,
-      min: 1,
-      max: 24,
-      presets: _durationPresets,
-      presetLabel: (p) => l10n.ctrlDryHours(p),
-      onChanged: (v) => setState(() {
-        _touched = true;
-        _hours = v;
-      }),
-    ),
-    ..._startWhen(l10n),
-    const SizedBox(height: DashSpace.xl),
-    // Two buttons rather than one with a chosen id: an identifier picked by
-    // an expression is invisible to the scan that keeps the log's action
-    // tags pointing at real controls (`action_tag_vocabulary_test`).
-    if (_startMode == DryStartMode.now)
-      _SheetButton(
-        label: l10n.ctrlDryStart,
-        id: 'drying.start',
-        filled: true,
-        busy: _busy,
-        onTap: _busy ? null : _submit,
-      )
-    else
-      _SheetButton(
-        label: l10n.ctrlDrySchedule,
-        id: 'drying.schedule',
-        filled: true,
-        busy: _busy,
-        onTap: _busy ? null : _submit,
-      ),
-  ];
-
-  /// The start-time picker, on a server that has somewhere to put a schedule.
-  ///
-  /// Before any answer the sheet shows nothing rather than a picker that could
-  /// vanish under the user's finger; the listing behind it runs whenever a
-  /// drying-capable card is built, so by the time this sheet opens it has
-  /// almost always answered.
-  List<Widget> _startWhen(AppLocalizations l10n) {
-    // A 403 on scheduling takes the picker away while the sheet is open; the
-    // mode it set has to go with it, or the button below keeps scheduling.
-    ref.listen(scheduledDryingSupportedProvider, (_, next) {
-      if (!next.orFalse) setState(() => _startMode = DryStartMode.now);
-    });
-    final offered = ref.watch(scheduledDryingSupportedProvider).orFalse;
-    if (!offered) return const [];
-    return [
-      const SizedBox(height: DashSpace.lg),
-      _DryStartPicker(
-        mode: _startMode,
-        delayMinutes: _delayMinutes,
-        at: _startAt,
-        onMode: (v) => setState(() => _startMode = v),
-        onDelay: (v) => setState(() => _delayMinutes = v),
-        onPickTime: _pickStartAt,
-      ),
-    ];
-  }
-
-  /// Start now, or schedule — one button, because the mode above it already
-  /// says which of the two it is.
-  void _submit() {
-    final l10n = AppLocalizations.of(context);
-    final start = dryingStart(
-      mode: _startMode,
-      delayMinutes: _delayMinutes,
-      at: _startAt,
-    );
-    final problem = start.problem;
-    if (problem != null) {
-      ScaffoldMessenger.of(context).snack(switch (problem) {
-        DryingStartProblem.noTimePicked => l10n.ctrlDryPickTime,
-        DryingStartProblem.timeInPast => l10n.ctrlDryScheduleTimePast,
-      }, clearQueue: true);
-      return;
-    }
-    final startAfter = start.startAfter;
-    if (startAfter == null) {
-      _run(
-        () => ref
-            .read(controlsProvider.notifier)
-            .startDrying(
-              widget.printerId,
-              amsId: widget.amsId,
-              temp: _temp,
-              duration: _hours,
-              filament: _filament,
-            ),
-      );
-      return;
-    }
-    _schedule(startAfter);
-  }
-}
-
-/// Labelled value + slider (with −/+ steppers and presets) used twice in the
-/// drying sheet (temperature and duration).
-class _DrySlider extends StatelessWidget {
-  const _DrySlider({
-    required this.id,
-    required this.label,
-    required this.valueText,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.presets,
-    required this.presetLabel,
-    required this.onChanged,
-  });
-
-  /// Diagnostic prefix for this row's controls (`drying.temp` →
-  /// `drying.temp_slider`, `drying.temp_preset`, …). The drying sheet builds two
-  /// of these rows, so a tag baked into the widget could not say whether the
-  /// user changed the temperature or the hours.
-  final String id;
-
-  final String label;
-  final String valueText;
-  final int value;
-  final int min;
-  final int max;
-  final List<int> presets;
-  final String Function(int) presetLabel;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Text(label, style: t.body.copyWith(color: t.textSecondary)),
-            const Spacer(),
-            Text(valueText, style: t.monoTitle),
-          ],
-        ),
-        _StepSlider(
-          value: value,
-          min: min,
-          max: max,
-          activeColor: t.accentOrange,
-          // Without it a reader announces the position as a percentage
-          // ("25%"), which says nothing about a dryer: the same wording
-          // the presets carry is what the value means.
-          semanticFormatter: (v) => presetLabel(v.round()),
-          onChanged: onChanged,
-          presets: presets,
-          presetLabel: presetLabel,
-          presetGap: DashSpace.sm,
-          idFor: (part) => '${id}_$part',
-          lessLabel: '$label −1',
-          moreLabel: '$label +1',
-        ),
-      ],
-    );
-  }
-}
-
 /// Physical slot identification for spool assignment from a row.
 class _SlotRef {
   const _SlotRef({
@@ -2748,12 +2404,37 @@ class _SlotRef {
     this.extruderId,
     this.filaSwitch,
     this.fedFrom,
+    this.externalTrayId,
+    this.externalDefaultLabel,
+    this.externalLink,
   });
 
   final int printerId;
   final String? printerName;
   final int amsId;
   final int trayId;
+
+  /// Set on an external input: its global tray id, which the server's names
+  /// and links are keyed by (#3874), the label it has without a name, and the
+  /// link to open, already checked by `safeExternalLink`.
+  final int? externalTrayId;
+  final String? externalDefaultLabel;
+  final String? externalLink;
+
+  /// The label and link with the names as they are now ([live], or null while
+  /// nothing has been read): the sheet watches them, because the ref it was
+  /// built from was made when nobody listened (the controller opens it cold),
+  /// and a name saved meanwhile would otherwise not show.
+  String labelWith(ExternalSlotSettings? live) {
+    final tray = externalTrayId;
+    if (live == null || tray == null) return label;
+    return live.nameOf(tray) ?? externalDefaultLabel ?? label;
+  }
+
+  String? linkWith(ExternalSlotSettings? live) {
+    final tray = externalTrayId;
+    return live == null || tray == null ? externalLink : live.linkOf(tray);
+  }
 
   /// Readable slot label (e.g., "AMS-A · 2" or "Left extruder").
   final String label;
@@ -3011,6 +2692,60 @@ class _SlotActions extends ConsumerWidget {
   }
 }
 
+/// The two things a named external input adds to its sheet (#3874): opening
+/// the page of the device that feeds it, and naming it. Nothing for an AMS slot.
+class _ExternalSlotActions extends ConsumerWidget {
+  const _ExternalSlotActions({required this.slot});
+
+  final _SlotRef slot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final global = slot.externalTrayId;
+    if (global == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final live = ref.watch(externalSlotsProvider(slot.printerId)).value;
+    final link = slot.linkWith(live);
+    final canEdit =
+        ref.watch(canUpdatePrintersProvider) &&
+        ref.watch(externalSlotsSupportedProvider).orFalse;
+    if (link == null && !canEdit) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (link != null)
+          OutlinedButton.icon(
+            onPressed: () => openWebLink(context, link),
+            icon: const Icon(Icons.open_in_new, size: DashIcon.md),
+            label: Text(l10n.externalSlotOpen(slot.labelWith(live))),
+          ).tagged('assign_spool.external_open'),
+        if (link != null && canEdit) const SizedBox(height: DashSpace.sm),
+        if (canEdit)
+          OutlinedButton.icon(
+            onPressed: () {
+              // Closes first, like the configuration sheet: the back gesture
+              // returns to the card, not to a sheet the user is done with.
+              Navigator.of(context).pop();
+              showExternalSlotEditor(
+                context,
+                printerId: slot.printerId,
+                inputs: [
+                  (
+                    trayId: global,
+                    defaultLabel: slot.externalDefaultLabel ?? slot.label,
+                  ),
+                ],
+              );
+            },
+            icon: const Icon(Icons.edit_outlined, size: DashIcon.md),
+            label: Text(l10n.externalSlotNameLink),
+          ).tagged('assign_spool.external_name'),
+        const SizedBox(height: DashSpace.lg),
+      ],
+    );
+  }
+}
+
 /// Runs one of the slot's commands and says how it went. [beforeSend] runs
 /// just before the command goes out; the sheet closes itself there, because
 /// these actions take tens of seconds at the printer and there is nothing to
@@ -3205,6 +2940,12 @@ Future<void> runSlotCommand(
   final l10n = AppLocalizations.of(context);
   final dual = status.isDualNozzle(nozzleCount);
   final assigned = ref.read(assignedSpoolsProvider(status.id));
+  // The controller calls this with nothing listening to the names, so a read
+  // would only start the request: ask for them, for the name in the wording.
+  final names = unitIndex == null
+      ? await readExternalSlots(ref, status.id)
+      : const ExternalSlotSettings();
+  if (!context.mounted) return;
   final slot = unitIndex == null
       ? _externalSlotRef(
           l10n: l10n,
@@ -3212,6 +2953,7 @@ Future<void> runSlotCommand(
           dual: dual,
           spool: shownExternals(status, assigned)[index],
           assigned: assigned,
+          names: names,
         )
       : _amsSlotRef(
           status: status,
@@ -3253,6 +2995,9 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
     final theme = Theme.of(context);
     final inv = ref.watch(inventoryProvider).value;
     final spools = inv?.spools ?? const <Spool>[];
+    final liveNames = slot.externalTrayId == null
+        ? null
+        : ref.watch(externalSlotsProvider(slot.printerId)).value;
 
     Spool? current;
     for (final s in spools) {
@@ -3302,12 +3047,13 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
             Text(l10n.inventoryAssignTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: DashSpace.xs),
             Text(
-              [?slot.printerName, slot.label].join(' · '),
+              [?slot.printerName, slot.labelWith(liveNames)].join(' · '),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: DashSpace.lg),
+            _ExternalSlotActions(slot: slot),
             _SlotActions(slot: slot),
             if (_offersRegister(inv, current)) ...[
               FilledButton.tonalIcon(
@@ -3402,7 +3148,11 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
                             if (from != null)
                               [
                                 ?from.printerName,
-                                assignmentSlotLabel(l10n, from),
+                                assignmentSlotLabel(
+                                  l10n,
+                                  from,
+                                  names: externalNamesFor(ref, from),
+                                ),
                               ].join(' '),
                           ].join(' · '),
                         ),
@@ -3601,9 +3351,15 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
   }) async {
     final messenger = ScaffoldMessenger.of(context);
     if (from != null) {
+      // Nobody listens to another printer's names here, so ask for them: the
+      // label in the question is the one the user sees on that printer.
+      final names = from.isExternalSpool
+          ? await readExternalSlots(ref, from.printerId)
+          : const ExternalSlotSettings();
+      if (!context.mounted) return;
       final fromLabel = [
         ?from.printerName,
-        assignmentSlotLabel(l10n, from),
+        assignmentSlotLabel(l10n, from, names: names),
       ].join(' · ');
       final ok = await confirmDialog(
         context,

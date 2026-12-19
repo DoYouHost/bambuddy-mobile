@@ -1,7 +1,9 @@
+import 'dart:ui' as ui;
 import 'dart:ui' show Tristate;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
 
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
+import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/firmware.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
@@ -185,6 +187,8 @@ void main() {
     PrinterCardLayout layout = PrinterCardLayout.dense,
     AmsView view = AmsView.short,
     PrinterWithStatus? item,
+    bool settled = true,
+    bool reduceMotion = false,
   }) async {
     commands = RecordingCommands();
     useLogicalWindow(tester, size);
@@ -209,13 +213,25 @@ void main() {
               ),
             ),
           ),
-          builder: textScaled(scale),
+          // Inside the text scaling, which copies the ambient data it is given.
+          builder: (context, child) => textScaled(scale)(
+            context,
+            Builder(
+              builder: (inner) => MediaQuery(
+                data: MediaQuery.of(
+                  inner,
+                ).copyWith(disableAnimations: reduceMotion),
+                child: child!,
+              ),
+            ),
+          ),
         ),
       ),
     );
     // A running print has an indeterminate bar while it prepares, which never
-    // settles.
-    await settle(tester);
+    // settles. [settled] false leaves the frame the update just built, for a
+    // test of what moves.
+    if (settled) await settle(tester);
   }
 
   group('what it drops', () {
@@ -557,7 +573,7 @@ void main() {
       );
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('lays out at text ${(scale * 100).round()} %', (
         tester,
       ) async {
@@ -594,6 +610,216 @@ void main() {
       expect(paused, isNotNull);
       expect(failed, isNotNull);
       expect(failed, isNot(paused));
+    });
+  });
+
+  group('the progress ring', () {
+    testWidgets('starts at the top centre and runs counterclockwise', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        item: _x2d(state: 'RUNNING', patch: {'progress': 30}),
+      );
+      final painter = tester
+          .widgetList<CustomPaint>(find.byType(CustomPaint))
+          .map((c) => c.foregroundPainter)
+          .whereType<CustomPainter>()
+          .firstWhere((p) => p.runtimeType.toString() == '_ProgressRing');
+
+      // The glyph square is 36 dp; the ring stands 3 dp off it, so on a canvas
+      // padded by 10 its line runs at 7 (left, top) and 49 (right).
+      const side = 36.0;
+      const pad = 10.0;
+      const size = 56;
+      final bytes = (await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder)..translate(pad, pad);
+        painter.paint(canvas, const Size(side, side));
+        final image = await recorder.endRecording().toImage(size, size);
+        return image.toByteData();
+      }))!;
+      bool inked(int x, int y) => bytes.getUint8((y * size + x) * 4 + 3) > 128;
+
+      expect(inked(28, 7), isTrue, reason: 'the top centre is where it starts');
+      expect(
+        inked(7, 28),
+        isTrue,
+        reason: 'the left edge is next, so it runs counterclockwise',
+      );
+      expect(
+        inked(49, 28),
+        isFalse,
+        reason: 'the right edge is where a clockwise ring would be',
+      );
+    });
+  });
+
+  group('what moves when the printer reports something new', () {
+    PrinterWithStatus printing(
+      int percent, {
+      int remaining = 109,
+      int layer = 16,
+    }) => _x2d(
+      state: 'RUNNING',
+      patch: {
+        'progress': percent.toDouble(),
+        'remaining_time': remaining,
+        'layer_num': layer,
+        'total_layers': 183,
+      },
+    );
+
+    /// Which characters of the one text showing [text] are held back for the
+    /// roll to draw (the rest are the real text, standing still).
+    List<bool> rolling(WidgetTester tester, String text) {
+      final span = tester.widget<Text>(find.text(text)).textSpan as TextSpan;
+      return [
+        for (final c in span.children!.cast<TextSpan>())
+          c.style?.color == const Color(0x00000000),
+      ];
+    }
+
+    /// The fraction the glyph's progress ring is drawn at right now.
+    double? ringNow(WidgetTester tester) {
+      for (final e in find.byType(CustomPaint).evaluate()) {
+        final painter = (e.widget as CustomPaint).foregroundPainter;
+        if (painter.runtimeType.toString() == '_ProgressRing') {
+          return (painter as dynamic).fraction as double;
+        }
+      }
+      return null;
+    }
+
+    testWidgets('34% becoming 35% moves one digit, not the whole text', (
+      tester,
+    ) async {
+      await pump(tester, item: printing(34));
+      await pump(tester, item: printing(35), settled: false);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('35%'), findsOneWidget);
+      expect(rolling(tester, '35%'), [false, true, false]);
+
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text('35%')).data, '35%');
+    });
+
+    testWidgets('the layer count moves only the digit that changed', (
+      tester,
+    ) async {
+      await pump(tester, item: printing(34, layer: 126));
+      await pump(tester, item: printing(35, layer: 127), settled: false);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('127/183'), findsOneWidget);
+      expect(rolling(tester, '127/183'), [
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the time left moves its last digit and the clock its own', (
+      tester,
+    ) async {
+      final before = pl.remaining(formatMinutes(pl, 109));
+      final after = pl.remaining(formatMinutes(pl, 108));
+      await pump(tester, item: printing(34));
+      expect(find.text(before), findsOneWidget);
+      await pump(tester, item: printing(35, remaining: 108), settled: false);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final held = rolling(tester, after);
+      expect(held.where((h) => h), hasLength(1));
+      expect(held[after.indexOf('8')], isTrue);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the ring follows the progress instead of jumping to it', (
+      tester,
+    ) async {
+      await pump(tester, item: printing(30));
+      expect(ringNow(tester), closeTo(0.30, 1e-9));
+      await pump(tester, item: printing(40), settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(ringNow(tester), inExclusiveRange(0.30, 0.40));
+      await tester.pumpAndSettle();
+      expect(ringNow(tester), closeTo(0.40, 1e-9));
+    });
+
+    testWidgets('the ring grows away when the print ends', (tester) async {
+      await pump(tester, item: printing(60));
+      await pump(tester, state: 'IDLE', settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(ringNow(tester), inExclusiveRange(0.0, 0.60));
+      await tester.pumpAndSettle();
+      expect(ringNow(tester), isNull);
+    });
+
+    testWidgets('a printer going from ready to failed changes colour in '
+        'between', (tester) async {
+      Color tile() =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find
+                            .descendant(
+                              of: _named('_IconSquare'),
+                              matching: find.byType(DecoratedBox),
+                            )
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color!;
+
+      await pump(tester);
+      final ready = tile();
+      await pump(tester, state: 'FAILED', settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = tile();
+      await tester.pumpAndSettle();
+      final failed = tile();
+
+      expect(failed, isNot(ready));
+      expect(between, isNot(ready));
+      expect(between, isNot(failed));
+    });
+
+    testWidgets('a screen reader hears the new value once and never the old '
+        'one', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(tester, item: printing(34));
+      await pump(tester, item: printing(35), settled: false);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final label = tester.getSemantics(find.text('35%')).label;
+      expect(label, contains('35%'));
+      expect(label, isNot(contains('34%')));
+      await tester.pumpAndSettle();
+      handle.dispose();
+    });
+
+    testWidgets('with animations off everything is where it is going '
+        'at once', (tester) async {
+      await pump(tester, item: printing(34), reduceMotion: true);
+      await pump(
+        tester,
+        item: printing(35),
+        settled: false,
+        reduceMotion: true,
+      );
+      await tester.pump();
+
+      expect(tester.widget<Text>(find.text('35%')).data, '35%');
+      expect(ringNow(tester), closeTo(0.35, 1e-9));
     });
   });
 
@@ -797,7 +1023,7 @@ void main() {
       expect(byLogId('printer.move'), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       for (final state in ['IDLE', 'RUNNING']) {
         testWidgets('are 48 dp targets at text ${(scale * 100).round()} % '
             'while $state', (tester) async {
@@ -926,7 +1152,7 @@ void main() {
     testWidgets('moves the buttons under the figures at a large text size', (
       tester,
     ) async {
-      await pump(tester, state: 'RUNNING', scale: 2);
+      await pump(tester, state: 'RUNNING', scale: testTextScales.last);
 
       expect(tester.takeException(), isNull);
       final stop = tester.getRect(byLogId('controls.stop'));
@@ -1211,7 +1437,7 @@ void main() {
         tester,
         item: p1s,
         layout: PrinterCardLayout.standard,
-        scale: 2,
+        scale: testTextScales.last,
         size: const Size(320, 2400),
       );
 
@@ -1225,7 +1451,12 @@ void main() {
       tester,
     ) async {
       // The narrowest phone and the largest text: three digits do not fit.
-      await pump(tester, item: p1s, scale: 2, size: const Size(320, 2400));
+      await pump(
+        tester,
+        item: p1s,
+        scale: testTextScales.last,
+        size: const Size(320, 2400),
+      );
 
       expect(tester.takeException(), isNull);
       final nozzle = tester.getRect(byLogId('printer.temperature_nozzle'));
@@ -1580,7 +1811,11 @@ void main() {
 
     testWidgets('goes under the readings at a large text size on a narrow '
         'phone', (tester) async {
-      await pumpPlug(tester, scale: 2, size: const Size(360, 2400));
+      await pumpPlug(
+        tester,
+        scale: testTextScales.last,
+        size: const Size(360, 2400),
+      );
 
       expect(tester.takeException(), isNull);
       final plug = tester.getRect(byLogId('printer.smart_plug'));

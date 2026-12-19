@@ -26,7 +26,15 @@ class _HeldDeletes extends QueueRepository {
   Future<void> reorder(List<({int id, int position})> positions) {
     sent = positions;
     reorderCalls++;
-    return (reorders = Completer()).future;
+    // The server takes the drag when it answers, and holds the order from then
+    // on: the queue is read again once a drag is done.
+    return (reorders = Completer()).future.then((_) {
+      final byId = {for (final i in active) i.id: i};
+      active = [
+        for (final p in [...positions]..sort((a, b) => a.position - b.position))
+          QueueItem(id: p.id, position: p.position, status: byId[p.id]!.status),
+      ];
+    });
   }
 
   /// What the server holds; a test changes it before a refresh.
@@ -270,6 +278,35 @@ void main() {
 
     expect(ids(container), [2, 3, 1, 4]);
   });
+
+  test(
+    'a drag that nothing overlapped still brings the new positions in',
+    () async {
+      final (repository, container) = await open();
+      final notifier = container.read(queueProvider.notifier);
+
+      final reorder = notifier.reorder(0, 2);
+      // The server takes the drag and renumbers the rows.
+      repository.active = [
+        for (final (position, id) in [2, 3, 1, 4].indexed)
+          QueueItem(id: id, position: position + 1, status: 'pending'),
+      ];
+      repository.reorders!.complete();
+      await reorder;
+      await pumpEventQueue();
+
+      // The order sorts by `position` once the user flips it to descending, so a
+      // row still holding its old number would put the dragged one in the wrong
+      // place until the next poll.
+      expect(
+        [
+          for (final i in container.read(queueProvider).requireValue)
+            i.position,
+        ],
+        [1, 2, 3, 4],
+      );
+    },
+  );
 
   test('the typed filter survives the gate going off and on', () async {
     final served = StateProvider<AsyncValue<bool>>(

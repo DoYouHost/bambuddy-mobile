@@ -376,6 +376,59 @@ void main() {
       );
     });
 
+    test('a 409 or 503 keeps its sentence only when asked to', () async {
+      for (final status in [409, 502, 503, 504]) {
+        final plain = await _thrownBy(
+          () => guardKeepingDetail<int>(
+            () async => throw _badResponseWithDetail(status, 'out of paper'),
+          ),
+        );
+        final saying = await _thrownBy(
+          () => guardKeepingDetail<int>(
+            () async => throw _badResponseWithDetail(status, 'out of paper'),
+            anyStatus: true,
+          ),
+        );
+
+        expect(plain.detail, isNot('out of paper'), reason: 'status $status');
+        expect(saying.detail, 'out of paper', reason: 'status $status');
+        expect(saying.statusCode, status);
+        expect(saying.code, plain.code);
+      }
+    });
+
+    test('an error already mapped keeps its own status code, whatever the '
+        'response says', () async {
+      final options = RequestOptions(path: '/api/v1/label-printer/print');
+      final dio = DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        error: const ApiException(AppErrorCode.badResponse, statusCode: 502),
+        response: Response<dynamic>(
+          requestOptions: options,
+          data: {'detail': 'printer busy'},
+        ),
+      );
+
+      final saying = await _thrownBy(
+        () => guardKeepingDetail<int>(() async => throw dio, anyStatus: true),
+      );
+
+      expect(saying.statusCode, 502);
+      expect(saying.detail, 'printer busy');
+    });
+
+    test('anyStatus without a sentence maps as the plain guard does', () async {
+      final saying = await _thrownBy(
+        () => guardKeepingDetail<int>(
+          () async => throw _badResponseWithDetail(503, ''),
+          anyStatus: true,
+        ),
+      );
+
+      expect(saying.detail, isNull);
+    });
+
     test('an error that is not from Dio is left alone', () async {
       await expectLater(
         guardKeepingDetail<int>(() async => throw StateError('parse blew up')),

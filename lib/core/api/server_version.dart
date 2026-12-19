@@ -46,6 +46,12 @@ enum ServerFeature {
   /// `GET/POST/DELETE /scheduled-dryings`.
   scheduledDryings,
 
+  /// `GET /printers/{id}/ams/{ams}/drying-plan` and `dry_duration_hours` on the unit.
+  dryingPlan,
+
+  /// `GET /printers/{id}/external-slots` and `PUT …/{tray_id}`: a name and a link per external input.
+  externalSlots,
+
   /// `GET /archives/{id}/printer-media` and the media-download token pair.
   archivePrinterMedia,
 
@@ -164,6 +170,21 @@ enum ServerFeature {
   /// server.
   sliceNozzles,
 
+  /// `design_filament_setting_keys` and `filament_setting_overrides` on a slice
+  /// request: a temperature, flow, retraction or speed per filament slot. Both are
+  /// dropped without a word by an older server.
+  sliceFilamentSettings,
+
+  /// `provider` on `POST /printers/`: a printer that is not a Bambu (Printbuddy).
+  /// No Bambuddy release has it, so the row is a threshold none reaches; a
+  /// server that has it says so (`provider` on its printer rows, or its schema).
+  printerProviders,
+
+  /// `POST /printers/{id}/files/upload` and `…/files/start`: send a G-code file to
+  /// the printer's storage and print it from there (Printbuddy). No Bambuddy
+  /// release has either, so the row is a threshold none reaches.
+  printerFileUpload,
+
   /// `GET /queue/todo`: what the queue waits on, by printer. An older server
   /// answers 422: `todo` is read as a job id.
   queueTodo,
@@ -250,6 +271,14 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     );
   }
 
+  /// Capabilities no release number answers: a flavor that has them says so
+  /// itself (rows, or its schema). A test that asks whether a version supports
+  /// every feature skips these, and says why.
+  static const flavorOnly = {
+    ServerFeature.printerProviders,
+    ServerFeature.printerFileUpload,
+  };
+
   /// Which release introduced each capability. Values are the **numeric base
   /// only**, because that is all [supports] compares: a feature ships during
   /// its release's beta cycle, so `1.2.6b1` counts as 1.2.6.
@@ -304,7 +333,13 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.queueDuplicate: (1, 3, 3, 0),
     ServerFeature.clearsPlate: (1, 3, 3, 0),
     ServerFeature.sliceNozzles: (1, 3, 3, 0),
+    ServerFeature.sliceFilamentSettings: (1, 3, 3, 0),
     ServerFeature.queueTodo: (1, 3, 3, 0),
+    ServerFeature.dryingPlan: (1, 3, 3, 0),
+    ServerFeature.externalSlots: (1, 3, 3, 0),
+    // No Bambuddy has `provider`; the declared rung and the rows say yes where it is.
+    ServerFeature.printerProviders: (999, 0, 0, 0),
+    ServerFeature.printerFileUpload: (999, 0, 0, 0),
     ServerFeature.queueLabel: (1, 3, 3, 0),
     ServerFeature.groupFilamentRules: (1, 3, 3, 0),
     ServerFeature.projectFileStatus: (1, 3, 3, 0),

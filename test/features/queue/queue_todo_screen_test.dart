@@ -224,6 +224,46 @@ void main() {
       expect(count.dx, greaterThan(label.dx));
     });
 
+    testWidgets('rolls the digit of its count when the count changes', (
+      tester,
+    ) async {
+      await open(tester, screen());
+      final notifier =
+          ProviderScope.containerOf(
+                tester.element(find.byType(QueueScreen)),
+              ).read(queueTodoProvider.notifier)
+              as _FixedTodo;
+      Text count(String digit) => tester
+          .widgetList<Text>(
+            find.descendant(
+              of: byLogId('queue.tab_todo'),
+              matching: find.byType(Text),
+            ),
+          )
+          .singleWhere(
+            (t) => (t.textSpan?.toPlainText() ?? t.data ?? '') == digit,
+          );
+      expect(count('6').textSpan, isNull);
+
+      notifier.put(
+        _todo([
+          _printer('A1 mini', [
+            for (var i = 0; i < 7; i++)
+              {
+                'kind': 'plate_clear',
+                'jobs': [_job(i, 'Job $i')],
+              },
+          ]),
+        ]),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(count('7').textSpan, isA<TextSpan>());
+      await tester.pumpAndSettle();
+      expect(count('7').data, '7');
+    });
+
     testWidgets('no count when there is nothing to do', (tester) async {
       await open(tester, screen(todo: QueueTodo.empty));
 
@@ -375,7 +415,7 @@ void main() {
       expect(scrolls(tester), isFalse);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('no label is cut off at text $scale', (tester) async {
         usePhoneWindow(tester, dp: 2400);
         await tester.pumpWidget(
@@ -413,7 +453,7 @@ void main() {
     ) async {
       usePhoneWindow(tester, dp: 2400);
       await tester.pumpWidget(
-        screen(app: (c) => plApp(c, builder: textScaled(2))),
+        screen(app: (c) => plApp(c, builder: textScaled(testTextScales.last))),
       );
       await tester.pumpAndSettle();
 

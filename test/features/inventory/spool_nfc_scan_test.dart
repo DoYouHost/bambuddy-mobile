@@ -180,7 +180,7 @@ void main() {
       testWidgets('the $side side\'s back arrow grows with the text', (
         tester,
       ) async {
-        await open(tester, remembered: remembered, scale: 2);
+        await open(tester, remembered: remembered, scale: testTextScales.last);
 
         expect(
           tester.getSize(find.byType(BackButtonIcon)).width,
@@ -228,7 +228,7 @@ void main() {
   });
 
   group('the layout', () {
-    for (final scale in const [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets(
         'the switch stays where it is when the side changes, at $scale text',
         (tester) async {
@@ -251,7 +251,7 @@ void main() {
       (const Size(360, 740), 'portrait'),
       (const Size(740, 360), 'landscape'),
     ]) {
-      for (final scale in const [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets(
           'the frame is clear of the switch and the torch, $label at $scale text',
           (tester) async {
@@ -402,7 +402,7 @@ void main() {
         expect(find.text(pl.spoolScanNfcHint), findsOneWidget);
       });
 
-      for (final scale in const [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('the message is not under the switch, at $scale text', (
           tester,
         ) async {
@@ -420,7 +420,7 @@ void main() {
         });
       }
 
-      for (final scale in const [1.0, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets(
           'with no switch it is below the bar in landscape, at $scale text',
           (tester) async {
@@ -648,7 +648,7 @@ void main() {
       },
     );
 
-    for (final scale in const [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the longest message fits, at $scale text', (tester) async {
         await open(tester, remembered: true, scale: scale);
 

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -202,7 +203,7 @@ class _ApiKeyFormScreenState extends ConsumerState<ApiKeyFormScreen> {
   }
 
   Future<void> _pickExpiry() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final picked = await pickDate(
       context,
       initial: _expiresAt ?? now.add(const Duration(days: 90)),

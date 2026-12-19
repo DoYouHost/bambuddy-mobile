@@ -136,7 +136,7 @@ void main() {
     expect(find.byIcon(Icons.star), findsNothing);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets(
       'fits a small phone with the favourites line at ${scale}x text',
       (tester) async {

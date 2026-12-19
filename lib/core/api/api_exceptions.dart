@@ -198,12 +198,15 @@ const absentOrRefused = {404, 403};
 
 /// [guard] for a route that enforces a rule the app does not re-implement, so
 /// the 400 or 422 keeps the sentence explaining it — see
-/// [mapDioExceptionKeepingDetail].
-Future<T> guardKeepingDetail<T>(Future<T> Function() body) async {
+/// [mapDioExceptionKeepingDetail], and [anyStatus] there.
+Future<T> guardKeepingDetail<T>(
+  Future<T> Function() body, {
+  bool anyStatus = false,
+}) async {
   try {
     return await body();
   } on DioException catch (e) {
-    throw mapDioExceptionKeepingDetail(e);
+    throw mapDioExceptionKeepingDetail(e, anyStatus: anyStatus);
   }
 }
 
@@ -270,17 +273,24 @@ void _logDegraded(String cause, AppApiException? failure) =>
 /// reason for a rule the app does not re-implement ("Cannot delete the last
 /// admin user") exists only in `detail`. A 403 needs no help: the base mapper
 /// keeps its detail for every caller.
-AppApiException mapDioExceptionKeepingDetail(DioException e) {
+///
+/// [anyStatus] keeps the sentence whatever the status, for the routes that
+/// answer 409, 502, 503 and 504 with what is wrong at a device behind them.
+AppApiException mapDioExceptionKeepingDetail(
+  DioException e, {
+  bool anyStatus = false,
+}) {
   final mapped = mapDioException(e);
   final status = e.response?.statusCode;
-  if (mapped is! ApiException || (status != 400 && status != 422)) {
+  if (mapped is! ApiException ||
+      (!anyStatus && status != 400 && status != 422)) {
     return mapped;
   }
   final detail = serverDetailOf(e.response?.data);
   if (detail == null) return mapped;
   return ApiException(
     mapped.code,
-    statusCode: status,
+    statusCode: mapped.statusCode,
     detail: detail,
     method: mapped.method,
     path: mapped.path,

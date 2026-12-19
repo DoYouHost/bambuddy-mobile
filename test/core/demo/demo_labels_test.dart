@@ -89,6 +89,7 @@ void main() {
       (reply.body! as Map<String, dynamic>)['version'] as String?,
     )!;
     for (final feature in ServerFeature.values) {
+      if (ServerVersion.flavorOnly.contains(feature)) continue;
       expect(version.supports(feature), isTrue, reason: '$feature');
     }
   });

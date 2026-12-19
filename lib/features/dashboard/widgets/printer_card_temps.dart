@@ -18,7 +18,7 @@ class _GaugeTile extends ConsumerWidget {
     required this.reading,
     required this.printerId,
     required this.model,
-    required this.chamberHeater,
+    required this.traits,
     required this.nozzleIndex,
     required this.dualNozzle,
     required this.activeExtruder,
@@ -42,8 +42,9 @@ class _GaugeTile extends ConsumerWidget {
   final NozzleRackSlot? nozzle;
   final String? model;
 
-  /// The server says the chamber takes a target.
-  final bool chamberHeater;
+  /// The chamber takes a target when the server says it has a heater; the
+  /// nozzle and the bed when the provider's route can set them.
+  final PrinterTraits traits;
 
   /// Hardware nozzle index (0=right/default, 1=left) for nozzle tiles; null for
   /// non-nozzle sensors.
@@ -59,8 +60,9 @@ class _GaugeTile extends ConsumerWidget {
   final bool printing;
 
   bool get _isEditable => switch (reading.kind) {
-    TempKind.nozzle || TempKind.bed => true,
-    TempKind.chamber => chamberHeater,
+    TempKind.nozzle => traits.canSetNozzleTemp,
+    TempKind.bed => traits.canSetBedTemp,
+    TempKind.chamber => traits.hasChamberHeater,
     TempKind.unknown => false,
   };
 
@@ -288,7 +290,7 @@ class _TempTileFace extends StatelessWidget {
                   ),
                   const SizedBox(width: DashSpace.xs),
                 ],
-                Text(
+                DashRollingText(
                   actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
                   style: t.monoTitle,
                 ),
@@ -379,7 +381,7 @@ class _TempTileFace extends StatelessWidget {
                 ),
                 const SizedBox(width: DashSpace.xs),
               ],
-              Text(
+              DashRollingText(
                 actual == null ? '—' : '${actual.toStringAsFixed(0)}°',
                 style: t.monoDisplay.copyWith(height: 1.0),
               ),
@@ -1046,6 +1048,7 @@ class _SheetButton extends StatelessWidget {
     required this.id,
     required this.onTap,
     this.filled = false,
+    this.danger = false,
     this.busy = false,
   });
 
@@ -1058,14 +1061,23 @@ class _SheetButton extends StatelessWidget {
 
   final VoidCallback? onTap;
   final bool filled;
+
+  /// A button that ends something (Stop), in the danger colour.
+  final bool danger;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    final fg = filled ? t.accentGreenInk : t.textPrimary;
+    final fg = danger
+        ? t.dangerInk
+        : filled
+        ? t.accentGreenInk
+        : t.textPrimary;
     return Material(
-      color: filled
+      color: danger
+          ? t.danger.withValues(alpha: DashAlpha.wash)
+          : filled
           ? t.accentGreen.withValues(alpha: DashAlpha.wash)
           : t.subCard,
       borderRadius: BorderRadius.circular(DashRadius.lg),
@@ -1079,7 +1091,9 @@ class _SheetButton extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(DashRadius.lg),
             border: Border.all(
-              color: filled
+              color: danger
+                  ? t.danger.withValues(alpha: DashAlpha.scrim)
+                  : filled
                   ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
                   : t.subCardBorder,
             ),

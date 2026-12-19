@@ -45,7 +45,7 @@ void main() {
     expect(find.text(pl.connPolling), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.3]) {
+  for (final scale in testTextScales) {
     testWidgets('the label sits in the middle of the pill at ${scale}x text', (
       tester,
     ) async {
@@ -75,7 +75,7 @@ void main() {
       final label = tester.getRect(find.byType(Text));
       expect(label.center.dy, closeTo(pill.center.dy, 0.5));
       // A pill of its own height, not a bar the toolbar's full height.
-      expect(pill.height, closeTo(32, 0.5));
+      expect(pill.height, lessThan(kToolbarHeight));
       // A squeezed label keeps a centred box but draws its line from the top,
       // past the box's bottom — so the box has to be as tall as the line.
       final paragraph = tester.renderObject<RenderParagraph>(

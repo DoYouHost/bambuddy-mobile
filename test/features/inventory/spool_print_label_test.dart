@@ -16,20 +16,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import '../../helpers/memory_label_prefs.dart';
 
 /// "Print label after saving" on a new spool (#3612).
-class _Prefs extends LabelPrintPrefsNotifier {
-  _Prefs(this.initial);
-
-  final LabelPrintPrefs initial;
-
-  @override
-  LabelPrintPrefs build() => initial;
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
 class _Switched extends Notifier<bool> {
   @override
   bool build() => false;
@@ -108,7 +97,7 @@ void main() {
           serverSettingsRepositoryProvider.overrideWithValue(
             ServerSettingsRepository(dio),
           ),
-        labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
+        memoryLabelPrefs(prefs),
       ],
     );
     await settle(tester);

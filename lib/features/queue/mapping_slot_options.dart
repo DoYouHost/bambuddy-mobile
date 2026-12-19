@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import '../../core/ams/color_names.dart';
 import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/filament_scope.dart';
+import '../../core/models/external_slot.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/printers/nozzle_rack.dart';
@@ -21,6 +22,7 @@ class SlotOptions {
     required this.spools,
     required this.status,
     required this.inletOf,
+    this.externalNames,
   });
 
   final AppLocalizations l10n;
@@ -33,10 +35,15 @@ class SlotOptions {
   final PrinterStatus? status;
   final String? Function(int amsId) inletOf;
 
+  /// The names the user gave the printer's external inputs (#3874); none on the
+  /// watch, which does not read them.
+  final ExternalSlotSettings? externalNames;
+
   /// The slot as printed on the machine, and "External" for the one holder of
   /// a single-nozzle printer.
   String slotOf(LoadedFilament f) =>
-      mappingSlotLabel(f, status) ?? l10n.mappingExternalSpool;
+      mappingSlotLabel(f, status, names: externalNames) ??
+      l10n.mappingExternalSpool;
 
   /// The bound spool's own colour name, else the catalogue's for what the
   /// slot reports.
@@ -98,6 +105,83 @@ LoadedFilament? blockedTrayFor(
 
 String blockedSlotText(AppLocalizations l10n, LoadedFilament f) =>
     l10n.filamentBlockedSlot(filamentName(f.type, f.trayInfoIdx));
+
+/// How bad a mapping's finding is; each screen picks its own ink for it.
+enum MappingSeverity { warning, danger }
+
+/// What the mapping says as a whole, worst first. A slot the user's rules keep
+/// out outranks "type not found": over a row that says blocked it would be
+/// untrue.
+enum MappingVerdict {
+  blocked(MappingSeverity.danger),
+  typeNotFound(MappingSeverity.danger),
+  colorMismatch(MappingSeverity.warning),
+  ready(null);
+
+  const MappingVerdict(this.severity);
+
+  /// Null when there is nothing to warn about.
+  final MappingSeverity? severity;
+
+  String text(AppLocalizations l10n) => switch (this) {
+    blocked => l10n.mappingStatusBlocked,
+    typeNotFound => l10n.mappingStatusTypeNotFound,
+    colorMismatch => l10n.mappingStatusColorMismatch,
+    ready => l10n.mappingStatusReady,
+  };
+}
+
+/// The summary line over a mapping. [filamentBlocked] is whether a required
+/// filament is refused outright by the policies (`blockedFilaments`).
+MappingVerdict mappingVerdict(
+  List<FilamentComparison> comparison, {
+  required bool filamentBlocked,
+  required List<LoadedFilament> loaded,
+  required PrinterStatus? status,
+}) {
+  if (filamentBlocked ||
+      comparison.any((c) => blockedTrayFor(c, loaded, status) != null)) {
+    return MappingVerdict.blocked;
+  }
+  if (comparison.any((c) => c.status == FilamentMatch.mismatch)) {
+    return MappingVerdict.typeNotFound;
+  }
+  if (comparison.any((c) => c.status == FilamentMatch.typeOnly)) {
+    return MappingVerdict.colorMismatch;
+  }
+  return MappingVerdict.ready;
+}
+
+/// What one row of the mapping warns about, or null when it is fine. A blocked
+/// slot outranks the match: the server picks another for it, and "not loaded"
+/// would be untrue. [needs] and [uses] are the colour names the row shows.
+({String text, MappingSeverity severity})? mappingRowNote(
+  AppLocalizations l10n,
+  FilamentComparison c,
+  List<LoadedFilament> loaded,
+  PrinterStatus? status, {
+  required String needs,
+  required String uses,
+}) {
+  final refused = blockedTrayFor(c, loaded, status);
+  if (refused != null) {
+    return (
+      text: blockedSlotText(l10n, refused),
+      severity: MappingSeverity.danger,
+    );
+  }
+  return switch (c.status) {
+    FilamentMatch.match => null,
+    FilamentMatch.typeOnly => (
+      text: l10n.mappingSameTypeOtherColor(needs, uses),
+      severity: MappingSeverity.warning,
+    ),
+    FilamentMatch.mismatch => (
+      text: l10n.mappingTypeNotLoaded,
+      severity: MappingSeverity.danger,
+    ),
+  };
+}
 
 /// `ftsInletForAms`: the inlet an AMS is plumbed into, when a Filament Track
 /// Switch is fitted.

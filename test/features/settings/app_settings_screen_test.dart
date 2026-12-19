@@ -468,7 +468,7 @@ void main() {
       extra: [
         usageReporterProvider.overrideWithValue(reporter),
         usageAvailableProvider.overrideWithValue(available),
-        serverVersionProvider.overrideWith((ref) async => null),
+        serverIdentityProvider.overrideWith((ref) async => null),
       ],
     );
 

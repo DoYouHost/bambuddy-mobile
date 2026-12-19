@@ -31,6 +31,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue),
           noServerProfileOverride,
           printerStatusesProvider.overrideWith(() => _Statuses(printerState)),

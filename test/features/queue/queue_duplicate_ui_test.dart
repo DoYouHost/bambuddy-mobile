@@ -64,6 +64,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
           fakeServerProfileOverride(),
           currentUserOverride(user),
@@ -91,7 +92,7 @@ void main() {
     }
   }
 
-  const scales = [1.0, 1.5, 2.0];
+  const scales = testTextScales;
 
   group('the row menu', () {
     for (final scale in scales) {
@@ -256,6 +257,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueRepositoryProvider.overrideWithValue(QueueRepository(dio)),
             fakeServerProfileOverride(),
             currentUserOverride(),

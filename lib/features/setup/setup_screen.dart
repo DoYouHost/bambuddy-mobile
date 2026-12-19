@@ -12,6 +12,7 @@ import '../../providers.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/qr_scanner_screen.dart';
+import '../common/choice_dialog.dart';
 import 'api_key_qr.dart';
 import 'certificate_rows.dart';
 import 'edge_access_sheet.dart';
@@ -60,11 +61,32 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     super.dispose();
   }
 
-  /// Fill the fields with the demo credentials (store-review mode) and probe
-  /// right away — the user only has to tap "Sign in and connect" afterwards.
-  void _fillDemo() {
+  /// Ask which server the demo should play, then fill the fields with the demo
+  /// credentials (store-review mode) and probe right away — the user only has to
+  /// tap "Sign in and connect" afterwards. A reviewer who types `demo` into the
+  /// address never meets the question: that address is the Bambuddy.
+  Future<void> _fillDemo() async {
+    final l10n = AppLocalizations.of(context);
+    final address = await choiceDialog<String>(
+      context,
+      title: l10n.tryDemo,
+      message: l10n.demoServerBody,
+      cancelId: 'setup.demo_cancel',
+      choices: [
+        for (final choice in DemoConfig.choices)
+          (
+            id: 'setup.demo_${choice.name.toLowerCase()}',
+            value: choice.address,
+            title: choice.name,
+            description: choice.address == DemoConfig.choices.first.address
+                ? l10n.demoBambuddyDesc
+                : l10n.demoPrintbuddyDesc,
+          ),
+      ],
+    );
+    if (address == null || !mounted) return;
     setState(() {
-      _url.text = 'demo';
+      _url.text = address;
       _username.text = DemoConfig.username;
       _password.text = DemoConfig.password;
       _useLogin = true;

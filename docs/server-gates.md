@@ -196,6 +196,59 @@ request. A route family, so an older server answers **404** and
 either way: the legacy `download-zip` is on every server, including the newest,
 and is what the app falls back to.
 
+### dryingPlan — 1.3.3 (server #3892, commit 4738d256)
+
+`GET /printers/{id}/ams/{ams}/drying-plan`, and `dry_target_temp`, `dry_filament` and
+`dry_duration_hours` on the AMS unit: what an AMS dryer should dry at, per tray, the same
+plan the server's auto-drying starts from. Landed on the 1.3.3b1 dailies of 2026-12-09;
+measured on the images, `latest` (1.4.0) and the daily both serve it, 1.2.5 does not.
+
+A route, but **its 404 settles nothing**: the handler raises one of its own for a printer
+and for a unit it does not know ("AMS unit not found"), so an observed 404 could be a row
+and not the route. `PrinterCommandsRepository.dryingPlan` therefore reads a 404 as "no
+plan" (null, and the sheet looks as it always did, with no error line) without learning
+from it, and a 403 settles the latch for the session. The row decides before the first
+answer, so a server before 1.3.3 is never asked. A server with the row but older than the
+commit (a 1.3.3b1 daily) costs one 404 per opening of the sheet.
+
+A unit that cannot dry answers **400** "This AMS unit cannot dry" (measured on the
+stand-in printer, an AMS that is not a dryer); that one is a failure, and the sheet says it
+could not load the recommended settings and shows the material presets. The stack has no
+AMS that dries, so `drying_plan_contract_test.dart` reads the keys the app parses off the
+server's own OpenAPI schema instead of a plan.
+
+What an API key can do: `PRINTERS_READ` → `can_read_status`, full.
+
+### externalSlots — 1.3.3 (server #3874, commit ad6c6010)
+
+`GET /printers/{id}/external-slots` and `PUT /printers/{id}/external-slots/{tray_id}`: a
+name and an optional link per external spool input, keyed by global tray id (254 and 255,
+247 to 255 on a rack printer). Landed on the 1.3.3b1 dailies of 2026-12-07; measured on
+the images, `latest` (1.4.0) and the daily serve it, 1.2.5 does not.
+
+The read is a route whose **404 settles the latch**: its handler looks no row up and lists
+what exists, so even a printer it does not know answers `200 {}` (measured, and asserted by
+`external_slots_contract_test.dart`); a 404 can only be the route missing, which is what
+`treat404AsAbsent` says. The write is the other way round (`404 "Printer not found"`), and
+it is behind a pencil and a button that exist only for `canUpdatePrintersProvider` with the
+latch open, so it is never the call that learns anything. A server before the route reads
+as "no names" (`PrinterCommandsRepository.externalSlots` answers an empty
+`ExternalSlotSettings`) and the card looks as it always did.
+
+`GET /bulk/external-slots` (the web's batched read) is not used: the app asks per printer
+card, and `externalSlotsProvider` is one cached read per printer.
+
+The server stores a trimmed name (50 characters) and a link of at most 500 that is an
+absolute http(s) address "as a browser must read it"; anything else is a **422**, which the
+editor words as "check the links". The app checks the same rules first
+(`safeExternalLink`, a port of the web's `safeExternalLink` and the server's validator) and
+again where it opens a link, so a row written some other way is never launched. Both empty
+forgets the input.
+
+What an API key can do: the read is `PRINTERS_READ` → `can_read_status`, so names and links
+show for a key; the write is `PRINTERS_UPDATE`, outside the key's scopes, so a key gets no
+pencil and no "Name and link".
+
 ### scheduledDryings — 1.2.6 (server #2638, commit d37ce94f)
 
 `GET/POST/DELETE /scheduled-dryings` — a manual AMS drying run the scheduler
@@ -345,7 +398,8 @@ to v1.2.5.5 the server negated it on the A1 family itself; from v1.2.5.6 it
 does not. Nothing in any payload shows which, and a wrong guess is not a
 silent drop but a nozzle driven into the plate — the jog is unguarded, since
 firmware ignores soft endstops on MQTT G-code. So it is decided in
-`lib/core/printers/bed_jog.dart`, not by `supports()`:
+`lib/core/api/capabilities/bed_jog_resolver.dart`, not by `supports()` (the
+arithmetic that uses the answer stays in `lib/core/printers/bed_jog.dart`):
 
 - **Release numbers settle it** — which is why this is not a row: `supports()`
   ignores the prerelease, and the one build number that does not settle it is a
@@ -361,6 +415,17 @@ firmware ignores soft endstops on MQTT G-code. So it is decided in
   every regained contact: a 1.2.5.5 upgraded in place to 1.2.5.6 would
   otherwise keep reading as flipping. A failed read is unknown — never the
   earlier answer.
+- **A server that is not a Bambuddy is read by its words alone.** A fork's or a
+  Printbuddy's version number means nothing here (see "Not a row: which server
+  this is"), and the absence of the flip sentence proves only that the sentence
+  is absent — the route may have been reworded. So the jog opens on a **positive**
+  statement, the sentence "no per-model sign translation exists" (Bambuddy 1.2.5.6
+  and later, Printbuddy), and on nothing else; neither sentence, or both, is
+  unknown. A failed identity read is read the same way, not as a Bambuddy and not
+  as the flavor the profile holds (a server may have been replaced behind the
+  address since): it costs nothing a Bambuddy since 0.2.4.1 has, because both of
+  its wordings are positive statements, and it never turns the absence of a
+  sentence into `direct` for a server nobody identified.
 - **Anything else is unknown, and the Z pair is replaced by a note.** Only the
   six model names the old server flipped depend on this at all; the A2L and
   every bed-on-Z printer get the same sign on every server.
@@ -370,6 +435,88 @@ firmware ignores soft endstops on MQTT G-code. So it is decided in
 
 `test/contract/bed_jog_contract_test.dart` reads the G-code the server
 publishes to the stand-in printer, which is the only place the sign is visible.
+
+## Not a row: which server this is (Printbuddy, #80)
+
+The app talks to Bambuddy and to forks of it. Two questions are answered
+separately (`lib/core/api/capabilities/`, docs/printbuddy-support.md §4.1):
+
+- **Is this the contract's server at all?** By structure, never by name: a 200
+  JSON object from `/updates/version` with a non-empty string `version` and
+  `repo`, and an `auth_enabled` bool from `/auth/status`. A fork under any name
+  passes; a generic `{"version": "1.0.0"}`, a proxy's JSON or the web catch-all
+  does not.
+- **Which capability profile applies?** `ServerFlavor`, an open registry
+  (`bambuddy`, `printbuddy`, `other`), chosen from the repo name after the slash. A
+  wrong flavor costs features, never a connection. It is persisted in
+  `ServerProfile.flavor` (absent is a Bambuddy, which is what every install made
+  before it talks to) and the client is rebuilt on a change of the *effective*
+  flavor — so a server swapped behind an unchanged address drops every latch, and a
+  stored `null` becoming `bambuddy` rebuilds nothing. A connect that could observe
+  nothing (401/403 on the version route) keeps what an earlier one learnt.
+
+**Fail closed.** `ServerVersion` is produced only for a flavor whose numbering
+means something (`ServerFlavor.trustsVersionNumber`; today only `bambuddy`).
+For any other server `ServerVersionService.current()` is `null`, however well
+`0.2.5.7b1` parses, so every versioned gate answers *unknown* and takes its own
+`whenUnknown`. A control with no probe and `whenUnknown: false` stays hidden — the
+conservative contract — until stage 2 gives these servers a better answer (the
+server's own OpenAPI document).
+
+`ServerFlavor`, `ServerIdentity` and the bed-jog resolver are importable only
+under `lib/core/api/`, `lib/core/auth/`, the diagnostics and usage code, the demo,
+`server_profile.dart` and `providers.dart`
+(`test/core/api/capabilities/flavor_import_guard_test.dart`). A screen asks a
+capability, never a flavor.
+
+## The ladder, and whose third rung it is
+
+`ObservedCapability.supported` resolves, in order: a **refusal** (403), an
+**observation** (a 404 latch, a payload key), the **declared** rung, and the latch's
+own `whenUnknown`. The first two are the server's own answers and outrank everything.
+What stands third is the flavor's (`CapabilityPolicy`, in `server_flavor.dart` — the one
+per-flavor switch):
+
+| flavor | declared rung | when it cannot answer |
+|---|---|---|
+| `bambuddy` | `ServerVersion.introducedIn`, unchanged; **the manifest is never read** | `whenUnknown` |
+| `printbuddy`, `other` | the server's manifest | `whenUnknown` |
+
+**The manifest** (`lib/core/api/capabilities/`) is the server's `/openapi.json`, read
+through the app's own client (private CA, mutual TLS and Cloudflare Access cookies work
+as for every other request), decoded in an isolate and reduced to the answers to
+`capability_specs.dart` — a `CapabilitySpec` per `ServerFeature`: `route`,
+`requestField`, `responseField`, `queryParam`, `enumValue`, `descriptionContains`,
+combined with `all` / `any`. A spec answers `true`, `false` (the document was read and
+the route or field is not there) or `null` (it cannot read this document — a dangling
+`$ref`, not a document at all), and `null` is never "no". Only the answers are kept:
+cached under `(address, flavor, build id, spec-set hash)`, believed for 24 h, and — when
+the document cannot be fetched — for as long as it takes, but never across another build.
+One chamber **value** is read the same way (`maximum` of the `target` parameter) and
+capped at 65 °C whatever a document says; raising the cap is a reviewed code change.
+
+Why a field in a schema is the oracle for the silent drop (the reason most rows exist):
+an old server drops an unknown key *because* its model has no such field, so absence from
+the schema is the drop and presence is a model that honours it. The reverse — declared and
+ignored — is a server bug that only a round trip can see.
+
+What this deliberately does **not** do:
+- **Widen a Bambuddy.** The document says Bambuddy 1.2.5.7 serves 15 features the table
+  keeps behind 1.2.6, and 1.3.0 serves `assignmentMove` a release early. Each is a
+  separate product decision with its own risk, written up in
+  [printbuddy-support.md](printbuddy-support.md) (stage 2 result) and not enabled.
+- **Push into a latch.** The manifest is a provider (`serverManifestProvider`) the
+  gates watch, and the async path reaches it through `ServerVersionService.declares`.
+- **Carry the bed-jog sign.** That is a safety class resolved fresh on every regained
+  contact (see its section above); the manifest stores booleans and one chamber bound.
+
+`test/contract/capability_oracle.dart` asks the same specs of every real server's own
+document: every question must be readable; a Bambuddy's table must never claim what its
+document lacks; the document's chamber bound is never below the table's; and the verdicts
+recorded in `test/contract/expected_capabilities.json` for that build must hold, so a new
+difference between two servers fails a run until someone explains it. A build that is not
+recorded (a daily, a moving dev image) is checked for soundness only and prints what it
+says.
 
 ## Not a row: camera access for one's own prints (server #3854)
 
@@ -528,6 +675,20 @@ included, because it is what a reviewer, the guided tour and a first-time user s
   route the gate observes.
 - **Demo copy must be true.** Describe the feature; never invent claims about firmware or
   hardware.
+- **The demo can play a Printbuddy** (`DemoBackend.flavor`, set from the profile's address:
+  `http://demo-printbuddy`, offered by the question "Try the demo" asks on the sign-in screen).
+  It then answers `/updates/version` as a Printbuddy, serves an OpenAPI document that answers
+  every question as the measured Printbuddy does (`demo_openapi.dart`, built by the same code
+  the capability tests use, minus `demoPrintbuddyLacks`), and sends printer rows without the keys
+  a Bambuddy added, and from the answers of the queue, library, archives, projects, groups,
+  maintenance and slicer the keys a repository reads to learn a Bambuddy feature is there
+  (`_bambuddyOnlyKeys`: an observed key outranks the document, so one left in turned the feature
+  back on). The demo profile of a Printbuddy carries no stored flavor, so `effectiveFlavor` reads it
+  off the address. `demo_flavor_test.dart` holds both to `expected_capabilities.json`, so a
+  feature the fork lacks is hidden in the demo by the same gate that hides it on a real one. The
+  address a reviewer types (`demo`) is still the Bambuddy. A fork has no billing, no label printer of its own,
+  no 3DFP and no announcements, so the settings answer carries neither flag and `/threedfp` and
+  `/announcements` are a 404 there (`_bambuddyOnlyRoutes`).
 - Read the real demo data before writing a fixture that points at its ids; the ids below
   are what the fixtures use.
 - Stateful features get a stateful demo (`DemoFinance` in
@@ -851,6 +1012,39 @@ version decides. The 1.3.3b1 dailies from 2026-11-22 to 12-02 have the flow and
 the sides without `0` (auto) and without `rack`: they are offered by version and
 answer 422 to a map with a 0 in it. `latest` (1.3.2) has none of it.
 
+### sliceFilamentSettings — 1.3.3 (server #3878, commit c8be1661)
+
+`design_filament_setting_keys` and `filament_setting_overrides` on a slice request: a
+temperature, flow, retraction or speed per filament slot, and which of the values the file's
+own filament changed to carry. **A silent drop below it**: `SliceRequest` takes the unknown
+fields and says nothing, so a value typed for a slot would slice without it. Measured on the
+images (their own OpenAPI documents): `latest` (1.4.0) and the daily have both fields, 1.2.5,
+1.2.5.7, 1.3.0 and Printbuddy do not.
+
+The row cannot be observed on a route (there is none), but `GET …/plates` carries the answer:
+a server that has the feature sends `design_filament_setting_overrides` on every answer, an
+empty list included, and one that has not leaves the key out. `plateListProvider` tells the
+latch what each real answer said (`SlicerRepository.filamentSettingsCapability`), which
+outranks the version: the 1.3.3b1 dailies from before 2026-12-07 are offered by version and
+closed on the first plates read. A failed read (`PlateList.none`) says nothing. An STL has no
+plates answer, so the version decides there.
+
+What the server does with them, which the form's rules copy (`filament_setting_overrides.py`,
+`SliceFilamentSettings.tsx` on the web): five settings with a range each, a value outside it
+or not a plain decimal is **dropped with a warning and the slice cuts without it**, so the
+form checks first and blocks Save. Temperatures are whole numbers; a flow ratio or a speed of
+0 is refused (it extrudes nothing), a retraction of 0 is how it is switched off. A typed value
+goes into every nozzle variant of the filament (a dual-nozzle profile keeps one entry per
+variant, measured in the sliced file's `project_settings.config`); a value carried from the
+file goes into its own variant. `design_filament_setting_keys` takes names only, the server
+reads the values from the file, and only for a setting the file lists as changed and can carry
+(a `nil`, an out-of-range value or one the file does not hold is not offered by the plates read,
+so a tick never promises it). The typed value wins over the file's.
+
+Not sent with "use the file's own settings", which loads no filament profile.
+`slice_filament_settings_contract_test.dart` slices a crafted project and reads the values
+back from the sliced file.
+
 ### clearsPlate — 1.3.3 (server #3576, commit b55335e)
 
 `clears_plate` on a queue job, a library file and an archive: the job skips the
@@ -952,3 +1146,27 @@ reads the gate: what a task is counted in comes from the task itself.
 from the commit on names the count fields on every task, null on the clock types. A fleet
 with no task leaves the version to decide. Being early costs one refused save on a
 1.3.3b1 daily older than the commit, until the overview has been read.
+
+### printerFileUpload — no Bambuddy release (Printbuddy, #80)
+
+`POST /printers/{id}/files/upload` (send a G-code file into the printer's storage) and
+`POST /printers/{id}/files/start` (print a file from it). No Bambuddy release has either, so the
+row is `(999, 0, 0, 0)` and the feature is `flavorOnly`. What says yes: the declared rung (both
+routes in the schema, for a flavor that answers from its manifest) or the observation
+`PrinterFilesRepository.listFiles` makes: a Printbuddy's listing carries `supported_print_extensions`
+and a Bambuddy's does not. The demo is a Bambuddy by version, so the observation is what turns it
+on there (its listing carries the key). The file manager shows **Upload** and **Print** only when
+this is true **and** the provider can (`PrinterTraits.canUploadFiles`, `canStartFromStorage`).
+Being wrong costs a button whose route answers 404.
+
+### printerProviders — no Bambuddy release (Printbuddy, #80)
+
+`provider` on `POST /printers/`: a printer that is a Klipper, an OctoPrint, a PrusaLink and
+the like. No Bambuddy release has it, so the row is `(999, 0, 0, 0)`: a threshold nothing
+reaches, which is how the table says "never" for a flavor whose rung it speaks. A server that
+has it says so itself: every printer row it lists carries `provider`
+(`PrintersRepository.printerProvidersCapability`, observed on any row of the listing, since the
+demo's list mixes shapes), and the declared rung reads the create body's schema
+(`RequestFieldSpec('POST', '/printers/', 'provider')`). The add form shows the type picker only
+when this is true. Being wrong costs a picker on a server that would ignore the field (it takes
+and drops an unknown key), never a connection.

@@ -428,6 +428,195 @@ suite's proof that it carries none.
 - **The key's presence is the gate** (`clears_plate` on the queue and library listings);
   an older server drops the field from every write.
 
+## A Printbuddy's printers are not all Bambus (measured on `printbuddy:dev`, 2026-12-11)
+
+A Printbuddy sends the Bambuddy printer contract for machines that are not Bambus —
+Moonraker, OctoPrint, PrusaLink and others. The same keys, filled in for machines that
+have no such thing. The fixtures are in `test/fixtures/printbuddy/` (a captured Bambu,
+Klipper and OctoPrint; a constructed Snapmaker U1, see the README there).
+
+- **`door_open` is a constant `false`** for every machine. Only a Bambu has a door sensor,
+  so "door closed" on a Klipper card is not a reading. `PrinterTraits.hasDoorSensor`.
+- **`chamber_light_supported` is a tri-state.** `false` is "the provider says there is no
+  light" (Klipper), `null` is "the provider does not say" (OctoPrint, and a Bambu). Null
+  is not false: a Bambu keeps its light, an OctoPrint is not offered one nobody said it
+  has. The row's `chamber_light` is `false` on all of them, so it settles nothing.
+  `PrinterTraits.hasChamberLight`.
+- **`chamber_heater_supported` is the provider's own detection** (Moonraker's heater
+  objects, default `false`), apart from Bambu's `supports_chamber_heater`, which both
+  servers send. `PrinterTraits.hasChamberHeater` takes either.
+- **`tool_slots: []` on every frame of every printer.** An empty list is "no tools", not
+  news (the rack's rule): honouring it would blank the tools a REST poll had just
+  reported. A multi-tool Klipper lists one entry per extruder, with sensors that are
+  null where the machine has none — null is not "no filament".
+- **A Snapmaker U1's feeders arrive as one `ams` unit**, `module_type: snapmaker_u1`,
+  with a `name` (`Snapmaker U1 Feeders`; Creality's `CFS T1`) the app shows instead of
+  AMS-A. The trays carry `tray_color` as `#RRGGBB`, `remain: -1` for unknown and extra
+  keys the app ignores. Whether a printer has filament units is read off `ams`, never
+  inferred from the provider.
+- **`position` and `z_offset`** are Moonraker's: G-code coordinates, all three axes or
+  nothing, `null` on a Bambu. Live telemetry: dropped when the printer goes offline.
+- **`auth_token` is the provider's API key**, returned to a caller with `printers:update`.
+  The model never reads it (`printer_secret_guard_test`) and the log blanks it by name.
+  `provider_options` is not a secret: a string of provider configuration (PrusaLink keeps
+  its username and modes there) that the server returns to every viewer and that stage 4's
+  editor round-trips on `PATCH`; the log blanks it too, as free configuration.
+
+### Controls on a Klipper and an OctoPrint (measured 2026-12-11, `printbuddy:dev` + stand-ins)
+
+Each route's own code decides, not a table of providers: it calls a method on the provider's
+client, and a client that lacks the method is an `AttributeError`, which the server does not
+catch. Idle printers, admin session, one call each. 4b builds the traits from this; every row is
+one test.
+
+| Route | Klipper | OctoPrint |
+|---|---|---|
+| `print/pause`, `print/resume` | 409 `Cannot pause print while printer is IDLE` | same |
+| `print/stop` | 200 | **500** `Failed to stop print` (idle) |
+| `print-speed` | **500** bare, `no attribute 'set_print_speed'` | **500** bare, same |
+| `temperature/nozzle`, `temperature/bed` | 200 | 200 |
+| `temperature/chamber` | 400 `This Moonraker printer has no chamber heater` | 400 `provider does not support chamber temperature control` |
+| `fan-speed` | 200 | 200 |
+| `chamber-light` | **500** `Failed to control chamber light` (`chamber_light_supported: false`) | 400 `not supported by this printer provider` |
+| `axis-jog`, `xy-jog`, `bed-jog` | **500** bare while the axis is not homed (`Must home axis first`, an unhandled `HTTPStatusError`); 200 after `home-axes` | 200 |
+| `extruder-jog`, `extrude`, `home-axes`, `disable-steppers` | 200 | 200 |
+| `print/objects` | **500** bare, `no attribute 'skipped_objects'` | **500** bare, same |
+| `files`, `storage` | 200, empty, `storage: null` | 200, empty |
+| `cover` | 404 `3MF cover extraction is unavailable for this printer provider` | same |
+| `clear-plate` | 400 `not awaiting plate-clear acknowledgment` | same |
+| `drying/stop` | 422 (`ams_id` required) | same |
+
+A bare 500 has a plain-text body, no `detail`: nothing a screen can say beyond "failed". A route
+that crashes for want of a method (`print-speed`, `print/objects`) is not worth offering to that
+provider at all; whether a jog needs the axis to be known homed first is 4b's question (the
+status carries `position` but not a homed flag).
+
+The same table, by provider, for the ones with no stand-in (read off the clients in
+`printer_providers/*.py`, so unmeasured): PrusaLink and Prusa Connect have no `set_fan_speed`
+(`fan-speed` is a 400), an Elegoo has no `send_gcode`, no nozzle or bed setter (every jog is a
+400 or a 500), and `home-axes` falls back to a bare `G28` for the providers that are not a
+Klipper family or a PrusaLink. `PrinterTraits` carries each cell
+(`canSetSpeed`, `canSkipObjects`, `canSendGcode`, `canSetNozzleTemp`, `canSetBedTemp`,
+`canSetFan`/`canSetFanOf`), and `printbuddy_controls_contract_test.dart` asks the stand-ins whether
+the traits are still true.
+
+Two more things the stack taught:
+
+- **A Klipper in `shutdown` answers every G-code route with a bare 500.** The simulated one went
+  there ("MCU shutdown: Timer too close") under load, `state` in `/printer/info` said so, and only
+  `FIRMWARE_RESTART` (or restarting the container) brought it back. A card for it still reads the
+  last status; there is nothing in the printer row that says "needs a restart".
+- **A bare 500 resets the next request on the same keep-alive connection** (`Connection reset by
+  peer`), so a client that tries a route known to crash must expect its neighbour to fail once.
+
+### Adding and editing a printer that is not a Bambu (measured 2026-12-11)
+
+`schemas/printer.py` fills in what a provider does not need and each provider keeps the same
+columns for different things. The form (`core/printers/provider_form.dart`) follows what the
+server does, not what the names suggest.
+
+- **`ip_address` is not always an address.** A Prusa Connect printer keeps its UUID there;
+  an OctoPrint is configured by `api_url` and the server takes `ip_address` from its host
+  when it is absent. Moonraker and PrusaLink want a host and derive `api_url` (`:7125` and
+  `http://host`), which the form overrides only when asked.
+- **The serial and the access code are synthetic** (`KLIPPER-192-168-4-30`, a placeholder
+  code) and the serial is unique, so adding the same address twice is the same `400 "Printer
+  with this serial number already exists"` a Bambu gets. The form sends neither.
+- **The connection test is the create.** A wrong OctoPrint key is `400 {code:
+  octoprint_api_key_invalid}`; a key without permissions is `octoprint_permissions_missing`
+  with `missing_permissions`; everything else is `printer_connection_failed`. A **Moonraker
+  that has no authentication still answers 401 to a token it was given** (measured with
+  `X-Api-Key` and `Authorization`), so a token typed "just in case" fails the create. The token
+  is optional on Klipper for that reason and the copy says "optional".
+- **PrusaLink's connection test does not read `provider_options`**, so a user name other than
+  `maker` is not used by the test, only by the printer's client afterwards.
+- **`POST /printers/diagnostic` is a Bambu probe** (MQTT, FTPS, RTSPS ports): against a Klipper
+  it answers `port_mqtt: fail`. The edit form therefore does not run it, nor offer it, for any
+  other provider; every save of one used to end in "save anyway".
+- **`PATCH` takes only what it is sent**, and a `null` clears a nullable column, so an unchanged
+  `api_url` is not sent: the server moves a stored URL along with a new `ip_address` only when
+  `api_url` is absent from the body and its host is the old address. An OctoPrint edit sends no
+  `ip_address` at all, for the same reason.
+- **`GET /printers/` returns `auth_token` and `access_code` to a caller with
+  `printers:update`** (`PrinterResponseWithSecret`), and `api_url` unmasked to everyone, with
+  any `user:pass@` in it. The app shows the host only (`Printer.apiAddress`) and shows the URL
+  itself in the one field that edits it.
+- **`provider_options` keeps keys the form does not know** (`prusalink_api_mode`, a camera
+  URL), so the editor changes the `username` key inside the JSON and leaves the rest;
+  text that is not a JSON object is never replaced.
+- **Discovery has two more scans** (`/discovery/moonraker/*`, `/discovery/octoprint/*`), subnet
+  only, each result carrying `api_url`; the starting POST answers `running: false` and the scan
+  runs in the background, so the first status is read after a pause, as for a Bambu. OctoPrint
+  results say `needs_auth: true`. The `/16` that `/discovery/info` reports in Docker would take
+  minutes to walk; the contract test scans a `/24`.
+
+### Files and the camera on a Klipper and an OctoPrint (measured 2026-12-11, `printbuddy:dev` + stand-ins)
+
+- **The routes are the Bambu's, answered from the provider's own client** (`_provider_for_printer`
+  in `printers.py`): `files`, `files/download`, `DELETE files`, `files/download-zip` and `storage`
+  all work for both; `files/upload` and `files/start` are Printbuddy's own (a Bambuddy has neither).
+  What differs is the data and what each client has behind the route.
+- **`mtime` is not always text.** A Klipper's is ISO (`2026-12-11T18:02:06+00:00`), an OctoPrint's
+  is **seconds since the epoch** (`"mtime": 1797012126`), passed on as the client had it. A reader that
+  takes text only loses every OctoPrint date (`PrinterFile._mtimeFromJson`). A directory has no date on
+  a Klipper (`null`) and a size on an OctoPrint.
+- **A folder is made by uploading into it** (`path=/sub`); there is no mkdir route. Uploading a name
+  that exists is a **409** unless `conflict_strategy` is `rename` (answers `renamed: true`) or
+  `delete_replace`; a file that is not `.gcode/.gco/.g/.bgcode/.3mf` is a 400.
+- **A Moonraker cannot delete a file.** `delete_file` posts to `server/files/delete_file`, a route
+  Moonraker does not have (its own is `DELETE /server/files/{root}/{path}`,
+  [file manager docs](https://moonraker.readthedocs.io/en/latest/external_api/file_manager/)),
+  so `DELETE files` is a **bare 500** on a Klipper, a Mainsail and a Fluidd, and so is
+  `conflict_strategy=delete_replace`. The app does not offer delete there
+  (`PrinterTraits.canDeleteFiles`). An OctoPrint deletes files and folders; a missing file is a 500.
+- **Source only** (no stand-in): a Prusa Connect's client lists nothing and refuses upload, start and
+  delete (`printer_providers/prusaconnect.py`); an Elegoo has no download or delete and its
+  `upload_file` takes no `storage`, which the route passes, so the upload is a `TypeError` (502).
+  `canBrowseFiles`, `canDownloadFiles` and `canDeleteFiles` encode that.
+- **Start** (`files/start?path=`) answers `{"status":"started"}` on both stand-ins; they finish the job
+  at once (the Klipper one ends `FAILED`, the OctoPrint one `100 %`), so no print in progress was
+  captured (stage 4d). A **second** start on the Klipper stand-in is a bare 500: the route does not
+  catch Moonraker's `HTTPStatusError` (400 *Unknown*), so any refusal from the firmware reads as a 500.
+  The simulated Klipper also drops into `shutdown` (*Timer too close*) on this machine within minutes;
+  restart `contract-<user>-printbuddy-klipper` and wait for `/printer/info` to say `"state":"ready"`
+  before a contract run.
+- **Upload and Print in the app** (`printer_file_manager_screen.dart`): Upload is an app-bar action
+  that opens the phone's file picker and sends the file into the folder being browsed (a name the
+  server would refuse is not sent: `isPrintablePrinterFile`, the server's own rule). A 409 asks
+  Cancel / Replace / Keep both (`conflict_strategy`); Replace is not offered where the provider
+  cannot delete (a Klipper, whose `delete_replace` is the same bare 500). Print is in the selection
+  bar for exactly one printable file, behind the `printers:control` gate and a confirmation.
+- **The camera has no flag**; the same `camera/stream` and `camera/snapshot` routes serve every
+  provider, and a machine with no camera answers an error frame inside a 200 stream
+  (`Error: Camera connection failed…`) and a 503 snapshot. The web opens the camera for a Bambu, for
+  an Elegoo that is connected and for any other machine **only with `external_camera_enabled` and a
+  URL** (`utils/printerCamera.ts`), so `Printer.hasExternalCamera` keeps that one fact and **never the
+  URL**, which the server returns as typed, userinfo included. The server would also serve a webcam
+  Moonraker reports without one being set up (`_moonraker_discovered_camera_source`); the web ignores
+  it and so does the app, so such a Klipper has no camera button until a URL is set.
+
+### A print in progress on a Klipper and an OctoPrint (measured 2026-12-11, `printbuddy:dev` + stand-ins)
+
+Started from storage with a long G-code (400 `G4 P500` dwells), so the stand-ins keep printing;
+`test/fixtures/printbuddy/status_klipper_printing.json` and `status_octoprint_printing.json` are the raw
+`GET /printers/{id}/status` of each, mid-print.
+
+- **No layers, no time left**: `layer_num: 0`, `total_layers: 0`, `remaining_time: 0`, `speed_level: 2` (a constant,
+  not a reading: speed stays gated by `canSetSpeed`). A card that prints the pair shows `0/0`; the web shows layers only for `total_layers > 0`
+  (`PrintersPage.tsx`, `hasCompactLayers`), and so does `PrinterStatus.reportsLayers` now, on the cards,
+  the wall tile, the controller's saver, the watch and the home widget.
+- **What a status carries while it prints**: `state: RUNNING`, the file in `current_print`,
+  `subtask_name` and `gcode_file` (a bare name, no `/data/Metadata/` path), a float `progress`,
+  `cover_url` and `current_archive_id` (the server archives the print), and `awaiting_plate_clear:
+  true` during the print, where it is `false` idle.
+- **Pause, resume and stop work on both** (`POST print/{pause,resume,stop}` → 200); the state follows
+  one poll later (`PAUSE`, then `RUNNING`). A stopped Klipper job reads `FAILED`, an OctoPrint one
+  `IDLE`; the Klipper stand-in is also `FAILED` / `FINISH` after a short job. The Klipper stand-in
+  refuses a start while a job runs (the route's bare 500, see above), and a status can show `IDLE` a
+  poll after one has started, so a contract test asks again rather than trusting a state.
+- **The contract suite runs one file at a time** (`--concurrency=1`, as CI does): two files that
+  each start a job on the same stand-in fail each other.
+
 ## Deliberate deviations from the web
 
 The web is the default ([AGENTS.md](../AGENTS.md)); these are the places the app follows

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import '../../core/printers/printer_bucket.dart';
 import '../announcements/announcements_widgets.dart';
 import '../announcements/app_update.dart';
@@ -83,6 +84,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   static const _onboardingFlag = 'notif_onboarded';
 
+  /// Whether a row built now is part of the first screenful, which rises in.
+  /// It closes a second after the list first has rows, so a row that scrolls into
+  /// view later, or a printer that shows up over the socket, appears as it is.
+  bool _entranceOpen = true;
+  Timer? _entranceClosing;
+
+  static const _entranceWindow = Duration(seconds: 1);
+
+  /// Rows past this place arrive together with the last staggered one, so a long
+  /// list does not make the bottom of the screen wait.
+  static const _entranceStaggered = 5;
+
+  /// [row] as the list's [index]th, rising in while the entrance is open. The key
+  /// is what the list finds a row by when a section folds, so it sits on the
+  /// wrapper and the row keeps its own inside.
+  Widget _entering(int index, Key key, Widget row) => DashRiseIn(
+    key: key,
+    play: _entranceOpen,
+    delay: DashMotion.stagger * math.min(index, _entranceStaggered),
+    child: row,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -153,9 +176,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// failed-attempt budget. Cleared when a profile is saved again
   /// (`ServerProfileNotifier.save`), so it keeps reappearing until then.
   Future<void> _maybeWarnSignInRequired() async {
-    // `_signInWarned` cannot stand in for `_signInChecking`: it is only set once
-    // the flag turns out to be on, and a check that found it off has to leave
-    // the door open for the next resume.
+    // `_signInWarned` cannot stand in for `_signInChecking`: it is only set
+    // once the flag turns out to be on, and a check that found it off has to
+    // leave the door open for the next resume.
     if (_signInWarned || !mounted) return;
     if (_signInChecking) {
       // The check may have read the flag before the rejection was written, and
@@ -286,8 +309,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     final granted = await _runNotificationOnboarding();
     // Marked done only once it actually landed. Writing the flag before asking
     // spent the one automatic prompt on a run the user may have dismissed by
-    // accident — and Android keeps showing its dialog until it is refused twice,
-    // so a first "no" is worth another launch rather than permanent silence.
+    // accident — and Android keeps showing its dialog until it is refused
+    // twice, so a first "no" is worth another launch rather than permanent
+    // silence.
     if (granted) await prefs.setBool(_onboardingFlag, true);
   }
 
@@ -405,6 +429,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   void dispose() {
+    _entranceClosing?.cancel();
     _lifecycle?.dispose();
     super.dispose();
   }
@@ -463,8 +488,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           AppBar(
             elevation: 0,
             scrolledUnderElevation: 0,
-            // Same button AppBar would build implicitly, but named for the log —
-            // this screen always has a drawer, so there is no condition to keep.
+            // Same button AppBar would build implicitly, but named for the log
+            // — this screen always has a drawer, so there is no condition to
+            // keep.
             leading: logTag(
               'chrome.drawer',
               const TourTarget(
@@ -533,7 +559,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             if (state.stale)
               ConnectionBanner(message: l10n.serverUnreachableStale)
             // WS resuming connection, but polling still provides fresh data —
-            // informational banner, not alarming. Don't duplicate "stale" banner.
+            // informational banner, not alarming. Don't duplicate "stale"
+            // banner.
             else if (_wsReconnecting(wsState))
               ConnectionBanner(
                 message: l10n.wsReconnecting,
@@ -640,9 +667,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           if (!collapsedGroups.contains(g.key)) ...g.printers,
         ],
     ];
+    if (rows.isNotEmpty) {
+      _entranceClosing ??= Timer(_entranceWindow, () => _entranceOpen = false);
+    }
 
     // Show the search + filter row whenever there is more than one printer, or
-    // filters are active (so the user can always clear a filter that hid them all).
+    // filters are active (so the user can always clear a filter that hid them
+    // all).
     final hasSearch = printers.length > 1 || filters.activeCount > 0;
     final filtersActive = filters.activeCount > 0;
 
@@ -667,6 +698,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         // added from the web — or one the scheduler has since picked up —
         // reaches the card.
         ref.invalidate(scheduledDryingsProvider);
+        // What was changed on the web: a setting decides which controls a
+        // card has.
+        refreshServerSettings(ref);
         // Detection that was off when the print started is asked about only
         // here and on regained contact. No print panel, no provider to ask.
         if (ref.exists(aiDetectionProvider)) {
@@ -724,36 +758,44 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 itemBuilder: (_, i) {
                   final row = rows[i];
                   if (row is PrinterGroup) {
-                    return _GroupHeader(
-                      key: ValueKey(row.key),
-                      group: row,
-                      open: !collapsedGroups.contains(row.key),
-                      onToggle: () {
-                        // Read now, not the set this frame was built with.
-                        final folded = ref.read(
-                          dashboardCollapsedGroupsProvider,
-                        );
-                        ref
-                            .read(dashboardCollapsedGroupsProvider.notifier)
-                            .state = {
-                          ...folded.difference({row.key}),
-                          if (!folded.contains(row.key)) row.key,
-                        };
-                      },
+                    return _entering(
+                      i,
+                      ValueKey(row.key),
+                      _GroupHeader(
+                        key: ValueKey(row.key),
+                        group: row,
+                        open: !collapsedGroups.contains(row.key),
+                        onToggle: () {
+                          // Read now, not the set this frame was built with.
+                          final folded = ref.read(
+                            dashboardCollapsedGroupsProvider,
+                          );
+                          ref
+                              .read(dashboardCollapsedGroupsProvider.notifier)
+                              .state = {
+                            ...folded.difference({row.key}),
+                            if (!folded.contains(row.key)) row.key,
+                          };
+                        },
+                      ),
                     );
                   }
                   final item = row as PrinterWithStatus;
                   final id = item.printer.id;
-                  return PrinterCard(
-                    key: ValueKey(id),
-                    item: item,
-                    inTouchSince: ref
-                        .read(printerStatusesProvider.notifier)
-                        .inTouchSince,
-                    collapsed: collapse.isCollapsed(id),
-                    onCollapsedChanged: (collapsed) => ref
-                        .read(printerCardCollapseProvider.notifier)
-                        .set(id, collapsed),
+                  return _entering(
+                    i,
+                    ValueKey(id),
+                    PrinterCard(
+                      key: ValueKey(id),
+                      item: item,
+                      inTouchSince: ref
+                          .read(printerStatusesProvider.notifier)
+                          .inTouchSince,
+                      collapsed: collapse.isCollapsed(id),
+                      onCollapsedChanged: (collapsed) => ref
+                          .read(printerCardCollapseProvider.notifier)
+                          .set(id, collapsed),
+                    ),
                   );
                 },
               ),
@@ -968,9 +1010,9 @@ class _AppDrawer extends ConsumerWidget {
             ),
           ),
           Expanded(
-            // No stretch: on Impeller every stretch start allocates an offscreen
-            // copy of the list (a ~30 ms frame), and this list overflows so
-            // little that nearly every swipe starts one.
+            // No stretch: on Impeller every stretch start allocates an
+            // offscreen copy of the list (a ~30 ms frame), and this list
+            // overflows so little that nearly every swipe starts one.
             child: ScrollConfiguration(
               behavior: ScrollConfiguration.of(
                 context,
@@ -1044,7 +1086,8 @@ class _AppDrawer extends ConsumerWidget {
                     id: 'drawer.stats',
                   ),
                   // Only where billing is on and this account has a ledger: no
-                  // API key can read one, so a key session never sees the entry.
+                  // API key can read one, so a key session never sees the
+                  // entry.
                   if (ref.watch(billingEnabledProvider) &&
                       ref.watch(
                         identifiedPermissionProvider(
@@ -1060,11 +1103,12 @@ class _AppDrawer extends ConsumerWidget {
                       },
                       id: 'drawer.finance',
                     ),
-                  // Absent until a call has proved the routes are there and this
-                  // session may read them: an older server 404s, and an API key
-                  // was refused every pipeline permission before server 1.2.5.3.
-                  // Probed rather than versioned — the routes predate the
-                  // renumbering to 1.2.5, so no threshold reads both schemes.
+                  // Absent until a call has proved the routes are there and
+                  // this session may read them: an older server 404s, and an
+                  // API key was refused every pipeline permission before server
+                  // 1.2.5.3. Probed rather than versioned — the routes predate
+                  // the renumbering to 1.2.5, so no threshold reads both
+                  // schemes.
                   if (ref.watch(pipelinesSupportedProvider).orFalse)
                     _DrawerTile(
                       icon: Icons.account_tree_outlined,
@@ -1084,12 +1128,12 @@ class _AppDrawer extends ConsumerWidget {
                     },
                     id: 'drawer.app_settings',
                   ),
-                  // Everything this app changes on the server, behind one entry:
-                  // the queue scheduler, maintenance, the Bambu Cloud account and
-                  // administration. Ungated — an API key and an anonymous session
-                  // both have something to do in there, and the gate that would
-                  // have hidden it (`canOpenAdminProvider`) is about accounts,
-                  // not about settings.
+                  // Everything this app changes on the server, behind one
+                  // entry: the queue scheduler, maintenance, the Bambu Cloud
+                  // account and administration. Ungated — an API key and an
+                  // anonymous session both have something to do in there, and
+                  // the gate that would have hidden it (`canOpenAdminProvider`)
+                  // is about accounts, not about settings.
                   _DrawerTile(
                     icon: Icons.dns_outlined,
                     label: l10n.serverSettingsMenu,
@@ -1614,35 +1658,52 @@ class _SummaryHeader extends ConsumerWidget {
           ),
           const SizedBox(width: DashSpace.sm),
           // Alone in the row it takes the width left of the chip and ellipsises
-          // there; beside the "next available" line that line is the one that
-          // gives way. A Flexible next to a Spacer would split the room in half
-          // and cut the text at 100%.
-          if (next == null) Expanded(child: countText) else countText,
-          if (next != null) ...[
-            const SizedBox(width: DashSpace.md),
-            // Fades out as the card collapses (kept in the tree so its space
-            // stays reserved and the power chip doesn't jump).
+          // there. Beside the "next available" line that line gives way first
+          // (a Flexible next to a Spacer would split the room in half and cut
+          // the text at 100%), and the count only once it fills the row alone.
+          if (next == null)
+            Expanded(child: countText)
+          else
             Flexible(
-              child: Opacity(
-                opacity: nextOpacity,
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: l10n.nextAvailableLabel),
-                      TextSpan(
-                        text: next.printer.name,
-                        style: const TextStyle(fontWeight: DashWeight.bold),
+              child: LayoutBuilder(
+                builder: (context, box) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: math.max(0, box.maxWidth - DashSpace.md),
                       ),
-                      TextSpan(text: _nextSuffix(l10n, next)),
-                    ],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.labelSoft.copyWith(color: t.textSecondary),
+                      child: countText,
+                    ),
+                    const SizedBox(width: DashSpace.md),
+                    // Fades out as the card collapses (kept in the tree so its
+                    // space stays reserved and the power chip doesn't jump).
+                    Flexible(
+                      child: Opacity(
+                        opacity: nextOpacity,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(text: l10n.nextAvailableLabel),
+                              TextSpan(
+                                text: next.printer.name,
+                                style: const TextStyle(
+                                  fontWeight: DashWeight.bold,
+                                ),
+                              ),
+                              TextSpan(text: _nextSuffix(l10n, next)),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.labelSoft.copyWith(color: t.textSecondary),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
           if (hasPlugs) ...[
             if (next != null) const SizedBox(width: DashSpace.md),
             Tooltip(
@@ -1662,8 +1723,8 @@ class _SummaryHeader extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: DashSpace.xs),
                   // The pill is 48 dp at every scroll position and this fills
-                  // it, so the chip is a full touch target; widthFactor keeps it
-                  // as wide as its text.
+                  // it, so the chip is a full touch target; widthFactor keeps
+                  // it as wide as its text.
                   child: Center(
                     widthFactor: 1,
                     child: Row(
@@ -1698,7 +1759,8 @@ class _SummaryHeader extends ConsumerWidget {
     final r = next.status?.remainingTime;
     final parts = [
       if (p != null) '${next.status!.progressPercent}%',
-      if (r != null) formatMinutes(l10n, r),
+      // No "0 min": the cards and the web print no time at zero either.
+      if (r != null && r > 0) formatMinutes(l10n, r),
     ];
     return parts.isEmpty ? '' : ' (${parts.join(' · ')})';
   }

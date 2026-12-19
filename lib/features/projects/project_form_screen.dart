@@ -1,4 +1,5 @@
 import 'package:app_util/app_util.dart';
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -322,14 +323,20 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
             tooltip: l10n.projectDueDateClear,
             onPressed: () => setState(() => _dueDate = null),
           ).tagged('project_form.clear_due_date'),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: t.textPrimary,
-            side: BorderSide(color: t.cardBorder),
+        // Capped so a long translation wraps inside the button.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.4,
           ),
-          onPressed: _pickDueDate,
-          child: Text(l10n.projectDueDate),
-        ).tagged('project_form.due_date'),
+          child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: t.textPrimary,
+              side: BorderSide(color: t.cardBorder),
+            ),
+            onPressed: _pickDueDate,
+            child: Text(l10n.projectDueDate, textAlign: TextAlign.center),
+          ).tagged('project_form.due_date'),
+        ),
       ],
     );
   }
@@ -390,7 +397,7 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
   }
 
   Future<void> _pickDueDate() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final picked = await pickDate(
       context,
       initial: _dueDate ?? now,

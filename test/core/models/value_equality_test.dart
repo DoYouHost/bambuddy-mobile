@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
@@ -142,6 +143,9 @@ void main() {
     int? dryerHumidity = 12,
     double? dryerTemp = 55,
     int? amsType = 6,
+    int? dryTargetTemp = 55,
+    String? dryFilament = 'PLA',
+    int? dryDurationHours = 8,
   }) => AmsUnit(
     id: id,
     humidity: humidity,
@@ -156,6 +160,9 @@ void main() {
     dryerHumidity: dryerHumidity,
     dryerTemp: dryerTemp,
     amsType: amsType,
+    dryTargetTemp: dryTargetTemp,
+    dryFilament: dryFilament,
+    dryDurationHours: dryDurationHours,
   );
 
   HmsError hms({
@@ -242,7 +249,9 @@ void main() {
     String url = 'http://a.local',
     AuthMode mode = AuthMode.jwt,
     String? label = 'L',
-  }) => ServerProfile(baseUrl: url, authMode: mode, label: label);
+    ServerFlavor? flavor,
+  }) =>
+      ServerProfile(baseUrl: url, authMode: mode, label: label, flavor: flavor);
 
   final cases = <_Case>[
     _Case('AmsTray', tray, {
@@ -272,6 +281,9 @@ void main() {
       'dryerHumidity': () => unit(dryerHumidity: 13),
       'dryerTemp': () => unit(dryerTemp: 56),
       'amsType': () => unit(amsType: 7),
+      'dryTargetTemp': () => unit(dryTargetTemp: 60),
+      'dryFilament': () => unit(dryFilament: 'PETG'),
+      'dryDurationHours': () => unit(dryDurationHours: 9),
       'dryStatus': () => unit(dryStatus: 2),
       'moduleType': () => unit(module: 'n3s'),
       'dryCountdownStalled': () => unit(stalled: true),
@@ -514,6 +526,7 @@ void main() {
       'baseUrl': () => profile(url: 'http://b.local'),
       'authMode': () => profile(mode: AuthMode.apiKey),
       'label': () => profile(label: null),
+      'effectiveFlavor': () => profile(flavor: ServerFlavor.printbuddy),
     }),
     _Case('WidgetPublishKey', key, {
       'printerId': () => key(printer: 2),

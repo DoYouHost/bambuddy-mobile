@@ -129,6 +129,22 @@ abstract final class Endpoints {
   /// `[{serial, name, ip_address, model, discovered_at}]`.
   static const discoveryPrinters = '$apiPrefix/discovery/printers';
 
+  /// A Printbuddy's subnet scan for Klipper machines (Moonraker): the same three
+  /// routes and shapes as [discoveryScan], [discoveryScanStatus] and
+  /// [discoveryPrinters], each result also carrying `api_url`.
+  static const discoveryMoonrakerScan = '$apiPrefix/discovery/moonraker/scan';
+  static const discoveryMoonrakerScanStatus =
+      '$apiPrefix/discovery/moonraker/scan/status';
+  static const discoveryMoonrakerPrinters =
+      '$apiPrefix/discovery/moonraker/printers';
+
+  /// The same for OctoPrint.
+  static const discoveryOctoprintScan = '$apiPrefix/discovery/octoprint/scan';
+  static const discoveryOctoprintScanStatus =
+      '$apiPrefix/discovery/octoprint/scan/status';
+  static const discoveryOctoprintPrinters =
+      '$apiPrefix/discovery/octoprint/printers';
+
   /// Start SSDP multicast discovery (`POST`, query `duration` seconds). Used on
   /// native installs; poll [discoveryPrinters] and stop with [discoveryStop].
   static const discoveryStart = '$apiPrefix/discovery/start';
@@ -218,6 +234,17 @@ abstract final class Endpoints {
   ) =>
       '$apiPrefix/printers/$printerId/files/dl/'
       '${Uri.encodeComponent(token)}/${Uri.encodeComponent(filename)}';
+
+  /// `POST` a multipart `file` into the directory `?path=` of the printer's own
+  /// storage (Printbuddy only). A name that exists is a 409 unless
+  /// `conflict_strategy` is `rename` or `delete_replace`.
+  static String printerFileUpload(int printerId) =>
+      '$apiPrefix/printers/$printerId/files/upload';
+
+  /// `POST ?path=` starts printing a file already on the printer's storage
+  /// (Printbuddy only).
+  static String printerFileStart(int printerId) =>
+      '$apiPrefix/printers/$printerId/files/start';
 
   /// `DELETE ?path=` removes one file. Same route as [printerFiles].
   static String printerFileDelete(int printerId) =>
@@ -315,6 +342,27 @@ abstract final class Endpoints {
   /// [PrinterStatus.supportsDrying]; server may 409 with a blocking reason.
   static String dryingStart(int printerId) =>
       '$apiPrefix/printers/$printerId/drying/start';
+
+  /// What an AMS dryer should dry at: temperature and time per tray, which
+  /// spool limits them, what to pull out of the inlet (server #3892). `GET`,
+  /// query `printing` (left out, it follows whether the printer prints now).
+  /// 404 for a printer or unit it does not know, and on a server before it.
+  /// [ServerFeature.dryingPlan].
+  static String dryingPlan(int printerId, int amsId) =>
+      '$apiPrefix/printers/$printerId/ams/$amsId/drying-plan';
+
+  /// The name and link a user gave each external spool input of a printer, by
+  /// global tray id; only inputs that have one are listed (server #3874). `GET`
+  /// never answers 404 for a printer it does not know, so a 404 is the route
+  /// missing. [ServerFeature.externalSlots].
+  static String externalSlots(int printerId) =>
+      '$apiPrefix/printers/$printerId/external-slots';
+
+  /// `PUT` one input's `name` and `link`; both empty clears it back to the
+  /// default label. [trayId] is the global tray id (254 or 255, 247 to 255 on a
+  /// rack printer); anything else is a 422. Needs `printers:update`.
+  static String externalSlot(int printerId, int trayId) =>
+      '$apiPrefix/printers/$printerId/external-slots/$trayId';
 
   /// Stop AMS drying. Query: `ams_id`.
   static String dryingStop(int printerId) =>
@@ -898,6 +946,11 @@ abstract final class Endpoints {
   ///
   /// **1.2.6+ only**; an older server 404s and [appSettings] is all there is.
   static const uiFlags = '$apiPrefix/settings/ui-flags';
+
+  /// The settings a page needs to draw itself (`require_plate_clear` among
+  /// them), readable without `settings:read`. The web reads the plate setting
+  /// from here.
+  static const uiPreferences = '$apiPrefix/settings/ui-preferences';
 
   /// The same settings, written — body `AppSettingsUpdate`, dumped with
   /// `exclude_unset=True`, so a request carrying three keys changes three rows.

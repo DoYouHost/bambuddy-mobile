@@ -18,20 +18,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import '../../helpers/memory_label_prefs.dart';
 
 /// Spool labels on the server's own printer (#3612), tap by tap.
-class _Prefs extends LabelPrintPrefsNotifier {
-  _Prefs([this.initial = const LabelPrintPrefs()]);
-
-  final LabelPrintPrefs initial;
-
-  @override
-  LabelPrintPrefs build() => initial;
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
 class _NoUrl extends LabelPrinterUrlNotifier {
   @override
   String? build() => null;
@@ -88,7 +77,7 @@ void main() {
           (ref) => flagsAnswer ?? Future.value(flags),
         ),
         labelPrinterUrlProvider.overrideWith(_NoUrl.new),
-        labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
+        memoryLabelPrefs(prefs),
         labelFieldsProvider.overrideWithValue(
           fieldsPending ? const AsyncLoading() : AsyncData(fieldsGate),
         ),
@@ -431,7 +420,7 @@ void main() {
     );
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the roll options lay out at $scale', (tester) async {
       await pump(tester, scale: scale);
       await openRoll(tester);

@@ -68,7 +68,7 @@ String? _etaText(
   DateTimeFormats formats,
   DateTime now,
 ) {
-  final minutes = s.remainingTime;
+  final minutes = s.minutesLeft;
   if (minutes == null) return null;
   if (minutes > 0) {
     return formats.clockOnDay(now.add(Duration(minutes: minutes)), now: now);

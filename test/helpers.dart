@@ -7,12 +7,15 @@ import 'package:app_test_kit/app_test_kit.dart';
 import 'package:app_report_ui/app_report_ui.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/announcement.dart';
+import 'package:bambuddy_mobile/core/models/drying_plan.dart';
+import 'package:bambuddy_mobile/core/models/external_slot.dart';
 import 'package:bambuddy_mobile/core/models/panda_breath.dart';
 import 'package:bambuddy_mobile/features/announcements/announcements_providers.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
 import 'package:bambuddy_mobile/core/diagnostics/report_config.dart';
 import 'dart:io';
 
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
@@ -39,6 +42,7 @@ import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ams_history_sheet.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/heater_history_sheet.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_providers.dart';
+import 'package:bambuddy_mobile/features/queue/queue_order.dart';
 import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/data/inventory_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
@@ -52,6 +56,8 @@ import 'package:bambuddy_mobile/data/smart_plugs_repository.dart';
 import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:dio/dio.dart';
+import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart'
+    show controllerReflowTextScale;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -116,6 +122,26 @@ final inertCompactAmsOverrides = [
   amsViewOverride(AmsView.list),
   printerCardLayoutProvider.overrideWith(_InertPrinterCardLayout.new),
 ];
+
+/// The queue's sort a test asks for, held in memory: the Queue tab reads it
+/// from SharedPreferences, which a test that only draws the list has no use for.
+Override queueOrderOverride(QueuePendingOrder order) =>
+    queuePendingOrderProvider.overrideWith(() => _InertQueueOrder(order));
+
+/// The server's own order, which is what the queue drew before it could sort.
+final inertQueueOrder = queueOrderOverride(queueManualOrder);
+
+class _InertQueueOrder extends QueuePendingOrderNotifier {
+  _InertQueueOrder(this._order);
+
+  final QueuePendingOrder _order;
+
+  @override
+  QueuePendingOrder build() => _order;
+
+  @override
+  void set(QueuePendingOrder order) => state = order;
+}
 
 /// The AMS view a test asks for, held in memory.
 Override amsViewOverride(AmsView view) =>
@@ -203,9 +229,35 @@ final _plDelegates = [
   ...GlobalMaterialLocalizations.delegates,
 ];
 
-/// The [MaterialApp.builder] for a run at [scale] text size, the 1.0 / 1.5 /
-/// 2.0 runs a layout test makes (AGENTS.md: tests pass at more than 100 %).
-/// Pass it to [plApp] or [pumpPhone].
+/// The text scales every layout, overflow and tap-target test runs at, besides
+/// the default: the one place they are declared (AGENTS.md: tests pass at more
+/// than 100 %). `text_scale_literals_test.dart` refuses the pair spelled out
+/// anywhere else. The first is a large system font, the last the largest one the
+/// layouts promise to hold.
+const testTextScales = [1.33, 2.0];
+
+/// The smallest font size Android offers (85 %): a probe below the default, for
+/// code that must treat a smaller text as the normal one or measure something
+/// the text scale does not change.
+const smallestTextScale = 0.85;
+
+/// The last text size before the controller's large-text layout takes over
+/// (`controllerReflowTextScale`, 130 %): the widest case of the layout it leaves
+/// below.
+const justUnderLargeTextScale = controllerReflowTextScale - 0.01;
+
+/// A stress case far past [testTextScales]`.last`, the largest size the layouts
+/// promise to hold: nothing is promised here, only that a card does not overflow
+/// or break a word.
+const extremeTextScale = 3.0;
+
+/// The factor a body is drawn at when it is fitted to a window (`ScaleToFit`),
+/// not a text scale: a tap target drawn 7 % larger than designed must still
+/// count as the 48 dp it was.
+const slightlyEnlargedDrawing = 1.07;
+
+/// The [MaterialApp.builder] for a run at [scale] text size, one of
+/// [testTextScales]. Pass it to [plApp] or [pumpPhone].
 TransitionBuilder textScaled(double scale) =>
     (context, child) => MediaQuery(
       data: MediaQuery.of(
@@ -1046,6 +1098,71 @@ class RecordingCommands implements PrinterCommandsRepository {
   );
 
   @override
+  final dryingPlanCapability = ObservedCapability(
+    ServerFeature.dryingPlan,
+    null,
+  );
+
+  /// What `dryingPlan` answers: null is a server with no plan, [planError] a
+  /// failure, and [planGate] holds the answer until a test releases it.
+  DryingPlan? plan;
+  Object? planError;
+  Completer<void>? planGate;
+
+  @override
+  Future<DryingPlan?> dryingPlan(int id, int amsId, {bool? printing}) async {
+    calls.add('dryingPlan:$id:$amsId');
+    await planGate?.future;
+    if (planError != null) throw planError!;
+    return plan;
+  }
+
+  @override
+  final externalSlotsCapability = ObservedCapability(
+    ServerFeature.externalSlots,
+    null,
+  );
+
+  /// What the server has stored for the external inputs (#3874). A save changes
+  /// it, as the server's does, so a read after one sees it.
+  ExternalSlotSettings stored = const ExternalSlotSettings();
+
+  /// Fails every read of the names with it.
+  Object? externalSlotsError;
+
+  /// Inputs whose save fails (after it was recorded), for a write that goes
+  /// wrong part-way through several.
+  final failSaveFor = <int>{};
+
+  @override
+  Future<ExternalSlotSettings> externalSlots(int id) async {
+    calls.add('externalSlots:$id');
+    if (externalSlotsError != null) throw externalSlotsError!;
+    return stored;
+  }
+
+  @override
+  Future<ExternalSlotSetting> saveExternalSlot(
+    int id,
+    int trayId, {
+    String? name,
+    String? link,
+  }) async {
+    await _do('saveExternalSlot:$id:$trayId:${name ?? ''}:${link ?? ''}');
+    if (failSaveFor.contains(trayId)) {
+      throw const ApiException(AppErrorCode.badResponse, statusCode: 500);
+    }
+    final next = {...stored.byTray};
+    if (name == null && link == null) {
+      next.remove(trayId);
+    } else {
+      next[trayId] = ExternalSlotSetting(name: name, link: link);
+    }
+    stored = ExternalSlotSettings(next);
+    return ExternalSlotSetting(name: name, link: link);
+  }
+
+  @override
   Future<Object?> fetchOpenApi() async => null;
   @override
   Future<void> pause(int id) => _do('pause:$id');
@@ -1095,7 +1212,10 @@ class RecordingCommands implements PrinterCommandsRepository {
     required int temp,
     required int duration,
     String filament = '',
-  }) => _do('dryStart:$id:$amsId:$temp:$duration:$filament');
+    bool rotateTray = false,
+  }) => _do(
+    'dryStart:$id:$amsId:$temp:$duration:$filament${rotateTray ? ':rotate' : ''}',
+  );
   @override
   Future<void> stopDrying(int id, {required int amsId}) =>
       _do('dryStop:$id:$amsId');

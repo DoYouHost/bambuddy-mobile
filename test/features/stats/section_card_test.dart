@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers.dart';
 
 void main() {
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a section card holds its title and metric toggle at text '
         '$scale', (tester) async {
       tester.view.physicalSize = const Size(411, 1200);
@@ -38,7 +38,7 @@ void main() {
       } else {
         expect(title.right, lessThanOrEqualTo(toggle.left));
       }
-      if (scale == 2.0) {
+      if (scale == testTextScales.last) {
         expect(toggle.top, greaterThanOrEqualTo(title.bottom));
       }
     });

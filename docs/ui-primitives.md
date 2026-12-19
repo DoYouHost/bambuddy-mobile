@@ -158,3 +158,143 @@ is false while a request is still in the air: it may well be the one that brings
 the server back, and a second alongside it means two requests and a race over which
 answer the provider keeps. Whatever it ends as reaches `didUpdateWidget`, which is
 where a late failure is picked up.
+
+## Motion (`DashMotion`, `DashRollingText`, `DashRiseIn`)
+
+All of it lives in `app-shared` (`dash_ui` for the timing, `dash_kit` for the
+widgets), so a change to how things move is a change there and a new tag here.
+The app only chooses where a value follows data.
+
+- **One timing.** `DashMotion.value` (450 ms) and `DashMotion.curve` for anything
+  that follows data: `DashProgressBar`, the glyph's progress ring, a rolling
+  digit. A frame that changes several of them moves them together, which is why a
+  bar and the figures beside it arrive at the same moment. Nothing in `lib/` types
+  its own `Duration` for an animation.
+- **A figure that changes goes through `DashRollingText`**, not `Text`: the
+  percentage, the time left, the clock, the layer count and the temperatures. Only
+  the characters that differ from the ones in the same place roll (compared from
+  the right), so `34%` to `35%` moves one digit. Between updates it *is* a `Text`,
+  so a finder, the layout and a screen reader see what they would without it; the
+  semantics never hold the old value. It is for one short line, not a paragraph.
+- **A surface that arrives goes through `DashRiseIn`.** The dashboard plays it
+  for the first screenful only: `_entranceOpen` closes a second after the list
+  first has rows, because the list builds rows lazily and an entrance on every
+  build would replay while scrolling. A row that appears later, or after a refresh,
+  is simply there.
+- **Animations off.** `DashMotion.of(context, d)` is `Duration.zero` where the
+  system turned animations off (Android's "Remove animations", which Flutter
+  reports as `MediaQuery.disableAnimations`), and `DashRollingText`/`DashRiseIn`
+  skip their animation entirely. A new animation reads that setting the same way
+  and has a test with `disableAnimations: true`. There is no in-app switch: the
+  system's is the one a person already set for every app.
+- **No loop.** Everything here ends, so `pumpAndSettle` still settles. An animation
+  that repeats forever hangs it in every test that mounts the card.
+- **The queue** uses the same pieces. A pick is a cross-fade: `_CardSurface`
+  fades a wash over the gradient (a gradient cannot be interpolated into a flat
+  colour) and moves the border colour, and `_Picture` is an `AnimatedSwitcher`, so
+  once the fade ends only the picture *or* the tick is in the tree. Keeping both in
+  the tree and fading one of them looked the same and cost a hidden thumbnail per
+  card, and it broke every test that counts ticks. A job that starts printing
+  leaves the list for the pinned header in one frame and is built again there.
+  `_QueueListState` compares the previous and the new items (`_moved`) and hands
+  the card the side it came from (`wasPinned`), which becomes the `begin` of the
+  border's `ColorTween`: grey to green instead of a card that appears green. The
+  entries live for the frame that builds the moved cards, so a card that scrolls
+  back into view later is simply grey. A
+  `GlobalKey` that carried the card's state across was tried and dropped: a refresh
+  that lands while a card is dragged puts the same card in the header and in the
+  drag overlay in one frame, and a key cannot be in two places (a test holds the
+  promoted case). The entrance window closes with a `setState`, because the list
+  reads it as a prop when it builds a card, and it opens only while the Queue tab
+  is the one on screen. Anything that changes
+  the rows drawn (a refresh, the label filter, the sort order) cancels the drag in
+  progress when it moves, adds, removes or pins a waiting row. The screen listens to
+  the four providers behind the list and compares what was last built with what
+  would be built now, so a poll that touches only rows the filter hides, or swaps two
+  printing jobs in the header, leaves the drag alone. A sort order that
+  ends manual dragging, or a pick that hides the handles, cancels it too. A dragged card that lands
+  on another index throws `Duplicate GlobalKey` from `ReorderableListView`'s own
+  wrapper key, and the overlay of a card in the air is only taken down after the
+  frame it is cancelled in, so the cancel must not meet new rows in that frame:
+  a provider that tells its listeners from inside a frame (the derived label
+  filter) makes the screen keep the old rows for that frame, with the handles off, and cancel
+  after it.
+  A finger that has touched a handle but not yet moved is outside the list's own
+  cancel, so the handles note their pointers and the cancel resolves each as rejected in
+  the gesture arena (`cancelHandlePointers`), which drops only that recognizer:
+  neither a synthetic pointer cancel, which would abort the card's other gestures,
+  nor a bare `rejectGesture`, which leaves the recognizer in the arena. Until the frame that builds what the cancel was for,
+  the handles let no new finger in (`blockHandlesForAFrame`): the ones on screen still
+  count the old rows. `DashPill(rolling: true)`
+  is for a count on a pill, and `DashRollingText(maxLines: null)` for a line that
+  may wrap (the heating line).
+- **The archive** rises its first screenful like the dashboard (`_entranceOpen`,
+  the window opens only while the tab is on screen) and does three things the
+  others do not. The rise sits *inside* the swipe-to-delete. Until app-shared v0.17.2,
+  `DashRiseIn` dropped its `Opacity`/`Transform` wrapper when a rise ended and
+  built everything under it again, which took a swipe, or the delete dialog it
+  waited on, down with it (measured: a card swiped mid-rise snapped back); since
+  then the child keeps its state, and the order stays as it was, harmlessly. The list finds rows by
+  key (`findChildIndexCallback`), or a filter inside the window would give each
+  shifted row a fresh rise: a key on a `SliverList` item does nothing without it.
+  A thumbnail (`MediaImage`, so also the queue's, the dashboard's covers and the
+  photos) fades in over its placeholder when the first picture arrives:
+  `frameBuilder` tells a first frame from one the image cache held, which is shown
+  as it is. A picture that *replaces* another is not faded and does not hide it:
+  `gaplessPlayback` keeps the old pixels up, `frameBuilder` is told "no frame yet"
+  again meanwhile, and the stock `loadingBuilder` puts a placeholder over them as
+  soon as the bytes stream in (a real server's answer is chunked, so that is the
+  usual case, not the edge). `_hadPicture`, and `_sawFrame` for a swap that comes
+  while the first fade still runs, hold the old picture through both; every branch
+  that draws a different `Image` (a failure, no server, the credential going
+  away, the demo coming or going) forgets them, since a new `Image` has no pixels
+  to keep. Every placeholder inside the `Image` (loading, fade, error) is drawn
+  through `_placeholderInside`, which undoes the crop's `zoom`: it is applied by
+  `_clipped` to everything under it, so the placeholder used to be 140 % while
+  loading and 100 % while fading; in a box of known size it is centred in it in every phase, so the zoom
+  and its undo turn about the same point whatever its size and it does not jump
+  when the first frame comes; a zoom or a clip that appears under a loaded picture
+  builds a new `Image`, which forgets the old pixels like any other branch. With
+  animations off the placeholder is still drawn while loading: only the fade is
+  skipped. A change of filter or sort dims the list to 25 % and brings it back (`FilterFade` in `lib/features/common/filter_fade.dart`, over a sliver, shared with the shelf, and letting go of a running dim when
+  the system turns animations off); the search text is left
+  out of what it compares, because it re-filters on every pause in typing and a
+  fade per pause is a flicker. The rows that leave are simply gone and none
+  move: animating their exit would hold the list at the old height at large text.
+  The swipe stays in the tree while rows are being picked, with no direction, so
+  starting a selection does not build every card (and play its rise) again; a
+  selection does not start while a swipe is under way (`_swiping`, from
+  `Dismissible.onUpdate`, and dropped by `_SwipeTracker` when the row leaves the
+  tree, since a `Dismissible` disposed under a finger never says its swipe
+  ended), because taking the direction away under a finger leaves
+  the row stuck half-way and a fling that finishes later would ask to delete in the
+  middle of picking.
+- **The shelf** (Filaments tab) takes the archive's list pieces unchanged: the first
+  screenful rises (`_entranceOpen`, rows keyed `spool_row_<id>` and found again by
+  `findChildIndexCallback`, with the header taking place 0), and `FilterFade` dims
+  the list on a change of filter or sort, not of the search text. The key it
+  compares is the filters JSON-encoded, not joined (`{"A,B"}` and `{"A","B"}` must
+  differ), and the direction counts only for a sort that has one: the standard
+  order ignores it, so flipping it moves nothing. On the tile, the weight and the
+  two figures above the shelf (count, consumed) go through `DashRollingText`; the
+  card and the bar's colour move over a tint (`AnimatedContainer`,
+  `TweenAnimationBuilder<Color?>`, since `DashProgressBar` glides its value but
+  switches its colour), and the *Low* badge fades and makes room for itself, in or
+  out, together over one tint (one `TweenAnimationBuilder`: an `AnimatedSwitcher`
+  keeps the outgoing badge's full width until its fade ends, so the title would
+  wait a whole tint for the room back, and a zero-length `AnimatedSize` re-dirties
+  its own layout where animations are off). A tile that is low from its first frame is drawn with the badge, so one
+  scrolling back into view does not play it again. From the large-text scale (`dashLargeText`) the badge leaves the
+  title row for a line of its own under the title, which opens downwards over the
+  same tint: beside the material tag it left the title no room, and the row
+  overflowed (14 dp at 320 dp and 2.0x text; 1.3 dp at 1.33x while picking), as it
+  had before the animations. Not in the meta `Wrap`: a badge growing there would
+  push the weight onto another line the moment it crossed a run's width. `SpoolSwatch` moves between
+  colours only where `animate: true`: the tile and the form's previews, which stay
+  with one spool. Anywhere else (the colour catalogue, the label list, the AMS slot
+  options) a list is matched by place, and a filter hands the same swatch to
+  another spool, which would cross-fade between two unrelated colours. The detail
+  sheet keeps a snapshot of the spool it was opened with and does not follow the
+  shelf, so there is nothing there to animate.
+- **Not covered:** the wall mode, the watch and the controller screen keep their
+  own, still values; `lib/wear/` does not use the shared widgets.

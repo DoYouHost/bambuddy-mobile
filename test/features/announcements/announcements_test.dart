@@ -135,7 +135,7 @@ void main() {
     expect(find.byIcon(Icons.campaign_outlined), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets(
       'without a server inbox the screen is just empty at $scale text',
       (tester) async {

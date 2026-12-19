@@ -34,11 +34,7 @@ class ColorSubstitutionChip extends ConsumerWidget {
       'queue.color_substitution',
       Semantics(
         button: true,
-        // One slot reads its whole sentence; several read the count, and the
-        // sheet has the rest.
-        label: single == null
-            ? l10n.queueColorSubstitutionSlots(subs.length)
-            : colorSubstitutionLabel(l10n, catalog, single),
+        label: colorSubstitutionSummary(l10n, catalog, subs),
         // The tap is declared here: `excludeSemantics` drops the InkWell's own
         // action, and a button a screen reader cannot activate is worse than
         // none.
@@ -254,6 +250,16 @@ class _Side extends StatelessWidget {
     );
   }
 }
+
+/// What a screen reader says for [subs]: one slot reads its whole sentence,
+/// several read the count, and the sheet has the rest.
+String colorSubstitutionSummary(
+  AppLocalizations l10n,
+  ColorCatalog catalog,
+  List<ColorSubstitution> subs,
+) => subs.length == 1
+    ? colorSubstitutionLabel(l10n, catalog, subs.single)
+    : l10n.queueColorSubstitutionSlots(subs.length);
 
 /// The line for one substitution as a sentence: both colours by name, and by
 /// hex as well when the two names would read alike (`disambiguateColorNames`,

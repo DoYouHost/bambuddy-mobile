@@ -1,4 +1,12 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:flutter/gestures.dart'
+    show
+        GestureDisposition,
+        GestureMultiDragStartCallback,
+        ImmediateMultiDragGestureRecognizer,
+        MultiDragPointerState,
+        PointerDownEvent,
+        computeHitSlop;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,7 +25,7 @@ import 'queue_selection.dart';
 /// their own and the text takes the card's width under it. Beside a picture, a
 /// handle and a menu the text column is 221 dp wide on a 411 dp phone, and a name
 /// at 150% text would break in the middle of words there.
-const _barFromTextScale = 1.5;
+const queueBarFromTextScale = 1.5;
 
 /// The handle's and the menu's slot: a touch target, flush with the card's edge,
 /// the glyph in its middle. The slot is kept when there is nothing in it (the
@@ -37,6 +45,8 @@ class QueueCard extends ConsumerWidget {
     required this.item,
     this.pinned = false,
     this.dragIndex,
+    this.dragEnabled = true,
+    this.wasPinned,
   });
 
   final QueueItem item;
@@ -48,6 +58,17 @@ class QueueCard extends ConsumerWidget {
   /// Index in reorderable list; when provided, the handle is a drag handle
   /// (`ReorderableDragStartListener`). Null for pinned items.
   final int? dragIndex;
+
+  /// Whether a finger on the handle may start a drag. False for the frame that
+  /// keeps rows a drag was cancelled over: the index a touch there would hold is
+  /// one of rows that are gone by the next frame.
+  final bool dragEnabled;
+
+  /// Whether this card was pinned a moment ago, when the list knows it moved
+  /// (a job that started printing, or stopped). A card that moves between the
+  /// list and the header is built again, so the border starts from the colour it
+  /// had there and the move reads as a change of colour. Null: it did not move.
+  final bool? wasPinned;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,32 +100,14 @@ class QueueCard extends ConsumerWidget {
         onTap: mayPick && selecting
             ? () => selectionNotifier.toggle(item.id)
             : null,
-        child: Container(
-          margin: const EdgeInsets.symmetric(
-            horizontal: DashSpace.gutter,
-            vertical: DashSpace.xs,
-          ),
-          // No side padding: the handle's and the menu's slots reach the card's
-          // edges.
-          padding: const EdgeInsets.symmetric(vertical: DashSpace.md),
-          decoration: BoxDecoration(
-            gradient: selected ? null : t.cardGradient,
-            color: selected
-                ? t.accentGreen.withValues(alpha: DashAlpha.wash)
-                : null,
-            borderRadius: BorderRadius.circular(DashRadius.xl),
-            // The printing card wears a green-tinted border; only a pick is filled.
-            border: Border.all(
-              color: selected
-                  ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
-                  : pinned
-                  ? t.accentGreen.withValues(alpha: DashAlpha.soft)
-                  : t.cardBorder,
-            ),
-          ),
+        child: _CardSurface(
+          selected: selected,
+          pinned: pinned,
+          wasPinned: wasPinned,
           child: _CardLayout(
             item: item,
             dragIndex: dragIndex,
+            dragEnabled: dragEnabled,
             selecting: selecting,
             selected: selected,
           ),
@@ -163,9 +166,81 @@ class QueueCard extends ConsumerWidget {
   }
 }
 
+/// The card's ground: the gradient, with the pick laid over it as a wash that
+/// fades in and out (a gradient cannot be interpolated into a flat colour), and
+/// a border that changes colour in place — green once the job is printing or
+/// picked. Both follow [DashMotion.tint], and jump where animations are off.
+class _CardSurface extends StatelessWidget {
+  const _CardSurface({
+    required this.selected,
+    required this.pinned,
+    required this.child,
+    this.wasPinned,
+  });
+
+  final bool selected;
+  final bool pinned;
+  final bool? wasPinned;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final duration = DashMotion.of(context, DashMotion.tint);
+    Color borderOf(bool pinned) => selected
+        ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
+        : pinned
+        ? t.accentGreen.withValues(alpha: DashAlpha.soft)
+        : t.cardBorder;
+    final was = wasPinned;
+    return TweenAnimationBuilder<Color?>(
+      // `begin` only counts when the card is first built, which is exactly when
+      // a card that moved between the list and the header has one to start from.
+      tween: ColorTween(
+        begin: was == null ? null : borderOf(was),
+        end: borderOf(pinned),
+      ),
+      duration: duration,
+      builder: (context, border, child) => Container(
+        margin: const EdgeInsets.symmetric(
+          horizontal: DashSpace.gutter,
+          vertical: DashSpace.xs,
+        ),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: t.cardGradient,
+          borderRadius: BorderRadius.circular(DashRadius.xl),
+          border: Border.all(color: border!),
+        ),
+        child: child,
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedOpacity(
+              opacity: selected ? 1 : 0,
+              duration: duration,
+              curve: DashMotion.curve,
+              child: ColoredBox(
+                color: t.accentGreen.withValues(alpha: DashAlpha.wash),
+              ),
+            ),
+          ),
+          // No side padding: the handle's and the menu's slots reach the card's
+          // edges.
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: DashSpace.md),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Where the handle, the picture, the text and the menu stand.
 ///
-/// Below [_barFromTextScale] they are one row, centred on its height. From it the
+/// Below [queueBarFromTextScale] they are one row, centred on its height. From it the
 /// handle, the picture and the menu are a bar of their own, a fixed 48 dp on
 /// every card, and the text takes the width under it, starting on the picture's
 /// left edge.
@@ -173,12 +248,14 @@ class _CardLayout extends StatelessWidget {
   const _CardLayout({
     required this.item,
     required this.dragIndex,
+    required this.dragEnabled,
     required this.selecting,
     required this.selected,
   });
 
   final QueueItem item;
   final int? dragIndex;
+  final bool dragEnabled;
   final bool selecting;
   final bool selected;
 
@@ -187,8 +264,12 @@ class _CardLayout extends StatelessWidget {
     final bar =
         MediaQuery.textScalerOf(context).scale(DashFontSize.lead) /
             DashFontSize.lead >=
-        _barFromTextScale;
-    final handle = _Handle(index: selecting ? null : dragIndex, id: item.id);
+        queueBarFromTextScale;
+    final handle = _Handle(
+      index: selecting ? null : dragIndex,
+      enabled: dragEnabled,
+      id: item.id,
+    );
     final picture = _Picture(item: item, selected: selected);
     // The menu's removal and the swipe both act on one item, and a selection is
     // about several: they wait until it is over. Its slot stays, or the text
@@ -227,10 +308,11 @@ class _CardLayout extends StatelessWidget {
 
 /// The drag handle, or its empty slot where there is nothing to drag.
 class _Handle extends StatelessWidget {
-  const _Handle({required this.index, required this.id});
+  const _Handle({required this.index, required this.enabled, required this.id});
 
   /// Null: no handle (the printing card, a selection).
   final int? index;
+  final bool enabled;
   final int id;
 
   @override
@@ -240,8 +322,9 @@ class _Handle extends StatelessWidget {
     final t = DashTokens.of(context);
     return logTag(
       'queue.reorder',
-      ReorderableDragStartListener(
+      _HandleListener(
         index: i,
+        enabled: enabled,
         // Opaque, the whole slot: without the colour the listener answers only
         // on the 24 dp glyph.
         child: ColoredBox(
@@ -265,6 +348,99 @@ class _Handle extends StatelessWidget {
   }
 }
 
+/// The fingers resting on a drag handle, from touching it to letting go.
+///
+/// The list cancels a drag only once the card has left the finger's touch slop;
+/// before that its recognizer keeps the index the finger touched, and a refresh
+/// that removes or moves that row sends the drag to a row that is not there
+/// (`Null check operator` in `_dragStart`) or to another one. Resolving the
+/// touch as rejected takes that recognizer, and only that one, out of the
+/// gesture arena the way the arena itself would.
+final _handleTouches = <int, _Touch>{};
+
+/// Whether a finger that lands on a handle is let into the gesture at all: off
+/// from a cancel until the frame that builds what it cancelled for.
+bool _handlesBlocked = false;
+
+/// Shuts the handles to new fingers until the next frame has been built.
+void blockHandlesForAFrame() {
+  _handlesBlocked = true;
+  WidgetsBinding.instance
+    ..addPostFrameCallback((_) => _handlesBlocked = false)
+    ..ensureVisualUpdate();
+}
+
+/// Takes every finger off the handles: no drag starts from them any more.
+void cancelHandlePointers() {
+  for (final touch in [..._handleTouches.values]) {
+    touch.cancel();
+  }
+}
+
+class _HandleListener extends ReorderableDragStartListener {
+  const _HandleListener({
+    required super.index,
+    required super.enabled,
+    required super.child,
+  });
+
+  @override
+  ImmediateMultiDragGestureRecognizer createRecognizer() =>
+      _NotingRecognizer(debugOwner: this);
+}
+
+class _NotingRecognizer extends ImmediateMultiDragGestureRecognizer {
+  _NotingRecognizer({super.debugOwner});
+
+  @override
+  bool isPointerAllowed(PointerDownEvent event) =>
+      !_handlesBlocked && super.isPointerAllowed(event);
+
+  @override
+  MultiDragPointerState createNewPointerState(PointerDownEvent event) {
+    final touch = _Touch(
+      event.pointer,
+      event.position,
+      event.kind,
+      gestureSettings,
+    );
+    _handleTouches[event.pointer] = touch;
+    return touch;
+  }
+}
+
+/// What `ImmediateMultiDragGestureRecognizer` keeps per finger (its own state
+/// class is private): a drag starts once the finger leaves the touch slop.
+class _Touch extends MultiDragPointerState {
+  _Touch(
+    this.pointer,
+    super.initialPosition,
+    super.kind,
+    super.gestureSettings,
+  );
+
+  final int pointer;
+
+  @override
+  void checkForResolutionAfterMove() {
+    if (pendingDelta!.distance > computeHitSlop(kind, gestureSettings)) {
+      resolve(GestureDisposition.accepted);
+    }
+  }
+
+  @override
+  void accepted(GestureMultiDragStartCallback starter) =>
+      starter(initialPosition);
+
+  void cancel() => resolve(GestureDisposition.rejected);
+
+  @override
+  void dispose() {
+    if (_handleTouches[pointer] == this) _handleTouches.remove(pointer);
+    super.dispose();
+  }
+}
+
 /// The job's picture, or a tick in its place on a picked card, as the archive
 /// marks a pick.
 class _Picture extends StatelessWidget {
@@ -276,26 +452,51 @@ class _Picture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    if (!selected) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(DashRadius.lg),
-        child: QueueThumbnail(item: item, size: _pictureSize),
-      );
-    }
-    return Container(
-      width: _pictureSize,
-      height: _pictureSize,
-      decoration: BoxDecoration(
-        color: t.accentGreen.withValues(alpha: DashAlpha.wash),
-        borderRadius: BorderRadius.circular(DashRadius.lg),
-      ),
-      child: Icon(
-        Icons.check,
-        size: DashIcon.lg,
-        // The box is 48 dp whatever the text size.
-        applyTextScaling: false,
-        color: t.accentGreenInk,
+    // A pick cross-fades the picture and the tick; once it ends only one of the
+    // two is left in the tree (the other is not kept hidden), and with
+    // animations off the switch is immediate.
+    return SizedBox.square(
+      dimension: _pictureSize,
+      child: AnimatedSwitcher(
+        duration: DashMotion.of(context, DashMotion.tint),
+        switchInCurve: DashMotion.curve,
+        switchOutCurve: DashMotion.curve,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(
+              begin: _hiddenScale,
+              end: 1,
+            ).animate(animation),
+            child: child,
+          ),
+        ),
+        child: selected
+            ? Container(
+                key: const ValueKey('picked'),
+                width: _pictureSize,
+                height: _pictureSize,
+                decoration: BoxDecoration(
+                  color: t.accentGreen.withValues(alpha: DashAlpha.wash),
+                  borderRadius: BorderRadius.circular(DashRadius.lg),
+                ),
+                child: Icon(
+                  Icons.check,
+                  size: DashIcon.lg,
+                  // The box is 48 dp whatever the text size.
+                  applyTextScaling: false,
+                  color: t.accentGreenInk,
+                ),
+              )
+            : ClipRRect(
+                key: const ValueKey('picture'),
+                borderRadius: BorderRadius.circular(DashRadius.lg),
+                child: QueueThumbnail(item: item, size: _pictureSize),
+              ),
       ),
     );
   }
+
+  /// How small the face that is arriving or leaving is.
+  static const _hiddenScale = 0.7;
 }

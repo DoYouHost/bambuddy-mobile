@@ -1218,7 +1218,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get archiveFilamentSaved => '耗材重量已保存';
 
   @override
-  String get archiveFilamentUnsupported => '该服务器尚不支持手动填写耗材重量，请更新 bambuddy。';
+  String get archiveFilamentUnsupported => '该服务器尚不支持手动填写耗材重量，请更新服务器。';
 
   @override
   String get archiveHasTimelapse => '有延时摄影';
@@ -2129,7 +2129,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get errMalformedResponse => '服务器返回内容格式错误';
 
   @override
-  String get errNotBambuddy => '该地址不是 Bambuddy 服务器——请检查端口，并去掉地址后面的路径。';
+  String get errNotBambuddy => '该地址不是兼容 Bambuddy 的服务器——请检查端口，并去掉地址后面的路径。';
 
   @override
   String get errInvalidCredentials => '用户名或密码错误';
@@ -3375,8 +3375,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get inventoryBulkEditUnsupported =>
-      '该服务器版本过旧，不支持批量编辑。请更新 bambuddy，或逐个编辑料盘。';
+  String get inventoryBulkEditUnsupported => '该服务器版本过旧，不支持批量编辑。请更新服务器，或逐个编辑料盘。';
 
   @override
   String get inventoryBulkEditConfirmSuppliers => '供应商会添加到每个所选料盘。';
@@ -6221,7 +6220,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      '该服务器仅在打印机连接时才能释放打印板状态。请更新 bambuddy，以便在打印机断电时也能操作。';
+      '该服务器仅在打印机连接时才能释放打印板状态。请更新服务器，以便在打印机断电时也能操作。';
 
   @override
   String get pfmTitle => '文件管理';
@@ -8066,7 +8065,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outcomeCleared => '判定已移除';
 
   @override
-  String get outcomeUnsupported => '服务器未保存该判定。请更新 bambuddy 以记录打印结果。';
+  String get outcomeUnsupported => '服务器未保存该判定。请更新服务器以记录打印结果。';
 
   @override
   String get queueOptConfirmOutcome => '询问打印结果';
@@ -11723,4 +11722,518 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get usageServerNote => '使用开源软件 Aptabase 统计，数据保存在开发者自己的服务器上。';
+
+  @override
+  String get addPrinterType => '打印机类型';
+
+  @override
+  String get addPrinterHost => '主机名或 IP 地址';
+
+  @override
+  String get addPrinterPrinterUuid => '打印机 UUID';
+
+  @override
+  String get addPrinterOctoprintUrl => 'OctoPrint 网址';
+
+  @override
+  String get addPrinterApiUrl => 'API 网址（可选）';
+
+  @override
+  String get addPrinterApiUrlHelp => '仅在使用其他端口或反向代理时填写。';
+
+  @override
+  String get addPrinterTokenOptional => 'API 令牌（可选）';
+
+  @override
+  String get addPrinterApiKey => 'API 密钥';
+
+  @override
+  String get addPrinterPassword => '密码或 API 密钥';
+
+  @override
+  String get addPrinterAccessToken => '访问令牌';
+
+  @override
+  String get addPrinterUsername => '用户名';
+
+  @override
+  String get addPrinterUsernameHelp => '留空则使用 maker。';
+
+  @override
+  String get addPrinterRevealSecret => '显示密钥或令牌';
+
+  @override
+  String get addPrinterHideSecret => '隐藏密钥或令牌';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      '服务器会在保存前验证连接，因此地址或密钥有误时会报错，且不会创建任何内容。';
+
+  @override
+  String get addPrinterErrConnectionHttp => '无法连接到打印机。请检查地址以及密钥或令牌。';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'OctoPrint 未接受该 API 密钥。请从其设置中复制用户或应用密钥。';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'OctoPrint 密钥缺少权限：$permissions。';
+  }
+
+  @override
+  String get editPrinterPowerWatts => '打印时功率 (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp => '平均功耗，用于估算能耗。留空表示不设置。';
+
+  @override
+  String get editPrinterPowerWattsInvalid => '请输入 0 到 10000 之间的数字';
+
+  @override
+  String get controllerMoveUnsupported => '这台打印机的固件不接受移动指令。';
+
+  @override
+  String get controllerNoTargetControl => '这台打印机的固件不接受在此设置目标温度。';
+
+  @override
+  String get cameraNotSetUp => '此打印机尚未设置摄像头';
+
+  @override
+  String get pfmUpload => '上传文件';
+
+  @override
+  String get pfmUploading => '正在上传…';
+
+  @override
+  String get pfmUploadUnsupported => '只能向打印机发送 G-code、BGCode 和 3MF 文件';
+
+  @override
+  String pfmUploaded(String name) {
+    return '已上传 $name';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => '打印机上已有此文件';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '此文件夹中已有 $name。';
+  }
+
+  @override
+  String get pfmKeepBoth => '保留两者';
+
+  @override
+  String get pfmReplace => '替换';
+
+  @override
+  String get pfmKeepBothDesc => '将新文件保存为带编号的副本。';
+
+  @override
+  String get pfmReplaceDesc => '覆盖打印机上的文件。';
+
+  @override
+  String get pfmPrint => '打印';
+
+  @override
+  String get pfmPrintConfirmTitle => '开始打印？';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return '现在在 $printer 上打印 $file？确认后立即开始。';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return '正在打印 $file';
+  }
+
+  @override
+  String get demoServerBody => '你使用哪种服务器？';
+
+  @override
+  String get demoBambuddyDesc => 'Bambu Lab 打印机';
+
+  @override
+  String get demoPrintbuddyDesc => '还支持 Klipper 和 OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return '磨蚀性耗材每打印小时磨损成本（$currency）';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      '适用于碳纤维或玻璃纤维耗材（CF、GF）：按其在该次打印中的占比计费。留空则使用常规费率。';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return '最长 $duration';
+  }
+
+  @override
+  String get queueSortPosition => '顺序';
+
+  @override
+  String get queueSortSchedule => '计划';
+
+  @override
+  String get queueSortPrintTime => '打印时间';
+
+  @override
+  String get queueSortShortestFirst => '已开启“最短任务优先”，因此由服务器决定顺序。';
+
+  @override
+  String get queueTimesTitle => '各打印机型号的打印时间';
+
+  @override
+  String get ctrlDryDryerSlots => '烘干料槽';
+
+  @override
+  String get ctrlDrySlotNotLoaded => '未装载';
+
+  @override
+  String get ctrlDrySlotBypass => '旁路';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return '$count天前';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return '$count小时前';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => '正在加载推荐设置…';
+
+  @override
+  String get ctrlDryPlanFailed => '无法加载推荐设置，改用材料预设';
+
+  @override
+  String get ctrlDryPlanNoSettings => '烘干器中的料盘都没有烘干设置，改用材料预设';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp°C 高于料槽 $slots 可承受的温度',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool 需要 $temp°C，只能部分烘干';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return '料槽 $slots 需要 $temp°C，只能部分烘干';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours 小时由料槽 $slots 决定',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp°C 需要先把 $spools 的耗材末端从 AMS 入口拉出；保持装载时烘干器限制在 $safeTemp°C。';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return '使用 $temp°C，我会拉出';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return '使用 $temp°C，保持装载';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return '此 AMS 无法将 $spool 完全烘干。';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return '$spool 没有烘干设置，不计入温度。';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool（料槽 $slot）';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return '料槽 $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => '当前';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return '剩余 $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return '共 $time';
+  }
+
+  @override
+  String get ctrlDryRestart => '重新开始';
+
+  @override
+  String get ctrlDryRestartNotIdle => 'AMS 尚未完成停止上一个周期，因此没有启动新周期。请稍后再试。';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个料盘',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => '停止烘干？';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return '$ams 将立即停止加热，周期结束。';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => '打开料槽以分配料盘';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown => 'AMS 尚未报告其烘干器加热哪些料槽';
+
+  @override
+  String get ctrlDryRotate => '烘干时旋转料盘';
+
+  @override
+  String get ctrlDryRotateUnavailable => '此 AMS 有料槽已装载到工具头，料盘无法旋转。请先退回耗材。';
+
+  @override
+  String get externalSlotsTitle => '外置槽位';
+
+  @override
+  String get externalSlotsEdit => '命名并链接外置槽位';
+
+  @override
+  String get externalSlotsIntro =>
+      '为每个外置入口设置名称，也可以添加指向供料设备（送料器、干燥箱）页面的链接。链接可在槽位面板中打开。';
+
+  @override
+  String get externalSlotNameLink => '名称和链接';
+
+  @override
+  String get externalSlotName => '名称';
+
+  @override
+  String get externalSlotLink => '链接（可选）';
+
+  @override
+  String get externalSlotLinkInvalid => '请使用以 http:// 或 https:// 开头的地址。';
+
+  @override
+  String get externalSlotSave => '保存';
+
+  @override
+  String get externalSlotSaveFailed => '无法保存。请检查链接后重试。';
+
+  @override
+  String get externalSlotSaveError => '无法保存。请重试。';
+
+  @override
+  String get externalSlotLoadFailed => '无法加载名称。请重试。';
+
+  @override
+  String externalSlotOpen(String name) {
+    return '打开$name';
+  }
+
+  @override
+  String get externalSlotHasLink => '含链接';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return '混色耗材 · $count';
+  }
+
+  @override
+  String get sliceMixedHint => '由上方耗材的薄层交替打印而成，并未装入任何槽位。';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return '槽位 $n';
+  }
+
+  @override
+  String get sliceMixedTuned => '已调整';
+
+  @override
+  String get sliceMixedUnused => '不在此盘上';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return '调整槽位 $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return '$name 的占比';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name：$percent%（其余）';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return '起点 · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return '终点 · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => '每种耗材至少保留 1%。';
+
+  @override
+  String get sliceMixedBefore => '之前';
+
+  @override
+  String get sliceMixedAfter => '新';
+
+  @override
+  String get sliceMixedReset => '重置';
+
+  @override
+  String get sliceMixedSave => '保存';
+
+  @override
+  String get sliceMixedTune => '调整';
+
+  @override
+  String get sliceMixedSublayerOff => '关闭混色子层后，渐变混色会以 50/50 交替层打印。';
+
+  @override
+  String get sliceMixedTurnOn => '开启';
+
+  @override
+  String get sliceMixedVariableLayer => '混色子层已启用。与可变层高一同使用可能影响打印质量。';
+
+  @override
+  String get sliceMixedOrca =>
+      'OrcaSlicer 无法切片混色耗材。请在设置中将切片器切换为 Bambu Studio 后再切片此项目。';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to，$start% → $end%';
+  }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return '耗材设置：$slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot 设置';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint => '仅用于本次切片。留空的项沿用预设的值。';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return '使用文件中的耗材设置（$count）';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      '文件作者为此耗材修改的内容，针对制作该文件的打印机调校。你输入的值优先。';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return '文件：$value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return '为 $slot 使用文件中的$setting（$value）';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => '来自预设';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => '请输入数字';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => '请输入整数';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return '$min 至 $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return '大于 $min，最大 $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => '重置';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return '重置$setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => '保存';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => '喷嘴温度';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer => '喷嘴温度，首层';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => '流量比例';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => '回抽长度';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed => '最大体积速度';
 }

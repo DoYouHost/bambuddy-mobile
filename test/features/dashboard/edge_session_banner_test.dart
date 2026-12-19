@@ -298,7 +298,7 @@ void main() {
     expect(find.byType(EdgeSignInScreen), findsOneWidget);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     for (final kind in ['session', 'token']) {
       testWidgets('fits at text scale $scale, for a $kind', (tester) async {
         tester.view.physicalSize = const Size(360 * 3, 640 * 3);

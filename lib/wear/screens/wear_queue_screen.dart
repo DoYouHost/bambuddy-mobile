@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/format/duration_format.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../core/watch/wear_queue_op.dart';
@@ -51,10 +50,9 @@ class WearQueueEntry extends StatelessWidget {
 
 /// Where a job runs and how long it takes, the phone row's status line.
 String wearQueueJobLine(AppLocalizations l10n, QueueItem item) {
-  final seconds = item.printTimeSeconds;
   return [
     item.printerName ?? queueTargetLabel(l10n, item),
-    if (seconds != null) formatMinutes(l10n, seconds ~/ 60),
+    ?queueTimeLabel(l10n, item),
   ].join(' · ');
 }
 

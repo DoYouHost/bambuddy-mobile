@@ -2,8 +2,8 @@
 
 Copy-paste source for the Play Console "Main store listing" page.
 Default language: **English (en-US)**. Polish (pl-PL), German (de-DE), Spanish
-(es-ES), French (fr-FR), Simplified Chinese (zh-CN), European Portuguese (pt-PT) and
-Brazilian Portuguese (pt-BR) provided as additional translations — the eight
+(es-ES), French (fr-FR), Czech (cs-CZ), Simplified Chinese (zh-CN), European Portuguese (pt-PT) and
+Brazilian Portuguese (pt-BR) provided as additional translations — the nine
 languages the app ships in.
 
 ---
@@ -33,6 +33,10 @@ or endorsed by Bambu Lab.
 IMPORTANT: Bambuddy mobile requires your own running bambuddy server. It does not connect to
 Bambu Lab cloud on its own and will not work without a server to point it at.
 Newer features need a matching bambuddy server version.
+
+It also works with Printbuddy, a fork of bambuddy that adds Klipper, Mainsail, Fluidd, OctoPrint,
+PrusaLink, Prusa Connect and Elegoo printers next to Bambu Lab ones. What that server does not
+have is hidden in the app.
 
 MONITOR YOUR PRINTS
 • Live printer status: state, progress, layer, ETA and temperatures
@@ -108,6 +112,10 @@ WAŻNE: Bambuddy mobile wymaga własnego, działającego serwera bambuddy. Nie �
 z chmurą Bambu Lab i bez serwera, do którego ją skierujesz, nie działa.
 Nowsze funkcje wymagają odpowiednio nowego serwera bambuddy.
 
+Działa też z Printbuddy, forkiem bambuddy, który obok drukarek Bambu Lab obsługuje Klippera,
+Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect i Elegoo. Czego ten serwer nie ma, tego
+aplikacja nie pokazuje.
+
 MONITOROWANIE
 • Status drukarki na żywo: stan, postęp, warstwa, ETA i temperatury
 • Podgląd z kamery na żywo
@@ -181,6 +189,10 @@ WICHTIG: Bambuddy mobile erfordert deinen eigenen, laufenden bambuddy-Server. Di
 verbindet sich nicht eigenständig mit der Bambu-Lab-Cloud und funktioniert ohne einen
 konfigurierten Server nicht.
 Neuere Funktionen brauchen eine passende bambuddy-Server-Version.
+
+Sie funktioniert auch mit Printbuddy, einem Fork von bambuddy, der neben Bambu-Lab-Druckern
+Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect und Elegoo unterstützt. Was dieser
+Server nicht hat, blendet die App aus.
 
 DRUCKER ÜBERWACHEN
 • Live-Druckerstatus: Zustand, Fortschritt, Schicht, ETA und Temperaturen
@@ -259,6 +271,10 @@ conecta por sí sola a la nube de Bambu Lab y no funcionará sin un servidor al 
 conectarse.
 Las funciones más recientes requieren una versión compatible del servidor.
 
+También funciona con Printbuddy, una bifurcación de bambuddy que, además de las impresoras Bambu
+Lab, admite Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect y Elegoo. Lo que ese
+servidor no tiene, la app lo oculta.
+
 MONITORIZACIÓN
 • Estado de la impresora en directo: estado, progreso, capa, tiempo restante (ETA) y temperaturas
 • Vista en directo de la cámara
@@ -336,6 +352,9 @@ IMPORTANT : Bambuddy mobile nécessite votre propre serveur bambuddy en fonction
 L'application ne se connecte pas au cloud Bambu Lab de manière autonome et ne fonctionnera
 pas sans serveur vers lequel pointer.
 Les fonctions récentes demandent une version de serveur compatible.
+
+Compatible aussi avec Printbuddy, un fork de bambuddy qui ajoute Klipper, Mainsail, Fluidd,
+OctoPrint, PrusaLink, Prusa Connect et Elegoo. Ce que ce serveur n'a pas est masqué.
 
 SURVEILLANCE
 • État de l'imprimante en direct : statut, progression, couche, temps restant (ETA) et températures
@@ -432,6 +451,9 @@ A1、H2 和 P2 系列。
 云端，没有可指向的服务器就无法使用。
 较新的功能需要版本匹配的 bambuddy 服务器。
 
+它也适用于 Printbuddy（bambuddy 的一个分支），除 Bambu Lab 打印机外还支持 Klipper、Mainsail、Fluidd、
+OctoPrint、PrusaLink、Prusa Connect 和 Elegoo。该服务器没有的功能会在应用中隐藏。
+
 监控打印
 • 打印机实时状态：状态、进度、层数、预计剩余时间与温度
 • 实时摄像头画面
@@ -503,6 +525,10 @@ associada nem é apoiada pela Bambu Lab.
 IMPORTANTE: o Bambuddy mobile precisa de um servidor bambuddy seu, em funcionamento. Não se
 liga sozinho à cloud da Bambu Lab e não funciona sem um servidor para onde o apontar.
 As funcionalidades mais recentes exigem uma versão compatível do servidor.
+
+Funciona também com o Printbuddy, um fork do bambuddy que, além das impressoras Bambu Lab,
+suporta Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect e Elegoo. O que esse servidor
+não tem fica oculto na app.
 
 MONITORIZAÇÃO DAS IMPRESSÕES
 • Estado da impressora em direto: estado, progresso, camada, ETA e temperaturas
@@ -578,6 +604,10 @@ IMPORTANTE: o Bambuddy mobile precisa de um servidor bambuddy seu, em funcioname
 se conecta sozinho à nuvem da Bambu Lab e não funciona sem um servidor para apontar.
 Os recursos mais recentes exigem uma versão compatível do servidor.
 
+Funciona também com o Printbuddy, um fork do bambuddy que, além das impressoras Bambu Lab, é
+compatível com Klipper, Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect e Elegoo. O que esse
+servidor não tem fica oculto no app.
+
 MONITORE AS IMPRESSÕES
 • Status da impressora ao vivo: estado, progresso, camada, ETA e temperaturas
 • Imagem da câmera ao vivo
@@ -628,6 +658,75 @@ Código-fonte: https://github.com/DoYouHost/bambuddy-mobile
 
 "Bambu Lab" e "Bambu" são marcas registradas de seus respectivos proprietários. O Bambuddy
 mobile é um app independente, feito pela comunidade, e não tem vínculo com a Bambu Lab.
+```
+
+---
+
+## Czech translation (cs-CZ) — optional
+
+### Short description (max 80 chars)
+```
+Neoficiální aplikace pro správu tiskáren Bambu Lab přes vlastní server bambuddy.
+```
+
+### Full description (max 4000 chars)
+```
+Bambuddy mobile je aplikace pro Android a Wear OS ke sledování a ovládání 3D tiskáren
+Bambu Lab přes vlastní server „bambuddy“. Funguje s tiskárnami podporovanými vaším
+serverem včetně řad X1, P1, A1, H2 a P2.
+
+Jde o neoficiální aplikaci s otevřeným zdrojovým kódem. NENÍ oficiální aplikací
+Bambu Lab a není s touto společností propojena ani jí schválena.
+
+Důležité: Bambuddy mobile vyžaduje váš vlastní běžící server bambuddy. Sama se
+nepřipojuje ke cloudu Bambu Lab a bez připojení k serveru nefunguje.
+
+Funguje také s Printbuddy, forkem bambuddy, který vedle tiskáren Bambu Lab podporuje Klipper,
+Mainsail, Fluidd, OctoPrint, PrusaLink, Prusa Connect a Elegoo. Co tento server neumí, to
+aplikace skrývá.
+
+Sledování tisků
+• Živý stav tiskáren: stav, průběh, vrstva, odhad dokončení a teploty
+• Živý náhled z kamery
+• Trvalé oznámení během tisku s aktuálním průběhem
+• Nastavitelná upozornění na události tisku a hardwarové chyby (HMS)
+
+Ovládání tiskáren
+• Pozastavení, pokračování a zastavení tisku
+• Potvrzení prázdné podložky a spuštění další úlohy ve frontě
+• Změna pořadí a správa tiskové fronty
+• Slicování souborů slicerem na vašem serveru
+
+Správa filamentu a vybavení
+• Přehled zásob cívek a jejich přiřazení ke slotům AMS
+• Skenování QR kódů cívek kamerou pro rychlé otevření cívky
+• Ovládání chytrých zásuvek a sledování příkonu
+• Záznam údržby s připomenutím
+
+Další možnosti
+• Archiv tisků a statistiky
+• Knihovna souborů s importem z MakerWorld a Manyfold
+• Přehled projektů, podložek a dílů
+• Nástěnný režim: trvale zapnutý přehled na šířku pro telefon či tablet ve stojánku,
+  živá kamera, dlaždice stavů a boční panel s aktivními chybami a tiskovou frontou
+• Widget na domovské obrazovce se stavem tiskárny a zkratkou ke skenování cívek
+• Doprovodná aplikace pro Wear OS: sledování stavu a ovládání tisku z hodinek
+
+Soukromí
+Při používání Bambuddy mobile spolupracuje se serverem bambuddy, který si nastavíte. Ze
+serveru vývojáře také stahuje novinky DoYouHost (lze je vypnout) a anonymní statistiky
+používání odesílá, jen když s nimi souhlasíte. Neobsahuje reklamy ani cloudový účet.
+Přihlašovací údaje ukládá do šifrovaného úložiště chráněného Android Keystore ve vašem
+zařízení a posílá je pouze vašemu serveru. Pokud se rozhodnete nahlásit chybu z aplikace,
+váš popis a diagnostický záznam, který si předem přečtete, budou zveřejněny jako veřejné
+hlášení na GitHubu. Žádné hlášení se neodešle, dokud se k tomu sami nerozhodnete.
+
+Otevřený zdrojový kód
+Bambuddy mobile je svobodný software pod licencí AGPL-3.0.
+Zdrojový kód: https://github.com/DoYouHost/bambuddy-mobile
+
+„Bambu Lab“ a „Bambu“ jsou ochranné známky příslušného vlastníka. Bambuddy mobile
+je nezávislá komunitní doprovodná aplikace a není propojena se společností Bambu Lab.
 ```
 
 ---

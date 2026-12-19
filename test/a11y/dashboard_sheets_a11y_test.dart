@@ -338,6 +338,7 @@ void main() {
   );
   _card(
     'movement sheet, dual nozzle',
+    alsoIn: const ['de'],
     status: _status(6, _idle),
     arrange: (tester) async {
       await _openDetails(tester);
@@ -418,6 +419,35 @@ void main() {
     shows: byLogId('drying.start'),
   );
   _card(
+    'drying sheet, slots open',
+    status: _status(1, _idle),
+    arrange: (tester) async {
+      await openDrying(tester);
+      await a11yTap(tester, byLogId('drying.slots_toggle'));
+    },
+    shows: a11yByLogIdStarting('drying.slot'),
+  );
+  _card(
+    'drying sheet, stop confirmation',
+    status: _status(1, {..._idle, 'ams': _drying(1)}),
+    overrides: [inertStatusesOverride],
+    arrange: (tester) async {
+      await openDrying(tester);
+      await a11yTap(tester, byLogId('drying.stop'));
+    },
+    shows: find.text(pl.ctrlDryStopTitle),
+  );
+  _card(
+    'drying sheet, changing a running cycle',
+    status: _status(1, {..._idle, 'ams': _drying(1)}),
+    overrides: [inertStatusesOverride],
+    arrange: (tester) async {
+      await openDrying(tester);
+      await a11yTap(tester, byLogId('drying.change'));
+    },
+    shows: byLogId('drying.restart'),
+  );
+  _card(
     'drying sheet, filament menu',
     status: _status(1, _idle),
     arrange: (tester) async {
@@ -457,6 +487,9 @@ void main() {
   _card(
     'drying sheet, running',
     status: _status(1, {..._idle, 'ams': _drying(1)}),
+    // The sheet reads the unit live from the printer's statuses, which here
+    // would be the demo's idle X1 Carbon, not the running one under test.
+    overrides: [inertStatusesOverride],
     arrange: openDrying,
     shows: byLogId('drying.stop'),
   );
@@ -784,6 +817,10 @@ List<Object?> _drying(int id) {
     ...units.first! as Map<String, dynamic>,
     'dry_time': 180,
     'dry_status': 2,
+    // What Bambuddy started it with: the bar needs the length.
+    'dry_target_temp': 55,
+    'dry_filament': 'PLA',
+    'dry_duration_hours': 8,
   };
   return units;
 }
@@ -871,6 +908,7 @@ void _card(
   List<Override> overrides = const [],
   Future<void> Function(WidgetTester tester)? arrange,
   required Finder shows,
+  List<String> alsoIn = const [],
 }) {
   assert((demoId == null) != (status == null && printer == null));
   a11ySurface(
@@ -888,6 +926,7 @@ void _card(
     ),
     arrange: arrange,
     shows: shows,
+    alsoIn: alsoIn,
   );
 }
 

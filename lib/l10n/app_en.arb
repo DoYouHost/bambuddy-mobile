@@ -819,7 +819,7 @@
     }
   },
   "archiveFilamentSaved": "Filament weight saved",
-  "archiveFilamentUnsupported": "This server doesn't store a typed-in filament weight yet. Update bambuddy.",
+  "archiveFilamentUnsupported": "This server doesn't store a typed-in filament weight yet. Update the server.",
   "archiveHasTimelapse": "Has a timelapse",
   "archiveHasPhotos": "{count, plural, =1{Has a photo} other{Has {count} photos}}",
   "@archiveHasPhotos": {
@@ -1417,7 +1417,7 @@
   "errClientCertRefused": "The server needs a valid client certificate",
   "errConnection": "Connection error",
   "errMalformedResponse": "Malformed server response",
-  "errNotBambuddy": "This address is not a Bambuddy server — check the port and remove any path after it.",
+  "errNotBambuddy": "This address is not a Bambuddy-compatible server — check the port and remove any path after it.",
   "errInvalidCredentials": "Invalid username or password",
   "errTwoFactorUnsupported": "Account requires 2FA — not supported in this version. Use an API key (Settings → API Keys on the server).",
   "errTwoFactorCodeRejected": "Wrong code — check it and try again.",
@@ -2335,7 +2335,7 @@
       }
     }
   },
-  "inventoryBulkEditUnsupported": "This server is too old for mass edit. Update bambuddy, or edit the spools one at a time.",
+  "inventoryBulkEditUnsupported": "This server is too old for mass edit. Update the server, or edit the spools one at a time.",
   "inventoryBulkEditConfirmSuppliers": "The suppliers are added to every selected spool.",
   "inventoryApply": "Apply",
   "inventoryLabelsTitle": "Print spool labels",
@@ -4515,7 +4515,7 @@
     "description": "Sentence beside that checkmark button. It is what lets the button be an icon alone — shorten this and the banner stops saying what it is about."
   },
   "plateClearedSnack": "Plate marked as cleared",
-  "plateClearNeedsOnline": "This server releases the plate only while the printer is connected. Update bambuddy to do it on a printer that is switched off.",
+  "plateClearNeedsOnline": "This server releases the plate only while the printer is connected. Update the server to do it on a printer that is switched off.",
   "pfmTitle": "File Manager",
   "pfmTooltip": "Files on printer",
   "pfmStorageUsed": "Used: {size}",
@@ -5609,7 +5609,7 @@
   "@outcomeCleared": {
     "description": "Confirmation after a print's verdict was removed"
   },
-  "outcomeUnsupported": "The server did not store the verdict. Update bambuddy to record print outcomes.",
+  "outcomeUnsupported": "The server did not store the verdict. Update the server to record print outcomes.",
   "@outcomeUnsupported": {
     "description": "Shown when the server answered but did not store the verdict (a server older than the feature)"
   },
@@ -9246,5 +9246,567 @@
   "usageNotSentSecrets": "Server address, passwords and keys",
   "usageNotSentDevice": "Phone model",
   "usageSentServer": "Version of your bambuddy server, numbers only",
-  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server."
+  "usageServerNote": "Counted with Aptabase, open-source software, on the developer's own server.",
+  "addPrinterType": "Printer type",
+  "addPrinterHost": "Host name or IP address",
+  "addPrinterPrinterUuid": "Printer UUID",
+  "addPrinterOctoprintUrl": "OctoPrint URL",
+  "addPrinterApiUrl": "API URL (optional)",
+  "addPrinterApiUrlHelp": "Only for another port or a reverse proxy.",
+  "addPrinterTokenOptional": "API token (optional)",
+  "addPrinterApiKey": "API key",
+  "addPrinterPassword": "Password or API key",
+  "addPrinterAccessToken": "Access token",
+  "addPrinterUsername": "Username",
+  "addPrinterUsernameHelp": "Leave empty for maker.",
+  "addPrinterRevealSecret": "Show key or token",
+  "addPrinterHideSecret": "Hide key or token",
+  "addPrinterConnectionNoteHttp": "The server verifies the connection before saving, so a wrong address or key is reported and nothing is created.",
+  "addPrinterErrConnectionHttp": "Could not connect to the printer. Check the address and the key or token.",
+  "addPrinterErrOctoprintKey": "OctoPrint did not accept the API key. Copy a user or application key from its settings.",
+  "addPrinterErrOctoprintPermissions": "The OctoPrint key lacks permissions: {permissions}.",
+  "@addPrinterErrOctoprintPermissions": {
+    "placeholders": {
+      "permissions": {
+        "type": "String"
+      }
+    }
+  },
+  "editPrinterPowerWatts": "Power while printing (W)",
+  "editPrinterPowerWattsHelp": "Average draw, for the energy estimate. Leave empty for none.",
+  "editPrinterPowerWattsInvalid": "Enter a number from 0 to 10000",
+  "controllerMoveUnsupported": "This printer's firmware takes no movement commands.",
+  "controllerNoTargetControl": "This printer's firmware takes no target here.",
+  "cameraNotSetUp": "No camera is set up for this printer",
+  "pfmUpload": "Upload file",
+  "pfmUploading": "Uploading…",
+  "pfmUploadUnsupported": "Only G-code, BGCode and 3MF files can be sent to a printer",
+  "pfmUploaded": "{name} uploaded",
+  "@pfmUploaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmUploadExistsTitle": "Already on the printer",
+  "pfmUploadExistsBody": "{name} is already in this folder.",
+  "@pfmUploadExistsBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmKeepBoth": "Keep both",
+  "pfmReplace": "Replace",
+  "pfmKeepBothDesc": "Saves the new file as a numbered copy.",
+  "pfmReplaceDesc": "Overwrites the file on the printer.",
+  "pfmPrint": "Print",
+  "pfmPrintConfirmTitle": "Start printing?",
+  "pfmPrintConfirmBody": "Print {file} on {printer} now? It starts as soon as you confirm.",
+  "@pfmPrintConfirmBody": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      },
+      "printer": {
+        "type": "String"
+      }
+    }
+  },
+  "pfmPrintStarted": "Printing {file}",
+  "@pfmPrintStarted": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "demoServerBody": "Which server do you run?",
+  "demoBambuddyDesc": "Bambu Lab printers",
+  "demoPrintbuddyDesc": "Klipper and OctoPrint too",
+  "editPrinterAbrasiveWearCost": "Abrasive wear cost per printing hour ({currency})",
+  "@editPrinterAbrasiveWearCost": {
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "zł"
+      }
+    }
+  },
+  "editPrinterAbrasiveWearCostHelp": "For carbon and glass fiber filaments (CF, GF): charged on their share of the print. Empty uses the normal rate.",
+  "queueTimeUpTo": "up to {duration}",
+  "@queueTimeUpTo": {
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "2 h 5 min"
+      }
+    }
+  },
+  "queueSortPosition": "Position",
+  "@queueSortPosition": {
+    "description": "Queue sort option: the order the server keeps the jobs in."
+  },
+  "queueSortSchedule": "Schedule",
+  "@queueSortSchedule": {
+    "description": "Queue sort option: by the time a job is scheduled to start."
+  },
+  "queueSortPrintTime": "Print time",
+  "@queueSortPrintTime": {
+    "description": "Queue sort option: by how long a job prints, shortest first."
+  },
+  "queueSortShortestFirst": "Shortest job first is on, so the server sets the order.",
+  "@queueSortShortestFirst": {
+    "description": "Shown when the queue's sort button is tapped while the server's shortest-job-first setting is on."
+  },
+  "queueTimesTitle": "Print time per printer model",
+  "@queueTimesTitle": {
+    "description": "Title of the sheet that lists the print time of each version of a job offered for several printer models."
+  },
+  "ctrlDryDryerSlots": "Dryer slots",
+  "@ctrlDryDryerSlots": {
+    "description": "Heading of the list of slots a dryer heats, in the drying sheet."
+  },
+  "ctrlDrySlotNotLoaded": "not loaded",
+  "@ctrlDrySlotNotLoaded": {
+    "description": "Tag on a dryer slot whose spool the printer reports missing, though the inventory says it is there."
+  },
+  "ctrlDrySlotBypass": "bypass",
+  "@ctrlDrySlotBypass": {
+    "description": "Tag on a dryer slot whose filament is fed through the hotend's bypass inlet."
+  },
+  "ctrlDryAgoDays": "{count}d ago",
+  "@ctrlDryAgoDays": {
+    "description": "How long ago a spool was dried, in days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryAgoHours": "{count}h ago",
+  "@ctrlDryAgoHours": {
+    "description": "How long ago a spool was dried, in hours.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryPlanLoading": "Loading the recommended settings…",
+  "@ctrlDryPlanLoading": {
+    "description": "Shown while the drying sheet waits for the server's recommended settings."
+  },
+  "ctrlDryPlanFailed": "Couldn't load the recommended settings, showing the material preset instead",
+  "@ctrlDryPlanFailed": {
+    "description": "Shown when the drying plan could not be read; the sheet uses the material preset."
+  },
+  "ctrlDryPlanNoSettings": "No spool in the dryer has drying settings, showing the material preset",
+  "@ctrlDryPlanNoSettings": {
+    "description": "Shown when no spool in the dryer has drying settings."
+  },
+  "ctrlDryOverLimit": "{count, plural, one{{temp} °C is above the limit of slot {slots}} other{{temp} °C is above the limit of slots {slots}}}",
+  "@ctrlDryOverLimit": {
+    "description": "Warning under the dryer slots: the chosen temperature is above what the spool in some slots takes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "temp": {
+        "type": "int"
+      },
+      "slots": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryWantsTemp": "{spool} wants {temp} °C and will only partly dry",
+  "@ctrlDryWantsTemp": {
+    "description": "Note under the dryer slots: one spool needs a higher temperature than the dryer will run.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      },
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryWantsTempSlots": "Slots {slots} want {temp} °C and will only partly dry",
+  "@ctrlDryWantsTempSlots": {
+    "description": "Note under the dryer slots: several slots need a higher temperature than the dryer will run.",
+    "placeholders": {
+      "slots": {
+        "type": "String"
+      },
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryTimeBy": "{count, plural, one{{hours} h set by slot {slots}} other{{hours} h set by slots {slots}}}",
+  "@ctrlDryTimeBy": {
+    "description": "Note under the dryer slots: which slots set the drying time.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      },
+      "slots": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryPullOut": "{temp} °C needs the filament end of {spools} pulled out of the AMS inlet; while it stays loaded the dryer is held to {safeTemp} °C.",
+  "@ctrlDryPullOut": {
+    "description": "Note: a temperature above the inlet limit needs the spools' filament ends pulled out of the AMS inlet.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      },
+      "spools": {
+        "type": "String"
+      },
+      "safeTemp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryPullOutFirst": "Use {temp} °C, I'll pull it out",
+  "@ctrlDryPullOutFirst": {
+    "description": "Button: use the higher temperature and pull the filament out first.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryKeepLoaded": "Use {temp} °C, keep it loaded",
+  "@ctrlDryKeepLoaded": {
+    "description": "Button: use the inlet-safe temperature and keep the filament loaded.",
+    "placeholders": {
+      "temp": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryNotFullyDryable": "This AMS can't dry {spool} completely.",
+  "@ctrlDryNotFullyDryable": {
+    "description": "Note: the AMS cannot dry this spool completely.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryNoSettingsFor": "No drying settings for {spool}, it does not count toward the temperature.",
+  "@ctrlDryNoSettingsFor": {
+    "description": "Note: a spool has no drying settings and so does not count toward the temperature.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDrySpoolSlot": "{spool} (slot {slot})",
+  "@ctrlDrySpoolSlot": {
+    "description": "A spool with its slot, in a sentence.",
+    "placeholders": {
+      "spool": {
+        "type": "String"
+      },
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDrySlotN": "Slot {slot}",
+  "@ctrlDrySlotN": {
+    "description": "A slot named by its number when it holds no spool the sheet can name.",
+    "placeholders": {
+      "slot": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryStatNow": "Now",
+  "@ctrlDryStatNow": {
+    "description": "Label of the dryer's current temperature reading in the running cycle."
+  },
+  "ctrlDryLeft": "{time} left",
+  "@ctrlDryLeft": {
+    "description": "Time left in a drying cycle; {time} is replaced by the time and shown large.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryOfTotal": "of {time}",
+  "@ctrlDryOfTotal": {
+    "description": "The length of the whole drying cycle, beside the time left.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDryRestart": "Restart",
+  "@ctrlDryRestart": {
+    "description": "Button in the drying sheet of a running cycle: stop it and start a new one with the chosen settings."
+  },
+  "ctrlDryRestartNotIdle": "The AMS has not finished stopping the last cycle, so the new one was not started. Try again in a moment.",
+  "@ctrlDryRestartNotIdle": {
+    "description": "Shown when the AMS had not finished stopping the last cycle and so the new one was not started."
+  },
+  "ctrlDrySpools": "{count, plural, one{{count} spool} other{{count} spools}}",
+  "@ctrlDrySpools": {
+    "description": "How many spools a dryer holds, on the collapsed slot row.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ctrlDryStopTitle": "Stop drying?",
+  "@ctrlDryStopTitle": {
+    "description": "Title of the confirmation before stopping a drying cycle."
+  },
+  "ctrlDryStopBody": "{ams} stops heating now and the cycle ends.",
+  "@ctrlDryStopBody": {
+    "description": "Body of the confirmation before stopping a drying cycle; {ams} names the unit.",
+    "placeholders": {
+      "ams": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrlDrySlotAssign": "Opens the slot to assign a spool",
+  "@ctrlDrySlotAssign": {
+    "description": "Screen-reader hint on a dryer slot row that opens the slot to assign a spool."
+  },
+  "ctrlDryDryerSlotsUnknown": "The AMS has not reported which slots its dryer heats yet",
+  "@ctrlDryDryerSlotsUnknown": {
+    "description": "Shown in the drying sheet of an AMS 3H that has not reported which slots its dryer heats yet."
+  },
+  "ctrlDryRotate": "Rotate spool during drying",
+  "@ctrlDryRotate": {
+    "description": "Switch in the drying sheet: turn the unit's spools during the cycle."
+  },
+  "ctrlDryRotateUnavailable": "A slot in this AMS is loaded to the toolhead, so its spools can't turn. Retract the filament first.",
+  "@ctrlDryRotateUnavailable": {
+    "description": "Why the rotate switch is off: a slot of the unit is loaded to the toolhead."
+  },
+  "externalSlotsTitle": "External slots",
+  "externalSlotsEdit": "Name and link external slots",
+  "externalSlotsIntro": "Give each external input a name and, optionally, a link to the page of the device that feeds it (a feeder, a dryer). The link opens from the slot’s sheet.",
+  "externalSlotNameLink": "Name and link",
+  "externalSlotName": "Name",
+  "externalSlotLink": "Link (optional)",
+  "externalSlotLinkInvalid": "Use an address starting with http:// or https://.",
+  "externalSlotSave": "Save",
+  "externalSlotSaveFailed": "Could not save. Check the links and try again.",
+  "externalSlotSaveError": "Could not save. Try again.",
+  "externalSlotLoadFailed": "Could not load the names. Try again.",
+  "externalSlotOpen": "Open {name}",
+  "@externalSlotOpen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "externalSlotHasLink": "Has a link",
+  "sliceMixedHeading": "Mixed filament · {count}",
+  "@sliceMixedHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedHint": "Printed by alternating thin layers of the filaments above. Not loaded in a slot.",
+  "sliceMixedSlot": "Slot {n}",
+  "@sliceMixedSlot": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedTuned": "Tuned",
+  "sliceMixedUnused": "Not on this plate",
+  "sliceMixedTuneTitle": "Tune slot {n}",
+  "@sliceMixedTuneTitle": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedShareOf": "Share of {name}",
+  "@sliceMixedShareOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedRemainder": "{name}: {percent}% (the rest)",
+  "@sliceMixedRemainder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedGradientStart": "Start · {name}",
+  "@sliceMixedGradientStart": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedGradientEnd": "End · {name}",
+  "@sliceMixedGradientEnd": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceMixedMinShare": "Each filament keeps at least 1%.",
+  "sliceMixedBefore": "Before",
+  "sliceMixedAfter": "New",
+  "sliceMixedReset": "Reset",
+  "sliceMixedSave": "Save",
+  "sliceMixedTune": "Tune",
+  "sliceMixedSublayerOff": "Gradient mixes print as alternating 50/50 layers with mixed-color sublayers off.",
+  "sliceMixedTurnOn": "Turn it on",
+  "sliceMixedVariableLayer": "Mixed-color sublayer is enabled. Using it with variable layer height may affect print quality.",
+  "sliceMixedOrca": "OrcaSlicer can’t slice mixed-color filaments. Switch the slicer to Bambu Studio in Settings to slice this project.",
+  "sliceMixedShare": "{name} {percent}%",
+  "@sliceMixedShare": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceMixedGradientRecipe": "{from} → {to}, {start}% → {end}%",
+  "@sliceMixedGradientRecipe": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceFilamentSettingsOpen": "Filament settings: {slot}",
+  "@sliceFilamentSettingsOpen": {
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsTitle": "{slot} settings",
+  "@sliceFilamentSettingsTitle": {
+    "placeholders": {
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsHint": "For this slice only. Empty fields keep the preset’s value.",
+  "sliceFilamentSettingsUseFile": "Use the file’s filament settings ({count})",
+  "@sliceFilamentSettingsUseFile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceFilamentSettingsUseFileHint": "What the file’s designer changed for this filament, tuned for the printer it was made for. A value you type wins.",
+  "sliceFilamentSettingsFileValue": "File {value}",
+  "@sliceFilamentSettingsFileValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsUseFileValue": "Use the file’s {setting} ({value}) for {slot}",
+  "@sliceFilamentSettingsUseFileValue": {
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "slot": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsFromPreset": "From preset",
+  "sliceFilamentSettingsNotNumber": "Enter a number",
+  "sliceFilamentSettingsNotWhole": "Enter a whole number",
+  "sliceFilamentSettingsRange": "From {min} to {max}",
+  "@sliceFilamentSettingsRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsRangeAbove": "More than {min}, up to {max}",
+  "@sliceFilamentSettingsRangeAbove": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsReset": "Reset",
+  "sliceFilamentSettingsResetField": "Reset {setting}",
+  "@sliceFilamentSettingsResetField": {
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceFilamentSettingsSave": "Save",
+  "sliceFilamentSettingNozzleTemperature": "Nozzle temperature",
+  "sliceFilamentSettingNozzleTemperatureFirstLayer": "Nozzle temperature, first layer",
+  "sliceFilamentSettingFlowRatio": "Flow ratio",
+  "sliceFilamentSettingRetractionLength": "Retraction length",
+  "sliceFilamentSettingMaxVolumetricSpeed": "Max volumetric speed"
 }

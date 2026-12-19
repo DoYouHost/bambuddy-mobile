@@ -24,6 +24,8 @@ class PrintVariant {
     this.plateId,
     this.plateReported = false,
     this.filamentOverrides,
+    this.printTimeSeconds,
+    this.fileAvailable = true,
   });
 
   factory PrintVariant.fromJson(Map<String, dynamic> json) =>
@@ -54,6 +56,16 @@ class PrintVariant {
   /// could be another print's.
   @JsonKey(readValue: _plateReported)
   final bool plateReported;
+
+  /// This candidate's own estimate for its plate (#3823); null from a server
+  /// before it, and for a file the server could read no time from.
+  final int? printTimeSeconds;
+
+  /// Its file is not deleted or in the trash (#3823). The scheduler never
+  /// dispatches one that is not, so its time counts for nothing. True from a
+  /// server that does not say.
+  @JsonKey(defaultValue: true)
+  final bool fileAvailable;
 
   /// The colours picked for this candidate, as `QueueItem.filamentOverrides`.
   @JsonKey(fromJson: _overridesFromJson)

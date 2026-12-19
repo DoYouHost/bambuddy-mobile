@@ -5,6 +5,7 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:bambuddy_mobile/core/diagnostics/notif_probe.dart';
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/notifications/hms_catalog.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
@@ -34,6 +35,7 @@ PrinterStatus _status({
   String? name,
   bool? connected,
   int? layerNum,
+  int? totalLayers,
   int? stgCur,
   bool? awaitingPlateClear,
   List<HmsError>? hms,
@@ -50,6 +52,7 @@ PrinterStatus _status({
   currentPrint: job,
   connected: connected,
   layerNum: layerNum,
+  totalLayers: totalLayers,
   stgCur: stgCur,
   awaitingPlateClear: awaitingPlateClear,
   hmsErrors: hms,
@@ -642,9 +645,11 @@ void main() {
     RecordingNotifications fake, {
     TimerFactory? timer,
     String? Function(HmsError)? hmsDescribe,
+    PrinterProvider? Function(int)? providerOf,
   }) => PrintMonitor(
     fake,
     serverUrl: _server,
+    providerOf: providerOf,
     prefs: _allOn,
     l10n: () => en,
     timerFactory: timer,
@@ -1191,6 +1196,154 @@ void main() {
       expect(alertById(fake, bandId(5))?['title'], '50% printed');
     },
   );
+
+  // What an OctoPrint, and a Klipper whose G-code names no layers, send for the
+  // whole job.
+  PrinterStatus layerless(double progress, {int stage = -1, int total = 0}) =>
+      _status(
+        state: 'RUNNING',
+        job: 'x',
+        progress: progress,
+        layerNum: 0,
+        totalLayers: total,
+        stgCur: stage,
+      );
+
+  PrintMonitor monitorOf(RecordingNotifications fake, PrinterProvider p) =>
+      monitorAll(fake, providerOf: (_) => p);
+
+  testAt('milestones: a printer that is no Bambu is judged by its percent', (
+    _,
+  ) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.octoprint);
+    m.update({1: layerless(2)});
+    m.update({1: layerless(30)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(25));
+    // A Klipper that knows the total but never the current layer.
+    m.update({1: layerless(55, total: 120)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(50));
+  });
+
+  testAt('milestones: priming such a job mid-way latches what is past', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.klipper);
+    m.update({1: layerless(60)});
+    m.update({1: layerless(61)});
+    expect(fake.alerts, isEmpty);
+    m.update({1: layerless(76)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(75));
+  });
+
+  testAt('milestones: a named stage still holds it', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.klipper);
+    m.update({1: layerless(2)});
+    m.update({1: layerless(30, stage: 2)});
+    expect(fake.alerts, isEmpty);
+  });
+
+  testAt('milestones: a Bambu at layer 0 with no total yet stays held', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.bambu);
+    m.update({1: layerless(2)});
+    m.update({1: layerless(85)});
+    expect(fake.alerts, isEmpty);
+  });
+
+  testAt('milestones: a PrusaLink threshold waits for a second frame', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.prusalink);
+    m.update({1: layerless(2)});
+    // One stray 75 %, then the real figure: nothing.
+    m.update({1: layerless(76)});
+    m.update({1: layerless(3)});
+    expect(fake.alerts, isEmpty);
+    m.update({1: layerless(26)});
+    expect(fake.alerts, isEmpty);
+    m.update({1: layerless(27)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(25));
+  });
+
+  testAt('milestones: another printer\'s frame is no second sample', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorOf(fake, PrinterProvider.prusalink);
+    final stray = layerless(76);
+    PrinterStatus other(double temp) =>
+        _status(id: 2, state: 'IDLE', temps: {'bed': temp});
+    m.update({1: layerless(2), 2: other(20)});
+    m.update({1: stray, 2: other(20)});
+    m.update({1: stray, 2: other(21)});
+    m.update({1: stray, 2: other(22)});
+    expect(fake.alerts, isEmpty);
+  });
+
+  testAt('milestones: a roster that comes late announces nothing past', (_) {
+    final fake = RecordingNotifications();
+    PrinterProvider? listed;
+    final m = monitorAll(fake, providerOf: (_) => listed);
+    m.update({1: layerless(60)});
+    listed = PrinterProvider.klipper;
+    m.update({1: layerless(61)});
+    expect(fake.alerts.where((a) => a['id'] == bandId(5)), isEmpty);
+    m.update({1: layerless(76)});
+    expect(alertById(fake, bandId(5))?['title'], en.notifMilestoneTitle(75));
+  });
+
+  // The roster lands between the first frame and the second.
+  (RecordingNotifications, PrintMonitor, void Function()) lateRoster(
+    PrinterProvider provider,
+  ) {
+    final fake = RecordingNotifications();
+    PrinterProvider? listed;
+    final m = monitorAll(fake, providerOf: (_) => listed);
+    return (fake, m, () => listed = provider);
+  }
+
+  Iterable<Object?> milestoneTitles(RecordingNotifications fake) =>
+      fake.alerts.where((a) => a['id'] == bandId(5)).map((a) => a['title']);
+
+  testAt('milestones: a crossing in the roster\'s own frame still fires', (_) {
+    final (fake, m, list) = lateRoster(PrinterProvider.klipper);
+    m.update({1: layerless(24)});
+    list();
+    m.update({1: layerless(25)});
+    expect(milestoneTitles(fake), [en.notifMilestoneTitle(25)]);
+  });
+
+  testAt('milestones: a stray frame as the roster lands silences nothing', (_) {
+    final (fake, m, list) = lateRoster(PrinterProvider.prusalink);
+    m.update({1: layerless(3)});
+    list();
+    m.update({1: layerless(76)});
+    m.update({1: layerless(26)});
+    m.update({1: layerless(27)});
+    expect(milestoneTitles(fake), [en.notifMilestoneTitle(25)]);
+  });
+
+  testAt('milestones: a percentage carried into a named stage is not past', (
+    _,
+  ) {
+    final (fake, m, list) = lateRoster(PrinterProvider.klipper);
+    m.update({1: layerless(85, stage: 2)});
+    list();
+    m.update({1: layerless(85, stage: 2)});
+    m.update({1: layerless(1)});
+    m.update({1: layerless(26)});
+    expect(milestoneTitles(fake), [en.notifMilestoneTitle(25)]);
+  });
+
+  testAt('milestones: the last job\'s 100 % is not past for a new one', (_) {
+    final (fake, m, list) = lateRoster(PrinterProvider.klipper);
+    m.update({1: _status(state: 'IDLE')});
+    final stale = layerless(100);
+    m.update({1: stale});
+    list();
+    m.update({1: stale});
+    m.update({1: layerless(1)});
+    m.update({1: layerless(26)});
+    expect(milestoneTitles(fake), [en.notifMilestoneTitle(25)]);
+  });
 
   testAt('milestones: priming mid-print still latches the thresholds', (_) {
     final fake = RecordingNotifications();

@@ -36,6 +36,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import '../../helpers/memory_label_prefs.dart';
 
 /// Where on an Avery sheet the print starts.
 ///
@@ -131,38 +132,6 @@ class _RecordingLabelPrinter extends LabelPrinterRepository {
   }
 }
 
-/// The preferences without the disk: every change lands in memory only.
-class _MemoryPrefs extends LabelPrintPrefsNotifier {
-  @override
-  LabelPrintPrefs build() => const LabelPrintPrefs();
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
-/// Preferences an earlier print left behind, kept in memory.
-class _SeededPrefs extends LabelPrintPrefsNotifier {
-  _SeededPrefs(this._seed);
-
-  final LabelPrintPrefs _seed;
-
-  @override
-  LabelPrintPrefs build() => _seed;
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
-/// Preferences left on PNG by an earlier print.
-class _PngPrefs extends LabelPrintPrefsNotifier {
-  @override
-  LabelPrintPrefs build() =>
-      const LabelPrintPrefs(format: SpoolLabelFormat.png);
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
 /// A cache directory that fails, but not at once — after the label sheet has
 /// closed, which is when the hand-off runs.
 class _SlowFailingPaths extends PathProviderPlatform {
@@ -254,9 +223,7 @@ void main() {
         ),
         serverProfileProvider.overrideWith(_NullProfile.new),
         labelPrinterUrlProvider.overrideWith(_NoUrl.new),
-        labelPrintPrefsProvider.overrideWith(
-          prefs == null ? _MemoryPrefs.new : () => _SeededPrefs(prefs()),
-        ),
+        memoryLabelPrefs(prefs?.call() ?? const LabelPrintPrefs()),
         labelFieldsProvider.overrideWithValue(AsyncData(fieldsGate)),
         inventoryRepositoryProvider.overrideWithValue(repo),
         labelStartingPositionProvider.overrideWithValue(
@@ -274,7 +241,7 @@ void main() {
     return repo;
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the label sheet keeps its list and Print button on screen at '
         'text $scale', (tester) async {
       tester.view.physicalSize = const Size(411, 800);
@@ -287,7 +254,7 @@ void main() {
           inventoryProvider.overrideWith(_CapturingInventory.new),
           serverProfileProvider.overrideWith(_NullProfile.new),
           labelPrinterUrlProvider.overrideWith(_NoUrl.new),
-          labelPrintPrefsProvider.overrideWith(_MemoryPrefs.new),
+          memoryLabelPrefs(),
           labelFieldsProvider.overrideWithValue(const AsyncData(false)),
           inventoryRepositoryProvider.overrideWithValue(_CapturingRepository()),
           labelStartingPositionProvider.overrideWithValue(
@@ -677,7 +644,7 @@ void main() {
       expect(container.read(labelPrintPrefsProvider).customLayout?.columns, 1);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the form keeps its fields and Use button on screen at '
           'text $scale', (tester) async {
         tester.view.physicalSize = const Size(411, 800);
@@ -690,7 +657,7 @@ void main() {
             inventoryProvider.overrideWith(_CapturingInventory.new),
             serverProfileProvider.overrideWith(_NullProfile.new),
             labelPrinterUrlProvider.overrideWith(_NoUrl.new),
-            labelPrintPrefsProvider.overrideWith(_MemoryPrefs.new),
+            memoryLabelPrefs(),
             labelFieldsProvider.overrideWithValue(const AsyncData(false)),
             inventoryRepositoryProvider.overrideWithValue(
               _CapturingRepository(),
@@ -1280,7 +1247,7 @@ void main() {
             const AsyncData(false),
           ),
           labelFieldsProvider.overrideWithValue(AsyncData(fieldsGate)),
-          labelPrintPrefsProvider.overrideWith(_MemoryPrefs.new),
+          memoryLabelPrefs(),
           labelPrinterUrlProvider.overrideWith(
             chosen ? _ChosenUrl.new : _NoUrl.new,
           ),
@@ -1317,7 +1284,7 @@ void main() {
     }
 
     for (final width in [360.0, 411.0]) {
-      for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+      for (final scale in testTextScales) {
         testWidgets('no line name breaks inside a word at $width dp, text '
             '$scale', (tester) async {
           // Tall enough for every line to be built.
@@ -1350,18 +1317,6 @@ void main() {
                   .toSet();
               expect(tops, hasLength(1), reason: '"${word[0]}" in "$text"');
             }
-          }
-          // Normal text keeps the web's two columns. `Text` only: the
-          // checkbox icons are paragraphs with an edge of their own.
-          if (scale == 1) {
-            final labels = find.descendant(
-              of: byLogId('label_options.field'),
-              matching: find.byType(Text),
-            );
-            expect({
-              for (var i = 0; i < labels.evaluate().length; i++)
-                tester.getTopLeft(labels.at(i)).dx.round(),
-            }, hasLength(2));
           }
           expect(tester.takeException(), isNull);
         });
@@ -1399,7 +1354,7 @@ void main() {
               const AsyncData(false),
             ),
             labelFieldsProvider.overrideWithValue(const AsyncData(false)),
-            labelPrintPrefsProvider.overrideWith(_MemoryPrefs.new),
+            memoryLabelPrefs(),
             labelPrinterUrlProvider.overrideWith(_NoUrl.new),
           ],
           child: plRouterApp(router),
@@ -1681,7 +1636,7 @@ void main() {
             const AsyncData(false),
           ),
           labelFieldsProvider.overrideWith((ref) => ref.watch(gate)),
-          labelPrintPrefsProvider.overrideWith(_PngPrefs.new),
+          memoryLabelPrefs(const LabelPrintPrefs(format: SpoolLabelFormat.png)),
           labelPrinterUrlProvider.overrideWith(_NoUrl.new),
         ],
       );

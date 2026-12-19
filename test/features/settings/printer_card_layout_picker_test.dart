@@ -442,7 +442,7 @@ void main() {
       handle.dispose();
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('holds at text ${(scale * 100).round()} %', (tester) async {
         await pump(tester, scale: scale);
 

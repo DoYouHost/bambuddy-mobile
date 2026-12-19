@@ -10,6 +10,7 @@ import '../../core/ams/slot_addressing.dart';
 import '../../core/diagnostics/notif_probe.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/models/next_pause.dart';
+import '../../core/models/printer_provider.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_settings.dart';
 import '../../core/notifications/background_api.dart';
@@ -163,6 +164,18 @@ class _PrinterMemo {
 
   final Set<int> milestonesSent = {};
 
+  /// The highest threshold reached and the frame that first did, for the second
+  /// sample.
+  ({int milestone, PrinterStatus frame})? pending;
+
+  /// How this printer was judged last, null before the first frame.
+  PrinterProvider? provider;
+
+  /// The frame last read, and whether this print was already running in the
+  /// first one — both for a provider that changes under the monitor.
+  PrinterStatus? last;
+  bool foundRunning = false;
+
   /// Layers of the pauses this print has already been warned about — warned or
   /// seen inside the lead time when the monitor started, which is not a warning
   /// either (docs/notification-rules.md, "Pause coming up").
@@ -216,6 +229,8 @@ class _PrinterMemo {
       once.reset();
     }
     milestonesSent.clear();
+    pending = null;
+    foundRunning = false;
     pauseWarnedLayers.clear();
     awaitingBedCool = false;
     previousJob = null;
@@ -298,6 +313,7 @@ class PrintMonitor {
     int Function()? pauseLeadMinutes,
     this._alarm,
     this._alarmLocationOf,
+    this._providerOf,
   }) : _pauseLeadMinutes =
            pauseLeadMinutes ??
            (() => QueueSetting.pauseWarningMinutes.serverDefault),
@@ -320,6 +336,19 @@ class PrintMonitor {
   /// A printer's location for the alarm's exclusions; null when unknown, which
   /// excludes nothing. Frames do not carry it, so the service looks it up.
   final String? Function(int printerId)? _alarmLocationOf;
+
+  /// Which firmware a printer runs; frames do not carry it either. Null, the
+  /// function or its answer, is a Bambu: every printer of a Bambuddy.
+  final PrinterProvider? Function(int printerId)? _providerOf;
+
+  PrinterProvider _provider(int id) =>
+      _providerOf?.call(id) ?? PrinterProvider.bambu;
+
+  /// [PrinterStatus.jobUnderway] for a Bambu. Only a Bambu has layers to wait
+  /// for (the server's `main.py`: `provider == "bambu" and
+  /// _in_print_preparation(state)`); an OctoPrint never reports one.
+  bool _jobUnderway(int id, PrinterStatus status) =>
+      _provider(id).isBambu ? status.jobUnderway : !status.inNamedStage;
 
   /// How many minutes before a pause to warn, read per frame: the setting is the
   /// server's, and the isolate refreshes it while this monitor lives.
@@ -564,6 +593,9 @@ class PrintMonitor {
   /// frames detect only true edges, and fires nothing (docs/notification-rules.md, "Baseline").
   /// [id] is the map key, not `status.id`.
   void _prime(int id, _PrinterMemo memo, PrinterStatus status) {
+    memo.provider = _provider(id);
+    memo.last = status;
+    memo.foundRunning = status.isPrinting;
     memo.printing = status.isPrinting;
     memo.paused = status.isPaused;
     if (status.isPrinting && !status.isPaused) {
@@ -571,7 +603,7 @@ class PrintMonitor {
     }
     // Nothing job-scoped is read off a frame that does not describe the job; it is
     // recorded as the one to beat instead (docs/notification-rules.md, "Baseline").
-    if (!status.jobUnderway) {
+    if (!_jobUnderway(id, status)) {
       memo.previousJob = _jobFrame(status);
     } else {
       // If we prime after the first layer, just record it — no alert. The
@@ -637,6 +669,23 @@ class PrintMonitor {
   }
 
   void _processPrinter(int id, PrinterStatus status, _PrinterMemo memo) {
+    // The roster arrived after the first frame, so this printer is judged
+    // differently from now on: what the frame before this one was already past
+    // is recorded, not announced. Not off a named stage, nor off a print that
+    // started under this monitor and has not shown a frame of its own yet.
+    final provider = _provider(id);
+    final seen = memo.last;
+    memo.last = status;
+    if (memo.provider != provider) {
+      memo.provider = provider;
+      if (seen != null &&
+          seen.isPrinting &&
+          !seen.inNamedStage &&
+          (memo.foundRunning || memo.previousJob == null)) {
+        final past = seen.progress?.round() ?? 0;
+        memo.milestonesSent.addAll(_milestones.where((m) => past >= m));
+      }
+    }
     final wasPrinting = memo.printing;
     final isPrinting = status.isPrinting;
 
@@ -726,11 +775,22 @@ class PrintMonitor {
     // 4) Progress milestones (once per print). Same latch-on-the-edge shape as
     // the first layer above, plus the prep-phase gate — see [PrinterStatus.jobUnderway].
     if (isPrinting && status.progress != null && describesThisPrint) {
-      if (!status.jobUnderway) {
+      if (!_jobUnderway(id, status)) {
         _recordPrepProgress(id, status, memo);
       } else {
         final pct = status.progress!.round();
-        for (final m in _milestones) {
+        // A PrusaLink threshold waits for a second frame, as on the server
+        // (`_should_send_progress_milestone`: a Core One sent a false 75 %).
+        final reached = _milestones.lastWhere((m) => pct >= m, orElse: () => 0);
+        // Every printer's last frame is read again whenever another one's
+        // arrives, so the second sample has to be a frame of its own.
+        final first = memo.pending?.milestone == reached ? memo.pending : null;
+        final unconfirmed =
+            provider == PrinterProvider.prusalink &&
+            !memo.milestonesSent.contains(reached) &&
+            (first == null || identical(first.frame, status));
+        memo.pending = first ?? (milestone: reached, frame: status);
+        for (final m in unconfirmed ? const <int>[] : _milestones) {
           // `add` is false when the threshold was already crossed — the same guard
           // as the old `!contains(m)`, with the latch now on the edge.
           if (pct >= m && memo.milestonesSent.add(m)) {
@@ -1309,7 +1369,7 @@ class PrintMonitor {
     final key = _OngoingKey(
       lead.id,
       percent,
-      lead.remainingTime,
+      lead.minutesLeft,
       printing.length,
     );
     if (key == _lastOngoing) return;

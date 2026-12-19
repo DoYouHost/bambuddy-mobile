@@ -59,7 +59,7 @@ void main() {
       dio = await authenticatedDio();
       printers = PrintersRepository(dio);
       commands = PrinterCommandsRepository(dio);
-      printer = (await printers.fetchPrinters()).first;
+      printer = seededPrinterOf(await printers.fetchPrinters());
     });
 
     tearDownAll(() async {

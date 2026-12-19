@@ -7,105 +7,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../fixtures/tiny_jpeg.dart';
-
-/// The response of one attempt. Only what the view touches is real; a member it
-/// starts calling later lands in `noSuchMethod`, which throws rather than
-/// answering null.
-class _FakeResponse extends Stream<List<int>> implements HttpClientResponse {
-  _FakeResponse(this.statusCode, this._body);
-
-  @override
-  final int statusCode;
-
-  final Stream<List<int>> _body;
-
-  @override
-  StreamSubscription<List<int>> listen(
-    void Function(List<int> event)? onData, {
-    Function? onError,
-    void Function()? onDone,
-    bool? cancelOnError,
-  }) => _body.listen(
-    onData,
-    onError: onError,
-    onDone: onDone,
-    cancelOnError: cancelOnError,
-  );
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeRequest implements HttpClientRequest {
-  _FakeRequest(this._response);
-
-  final HttpClientResponse _response;
-
-  @override
-  Future<HttpClientResponse> close() async => _response;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-/// Counts the connections the view opens and hands each one a body the test
-/// drives. Every attempt gets its own controller, so a test can end the second
-/// stream without touching the first.
-class _FakeHttpOverrides extends HttpOverrides {
-  final attempts = <StreamController<List<int>>>[];
-  int status = 200;
-
-  /// Attempts that never reach `getUrl` are still attempts — a URL the view
-  /// cannot parse fails before the request and would leave `attempts` empty
-  /// however many times it retried.
-  int clients = 0;
-
-  /// Every URL a connection was opened to, in order.
-  final urls = <Uri>[];
-
-  /// Clients the view closed. A stream is live while `clients - closed` is one.
-  int closed = 0;
-
-  @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    clients++;
-    return _FakeClient(this);
-  }
-}
-
-class _FakeClient implements HttpClient {
-  _FakeClient(this._overrides);
-
-  final _FakeHttpOverrides _overrides;
-
-  @override
-  set connectionTimeout(Duration? value) {}
-
-  @override
-  Future<HttpClientRequest> getUrl(Uri url) async {
-    _overrides.urls.add(url);
-    final body = StreamController<List<int>>();
-    _overrides.attempts.add(body);
-    return _FakeRequest(_FakeResponse(_overrides.status, body.stream));
-  }
-
-  @override
-  void close({bool force = false}) => _overrides.closed++;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../../helpers/scripted_camera.dart';
 
 /// A full page pushed over the view, the way a wall tile opens its camera.
 Route<void> _coveringPage() =>
     MaterialPageRoute<void>(builder: (_) => const Text('on top'));
 
 void main() {
-  late _FakeHttpOverrides http;
+  late ScriptedCamera http;
   HttpOverrides? previous;
 
   setUp(() {
-    http = _FakeHttpOverrides();
+    http = ScriptedCamera();
     previous = HttpOverrides.current;
     HttpOverrides.global = http;
   });
@@ -238,7 +151,7 @@ void main() {
   });
 
   testWidgets('leaves a status for the caller to act on', (tester) async {
-    http.status = 401;
+    http.stream = 401;
     await show(tester);
 
     expect(find.text('failed'), findsOneWidget);
@@ -504,7 +417,7 @@ void main() {
 
     // The caller re-mints the token on a 401, which it never sees while the
     // view is holding a picture in front of it.
-    http.status = 401;
+    http.stream = 401;
     await tester.pump(const Duration(milliseconds: 101));
     await tester.pump();
     await tester.pump();

@@ -12,7 +12,7 @@ void main() {
   RenderEditable code(WidgetTester tester) =>
       tester.state<EditableTextState>(find.byType(EditableText)).renderEditable;
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the code reads in full at ${scale * 100}% text', (
       tester,
     ) async {

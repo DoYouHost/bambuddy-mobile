@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/slot_addressing.dart';
+import '../../core/models/external_slot.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_item.dart';
@@ -30,8 +31,9 @@ List<QueueFilament> resolveQueueFilaments(
   QueueItem item,
   List<PlateInfo> plates,
   List<LoadedFilament> loaded,
-  PrinterStatus? status,
-) {
+  PrinterStatus? status, {
+  ExternalSlotSettings? names,
+}) {
   final backups = item.status == 'printing'
       ? backupTrays(item.amsMapping, status?.trayChangeLog)
       : const <int, int>{};
@@ -50,7 +52,7 @@ List<QueueFilament> resolveQueueFilaments(
         type: live.type,
         color: live.color,
         colorName: null,
-        slotLabel: mappingSlotLabel(live, status),
+        slotLabel: mappingSlotLabel(live, status, names: names),
         emptySlot: false,
       );
     }

@@ -13,6 +13,7 @@ import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
 import 'package:bambuddy_mobile/features/inventory/profile_defaults_screen.dart';
 import 'package:bambuddy_mobile/features/inventory/spool_scanner_screen.dart';
 import 'package:bambuddy_mobile/features/label_printer/label_printer_providers.dart';
+import 'package:bambuddy_mobile/l10n/app_localizations.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -20,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
+import '../helpers/memory_label_prefs.dart';
 import 'a11y_harness.dart';
 
 /// Rendered contrast and touch targets of the Filaments tab, both backends. The
@@ -518,6 +520,7 @@ void main() {
 
   a11ySurface(
     'inventory, label options sheet for PNG',
+    alsoIn: const ['fr'],
     overrides: [_pngPrefs],
     home: () => const InventoryScreen(),
     arrange: _openLabelOptions,
@@ -950,6 +953,7 @@ void main() {
 
   a11ySurface(
     'inventory, Spoolman edit spool form with a brand it cannot clear',
+    alsoIn: const ['fr'],
     overrides: _spoolman,
     home: () => const InventoryScreen(),
     arrange: (tester) async {
@@ -1018,7 +1022,9 @@ Future<void> _openCustomSheet(WidgetTester tester) async {
 
 Future<void> _openLabelOptions(WidgetTester tester) async {
   await _openLabelTemplates(tester);
-  await tester.tap(find.text(pl.inventoryLabelsBox62));
+  // Read off the screen: the label-options surface also runs in French.
+  final l10n = AppLocalizations.of(tester.element(find.byType(Scaffold).first));
+  await tester.tap(find.text(l10n.inventoryLabelsBox62));
   await a11ySettle(tester, const Duration(seconds: 1));
 }
 
@@ -1133,16 +1139,9 @@ final _spoolman = [
   inventoryRepositoryOf(InventoryBackend.spoolman),
 ];
 
-class _PngPrefsNotifier extends LabelPrintPrefsNotifier {
-  @override
-  LabelPrintPrefs build() =>
-      const LabelPrintPrefs(format: SpoolLabelFormat.png);
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
-final _pngPrefs = labelPrintPrefsProvider.overrideWith(_PngPrefsNotifier.new);
+final _pngPrefs = memoryLabelPrefs(
+  const LabelPrintPrefs(format: SpoolLabelFormat.png),
+);
 
 class _DemoLabelPrinterUrl extends LabelPrinterUrlNotifier {
   @override

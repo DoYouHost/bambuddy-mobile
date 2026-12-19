@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/format/duration_format.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -45,6 +46,16 @@ String queueStagedLabel(
   AppLocalizations l10n, {
   required bool awaitingReview,
 }) => awaitingReview ? l10n.queueBadgeAwaitingReview : l10n.queueBadgeStaged;
+
+/// How long a job prints, "up to" when its alternatives differ and none has
+/// been picked yet (#3823); null when the server gave no time.
+String? queueTimeLabel(AppLocalizations l10n, QueueItem item) {
+  final seconds = item.printTimeSeconds;
+  // No time, or a zero one, is unknown: the web shows nothing for it either.
+  if (seconds == null || seconds <= 0) return null;
+  final time = formatSeconds(l10n, seconds);
+  return item.printTimeIsUpTo ? l10n.queueTimeUpTo(time) : time;
+}
 
 /// Where a job with no printer on it will run. A cross-model job (server #671)
 /// names its candidates — the user chose that set — and a model-based one its

@@ -105,3 +105,19 @@ Hence: frozen, with the older field set (from before 1.2.5.1) — nothing in tha
 test reads fields added in 1.2.5.1 — and run through the scrubber like any other
 snapshot. **Do not refresh it.** `captured/printer_status.json` keeps watch over
 the current shape.
+
+## `printbuddy/` — a Printbuddy server, one printer per provider
+
+`printers_list.json`, `status_bambu.json`, `status_klipper.json` and
+`status_octoprint.json` were **captured from a live `printbuddy:dev` (6df5941)** on the
+contract stack (`tool/contract_stack.sh up printbuddy`), 2026-12-11: a Bambu on the
+stand-in broker, a Moonraker on a simulated Klipper (`simulavr`) and an OctoPrint on its
+virtual printer. Unmodified, except that the OctoPrint row's `auth_token` (the CI key) is
+replaced by a placeholder: the app never models it, and a test proves it.
+
+`printer_snapmaker_u1.json` and `status_snapmaker_u1.json` are **constructed**, not
+captured — there is no Snapmaker U1 to talk to. They follow
+`printbuddy/services/printer_providers/moonraker.py` (the `filament_feed` branch, which
+reports the four feeders as one `ams` unit named `Snapmaker U1 Feeders`,
+`module_type: snapmaker_u1`, `tray_color` as `#RRGGBB`, `remain: -1` for unknown) on top of
+the captured Klipper status. A real capture replaces them.

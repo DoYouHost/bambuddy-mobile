@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -85,7 +86,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
   PrintBatch get _b => widget.batch;
 
   Future<void> _pickDue() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final due = _due;
     final picked = await pickDate(
       context,

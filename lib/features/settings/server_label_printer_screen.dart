@@ -10,7 +10,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
-import 'queue_settings_providers.dart';
+import 'server_settings_lock.dart';
 
 /// The network label printer the bambuddy server prints on (server #3612), the
 /// web's Settings → Label printer. A server setting, shared by every user — the
@@ -210,8 +210,8 @@ class _FormState extends ConsumerState<_Form> {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     // Unresolved is not writable, as on the queue settings.
-    final lock = ref.watch(queueSettingsLockProvider).value;
-    final writable = lock == QueueSettingsLock.none;
+    final lock = ref.watch(serverSettingsLockProvider).value;
+    final writable = lock == ServerSettingsLock.none;
     final on = writable && _draft.isOn;
     final busy = _testing || _saving;
     final changed = _draft.changesFrom(widget.saved).isNotEmpty;
@@ -248,13 +248,7 @@ class _FormState extends ConsumerState<_Form> {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: screenListPadding(context),
       children: [
-        if (switch (lock) {
-              QueueSettingsLock.apiKey => l10n.queueSettingsReadOnlyApiKey,
-              QueueSettingsLock.permission =>
-                l10n.queueSettingsReadOnlyPermission,
-              QueueSettingsLock.none || null => null,
-            }
-            case final reason?) ...[
+        if (lock.reason(l10n) case final reason?) ...[
           InlineNote(reason, icon: Icons.lock_outline),
           const SizedBox(height: DashSpace.md),
         ],

@@ -11,6 +11,8 @@ import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/orders/orders_providers.dart';
 import 'package:bambuddy_mobile/features/queue/color_substitution_chip.dart';
+import 'package:bambuddy_mobile/features/queue/queue_card.dart'
+    show queueBarFromTextScale;
 import 'package:bambuddy_mobile/features/queue/queue_filament_row.dart';
 import 'package:bambuddy_mobile/features/queue/queue_item_view.dart';
 import 'package:bambuddy_mobile/features/queue/queue_mapping_sheet.dart';
@@ -30,6 +32,7 @@ import 'queue_fakes.dart';
 Widget _screen(List<QueueItem> items) => ProviderScope(
   retry: neverRetry,
   overrides: [
+    inertQueueOrder,
     queueProvider.overrideWith(() => FakeQueue(items)),
     noServerProfileOverride,
   ],
@@ -78,6 +81,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue([item])),
           noServerProfileOverride,
           batchListingProvider.overrideWithValue(const AsyncData(true)),
@@ -101,6 +105,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue(const [])),
           noServerProfileOverride,
           batchListingProvider.overrideWithValue(const AsyncData(false)),
@@ -114,7 +119,8 @@ void main() {
   });
 
   testWidgets(
-    'a queued card carries a chip for a slot printed in another colour',
+    'a queued card badges its filament capsule for a slot printed in another '
+    'colour',
     (tester) async {
       final item = QueueItem.fromJson({
         ...(readFixture('queue_item.json') as Map<String, dynamic>),
@@ -169,6 +175,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => FakeQueue([item])),
           noServerProfileOverride,
         ],
@@ -178,28 +185,41 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final scale in [1.0, 1.5, 2.0]) {
-    testWidgets('the substitution pill is level with the filament chip at '
-        '${scale}x text', (tester) async {
+  for (final scale in testTextScales) {
+    testWidgets('the colour swap rides on the filament capsule, in one line, '
+        'at ${scale}x text', (tester) async {
       await pumpPhone(tester, substituted(), scale: scale);
 
-      // One slot: the pill has no text, so the only text in the row is the
-      // capsule's.
-      final filament = tester.getCenter(
+      // One slot: the capsule's own words are the only text in the row.
+      final target = byLogId('queue.color_substitution');
+      expect(
         find.descendant(
-          of: find.byType(QueueFilamentRow),
+          of: target,
           matching: find.textContaining('PLA', findRichText: true),
         ),
+        findsOneWidget,
       );
-      final pill = tester.getCenter(
+      expect(
         find.descendant(
-          of: byLogId('queue.color_substitution'),
-          matching: find.byIcon(Icons.error_outline),
+          of: target,
+          matching: find.byIcon(Icons.priority_high_rounded),
         ),
+        findsOneWidget,
       );
-      // A wrapped chip would be a different row and fail the `dy` check.
-      expect(pill.dx, lessThan(filament.dx));
-      expect(pill.dy, closeTo(filament.dy, 1));
+      // No chip of its own to wrap onto a second line.
+      expect(find.byType(ColorSubstitutionChip), findsNothing);
+      final row = tester.getRect(find.byType(QueueFilamentRow));
+      final box = tester.getRect(target);
+      expect(row.height, lessThanOrEqualTo(box.height + DashSpace.sm + 1));
+    });
+
+    testWidgets('a tap on the capsule opens the swap sheet at ${scale}x text', (
+      tester,
+    ) async {
+      await pumpPhone(tester, substituted(), scale: scale);
+      await tester.tap(byLogId('queue.color_substitution'));
+      await tester.pumpAndSettle();
+      expect(find.text(pl.queueColorSubstitutionTitle), findsOneWidget);
     });
 
     testWidgets('a waiting job with three swapped colours fits at ${scale}x '
@@ -215,7 +235,7 @@ void main() {
       // 266 dp.
       expect(
         tester.getSize(find.text(item.displayName)).width,
-        greaterThanOrEqualTo(scale >= 1.5 ? 260 : 160),
+        greaterThanOrEqualTo(scale >= queueBarFromTextScale ? 260 : 160),
       );
       // Handle and menu keep their 24 dp: the theme scales icons with the
       // text, and a 48 dp menu glyph is what narrowed the name to 102 dp.
@@ -257,9 +277,9 @@ void main() {
     expect(listenersAt(box.topLeft + const Offset(3, 3)), containsAll(centre));
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets(
-      'the name sits ${scale >= 1.5 ? 'under the bar' : 'beside the picture'} '
+      'the name sits ${scale >= queueBarFromTextScale ? 'under the bar' : 'beside the picture'} '
       'at ${scale}x text',
       (tester) async {
         final item = substituted(slots: 0, status: 'pending');
@@ -267,7 +287,7 @@ void main() {
 
         final name = tester.getRect(find.text(item.displayName));
         final picture = tester.getRect(find.byType(QueueThumbnail));
-        if (scale >= 1.5) {
+        if (scale >= queueBarFromTextScale) {
           // From 150% text the handle, the picture and the menu are a bar of
           // their own and the name starts under it, on the picture's left edge.
           expect(name.top, greaterThanOrEqualTo(picture.bottom));
@@ -303,6 +323,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(() => FakeQueue(items)),
             noServerProfileOverride,
           ],
@@ -389,7 +410,7 @@ void main() {
 
     testWidgets('are a bar on top from 150% text, the same 48 dp on every '
         'card', (tester) async {
-      await pumpList(tester, cards, scale: 2);
+      await pumpList(tester, cards, scale: testTextScales.last);
 
       for (final item in cards) {
         final card = tester.getRect(
@@ -491,7 +512,7 @@ void main() {
     });
   });
 
-  for (final scale in [1.0, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('a long name is cut after two lines at ${scale}x text', (
       tester,
     ) async {
@@ -509,6 +530,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertQueueOrder,
             queueProvider.overrideWith(
               () => FakeQueue([named(1, 'Hook'), named(2, long)]),
             ),
@@ -526,6 +548,35 @@ void main() {
       expect(cut, closeTo(2 * oneLine, 1));
     });
   }
+
+  testWidgets('a job with no filament to badge keeps the swap pill', (
+    tester,
+  ) async {
+    final item = QueueItem.fromJson({
+      'id': 31,
+      'position': 1,
+      'status': 'pending',
+      'archive_name': 'Bare job',
+      'color_substitutions': [
+        {
+          'slot_id': 1,
+          'type': 'PLA',
+          'wanted': '#FF0000',
+          'got': '#0000FF',
+          'tray': 0,
+        },
+      ],
+    });
+
+    await tester.pumpWidget(_screen([item]));
+    await tester.pumpAndSettle();
+
+    // Without a capsule the information would vanish: the pill carries it.
+    expect(find.byType(ColorSubstitutionChip), findsOneWidget);
+    await tester.tap(byLogId('queue.color_substitution'));
+    await tester.pumpAndSettle();
+    expect(find.text(pl.queueColorSubstitutionTitle), findsOneWidget);
+  });
 
   testWidgets('a card of a server without the field has no such chip', (
     tester,
@@ -583,6 +634,7 @@ void main() {
     Widget screen({required bool held}) => ProviderScope(
       retry: neverRetry,
       overrides: [
+        inertQueueOrder,
         queueProvider.overrideWith(() => FakeQueue([waiting])),
         noServerProfileOverride,
         awaitingReviewProvider.overrideWithValue(held),
@@ -736,6 +788,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue),
           noServerProfileOverride,
           currentUserOverride(
@@ -796,6 +849,7 @@ void main() {
       ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue),
           noServerProfileOverride,
         ],
@@ -857,6 +911,7 @@ void main() {
       return ProviderScope(
         retry: neverRetry,
         overrides: [
+          inertQueueOrder,
           queueProvider.overrideWith(() => queue),
           noServerProfileOverride,
           printerCommandsRepositoryProvider.overrideWithValue(commands),

@@ -369,7 +369,7 @@ void main() {
       tester,
     ) async {
       usePhoneWindow(tester);
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.first;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await pumpShelf(tester, const [
         Spool(

@@ -41,7 +41,8 @@ class _DenseCard extends ConsumerWidget {
     final printerId = item.printer.id;
     final name = item.printer.name;
     final status = this.status;
-    final model = item.printer.model ?? status?.model;
+    final traits = traitsOf(item.printer, status);
+    final model = traits.bambuModel;
     const gap = SizedBox(height: DashSpace.md);
     final refused = ref.watch(
       controlRefusedProvider(ControlPermission.control),
@@ -94,7 +95,7 @@ class _DenseCard extends ConsumerWidget {
             panda: status?.pandaBreath,
             printerId: printerId,
             model: model,
-            chamberHeater: status?.supportsChamberHeater == true,
+            traits: traits,
             activeExtruder: status?.activeExtruder,
             printing: printing,
             nozzles: status?.nozzleRack,
@@ -111,13 +112,18 @@ class _DenseCard extends ConsumerWidget {
             printing: printing,
             canMove: canMove,
             hasFans: hasFans,
+            traits: traits,
           ),
           // The reason there is no light or move, as on the standard card. While
           // printing the strip says it, in place of Pause and Stop.
           if (refused && !printing && (status.connected ?? false))
             const _ForbiddenNote(),
           _DenseFilament(item: item, status: status),
-          _DenseFooter(printerId: printerId, status: status),
+          _DenseFooter(
+            printerId: printerId,
+            status: status,
+            doorSensor: traits.hasDoorSensor,
+          ),
         ],
       ],
     );
@@ -158,41 +164,88 @@ class _DenseGlyph extends StatelessWidget {
         : null;
     final ringColor = tokens.accentGreenInk;
     final progress = status?.progress;
+    final fraction = printing && progress != null
+        ? (progress / 100).clamp(0.0, 1.0)
+        : 0.0;
     return Semantics(
       container: true,
       label: _stateChipLabel(l10n, status),
       child: ExcludeSemantics(
-        child: CustomPaint(
-          foregroundPainter: printing && progress != null
-              ? _ProgressRing(
-                  fraction: (progress / 100).clamp(0.0, 1.0),
-                  color: ringColor,
-                )
-              : null,
+        // `begin` is what a card meeting a running print for the first time
+        // grows the ring from; after that the ring follows the progress, and
+        // shrinks away when the print ends.
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: fraction),
+          duration: DashMotion.of(context, DashMotion.value),
+          curve: DashMotion.curve,
           child: _IconSquare(tokens: tokens, offline: offline, tint: tint),
+          builder: (context, shown, square) => CustomPaint(
+            foregroundPainter: shown > 0
+                ? _ProgressRing(fraction: shown, color: ringColor)
+                : null,
+            child: square,
+          ),
         ),
       ),
     );
   }
 }
 
-/// An arc round the glyph square, from the top, as long as the print is done.
+/// An arc round the glyph square, from the top centre and counterclockwise, as
+/// long as the print is done.
 class _ProgressRing extends CustomPainter {
   const _ProgressRing({required this.fraction, required this.color});
 
   final double fraction;
   final Color color;
 
-  /// How far the ring stands off the square.
+  /// How far the ring stands off the square. Its corner radius grows by the
+  /// same amount, so the ring stays concentric with the square's corners.
   static const _outset = 3.0;
+
+  /// `addRRect` always starts on the left edge, so the path is built by hand to
+  /// start at the top centre.
+  static Path _path(Rect rect, double r) {
+    const quarter = -pi / 2;
+    return Path()
+      ..moveTo(rect.center.dx, rect.top)
+      ..lineTo(rect.left + r, rect.top)
+      ..arcTo(
+        Rect.fromLTWH(rect.left, rect.top, 2 * r, 2 * r),
+        -pi / 2,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.left, rect.bottom - r)
+      ..arcTo(
+        Rect.fromLTWH(rect.left, rect.bottom - 2 * r, 2 * r, 2 * r),
+        pi,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.right - r, rect.bottom)
+      ..arcTo(
+        Rect.fromLTWH(rect.right - 2 * r, rect.bottom - 2 * r, 2 * r, 2 * r),
+        pi / 2,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.right, rect.top + r)
+      ..arcTo(
+        Rect.fromLTWH(rect.right - 2 * r, rect.top, 2 * r, 2 * r),
+        0,
+        quarter,
+        false,
+      )
+      ..lineTo(rect.center.dx, rect.top);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).inflate(_outset);
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(DashRadius.md)),
-      );
+    final path = _path(
+      (Offset.zero & size).inflate(_outset),
+      DashRadius.md + _outset,
+    );
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = DashStroke.regular
@@ -318,7 +371,7 @@ class _DensePrintStrip extends ConsumerWidget {
             ),
             if (progress != null && stage == null) ...[
               const SizedBox(width: DashSpace.sm),
-              Text('${status.progressPercent}%', style: t.monoValue),
+              DashRollingText('${status.progressPercent}%', style: t.monoValue),
             ],
           ],
         ),
@@ -461,6 +514,7 @@ class _DenseTools extends ConsumerWidget {
     required this.printing,
     required this.canMove,
     required this.hasFans,
+    required this.traits,
   });
 
   final int printerId;
@@ -470,6 +524,9 @@ class _DenseTools extends ConsumerWidget {
   final bool printing;
   final bool canMove;
   final bool hasFans;
+
+  /// What the machine has and what its server can do for it.
+  final PrinterTraits traits;
 
   /// From this many tools the row is spread over the card's width.
   static const _spreadFrom = 5;
@@ -491,7 +548,7 @@ class _DenseTools extends ConsumerWidget {
     ).push(MaterialPageRoute<void>(builder: (_) => screen));
 
     final tools = <Widget>[
-      if (connected && !refused)
+      if (connected && !refused && traits.hasChamberLight)
         _ToolButton(
           id: 'controls.light',
           icon: lightOn ? Icons.lightbulb : Icons.lightbulb_outline,
@@ -510,10 +567,14 @@ class _DenseTools extends ConsumerWidget {
           tooltip: l10n.ctrlFans,
           onPressed: () => dashSurfaceSheet<void>(
             context,
-            builder: (_) => _FansSheet(status: status, printerId: printerId),
+            builder: (_) => _FansSheet(
+              status: status,
+              printerId: printerId,
+              traits: traits,
+            ),
           ),
         ),
-      if (connected && !refused && printing)
+      if (connected && !refused && printing && traits.canSetSpeed)
         _SpeedToolButton(printerId: printerId, status: status)
       else if (canMove && !refused)
         _ToolButton(
@@ -525,44 +586,39 @@ class _DenseTools extends ConsumerWidget {
             builder: (_) => _MovementSheet(
               printerId: printerId,
               printerName: printerName,
-              model: model,
+              traits: traits,
             ),
           ),
         ),
       if (connected) ...[
-        _ToolButton(
-          id: 'printer.files',
-          icon: Icons.folder_outlined,
-          tooltip: l10n.pfmTooltip,
-          onPressed: () => push(
-            PrinterFileManagerScreen(
-              printerId: printerId,
-              printerName: printerName,
+        if (traits.canBrowseFiles)
+          _ToolButton(
+            id: 'printer.files',
+            icon: Icons.folder_outlined,
+            tooltip: l10n.pfmTooltip,
+            onPressed: () => push(
+              PrinterFileManagerScreen(
+                printerId: printerId,
+                printerName: printerName,
+                traits: traits,
+              ),
             ),
           ),
+        CameraGate(
+          printerId: printerId,
+          hasCamera: traits.hasCamera,
+          builder: (context, refusal) => _ToolButton(
+            id: 'printer.camera',
+            icon: Icons.videocam_outlined,
+            tooltip: refusal ?? l10n.cameraTooltip,
+            onPressed: refusal != null
+                ? null
+                : () => push(
+                    CameraView(printerId: printerId, printerName: printerName),
+                  ),
+          ),
         ),
-        Consumer(
-          builder: (context, ref, _) {
-            final refusal = cameraRefusal(
-              l10n,
-              ref.watch(cameraAccessProvider(printerId)),
-            );
-            return _ToolButton(
-              id: 'printer.camera',
-              icon: Icons.videocam_outlined,
-              tooltip: refusal ?? l10n.cameraTooltip,
-              onPressed: refusal != null
-                  ? null
-                  : () => push(
-                      CameraView(
-                        printerId: printerId,
-                        printerName: printerName,
-                      ),
-                    ),
-            );
-          },
-        ),
-        if (printing)
+        if (printing && traits.canSkipObjects)
           _ToolButton(
             id: 'printer.skip_objects',
             icon: Icons.layers_clear_outlined,
@@ -709,12 +765,17 @@ class _SpeedToolButton extends ConsumerWidget {
 /// The fans as a sheet: the cells the standard card lists under "Details", each
 /// opening its own speed sheet as it does there.
 class _FansSheet extends ConsumerWidget {
-  const _FansSheet({required this.status, required this.printerId});
+  const _FansSheet({
+    required this.status,
+    required this.printerId,
+    required this.traits,
+  });
 
   /// The status the sheet was opened with, for the moment the live map has no
   /// entry for this printer.
   final PrinterStatus status;
   final int printerId;
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -750,7 +811,11 @@ class _FansSheet extends ConsumerWidget {
                       ),
                     )
                   else
-                    _FansGrid(status: live ?? status, printerId: printerId),
+                    _FansGrid(
+                      status: live ?? status,
+                      printerId: printerId,
+                      traits: traits,
+                    ),
                 ],
               ),
             ),
@@ -783,14 +848,19 @@ class _DenseFilament extends StatelessWidget {
 /// dp button here with its power draw, and not an icon among the header's, so
 /// the tools stay one row on any printer.
 class _DenseFooter extends ConsumerWidget {
-  const _DenseFooter({required this.printerId, required this.status});
+  const _DenseFooter({
+    required this.printerId,
+    required this.status,
+    required this.doorSensor,
+  });
 
   final int printerId;
   final PrinterStatus status;
+  final bool doorSensor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final figures = _infoFigures(context, status);
+    final figures = _infoFigures(context, status, doorSensor: doorSensor);
     final hasPlug = ref.watch(
       smartPlugsProvider.select((s) => s.plugForPrinterCard(printerId) != null),
     );

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/ams/compact_tile_layout.dart';
+import '../../../core/ams/drying_plan_notes.dart';
 import '../../../core/ams/drying_presets.dart';
 import '../../../core/ams/slot_addressing.dart';
 import '../../../core/api/action_outcome.dart';
@@ -14,6 +15,8 @@ import '../../../core/api/api_exceptions.dart';
 import '../../../core/format/datetime_format.dart';
 import '../../../core/format/duration_format.dart';
 import '../../../core/models/ams_filament_preset.dart';
+import '../../../core/models/drying_plan.dart';
+import '../../../core/models/external_slot.dart';
 import '../../../core/models/inventory.dart';
 import '../../../core/models/panda_breath.dart';
 import '../../../core/models/current_user.dart';
@@ -25,6 +28,7 @@ import '../../../core/models/scheduled_drying.dart';
 import '../../../core/printers/bed_jog.dart';
 import '../../../core/printers/hms_readback.dart';
 import '../../../core/printers/nozzle_rack.dart';
+import '../../../core/printers/printer_traits.dart';
 import '../../../core/printers/offline_debounce.dart';
 import '../../../core/models/smart_plug.dart';
 import '../../../core/notifications/hms_actions.dart';
@@ -33,6 +37,8 @@ import '../../../core/slicer/loaded_spool_match.dart';
 import '../../../core/settings/ams_view.dart';
 import '../../../core/settings/printer_card_layout.dart';
 import '../../common/queue_preheat_view.dart';
+import '../external_slot_providers.dart';
+import 'external_slot_sheet.dart';
 import '../../../core/settings/server_profile.dart';
 import '../../../data/inventory_source.dart';
 import '../../../data/printer_commands_repository.dart';
@@ -47,6 +53,7 @@ import '../../../core/ams/color_names.dart';
 import '../../common/api_failure_snack.dart';
 import '../../common/color_catalog.dart';
 import '../../common/outcome_snack.dart';
+import '../../common/z_jog_note.dart';
 import '../../common/media_image.dart';
 import '../../common/fact_row.dart';
 import '../../common/filament_dot.dart';
@@ -79,6 +86,7 @@ import '../smart_plug_actions.dart';
 import 'pill_switch.dart';
 import '../temp_glyph.dart';
 import '../temp_readings.dart';
+import '../drying_plan_providers.dart';
 import '../drying_schedule.dart';
 import '../scheduled_drying_providers.dart';
 import '../ai_detection_providers.dart';
@@ -97,6 +105,7 @@ import '../../tour/tour_beacon.dart';
 part 'printer_card_details.dart';
 part 'printer_card_plates.dart';
 part 'printer_card_scheduled_drying.dart';
+part 'printer_card_drying.dart';
 part 'printer_card_panels.dart';
 part 'printer_card_controls.dart';
 part 'printer_card_temps.dart';
@@ -213,7 +222,9 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
     final printerId = widget.item.printer.id;
     // The printer row always names the model; a status only does once a
     // WebSocket frame arrived — REST `/status` has no `model` field.
-    final model = widget.item.printer.model ?? status?.model;
+    final traits = traitsOf(widget.item.printer, status);
+    // Only a Bambu's model means anything to the model-keyed rules below.
+    final model = traits.bambuModel;
     final name = widget.item.printer.name;
     final onCollapsedChanged = widget.onCollapsedChanged;
 
@@ -291,7 +302,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
       status?.airductIsHeating,
       rackPosition: status?.mountedRackPosition,
     );
-    final hasDetails = status?.hasDetails ?? false;
+    final hasDetails =
+        status?.hasDetailsOf(doorSensor: traits.hasDoorSensor) ?? false;
     final hasFans =
         status != null &&
         (status.coolingFanSpeed != null ||
@@ -300,12 +312,14 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             status.chamberFanAvailable);
     // Manual movement (jog/home) is offered while idle — it must not run during
     // a print (raw G-code would corrupt it).
-    final canMove = status != null && connected && !printing;
+    final canMove =
+        status != null && connected && !printing && traits.canSendGcode;
     // The "Details" toggle now governs fans, the speed selector, movement and
     // the AMS/spool/connectivity section — so it appears whenever any of those
     // has something to show (speed is only actionable while printing).
     final showDetailsToggle =
-        status != null && (hasDetails || hasFans || printing || canMove);
+        status != null &&
+        (hasDetails || hasFans || (printing && traits.canSetSpeed) || canMove);
     final hmsErrors = displayableHmsErrors(
       status,
       describe: HmsCatalog.instance.describe,
@@ -373,6 +387,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                     printerId: printerId,
                     printerName: name,
                     printing: printing,
+                    traits: traits,
                   ),
                 ),
             ],
@@ -406,7 +421,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
               panda: status?.pandaBreath,
               printerId: printerId,
               model: model,
-              chamberHeater: status?.supportsChamberHeater == true,
+              traits: traits,
               activeExtruder: status?.activeExtruder,
               printing: printing,
               nozzles: status?.nozzleRack,
@@ -417,7 +432,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             // printing; speed lives under "Details".
             _ControlsActions(printerId: printerId, status: status),
             // Chamber-light switch row (design accent panel).
-            _LightSwitchRow(printerId: printerId, status: status),
+            if (traits.hasChamberLight)
+              _LightSwitchRow(printerId: printerId, status: status),
           ],
           if (showDetailsToggle) ...[
             _DetailsToggle(
@@ -436,7 +452,7 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (printing)
+                        if (printing && traits.canSetSpeed)
                           _SpeedControlTile(
                             printerId: printerId,
                             status: status,
@@ -445,16 +461,21 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                           _MovementTile(
                             printerId: printerId,
                             printerName: name,
-                            model: model,
+                            traits: traits,
                           ),
                         if (hasFans)
-                          _FansGrid(status: status, printerId: printerId),
+                          _FansGrid(
+                            status: status,
+                            printerId: printerId,
+                            traits: traits,
+                          ),
                         if (hasDetails)
                           _DetailsPanel(
                             status: status,
                             serial: widget.item.printer.serialNumber,
                             nozzleCount: widget.item.printer.nozzleCount,
                             printerName: widget.item.printer.name,
+                            doorSensor: traits.hasDoorSensor,
                           ),
                       ],
                     )
@@ -677,7 +698,7 @@ class _HeaderLine extends StatelessWidget {
                             ),
                             if (showAfterName) ...[
                               const SizedBox(width: _afterNameGap),
-                              Text(afterName, style: t.monoValue),
+                              DashRollingText(afterName, style: t.monoValue),
                             ],
                           ],
                         );
@@ -783,11 +804,16 @@ class _HeaderActions extends StatelessWidget {
     required this.printerId,
     required this.printerName,
     required this.printing,
+    required this.traits,
   });
 
   final int printerId;
   final String printerName;
   final bool printing;
+
+  /// What the machine's provider offers: files, a camera, skipping objects (only
+  /// a Bambu lists the objects of a print; the route is a bare 500 elsewhere).
+  final PrinterTraits traits;
 
   @override
   Widget build(BuildContext context) {
@@ -795,45 +821,44 @@ class _HeaderActions extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _HeaderIconButton(
-          id: 'printer.files',
-          tooltip: l10n.pfmTooltip,
-          icon: Icons.folder_outlined,
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => PrinterFileManagerScreen(
-                printerId: printerId,
-                printerName: printerName,
+        if (traits.canBrowseFiles) ...[
+          _HeaderIconButton(
+            id: 'printer.files',
+            tooltip: l10n.pfmTooltip,
+            icon: Icons.folder_outlined,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PrinterFileManagerScreen(
+                  printerId: printerId,
+                  printerName: printerName,
+                  traits: traits,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(width: DashSpace.sm),
-        Consumer(
-          builder: (context, ref, _) {
-            final refusal = cameraRefusal(
-              l10n,
-              ref.watch(cameraAccessProvider(printerId)),
-            );
-            return _HeaderIconButton(
-              id: 'printer.camera',
-              tooltip: refusal ?? l10n.cameraTooltip,
-              icon: Icons.videocam_outlined,
-              onPressed: refusal != null
-                  ? null
-                  : () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CameraView(
-                          printerId: printerId,
-                          printerName: printerName,
-                        ),
+          const SizedBox(width: DashSpace.sm),
+        ],
+        CameraGate(
+          printerId: printerId,
+          hasCamera: traits.hasCamera,
+          builder: (context, refusal) => _HeaderIconButton(
+            id: 'printer.camera',
+            tooltip: refusal ?? l10n.cameraTooltip,
+            icon: Icons.videocam_outlined,
+            onPressed: refusal != null
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CameraView(
+                        printerId: printerId,
+                        printerName: printerName,
                       ),
                     ),
-            );
-          },
+                  ),
+          ),
         ),
         // Skip objects only makes sense during an active print.
-        if (printing) ...[
+        if (printing && traits.canSkipObjects) ...[
           const SizedBox(width: DashSpace.sm),
           _HeaderIconButton(
             id: 'printer.skip_objects',

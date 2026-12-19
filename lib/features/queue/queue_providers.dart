@@ -77,7 +77,6 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     // No profile (mid server-change) → nothing to fetch; mirrors [build].
     if (ref.read(serverProfileProvider) == null) return;
     final mine = ++_refreshes;
-    _refreshing++;
     state = const AsyncLoading<List<QueueItem>>();
     final skipped = ref.exists(queueSkippedProvider)
         ? ref.read(queueSkippedProvider.notifier).refresh()
@@ -90,16 +89,14 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
       () async =>
           activeQueue(await ref.read(queueRepositoryProvider).fetchActive()),
     );
-    _refreshing--;
     if (!ref.mounted) return;
     // A newer one is out, and its answer is the later truth.
     if (mine == _refreshes) state = next;
     await Future.wait([skipped, todo]);
   }
 
-  /// Refreshes started and still out, for [reorder] to know one overlapped it.
+  /// Refreshes started, so that only the newest one's answer is kept.
   int _refreshes = 0;
-  int _refreshing = 0;
 
   /// Optimistic reorder (drag&drop). Indices in `onReorderItem` convention from
   /// `ReorderableListView` — `newIndex` is already adjusted for removing from
@@ -146,8 +143,6 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     ];
     state = AsyncValue.data(list); // optimistic
 
-    final refreshes = _refreshes;
-    final refreshOut = _refreshing > 0;
     _reordering = true;
     try {
       final repo = ref.read(queueRepositoryProvider);
@@ -159,11 +154,11 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
               ]
             : await _filteredPositions(repo, reordered),
       );
-      // A poll asked before the server had the drag may have put the old order
-      // back over it.
-      if (ref.mounted && (refreshOut || _refreshes != refreshes)) {
-        unawaited(refresh());
-      }
+      // The rows here still hold their old `position`, which the Queue tab's
+      // "position descending" and shortest-first ties sort by, and a poll asked
+      // before the server had the drag may have put the old order back over it.
+      // Read again either way.
+      if (ref.mounted) unawaited(refresh());
       return ActionOutcome.ok;
     } catch (e) {
       final live = ref.mounted ? state.value : null;
@@ -653,26 +648,61 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
   /// has not, since a rebuild keeps the previous list there while it loads.
   int _answered = 0;
 
+  /// The request of the newest generation. A build that fails after a refresh
+  /// went out waits for it instead of flashing its own error over the list
+  /// that refresh is about to bring.
+  Future<QueueTodo>? _newest;
+
+  /// Counts builds. Riverpod reuses this instance for a rebuild and drops the
+  /// answer of a build that has been replaced, so a replaced build must not
+  /// touch [_answered] or read [state] either.
+  int _builds = 0;
+
+  /// The server the list on screen came from: a failed reload keeps that list,
+  /// but never over another server's.
+  Object? _profile;
+
   @override
   Future<QueueTodo> build() async {
     // Watched here, read in [_load]: a profile that changes rebuilds the list,
     // a refresh only repeats the request. A plate changer's count moving is
     // news to it too.
-    ref
-      ..watch(serverProfileProvider)
-      ..watch(platesChangedProvider);
-    final generation = ++_generation;
-    try {
-      final loaded = await _load();
-      // A refresh that started after this build has answered already: its list is
-      // the newer one. When it has not, this answer stands until it does.
-      if (generation < _answered) return state.requireValue;
-      _answered = generation;
-      return loaded;
-    } on Object {
-      // The same for a failure: it must not replace a list a newer refresh got.
-      if (generation < _answered) return state.requireValue;
-      rethrow;
+    final profile = ref.watch(serverProfileProvider);
+    ref.watch(platesChangedProvider);
+    final sameServer = _profile == profile;
+    _profile = profile;
+    final mine = ++_builds;
+    var generation = ++_generation;
+    var request = _newest = _load();
+    while (true) {
+      try {
+        final loaded = await request;
+        if (mine != _builds) return QueueTodo.empty;
+        // A refresh that started after this build has answered already: its list is
+        // the newer one. When it has not, this answer stands until it does.
+        if (generation < _answered) return state.requireValue;
+        _answered = generation;
+        return loaded;
+      } on Object {
+        if (mine != _builds) return QueueTodo.empty;
+        // The same for a failure: it must not replace a list a newer refresh got.
+        if (generation < _answered) return state.requireValue;
+        // A refresh went out meanwhile: wait for it rather than flash this
+        // failure over the list it is about to bring.
+        final newer = _newest;
+        if (generation < _generation &&
+            newer != null &&
+            !identical(newer, request)) {
+          generation = _generation;
+          request = newer;
+          continue;
+        }
+        // A failed reload keeps the list that was on screen, as the class says.
+        if (sameServer && state.hasValue && !state.hasError) {
+          return state.requireValue;
+        }
+        rethrow;
+      }
     }
   }
 
@@ -691,7 +721,8 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
     // With nothing to keep on screen (the first load failed) a retry shows its
     // spinner, or the button would look dead for as long as the request takes.
     if (state.value == null) state = const AsyncLoading<QueueTodo>();
-    final next = await AsyncValue.guard(_load);
+    final request = _newest = _load();
+    final next = await AsyncValue.guard(() => request);
     if (!ref.mounted || generation != _generation) return;
     // Read after the wait: the build this overlapped may have put a list there.
     final keep = state.value;

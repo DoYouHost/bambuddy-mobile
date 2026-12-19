@@ -246,7 +246,7 @@ void main() {
       final newer = ScheduledDryingRepository(dio, ServerVersionService(dio));
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': '1.2.6b1', 'repo': 'maziggy/bambuddy'}),
       );
       expect(await newer.schedulingCapability.supported, isTrue);
     });

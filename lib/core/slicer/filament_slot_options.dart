@@ -46,3 +46,35 @@ class FilamentSlotChoice {
 bool namesFilamentSlot(ProcessOption option) =>
     option.type == OptionType.coInt &&
     filamentSlotOptionKeys.contains(option.key);
+
+const _supportSlotKeys = ['support_filament', 'support_interface_filament'];
+
+const _supportsOff = <Object?>{false, 0, '0', 'false', 'False', '', null};
+
+/// The filament slots a slice's process settings print with beyond the object
+/// geometry (#3736): the support slots while supports are on, and every slot a
+/// region picker names. [values] are the settings the slice runs with, the
+/// preset's under the user's own. A port of the web's `processFilamentSlots`
+/// (`utils/processFilamentSlots.ts`), which the server reads the same way.
+Set<int> processFilamentSlots(Map<String, Object?> values) {
+  Object? single(Object? v) => v is List && v.length == 1 ? v.first : v;
+  int? slotOf(Object? v) {
+    final one = single(v);
+    final n = switch (one) {
+      num() => one,
+      bool() => one ? 1 : 0,
+      null => 0,
+      _ => num.tryParse('$one'.trim()),
+    };
+    // `Number.isInteger` says no to Infinity and NaN; `truncate` would throw.
+    return n != null && n.isFinite && n == n.truncate() && n > 0
+        ? n.toInt()
+        : null;
+  }
+
+  final supportsOn = !_supportsOff.contains(single(values['enable_support']));
+  return {
+    for (final key in filamentSlotOptionKeys)
+      if (supportsOn || !_supportSlotKeys.contains(key)) ?slotOf(values[key]),
+  };
+}

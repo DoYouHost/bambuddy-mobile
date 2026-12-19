@@ -14,6 +14,7 @@ import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_service.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:bambuddy_mobile/features/dashboard/dashboard_screen.dart';
 import 'package:bambuddy_mobile/features/links/external_links_providers.dart';
@@ -131,6 +132,19 @@ List<Override> _overrides(DashboardState state) => [
   ),
 ];
 
+class _SettingsServer extends ServerSettingsRepository {
+  _SettingsServer() : super(testDio());
+
+  Map<String, dynamic> answer = const {'require_plate_clear': false};
+  Map<String, dynamic> preferences = const {};
+
+  @override
+  Future<Map<String, dynamic>> fetch() async => answer;
+
+  @override
+  Future<Map<String, dynamic>> fetchUiPreferences() async => preferences;
+}
+
 class _PluggedIn extends SmartPlugsNotifier {
   @override
   SmartPlugsState build() => const SmartPlugsState(
@@ -149,13 +163,16 @@ Widget _app(
   DashboardState state, {
   List<Override> extra = const [],
   TextScaler textScaler = TextScaler.noScaling,
+  bool reduceMotion = false,
 }) => ProviderScope(
   retry: neverRetry,
   overrides: layerOverrides([..._overrides(state)], extra),
   child: plApp(
     const DashboardScreen(),
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: textScaler, disableAnimations: reduceMotion),
       child: child!,
     ),
   ),
@@ -198,7 +215,7 @@ void main() {
     await _prefs.remove('dashboard_view');
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets(
       'the power chip is a 48 dp target on the full and the collapsed bar at '
       'text scale $scale',
@@ -231,7 +248,7 @@ void main() {
         // Beside the chip the line keeps its room: a Flexible next to a Spacer
         // halved it and cut the text at 100%. Larger text may ellipsise it, but
         // never overflow (a RenderFlex error fails the test on its own).
-        if (scale == 1.0) {
+        if (scale < testTextScales.last) {
           final line = tester.renderObject<RenderParagraph>(
             find.descendant(
               of: find.text(pl.noActivePrints),
@@ -388,7 +405,7 @@ void main() {
       expect(find.text(pl.linkedAppsTitle), findsNothing);
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('fits at ${scale * 100}% text', (tester) async {
         await openWith(tester, [
           link(1, 1234),
@@ -453,6 +470,125 @@ void main() {
     expect(container.read(refusalsForgottenProvider), 1);
   });
 
+  group('a setting switched on in the web while the app runs', () {
+    const awaiting = DashboardState(
+      printers: [
+        PrinterWithStatus(
+          printer: Printer(id: 1, name: 'X1C'),
+          status: PrinterStatus(
+            id: 1,
+            connected: true,
+            state: 'FINISH',
+            awaitingPlateClear: true,
+          ),
+        ),
+      ],
+    );
+
+    testWidgets('shows the plate button after a pull-to-refresh', (
+      tester,
+    ) async {
+      final server = _SettingsServer();
+      await tester.pumpWidget(
+        _app(
+          awaiting,
+          extra: [serverSettingsRepositoryProvider.overrideWithValue(server)],
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsNothing);
+
+      server.answer = {'require_plate_clear': true};
+      await tester.fling(find.text('X1C'), const Offset(0, 400), 1000);
+      await settle(tester);
+
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+    });
+
+    testWidgets('shows the plate button to a session that may not read the '
+        'settings, and keeps up with the web', (tester) async {
+      // `GET /settings` answers it 403, which `fetch` reads as empty.
+      final server = _SettingsServer()
+        ..answer = const {}
+        ..preferences = {'require_plate_clear': true};
+      await tester.pumpWidget(
+        _app(
+          awaiting,
+          extra: [serverSettingsRepositoryProvider.overrideWithValue(server)],
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      Future<void> pull() async {
+        await tester.fling(find.text('X1C'), const Offset(0, 400), 1000);
+        await settle(tester);
+      }
+
+      // A read that fails keeps what is known.
+      server.preferences = const {};
+      await pull();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      server.preferences = {'require_plate_clear': false};
+      await pull();
+      expect(byLogId('printer.plate_clear'), findsNothing);
+    });
+
+    testWidgets('shows the plate button after a return to the app, and a '
+        'later lost connection does not take it away', (tester) async {
+      final server = _SettingsServer();
+      final router = GoRouter(
+        routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, shell) => RootScaffold(navigationShell: shell),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (_, _) => const DashboardScreen(),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: neverRetry,
+          overrides: layerOverrides(
+            [..._overrides(awaiting)],
+            [serverSettingsRepositoryProvider.overrideWithValue(server)],
+          ),
+          child: plRouterApp(router),
+        ),
+      );
+      await settle(tester);
+      expect(byLogId('printer.plate_clear'), findsNothing);
+
+      Future<void> leaveAndReturn() async {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await settle(tester);
+      }
+
+      server.answer = {'require_plate_clear': true};
+      await leaveAndReturn();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+
+      // What `fetch` answers when the request fails.
+      server.answer = const {};
+      await leaveAndReturn();
+      expect(byLogId('printer.plate_clear'), findsOneWidget);
+    });
+  });
+
   testWidgets('the drawer icon decodes to its tile, not to 1024 px', (
     tester,
   ) async {
@@ -502,7 +638,7 @@ void main() {
       await openDrawer(
         tester,
         version: '1.2.6b1-daily.20260729',
-        textScaler: const TextScaler.linear(2),
+        textScaler: TextScaler.linear(testTextScales.last),
       );
 
       expect(
@@ -678,6 +814,89 @@ void main() {
     expect(find.byTooltip(pl.printerCardExpand), findsOneWidget);
   });
 
+  group('the first screenful', () {
+    final farm = DashboardState(
+      printers: [
+        for (var id = 1; id <= 12; id++)
+          PrinterWithStatus(
+            printer: Printer(id: id, name: 'Printer $id'),
+          ),
+      ],
+    );
+
+    /// How many rows are fading in at this moment.
+    int fading(WidgetTester tester) => find
+        .descendant(of: find.byType(DashRiseIn), matching: find.byType(Opacity))
+        .evaluate()
+        .length;
+
+    testWidgets('rises in, then leaves nothing around the cards', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+
+      expect(fading(tester), greaterThan(0));
+      await tester.pumpAndSettle();
+
+      expect(fading(tester), 0);
+      expect(find.text('Printer 1'), findsOneWidget);
+    });
+
+    testWidgets('staggers: a later row has not started when the first has', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      final opacities = [
+        for (final e
+            in find
+                .descendant(
+                  of: find.byType(DashRiseIn),
+                  matching: find.byType(Opacity),
+                )
+                .evaluate())
+          (e.widget as Opacity).opacity,
+      ];
+      expect(opacities.first, greaterThan(opacities.last));
+    });
+
+    testWidgets('a row that scrolls into view later appears as it is', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 2));
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
+      await tester.pump();
+
+      expect(find.text('Printer 12'), findsOneWidget);
+      expect(fading(tester), 0);
+    });
+
+    testWidgets('does not fade again when a card is folded and opened', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip(pl.printerCardCollapse).first);
+      await tester.pump();
+
+      expect(fading(tester), 0);
+    });
+
+    testWidgets('is not played where the system turned animations off', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_app(farm, reduceMotion: true));
+
+      expect(fading(tester), 0);
+      expect(find.text('Printer 1'), findsOneWidget);
+    });
+  });
+
   group('sort, sections and the location filter', () {
     const farm = DashboardState(
       printers: [
@@ -785,7 +1004,7 @@ void main() {
       );
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the filter sheet header holds title and Clear at text '
           '$scale', (tester) async {
         await tester.pumpWidget(
@@ -933,6 +1152,52 @@ void main() {
       findsNothing,
       reason: 'heating, so nothing is known about when it frees up',
     );
+  });
+
+  testWidgets('a job with no estimate is not next free and shows no 0 min', (
+    tester,
+  ) async {
+    PrinterWithStatus printing(int id, String name, int minutes, int layers) =>
+        PrinterWithStatus(
+          printer: Printer(id: id, name: name),
+          status: PrinterStatus(
+            id: id,
+            connected: true,
+            state: 'RUNNING',
+            progress: 40,
+            remainingTime: minutes,
+            totalLayers: layers,
+          ),
+        );
+    Finder header(String text) => find.textContaining(
+      '${pl.nextAvailableLabel}$text',
+      findRichText: true,
+    );
+
+    await tester.pumpWidget(
+      _app(
+        DashboardState(
+          printers: [
+            printing(1, 'Voron', 0, 0),
+            printing(2, 'A1 mini', 12, 100),
+          ],
+        ),
+      ),
+    );
+    expect(header('A1 mini'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _app(DashboardState(printers: [printing(1, 'Voron', 0, 0)])),
+    );
+    expect(header('Voron (40%)'), findsOneWidget);
+
+    // A Bambu in its last minute: same zero, layers counted, still no figure.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      _app(DashboardState(printers: [printing(2, 'A1 mini', 0, 100)])),
+    );
+    expect(header('A1 mini (40%)'), findsOneWidget);
   });
 
   testWidgets('a refused permission does not spend the one-time onboarding', (

@@ -15,7 +15,9 @@ void main() {
       final dio = await authenticatedDio();
       final printers = PrintersRepository(dio);
       final first =
-          (await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          (await dio.get<List<dynamic>>(
+                '/api/v1/printers/',
+              )).data!.firstWhere(isSeededRow)
               as Map<String, dynamic>;
       final printerId = first['id'] as int;
       final serial = first['serial_number'] as String;

@@ -24,13 +24,13 @@ void main() {
       dio = await authenticatedDio();
       queue = QueueRepository(dio);
       printerId =
-          ((await dio.get<List<dynamic>>('/api/v1/printers/')).data!.first
+          ((await dio.get<List<dynamic>>(
+                    '/api/v1/printers/',
+                  )).data!.firstWhere(isSeededRow)
                   as Map<String, dynamic>)['id']
               as int;
       fileId = (await LibraryRepository(dio).listFiles()).first.id;
-      served = (await contractServerVersion()).supports(
-        ServerFeature.queueDuplicate,
-      );
+      served = await contractServes(ServerFeature.queueDuplicate);
     });
 
     Future<void> remove(int id) async {
@@ -125,15 +125,20 @@ void main() {
       },
     );
 
-    test('a cancelled job gets no copy, and the 200 says so', () async {
+    test('a cancelled job is skipped or copied, and the 200 accounts for it '
+        'either way', () async {
       if (!served) return markTestSkipped('the server predates #3440');
       final a = await stage();
       await queue.cancel(a.id);
 
       final result = await queue.duplicate([a.id]);
 
-      expect(result.created, isEmpty);
-      expect(result.skipped, 1);
+      // Up to 1.4.0 a finished job gets no copy (`_DUPLICABLE_STATUSES` is
+      // "pending" and "printing"); the dailies from December 2026 add the
+      // history statuses, so a cancelled job is copied there. The app offers the
+      // copy of a queued job alone, so both are sound.
+      expect(result.created.length + result.skipped, 1);
+      await copiesOf(result);
     });
 
     test('more than 500 ids go through in two requests', () async {

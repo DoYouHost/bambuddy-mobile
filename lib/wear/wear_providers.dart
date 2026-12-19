@@ -268,7 +268,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   Duration _backgroundDelay(WearFleet? fleet) {
     final statuses = fleet?.printers.map((p) => p.status).nonNulls ?? const [];
     final lead = runningByEta(statuses).firstOrNull;
-    final minutes = lead?.remainingTime;
+    final minutes = lead?.minutesLeft;
     // Zero on a preparing machine is "not measured yet"; otherwise it is the
     // last minute ([PrinterStatus.etaRank]).
     if (lead == null || minutes == null || (minutes <= 0 && lead.isPreparing)) {

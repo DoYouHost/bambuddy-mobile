@@ -29,8 +29,7 @@ Read the logs of the failed job (`gh run list --branch <branch>`,
 behave for the user, which trade-off is wanted. Those are the only questions the
 CI cannot answer.
 
-**No full local suite before a commit.** While you work, run the tests of what you
-touched. The gate is the GitHub run: after a push to `release/*`, **monitor it**
+**The gate is the GitHub run.** After a push to `release/*`, **monitor it**
 (`gh run list --branch release/X.Y.Z`, `gh run watch <id>`) until it is green, and
 do not `just ship` before it is. The same checks, when you want one sooner:
 
@@ -124,7 +123,7 @@ do not stay silent because it was not part of the task.
   (`lib/wear/main_wear.dart`), reuses `lib/core` and `lib/data`.
 - `lib/data/` — repositories on top of the API client, shared by both flavors.
 - `lib/l10n/` — `app_en.arb` (the template) plus `app_pl.arb`, `app_de.arb`,
-  `app_es.arb`, `app_fr.arb`, `app_zh.arb`, `app_pt.arb` (European Portuguese,
+  `app_cs.arb`, `app_es.arb`, `app_fr.arb`, `app_zh.arb`, `app_pt.arb` (European Portuguese,
   also the fallback for Angola and the other `pt` regions) and `app_pt_BR.arb`
   (Brazil), and the generated
   `app_localizations*.dart` (committed). User-visible strings go through
@@ -179,8 +178,10 @@ do not stay silent because it was not part of the task.
   adding an event.**
 - [docs/ui-primitives.md](docs/ui-primitives.md) — why the shared fields, selects and
   async helpers behave as they do: the 40 dp select arrow, the null any-row,
-  "unresolved is off", restoring an optimistically removed row by neighbours.
-  **Read it before building a field, a select or a loading state of your own.**
+  "unresolved is off", restoring an optimistically removed row by neighbours, and
+  how things move (`DashMotion`, rolling figures, the first screenful rising in,
+  animations off). **Read it before building a field, a select, a loading state or
+  an animation of your own.**
 - [docs/a11y-guideline-tests.md](docs/a11y-guideline-tests.md) — the rendered
   accessibility suite: how `textContrastGuideline` really measures, what the harness adds
   to it, setting up a machine, the decisions, the state and what is left. **Read it
@@ -259,6 +260,11 @@ do not stay silent because it was not part of the task.
 - [docs/tv-flavor.md](docs/tv-flavor.md) — plan and decisions for a TV flavor and
   the always-on wall mode. There is **no `tv` flavor** (only `mobile` and `wear`);
   the wall mode lives in `lib/features/wall/`. **Read it before touching either.**
+- [docs/printbuddy-support.md](docs/printbuddy-support.md) — the plan for supporting the
+  Printbuddy server fork (#80): the measured differences, the capability layer that asks
+  the server first, the bed-jog safety rule, the stages and what each decided.
+  **Read it before touching server identity, `ServerVersion`, capability gates or
+  anything that assumes a printer is a Bambu.**
 - [docs/dev-environment.md](docs/dev-environment.md) — the maintainer's local setup:
   toolchain, emulators (narrow AVD, locale, font scale), on-device tests, the local
   contract-test stack, the server reference clone, LanguageTool endpoint.
@@ -436,8 +442,10 @@ do not stay silent because it was not part of the task.
   recording on the docker server and reads back what was stored. Mutate both sides
   to watch each fail. Leave for the device only what a host test cannot see.
 - **A widget or a11y test passes at more than 100 % text, not only at the
-  default.** Layout, overflow and tap-target checks run at text scale 1.0, 1.5
-  and 2.0 (`TextScaler.linear`): a control that is 48 dp at 100 % can shrink,
+  default.** Layout, overflow and tap-target checks run at the shared `testTextScales`
+  (`test/helpers.dart`: 1.33 and 2.0, declared nowhere else;
+  `text_scale_literals_test.dart` refuses a bare number; the probes beside it, such
+  as `smallestTextScale`, carry their reason) as `TextScaler.linear`: a control that is 48 dp at 100 % can shrink,
   clip or push its neighbours out at 200 %, and an overflow there is a bug in the
   app, not an unrealistic test. Parametrise the one test over the scales instead
   of copying it, and check the fixture really produces the widest case (the

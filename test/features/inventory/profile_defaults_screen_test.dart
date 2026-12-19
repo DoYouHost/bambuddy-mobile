@@ -371,7 +371,7 @@ void main() {
     expect(find.text(pl.retry), findsOneWidget);
   });
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('cards and buttons fit at text scale $scale', (tester) async {
       usePhoneWindow(tester, dp: 1400);
       await open(tester, textScale: scale);

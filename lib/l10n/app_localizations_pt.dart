@@ -1270,7 +1270,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Este servidor ainda não guarda um peso de filamento introduzido. Atualize o bambuddy.';
+      'Este servidor ainda não guarda um peso de filamento introduzido. Atualize o servidor.';
 
   @override
   String get archiveHasTimelapse => 'Tem timelapse';
@@ -2236,7 +2236,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get errNotBambuddy =>
-      'Este endereço não é de um servidor Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
+      'Este endereço não é de um servidor compatível com o Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
 
   @override
   String get errInvalidCredentials => 'Utilizador ou palavra-passe inválidos';
@@ -3550,7 +3550,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Este servidor é demasiado antigo para edição em massa. Atualize o bambuddy ou edite as bobinas uma a uma.';
+      'Este servidor é demasiado antigo para edição em massa. Atualize o servidor ou edite as bobinas uma a uma.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -6510,7 +6510,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get plateClearNeedsOnline =>
-      'Este servidor só liberta a placa com a impressora online. Atualize o bambuddy para o fazer numa impressora desligada.';
+      'Este servidor só liberta a placa com a impressora online. Atualize o servidor para o fazer numa impressora desligada.';
 
   @override
   String get pfmTitle => 'Gestor de ficheiros';
@@ -8471,7 +8471,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'O servidor não guardou o veredicto. Atualize o bambuddy para registar os resultados das impressões.';
+      'O servidor não guardou o veredicto. Atualize o servidor para registar os resultados das impressões.';
 
   @override
   String get queueOptConfirmOutcome => 'Perguntar o resultado';
@@ -12384,6 +12384,544 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get usageServerNote =>
       'Contado com o Aptabase, software de código aberto, no servidor do próprio programador.';
+
+  @override
+  String get addPrinterType => 'Tipo de impressora';
+
+  @override
+  String get addPrinterHost => 'Nome do anfitrião ou endereço IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID da impressora';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL do OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'URL da API (opcional)';
+
+  @override
+  String get addPrinterApiUrlHelp => 'Só para outra porta ou um proxy inverso.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token da API (opcional)';
+
+  @override
+  String get addPrinterApiKey => 'Chave da API';
+
+  @override
+  String get addPrinterPassword => 'Palavra-passe ou chave da API';
+
+  @override
+  String get addPrinterAccessToken => 'Token de acesso';
+
+  @override
+  String get addPrinterUsername => 'Nome de utilizador';
+
+  @override
+  String get addPrinterUsernameHelp => 'Deixe vazio para usar maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Mostrar chave ou token';
+
+  @override
+  String get addPrinterHideSecret => 'Ocultar chave ou token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'O servidor verifica a ligação antes de guardar, por isso um endereço ou uma chave errados são comunicados e nada é criado.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Não foi possível ligar à impressora. Verifique o endereço e a chave ou o token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'O OctoPrint não aceitou a chave da API. Copie uma chave de utilizador ou de aplicação das suas definições.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'À chave do OctoPrint faltam permissões: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Potência ao imprimir (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Consumo médio, para a estimativa de energia. Deixe vazio para nenhum.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Introduza um número de 0 a 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'O firmware desta impressora não aceita comandos de movimento.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'O firmware desta impressora não aceita aqui uma temperatura alvo.';
+
+  @override
+  String get cameraNotSetUp => 'Esta impressora não tem câmara configurada';
+
+  @override
+  String get pfmUpload => 'Enviar ficheiro';
+
+  @override
+  String get pfmUploading => 'A enviar…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Só é possível enviar ficheiros G-code, BGCode e 3MF para a impressora';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name enviado';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Já está na impressora';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name já está nesta pasta.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Manter ambos';
+
+  @override
+  String get pfmReplace => 'Substituir';
+
+  @override
+  String get pfmKeepBothDesc => 'Guarda o novo ficheiro como cópia numerada.';
+
+  @override
+  String get pfmReplaceDesc => 'Substitui o ficheiro na impressora.';
+
+  @override
+  String get pfmPrint => 'Imprimir';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Iniciar a impressão?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Imprimir $file em $printer agora? Começa assim que confirmar.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'A imprimir $file';
+  }
+
+  @override
+  String get demoServerBody => 'Que servidor utiliza?';
+
+  @override
+  String get demoBambuddyDesc => 'Impressoras Bambu Lab';
+
+  @override
+  String get demoPrintbuddyDesc => 'Também Klipper e OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Custo de desgaste abrasivo por hora de impressão ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a sua parte da impressão. Vazio usa a taxa normal.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'até $duration';
+  }
+
+  @override
+  String get queueSortPosition => 'Posição';
+
+  @override
+  String get queueSortSchedule => 'Agendamento';
+
+  @override
+  String get queueSortPrintTime => 'Tempo de impressão';
+
+  @override
+  String get queueSortShortestFirst =>
+      '«Trabalho mais curto primeiro» está ativado, por isso o servidor define a ordem.';
+
+  @override
+  String get queueTimesTitle => 'Tempo de impressão por modelo de impressora';
+
+  @override
+  String get ctrlDryDryerSlots => 'Slots do secador';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'não carregada';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return 'há $count d';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return 'há $count h';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'A carregar as definições recomendadas…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Não foi possível carregar as definições recomendadas, a mostrar a predefinição do material';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'Nenhuma bobina no secador tem definições de secagem, a mostrar a predefinição do material';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp °C está acima do que os slots $slots suportam',
+      one: '$temp °C está acima do que o slot $slots suporta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool precisa de $temp °C e só secará em parte';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Os slots $slots precisam de $temp °C e só secarão em parte';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h definidas pelos slots $slots',
+      one: '$hours h definidas pelo slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp °C exige puxar para fora da entrada do AMS a ponta do filamento de $spools; enquanto estiver carregado, o secador fica limitado a $safeTemp °C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Usar $temp °C, vou retirá-lo';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Usar $temp °C, mantê-lo carregado';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'Este AMS não consegue secar $spool por completo.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'Sem definições de secagem para $spool, não conta para a temperatura.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Atual';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return 'faltam $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'de $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Reiniciar';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'O AMS ainda não terminou de parar o último ciclo, por isso o novo não foi iniciado. Tente novamente daqui a pouco.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bobinas',
+      one: '$count bobina',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Parar a secagem?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return 'O $ams para de aquecer agora e o ciclo termina.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Abre o slot para atribuir uma bobina';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'O AMS ainda não indicou quais slots o seu secador aquece';
+
+  @override
+  String get ctrlDryRotate => 'Rodar as bobinas durante a secagem';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Um slot deste AMS está carregado até ao cabeçote, por isso as bobinas não podem rodar. Recolha primeiro o filamento.';
+
+  @override
+  String get externalSlotsTitle => 'Slots externos';
+
+  @override
+  String get externalSlotsEdit => 'Nome e ligação dos slots externos';
+
+  @override
+  String get externalSlotsIntro =>
+      'Dê a cada entrada externa um nome e, se quiser, uma ligação à página do dispositivo que a alimenta (um alimentador, um secador). A ligação abre-se na folha do slot.';
+
+  @override
+  String get externalSlotNameLink => 'Nome e ligação';
+
+  @override
+  String get externalSlotName => 'Nome';
+
+  @override
+  String get externalSlotLink => 'Ligação (opcional)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Use um endereço que comece por http:// ou https://.';
+
+  @override
+  String get externalSlotSave => 'Guardar';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Não foi possível guardar. Verifique as ligações e tente novamente.';
+
+  @override
+  String get externalSlotSaveError =>
+      'Não foi possível guardar. Tente novamente.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Não foi possível carregar os nomes. Tente novamente.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Abrir $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Tem uma ligação';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Filamento misturado · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Impresso alternando camadas finas dos filamentos acima. Não está carregado num slot.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Ajustado';
+
+  @override
+  String get sliceMixedUnused => 'Não está nesta placa';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Ajustar o slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Parte de $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (o resto)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Início · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Fim · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Cada filamento mantém pelo menos 1%.';
+
+  @override
+  String get sliceMixedBefore => 'Antes';
+
+  @override
+  String get sliceMixedAfter => 'Novo';
+
+  @override
+  String get sliceMixedReset => 'Repor';
+
+  @override
+  String get sliceMixedSave => 'Guardar';
+
+  @override
+  String get sliceMixedTune => 'Ajustar';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'As misturas em gradiente são impressas como camadas alternadas 50/50 com as subcamadas de cor mista desligadas.';
+
+  @override
+  String get sliceMixedTurnOn => 'Ligar';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'A subcamada de cor mista está ativa. Usá-la com altura de camada variável pode afetar a qualidade de impressão.';
+
+  @override
+  String get sliceMixedOrca =>
+      'O OrcaSlicer não consegue fatiar filamentos misturados. Mude o slicer para o Bambu Studio nas definições para fatiar este projeto.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start% → $end%';
+  }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Definições do filamento: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot: definições';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'Apenas para este fatiamento. Os campos vazios mantêm o valor da predefinição.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Usar as definições de filamento do ficheiro ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'O que o autor do ficheiro alterou para este filamento, ajustado à impressora para que foi feito. Um valor que escreva tem prioridade.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'Ficheiro: $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Usar $setting do ficheiro ($value) para $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'Da predefinição';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Introduza um número';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Introduza um número inteiro';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'De $min a $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'Mais de $min, até $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Repor';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Repor $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Guardar';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Temperatura do bico';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Temperatura do bico, primeira camada';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Rácio de fluxo';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Comprimento de retração';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed =>
+      'Velocidade volumétrica máxima';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -13655,7 +14193,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get archiveFilamentUnsupported =>
-      'Este servidor ainda não salva um peso de filamento digitado. Atualize o bambuddy.';
+      'Este servidor ainda não salva um peso de filamento digitado. Atualize o servidor.';
 
   @override
   String get archiveHasTimelapse => 'Tem timelapse';
@@ -14613,7 +15151,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get errNotBambuddy =>
-      'Este endereço não é de um servidor Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
+      'Este endereço não é de um servidor compatível com o Bambuddy — verifique a porta e remova qualquer caminho depois dela.';
 
   @override
   String get errInvalidCredentials => 'Usuário ou senha inválidos';
@@ -15938,7 +16476,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get inventoryBulkEditUnsupported =>
-      'Este servidor é antigo demais para edição em massa. Atualize o bambuddy ou edite as bobinas uma a uma.';
+      'Este servidor é antigo demais para edição em massa. Atualize o servidor ou edite as bobinas uma a uma.';
 
   @override
   String get inventoryBulkEditConfirmSuppliers =>
@@ -18900,7 +19438,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get plateClearNeedsOnline =>
-      'Este servidor só libera a placa com a impressora conectada. Atualize o bambuddy para fazer isso em uma impressora desligada.';
+      'Este servidor só libera a placa com a impressora conectada. Atualize o servidor para fazer isso em uma impressora desligada.';
 
   @override
   String get pfmTitle => 'Gerenciador de arquivos';
@@ -20862,7 +21400,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get outcomeUnsupported =>
-      'O servidor não armazenou o veredito. Atualize o bambuddy para registrar os resultados das impressões.';
+      'O servidor não armazenou o veredito. Atualize o servidor para registrar os resultados das impressões.';
 
   @override
   String get queueOptConfirmOutcome => 'Perguntar o resultado';
@@ -24775,4 +25313,542 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get usageServerNote =>
       'Contado com o Aptabase, software de código aberto, no servidor do próprio desenvolvedor.';
+
+  @override
+  String get addPrinterType => 'Tipo de impressora';
+
+  @override
+  String get addPrinterHost => 'Nome do host ou endereço IP';
+
+  @override
+  String get addPrinterPrinterUuid => 'UUID da impressora';
+
+  @override
+  String get addPrinterOctoprintUrl => 'URL do OctoPrint';
+
+  @override
+  String get addPrinterApiUrl => 'URL da API (opcional)';
+
+  @override
+  String get addPrinterApiUrlHelp => 'Só para outra porta ou um proxy reverso.';
+
+  @override
+  String get addPrinterTokenOptional => 'Token da API (opcional)';
+
+  @override
+  String get addPrinterApiKey => 'Chave da API';
+
+  @override
+  String get addPrinterPassword => 'Senha ou chave da API';
+
+  @override
+  String get addPrinterAccessToken => 'Token de acesso';
+
+  @override
+  String get addPrinterUsername => 'Nome de usuário';
+
+  @override
+  String get addPrinterUsernameHelp => 'Deixe vazio para usar maker.';
+
+  @override
+  String get addPrinterRevealSecret => 'Mostrar chave ou token';
+
+  @override
+  String get addPrinterHideSecret => 'Ocultar chave ou token';
+
+  @override
+  String get addPrinterConnectionNoteHttp =>
+      'O servidor verifica a conexão antes de salvar, então um endereço ou uma chave errados são informados e nada é criado.';
+
+  @override
+  String get addPrinterErrConnectionHttp =>
+      'Não foi possível conectar à impressora. Verifique o endereço e a chave ou o token.';
+
+  @override
+  String get addPrinterErrOctoprintKey =>
+      'O OctoPrint não aceitou a chave da API. Copie uma chave de usuário ou de aplicativo das configurações dele.';
+
+  @override
+  String addPrinterErrOctoprintPermissions(String permissions) {
+    return 'A chave do OctoPrint não tem as permissões: $permissions.';
+  }
+
+  @override
+  String get editPrinterPowerWatts => 'Potência ao imprimir (W)';
+
+  @override
+  String get editPrinterPowerWattsHelp =>
+      'Consumo médio, para a estimativa de energia. Deixe vazio para nenhum.';
+
+  @override
+  String get editPrinterPowerWattsInvalid => 'Digite um número de 0 a 10000';
+
+  @override
+  String get controllerMoveUnsupported =>
+      'O firmware desta impressora não aceita comandos de movimento.';
+
+  @override
+  String get controllerNoTargetControl =>
+      'O firmware desta impressora não aceita aqui uma temperatura alvo.';
+
+  @override
+  String get cameraNotSetUp => 'Esta impressora não tem câmera configurada';
+
+  @override
+  String get pfmUpload => 'Enviar arquivo';
+
+  @override
+  String get pfmUploading => 'Enviando…';
+
+  @override
+  String get pfmUploadUnsupported =>
+      'Só é possível enviar arquivos G-code, BGCode e 3MF para a impressora';
+
+  @override
+  String pfmUploaded(String name) {
+    return '$name enviado';
+  }
+
+  @override
+  String get pfmUploadExistsTitle => 'Já está na impressora';
+
+  @override
+  String pfmUploadExistsBody(String name) {
+    return '$name já está nesta pasta.';
+  }
+
+  @override
+  String get pfmKeepBoth => 'Manter ambos';
+
+  @override
+  String get pfmReplace => 'Substituir';
+
+  @override
+  String get pfmKeepBothDesc => 'Salva o novo arquivo como cópia numerada.';
+
+  @override
+  String get pfmReplaceDesc => 'Substitui o arquivo na impressora.';
+
+  @override
+  String get pfmPrint => 'Imprimir';
+
+  @override
+  String get pfmPrintConfirmTitle => 'Iniciar a impressão?';
+
+  @override
+  String pfmPrintConfirmBody(String file, String printer) {
+    return 'Imprimir $file em $printer agora? Começa assim que você confirmar.';
+  }
+
+  @override
+  String pfmPrintStarted(String file) {
+    return 'Imprimindo $file';
+  }
+
+  @override
+  String get demoServerBody => 'Qual servidor você usa?';
+
+  @override
+  String get demoBambuddyDesc => 'Impressoras Bambu Lab';
+
+  @override
+  String get demoPrintbuddyDesc => 'Também Klipper e OctoPrint';
+
+  @override
+  String editPrinterAbrasiveWearCost(String currency) {
+    return 'Custo de desgaste abrasivo por hora de impressão ($currency)';
+  }
+
+  @override
+  String get editPrinterAbrasiveWearCostHelp =>
+      'Para filamentos com fibra de carbono ou de vidro (CF, GF): cobrado sobre a parte deles na impressão. Vazio usa a taxa normal.';
+
+  @override
+  String queueTimeUpTo(String duration) {
+    return 'até $duration';
+  }
+
+  @override
+  String get queueSortPosition => 'Posição';
+
+  @override
+  String get queueSortSchedule => 'Agendamento';
+
+  @override
+  String get queueSortPrintTime => 'Tempo de impressão';
+
+  @override
+  String get queueSortShortestFirst =>
+      '“Trabalho mais curto primeiro” está ativado, então o servidor define a ordem.';
+
+  @override
+  String get queueTimesTitle => 'Tempo de impressão por modelo de impressora';
+
+  @override
+  String get ctrlDryDryerSlots => 'Slots do secador';
+
+  @override
+  String get ctrlDrySlotNotLoaded => 'não carregada';
+
+  @override
+  String get ctrlDrySlotBypass => 'bypass';
+
+  @override
+  String ctrlDryAgoDays(int count) {
+    return 'há $count d';
+  }
+
+  @override
+  String ctrlDryAgoHours(int count) {
+    return 'há $count h';
+  }
+
+  @override
+  String get ctrlDryPlanLoading => 'Carregando as configurações recomendadas…';
+
+  @override
+  String get ctrlDryPlanFailed =>
+      'Não foi possível carregar as configurações recomendadas, mostrando a predefinição do material';
+
+  @override
+  String get ctrlDryPlanNoSettings =>
+      'Nenhum carretel no secador tem configurações de secagem, mostrando a predefinição do material';
+
+  @override
+  String ctrlDryOverLimit(int count, int temp, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$temp °C está acima do que os slots $slots suportam',
+      one: '$temp °C está acima do que o slot $slots suporta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryWantsTemp(String spool, int temp) {
+    return '$spool precisa de $temp °C e só secará em parte';
+  }
+
+  @override
+  String ctrlDryWantsTempSlots(String slots, int temp) {
+    return 'Os slots $slots precisam de $temp °C e só secarão em parte';
+  }
+
+  @override
+  String ctrlDryTimeBy(int count, int hours, String slots) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$hours h definidas pelos slots $slots',
+      one: '$hours h definidas pelo slot $slots',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String ctrlDryPullOut(int temp, String spools, int safeTemp) {
+    return '$temp °C exige puxar para fora da entrada do AMS a ponta do filamento de $spools; enquanto estiver carregado, o secador fica limitado a $safeTemp °C.';
+  }
+
+  @override
+  String ctrlDryPullOutFirst(int temp) {
+    return 'Usar $temp °C, vou retirá-lo';
+  }
+
+  @override
+  String ctrlDryKeepLoaded(int temp) {
+    return 'Usar $temp °C, mantê-lo carregado';
+  }
+
+  @override
+  String ctrlDryNotFullyDryable(String spool) {
+    return 'Este AMS não consegue secar $spool por completo.';
+  }
+
+  @override
+  String ctrlDryNoSettingsFor(String spool) {
+    return 'Sem configurações de secagem para $spool, não conta para a temperatura.';
+  }
+
+  @override
+  String ctrlDrySpoolSlot(String spool, int slot) {
+    return '$spool (slot $slot)';
+  }
+
+  @override
+  String ctrlDrySlotN(int slot) {
+    return 'Slot $slot';
+  }
+
+  @override
+  String get ctrlDryStatNow => 'Atual';
+
+  @override
+  String ctrlDryLeft(String time) {
+    return 'faltam $time';
+  }
+
+  @override
+  String ctrlDryOfTotal(String time) {
+    return 'de $time';
+  }
+
+  @override
+  String get ctrlDryRestart => 'Reiniciar';
+
+  @override
+  String get ctrlDryRestartNotIdle =>
+      'O AMS ainda não terminou de parar o último ciclo, então o novo não foi iniciado. Tente novamente em instantes.';
+
+  @override
+  String ctrlDrySpools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carretéis',
+      one: '$count carretel',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get ctrlDryStopTitle => 'Parar a secagem?';
+
+  @override
+  String ctrlDryStopBody(String ams) {
+    return 'O $ams para de aquecer agora e o ciclo termina.';
+  }
+
+  @override
+  String get ctrlDrySlotAssign => 'Abre o slot para atribuir um carretel';
+
+  @override
+  String get ctrlDryDryerSlotsUnknown =>
+      'O AMS ainda não informou quais slots o secador aquece';
+
+  @override
+  String get ctrlDryRotate => 'Girar os carretéis durante a secagem';
+
+  @override
+  String get ctrlDryRotateUnavailable =>
+      'Um slot deste AMS está carregado até o cabeçote, então os carretéis não podem girar. Recolha o filamento primeiro.';
+
+  @override
+  String get externalSlotsTitle => 'Slots externos';
+
+  @override
+  String get externalSlotsEdit => 'Nome e link dos slots externos';
+
+  @override
+  String get externalSlotsIntro =>
+      'Dê a cada entrada externa um nome e, se quiser, um link para a página do dispositivo que a alimenta (um alimentador, um secador). O link abre na folha do slot.';
+
+  @override
+  String get externalSlotNameLink => 'Nome e link';
+
+  @override
+  String get externalSlotName => 'Nome';
+
+  @override
+  String get externalSlotLink => 'Link (opcional)';
+
+  @override
+  String get externalSlotLinkInvalid =>
+      'Use um endereço que comece com http:// ou https://.';
+
+  @override
+  String get externalSlotSave => 'Salvar';
+
+  @override
+  String get externalSlotSaveFailed =>
+      'Não foi possível salvar. Verifique os links e tente novamente.';
+
+  @override
+  String get externalSlotSaveError =>
+      'Não foi possível salvar. Tente novamente.';
+
+  @override
+  String get externalSlotLoadFailed =>
+      'Não foi possível carregar os nomes. Tente novamente.';
+
+  @override
+  String externalSlotOpen(String name) {
+    return 'Abrir $name';
+  }
+
+  @override
+  String get externalSlotHasLink => 'Tem um link';
+
+  @override
+  String sliceMixedHeading(int count) {
+    return 'Filamento misturado · $count';
+  }
+
+  @override
+  String get sliceMixedHint =>
+      'Impresso alternando camadas finas dos filamentos acima. Não está carregado em um slot.';
+
+  @override
+  String sliceMixedSlot(String n) {
+    return 'Slot $n';
+  }
+
+  @override
+  String get sliceMixedTuned => 'Ajustado';
+
+  @override
+  String get sliceMixedUnused => 'Não está nesta placa';
+
+  @override
+  String sliceMixedTuneTitle(String n) {
+    return 'Ajustar o slot $n';
+  }
+
+  @override
+  String sliceMixedShareOf(String name) {
+    return 'Parte de $name';
+  }
+
+  @override
+  String sliceMixedRemainder(String name, int percent) {
+    return '$name: $percent% (o resto)';
+  }
+
+  @override
+  String sliceMixedGradientStart(String name) {
+    return 'Início · $name';
+  }
+
+  @override
+  String sliceMixedGradientEnd(String name) {
+    return 'Fim · $name';
+  }
+
+  @override
+  String get sliceMixedMinShare => 'Cada filamento mantém pelo menos 1%.';
+
+  @override
+  String get sliceMixedBefore => 'Antes';
+
+  @override
+  String get sliceMixedAfter => 'Novo';
+
+  @override
+  String get sliceMixedReset => 'Redefinir';
+
+  @override
+  String get sliceMixedSave => 'Salvar';
+
+  @override
+  String get sliceMixedTune => 'Ajustar';
+
+  @override
+  String get sliceMixedSublayerOff =>
+      'As misturas em gradiente são impressas como camadas alternadas 50/50 com as subcamadas de cor mista desligadas.';
+
+  @override
+  String get sliceMixedTurnOn => 'Ligar';
+
+  @override
+  String get sliceMixedVariableLayer =>
+      'A subcamada de cor mista está ativa. Usá-la com altura de camada variável pode afetar a qualidade de impressão.';
+
+  @override
+  String get sliceMixedOrca =>
+      'O OrcaSlicer não consegue fatiar filamentos misturados. Mude o slicer para o Bambu Studio nas configurações para fatiar este projeto.';
+
+  @override
+  String sliceMixedShare(String name, int percent) {
+    return '$name $percent%';
+  }
+
+  @override
+  String sliceMixedGradientRecipe(String from, String to, int start, int end) {
+    return '$from → $to, $start% → $end%';
+  }
+
+  @override
+  String sliceFilamentSettingsOpen(String slot) {
+    return 'Configurações do filamento: $slot';
+  }
+
+  @override
+  String sliceFilamentSettingsTitle(String slot) {
+    return '$slot: configurações';
+  }
+
+  @override
+  String get sliceFilamentSettingsHint =>
+      'Somente para este fatiamento. Campos vazios mantêm o valor da predefinição.';
+
+  @override
+  String sliceFilamentSettingsUseFile(int count) {
+    return 'Usar as configurações de filamento do arquivo ($count)';
+  }
+
+  @override
+  String get sliceFilamentSettingsUseFileHint =>
+      'O que o autor do arquivo alterou para este filamento, ajustado à impressora para a qual foi feito. Um valor digitado tem prioridade.';
+
+  @override
+  String sliceFilamentSettingsFileValue(String value) {
+    return 'Arquivo: $value';
+  }
+
+  @override
+  String sliceFilamentSettingsUseFileValue(
+    String setting,
+    String value,
+    String slot,
+  ) {
+    return 'Usar $setting do arquivo ($value) para $slot';
+  }
+
+  @override
+  String get sliceFilamentSettingsFromPreset => 'Da predefinição';
+
+  @override
+  String get sliceFilamentSettingsNotNumber => 'Digite um número';
+
+  @override
+  String get sliceFilamentSettingsNotWhole => 'Digite um número inteiro';
+
+  @override
+  String sliceFilamentSettingsRange(String min, String max) {
+    return 'De $min a $max';
+  }
+
+  @override
+  String sliceFilamentSettingsRangeAbove(String min, String max) {
+    return 'Mais de $min, até $max';
+  }
+
+  @override
+  String get sliceFilamentSettingsReset => 'Redefinir';
+
+  @override
+  String sliceFilamentSettingsResetField(String setting) {
+    return 'Redefinir $setting';
+  }
+
+  @override
+  String get sliceFilamentSettingsSave => 'Salvar';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperature => 'Temperatura do bico';
+
+  @override
+  String get sliceFilamentSettingNozzleTemperatureFirstLayer =>
+      'Temperatura do bico, primeira camada';
+
+  @override
+  String get sliceFilamentSettingFlowRatio => 'Razão de fluxo';
+
+  @override
+  String get sliceFilamentSettingRetractionLength => 'Comprimento de retração';
+
+  @override
+  String get sliceFilamentSettingMaxVolumetricSpeed =>
+      'Velocidade volumétrica máxima';
 }

@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/format/datetime_format.dart';
 import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -7,6 +8,7 @@ import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:bambuddy_mobile/core/settings/controller_prefs.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -343,6 +345,46 @@ void main() {
       expect(find.text('116/264'), findsOneWidget);
       expect(find.text(pl.remaining(formatMinutes(pl, 51))), findsOneWidget);
       expect(find.textContaining(pl.eta('').trim()), findsOneWidget);
+    });
+
+    testWidgets('a job that reads no layers shows no 0/0', (tester) async {
+      await pump(
+        tester,
+        status: const PrinterStatus(
+          id: 1,
+          connected: true,
+          state: 'RUNNING',
+          progress: 44.3,
+          layerNum: 0,
+          totalLayers: 0,
+          remainingTime: 51,
+        ),
+      );
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+
+      expect(find.text('44%'), findsOneWidget);
+      expect(find.text('0/0'), findsNothing);
+    });
+
+    testWidgets('its big clock reads the clock, not the real time', (
+      tester,
+    ) async {
+      final shown = DateTime(2031, 6, 15, 14, 7);
+      await withClock(Clock.fixed(shown), () async {
+        await pump(tester);
+        await tester.pump(const Duration(minutes: 1, seconds: 1));
+      });
+
+      final text = DateTimeFormats.of(
+        tester.element(find.byType(ControllerSaver)),
+      ).time(shown);
+      expect(
+        find.descendant(
+          of: find.byType(ControllerSaver),
+          matching: find.text(text),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('with nothing printing it shows the printer and its state', (

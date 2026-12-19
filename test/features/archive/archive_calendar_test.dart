@@ -5,6 +5,7 @@ import 'package:bambuddy_mobile/features/archive/archive_calendar.dart';
 import 'package:bambuddy_mobile/features/archive/archive_calendar_data.dart';
 import 'package:bambuddy_mobile/features/archive/archive_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +48,7 @@ void main() {
     double textScale = 1.0,
     ValueChanged<Archive>? onOpen,
     int? printerId,
+    bool useClock = false,
   }) async {
     final list =
         archives ?? [_archive(1, runCount: 3), _archive(2, runCount: 1)];
@@ -73,7 +75,7 @@ void main() {
               child: ArchiveCalendar(
                 archives: list,
                 printerId: printerId,
-                today: _today,
+                today: useClock ? null : _today,
                 onOpen: onOpen ?? (_) {},
               ),
             ),
@@ -199,7 +201,7 @@ void main() {
     expect(cell.height, greaterThanOrEqualTo(48));
   });
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the month and a picked day fit at text $scale', (
       tester,
     ) async {
@@ -244,4 +246,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ArchiveCalendar), findsNothing);
   });
+
+  testWidgets(
+    'without a today it opens on the clock\'s month, not the real one',
+    (tester) async {
+      await withClock(Clock.fixed(DateTime(2031, 2, 14, 9)), () async {
+        await pump(tester, useClock: true);
+      });
+
+      expect(asked.first.year, 2031);
+      expect(asked.first.month, 2);
+    },
+  );
 }

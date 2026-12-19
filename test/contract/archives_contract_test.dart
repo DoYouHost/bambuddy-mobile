@@ -105,9 +105,9 @@ void main() {
       () async {
         // What the controller's Archive view reads, 50 rows at a time.
         final printerId =
-            (await dio.get<List<dynamic>>(
-                  Endpoints.printers,
-                )).data!.cast<Map<String, dynamic>>().first['id']
+            (await dio.get<List<dynamic>>(Endpoints.printers)).data!
+                    .cast<Map<String, dynamic>>()
+                    .firstWhere(isSeededRow)['id']
                 as int;
         final file = (await LibraryRepository(
           dio,

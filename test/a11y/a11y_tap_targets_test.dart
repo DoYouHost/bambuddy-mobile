@@ -142,7 +142,7 @@ void main() {
       tester,
     ) async {
       final handle = tester.ensureSemantics();
-      for (final scale in const [1.0, 1.07]) {
+      for (final scale in const [1.0, slightlyEnlargedDrawing]) {
         // 20 dp of a 48 dp button show above the fold.
         await pumpList(tester, list(top: 380, size: 48, scale: scale));
         expect(

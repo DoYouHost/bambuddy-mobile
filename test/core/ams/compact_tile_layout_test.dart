@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/ams/compact_tile_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers.dart';
 
 /// Width a tile area has on a phone: the phone minus 100 dp, which is 2 × 16 of
 /// card margin, card padding and group padding, and the two 1 dp borders each of
@@ -124,7 +125,11 @@ void main() {
   group('text size', () {
     test('at 200 % the AMS group splits two and two and fills both rows', () {
       final slot = _slot(_area(412), 2);
-      final layout = _layout(_area(412), scale: 2, external: 2);
+      final layout = _layout(
+        _area(412),
+        scale: testTextScales.last,
+        external: 2,
+      );
       expect(layout.rows, [
         CompactRow(0, 2, slot),
         CompactRow(2, 4, slot),
@@ -134,8 +139,8 @@ void main() {
     });
 
     test('the minimum grows with the text, the gap does not', () {
-      // 150 %: a 72 dp tile and a 4 dp gap, three per row on a 260 dp area.
-      final layout = _layout(_area(360), scale: 1.5);
+      // 133 %: a 72 dp tile and a 4 dp gap, three per row on a 260 dp area.
+      final layout = _layout(_area(360), scale: testTextScales.first);
       expect(layout.rows, [
         CompactRow(0, 2, _slot(_area(360), 2)),
         CompactRow(2, 4, _slot(_area(360), 2)),
@@ -147,13 +152,17 @@ void main() {
 
     test('a text scale under 1 counts as 1', () {
       expect(
-        _layout(_area(360), scale: 0.8, external: 1).rows,
+        _layout(_area(360), scale: smallestTextScale, external: 1).rows,
         _layout(_area(360), external: 1).rows,
       );
     });
 
-    test('an external group below keeps the AMS tile width at 150 %', () {
-      final layout = _layout(_area(412), scale: 1.5, external: 2);
+    test('an external group below keeps the AMS tile width at 133 %', () {
+      final layout = _layout(
+        _area(412),
+        scale: testTextScales.first,
+        external: 2,
+      );
       final slots = {for (final row in layout.rows) row.slot};
       expect(slots, hasLength(1));
     });
@@ -162,7 +171,7 @@ void main() {
   group('groups', () {
     test('the external group is never split across the AMS rows', () {
       for (final phone in [320.0, 360.0, 393.0, 412.0, 480.0]) {
-        for (final scale in [1.0, 1.5, 2.0]) {
+        for (final scale in testTextScales) {
           final layout = _layout(_area(phone), scale: scale, external: 2);
           final from = layout.externalFromRow;
           if (from == null) continue;
@@ -269,7 +278,12 @@ void main() {
         for (var phone = 280.0; phone <= 600; phone += 7) _area(phone),
       ];
       for (final width in widths) {
-        for (final scale in [0.8, 1.0, 1.3, 1.5, 2.0, 3.0]) {
+        for (final scale in [
+          smallestTextScale,
+          1.0,
+          ...testTextScales,
+          extremeTextScale,
+        ]) {
           for (var ams = 0; ams <= 8; ams++) {
             for (var external = 0; external <= 3; external++) {
               final layout = _layout(

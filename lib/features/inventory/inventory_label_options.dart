@@ -146,11 +146,11 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
                 ],
                 if (canChoose) ...[
                   const SizedBox(height: DashSpace.lg),
-                  Row(
+                  OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    overflowAlignment: OverflowBarAlignment.end,
                     children: [
-                      Expanded(
-                        child: Text(l10n.labelFieldsTitle, style: t.bodyBold),
-                      ),
+                      Text(l10n.labelFieldsTitle, style: t.bodyBold),
                       _TextAction(
                         label: l10n.labelFieldsReset,
                         onPressed: setEquals(fields, SpoolLabelField.defaults)
@@ -482,19 +482,8 @@ bool _wordsFit(
   TextStyle style,
   double width,
 ) {
-  final painter = TextPainter(
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-  );
   final base = DefaultTextStyle.of(context).style.merge(style);
-  final fits = labels.expand((label) => label.split(RegExp(r'\s+'))).every((
-    word,
-  ) {
-    painter
-      ..text = TextSpan(text: word, style: base)
-      ..layout();
-    return painter.width <= width;
-  });
-  painter.dispose();
-  return fits;
+  return labels
+      .expand((label) => label.split(RegExp(r'\s+')))
+      .every((word) => textWidth(context, word, base) <= width);
 }

@@ -23,7 +23,7 @@ void main() {
   Rect rowRect(WidgetTester tester) => tester.getRect(find.byType(FactRow));
 
   group('layout', () {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('a short value sits at the row\'s end, at text scale $scale', (
         tester,
       ) async {
@@ -48,7 +48,7 @@ void main() {
       await pump(
         tester,
         FactRow(label: 'Serial', value: '0K00A91C3X002-ABCDEF'),
-        scale: 2,
+        scale: testTextScales.last,
       );
 
       expect(
@@ -66,7 +66,7 @@ void main() {
           label: 'A very long label that has to wrap somewhere sensible',
           value: '12',
         ),
-        scale: 2,
+        scale: testTextScales.last,
       );
 
       expect(

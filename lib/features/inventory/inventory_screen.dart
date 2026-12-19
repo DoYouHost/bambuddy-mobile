@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:app_util/app_util.dart';
@@ -16,10 +18,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../common/fact_row.dart';
+import '../dashboard/external_slot_providers.dart';
 import '../common/section_label.dart';
 import '../../core/ams/slot_addressing.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/format/datetime_format.dart';
+import '../../core/models/external_slot.dart';
 import '../../core/models/inventory.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/inventory_bulk.dart';
@@ -47,6 +51,7 @@ import '../../providers.dart';
 import '../../router.dart';
 import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
+import '../common/filter_fade.dart';
 import '../common/device_files.dart' show DeviceFileOutcome;
 import '../common/file_export.dart';
 import '../common/label_job_snacks.dart';
@@ -181,8 +186,25 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// other than typing clears it — a supplier's spool count does.
   final _search = TextEditingController();
 
+  /// Whether a tile built now is part of the first screenful, which rises in.
+  /// It closes a second after the shelf first has rows (the dashboard's rule), so
+  /// a tile that scrolls into view or a spool that arrives on a refresh appears
+  /// as it is.
+  bool _entranceOpen = true;
+  Timer? _entranceClosing;
+  static const _entranceWindow = Duration(seconds: 1);
+
+  /// Tiles past this place arrive with the last staggered one, so a long shelf
+  /// does not make the bottom of the screen wait.
+  static const _entranceStaggered = 5;
+
+  /// The key a tile is found by when the shelf reorders or a filter takes rows
+  /// out: it carries the tile's rise with the spool.
+  static Key _rowKey(int spoolId) => ValueKey('spool_row_$spoolId');
+
   @override
   void dispose() {
+    _entranceClosing?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -346,6 +368,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 ref.read(inventoryProvider.notifier).refresh(askBackend: true),
             data: (inv) {
               final spools = visible;
+              // The window opens when the tab is the one on screen: the shell
+              // keeps every tab mounted, and the tiles of a shelf that fills in
+              // the background rise when it is first shown.
+              if (spools.isNotEmpty && TickerMode.valuesOf(context).enabled) {
+                _entranceClosing ??= Timer(
+                  _entranceWindow,
+                  () => _entranceOpen = false,
+                );
+              }
+              final indexOfRow = {
+                // Past the header, which takes the first place.
+                for (var i = 0; i < spools.length; i++)
+                  _rowKey(spools[i].id): i + 1,
+              };
               return RefreshIndicator(
                 onRefresh: () => _refreshShelfAndClimate(askBackend: true),
                 child: CustomScrollView(
@@ -360,45 +396,62 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                         onOpenFilters: () => _openFilters(context, inv.spools),
                       ),
                     ),
-                    if (spools.isEmpty)
-                      SliverEmptyState(
-                        message: inv.spools.isEmpty
-                            ? l10n.inventoryEmpty
-                            : l10n.inventoryNoMatches,
-                        icon: Icons.inventory_2_outlined,
-                      )
-                    else
-                      SliverPadding(
-                        // Clears the whole FAB stack (scan + add), so the last
-                        // spool stays reachable at the end of the list.
-                        padding: const EdgeInsets.only(
-                          bottom: DashSpace.fabClearance + _scanFabStep,
-                        ),
-                        sliver: SliverList.builder(
-                          itemCount: spools.length + 1,
-                          itemBuilder: (context, i) {
-                            if (i == 0) {
-                              return _ListHeader(
-                                visibleCount: spools.length,
-                                consumed: consumedTotal,
-                              );
-                            }
-                            final spool = spools[i - 1];
-                            return _SpoolTile(
-                              spool: spool,
-                              assignment: inv.assignmentFor(spool.id),
-                              selected: _selected.contains(spool.id),
-                              selectionMode: _selectionMode,
-                              // Outside selection mode `onTap` stays null so the
-                              // tile keeps its own detail-sheet default.
-                              onTap: _selectionMode
-                                  ? () => _toggleSelect(spool.id)
-                                  : null,
-                              onLongPress: () => _toggleSelect(spool.id),
-                            );
-                          },
-                        ),
-                      ),
+                    FilterFade(
+                      viewKey: _viewKey(filters),
+                      sliver: spools.isEmpty
+                          ? SliverEmptyState(
+                              message: inv.spools.isEmpty
+                                  ? l10n.inventoryEmpty
+                                  : l10n.inventoryNoMatches,
+                              icon: Icons.inventory_2_outlined,
+                            )
+                          : SliverPadding(
+                              // Clears the whole FAB stack (scan + add), so the
+                              // last spool stays reachable at the end of the
+                              // list.
+                              padding: const EdgeInsets.only(
+                                bottom: DashSpace.fabClearance + _scanFabStep,
+                              ),
+                              sliver: SliverList.builder(
+                                itemCount: spools.length + 1,
+                                // Without it the list matches rows by place, so
+                                // a filter inside the entrance window would give
+                                // each shifted tile a fresh rise.
+                                findChildIndexCallback: (key) =>
+                                    indexOfRow[key],
+                                itemBuilder: (context, i) {
+                                  if (i == 0) {
+                                    return _ListHeader(
+                                      visibleCount: spools.length,
+                                      consumed: consumedTotal,
+                                    );
+                                  }
+                                  final spool = spools[i - 1];
+                                  return DashRiseIn(
+                                    key: _rowKey(spool.id),
+                                    play: _entranceOpen,
+                                    delay:
+                                        DashMotion.stagger *
+                                        math.min(i - 1, _entranceStaggered),
+                                    child: _SpoolTile(
+                                      spool: spool,
+                                      assignment: inv.assignmentFor(spool.id),
+                                      selected: _selected.contains(spool.id),
+                                      selectionMode: _selectionMode,
+                                      // Outside selection mode `onTap` stays
+                                      // null so the tile keeps its own
+                                      // detail-sheet default.
+                                      onTap: _selectionMode
+                                          ? () => _toggleSelect(spool.id)
+                                          : null,
+                                      onLongPress: () =>
+                                          _toggleSelect(spool.id),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                    ),
                   ],
                 ),
               );
@@ -696,3 +749,20 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     return list;
   }
 }
+
+/// What the shelf shows besides the search text: the filters and the sort. A
+/// change here replaces the rows wholesale, so [FilterFade] plays. The text is
+/// left out on purpose: it re-filters on every keystroke, and a fade per
+/// keystroke would flash the list for as long as someone types.
+String _viewKey(InventoryFilters f) => jsonEncode([
+  f.showArchived,
+  f.lowStockOnly,
+  f.materials.toList()..sort(),
+  f.brands.toList()..sort(),
+  f.locations.toList()..sort(),
+  f.materialNumbers.toList()..sort(),
+  f.suppliers.toList()..sort(),
+  f.sort.name,
+  // The standard order has no direction: flipping it moves nothing.
+  f.sort == InventorySort.standard ? null : f.descending,
+]);

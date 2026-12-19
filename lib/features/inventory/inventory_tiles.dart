@@ -27,7 +27,7 @@ class _ListHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: DashRollingText(
               l10n.inventorySpoolCount(visibleCount),
               style: t.monoLabel,
               overflow: TextOverflow.ellipsis,
@@ -37,9 +37,10 @@ class _ListHeader extends StatelessWidget {
             const SizedBox(width: DashSpace.sm),
             Icon(Icons.trending_down, size: DashIcon.xs, color: t.textTertiary),
             const SizedBox(width: DashSpace.xs),
-            Text(
+            DashRollingText(
               l10n.inventoryTotalConsumed(fmtGrams(consumed)),
               style: t.monoLabel,
+              maxLines: null,
             ),
           ],
         ],
@@ -84,16 +85,67 @@ class _SpoolTile extends ConsumerWidget {
 
     // An icon stays with its text, and no part sets `maxLines`: one wider than
     // the whole line breaks inside itself rather than being cut.
-    Widget part(String text, [IconData? icon]) => Row(
+    //
+    // [rolls] is for the weight, which changes under the screen as a print
+    // uses it: only the digits that changed roll (`DashRollingText`).
+    Widget part(String text, [IconData? icon, bool rolls = false]) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (icon != null) ...[
           Icon(icon, size: DashIcon.xs, color: t.textTertiary),
           const SizedBox(width: DashSpace.xs),
         ],
-        Flexible(child: Text(text, style: t.monoLabel)),
+        Flexible(
+          child: rolls
+              ? DashRollingText(text, style: t.monoLabel, maxLines: null)
+              : Text(text, style: t.monoLabel),
+        ),
       ],
     );
+    // Fades and makes room for itself, in or out, together and over one tint,
+    // when a spool crosses the line; a tile that is already low is drawn with it.
+    // One driver for both: an `AnimatedSwitcher` would keep the outgoing badge's
+    // full width until its fade ended, and a zero-length `AnimatedSize` (animations
+    // off) re-dirties its own layout.
+    //
+    // [axis] is the way it opens: sideways in the title row, down into a line of
+    // its own at large text.
+    Widget lowBadge(
+      Axis axis,
+      EdgeInsetsGeometry padding,
+    ) => TweenAnimationBuilder<double>(
+      key: const ValueKey('low_badge_room'),
+      tween: Tween(end: low ? 1 : 0),
+      duration: DashMotion.of(context, DashMotion.tint),
+      curve: DashMotion.curve,
+      builder: (context, shown, _) => shown == 0
+          ? const SizedBox.shrink()
+          : ClipRect(
+              child: Align(
+                // Opens from the edge it grows away from: the start sideways,
+                // the top downwards (centred, it would open from the middle).
+                alignment: axis == Axis.vertical
+                    ? AlignmentDirectional.topStart
+                    : AlignmentDirectional.centerStart,
+                widthFactor: axis == Axis.horizontal ? shown : null,
+                heightFactor: axis == Axis.vertical ? shown : null,
+                child: Opacity(
+                  opacity: shown,
+                  child: Padding(
+                    padding: padding,
+                    child: _LowBadge(tokens: t),
+                  ),
+                ),
+              ),
+            ),
+    );
+    // From the large-text scale the badge leaves the title row for a line of its
+    // own under the title: beside the material tag it left the title no room, and
+    // the row overflowed (14 dp at 320 dp and 2.0x, 1.3 dp at 1.33x while
+    // picking). Not in the meta `Wrap`: an empty child there still takes a gap of
+    // the line, and a growing one would push the weight between lines mid-fade.
+    final largeText = dashLargeText(context);
+
     // One line while the parts fit it. They never share the width instead: the
     // weight was left reading "#1 · 6…" beside a number and a drying date.
     final metaLine = Wrap(
@@ -103,6 +155,8 @@ class _SpoolTile extends ConsumerWidget {
         part(
           '#${spool.id} · ${l10n.inventoryRemaining(spool.remainingWeight.toStringAsFixed(0))}'
           '${spool.labelWeight > 0 ? ' / ${spool.labelWeight}g' : ''}',
+          null,
+          true,
         ),
         if (spool.materialNumber case final number?) part(number, Icons.tag),
         // A mark rather than a line of its own: the run's figures are in the
@@ -110,7 +164,10 @@ class _SpoolTile extends ConsumerWidget {
         if (spool.lastDriedAt case final dried?)
           part(DateTimeFormats.of(context).dayNamedMonth(dried), Icons.air),
         if (assignment case final held?)
-          part(assignmentSlotLabel(l10n, held), Icons.print_outlined),
+          part(
+            assignmentSlotLabel(l10n, held, names: externalNamesFor(ref, held)),
+            Icons.print_outlined,
+          ),
       ],
     );
 
@@ -136,7 +193,11 @@ class _SpoolTile extends ConsumerWidget {
                   builder: (_) =>
                       _SpoolDetailSheet(spool: spool, assignment: assignment),
                 ),
-            child: Container(
+            child: AnimatedContainer(
+              // Going into stock trouble, or being picked, is a change of colour
+              // that arrives over the length of a tint, not in one frame.
+              duration: DashMotion.of(context, DashMotion.tint),
+              curve: DashMotion.curve,
               padding: const EdgeInsets.all(DashSpace.lg),
               decoration: BoxDecoration(
                 color: selected
@@ -175,6 +236,7 @@ class _SpoolTile extends ConsumerWidget {
                         Opacity(
                           opacity: spool.isArchived ? 0.5 : 1,
                           child: SpoolSwatch(
+                            animate: true,
                             rgba: spool.rgba,
                             size: DashSize.d48,
                             radius: DashRadius.md,
@@ -204,10 +266,13 @@ class _SpoolTile extends ConsumerWidget {
                                       ),
                                     ),
                                   ),
-                                  if (low) ...[
-                                    const SizedBox(width: DashSpace.sm),
-                                    _LowBadge(tokens: t),
-                                  ],
+                                  if (!largeText)
+                                    lowBadge(
+                                      Axis.horizontal,
+                                      const EdgeInsetsDirectional.only(
+                                        start: DashSpace.sm,
+                                      ),
+                                    ),
                                   if (spool.isArchived) ...[
                                     const SizedBox(width: DashSpace.sm),
                                     Icon(
@@ -218,15 +283,30 @@ class _SpoolTile extends ConsumerWidget {
                                   ],
                                 ],
                               ),
+                              if (largeText)
+                                lowBadge(
+                                  Axis.vertical,
+                                  const EdgeInsets.only(top: DashSpace.xs),
+                                ),
                               const SizedBox(height: DashSpace.sm),
-                              DashProgressBar(
-                                // An empty track for a spool with no label
-                                // weight, as the web draws it; a null value
-                                // would animate an indeterminate bar.
-                                value: frac ?? 0,
-                                height: DashSize.d4,
-                                radius: DashRadius.xs,
-                                color: fillColor,
+                              // The bar glides on its own; its colour follows
+                              // it over a tint when the spool crosses the line.
+                              TweenAnimationBuilder<Color?>(
+                                tween: ColorTween(end: fillColor),
+                                duration: DashMotion.of(
+                                  context,
+                                  DashMotion.tint,
+                                ),
+                                curve: DashMotion.curve,
+                                builder: (context, shown, _) => DashProgressBar(
+                                  // An empty track for a spool with no label
+                                  // weight, as the web draws it; a null value
+                                  // would animate an indeterminate bar.
+                                  value: frac ?? 0,
+                                  height: DashSize.d4,
+                                  radius: DashRadius.xs,
+                                  color: shown,
+                                ),
                               ),
                               const SizedBox(height: DashSpace.sm),
                               metaLine,
@@ -312,8 +392,15 @@ String spoolAssignedMessage(AppLocalizations l10n, SlotConfigOutcome outcome) =>
 /// Label of where a spool sits. Real AMS slot → "AMS-A · 2".
 /// External spool (id 254/255) is NOT an AMS unit — show extruder (left/right),
 /// consistent with dashboard; mapping from [SpoolAssignment.extruder].
-String assignmentSlotLabel(AppLocalizations l10n, SpoolAssignment a) {
+String assignmentSlotLabel(
+  AppLocalizations l10n,
+  SpoolAssignment a, {
+  ExternalSlotSettings? names,
+}) {
   if (!a.isExternalSpool) return a.slotLabel;
+  // The name the user gave the input (#3874) is what it is called everywhere.
+  final given = names?.nameOf(externalTrayId(a.trayId));
+  if (given != null) return given;
   if (a.isRackExternal) return rackExternalLabel(externalTrayId(a.trayId));
   return switch (a.extruder) {
     1 => l10n.extruderLeft,
@@ -325,17 +412,34 @@ String assignmentSlotLabel(AppLocalizations l10n, SpoolAssignment a) {
 /// Square spool color swatch. `rgba` is typically hex `RRGGBBAA` (like AMS colors)
 /// or `#RRGGBB`; if unknown, show neutral placeholder.
 class SpoolSwatch extends StatelessWidget {
-  const SpoolSwatch({super.key, this.rgba, this.size = 36, this.radius = 8});
+  const SpoolSwatch({
+    super.key,
+    this.rgba,
+    this.size = 36,
+    this.radius = 8,
+    this.animate = false,
+  });
 
   final String? rgba;
   final double size;
   final double radius;
 
+  /// Moves from one colour to the next instead of switching. Only for a swatch
+  /// that stays with one spool (its tile, the form's preview): in a list matched
+  /// by place, a filter hands the same swatch to another spool, and it would
+  /// cross-fade between two unrelated colours.
+  final bool animate;
+
   @override
   Widget build(BuildContext context) {
     final color = parseSpoolColor(rgba);
     final t = DashTokens.of(context);
-    return Container(
+    return AnimatedContainer(
+      // The first colour is shown as it is.
+      duration: animate
+          ? DashMotion.of(context, DashMotion.tint)
+          : Duration.zero,
+      curve: DashMotion.curve,
       width: size,
       height: size,
       decoration: BoxDecoration(
@@ -491,7 +595,11 @@ class _SpoolDetailSheet extends ConsumerWidget {
                       ? [
                           if (assignment!.printerName != null)
                             assignment!.printerName!,
-                          assignmentSlotLabel(l10n, assignment!),
+                          assignmentSlotLabel(
+                            l10n,
+                            assignment!,
+                            names: externalNamesFor(ref, assignment),
+                          ),
                         ].join(' · ')
                       : l10n.inventoryDetailNotLoaded,
                 ),

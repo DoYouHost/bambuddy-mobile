@@ -17,6 +17,8 @@ Printer _$PrinterFromJson(Map<String, dynamic> json) => Printer(
   nozzleCount: (json['nozzle_count'] as num?)?.toInt(),
   autoArchive: json['auto_archive'] as bool?,
   wearCostPerHour: (json['wear_cost_per_hour'] as num?)?.toDouble(),
+  abrasiveWearCostPerHour: (json['abrasive_wear_cost_per_hour'] as num?)
+      ?.toDouble(),
   dispatchPriority: (json['dispatch_priority'] as num?)?.toInt(),
   requirePlateClear: json['require_plate_clear'] as bool?,
   plateCapacity: (json['plate_capacity'] as num?)?.toInt(),
@@ -28,4 +30,13 @@ Printer _$PrinterFromJson(Map<String, dynamic> json) => Printer(
           .toSet() ??
       const {},
   wledConfig: _wledFromJson(json['wled_config']),
+  provider: json['provider'] == null
+      ? PrinterProvider.bambu
+      : PrinterProvider.fromWire(json['provider']),
+  apiUrl: json['api_url'] as String?,
+  providerOptions: json['provider_options'] as String?,
+  powerWatts: toDoubleOrNull(json['power_watts']),
+  hasExternalCamera:
+      _externalCameraOf(json, 'has_external_camera') as bool? ?? false,
+  customImageFilename: json['custom_image_filename'] as String?,
 );

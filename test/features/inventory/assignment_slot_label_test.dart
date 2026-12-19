@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/models/external_slot.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,5 +48,41 @@ void main() {
       assignmentSlotLabel(pl, external(1, model: 'X2D')),
       pl.extruderRight,
     );
+  });
+
+  test('the name the user gave the input is what it is called', () {
+    const names = ExternalSlotSettings({
+      254: ExternalSlotSetting(name: 'Feeder'),
+      250: ExternalSlotSetting(name: 'Spool box'),
+    });
+    // Tray 0 is input 254, tray 5 is input 250.
+    expect(
+      assignmentSlotLabel(pl, external(0, model: 'X2D'), names: names),
+      'Feeder',
+    );
+    expect(
+      assignmentSlotLabel(pl, external(5, model: 'H3C'), names: names),
+      'Spool box',
+    );
+    // An input without one keeps its label, and no names is no change.
+    expect(
+      assignmentSlotLabel(pl, external(1, model: 'X2D'), names: names),
+      pl.extruderRight,
+    );
+    expect(assignmentSlotLabel(pl, external(0, model: 'X2D')), pl.extruderLeft);
+  });
+
+  test('an AMS slot is not renamed by an input of the same tray number', () {
+    final ams = SpoolAssignment.fromNative({
+      'spool_id': 1,
+      'printer_id': 7,
+      'ams_id': 0,
+      'tray_id': 0,
+      'printer_model': 'X2D',
+    });
+    const names = ExternalSlotSettings({
+      254: ExternalSlotSetting(name: 'Feeder'),
+    });
+    expect(assignmentSlotLabel(pl, ams, names: names), ams.slotLabel);
   });
 }

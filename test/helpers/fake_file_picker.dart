@@ -36,8 +36,19 @@ class FakeFilePicker extends FilePicker {
 }
 
 /// The row reads the file with real I/O, which fake time never completes.
-Future<void> settleDisk(WidgetTester tester) async {
-  for (var i = 0; i < 5; i++) {
+///
+/// A fixed wait is a guess about the disk: a loaded machine reads later than
+/// 100 ms. A test that asserts on what the read produced passes [until], and the
+/// wait lasts as long as that takes (up to [limit]) instead of as long as was
+/// guessed.
+Future<void> settleDisk(
+  WidgetTester tester, {
+  bool Function()? until,
+  Duration limit = const Duration(seconds: 10),
+}) async {
+  final deadline = DateTime.now().add(limit);
+  for (var i = 0; i < 5 || (until != null && !until()); i++) {
+    if (!DateTime.now().isBefore(deadline)) break;
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );

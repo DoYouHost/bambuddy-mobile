@@ -1,3 +1,11 @@
+import 'package:bambuddy_mobile/core/models/slice_job.dart';
+import 'package:bambuddy_mobile/core/models/plate_list.dart';
+import 'package:bambuddy_mobile/core/models/mixed_filament.dart';
+import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
+import 'package:clock/clock.dart';
+import 'package:bambuddy_mobile/core/models/discovery.dart';
+import 'package:bambuddy_mobile/data/discovery_repository.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
 import 'package:bambuddy_mobile/core/models/group_write.dart';
 import 'package:bambuddy_mobile/core/ams/filament_scope.dart';
@@ -9,11 +17,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app_util/app_util.dart';
+import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
 import 'package:bambuddy_mobile/core/api/ws_messages.dart';
 import 'package:collection/collection.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
+import 'package:bambuddy_mobile/core/demo/demo_upload_adapter.dart';
 import 'package:bambuddy_mobile/core/models/queue_settings.dart';
 import 'package:bambuddy_mobile/core/models/wled_config.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
@@ -52,6 +62,7 @@ import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
 import 'package:bambuddy_mobile/core/models/printer_location.dart';
 import 'package:bambuddy_mobile/data/printer_locations_repository.dart';
 import 'package:bambuddy_mobile/core/models/printer_download_job.dart';
+import 'package:bambuddy_mobile/core/models/printer_file.dart';
 import 'package:bambuddy_mobile/data/printer_files_repository.dart';
 import 'package:bambuddy_mobile/data/print_log_repository.dart';
 import 'package:bambuddy_mobile/core/models/pipeline_run.dart';
@@ -93,6 +104,12 @@ import 'package:flutter_test/flutter_test.dart';
 /// Contract test: every repository the app uses must parse DemoBackend's
 /// responses into non-empty, sensible models. Guards the fabricated dataset
 /// against drifting away from the real parsers.
+/// The shared demo as a Printbuddy for the rest of the running test.
+void playPrintbuddy() {
+  DemoBackend.instance.flavor = ServerFlavor.printbuddy;
+  addTearDown(() => DemoBackend.instance.flavor = ServerFlavor.bambuddy);
+}
+
 void main() {
   final dio = Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
     ..httpClientAdapter = DemoHttpClientAdapter(
@@ -175,9 +192,28 @@ void main() {
       test(
         'every printer serves the keys, so the editor offers the fields',
         () async {
-          for (final p in (await rows()).values) {
+          for (final p in (await rows()).values.where(
+            (p) => p.provider.isBambu,
+          )) {
             expect(p.servesPlateChanger, isTrue, reason: p.name);
             expect(p.servesRequirePlateClear, isTrue, reason: p.name);
+          }
+        },
+      );
+
+      test(
+        'a Printbuddy\'s machines serve none of it, as it does not',
+        () async {
+          playPrintbuddy();
+          final others = (await rows()).values.where(
+            (p) => !p.provider.isBambu,
+          );
+
+          expect(others, hasLength(3));
+          for (final p in others) {
+            expect(p.servesPlateChanger, isFalse, reason: p.name);
+            expect(p.servesRequirePlateClear, isFalse, reason: p.name);
+            expect(p.servesDispatchPriority, isFalse, reason: p.name);
           }
         },
       );
@@ -329,9 +365,10 @@ void main() {
       () async {
         final printers = await PrintersRepository(dio).fetchPrinters();
 
-        expect(printers.every((p) => p.servesDispatchPriority), isTrue);
+        final bambus = printers.where((p) => p.provider.isBambu).toList();
+        expect(bambus.every((p) => p.servesDispatchPriority), isTrue);
         expect(
-          {for (final p in printers) p.id: p.dispatchPriority},
+          {for (final p in bambus) p.id: p.dispatchPriority},
           {1: 2, 2: null, 3: null, 4: null, 5: 1, 6: null, 7: null, 8: null},
         );
         expect(
@@ -383,8 +420,10 @@ void main() {
       // *class* and have more than one candidate — see `_statusSecondX1c`.
       // And a sixth, the H2D, for the one thing none of them has: two nozzles.
       // The seventh and eighth are the rack printers: the H3C (AMS 3H, nine
-      // inputs) and the P3C (AMS 3P, seven).
+      // inputs) and the P3C (AMS 3P, seven). No Klipper or OctoPrint: a
+      // Bambuddy has none.
       expect(all, hasLength(8));
+      expect(all.every((p) => p.printer.provider.isBambu), isTrue);
       final dual = all.firstWhere((p) => p.printer.id == 6);
       expect(dual.printer.nozzleCount, 2);
       expect(dual.status!.temperatures, contains('nozzle_2'));
@@ -402,6 +441,697 @@ void main() {
       expect(p2s!.leftAuxFanSpeed, isNotNull);
       expect(p2s.usesExhaustFanLabel, isTrue);
       expect(p2s.chamberFanAvailable, isTrue);
+    });
+  });
+
+  group('the external slot names the demo serves (#3874)', () {
+    DemoResult call(
+      DemoBackend backend,
+      String method,
+      int printer, {
+      int? tray,
+      Object? body,
+    }) => backend.handle(
+      method,
+      Uri.parse(
+        '/api/v1/printers/$printer/external-slots'
+        '${tray == null ? '' : '/$tray'}',
+      ),
+      body,
+    );
+
+    Map<String, dynamic> names(DemoBackend backend, int printer) =>
+        call(backend, 'GET', printer).body! as Map<String, dynamic>;
+
+    test('the dual-nozzle machine starts with a feeder and a dryer, the '
+        'others with none', () {
+      final backend = DemoBackend.fresh();
+
+      expect(names(backend, 6), {
+        '254': {'name': 'Feeder', 'link': 'http://feeder.local/'},
+        '255': {'name': 'Dryer', 'link': 'http://192.168.1.40:8080/'},
+      });
+      expect(names(backend, 1), isEmpty);
+    });
+
+    test('a save is kept, trimmed, and read back', () {
+      final backend = DemoBackend.fresh();
+
+      final saved = call(
+        backend,
+        'PUT',
+        1,
+        tray: 254,
+        body: {'name': '  Spool box ', 'link': 'http://box.lan/'},
+      );
+      expect(saved.status, 200);
+      expect(saved.body, {'name': 'Spool box', 'link': 'http://box.lan/'});
+      expect(names(backend, 1), {
+        '254': {'name': 'Spool box', 'link': 'http://box.lan/'},
+      });
+    });
+
+    test('both empty clears the input, and one empty keeps the other', () {
+      final backend = DemoBackend.fresh();
+
+      call(backend, 'PUT', 6, tray: 254, body: {'name': 'Feeder', 'link': ''});
+      expect(names(backend, 6)['254'], {'name': 'Feeder', 'link': null});
+      call(backend, 'PUT', 6, tray: 254, body: {'name': null, 'link': null});
+      expect(names(backend, 6).containsKey('254'), isFalse);
+      expect(names(backend, 6).containsKey('255'), isTrue);
+    });
+
+    test('what the server refuses, the demo refuses', () {
+      final backend = DemoBackend.fresh();
+      DemoResult put(int tray, Object body) =>
+          call(backend, 'PUT', 1, tray: tray, body: body);
+
+      // A tray that is no external input, a link that is not an address, a
+      // name past the limit.
+      expect(put(3, {'name': 'x'}).status, 422);
+      expect(put(246, {'name': 'x'}).status, 422);
+      expect(put(254, {'link': 'javascript:alert(1)'}).status, 422);
+      expect(put(254, {'link': 'feeder.local'}).status, 422);
+      expect(put(254, {'name': 'x' * 51}).status, 422);
+      expect(put(254, {'name': 'x' * 50}).status, 200);
+      // A refused save changed nothing.
+      expect(names(backend, 1).keys, ['254']);
+      expect(call(backend, 'PUT', 99, tray: 254, body: {}).status, 404);
+    });
+  });
+
+  group('the drying plan the demo serves (#3892)', () {
+    Map<String, dynamic> plan(
+      DemoBackend backend,
+      int printer,
+      int ams, {
+      bool? printing,
+    }) =>
+        backend
+                .handle(
+                  'GET',
+                  Uri.parse(
+                    '/api/v1/printers/$printer/ams/$ams/drying-plan'
+                    '${printing == null ? '' : '?printing=$printing'}',
+                  ),
+                  null,
+                )
+                .body!
+            as Map<String, dynamic>;
+
+    test('a mixed dryer: the lowest temperature, the longest time, who sets '
+        'them, and a spool put in but not loaded', () {
+      final p = plan(DemoBackend.fresh(), 1, 0, printing: false);
+
+      // PLA 45 °C / 12 h twice, a PETG that takes 65 °C, and a PA-CF
+      // assigned to the blank fourth slot.
+      expect(p['dryer'], 'n3f');
+      expect(p['temp'], 45);
+      expect(p['hours'], 12);
+      expect(p['limiting_slots'], [0, 1]);
+      final trays = (p['trays'] as List).cast<Map<String, dynamic>>();
+      expect(trays, hasLength(4));
+      expect(trays[2]['temp'], 65);
+      expect(trays[0]['limiting'], isTrue);
+      expect(trays[2]['limiting'], isFalse);
+      expect(trays[3]['assigned_not_loaded'], isTrue);
+      expect(trays[3]['material'], 'PA');
+      expect(trays[0]['assigned_not_loaded'], isFalse);
+      // Nothing to pull out of the inlet: the plan's own temperature is safe.
+      expect(p['inlet_safe_temp'], 45);
+      expect(p['pull_out_slots'], isEmpty);
+    });
+
+    test('while it prints the plan is cooler, never under 40 °C, as the '
+        'server holds it', () {
+      final backend = DemoBackend.fresh();
+      // The X1 Carbon is the demo's printing machine: asked with no `printing`
+      // it follows that.
+      for (final p in [
+        plan(backend, 1, 0),
+        plan(backend, 1, 0, printing: true),
+      ]) {
+        expect(p['printing'], isTrue);
+        expect(p['temp'], 40, reason: 'PLA 45 less 5, held at the floor');
+        final trays = (p['trays'] as List).cast<Map<String, dynamic>>();
+        expect(trays[2]['temp'], 60, reason: 'PETG 65 less 5');
+      }
+      expect(plan(backend, 1, 0, printing: false)['temp'], 45);
+    });
+
+    test('an archived spool put in a slot is not planned', () {
+      final backend = DemoBackend.fresh();
+      // Spool 8 is the archived ABS.
+      backend.handle('POST', Uri.parse('/api/v1/inventory/assignments'), {
+        'spool_id': 8,
+        'printer_id': 1,
+        'ams_id': 0,
+        'tray_id': 3,
+        'move': true,
+      });
+      final trays = (plan(backend, 1, 0, printing: false)['trays'] as List)
+          .cast<Map<String, dynamic>>();
+      expect(trays[3].containsKey('source'), isFalse);
+    });
+
+    test('an AMS 3H plans only the slots its dryer heats', () {
+      final p = plan(DemoBackend.fresh(), 7, 32, printing: false);
+
+      expect(p['dryer'], 'n10a');
+      expect(p['dryer_slots'], [5, 7]);
+      final trays = (p['trays'] as List).cast<Map<String, dynamic>>();
+      expect(trays.map((t) => t['slot']), [5, 7]);
+      expect(
+        trays[1].containsKey('source'),
+        isFalse,
+        reason: 'empty adds nothing',
+      );
+    });
+
+    test('a unit it does not know, and one that cannot dry, are refused', () {
+      final backend = DemoBackend.fresh();
+      int status(int printer, int ams) => backend
+          .handle(
+            'GET',
+            Uri.parse('/api/v1/printers/$printer/ams/$ams/drying-plan'),
+            null,
+          )
+          .status;
+      expect(status(1, 9), 404);
+      expect(status(3, 0), anyOf(400, 404));
+    });
+
+    test('a started cycle reports what it was started with, a stopped one '
+        'nothing', () {
+      final backend = DemoBackend.fresh();
+      Map<String, dynamic> unit() =>
+          ((backend.statusData(1)['ams'] as List).first
+              as Map<String, dynamic>);
+
+      backend.handle(
+        'POST',
+        Uri.parse(
+          '/api/v1/printers/1/drying/start?ams_id=0&temp=55&duration=8&filament=PLA',
+        ),
+        null,
+      );
+      expect(unit()['dry_target_temp'], 55);
+      expect(unit()['dry_duration_hours'], 8);
+      expect(unit()['dry_filament'], 'PLA');
+
+      backend.handle(
+        'POST',
+        Uri.parse('/api/v1/printers/1/drying/stop?ams_id=0'),
+        null,
+      );
+      expect(unit().containsKey('dry_target_temp'), isFalse);
+    });
+  });
+
+  group('a demo drying cycle counts down', () {
+    test('from its start, and ends at its length', () {
+      final backend = DemoBackend.fresh();
+      final t0 = DateTime.utc(2026, 12, 17, 8);
+      Map<String, dynamic> unit() =>
+          ((backend.statusData(1)['ams'] as List).first
+              as Map<String, dynamic>);
+
+      withClock(Clock.fixed(t0), () {
+        backend.handle(
+          'POST',
+          Uri.parse(
+            '/api/v1/printers/1/drying/start?ams_id=0&temp=55&duration=8&filament=PLA',
+          ),
+          null,
+        );
+        expect(unit()['dry_time'], 480);
+      });
+      withClock(Clock.fixed(t0.add(const Duration(minutes: 90))), () {
+        expect(unit()['dry_time'], 390);
+        expect(unit()['dry_status'], 2);
+        expect(unit()['dry_duration_hours'], 8);
+      });
+      // A clock that stepped back is no time elapsed, not a longer cycle.
+      withClock(Clock.fixed(t0.subtract(const Duration(minutes: 30))), () {
+        expect(unit()['dry_time'], 480);
+      });
+      withClock(Clock.fixed(t0.add(const Duration(hours: 8, minutes: 1))), () {
+        expect(unit()['dry_time'], 0);
+        expect(unit()['dry_status'], 0);
+        expect(unit().containsKey('dry_target_temp'), isFalse);
+      });
+    });
+  });
+
+  group('the fleet each demo plays', () {
+    List<String> names(DemoBackend backend, ServerFlavor flavor) =>
+        backend.asFlavor(flavor, () {
+          final rows =
+              backend.handle('GET', Uri.parse('/api/v1/printers/'), null).body!
+                  as List<dynamic>;
+          return [
+            for (final row in rows) (row as Map<dynamic, dynamic>)['name']!,
+          ].cast<String>();
+        });
+
+    const others = ['Voron 2.4', 'Ender 3 (OctoPrint)', 'Snapmaker U1'];
+
+    test('every Bambu serves both wear rates, so Edit printer offers them', () {
+      final backend = DemoBackend.fresh();
+      List<Map<dynamic, dynamic>> rows(ServerFlavor flavor) => backend.asFlavor(
+        flavor,
+        () {
+          final all =
+              backend.handle('GET', Uri.parse('/api/v1/printers/'), null).body!
+                  as List<dynamic>;
+          return [for (final row in all) row as Map<dynamic, dynamic>];
+        },
+      );
+
+      for (final row in rows(ServerFlavor.bambuddy)) {
+        expect(row.containsKey('wear_cost_per_hour'), isTrue, reason: '$row');
+        expect(
+          row.containsKey('abrasive_wear_cost_per_hour'),
+          isTrue,
+          reason: '${row['name']}',
+        );
+      }
+      // A Printbuddy has neither feature, so neither key.
+      for (final row in rows(ServerFlavor.printbuddy)) {
+        expect(row.containsKey('wear_cost_per_hour'), isFalse);
+        expect(row.containsKey('abrasive_wear_cost_per_hour'), isFalse);
+      }
+    });
+
+    test('only a Printbuddy has what is not a Bambu', () {
+      final backend = DemoBackend.fresh();
+      final bambuddy = names(backend, ServerFlavor.bambuddy);
+      final printbuddy = names(backend, ServerFlavor.printbuddy);
+
+      expect(bambuddy, hasLength(8));
+      expect(printbuddy, [...bambuddy, ...others]);
+      expect(backend.flavor, ServerFlavor.bambuddy, reason: 'put back');
+    });
+
+    test('a Bambuddy does not answer for one of them by id', () {
+      final backend = DemoBackend.fresh();
+
+      for (final route in [
+        'printers/9',
+        'printers/9/status',
+        'printers/10/files',
+        'maintenance/printers/9',
+      ]) {
+        final answer = backend.handle('GET', Uri.parse('/api/v1/$route'), null);
+        expect(answer.status, 404, reason: route);
+      }
+    });
+
+    test('a Bambuddy names none of them among the watched prints', () {
+      final previous = DemoBackend.printingPrinters;
+      addTearDown(() => DemoBackend.printingPrinters = previous);
+      DemoBackend.printingPrinters = DemoBackend.maxPrintingPrinters;
+      final backend = DemoBackend.fresh();
+
+      final answer = backend.handle(
+        'GET',
+        Uri.parse('/api/v1/octoeverywhere/printer-status'),
+        null,
+      );
+
+      final watched = (answer.body! as Map)['per_printer'] as Map;
+      expect(watched.keys, ['1', '6', '2', '5', '4']);
+    });
+
+    test('the printing setting goes as far as the demo has machines', () {
+      final backend = DemoBackend.fresh();
+
+      expect(backend.maxPrintingFor(DemoConfig.baseUrl), 5);
+      expect(backend.maxPrintingFor(DemoConfig.printbuddyBaseUrl), 7);
+    });
+
+    test('a Bambuddy adds a Bambu whatever provider it is sent', () {
+      final backend = DemoBackend.fresh();
+
+      final answer = backend.handle('POST', Uri.parse('/api/v1/printers/'), {
+        'name': 'Added',
+        'serial_number': 'NEW-SERIAL',
+        'ip_address': '192.168.1.99',
+        'provider': 'klipper',
+      });
+
+      expect(answer.status, 200);
+      expect((answer.body! as Map)['provider'], anyOf(isNull, 'bambu'));
+    });
+
+    test('renaming a location in one demo renames it in the other', () {
+      final backend = DemoBackend.fresh();
+
+      final answer = backend.handle(
+        'PATCH',
+        Uri.parse('/api/v1/printer-locations/'),
+        {'name': 'Workshop', 'new_name': 'Garage'},
+      );
+      expect(answer.status, 200);
+
+      final places = backend.asFlavor(ServerFlavor.printbuddy, () {
+        final rows =
+            backend.handle('GET', Uri.parse('/api/v1/printers/'), null).body!
+                as List<dynamic>;
+        return {for (final row in rows) (row as Map)['location']};
+      });
+      expect(places, isNot(contains('Workshop')));
+    });
+
+    for (final (flavor, count) in [
+      (ServerFlavor.bambuddy, 8),
+      (ServerFlavor.printbuddy, 11),
+    ]) {
+      test('the socket of a ${flavor.name} reports its own $count', () async {
+        final conn = DemoWsConnection(flavor: flavor);
+        final ids = <Object?>{};
+        final sub = conn.stream.listen((frame) {
+          final decoded = jsonDecode(frame as String) as Map<String, dynamic>;
+          if (decoded['type'] == 'printer_status') {
+            ids.add(decoded['printer_id']);
+          }
+        });
+        await pumpEventQueue();
+
+        expect(ids, hasLength(count));
+        await sub.cancel();
+        await conn.close();
+      });
+    }
+
+    test('the connector reads the server off the address', () {
+      DemoWsConnection connect(String url) =>
+          demoWsConnector(Uri.parse(url), const {}) as DemoWsConnection;
+
+      expect(
+        connect('ws://demo-printbuddy/api/v1/ws').flavor,
+        ServerFlavor.printbuddy,
+      );
+      expect(connect('ws://demo/api/v1/ws').flavor, ServerFlavor.bambuddy);
+    });
+  });
+
+  group('adding and editing a printer of another provider', () {
+    // Its own demo: what is added here must not show in the shared one.
+    late Dio own;
+    setUp(() {
+      own = Dio(BaseOptions(baseUrl: DemoConfig.printbuddyBaseUrl))
+        ..httpClientAdapter = DemoHttpClientAdapter(
+          (DemoBackend.fresh()..flavor = ServerFlavor.printbuddy).handle,
+          latency: Duration.zero,
+        );
+    });
+
+    PrintersRepository repo() => PrintersRepository(own);
+
+    Future<Printer> add(PrinterCreate c) => repo().createPrinter(c);
+
+    test(
+      'the printer rows open the provider form, whatever the version',
+      () async {
+        final printers = repo();
+        await printers.fetchPrinters();
+        expect(printers.printerProvidersCapability.observedAnswer, isTrue);
+      },
+    );
+
+    test(
+      'each kind has a scan, and finds one machine to fill the form with',
+      () async {
+        final discovery = DiscoveryRepository(own);
+        expect((await discovery.info()).subnets, isNotEmpty);
+        for (final kind in DiscoveryKind.values) {
+          await discovery.startScan('192.168.4.0/24', kind: kind);
+          expect((await discovery.scanStatus(kind: kind)).running, isFalse);
+          final found = await discovery.discoveredPrinters(kind: kind);
+          expect(found, hasLength(1), reason: '$kind');
+          expect(
+            found.single.apiUrl,
+            kind == DiscoveryKind.bambu
+                ? isNull
+                : startsWith('http://192.168.4.'),
+          );
+        }
+      },
+    );
+
+    test(
+      'a Klipper is added, listed and reports idle under its name',
+      () async {
+        final p = await add(
+          const PrinterCreate(
+            name: 'Blue Voron',
+            ipAddress: '192.168.4.80',
+            provider: PrinterProvider.klipper,
+            authToken: 'secret-token',
+            powerWatts: 140,
+          ),
+        );
+
+        expect(p.provider, PrinterProvider.klipper);
+        expect(p.serialNumber, 'KLIPPER-192-168-4-80');
+        expect(p.powerWatts, 140);
+        final listed = (await repo().fetchAll()).singleWhere(
+          (r) => r.printer.id == p.id,
+        );
+        expect(listed.status!.state, 'IDLE');
+        expect(listed.status!.name, 'Blue Voron');
+        expect(listed.status!.chamberLightSupported, isFalse);
+      },
+    );
+
+    test('an OctoPrint takes its address from its URL', () async {
+      final p = await add(
+        const PrinterCreate(
+          name: 'Ender 5',
+          ipAddress: '',
+          provider: PrinterProvider.octoprint,
+          apiUrl: 'http://octopi5.local:5000',
+          authToken: 'key',
+        ),
+      );
+      expect(p.ipAddress, 'octopi5.local');
+      expect(p.serialNumber, 'OCTOPRINT-OCTOPI5-LOCAL');
+      final listed = (await repo().fetchAll()).singleWhere(
+        (r) => r.printer.id == p.id,
+      );
+      expect(listed.status!.connected, isTrue);
+    });
+
+    test('the same address twice is the server\'s duplicate refusal', () async {
+      const klipper = PrinterCreate(
+        name: 'Voron',
+        ipAddress: '192.168.4.81',
+        provider: PrinterProvider.klipper,
+      );
+      await add(klipper);
+      await expectLater(
+        add(klipper),
+        throwsA(
+          isA<CreatePrinterException>().having(
+            (e) => e.reason,
+            'reason',
+            CreatePrinterFailure.duplicateSerial,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'a Bambu is added as it always was, with no provider on the row',
+      () async {
+        final p = await add(
+          const PrinterCreate(
+            name: 'Spare X1',
+            serialNumber: '01s00c000000001',
+            ipAddress: '192.168.4.82',
+            accessCode: '12345678',
+            model: 'X1C',
+          ),
+        );
+        expect(p.provider, PrinterProvider.bambu);
+        expect(p.serialNumber, '01S00C000000001');
+      },
+    );
+
+    test('no secret is ever listed back', () async {
+      await add(
+        const PrinterCreate(
+          name: 'Voron',
+          ipAddress: '192.168.4.83',
+          provider: PrinterProvider.klipper,
+          authToken: 'secret-token',
+        ),
+      );
+      final res = await own.get<List<dynamic>>('/api/v1/printers/');
+      expect(jsonEncode(res.data), isNot(contains('secret-token')));
+      expect(jsonEncode(res.data), isNot(contains('auth_token')));
+    });
+
+    test(
+      'an edit with a token stores no token, and keeps the options',
+      () async {
+        final voron = (await repo().fetchPrinters()).singleWhere(
+          (p) => p.id == 9,
+        );
+        final saved = await repo().updatePrinter(
+          9,
+          PrinterUpdate(
+            name: voron.name,
+            ipAddress: voron.ipAddress,
+            autoArchive: true,
+            isActive: true,
+            location: voron.location,
+            authToken: 'new-token',
+            providerOptions: '{"username":"op"}',
+            apiUrl: 'http://192.168.4.31:7126',
+          ),
+        );
+        expect(saved.providerOptions, '{"username":"op"}');
+        expect(saved.apiUrl, 'http://192.168.4.31:7126');
+        final res = await own.get<List<dynamic>>('/api/v1/printers/');
+        expect(jsonEncode(res.data), isNot(contains('new-token')));
+      },
+    );
+  });
+
+  group('the machines a Printbuddy adds', () {
+    setUp(playPrintbuddy);
+
+    // A Klipper, an OctoPrint and a Snapmaker U1, so the card has something that is
+    // not a Bambu to show: no chamber light, no door, no fault panel, and no AMS
+    // but the U1's feeders.
+    Future<Map<int, PrinterWithStatus>> machines() async => {
+      for (final p in await PrintersRepository(dio).fetchAll())
+        if (!p.printer.provider.isBambu) p.printer.id: p,
+    };
+
+    test('three of them, each with the provider it is', () async {
+      final all = await machines();
+
+      expect(all.keys, [9, 10, 11]);
+      expect(all[9]!.printer.provider, PrinterProvider.klipper);
+      expect(all[10]!.printer.provider, PrinterProvider.octoprint);
+      expect(all[11]!.printer.provider, PrinterProvider.klipper);
+      expect(all[9]!.printer.apiUrl, 'http://192.168.4.31:7125');
+    });
+
+    test(
+      'they sit idle by default: the demo\'s print cycle is untouched',
+      () async {
+        for (final p in (await machines()).values) {
+          expect(p.status!.state, 'IDLE', reason: p.printer.name);
+          expect(p.status!.connected, isTrue);
+          expect(p.status!.temperatures, contains('nozzle'));
+        }
+      },
+    );
+
+    test(
+      'the Voron has a camera set up, the OctoPrint and the U1 none',
+      () async {
+        final all = await machines();
+
+        expect(all[9]!.printer.hasExternalCamera, isTrue);
+        expect(all[10]!.printer.hasExternalCamera, isFalse);
+        expect(all[11]!.printer.hasExternalCamera, isFalse);
+        expect(DemoBackend.instance.cameraFrames(9), isNotEmpty);
+        expect(DemoBackend.instance.cameraFrames(10), isEmpty);
+      },
+    );
+
+    group('when the demo is asked to print on them', () {
+      setUp(() {
+        DemoBackend.printingPrinters = DemoBackend.maxPrintingPrinters;
+        addTearDown(
+          () => DemoBackend.printingPrinters =
+              DemoBackend.defaultPrintingPrinters,
+        );
+      });
+
+      test('they print as the stand-ins report a print', () async {
+        final all = await machines();
+
+        for (final id in [9, 10]) {
+          final status = all[id]!.status!;
+          expect(status.state, 'RUNNING', reason: '$id');
+          expect(status.isPrinting, isTrue);
+          expect(status.gcodeFile, endsWith('.gcode'));
+          expect(status.currentPrint, status.gcodeFile);
+          expect(status.progress, greaterThan(0));
+          expect(status.reportsLayers, isFalse, reason: 'no layers: 0/0');
+          expect(status.remainingTime ?? 0, 0);
+        }
+      });
+
+      test('each is at a point of its own in the cycle', () async {
+        final byId = {
+          for (final p in (await PrintersRepository(dio).fetchAll()))
+            if (p.status?.isPrinting ?? false) p.printer.id: p.status!.progress,
+        };
+        expect(byId.keys, containsAll([1, 2, 4, 5, 6, 9, 10]));
+        // Two of the older machines already share a point (ids 1 and 6); the new
+        // ones must not add to that.
+        for (final id in [9, 10]) {
+          final others = [
+            for (final e in byId.entries)
+              if (e.key != id) e.value,
+          ];
+          expect(others, isNot(contains(byId[id])), reason: 'printer $id');
+        }
+      });
+
+      test('the default asks for none of them', () async {
+        DemoBackend.printingPrinters = DemoBackend.defaultPrintingPrinters;
+        for (final p in (await machines()).values) {
+          expect(p.status!.state, 'IDLE', reason: p.printer.name);
+        }
+      });
+    });
+
+    test('a Klipper says where it is and that it has no light', () async {
+      final s = (await machines())[9]!.status!;
+
+      expect(s.position, const ToolheadPosition(x: 175, y: 175, z: 20));
+      expect(s.zOffset, 0.0);
+      expect(s.chamberLightSupported, isFalse);
+    });
+
+    test('an OctoPrint does not say, which is not a light', () async {
+      final s = (await machines())[10]!.status!;
+
+      expect(s.chamberLightSupported, isNull);
+      expect(s.position, isNull);
+    });
+
+    test('a Snapmaker U1 reports four feeders as one named unit', () async {
+      final s = (await machines())[11]!.status!;
+      final unit = s.ams!.single;
+
+      expect(unit.nameAt(0), 'Snapmaker U1 Feeders');
+      expect(unit.moduleType, 'snapmaker_u1');
+      expect(unit.trays, hasLength(4));
+      expect(
+        unit.trays!.where((t) => t.state == 9),
+        hasLength(1),
+        reason: 'one empty feeder',
+      );
+      expect(s.nozzles, hasLength(4));
+    });
+
+    test('none carries what only a Bambu has', () async {
+      for (final p in (await machines()).values) {
+        expect(p.status!.hmsErrors, isEmpty, reason: p.printer.name);
+        expect(p.status!.supportsChamberHeater, isFalse);
+        expect(p.status!.supportsDrying, isFalse);
+        expect(p.printer.platesLeft, isNull);
+        expect(p.printer.wledConfig, isNull);
+      }
     });
   });
 
@@ -1816,6 +2546,20 @@ void main() {
         dio,
       ).fetchStatus(5))!.ams!.first.trays!.first;
       expect(loaded.trayType, isNotNull, reason: 'the configured case');
+      // A4 on the X1 Carbon is the demo's empty slot, and a PA-CF spool is put in
+      // it without its filament fed (what the drying plan counts as "not
+      // loaded"): it is taken off for the case below and given back after.
+      await source.unassignSpool(1, 0, 3);
+      addTearDown(
+        () => source.assignSpool(
+          const SpoolAssignmentDraft(
+            spoolId: 9,
+            printerId: 1,
+            amsId: 0,
+            trayId: 3,
+          ),
+        ),
+      );
       final held = {
         for (final a in await source.fetchAssignments())
           (a.printerId, a.amsId, a.trayId),
@@ -2311,6 +3055,187 @@ void main() {
 
       final history = await AmsHistoryRepository(dio).fetch(1, 0, hours: 6);
       expect(history.points, isNotEmpty);
+    });
+
+    group('sending a file to a printer and printing it', () {
+      late PrinterFilesRepository repo;
+      late String phoneFile;
+
+      setUp(() {
+        // Its own demo: what is sent here must not show in the shared one.
+        repo = PrinterFilesRepository(
+          Dio(BaseOptions(baseUrl: DemoConfig.printbuddyBaseUrl))
+            ..httpClientAdapter = DemoUploadAdapter(
+              DemoBackend.fresh()..flavor = ServerFlavor.printbuddy,
+              latency: Duration.zero,
+            ),
+        );
+        final dir = Directory.systemTemp.createTempSync('demo-upload');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        phoneFile = '${dir.path}/Benchy.gcode';
+        File(phoneFile).writeAsStringSync('G28\n' * 100);
+      });
+
+      Future<UploadedPrinterFile> send({
+        int printer = 9,
+        String dir = '/',
+        UploadConflict? onConflict,
+        String name = 'Benchy.gcode',
+      }) => repo.uploadFile(
+        printer,
+        directory: dir,
+        filePath: phoneFile,
+        filename: name,
+        onConflict: onConflict,
+      );
+
+      Future<List<String>> names(int printer, [String dir = '/']) async => [
+        for (final f in (await repo.listFiles(printer, dir)).files) f.name,
+      ];
+
+      test('the listing says the server has it', () async {
+        await repo.listFiles(9, '/');
+        expect(repo.uploadCapability.observedAnswer, isTrue);
+      });
+
+      test('what is sent is listed, with its size', () async {
+        final sent = await send();
+        expect(sent.path, '/Benchy.gcode');
+
+        final listing = await repo.listFiles(9, '/');
+        final file = listing.files.singleWhere((f) => f.name == 'Benchy.gcode');
+        expect(file.size, 400);
+        expect(file.modifiedAt, isNotNull);
+      });
+
+      test('a folder is listed where it was sent, and not elsewhere', () async {
+        await send(dir: '/calibration');
+        expect(await names(9, '/calibration'), contains('Benchy.gcode'));
+        expect(await names(9, '/'), isNot(contains('Benchy.gcode')));
+        expect(
+          await names(10, '/calibration'),
+          isNot(contains('Benchy.gcode')),
+        );
+      });
+
+      test('a Bambu\'s storage takes one too', () async {
+        await send(printer: 1);
+        expect(await names(1, '/'), contains('Benchy.gcode'));
+      });
+
+      test('a name that is there is a 409 until told what to do', () async {
+        await send();
+        await expectLater(
+          send(),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 409),
+          ),
+        );
+
+        final copy = await send(onConflict: UploadConflict.keepBoth);
+        expect(copy.path, '/Benchy(1).gcode');
+        expect(copy.renamed, isTrue);
+        expect((await names(9)).where((n) => n.startsWith('Benchy')), [
+          'Benchy.gcode',
+          'Benchy(1).gcode',
+        ]);
+
+        await send(onConflict: UploadConflict.replace);
+        expect(
+          (await names(9)).where((n) => n == 'Benchy.gcode'),
+          hasLength(1),
+        );
+      });
+
+      test('two uploads at once each land where they were sent', () async {
+        final other = File('${File(phoneFile).parent.path}/Other.gcode')
+          ..writeAsStringSync('G28\n');
+        await Future.wait([
+          send(printer: 9),
+          repo.uploadFile(
+            10,
+            directory: '/',
+            filePath: other.path,
+            filename: 'Other.gcode',
+          ),
+        ]);
+
+        expect(await names(9), contains('Benchy.gcode'));
+        expect(await names(9), isNot(contains('Other.gcode')));
+        expect(await names(10), contains('Other.gcode'));
+        expect(await names(10), isNot(contains('Benchy.gcode')));
+      });
+
+      test(
+        'replacing a file leaves the same name in another folder alone',
+        () async {
+          await send();
+          await send(dir: '/calibration');
+          await send(dir: '/calibration', onConflict: UploadConflict.replace);
+
+          expect(await names(9, '/'), contains('Benchy.gcode'));
+          expect(
+            (await names(9, '/calibration')).where((n) => n == 'Benchy.gcode'),
+            hasLength(1),
+          );
+        },
+      );
+
+      test(
+        'replacing a file that was there already leaves one, not two',
+        () async {
+          await send(
+            name: 'Voron cube.gcode',
+            onConflict: UploadConflict.replace,
+          );
+
+          final files = (await repo.listFiles(9, '/')).files;
+          expect(
+            files.where((f) => f.name == 'Voron cube.gcode'),
+            hasLength(1),
+          );
+          // The new one, with the size of what was sent.
+          expect(
+            files.singleWhere((f) => f.name == 'Voron cube.gcode').size,
+            400,
+          );
+        },
+      );
+
+      test(
+        'a folder asked for with a stray slash lists what is in it',
+        () async {
+          await send(dir: '/calibration');
+          for (final path in ['/calibration/', 'calibration']) {
+            final listed = await names(9, path);
+            expect(
+              listed,
+              containsAll(['Temp tower.gcode', 'Benchy.gcode']),
+              reason: path,
+            );
+          }
+        },
+      );
+
+      test('a file that is not printable is a 400', () async {
+        await expectLater(
+          send(name: 'photo.png'),
+          throwsA(
+            isA<ApiException>().having((e) => e.statusCode, 'status', 400),
+          ),
+        );
+      });
+
+      test(
+        'a print is started by the path of what is on the printer',
+        () async {
+          await repo.startPrint(9, '/Voron cube.gcode');
+          await expectLater(
+            repo.startPrint(9, ''),
+            throwsA(isA<ApiException>()),
+          );
+        },
+      );
     });
 
     test('a download the server prepares first runs end to end', () async {
@@ -3170,6 +4095,174 @@ void main() {
       expect(running.progress?.fraction, inExclusiveRange(0, 1));
     });
 
+    test(
+      'the two-tone source lists its mixes by plate, a plain one none',
+      () async {
+        Future<MixedPlan> mixes(int file, int plate) async =>
+            MixedPlan.fromJson(
+              await slicer.filamentRequirementsBody(
+                id: file,
+                isArchive: false,
+                plateId: plate,
+              ),
+            );
+
+        expect((await mixes(twoTone, 1)).mixes.map((m) => m.slotId), [5]);
+        final fade = (await mixes(twoTone, 2)).mixes.single;
+        expect(fade.slotId, 6);
+        expect(fade.gradient, (start: 0.9, end: 0.1));
+        expect(fade.ratios, isEmpty);
+        expect((await mixes(plain, 1)).mixes, isEmpty);
+
+        final plates = PlateList.fromJson(
+          (await dio.get<Map<String, dynamic>>(
+            Endpoints.libraryFilePlates(twoTone),
+          )).data!,
+        );
+        expect(plates.hasMixedFilaments, isTrue);
+        expect(
+          plates.plates.map((p) => p.mixedFilaments.map((m) => m.slotId)),
+          [
+            [5],
+            [6],
+          ],
+        );
+        expect(
+          PlateList.fromJson(
+            (await dio.get<Map<String, dynamic>>(
+              Endpoints.libraryFilePlates(plain),
+            )).data!,
+          ).hasMixedFilaments,
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'the two-tone source says what its orange filament changed, a plain '
+      'one sends an empty list, which is how a server that has it says so',
+      () async {
+        Future<PlateList> plates(int file) async => PlateList.fromJson(
+          (await dio.get<Map<String, dynamic>>(
+            Endpoints.libraryFilePlates(file),
+          )).data!,
+        );
+
+        final tuned = await plates(twoTone);
+        expect(tuned.designSettingsOf(2), {
+          'nozzle_temperature': '245',
+          'nozzle_temperature_initial_layer': '250',
+          'filament_flow_ratio': '0.95',
+        });
+        expect(tuned.designSettingsOf(0), isNull);
+        final untouched = await plates(plain);
+        expect(untouched.designFilamentSettings, isNotNull);
+        expect(untouched.designFilamentSettings, isEmpty);
+      },
+    );
+
+    test('a tuned mix slices, and one the project cannot take fails the job '
+        'with the server\'s reason', () async {
+      DemoBackend.sliceSeconds = 1;
+      addTearDown(() => DemoBackend.sliceSeconds = 9);
+
+      Future<SliceJob> run(List<Map<String, Object>> edits) async {
+        final id = await slicer.sliceLibraryFile(twoTone, {
+          ...await slice(twoTone),
+          'mixed_edits': edits,
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 1300));
+        return slicer.job(id);
+      }
+
+      expect(
+        (await run([
+          {
+            'slot_id': 5,
+            'ratios': [0.5, 0.5],
+            'color': '#7A5FB5',
+          },
+          {
+            'slot_id': 6,
+            'gradient_range': [0.8, 0.2],
+            'color': '#7F9F8C',
+          },
+        ])).isCompleted,
+        isTrue,
+      );
+
+      for (final (edit, reason) in <(Map<String, Object>, String)>[
+        (
+          {
+            'slot_id': 1,
+            'ratios': [0.5, 0.5],
+            'color': '#112233',
+          },
+          'not a mixed filament',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'ratios': [0.5, 0.4],
+            'color': '#112233',
+          },
+          'add up to 1',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'ratios': [1.0, 0.0],
+            'color': '#112233',
+          },
+          'above 0',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'ratios': [1.0],
+            'color': '#112233',
+          },
+          'components',
+        ),
+        (
+          {
+            'slot_id': 6,
+            'ratios': [0.5, 0.5],
+            'color': '#112233',
+          },
+          'gradient',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'gradient_range': [0.8, 0.2],
+            'color': '#112233',
+          },
+          'not a gradient',
+        ),
+        (
+          {
+            'slot_id': 6,
+            'gradient_range': [1.0, 0.2],
+            'color': '#112233',
+          },
+          'between 0 and 1',
+        ),
+        (
+          {
+            'slot_id': 5,
+            'ratios': [0.5, 0.5],
+            'color': 'blue',
+          },
+          'color must be',
+        ),
+      ]) {
+        final job = await run([edit]);
+        expect(job.isCompleted, isFalse, reason: '$edit');
+        expect(job.errorDetail, contains(reason), reason: '$edit');
+      }
+    });
+
     test('the output lands in the library beside its source', () async {
       DemoBackend.sliceSeconds = 1;
       addTearDown(() => DemoBackend.sliceSeconds = 9);
@@ -3322,7 +4415,9 @@ void main() {
     expect(version, isNotNull);
     expect([
       for (final f in ServerFeature.values)
-        if (!version!.supports(f)) f.name,
+        // No number can say yes to these; the demo's printer rows say it (below).
+        if (!ServerVersion.flavorOnly.contains(f) && !version!.supports(f))
+          f.name,
     ], isEmpty);
   });
 

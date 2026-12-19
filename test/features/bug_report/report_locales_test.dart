@@ -27,7 +27,7 @@ void main() {
   final english = lookupReportLocalizations(const Locale('en'));
 
   for (final locale in AppLocalizations.supportedLocales) {
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final scale in testTextScales) {
       testWidgets('the report screen opens in $locale at text scale $scale', (
         tester,
       ) async {

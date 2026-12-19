@@ -23,7 +23,7 @@ void main() {
     if (version != null) {
       adapter.onGet(
         '/api/v1/updates/version',
-        (s) => s.reply(200, {'version': version, 'repo': 'x/y'}),
+        (s) => s.reply(200, {'version': version, 'repo': 'maziggy/bambuddy'}),
       );
     }
     return ObservedCapability(

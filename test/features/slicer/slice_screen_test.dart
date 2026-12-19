@@ -1,18 +1,23 @@
 import 'dart:async';
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bambuddy_mobile/core/models/embedded_settings.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/loaded_spools.dart';
+import 'package:bambuddy_mobile/core/models/mixed_filament.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/core/models/slicer_pipeline.dart';
 import 'package:bambuddy_mobile/core/models/slicer_preset.dart';
+import 'package:bambuddy_mobile/core/slicer/filament_settings.dart';
+import 'package:bambuddy_mobile/core/slicer/mix_color.dart';
 import 'package:bambuddy_mobile/core/slicer/process_schema_catalog.dart';
 import 'package:bambuddy_mobile/data/slicer_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dart';
 import 'package:bambuddy_mobile/features/pipelines/pipelines_providers.dart';
+import 'package:bambuddy_mobile/features/slicer/slice_filament_settings_sheet.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -50,6 +55,12 @@ const _schema = {
     'label': 'Support/raft base',
     'min': 0,
     'default': 0,
+  },
+  'enable_mixed_color_sublayer': {
+    'type': 'coBool',
+    'mode': 'advanced',
+    'label': 'Mixed-color sublayer',
+    'default': false,
   },
 };
 
@@ -155,6 +166,13 @@ void main() {
     List<int>? requirementPlates,
     Map<int, List<FilamentRequirement>> requirementsByPlate = const {},
     Duration requirementsAfter = Duration.zero,
+    MixedPlan mixedPlan = MixedPlan.none,
+    Map<int, MixedPlan> mixedByPlate = const {},
+    bool schemaMissing = false,
+    Future<PresetValues> Function(String processId)? presetValuesFor,
+    String slicer = 'bambu_studio',
+    MixColorizer? colorizer,
+    bool filamentSettings = false,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final preferences = await SharedPreferences.getInstance();
@@ -180,6 +198,9 @@ void main() {
         ),
         embeddedSettingsProvider.overrideWith((ref, arg) async => embedded),
         sliceLayoutOptionsProvider.overrideWithValue(AsyncData(layoutOptions)),
+        sliceFilamentSettingsProvider.overrideWithValue(
+          AsyncData(filamentSettings),
+        ),
         ownedPrinterCodesProvider.overrideWith((ref) async => ownedCodes),
         ownedFilamentsProvider.overrideWith((ref) async => owned),
         ownedSpoolFacetsProvider.overrideWith(
@@ -194,6 +215,11 @@ void main() {
           return byPlate;
         }),
         plateListProvider.overrideWith((ref, arg) async => plates),
+        mixedPlanProvider.overrideWith(
+          (ref, arg) async => mixedByPlate[arg.plate] ?? mixedPlan,
+        ),
+        mixColorizerProvider.overrideWith((ref) async => colorizer),
+        preferredSlicerProvider.overrideWithValue(AsyncData(slicer)),
         // With [onSchemaLoad] the availability gate is the real one, so the
         // test can see when the screen makes it decode the schema.
         if (onSchemaLoad == null)
@@ -204,9 +230,12 @@ void main() {
           processOverridesProvider.overrideWithValue(const AsyncData(true)),
         processSchemaProvider.overrideWith((ref) async {
           onSchemaLoad?.call();
-          return catalog;
+          return schemaMissing ? null : catalog;
         }),
-        presetValuesProvider.overrideWith((ref, arg) async => presetValues),
+        presetValuesProvider.overrideWith(
+          (ref, arg) async =>
+              presetValuesFor == null ? presetValues : presetValuesFor(arg.$2),
+        ),
         // Inert by default: without these the bar probes the pipeline routes
         // over a real Dio and leaves a hanging timer, the same trap as
         // [inertFirmwareOverride].
@@ -1822,6 +1851,1159 @@ void main() {
       await tester.pumpAndSettle();
 
       expect((await slice(tester)).containsKey('process_overrides'), isFalse);
+    });
+  });
+
+  group('mixed filaments (#3919)', () {
+    const cyan = '#00AEEF';
+    const magenta = '#EC008C';
+    const reqs = [
+      FilamentRequirement(slotId: 1, type: 'PLA', color: cyan),
+      FilamentRequirement(slotId: 2, type: 'PLA', color: magenta),
+    ];
+    const plain = MixedFilament(
+      slotId: 5,
+      components: [1, 2],
+      type: 'PLA',
+      color: '#5B50D6',
+      ratios: [0.7, 0.3],
+    );
+    const fade = MixedFilament(
+      slotId: 7,
+      components: [1, 2],
+      color: '#8888CC',
+      gradient: (start: 0.9, end: 0.1),
+    );
+    late MixColorizer colorizer;
+
+    setUpAll(() {
+      colorizer = MixColorizer.parse(
+        File('assets/slicer/mix-recipes.json').readAsStringSync(),
+        File('assets/slicer/mix-model.json').readAsStringSync(),
+      );
+    });
+
+    Future<void> open(
+      WidgetTester tester, {
+      List<MixedFilament> mixes = const [plain, fade],
+      bool variableLayerHeight = false,
+      String slicer = 'bambu_studio',
+      PresetValues presetValues = const PresetValues(
+        resolved: true,
+        reason: 'ok',
+      ),
+      List<OwnedFilament> owned = const [],
+      PlateList plates = PlateList.none,
+      Map<int, MixedPlan> byPlate = const {},
+      EmbeddedSettings embedded = EmbeddedSettings.none,
+      bool schemaMissing = false,
+      UnifiedPresets presets = _presets,
+      Future<PresetValues> Function(String processId)? presetValuesFor,
+    }) async {
+      await openSheet(
+        tester,
+        requirements: reqs,
+        mixedPlan: MixedPlan(
+          mixes: mixes,
+          variableLayerHeight: variableLayerHeight,
+        ),
+        mixedByPlate: byPlate,
+        colorizer: colorizer,
+        slicer: slicer,
+        presetValues: presetValues,
+        owned: owned,
+        plates: plates,
+        embedded: embedded,
+        schemaMissing: schemaMissing,
+        presets: presets,
+        presetValuesFor: presetValuesFor,
+      );
+      // The section is the last of a long form: a taller window builds it
+      // without a scroll.
+      useLogicalWindow(tester, const Size(390, 2600));
+      await tester.pumpAndSettle();
+    }
+
+    Finder rows() => byLogId('slice.mix_row');
+
+    Future<void> tune(WidgetTester tester, int row) async {
+      await tester.ensureVisible(rows().at(row));
+      await tester.tap(rows().at(row));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> setSlider(WidgetTester tester, int index, double v) async {
+      tester.widget<Slider>(find.byType(Slider).at(index)).onChanged!(v);
+      await tester.pump();
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.tap(byLogId('slice.mix_save'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a file with no mixes has no section, and sends no key', (
+      tester,
+    ) async {
+      await open(tester, mixes: const []);
+
+      expect(rows(), findsNothing);
+      expect(find.textContaining(pl.sliceMixedHint), findsNothing);
+      expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+    });
+
+    testWidgets('lists each mix, and sends nothing for one left alone', (
+      tester,
+    ) async {
+      await open(tester);
+
+      expect(rows(), findsNWidgets(2));
+      expect(find.text(pl.sliceMixedHeading(2).toUpperCase()), findsOneWidget);
+      expect(find.text(pl.sliceMixedSlot('5')), findsOneWidget);
+      expect(find.text(pl.sliceMixedSlot('7')), findsOneWidget);
+      expect(find.textContaining('70%'), findsOneWidget);
+      // A gradient is its two ends, not shares.
+      expect(find.textContaining('90% → 10%'), findsOneWidget);
+      expect(find.text(pl.sliceMixedTuned), findsNothing);
+      expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+    });
+
+    testWidgets('a mix the plate prints nothing with says so', (tester) async {
+      await open(
+        tester,
+        mixes: const [
+          MixedFilament(
+            slotId: 5,
+            components: [1, 2],
+            ratios: [0.5, 0.5],
+            usedInPlate: false,
+          ),
+        ],
+      );
+      expect(find.text(pl.sliceMixedUnused), findsOneWidget);
+    });
+
+    testWidgets('tuning a plain mix sends its shares and the colour Studio '
+        'gives them', (tester) async {
+      await open(tester, mixes: const [plain]);
+      await tune(tester, 0);
+
+      await setSlider(tester, 0, 50);
+      // The label follows the slider.
+      expect(find.text(pl.sliceMixedShare('Cyjan', 50)), findsOneWidget);
+      await save(tester);
+
+      expect(find.text(pl.sliceMixedTuned), findsOneWidget);
+      final body = await slice(tester);
+      final edit = (body['mixed_edits'] as List).single as Map;
+      expect(edit['slot_id'], 5);
+      expect(edit['ratios'], [0.5, 0.5]);
+      expect(edit['color'], colorizer.mix([cyan, magenta], [0.5, 0.5]));
+      expect(edit.containsKey('gradient_range'), isFalse);
+    });
+
+    testWidgets('Cancel throws the change away, Reset takes the mix back to '
+        'the project\'s', (tester) async {
+      await open(tester, mixes: const [plain]);
+      await tune(tester, 0);
+      await setSlider(tester, 0, 20);
+      await tester.tap(byLogId('slice.mix_cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text(pl.sliceMixedTuned), findsNothing);
+
+      await tune(tester, 0);
+      await setSlider(tester, 0, 20);
+      await save(tester);
+      expect(find.text(pl.sliceMixedTuned), findsOneWidget);
+
+      await tune(tester, 0);
+      await tester.tap(byLogId('slice.mix_reset'));
+      await tester.pumpAndSettle();
+      expect(find.text(pl.sliceMixedTuned), findsNothing);
+      expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+    });
+
+    testWidgets('saving a sheet nothing was moved in keeps what was there', (
+      tester,
+    ) async {
+      await open(tester, mixes: const [plain]);
+      await tune(tester, 0);
+      await setSlider(tester, 0, 40);
+      await save(tester);
+
+      await tune(tester, 0);
+      await save(tester);
+
+      final edit = ((await slice(tester))['mixed_edits'] as List).single as Map;
+      expect(edit['ratios'], [0.4, 0.6]);
+    });
+
+    testWidgets('moved away and put back, the mix is not tuned: Save sends '
+        'nothing and Reset is gone', (tester) async {
+      await open(tester, mixes: const [plain]);
+      await tune(tester, 0);
+      await setSlider(tester, 0, 20);
+      expect(byLogId('slice.mix_reset'), findsOneWidget);
+      await setSlider(tester, 0, 70);
+      expect(byLogId('slice.mix_reset'), findsNothing);
+      await save(tester);
+
+      expect(find.text(pl.sliceMixedTuned), findsNothing);
+      expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+    });
+
+    testWidgets('put back to the project\'s shares, a tuned mix loses its '
+        'edit on Save', (tester) async {
+      await open(tester, mixes: const [plain]);
+      await tune(tester, 0);
+      await setSlider(tester, 0, 20);
+      await save(tester);
+      expect(find.text(pl.sliceMixedTuned), findsOneWidget);
+
+      await tune(tester, 0);
+      await setSlider(tester, 0, 70);
+      await save(tester);
+
+      expect(find.text(pl.sliceMixedTuned), findsNothing);
+      expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+    });
+
+    testWidgets('a share never goes below 1%, whatever the slider says', (
+      tester,
+    ) async {
+      await open(tester, mixes: const [plain]);
+      await tune(tester, 0);
+      await setSlider(tester, 0, 1);
+      await save(tester);
+
+      final edit = ((await slice(tester))['mixed_edits'] as List).single as Map;
+      expect(edit['ratios'], [0.01, 0.99]);
+    });
+
+    testWidgets('a gradient is tuned by its two ends and sent as a range', (
+      tester,
+    ) async {
+      await open(tester, mixes: const [fade]);
+      await tune(tester, 0);
+      expect(find.byType(Slider), findsNWidgets(2));
+
+      await setSlider(tester, 0, 80);
+      await setSlider(tester, 1, 20);
+      await save(tester);
+
+      final edit = ((await slice(tester))['mixed_edits'] as List).single as Map;
+      expect(edit['slot_id'], 7);
+      expect(edit['gradient_range'], [0.8, 0.2]);
+      expect(edit.containsKey('ratios'), isFalse);
+    });
+
+    testWidgets('three components: a slider each but the last, which takes the '
+        'rest', (tester) async {
+      await open(
+        tester,
+        mixes: const [
+          MixedFilament(
+            slotId: 6,
+            components: [1, 2, 3],
+            color: '#8C8C78',
+            ratios: [0.4, 0.3, 0.3],
+          ),
+        ],
+      );
+      await tune(tester, 0);
+      expect(find.byType(Slider), findsNWidgets(2));
+
+      await setSlider(tester, 0, 60);
+      await save(tester);
+
+      final edit = ((await slice(tester))['mixed_edits'] as List).single as Map;
+      final ratios = (edit['ratios'] as List).cast<double>();
+      expect(ratios, [0.6, 0.3, 0.1]);
+      expect(ratios.reduce((a, b) => a + b), closeTo(1, 1e-9));
+    });
+
+    testWidgets('a picked spool in another colour resends the mix in the '
+        'colour it will print', (tester) async {
+      await open(
+        tester,
+        mixes: const [plain],
+        owned: const [
+          (name: 'Bambu PLA Basic', material: 'PLA', color: 'FF0000FF'),
+        ],
+      );
+
+      final edit = ((await slice(tester))['mixed_edits'] as List).single as Map;
+      expect(edit['slot_id'], 5);
+      // The project's own shares, in the colours now picked.
+      expect(edit['ratios'], [0.7, 0.3]);
+      expect(edit['color'], colorizer.mix(['#FF0000', '#FF0000'], [0.7, 0.3]));
+    });
+
+    testWidgets('the file\'s own settings: a recolour changes nothing, and '
+        'the notes about process settings are not made', (tester) async {
+      await open(
+        tester,
+        mixes: const [fade],
+        owned: const [
+          (name: 'Bambu PLA Basic', material: 'PLA', color: 'FF0000FF'),
+        ],
+        embedded: const EmbeddedSettings(
+          printer: 'Bambu Lab X2D',
+          process: '0.20 mm Standard',
+          serverSupportsAsDesigned: true,
+        ),
+      );
+      await tester.tap(byLogId('slice.as_designed'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+      expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+    });
+
+    testWidgets('a gradient with the sublayer off says so, and Turn it on '
+        'sets the process option', (tester) async {
+      await open(tester, mixes: const [fade]);
+
+      expect(find.text(pl.sliceMixedSublayerOff), findsOneWidget);
+      await tester.ensureVisible(byLogId('slice.mix_sublayer_on'));
+      await tester.tap(byLogId('slice.mix_sublayer_on'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+      final body = await slice(tester);
+      expect(
+        (body['process_overrides'] as Map)['enable_mixed_color_sublayer'],
+        '1',
+      );
+    });
+
+    testWidgets('without the process schema the note stays, with no button '
+        'that would change nothing', (tester) async {
+      await open(tester, mixes: const [fade], schemaMissing: true);
+
+      expect(find.text(pl.sliceMixedSublayerOff), findsOneWidget);
+      expect(byLogId('slice.mix_sublayer_on'), findsNothing);
+    });
+
+    testWidgets(
+      'a process preset still loading forgets an earlier "Turn it on", '
+      'as no override would go out',
+      (tester) async {
+        final held = Completer<PresetValues>();
+        await open(
+          tester,
+          mixes: const [fade],
+          presets: const UnifiedPresets(
+            printers: [
+              SlicerPreset(source: 'local', id: '1', name: 'Bambu Lab X2D'),
+            ],
+            processes: [
+              SlicerPreset(source: 'local', id: '12', name: '0.20 mm Standard'),
+              SlicerPreset(source: 'local', id: '13', name: '0.28 mm Draft'),
+            ],
+            filaments: [
+              SlicerPreset(source: 'local', id: '30', name: 'Bambu PLA Basic'),
+            ],
+          ),
+          presetValuesFor: (id) => id == '13'
+              ? held.future
+              : Future.value(const PresetValues(resolved: true, reason: 'ok')),
+        );
+        await tester.ensureVisible(byLogId('slice.mix_sublayer_on'));
+        await tester.tap(byLogId('slice.mix_sublayer_on'));
+        await tester.pumpAndSettle();
+        expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+
+        await tester.tap(find.text('0.20 mm Standard').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('0.28 mm Draft'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        expect(find.text(pl.sliceMixedSublayerOff), findsOneWidget);
+        expect(byLogId('slice.mix_sublayer_on'), findsNothing);
+
+        // Its values arrive, and what was turned on counts again.
+        held.complete(const PresetValues(resolved: true, reason: 'ok'));
+        await tester.pumpAndSettle();
+        expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+        expect(
+          ((await slice(tester))['process_overrides']
+              as Map)['enable_mixed_color_sublayer'],
+          '1',
+        );
+      },
+    );
+
+    testWidgets('no sublayer note when the preset has it on, or no gradient '
+        'is printed', (tester) async {
+      await open(
+        tester,
+        mixes: const [fade],
+        presetValues: const PresetValues(
+          resolved: true,
+          values: {'enable_mixed_color_sublayer': true},
+        ),
+      );
+      expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+    });
+
+    testWidgets('a plain mix needs no sublayer', (tester) async {
+      await open(tester, mixes: const [plain]);
+      expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+    });
+
+    testWidgets('a project with variable layer height is told the sublayer '
+        'does not mix well with it', (tester) async {
+      await open(
+        tester,
+        mixes: const [fade],
+        variableLayerHeight: true,
+        presetValues: const PresetValues(
+          resolved: true,
+          values: {'enable_mixed_color_sublayer': true},
+        ),
+      );
+      expect(find.text(pl.sliceMixedVariableLayer), findsOneWidget);
+    });
+
+    testWidgets(
+      'the file\'s own settings: no claim about layer height either',
+      (tester) async {
+        await open(
+          tester,
+          mixes: const [fade],
+          variableLayerHeight: true,
+          presetValues: const PresetValues(
+            resolved: true,
+            values: {'enable_mixed_color_sublayer': true},
+          ),
+          embedded: const EmbeddedSettings(
+            printer: 'Bambu Lab X2D',
+            process: '0.20 mm Standard',
+            serverSupportsAsDesigned: true,
+          ),
+        );
+        expect(find.text(pl.sliceMixedVariableLayer), findsOneWidget);
+
+        await tester.tap(byLogId('slice.as_designed'));
+        await tester.pumpAndSettle();
+        expect(find.text(pl.sliceMixedVariableLayer), findsNothing);
+      },
+    );
+
+    testWidgets('OrcaSlicer: the rows are for reading, and Slice waits', (
+      tester,
+    ) async {
+      await open(tester, slicer: 'orcaslicer');
+
+      expect(find.text(pl.sliceMixedOrca), findsOneWidget);
+      expect(find.text(pl.sliceMixedSublayerOff), findsNothing);
+      expect(rows(), findsNWidgets(2));
+      await tester.ensureVisible(rows().first);
+      await tester.tap(rows().first, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(byLogId('sheet.slice_mix'), findsNothing);
+      expect(buttonAt(tester, 'slice.submit').onPressed, isNull);
+    });
+
+    testWidgets('a file that has mixes on another plate is refused by Orca '
+        'too', (tester) async {
+      await open(
+        tester,
+        mixes: const [],
+        slicer: 'orcaslicer',
+        plates: const PlateList(hasMixedFilaments: true),
+      );
+      // No row to show, but the project has a mix and the slicer cannot: the
+      // note says why Slice is off.
+      expect(rows(), findsNothing);
+      expect(find.text(pl.sliceMixedOrca), findsOneWidget);
+      expect(buttonAt(tester, 'slice.submit').onPressed, isNull);
+    });
+
+    group('with two plates', () {
+      const other = MixedFilament(
+        slotId: 9,
+        components: [1, 2],
+        color: '#112233',
+        ratios: [0.5, 0.5],
+      );
+      final plates = PlateList(
+        plates: [
+          const PlateInfo(index: 1, name: 'Base', mixedFilaments: [plain]),
+          const PlateInfo(index: 2, name: 'Lid', mixedFilaments: [other]),
+        ],
+      );
+
+      testWidgets('slicing every plate lists the mixes of all of them', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          mixes: const [plain],
+          plates: plates,
+          byPlate: const {
+            1: MixedPlan(mixes: [plain]),
+            2: MixedPlan(mixes: [other]),
+          },
+        );
+        expect(rows(), findsNWidgets(1));
+
+        await tester.ensureVisible(byLogId('slice.all_plates'));
+        await tester.tap(byLogId('slice.all_plates'));
+        await tester.pumpAndSettle();
+
+        expect(rows(), findsNWidgets(2));
+      });
+
+      testWidgets('a mix another plate prints is not "not on this plate" when '
+          'every plate is sliced', (tester) async {
+        const elsewhere = MixedFilament(
+          slotId: 9,
+          components: [1, 2],
+          color: '#112233',
+          ratios: [0.5, 0.5],
+          usedInPlate: false,
+        );
+        await open(
+          tester,
+          mixes: const [plain, elsewhere],
+          plates: const PlateList(
+            plates: [
+              PlateInfo(index: 1, name: 'Base', mixedFilaments: [plain]),
+              PlateInfo(
+                index: 2,
+                name: 'Lid',
+                mixedFilaments: [
+                  MixedFilament(
+                    slotId: 9,
+                    components: [1, 2],
+                    ratios: [0.5, 0.5],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+        expect(find.text(pl.sliceMixedUnused), findsOneWidget);
+
+        await tester.ensureVisible(byLogId('slice.all_plates'));
+        await tester.tap(byLogId('slice.all_plates'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(pl.sliceMixedUnused), findsNothing);
+      });
+
+      testWidgets('another plate starts its mixes over', (tester) async {
+        await open(
+          tester,
+          mixes: const [plain],
+          plates: plates,
+          byPlate: const {
+            1: MixedPlan(mixes: [plain]),
+            2: MixedPlan(mixes: [other]),
+          },
+        );
+        await tune(tester, 0);
+        await setSlider(tester, 0, 20);
+        await save(tester);
+        expect(find.text(pl.sliceMixedTuned), findsOneWidget);
+
+        await tester.tap(byLogId('slice.plate'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Lid'));
+        await tester.pumpAndSettle();
+        await tester.tap(byLogId('slice.plate'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining('Base'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(pl.sliceMixedTuned), findsNothing);
+        expect((await slice(tester)).containsKey('mixed_edits'), isFalse);
+      });
+    });
+
+    for (final scale in testTextScales) {
+      testWidgets('the section and its sheet fit at ${scale * 100}% text', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(
+          tester,
+          mixes: const [
+            plain,
+            fade,
+            MixedFilament(
+              slotId: 6,
+              components: [1, 2, 3],
+              color: '#8C8C78',
+              ratios: [0.4, 0.3, 0.3],
+            ),
+          ],
+        );
+        await tune(tester, 2);
+        // With a change made, Reset joins the preview on the same line.
+        await setSlider(tester, 0, 60);
+
+        expect(tester.takeException(), isNull);
+        expect(byLogId('slice.mix_save'), findsOneWidget);
+        expect(byLogId('slice.mix_reset'), findsOneWidget);
+      });
+    }
+  });
+
+  group('filament settings per slot (#3878)', () {
+    const reqs = [
+      FilamentRequirement(slotId: 1, type: 'PLA', color: '#FFFFFF'),
+      FilamentRequirement(slotId: 2, type: 'PETG', color: '#E4572E'),
+      FilamentRequirement(
+        slotId: 3,
+        type: 'PLA',
+        color: '#3B82F6',
+        usedInPlate: false,
+      ),
+    ];
+    const withFile = PlateList(
+      answered: true,
+      designFilamentSettings: [
+        {},
+        {
+          nozzleTemperatureKey: '245',
+          nozzleTemperatureFirstLayerKey: '250',
+          flowRatioKey: '0.95',
+        },
+        {},
+      ],
+    );
+    const two = PlateList(
+      answered: true,
+      designFilamentSettings: [
+        {},
+        {nozzleTemperatureKey: '245'},
+        {},
+      ],
+      plates: [
+        PlateInfo(index: 1, name: 'Base'),
+        PlateInfo(index: 2, name: 'Lid'),
+      ],
+    );
+
+    Future<void> open(
+      WidgetTester tester, {
+      bool gate = true,
+      PlateList plates = withFile,
+      EmbeddedSettings embedded = EmbeddedSettings.none,
+      Map<String, dynamic> preset = const {},
+    }) async {
+      await openSheet(
+        tester,
+        requirements: reqs,
+        plates: plates,
+        embedded: embedded,
+        filamentSettings: gate,
+        presetValues: PresetValues(
+          resolved: true,
+          reason: 'ok',
+          values: preset,
+        ),
+      );
+      useLogicalWindow(tester, const Size(390, 2600));
+      await tester.pumpAndSettle();
+    }
+
+    Finder buttons() => byLogId('slice.slot_settings');
+    Finder field(int i) => find.descendant(
+      of: byLogId('slice.filament_setting').at(i),
+      matching: find.byType(EditableText),
+    );
+    Finder save() => find.descendant(
+      of: byLogId('slice.filament_settings_save'),
+      matching: find.byType(FilledButton),
+    );
+
+    Future<void> openSlot(WidgetTester tester, int row) async {
+      await tester.tap(buttons().at(row));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> type(WidgetTester tester, int i, String text) async {
+      await tester.enterText(field(i), text);
+      await tester.pump();
+    }
+
+    Future<void> saveSheet(WidgetTester tester) async {
+      await tester.tap(byLogId('slice.filament_settings_save'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('without the server feature there is no button and no key', (
+      tester,
+    ) async {
+      await open(tester, gate: false);
+
+      expect(buttons(), findsNothing);
+      final body = await slice(tester);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    testWidgets('each slot the plate prints has a button, the one it does not '
+        'has none', (tester) async {
+      await open(tester);
+
+      expect(buttons(), findsNWidgets(2));
+      expect(byLogId('slice.slot'), findsNWidgets(5));
+    });
+
+    testWidgets('a filament the plate skips is used all the same when a process '
+        'setting prints with it, and is then offered and sent', (tester) async {
+      // Supports on, printed in the third filament, which the plate does not use.
+      await open(
+        tester,
+        preset: const {'enable_support': '1', 'support_filament': '3'},
+      );
+
+      expect(buttons(), findsNWidgets(3));
+      expect(find.text(pl.sliceFilamentUnused), findsNothing);
+      await openSlot(tester, 2);
+      await type(tester, 0, '230');
+      await saveSheet(tester);
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {},
+        {},
+        {nozzleTemperatureKey: '230'},
+      ]);
+    });
+
+    testWidgets('with supports off the same filament is skipped again', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        preset: const {'enable_support': '0', 'support_filament': '3'},
+      );
+
+      expect(buttons(), findsNWidgets(2));
+      expect(find.text(pl.sliceFilamentUnused), findsOneWidget);
+    });
+
+    testWidgets('a region filament counts without supports', (tester) async {
+      await open(tester, preset: const {'outer_wall_filament_id': 3});
+
+      expect(buttons(), findsNWidgets(3));
+    });
+
+    testWidgets('with the keyboard up in a short window the sheet fits and '
+        'Save is still reachable', (tester) async {
+      // The sheet alone, as the form behind it has nowhere to go in a window
+      // this short either.
+      SlotFilamentSettings? saved;
+      await pumpPhone(
+        tester,
+        Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async => saved = await showFilamentSettingsSheet(
+                  context,
+                  slotLabel: 'Filament 2',
+                  presetName: 'Bambu PLA Basic',
+                  initial: const SlotFilamentSettings(),
+                  fileValues: const {nozzleTemperatureKey: '245'},
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      useLogicalWindow(tester, const Size(800, 390));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      await tester.enterText(field(0), '250');
+      await tester.pump();
+      await tester.ensureVisible(byLogId('slice.filament_settings_save'));
+      await saveSheet(tester);
+      expect(saved?.typed, {nozzleTemperatureKey: '250'});
+    });
+
+    testWidgets('an untouched form sends nothing new', (tester) async {
+      await open(tester);
+
+      final body = await slice(tester);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    testWidgets('the row still picks the preset, only the button opens the '
+        'settings', (tester) async {
+      await open(tester);
+
+      await tester.tap(find.text(pl.sliceFilamentNumbered('2')));
+      await tester.pumpAndSettle();
+      expect(byLogId('sheet.slice_filament_settings'), findsNothing);
+      expect(find.byType(BottomSheet), findsOneWidget, reason: 'the presets');
+      await tester.tapAt(const Offset(195, 20));
+      await tester.pumpAndSettle();
+
+      await openSlot(tester, 1);
+      expect(byLogId('sheet.slice_filament_settings'), findsOneWidget);
+      expect(
+        find.text(pl.sliceFilamentSettingsTitle(pl.sliceFilamentNumbered('2'))),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a typed value is sent for its slot as text, and the row says '
+        'how many were set', (tester) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      await type(tester, 0, ' 260 ');
+      await saveSheet(tester);
+
+      expect(find.text(pl.sliceProcessSettingsChanged(1)), findsOneWidget);
+      final body = await slice(tester);
+      expect(body['filament_setting_overrides'], [
+        {},
+        {nozzleTemperatureKey: '260'},
+      ]);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    testWidgets('all five settings are sent in the server\'s own keys', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 0);
+      for (final (i, v) in ['250', '255', '0.98', '1.5', '14'].indexed) {
+        await type(tester, i, v);
+      }
+      await saveSheet(tester);
+
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {
+          nozzleTemperatureKey: '250',
+          nozzleTemperatureFirstLayerKey: '255',
+          flowRatioKey: '0.98',
+          retractionLengthKey: '1.5',
+          maxVolumetricSpeedKey: '14',
+        },
+      ]);
+    });
+
+    testWidgets('ticking the file\'s values sends only their names', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      await saveSheet(tester);
+
+      expect(find.text(pl.sliceProcessSettingsChanged(3)), findsOneWidget);
+      final body = await slice(tester);
+      expect(body['design_filament_setting_keys'], [
+        [],
+        [nozzleTemperatureKey, nozzleTemperatureFirstLayerKey, flowRatioKey],
+      ]);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+    });
+
+    testWidgets('one file value can be taken alone, and a typed value beside '
+        'it is sent too', (tester) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      await tester.tap(byLogId('slice.filament_setting_file').at(2));
+      await tester.pump();
+      await type(tester, 2, '0.97');
+      await saveSheet(tester);
+
+      final body = await slice(tester);
+      expect(body['design_filament_setting_keys'], [
+        [],
+        [flowRatioKey],
+      ]);
+      expect(body['filament_setting_overrides'], [
+        {},
+        {flowRatioKey: '0.97'},
+      ]);
+    });
+
+    testWidgets('the master tick takes every file value, and ticked again '
+        'none; one taken by hand makes the next tap take the rest', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      Checkbox master() => tester.widget<Checkbox>(
+        find.descendant(
+          of: byLogId('slice.filament_settings_use_file'),
+          matching: find.byType(Checkbox),
+        ),
+      );
+
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      expect(master().value, isTrue);
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      expect(master().value, isFalse);
+
+      await tester.tap(byLogId('slice.filament_setting_file').first);
+      await tester.pump();
+      expect(master().value, isNull, reason: 'one of three is the dash');
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      expect(master().value, isTrue);
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await tester.pump();
+      await saveSheet(tester);
+
+      expect(find.text(pl.sliceProcessSettingsChanged(3)), findsNothing);
+      expect(
+        (await slice(tester)).containsKey('design_filament_setting_keys'),
+        isFalse,
+      );
+    });
+
+    testWidgets('a slot the file changed nothing in offers no file values', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 0);
+
+      expect(byLogId('slice.filament_settings_use_file'), findsNothing);
+      expect(byLogId('slice.filament_setting_file'), findsNothing);
+    });
+
+    testWidgets('the file\'s value is shown while ticked, and the field stays '
+        'editable', (tester) async {
+      await open(tester);
+      await openSlot(tester, 1);
+
+      expect(
+        find.text(pl.sliceFilamentSettingsFileValue('245 °C')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(pl.sliceFilamentSettingsFileValue('0.95')),
+        findsOneWidget,
+      );
+      await tester.tap(byLogId('slice.filament_setting_file').first);
+      await tester.pump();
+      // The empty field now shows the file's value where it showed the preset's.
+      expect(find.text('245'), findsOneWidget);
+    });
+
+    group('what the server would refuse is said before it is sent', () {
+      for (final c in <(int, String, String Function())>[
+        (0, '400', () => pl.sliceFilamentSettingsRange('165', '360')),
+        (0, '164', () => pl.sliceFilamentSettingsRange('165', '360')),
+        (1, '250.5', () => pl.sliceFilamentSettingsNotWhole),
+        (2, '0', () => pl.sliceFilamentSettingsRangeAbove('0', '2')),
+        (2, '2.1', () => pl.sliceFilamentSettingsRangeAbove('0', '2')),
+        (3, '21', () => pl.sliceFilamentSettingsRange('0', '20')),
+        (4, '0', () => pl.sliceFilamentSettingsRangeAbove('0', '200')),
+        (4, 'abc', () => pl.sliceFilamentSettingsNotNumber),
+        (0, '0x10', () => pl.sliceFilamentSettingsNotNumber),
+      ]) {
+        testWidgets('field ${c.$1}: "${c.$2}"', (tester) async {
+          await open(tester);
+          await openSlot(tester, 0);
+          await type(tester, c.$1, c.$2);
+
+          expect(find.text(c.$3()), findsOneWidget);
+          expect(tester.widget<FilledButton>(save()).onPressed, isNull);
+
+          // Put right, it saves again.
+          await type(tester, c.$1, '');
+          expect(tester.widget<FilledButton>(save()).onPressed, isNotNull);
+        });
+      }
+
+      testWidgets('the ends of every range are fine', (tester) async {
+        await open(tester);
+        await openSlot(tester, 0);
+        for (final (i, v) in ['165', '360', '2', '0', '200'].indexed) {
+          await type(tester, i, v);
+        }
+        expect(tester.widget<FilledButton>(save()).onPressed, isNotNull);
+      });
+
+      testWidgets('one wrong field holds back the others\' save', (
+        tester,
+      ) async {
+        await open(tester);
+        await openSlot(tester, 0);
+        await type(tester, 0, '250');
+        await type(tester, 2, 'x');
+
+        expect(tester.widget<FilledButton>(save()).onPressed, isNull);
+      });
+    });
+
+    testWidgets('a comma is read as the decimal point', (tester) async {
+      await open(tester);
+      await openSlot(tester, 0);
+      await type(tester, 2, '0,97');
+      expect(tester.widget<EditableText>(field(2)).controller.text, '0.97');
+      await saveSheet(tester);
+
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {flowRatioKey: '0.97'},
+      ]);
+    });
+
+    testWidgets('Cancel keeps what was there, and so does a dismissed sheet', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 0);
+      await type(tester, 0, '250');
+      await saveSheet(tester);
+
+      await openSlot(tester, 0);
+      await type(tester, 0, '300');
+      await tester.tap(byLogId('slice.filament_settings_cancel'));
+      await tester.pumpAndSettle();
+      await openSlot(tester, 0);
+      expect(tester.widget<EditableText>(field(0)).controller.text, '250');
+      await type(tester, 0, '320');
+      await tester.tapAt(const Offset(195, 20));
+      await tester.pumpAndSettle();
+
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {nozzleTemperatureKey: '250'},
+      ]);
+    });
+
+    testWidgets('Reset empties the sheet, and saving it takes the slot back to '
+        'its preset', (tester) async {
+      await open(tester);
+      await openSlot(tester, 1);
+      await tester.tap(byLogId('slice.filament_settings_use_file'));
+      await type(tester, 3, '2');
+      await saveSheet(tester);
+      expect(find.text(pl.sliceProcessSettingsChanged(4)), findsOneWidget);
+
+      await openSlot(tester, 1);
+      await tester.tap(byLogId('slice.filament_settings_reset'));
+      await tester.pump();
+      expect(tester.widget<EditableText>(field(3)).controller.text, '');
+      await saveSheet(tester);
+
+      expect(
+        find.textContaining(pl.sliceProcessSettingsChanged(0)),
+        findsNothing,
+      );
+      final body = await slice(tester);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    testWidgets('a field has its own reset, which keeps the others', (
+      tester,
+    ) async {
+      await open(tester);
+      await openSlot(tester, 0);
+      await type(tester, 0, '250');
+      await type(tester, 2, '0.9');
+      await tester.tap(byLogId('slice.filament_setting_reset').first);
+      await tester.pump();
+      expect(tester.widget<EditableText>(field(0)).controller.text, '');
+      await saveSheet(tester);
+
+      expect((await slice(tester))['filament_setting_overrides'], [
+        {flowRatioKey: '0.9'},
+      ]);
+    });
+
+    testWidgets('another plate has other slots, so the settings start over', (
+      tester,
+    ) async {
+      await open(tester, plates: two);
+      await openSlot(tester, 0);
+      await type(tester, 0, '250');
+      await saveSheet(tester);
+      expect(find.text(pl.sliceProcessSettingsChanged(1)), findsOneWidget);
+
+      await tester.tap(byLogId('slice.plate'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Lid'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.sliceProcessSettingsChanged(1)), findsNothing);
+      final body = await slice(tester);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+    });
+
+    testWidgets('the file\'s own settings take no filament values', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        embedded: const EmbeddedSettings(
+          printer: 'Bambu Lab X2D',
+          process: '0.20 mm Standard',
+          serverSupportsAsDesigned: true,
+        ),
+      );
+      await openSlot(tester, 0);
+      await type(tester, 0, '250');
+      await saveSheet(tester);
+
+      await tester.tap(find.text(pl.sliceAsDesigned));
+      await tester.pumpAndSettle();
+      expect(buttons(), findsNothing);
+      final body = await slice(tester);
+      expect(body['use_embedded_settings'], isTrue);
+      expect(body.containsKey('filament_setting_overrides'), isFalse);
+      expect(body.containsKey('design_filament_setting_keys'), isFalse);
+    });
+
+    for (final scale in testTextScales) {
+      testWidgets('the row and its sheet fit at ${scale * 100}% text', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester);
+        await openSlot(tester, 1);
+        await tester.tap(byLogId('slice.filament_settings_use_file'));
+        await type(tester, 0, '400');
+
+        expect(tester.takeException(), isNull);
+        expect(byLogId('slice.filament_settings_save'), findsOneWidget);
+        expect(byLogId('slice.filament_settings_cancel'), findsOneWidget);
+        await tester.tap(byLogId('slice.filament_settings_cancel'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text(pl.sliceProcessSettingsChanged(0)), findsNothing);
+      });
+    }
+  });
+
+  group('DecimalPointInput', () {
+    test('turns every comma into a point and leaves the rest', () {
+      const formatter = DecimalPointInput();
+      TextEditingValue apply(String text) => formatter.formatEditUpdate(
+        TextEditingValue.empty,
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      expect(apply('0,97').text, '0.97');
+      expect(apply('1,2,3').text, '1.2.3');
+      expect(apply('245').text, '245');
+      expect(apply('0,97').selection.baseOffset, 4);
     });
   });
 }

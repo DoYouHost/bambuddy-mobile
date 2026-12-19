@@ -1,6 +1,7 @@
 import 'package:bambuddy_mobile/features/controller/scale_to_fit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../../helpers.dart';
 
 Widget _host(Size room, {double maxScale = 2}) => MaterialApp(
   home: Center(
@@ -135,14 +136,18 @@ void main() {
     testWidgets('lays out a larger system font in a box that grows with it', (
       tester,
     ) async {
-      // At 1.5x text the minimum is 1.5x: the child gets the room its bigger
+      // At 1.33x text the minimum is 1.33x: the child gets the room its bigger
       // words need, and the whole is fitted back into the room it was given.
-      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      tester.platformDispatcher.textScaleFactorTestValue = testTextScales.first;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
       await tester.pumpWidget(_host(const Size(100, 50)));
 
-      expect(tester.getSize(content), const Size(150, 75), reason: 'laid out');
+      expect(
+        tester.getSize(content),
+        const Size(133, 66.5),
+        reason: 'laid out',
+      );
       expect(tester.getRect(content).size.width, closeTo(100, 0.01));
     });
   });

@@ -24,6 +24,7 @@ Map<String, Object?> _printer(
   String state, {
   num? progress,
   int? eta,
+  int? totalLayers,
 }) => {
   'printer': {'id': id, 'name': 'P$id'},
   'status': {
@@ -34,6 +35,7 @@ Map<String, Object?> _printer(
     'current_print': 'job$id',
     'progress': ?progress,
     'remaining_time': ?eta,
+    'total_layers': ?totalLayers,
   },
 };
 
@@ -93,6 +95,17 @@ void main() {
       expect(args['chip'], isNull);
       expect(args['etaInMs'], isNull);
     });
+  });
+
+  test('a job that counts no layers and states no time has no countdown', () {
+    final args = wearOngoingArgs(
+      _fleet([_printer(1, 'RUNNING', progress: 40, eta: 0, totalLayers: 0)]),
+      pl,
+      _formats,
+      _now,
+    )!;
+    expect(args['body'], '40%', reason: 'not "ETA soon"');
+    expect(args['etaInMs'], isNull);
   });
 
   group('the background poll', () {
@@ -179,6 +192,21 @@ void main() {
 
         async.elapse(const Duration(seconds: 31));
         expect(polls, 2);
+
+        container.read(wearFleetProvider.notifier).stopPolling();
+      });
+    });
+
+    test('a job with no estimate keeps the slow cadence', () {
+      fakeAsync((async) {
+        transport.eta = 0;
+        transport.totalLayers = 0;
+        final container = start();
+        async.flushMicrotasks();
+        container.read(wearFleetProvider.notifier).pollInBackground();
+
+        async.elapse(const Duration(seconds: 31));
+        expect(polls, 1, reason: 'zero is not the last minute here');
 
         container.read(wearFleetProvider.notifier).stopPolling();
       });
@@ -339,6 +367,7 @@ class _Transport implements WearTransport {
 
   /// Minutes left on printer 1; null is an idle printer.
   int? eta;
+  int? totalLayers;
 
   @override
   Future<WearFleet> getFleet() async {
@@ -348,7 +377,13 @@ class _Transport implements WearTransport {
     return _fleet([
       minutes == null
           ? _printer(1, 'IDLE')
-          : _printer(1, 'RUNNING', progress: 50, eta: minutes),
+          : _printer(
+              1,
+              'RUNNING',
+              progress: 50,
+              eta: minutes,
+              totalLayers: totalLayers,
+            ),
     ]);
   }
 

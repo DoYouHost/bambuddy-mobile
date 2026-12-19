@@ -266,7 +266,7 @@ void main() {
     expect(play.last, 'completeFlexibleUpdate');
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     for (final status in [0, 2, 11]) {
       testWidgets('fits at $scale text, install status $status', (
         tester,
@@ -276,7 +276,7 @@ void main() {
         inbox(true, level: 'important');
         await pump(tester, const AnnouncementsScreen(), scale: scale);
         expect(tester.takeException(), isNull);
-        if (scale == 2) {
+        if (scale == testTextScales.last) {
           // The case under test is really there: the chips have moved down.
           expect(
             tester.getTopLeft(find.text(pl.announcementLevelImportant)).dy,
@@ -308,7 +308,7 @@ void main() {
   testWidgets('the banner fits at 2.0 text', (tester) async {
     installStatus = 11;
     inbox(false);
-    await pump(tester, drawerHost(), scale: 2);
+    await pump(tester, drawerHost(), scale: testTextScales.last);
     expect(find.text(pl.appUpdateReady), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

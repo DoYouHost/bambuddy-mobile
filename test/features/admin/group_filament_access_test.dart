@@ -331,7 +331,7 @@ void main() {
     );
   });
 
-  for (final scale in const [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('the rules screen fits at $scale text', (tester) async {
       useLogicalWindow(tester, const Size(320, 640));
       await server(tester);

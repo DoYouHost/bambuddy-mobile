@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:app_util/app_util.dart';
@@ -65,7 +66,7 @@ class SwatchCodesNotifier extends Notifier<List<SwatchCode>> {
       variant: variant,
       colorName: colorName,
       rgba: rgba,
-      createdAt: DateTime.now().toUtc().toIso8601String(),
+      createdAt: clock.now().toUtc().toIso8601String(),
     );
     await _persist([...state, entry]);
     return entry;

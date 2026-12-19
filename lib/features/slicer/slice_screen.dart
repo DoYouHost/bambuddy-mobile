@@ -11,6 +11,7 @@ import '../../core/api/api_exceptions.dart';
 import '../../core/models/embedded_settings.dart';
 import '../../core/models/filament_requirement.dart';
 import '../../core/models/loaded_spools.dart';
+import '../../core/models/mixed_filament.dart';
 import '../../core/models/plate_list.dart';
 import '../../core/models/slice_job.dart';
 import '../../core/models/slicer_preset.dart';
@@ -18,11 +19,16 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../../core/models/process_option.dart';
+import '../../core/slicer/filament_settings.dart';
 import '../../core/slicer/filament_slot_options.dart';
 import '../../core/slicer/loaded_spool_match.dart';
+import '../../core/slicer/mix_color.dart';
+import '../../core/slicer/mixed_filaments.dart';
 import '../../core/slicer/preset_compatibility.dart';
 import '../../core/slicer/process_settings_codec.dart';
 import '../../core/theme/dash_theme.dart';
+import '../../core/ams/color_names.dart';
+import '../common/color_catalog.dart';
 import '../common/dash_async.dart';
 import '../dashboard/ams_slot_config_providers.dart'
     show printerModelRegistryProvider;
@@ -31,7 +37,11 @@ import '../../core/slicer/slice_nozzles.dart';
 import '../pipelines/pipeline_presets.dart';
 import '../pipelines/pipeline_slice_bar.dart';
 import 'process_settings_screen.dart';
+import 'slice_chip.dart';
 import 'slice_filament_colours.dart';
+import 'slice_filament_settings_sheet.dart';
+import 'slice_mix_sheet.dart';
+import 'slice_mixed_section.dart';
 import 'slice_nozzle_card.dart';
 import 'slice_preset_sheet.dart';
 import '../queue/queue_plate_sheet.dart' show plateLabel, showQueuePlateSheet;
@@ -132,6 +142,14 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// The nozzle choice as the last build saw it; null where there is none.
   SliceNozzles? _nozzles;
 
+  /// Mixed filaments tuned for this slice (#3919), by mix slot. Dialog state
+  /// only: never stored, and dropped with the plate it was made for.
+  final Map<int, MixEdit> _mixEdits = {};
+
+  /// What was set per filament row (#3878), by row. Dialog state only: never
+  /// stored, and dropped with the plate whose rows it named.
+  final Map<int, SlotFilamentSettings> _filamentSettings = {};
+
   /// The two filters (#3172), remembered on this device.
   late bool _onlyOnline = ref
       .read(settingsRepositoryProvider)
@@ -185,6 +203,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final processSettings = ref.watch(processSettingsAvailableProvider).orFalse;
     final layoutOptions = ref.watch(sliceLayoutOptionsProvider).orFalse;
     final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
+    final filamentSettings = ref.watch(sliceFilamentSettingsProvider).orFalse;
     final loadedAsync = ref.watch(loadedSpoolsProvider);
     final loadedPrinters = loadedAsync.value;
     final facets =
@@ -304,6 +323,33 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             final canUseEmbedded = embedded.matchesPrinter(_printer?.name);
             final asDesigned = _useEmbedded && canUseEmbedded;
 
+            // Watched rather than read so the count settles once the sidecar
+            // answers; the same family key the settings screen uses, so opening
+            // it costs no second request.
+            final processRef = _processRef;
+            final schema = ref.watch(processSchemaProvider).value?.schema;
+            final presetValues = processRef == null
+                ? null
+                : ref.watch(presetValuesProvider(processRef)).value;
+            final overrides = _overridesFrom(schema, presetValues);
+
+            // The slots the process settings print with, which the plate's own
+            // G-code does not say (a support or region filament): used all the same,
+            // as the web has it. The file's own settings carry their own.
+            final namedSlots = asDesigned
+                ? const <int>{}
+                : processFilamentSlots({
+                    ...?presetValues?.values,
+                    ...overrides,
+                  });
+            // Whether the form has nothing to ask of project slot [i]: only when the
+            // server really told used from unused, and no process setting names it.
+            bool plateSkips(int i) =>
+                discriminated &&
+                i < reqs.length &&
+                !reqs[i].usedInPlate &&
+                !namedSlots.contains(reqs[i].slotId);
+
             // The file's own settings keep its own flow and sides. Not before the
             // printers and the plate's filaments are known: the sheet is built
             // from this build's reading of them.
@@ -325,25 +371,41 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           ],
                     usedSlots: [
                       for (var i = 0; i < slotCount; i++)
-                        if (!(discriminated &&
-                            i < reqs.length &&
-                            !reqs[i].usedInPlate))
-                          i,
+                        if (!plateSkips(i)) i,
                     ],
                     sides: _sides,
                     pickedFlows: _pickedFlows,
                   );
             _nozzles = nozzlesNow();
 
-            // Watched rather than read so the count settles once the sidecar
-            // answers; the same family key the settings screen uses, so opening
-            // it costs no second request.
-            final processRef = _processRef;
-            final schema = ref.watch(processSchemaProvider).value?.schema;
-            final presetValues = processRef == null
-                ? null
-                : ref.watch(presetValuesProvider(processRef)).value;
-            final overrides = _overridesFrom(schema, presetValues);
+            // The project's mixed filaments (#3919): the plate's own, or every
+            // plate's when all are sliced.
+            final mixPlan =
+                ref.watch(mixedPlanProvider(_filamentKey)).value ??
+                MixedPlan.none;
+            final mixes = _mixesOf(mixPlan, plates);
+            final colorizer = ref.watch(mixColorizerProvider).value;
+            final mixStates = _mixStates(
+              mixes,
+              reqs,
+              colorizer,
+              asDesigned: asDesigned,
+            );
+            // OrcaSlicer cannot slice a mix, and the server refuses the whole
+            // project, so Slice waits for the slicer to be changed.
+            final orcaRefuses =
+                ref.watch(preferredSlicerProvider).value == 'orcaslicer' &&
+                (mixes.isNotEmpty || plates.hasMixedFilaments);
+            // What is sent is what counts: with no schema or no preset values
+            // (a process preset just picked, still loading) no override goes
+            // out, so an earlier "Turn it on" says nothing about this slice.
+            final sublayerOn = sublayerIsOn(
+              set: schema != null && presetValues != null
+                  ? _processValues[sublayerKey]
+                  : null,
+              preset: presetValues?.values[sublayerKey],
+            );
+            final colorNames = ref.watchColorNames();
 
             return Column(
               children: [
@@ -601,10 +663,29 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           // Only when the server actually told used from unused —
                           // its own fallback flags everything used, and marking every
                           // row then would claim knowledge nobody has.
-                          unused:
-                              discriminated &&
-                              i < reqs.length &&
-                              !reqs[i].usedInPlate,
+                          unused: plateSkips(i),
+                          // The file's own settings carry their own filament values
+                          // (the server loads no profile then), and a slot the plate
+                          // does not print takes none.
+                          settings:
+                              filamentSettings && !asDesigned && !plateSkips(i)
+                              ? (
+                                  changed: slotFilamentSettings(
+                                    plates.designSettingsOf(i),
+                                    _filamentSettings[i] ??
+                                        const SlotFilamentSettings(),
+                                  ).length,
+                                  onTap: () => _editFilamentSettings(
+                                    i,
+                                    slotLabel: slotCount == 1
+                                        ? l10n.sliceFilament
+                                        : l10n.sliceFilamentNumbered(
+                                            '${i + 1}',
+                                          ),
+                                    fileValues: plates.designSettingsOf(i),
+                                  ),
+                                )
+                              : null,
                           selected: _filaments[i],
                           // An empty slot stays pickable: the validator wants a ref per
                           // slot on this path too, so locking it dead-ends the form.
@@ -658,12 +739,53 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                             }
                           },
                         ),
+                      SliceMixedSection(
+                        states: mixStates,
+                        colorOf: (id) =>
+                            _mixColour(reqs, id, asDesigned: asDesigned),
+                        catalog: colorNames,
+                        colorizer: colorizer,
+                        orcaRefuses: orcaRefuses,
+                        // With the file's own settings its own value counts,
+                        // which the form does not read: no claim either way.
+                        sublayerOff:
+                            !orcaRefuses &&
+                            !asDesigned &&
+                            !sublayerOn &&
+                            mixes.any(
+                              (m) => m.gradient != null && m.usedInPlate,
+                            ),
+                        // Only where the form can send the option: without the
+                        // schema or the preset's values no override goes out, and
+                        // the button would clear the note over a slice that still
+                        // prints 50/50.
+                        onTurnOnSublayer:
+                            schema?[sublayerKey] != null && presetValues != null
+                            ? () => setState(
+                                () => _processValues = {
+                                  ..._processValues,
+                                  sublayerKey: true,
+                                },
+                              )
+                            : null,
+                        variableLayerHeight:
+                            !orcaRefuses &&
+                            !asDesigned &&
+                            sublayerOn &&
+                            mixPlan.variableLayerHeight,
+                        onTune: (state) => _tuneMix(
+                          state,
+                          (id) => _mixColour(reqs, id, asDesigned: asDesigned),
+                          colorNames,
+                          colorizer,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 _submitBar(
                   l10n,
-                  ready,
+                  ready && !orcaRefuses,
                   allPlates: plates.isMultiPlate && _allPlates
                       ? plates.plates.length
                       : null,
@@ -982,6 +1104,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final schema = ref.read(processSchemaProvider).value?.schema;
     setState(() {
       _plate = picked;
+      _mixEdits.clear();
+      _filamentSettings.clear();
       _sides.clear();
       _filaments = List.filled(_filaments.length, null);
       _spoolOrigins = List.filled(_filaments.length, null);
@@ -1168,8 +1292,11 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     bool unused = false,
     bool enabled = true,
     Widget? footnote,
+    ({int changed, VoidCallback onTap})? settings,
   }) {
     final theme = Theme.of(context);
+    final t = DashTokens.of(context);
+    final changed = settings?.changed ?? 0;
     // An applied pipeline can name a preset this catalog does not list — the
     // ref still slices, so the row says so rather than reading as empty, which
     // would invite a re-pick of something that is already set.
@@ -1182,53 +1309,120 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       _ when unresolved => _l10n.pipelinePresetGone,
       _ => selected.name,
     };
-    final card = Card(
-      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
-      child: ListTile(
-        enabled: enabled,
-        leading: swatch != null
-            ? Container(
-                width: DashSize.d32,
-                height: DashSize.d32,
-                decoration: BoxDecoration(
-                  color: swatch,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: theme.dividerColor),
-                ),
-              )
-            : Icon(icon),
-        title: Text(label, style: theme.textTheme.labelMedium),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final tile = ListTile(
+      enabled: enabled,
+      leading: swatch != null
+          ? Container(
+              width: DashSize.d32,
+              height: DashSize.d32,
+              decoration: BoxDecoration(
+                color: swatch,
+                shape: BoxShape.circle,
+                border: Border.all(color: theme.dividerColor),
+              ),
+            )
+          : Icon(icon),
+      title: Text(label, style: theme.textTheme.labelMedium),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: selected == null || unresolved
+                  ? theme.colorScheme.onSurfaceVariant
+                  : null,
+            ),
+          ),
+          // The slot still has to be picked — the slicer wants one preset per
+          // project slot — but saying which ones the plate ignores stops the
+          // user hunting for the right spool for a slot that prints nothing.
+          if (unused)
             Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: selected == null || unresolved
-                    ? theme.colorScheme.onSurfaceVariant
-                    : null,
+              _l10n.sliceFilamentUnused,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            // The slot still has to be picked — the slicer wants one preset per
-            // project slot — but saying which ones the plate ignores stops the
-            // user hunting for the right spool for a slot that prints nothing.
-            if (unused)
-              Text(
-                _l10n.sliceFilamentUnused,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+          ?footnote,
+          if (changed > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: DashSpace.xs),
+              child: SliceChip(
+                _l10n.sliceProcessSettingsChanged(changed),
+                t.accentGreenInk,
               ),
-            ?footnote,
-          ],
-        ),
-        trailing: enabled ? const Icon(Icons.chevron_right) : null,
-        onTap: onTap,
-      ).tagged('slice.slot'),
+            ),
+        ],
+      ),
+      trailing: enabled ? const Icon(Icons.chevron_right) : null,
+      onTap: onTap,
+    ).tagged('slice.slot');
+    final card = Card(
+      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      // Set apart from a row nothing was set on, as a tuned mix is.
+      shape: changed > 0
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DashRadius.md),
+              side: BorderSide(color: t.accentGreen, width: DashStroke.regular),
+            )
+          : null,
+      // Two targets, kept apart: the row picks the preset as it always did, and
+      // the button after the divider sets the slot's filament values.
+      child: settings == null
+          ? tile
+          : IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(child: tile),
+                  VerticalDivider(
+                    width: DashStroke.hairline,
+                    color: t.hairline,
+                  ),
+                  SizedBox.square(
+                    dimension: kMinInteractiveDimension,
+                    child: IconButton(
+                      tooltip: _l10n.sliceFilamentSettingsOpen(label),
+                      color: changed > 0 ? t.accentGreenInk : null,
+                      icon: Badge(
+                        isLabelVisible: changed > 0,
+                        smallSize: DashSpace.sm,
+                        child: const Icon(Icons.tune),
+                      ),
+                      onPressed: settings.onTap,
+                    ).tagged('slice.slot_settings'),
+                  ),
+                ],
+              ),
+            ),
     );
     return _dimWhenLocked(enabled, card);
+  }
+
+  /// Sets a row's filament values for this slice (#3878). An empty answer drops
+  /// the row's entry, so an untouched dialog sends what it always did.
+  Future<void> _editFilamentSettings(
+    int slot, {
+    required String slotLabel,
+    required Map<String, String>? fileValues,
+  }) async {
+    final result = await showFilamentSettingsSheet(
+      context,
+      slotLabel: slotLabel,
+      presetName: _filaments[slot]?.name,
+      initial: _filamentSettings[slot] ?? const SlotFilamentSettings(),
+      fileValues: fileValues,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.isEmpty) {
+        _filamentSettings.remove(slot);
+      } else {
+        _filamentSettings[slot] = result;
+      }
+    });
   }
 
   Future<void> _pickBedType() async {
@@ -1258,6 +1452,90 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     );
     if (picked == null || !mounted) return; // dismissed
     setState(() => _bedType = picked.isEmpty ? null : picked);
+  }
+
+  /// The plate's mixes, or every plate's when all are sliced (the requirements
+  /// are the picked plate's only, so the plates list supplies the rest).
+  List<MixedFilament> _mixesOf(MixedPlan plan, PlateList plates) {
+    if (!_allPlates) return plan.mixes;
+    // Across every plate each mix prints somewhere, whatever the picked plate's
+    // own read says of it, as no project slot is marked unused then either.
+    final bySlot = {for (final m in plan.mixes) m.slotId: m.asUsed()};
+    for (final plate in plates.plates) {
+      for (final m in plate.mixedFilaments) {
+        bySlot.putIfAbsent(m.slotId, () => m.asUsed());
+      }
+    }
+    return [...bySlot.values]..sort((a, b) => a.slotId.compareTo(b.slotId));
+  }
+
+  /// The colour the form has for project slot [slotId]: what its row prints in
+  /// (the picked spool's), else the project's own. Empty when the plate lists no
+  /// such slot.
+  String _rowColour(List<FilamentRequirement> reqs, int slotId) {
+    final i = reqs.indexWhere((r) => r.slotId == slotId);
+    if (i < 0) return '';
+    final colours = sliceFilamentColours(
+      picked: _filaments,
+      overrides: [for (final o in _spoolOrigins) o?.colour],
+      owned: ref.read(ownedFilamentsProvider).value ?? const <OwnedFilament>[],
+      requirements: reqs,
+    );
+    final picked = i < colours.length ? colours[i] : '';
+    return picked.isNotEmpty ? picked : reqs[i].color ?? '';
+  }
+
+  String _projectColour(List<FilamentRequirement> reqs, int slotId) =>
+      reqs.where((r) => r.slotId == slotId).firstOrNull?.color ?? '';
+
+  /// What a mix is coloured from: the file's own filaments when the file's own
+  /// settings are sliced, the picked ones otherwise.
+  String? _mixColour(
+    List<FilamentRequirement> reqs,
+    int slotId, {
+    required bool asDesigned,
+  }) {
+    final c = asDesigned
+        ? _projectColour(reqs, slotId)
+        : _rowColour(reqs, slotId);
+    return c.isEmpty ? null : c;
+  }
+
+  List<MixState> _mixStates(
+    List<MixedFilament> mixes,
+    List<FilamentRequirement> reqs,
+    MixColorizer? colorizer, {
+    required bool asDesigned,
+  }) => mixStates(
+    mixes: mixes,
+    edits: _mixEdits,
+    rowColour: (id) => _rowColour(reqs, id),
+    projectColour: (id) => _projectColour(reqs, id),
+    useEmbedded: asDesigned,
+    colorizer: colorizer,
+  );
+
+  Future<void> _tuneMix(
+    MixState state,
+    String? Function(int slotId) colorOf,
+    ColorCatalog catalog,
+    MixColorizer? colorizer,
+  ) async {
+    final result = await showMixTuneSheet(
+      context,
+      state: state,
+      colorOf: colorOf,
+      catalog: catalog,
+      colorizer: colorizer,
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.edit case final edit?) {
+        _mixEdits[state.mix.slotId] = edit;
+      } else {
+        _mixEdits.remove(state.mix.slotId);
+      }
+    });
   }
 
   Future<SlicerPreset?> _openPicker({
@@ -1292,13 +1570,53 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                 ref.read(filamentRequirementsProvider(_filamentKey)).value ??
                 const <FilamentRequirement>[],
           );
+    final reqsNow =
+        ref.read(filamentRequirementsProvider(_filamentKey)).value ??
+        const <FilamentRequirement>[];
+    final mixedEdits = mixedEditsBody(
+      _mixStates(
+        _mixesOf(
+          ref.read(mixedPlanProvider(_filamentKey)).value ?? MixedPlan.none,
+          ref.read(plateListProvider(_sourceKey)).value ?? PlateList.none,
+        ),
+        reqsNow,
+        ref.read(mixColorizerProvider).value,
+        asDesigned: asDesigned,
+      ),
+    );
+    final presetValues = _processRef == null
+        ? null
+        : ref.read(presetValuesProvider(_processRef!)).value;
     final overrides = asDesigned
         ? const <String, Object>{}
         : _overridesFrom(
             ref.read(processSchemaProvider).value?.schema,
-            _processRef == null
-                ? null
-                : ref.read(presetValuesProvider(_processRef!)).value,
+            presetValues,
+          );
+    // What was set per slot (#3878). Not with the file's own settings, which load
+    // no filament profile to write into.
+    final plateList =
+        ref.read(plateListProvider(_sourceKey)).value ?? PlateList.none;
+    final namedSlots = processFilamentSlots({
+      ...?presetValues?.values,
+      ...overrides,
+    });
+    final settings =
+        asDesigned || !ref.read(sliceFilamentSettingsProvider).orFalse
+        ? null
+        : filamentSettingsBody(
+            slots: [for (var i = 0; i < refs.length; i++) _filamentSettings[i]],
+            fileValues: [
+              for (var i = 0; i < refs.length; i++)
+                plateList.designSettingsOf(i),
+            ],
+            used: (i) =>
+                !(!_allPlates &&
+                    anyUnused(reqsNow) &&
+                    i < reqsNow.length &&
+                    !reqsNow[i].usedInPlate &&
+                    // A slot the process settings print with is used all the same.
+                    !namedSlots.contains(reqsNow[i].slotId)),
           );
     final body = <String, dynamic>{
       'printer_preset': _printer!.toRef(),
@@ -1335,6 +1653,14 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // Only genuine deviations, so an untouched screen leaves this slice
       // byte-identical to one from before the feature existed.
       if (overrides.isNotEmpty) 'process_overrides': overrides,
+      // Mixes the user tuned, or recoloured through the rows above (#3919). An
+      // older server ignores the key, and there is nothing to tune on one that
+      // does not list mixes.
+      if (mixedEdits.isNotEmpty) 'mixed_edits': mixedEdits,
+      // Only what was set: an untouched form sends nothing new. An older server
+      // drops both without a word, which is why the button is gated.
+      'design_filament_setting_keys': ?settings?.keys,
+      'filament_setting_overrides': ?settings?.overrides,
     };
     setState(() => _submitting = true);
     final int jobId;

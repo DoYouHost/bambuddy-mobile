@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,7 +59,7 @@ class _SwatchesScreenState extends ConsumerState<SwatchesScreen> {
     }
     final payload = {
       'version': 1,
-      'exported_at': DateTime.now().toUtc().toIso8601String(),
+      'exported_at': clock.now().toUtc().toIso8601String(),
       'codes': [for (final c in codes) c.toJson()],
     };
     final bytes = utf8.encode(
@@ -727,8 +728,7 @@ class _SwatchFormSheetState extends ConsumerState<_SwatchFormSheet> {
         colorName: trimmedOrNull(_colorName.text),
         rgba: rgba.isEmpty ? null : rgba,
         createdAt:
-            widget.initial?.createdAt ??
-            DateTime.now().toUtc().toIso8601String(),
+            widget.initial?.createdAt ?? clock.now().toUtc().toIso8601String(),
       ),
     );
   }

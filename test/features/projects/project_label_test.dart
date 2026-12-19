@@ -5,7 +5,6 @@ import 'package:app_util/app_util.dart';
 import 'package:bambuddy_mobile/core/settings/label_print_prefs.dart';
 import 'package:bambuddy_mobile/data/projects_repository.dart';
 import 'package:bambuddy_mobile/data/server_label_printer_repository.dart';
-import 'package:bambuddy_mobile/features/label_printer/label_printer_providers.dart';
 import 'package:bambuddy_mobile/features/projects/project_detail_screen.dart';
 import 'package:bambuddy_mobile/features/projects/project_label_sheet.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -17,20 +16,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
+import '../../helpers/memory_label_prefs.dart';
 
 /// A project's bag label on the server's printer (#3612).
-class _Prefs extends LabelPrintPrefsNotifier {
-  _Prefs([this.initial = const LabelPrintPrefs()]);
-
-  final LabelPrintPrefs initial;
-
-  @override
-  LabelPrintPrefs build() => initial;
-
-  @override
-  Future<void> set(LabelPrintPrefs prefs) async => state = prefs;
-}
-
 const _holds62 = {'label_printer_configured': true, 'label_printer_tape': '62'};
 
 void main() {
@@ -84,7 +72,7 @@ void main() {
           ServerLabelPrinterRepository(dio),
         ),
         serverLabelFlagsProvider.overrideWith((ref) async => flags),
-        labelPrintPrefsProvider.overrideWith(() => _Prefs(prefs)),
+        memoryLabelPrefs(prefs),
       ],
     );
     await tester.tap(find.text('open'));
@@ -223,7 +211,7 @@ void main() {
     expect(canPrint(tester), isFalse);
   });
 
-  for (final scale in [1.0, 1.5, 2.0]) {
+  for (final scale in testTextScales) {
     testWidgets('lays out at $scale', (tester) async {
       await openSheet(tester, scale: scale);
 

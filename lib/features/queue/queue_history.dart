@@ -1,5 +1,6 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -608,7 +609,7 @@ class _HistoryRow extends ConsumerWidget {
                   l10n,
                   DateTimeFormats.of(context),
                   item.completedAt ?? item.createdAt,
-                  now: DateTime.now(),
+                  now: clock.now(),
                 );
                 // Beside the name while it is short; under it at large text,
                 // where beside it would leave the name a letter and an ellipsis.
@@ -958,7 +959,7 @@ class _BatchRow extends StatelessWidget {
               l10n,
               DateTimeFormats.of(context),
               latest,
-              now: DateTime.now(),
+              now: clock.now(),
             ),
       style: meta,
     );

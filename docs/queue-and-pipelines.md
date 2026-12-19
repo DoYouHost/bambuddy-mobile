@@ -63,6 +63,48 @@ same latch: `POST /queue/history/clear` once the route has answered, else one
 `DELETE` per row. The contract test reads both generations and replays the clear
 button's recorded write on `daily`.
 
+## The queue's order: sort, shortest first and what runs next
+
+The Queue tab's sort button copies the web's "Queued" header (`QueuePage.tsx`,
+`pendingSortBy`): position, name, printer, schedule, print time, and a direction.
+`lib/features/queue/queue_order.dart` holds it as pure functions.
+
+- **Only the waiting jobs move**, each into the slot of the next waiting job in the
+  new order. A printing, scheduled or paused row keeps its place. The sort is
+  stable, so ties keep the server's order.
+- **Print time puts a job with no time last in either direction** (a time of 0 is
+  none, as on the web), so flipping it brings the longest jobs up and not the
+  unknown ones. A job offered in versions is shown at its longest (#3823) but, for
+  shortest-job-first, ordered by its shortest printable version
+  (`schedulingPrintTime`, the scheduler's `_sjf_print_time`).
+- **With `queue_shortest_first` on, the chosen sort is ignored** and the list is in
+  the scheduler's order (`compareQueueOrder`: jumped jobs, then the shortest, then
+  position, then id), as the web does since #3043. The sort button stays, greyed,
+  and says why when tapped. The flag is read as a *value*: while `/settings` is out
+  (and on a server without it) it reads as off, so the list follows the chosen sort.
+  A session without `settings:read` takes it from `/settings/ui-flags` (the web's
+  `useUiSettings`), through `settingsOrUiFlags`, the way the low-stock threshold does.
+- **Dragging only means something in the server's own order**: position, ascending,
+  shortest-first off. The web also offers it in "descending position", where a drop
+  would be upside down, so this is stricter, and the handles go from the card in
+  every other state.
+- **"Start next" and the count follow the scheduler's order, never the order picked
+  for reading** (`queuedInSchedulerOrder`). A sort changes what the list shows, not
+  what runs.
+- **A drag is followed by a re-read of the queue**: the rows keep their old
+  `position` after an optimistic drop, and "position descending" and the shortest-first
+  tie-break sort by it.
+- The choice is kept in `queue.pending_sort_by` / `queue.pending_sort_asc`, as the
+  History's is in `queue.history_sort_*`. An unknown value reads as the default.
+- The demo's `queue_shortest_first` is off, or the sort and the handles would be
+  unreachable there; the switch is on the queue settings screen.
+
+A job offered in several versions shows its time as a button when a version has a
+time (`QueueItem.alternativeTimes`, the web's `alternativeTimes`): it opens a sheet
+with each model's time in the job's priority order, "—" for a version with none. The
+web puts that list in a tooltip, which a phone has no hover for. The button is 48 dp
+tall, so the facts line of such a card is taller than the others.
+
 ## A queue item's filament type and colour do not pair by index
 
 `filament_type` and `filament_color` on a queue item are comma-joined lists the server
@@ -400,3 +442,89 @@ Consequences:
   can still use (web #1325).
 - The one place it still differs on purpose: the filament sheet's model chips use
   `presetFitsPrinterModel`, a user-chosen facet with no web counterpart.
+
+### Mixed filaments (#3901, #3919)
+
+A Bambu Studio colour-mixing project has "mixed filaments": project slots nothing is ever
+loaded for, printed by alternating thin layers of two or more physical filaments. The form
+lists them under the filament rows (`slice_mixed_section.dart`), a tap on a row opens the
+tuning sheet (`slice_mix_sheet.dart`), and `mixed_edits` goes in the request. The rules are
+pure and tested in `lib/core/slicer/mixed_filaments.dart`; they are the web's
+(`SliceModal.tsx`, `MixEditor.tsx`, `utils/mixedFilaments.ts`), branch by branch.
+
+- **There is no version gate.** The data decides: a server before #3901 sends no
+  `mixed_filaments` and no `variable_layer_height` (`MixedPlan.none`), so no section is drawn
+  and nothing is sent. One read serves both the slots and the mixes
+  (`filamentRequirementsBodyProvider`).
+- **A mix is never a slot.** It gets no preset and no tray; `filament_presets` stays one per
+  physical filament, which is what the sidecar counts. A request with more presets than the
+  project has physical filaments fails in Bambu Studio with a count mismatch.
+- **The server applies the edits inside the slice job**, not in the request. A mix it
+  cannot apply (not a mix, the wrong number of shares, shares that do not add up to 1, a
+  share of 0, a range with an end outside (0, 1), a ratio on a gradient or a range on a plain
+  mix) is a `202` followed by a failed job whose `error_detail` says why; the progress
+  dialog shows it. The sheet cannot produce one: shares are whole percents of at least 1 that
+  always add up to 100, a gradient's ends are 1 to 99.
+- **The colour of an edited mix is Studio's.** The server stores `color` as the mix's
+  `filament_colour`, so a tuned mix is coloured the way Studio would colour it: the measured
+  blends of `standard_color_recipes.json`, else the FilamentMixer polynomial. `mix_color.dart`
+  is the port, `mix_color_test.dart` replays what the web's own code answers on the same assets
+  (`test/fixtures/mix_color_vectors.json`, made under node; `assets/slicer/PROVENANCE` says
+  where the assets come from and under which licence). Single precision for `t` is kept as in
+  the web, though no input of 60 000 random ones changed an answer by it.
+- **A recoloured component resends its mixes.** When the spool picked for a physical row is
+  not the project's colour, every mix made of that row is sent with its own shares (or range)
+  and the colour it now prints in, so the sliced file shows the mix as it will print. Not with
+  "use the file's own settings", whose filaments are the project's: only the user's own edits
+  go then. A gradient whose end is 0 or 1 is not resent (the server refuses such a range).
+- **The sublayer note.** A gradient prints as alternating 50/50 layers unless
+  `enable_mixed_color_sublayer` is on, so the form says so and offers "Turn it on", which sets
+  the process option like the settings screen would (it was re-vendored into
+  `assets/slicer/process-schema.json` for this). The web also reads the file's own value; the
+  form does not, so neither this note nor the variable-layer-height one is made when the
+  file's own settings are sliced. "Turn it on" is offered only where the form can send the
+  option (the process schema and the preset's values are in); without them no override goes
+  out, and the button would only clear the note.
+- **OrcaSlicer cannot slice a mix**, and the server refuses the whole project. With
+  `preferred_slicer == orcaslicer` and a mix anywhere in the project (`has_mixed_filaments`
+  of the plates list) the form says so, the rows are for reading, and Slice is off.
+- **Edits are dialog state.** Never stored, dropped with the plate they were made for; with
+  every plate sliced the list is the union of all plates' mixes, each marked as printed (the
+  web keeps the picked plate's "not used" for a mix another plate prints, which also hides
+  the sublayer note).
+- Not done: the watch's slice screen.
+
+### Filament settings per slot (#3878)
+
+Each filament row the plate prints has a button after the preset's own target
+(`slice_screen.dart`, `_slotTile`); it opens a sheet (`slice_filament_settings_sheet.dart`)
+with five fields: nozzle temperature, nozzle temperature of the first layer, flow ratio,
+retraction length and maximum volumetric speed. The rules and the request are pure and tested
+in `lib/core/slicer/filament_settings.dart`; the web's are `SliceFilamentSettings.tsx` and
+`utils/filamentSettingOverrides.ts`. The gate and what the server does are in
+`server-gates.md` (`sliceFilamentSettings`).
+
+- **Two targets in one row.** The row picks the preset as it always did; the button after the
+  divider sets the slot's values. A row nothing prints with has no button (it takes a used
+  slot's profile on the server), and neither has any row while "use the file's own settings"
+  is on: the server loads no filament profile then. Its number is the count of what the slot
+  carries, the file's ticked values included.
+- **Used is the web's rule.** A slot is skipped only when the server really told used from
+  unused **and** no process setting prints with it: a support or interface filament while
+  supports are on, or a region filament (`processFilamentSlots`, a port of the web's, over
+  the preset's values with the user's edits on top). The same rule marks a row "not used by
+  this plate" and decides which slots the nozzle sheet lists, so a support filament the plate's
+  G-code does not name is no longer called unused.
+- **An empty field is the preset's.** Only non-blank text is sent, as the text typed (a comma
+  is read as the decimal point, since a phone's number keyboard has one), and slots after the
+  last one with something are dropped, so an untouched form sends nothing new. A slot's list
+  entries before it are `{}` / `[]`: the lists are positional like `filament_presets`.
+- **From the file.** `design_filament_setting_overrides` of the plates read says, per project
+  slot, which of the five the file's own filament changed and to what. A tick sends the name in
+  `design_filament_setting_keys`; the server reads the value from the file, so a dual-nozzle
+  file's value per variant lands in the same variant. A value typed beside a tick wins.
+- **Save is blocked while a field is wrong** (not a number, not whole for a temperature, out of
+  range), with the server's own limits in the message. The server would drop the value and cut
+  without it, so a checked field is the only way to say so.
+- **Dialog state.** Dropped with the plate it was set for; kept when "every plate" is toggled,
+  because the rows are the same project slots.

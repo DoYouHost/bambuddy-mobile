@@ -11,6 +11,7 @@ import 'package:bambuddy_mobile/features/notifications/print_monitor.dart'
     show alertBandWidth;
 import 'package:bambuddy_mobile/core/notifications/background_sync.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/notifications/print_monitor_task_handler.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 // Not re-exported by the library above, and the only seam the plugin offers:
@@ -161,6 +162,27 @@ void main() {
         posts.isEmpty ? null : posts.last.arguments as Map<Object?, Object?>;
 
     bool showsTwoPrinting() => now()?['title'] == '2 printing';
+
+    test('the monitor is told each listed printer\'s firmware', () async {
+      // Only a Printbuddy's demo has a printer that is not a Bambu.
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'server_profile',
+        jsonEncode(
+          const ServerProfile(
+            baseUrl: DemoConfig.printbuddyBaseUrl,
+            authMode: AuthMode.none,
+          ).toJson(),
+        ),
+      );
+      handler = PrintMonitorTaskHandler();
+      await handler!.onStart(DateTime.now(), TaskStarter.developer);
+
+      await until(() => handler!.providers.isNotEmpty, what: 'the roster');
+
+      expect(handler!.providers[1], PrinterProvider.bambu);
+      expect(handler!.providers[9], PrinterProvider.klipper);
+    });
 
     test(
       'stops being counted on the ongoing notification, and stays gone',
