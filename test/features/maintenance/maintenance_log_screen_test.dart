@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/models/maintenance.dart';
 import 'package:bambuddy_mobile/data/maintenance_repository.dart';
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
+import 'package:bambuddy_mobile/features/common/filter_fade.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_log_screen.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_providers.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_screen.dart';
@@ -67,6 +69,9 @@ void main() {
     List<PrinterMaintenanceOverview> printers = const [x1c, p1s],
     Map<String, Object?> cleanupAnswer = const {'deleted': 12},
     Duration? exportDelay,
+    bool reduced = false,
+    bool settled = true,
+    Duration p1sDelay = Duration.zero,
   }) async {
     onScreen.value = true;
     final shownRows = rows ?? [row(1, notes: 'Replaced the PTFE tube'), row(2)];
@@ -90,7 +95,10 @@ void main() {
       )
       ..onGet(
         '/api/v1/maintenance/printers/2/log',
-        (s) => s.reply(200, {'items': rowsP1s, 'total': rowsP1s.length}),
+        (s) => s.reply(200, {
+          'items': rowsP1s,
+          'total': rowsP1s.length,
+        }, delay: p1sDelay),
         queryParameters: {'limit': 50, 'offset': 0},
       )
       ..onGet(
@@ -151,11 +159,20 @@ void main() {
             builder: (_, on, _) =>
                 on ? const MaintenanceLogScreen() : const Scaffold(),
           ),
-          builder: textScaled(scale),
+          builder: (context, child) => textScaled(scale)(
+            context,
+            Builder(
+              builder: (inner) => MediaQuery(
+                data: MediaQuery.of(inner).copyWith(disableAnimations: reduced),
+                child: child!,
+              ),
+            ),
+          ),
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    // A test of what moves wants the frames after the screen is built.
+    if (settled) await tester.pumpAndSettle();
     return log;
   }
 
@@ -533,6 +550,38 @@ void main() {
       expect(find.text(pl.maintenanceLogEntryDeleted), findsOneWidget);
     });
 
+    testWidgets('deleting an entry never reloads another printer than the one '
+        'it was in, even when the screen has moved to another meanwhile', (
+      tester,
+    ) async {
+      final run = await open(tester);
+
+      await tester.longPress(byLogId('maintenance_log.entry').first);
+      await tester.pumpAndSettle();
+      // The overview comes back without printer 1: the list falls to printer 2.
+      overview.replace(const [p1s]);
+      await tester.pump();
+      await tester.tap(byLogId('maintenance_log.delete_entry_confirm.confirm'));
+      await settle(tester);
+
+      expect(
+        run.requests.where((r) => r.method == 'DELETE').map((r) => r.path),
+        ['/api/v1/maintenance/log/1'],
+      );
+      // The reload is of printer 1's log, which the entry was in, and not of
+      // printer 2's, which is on screen by now.
+      final afterDelete = run.requests
+          .skipWhile((r) => r.method != 'DELETE')
+          .skip(1)
+          .where((r) => r.method == 'GET')
+          .map((r) => r.path);
+      expect(afterDelete, contains('/api/v1/maintenance/printers/1/log'));
+      expect(
+        afterDelete,
+        isNot(contains('/api/v1/maintenance/printers/2/log')),
+      );
+    });
+
     testWidgets('backing out sends nothing', (tester) async {
       final run = await open(tester);
 
@@ -685,6 +734,232 @@ void main() {
         hasLength(2),
         reason: 'the first read, then the reload after the cleanup',
       );
+    });
+  });
+
+  group('the log moving', () {
+    Finder entries() => byLogId('maintenance_log.entry');
+
+    /// The opacity the list is shown at: the dim of a switch.
+    double dim(WidgetTester tester) => tester
+        .widget<FadeTransition>(
+          find
+              .descendant(
+                of: find.byType(FilterFade),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
+        )
+        .opacity
+        .value;
+
+    /// The opacity of the rise of the entry with [id], the first `Opacity` under
+    /// its key.
+    double rise(WidgetTester tester, int id) => tester
+        .widget<Opacity>(
+          find
+              .descendant(
+                of: find.byKey(ValueKey('maintenance_log_entry_$id')),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+
+    final three = [row(1), row(2), row(3)];
+    final one = [row(7, task: 'Clean nozzle', printer: 2)];
+
+    testWidgets('the rows of the first screenful rise one after another, then '
+        'stand still', (tester) async {
+      await open(tester, rows: three, rowsP1s: one, settled: false);
+      // Until the first rows are built: they come with the mock's answer.
+      for (var i = 0; i < 50 && entries().evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(rise(tester, 1), greaterThan(rise(tester, 3)));
+      await tester.pumpAndSettle();
+      for (final id in [1, 2, 3]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('maintenance_log_entry_$id')),
+            matching: find.byType(Opacity),
+          ),
+          findsNothing,
+          reason: 'entry $id',
+        );
+      }
+    });
+
+    testWidgets('picking another printer dims the list and brings it back', (
+      tester,
+    ) async {
+      await open(tester, rows: three, rowsP1s: one);
+      expect(dim(tester), 1);
+
+      await tester.tap(byLogId('maintenance_log.printer').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final between = dim(tester);
+      await tester.pumpAndSettle();
+
+      expect(between, inExclusiveRange(0, 1));
+      expect(dim(tester), 1);
+      expect(find.text('Clean nozzle'), findsOneWidget);
+    });
+
+    testWidgets('the first load does not dim, and rows arriving mid-dim of a '
+        'quick switch do not start another', (tester) async {
+      await open(
+        tester,
+        rows: three,
+        rowsP1s: one,
+        p1sDelay: const Duration(milliseconds: 150),
+        settled: false,
+      );
+      // Frame by frame until the first rows are in: it is never dimmed.
+      var firstRows = false;
+      for (var i = 0; i < 60 && !firstRows; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(FilterFade).evaluate().isNotEmpty) {
+          expect(dim(tester), 1, reason: 'frame $i of the first load');
+        }
+        firstRows = entries().evaluate().isNotEmpty;
+      }
+      expect(firstRows, isTrue);
+      await tester.pumpAndSettle();
+
+      await tester.tap(byLogId('maintenance_log.printer').last);
+      await tester.pump();
+      var lowest = 1.0;
+      var last = 0.0;
+      var sawRows = false;
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final now = dim(tester);
+        // Once the rows are in, the dim only comes back up.
+        if (find.text('Clean nozzle').evaluate().isNotEmpty) {
+          sawRows = true;
+          expect(now, greaterThanOrEqualTo(last - 1e-9));
+        }
+        last = now;
+        lowest = now < lowest ? now : lowest;
+      }
+
+      expect(sawRows, isTrue, reason: 'the answer came inside the loop');
+      expect(lowest, greaterThanOrEqualTo(0.25 - 1e-9));
+      expect(dim(tester), 1);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the same printer again does not dim it', (tester) async {
+      await open(tester, rows: three, rowsP1s: one);
+
+      await tester.tap(byLogId('maintenance_log.printer').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(dim(tester), 1);
+    });
+
+    testWidgets('a switch inside the first second does not also play the '
+        'first screenful', (tester) async {
+      await open(tester, rows: three, rowsP1s: one);
+
+      await tester.tap(byLogId('maintenance_log.printer').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.byKey(const ValueKey('maintenance_log_entry_7')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('maintenance_log_entry_7')),
+          matching: find.byType(Opacity),
+        ),
+        findsNothing,
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a page loaded after the first second is simply there', (
+      tester,
+    ) async {
+      await open(tester, rows: [for (var i = 1; i <= 60; i++) row(i)]);
+      await tester.pump(const Duration(seconds: 2));
+      final list = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        byLogId('maintenance_log.load_more'),
+        300,
+        scrollable: list,
+      );
+      await tester.tap(byLogId('maintenance_log.load_more'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final fiftyFirst = find.byKey(const ValueKey('maintenance_log_entry_51'));
+      await tester.scrollUntilVisible(fiftyFirst, 300, scrollable: list);
+
+      expect(fiftyFirst, findsOneWidget);
+      expect(
+        find.descendant(of: fiftyFirst, matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a switch from a printer with no rows does not also play the '
+        'first screenful', (tester) async {
+      await open(tester, rows: const [], rowsP1s: one);
+      expect(find.text(pl.maintenanceLogEmpty), findsOneWidget);
+
+      await tester.tap(byLogId('maintenance_log.printer').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final seven = find.byKey(const ValueKey('maintenance_log_entry_7'));
+      expect(seven, findsOneWidget);
+      expect(
+        find.descendant(of: seven, matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('each row is keyed by its entry on the rise itself, so a read '
+        'inside the window does not hand a shifted row another place\'s '
+        'rise', (tester) async {
+      await open(tester, rows: three, rowsP1s: one);
+
+      for (final id in [1, 2, 3]) {
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is DashRiseIn &&
+                w.key == ValueKey('maintenance_log_entry_$id'),
+          ),
+          findsOneWidget,
+          reason: 'entry $id',
+        );
+      }
+    });
+
+    testWidgets('is instant where animations are off', (tester) async {
+      await open(tester, rows: three, rowsP1s: one, reduced: true);
+
+      await tester.tap(byLogId('maintenance_log.printer').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+
+      expect(dim(tester), 1);
+      await tester.pumpAndSettle();
     });
   });
 

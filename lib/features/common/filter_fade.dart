@@ -7,11 +7,25 @@ import '../../core/theme/dash_theme.dart';
 /// leave are simply gone: animating their exit would hold the list at the old
 /// height at large text sizes. Nothing plays on the first build or where the
 /// system turned animations off.
+///
+/// [FilterFade.box] is the same dim over an ordinary widget, for a list that is
+/// not a sliver (or that may be a spinner when the new view has not loaded yet).
 class FilterFade extends StatefulWidget {
-  const FilterFade({super.key, required this.viewKey, required this.sliver});
+  const FilterFade({
+    super.key,
+    required this.viewKey,
+    required Widget this.sliver,
+  }) : child = null;
+
+  const FilterFade.box({
+    super.key,
+    required this.viewKey,
+    required Widget this.child,
+  }) : sliver = null;
 
   final String viewKey;
-  final Widget sliver;
+  final Widget? sliver;
+  final Widget? child;
 
   @override
   State<FilterFade> createState() => _FilterFadeState();
@@ -57,6 +71,7 @@ class _FilterFadeState extends State<FilterFade>
   }
 
   @override
-  Widget build(BuildContext context) =>
-      SliverFadeTransition(opacity: _opacity, sliver: widget.sliver);
+  Widget build(BuildContext context) => widget.sliver != null
+      ? SliverFadeTransition(opacity: _opacity, sliver: widget.sliver)
+      : FadeTransition(opacity: _opacity, child: widget.child);
 }

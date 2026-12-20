@@ -9,6 +9,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/dash_async.dart';
 import '../common/pick_date_range.dart';
 import 'stats_common.dart';
+import 'stats_motion.dart';
 import 'stats_providers.dart';
 import 'stats_sections.dart';
 
@@ -18,14 +19,54 @@ import 'stats_sections.dart';
 /// from `GET /archives/stats`; rich widgets (heatmap, records, trends, histograms)
 /// computed client-side from `GET /archives/slim`; failure analysis from
 /// `GET /archives/analysis/failures`.
-class StatisticsScreen extends ConsumerWidget {
+class StatisticsScreen extends ConsumerStatefulWidget {
   const StatisticsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StatisticsScreen> createState() => _StatisticsScreenState();
+}
+
+class _StatisticsScreenState extends ConsumerState<StatisticsScreen> {
+  final _motion = StatsMotion();
+
+  /// A pull to refresh has its own indicator: the thin bar is for a new range
+  /// or user, and for what is still loading when the pull has ended. (The
+  /// pull's own load of the figures reads as a reload to Riverpod, so it needs
+  /// telling apart.)
+  bool _pulling = false;
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final stats = ref.watch(statsProvider);
     final filter = ref.watch(statsFilterProvider);
+    // A new range or user keeps the figures of the old one on screen while the
+    // new ones load, so they can move to them; the thin bar is the sign of it.
+    // A failed load asked again shows the spinner, not a bar over the failure:
+    // the retry button must look like it did something.
+    // The list behind the computed cards is only asked for, and so only
+    // watched here, once there is a body to show.
+    final hasBody =
+        !stats.hasError && stats.hasValue && !stats.requireValue.isEmpty;
+    final slimReloading =
+        hasBody &&
+        ref.watch(
+          // A new range reloads it; a refresh (the pull invalidates it) asks
+          // again. After a failure the strip spinner shows instead.
+          archiveSlimProvider.select(
+            (s) => (s.isReloading || s.isRefreshing) && !s.hasError,
+          ),
+        );
+    final reloading =
+        !_pulling &&
+        !stats.hasError &&
+        (stats.isReloading || stats.isRefreshing || slimReloading);
 
     return DashBackground(
       child: Scaffold(
@@ -38,23 +79,42 @@ class StatisticsScreen extends ConsumerWidget {
             _RangeMenu(filter: filter),
           ],
         ),
-        body: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(archiveSlimProvider);
-            ref.invalidate(failureAnalysisProvider);
-            ref.invalidate(supplierStatsProvider);
-            ref.invalidate(materialNumberStatsProvider);
-            await ref.read(statsProvider.notifier).refresh();
-          },
-          child: dashAsync(
-            context,
-            stats,
-            onRetry: () => ref.read(statsProvider.notifier).refresh(),
-            fallbackMessage: l10n.statsLoadFailed,
-            scrollableError: true,
-            skipLoadingOnReload: false,
-            skipLoadingOnRefresh: false,
-            data: (data) => _StatsBody(data: data),
+        body: StatsMotionScope(
+          motion: _motion,
+          child: Stack(
+            children: [
+              RefreshIndicator(
+                onRefresh: () async {
+                  setState(() => _pulling = true);
+                  try {
+                    ref.invalidate(archiveSlimProvider);
+                    ref.invalidate(failureAnalysisProvider);
+                    ref.invalidate(supplierStatsProvider);
+                    ref.invalidate(materialNumberStatsProvider);
+                    await ref.read(statsProvider.notifier).refresh();
+                  } finally {
+                    if (mounted) setState(() => _pulling = false);
+                  }
+                },
+                child: dashAsync(
+                  context,
+                  stats,
+                  onRetry: () => ref.read(statsProvider.notifier).refresh(),
+                  fallbackMessage: l10n.statsLoadFailed,
+                  scrollableError: true,
+                  skipLoadingOnReload: _pulling || !stats.hasError,
+                  skipLoadingOnRefresh: _pulling || !stats.hasError,
+                  data: (data) => _StatsBody(data: data),
+                ),
+              ),
+              if (reloading)
+                const Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: LinearProgressIndicator(),
+                ),
+            ],
           ),
         ),
       ),
@@ -223,24 +283,39 @@ class _StatsBody extends ConsumerWidget {
 
     final fmt = DateTimeFormats.of(context);
     final computed = ref.watch(statsComputedProvider);
+    final motion = StatsMotion.of(context)..openWindow(context);
+
+    // The first cards rise one after another while the window is open; a card
+    // built later is simply there. Keyed, so a refresh that changes what sits
+    // above a card does not hand it another card's state.
+    Widget rising(String id, int place, Widget card) => DashRiseIn(
+      key: ValueKey('stats_card_$id'),
+      play: motion.entranceOpen,
+      delay: DashMotion.stagger * place,
+      child: card,
+    );
 
     return ListView(
       padding: screenListPadding(context),
       children: [
-        _OverviewCard(data: data),
+        rising('overview', 0, _OverviewCard(data: data)),
         const SizedBox(height: DashSpace.md),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _SuccessRateCard(data: data)),
-              const SizedBox(width: DashSpace.md),
-              Expanded(child: _TimeAccuracyCard(data: data)),
-            ],
+        rising(
+          'rates',
+          1,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _SuccessRateCard(data: data)),
+                const SizedBox(width: DashSpace.md),
+                Expanded(child: _TimeAccuracyCard(data: data)),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: DashSpace.md),
-        const FailureAnalysisCard(),
+        rising('failures', 2, const FailureAnalysisCard()),
         // Its own data, not the slim list's, so it does not wait for that.
         const SupplierStatsCard(),
         const MaterialNumberStatsCard(),
@@ -403,7 +478,7 @@ class _OverviewCard extends StatelessWidget {
               ),
               const SizedBox(width: DashSpace.md),
               Expanded(child: Text(l10n.statsTotalCost, style: t.body)),
-              Text(
+              DashRollingText(
                 fmtNum(
                   data.totalCost + data.totalEnergyCost + data.totalWearCost,
                 ),
@@ -445,7 +520,7 @@ class _StatTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: t.micro,
               ),
-              Text(
+              DashRollingText(
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -485,16 +560,19 @@ class _SuccessRateCard extends StatelessWidget {
             ),
             const SizedBox(height: DashSpace.md),
             LegendDot(
+              rolling: true,
               color: t.accentGreen,
               text: l10n.statsSuccessful(data.successfulPrints),
             ),
             const SizedBox(height: DashSpace.xs),
             LegendDot(
+              rolling: true,
               color: t.danger,
               text: l10n.statsFailed(data.failedPrints),
             ),
             const SizedBox(height: DashSpace.xs),
             LegendDot(
+              rolling: true,
               color: t.accentOrange,
               text: l10n.statsCancelled(data.cancelledPrints),
             ),

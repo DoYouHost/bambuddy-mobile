@@ -275,12 +275,28 @@ final statsUsersProvider = FutureProvider.autoDispose<List<UserSummary>>((
 });
 
 /// Computed aggregates from slim list (pure calculation, no I/O).
+///
+/// Holds the aggregates of the previous list while a new one loads: `whenData`
+/// would hand back a bare loading state, and the cards would vanish into a
+/// spinner and be built again instead of moving to the new range.
 final statsComputedProvider = Provider.autoDispose<AsyncValue<StatsComputed>>((
   ref,
 ) {
-  return ref
-      .watch(archiveSlimProvider)
-      .whenData((items) => StatsComputed.from(items));
+  final slim = ref.watch(archiveSlimProvider);
+  if (slim.hasError) {
+    // A load after a failure carries the failure along (a new range reloads, a
+    // pull refreshes): it is a load, not the old error again.
+    if (slim.isLoading) return const AsyncLoading();
+    return AsyncError(slim.error!, slim.stackTrace ?? StackTrace.empty);
+  }
+  // Computed once per list: `select` ignores the loading flips in between.
+  final computed = ref.watch(_computedOfSlimProvider);
+  return computed == null ? const AsyncLoading() : AsyncData(computed);
+});
+
+final _computedOfSlimProvider = Provider.autoDispose<StatsComputed?>((ref) {
+  final items = ref.watch(archiveSlimProvider.select((s) => s.value));
+  return items == null ? null : StatsComputed.from(items);
 });
 
 /// Persistent failure analysis cache (on disk, SharedPreferences).

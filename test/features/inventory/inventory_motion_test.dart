@@ -39,6 +39,37 @@ Spool _spool(int id, {double left = 800, String? rgba, String? brand}) => Spool(
 
 InventoryState _state(List<Spool> spools) => InventoryState(spools: spools);
 
+/// The screen as a tab in the shell: the shelf is kept loaded by something
+/// else (the sibling), the tab is built once that has happened ([mounted]) and
+/// is either the one on screen or not ([shown]).
+Widget _tab(
+  InventoryState first, {
+  required bool mounted,
+  required bool shown,
+}) => ProviderScope(
+  retry: neverRetry,
+  overrides: [
+    inventoryProvider.overrideWith(() => _Shelf(first)),
+    noServerProfileOverride,
+  ],
+  child: plApp(
+    Column(
+      children: [
+        Consumer(
+          builder: (_, ref, _) {
+            ref.watch(inventoryProvider);
+            return const SizedBox.shrink();
+          },
+        ),
+        if (mounted)
+          Expanded(
+            child: TickerMode(enabled: shown, child: const InventoryScreen()),
+          ),
+      ],
+    ),
+  ),
+);
+
 Widget _screen(
   InventoryState first, {
   bool reduceMotion = false,
@@ -134,6 +165,30 @@ void main() {
 
       expect(find.text('B3 PLA'), findsOneWidget);
       expect(fading(tester), 0);
+    });
+
+    testWidgets('a tab built hidden with its shelf opens the window when it is '
+        'shown, not while it waits', (tester) async {
+      usePhoneWindow(tester);
+      final two = _state([_spool(1), _spool(2)]);
+      // The shelf is already loaded when the hidden tab is first built.
+      await tester.pumpWidget(_tab(two, mounted: false, shown: false));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(_tab(two, mounted: true, shown: false));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpWidget(_tab(two, mounted: true, shown: true));
+      await tester.pumpAndSettle();
+
+      _shelf(tester).put(_state([_spool(1), _spool(2), _spool(3)]));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        fading(tester),
+        greaterThan(0),
+        reason: 'the window was shut by a timer that ran while hidden',
+      );
+      await tester.pumpAndSettle();
     });
 
     testWidgets('a tile that scrolls into view after the window is simply '

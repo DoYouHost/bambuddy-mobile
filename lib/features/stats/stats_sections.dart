@@ -17,6 +17,8 @@ import '../common/dash_async.dart';
 import '../common/print_run_labels.dart';
 import 'stats_common.dart';
 import 'stats_computed.dart';
+import 'stats_heat_grid.dart';
+import 'stats_motion.dart';
 import 'stats_providers.dart';
 import '../dashboard/widgets/history_chart_parts.dart';
 
@@ -142,9 +144,9 @@ class PrintActivityCard extends StatelessWidget {
   static const _labelW = 30.0;
 
   /// Widest window shown (GitHub-style ~1 year). "All time" on a
-  /// multi-year history would otherwise build `weeks*7` `Container`s eagerly
-  /// (this grid isn't lazy/virtualized) — cap to the most recent window
-  /// instead of growing unbounded.
+  /// multi-year history would otherwise paint `weeks*7` cells and a grid that
+  /// scrolls sideways without end — cap to the most recent window instead of
+  /// growing unbounded.
   static const _maxWeeks = 53;
 
   @override
@@ -231,23 +233,16 @@ class PrintActivityCard extends StatelessWidget {
                         ),
                     ],
                   ),
-                  for (var w = 0; w < weeks; w++)
-                    Column(
-                      children: [
-                        for (var d = 0; d < 7; d++)
-                          Container(
-                            width: size,
-                            height: size,
-                            margin: const EdgeInsets.all(_cellInset),
-                            decoration: BoxDecoration(
-                              color: cellColor(dayAt(w, d)),
-                              borderRadius: BorderRadius.circular(
-                                DashRadius.xs,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  HeatGrid(
+                    id: 'activity',
+                    weeks: weeks,
+                    cell: size,
+                    pitch: colW,
+                    colors: [
+                      for (var w = 0; w < weeks; w++)
+                        for (var d = 0; d < 7; d++) cellColor(dayAt(w, d)),
+                    ],
+                  ),
                 ],
               );
 
@@ -422,43 +417,80 @@ class _RecordRow extends StatelessWidget {
 
 // ── Bar list (shared for breakdowns) ─────────────────────────────────────
 
-class BarList extends StatelessWidget {
-  const BarList({super.key, required this.rows});
+class BarList extends StatefulWidget {
+  const BarList({super.key, required this.motionId, required this.rows});
+
+  /// Names this list for [StatsMotion]: the first time it is built, its rows
+  /// rise one after another and each bar grows once its row is there.
+  final String motionId;
 
   /// (label, value-text, fraction 0..1, optional color).
   final List<({String label, String value, double fraction, Color? color})>
   rows;
 
   @override
+  State<BarList> createState() => _BarListState();
+}
+
+class _BarListState extends State<BarList> {
+  /// True for the rows built in the first frame only: a row that arrives later
+  /// (another range has one more printer) is simply there.
+  late bool _first;
+
+  /// How far into its rise a row's bar starts to grow.
+  static final _growAfter = DashMotion.enter ~/ 2;
+  static const _staggered = 5;
+
+  @override
+  void initState() {
+    super.initState();
+    _first = StatsMotion.of(context).claim(widget.motionId);
+    if (_first) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _first = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
+    final rows = widget.rows;
     return Column(
       children: [
         for (var i = 0; i < rows.length; i++) ...[
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      rows[i].label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.body,
+          // Keyed by place: a row that changes metric keeps its widgets, so its
+          // bar moves from where it is instead of being drawn again.
+          DashRiseIn(
+            key: ValueKey('stats_bar_${widget.motionId}_$i'),
+            play: _first,
+            delay: DashMotion.stagger * math.min(i, _staggered),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        rows[i].label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: t.body,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: DashSpace.sm),
-                  Text(rows[i].value, style: t.monoLabel),
-                ],
-              ),
-              const SizedBox(height: DashSpace.xs),
-              DashProgressBar(
-                value: rows[i].fraction.clamp(0, 1).toDouble(),
-                height: DashSize.d8,
-                color: rows[i].color,
-              ),
-            ],
+                    const SizedBox(width: DashSpace.sm),
+                    DashRollingText(rows[i].value, style: t.monoLabel),
+                  ],
+                ),
+                const SizedBox(height: DashSpace.xs),
+                GrowingBar(
+                  value: rows[i].fraction.clamp(0, 1).toDouble(),
+                  height: DashSize.d8,
+                  color: rows[i].color,
+                  grow: _first,
+                  delay:
+                      DashMotion.stagger * math.min(i, _staggered) + _growAfter,
+                ),
+              ],
+            ),
           ),
           if (i != rows.length - 1) const SizedBox(height: DashSpace.md),
         ],
@@ -543,6 +575,10 @@ class _StockStatsCard extends StatelessWidget {
                   for (final (i, row) in rows.indexed) ...[
                     if (i > 0) const SizedBox(height: DashSpace.md),
                     BarList(
+                      // Keyed: a supplier that drops out of the list must not
+                      // hand its state to the one that moves up.
+                      key: ValueKey(row.label),
+                      motionId: 'stock.$title.${row.label}',
                       rows: [
                         (
                           label: row.label,
@@ -602,6 +638,7 @@ class _PrinterStatsCardState extends ConsumerState<PrinterStatsCard> {
         onChanged: (m) => setState(() => _metric = m),
       ),
       child: BarList(
+        motionId: 'by_printer',
         rows: [
           for (final e in entries)
             (
@@ -761,49 +798,55 @@ class _OverTimeChart extends StatelessWidget {
       title: title,
       child: SizedBox(
         height: DashSize.d192,
-        child: LineChart(
-          LineChartData(
-            minY: 0,
-            maxY: maxY * 1.15,
-            gridData: const FlGridData(show: false),
-            borderData: FlBorderData(show: false),
-            titlesData: FlTitlesData(
-              topTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              rightTitles: const AxisTitles(
-                sideTitles: SideTitles(showTitles: false),
-              ),
-              leftTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: DashSize.d40,
-                  getTitlesWidget: (v, meta) =>
-                      Text(formatY(v), style: axisStyle),
+        child: StatsRevealIn(
+          id: 'over_time.$title',
+          reveal: StatsReveal.fromLeft,
+          child: LineChart(
+            LineChartData(
+              minY: 0,
+              maxY: maxY * 1.15,
+              gridData: const FlGridData(show: false),
+              borderData: FlBorderData(show: false),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                rightTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: DashSize.d40,
+                    getTitlesWidget: (v, meta) =>
+                        Text(formatY(v), style: axisStyle),
+                  ),
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: DashSize.d24,
+                    interval: (points.length / 4).ceilToDouble(),
+                    getTitlesWidget: (v, meta) {
+                      final i = v.round();
+                      if (i < 0 || i >= points.length) {
+                        return const SizedBox.shrink();
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(top: DashSpace.xs),
+                        child: Text(
+                          fmt.dayNamedMonth(points[i].key),
+                          style: axisStyle,
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
-              bottomTitles: AxisTitles(
-                sideTitles: SideTitles(
-                  showTitles: true,
-                  reservedSize: DashSize.d24,
-                  interval: (points.length / 4).ceilToDouble(),
-                  getTitlesWidget: (v, meta) {
-                    final i = v.round();
-                    if (i < 0 || i >= points.length) {
-                      return const SizedBox.shrink();
-                    }
-                    return Padding(
-                      padding: const EdgeInsets.only(top: DashSpace.xs),
-                      child: Text(
-                        fmt.dayNamedMonth(points[i].key),
-                        style: axisStyle,
-                      ),
-                    );
-                  },
-                ),
-              ),
+              lineBarsData: [dashLineSeries(spots, color)],
             ),
-            lineBarsData: [dashLineSeries(spots, color)],
+            duration: DashMotion.of(context, DashMotion.value),
+            curve: DashMotion.curve,
           ),
         ),
       ),
@@ -860,27 +903,33 @@ class _ByMaterialCardState extends State<ByMaterialCard> {
     final chart = SizedBox(
       width: DashSize.d128,
       height: DashSize.d128,
-      child: PieChart(
-        PieChartData(
-          sectionsSpace: 2,
-          centerSpaceRadius: DashSize.d32,
-          sections: [
-            for (var i = 0; i < entries.length; i++)
-              if (!pooled(i))
+      child: StatsRevealIn(
+        id: 'by_material',
+        reveal: StatsReveal.clockwise,
+        child: PieChart(
+          PieChartData(
+            sectionsSpace: 2,
+            centerSpaceRadius: DashSize.d32,
+            sections: [
+              for (var i = 0; i < entries.length; i++)
+                if (!pooled(i))
+                  PieChartSectionData(
+                    value: _metric.of(entries[i].value).toDouble(),
+                    color: colorFor(i),
+                    radius: DashSize.d20,
+                    showTitle: false,
+                  ),
+              if (pooledTotal > 0)
                 PieChartSectionData(
-                  value: _metric.of(entries[i].value).toDouble(),
-                  color: colorFor(i),
+                  value: pooledTotal.toDouble(),
+                  color: t.textTertiary,
                   radius: DashSize.d20,
                   showTitle: false,
                 ),
-            if (pooledTotal > 0)
-              PieChartSectionData(
-                value: pooledTotal.toDouble(),
-                color: t.textTertiary,
-                radius: DashSize.d20,
-                showTitle: false,
-              ),
-          ],
+            ],
+          ),
+          duration: DashMotion.of(context, DashMotion.value),
+          curve: DashMotion.curve,
         ),
       ),
     );
@@ -895,7 +944,7 @@ class _ByMaterialCardState extends State<ByMaterialCard> {
                 Expanded(
                   child: LegendDot(color: colorFor(i), text: entries[i].key),
                 ),
-                Text(
+                DashRollingText(
                   '${_metric.format(l10n, _metric.of(entries[i].value))} · ${total == 0 ? 0 : (_metric.of(entries[i].value) / total * 100).round()}%',
                   style: t.monoLabel,
                 ),
@@ -948,6 +997,7 @@ class SuccessByMaterialCard extends StatelessWidget {
     return SectionCard(
       title: l10n.statsSuccessByMaterial,
       child: BarList(
+        motionId: 'success_by_material',
         rows: [
           for (final e in entries)
             (
@@ -1028,29 +1078,35 @@ class ColorDistributionCard extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    PieChart(
-                      PieChartData(
-                        sectionsSpace: 1,
-                        // Wide enough that the readout below fits inside the
-                        // hole; the ring keeps its 20 dp thickness (40+20 = 60,
-                        // inside the 64 half-extent).
-                        centerSpaceRadius: DashSize.d40,
-                        sections: [
-                          for (final e in drawn)
-                            PieChartSectionData(
-                              value: e.value,
-                              color: colorFromHex(e.key) ?? t.textTertiary,
-                              radius: DashSize.d20,
-                              showTitle: false,
-                            ),
-                          if (sliverTotal > 0)
-                            PieChartSectionData(
-                              value: sliverTotal,
-                              color: t.textTertiary,
-                              radius: DashSize.d20,
-                              showTitle: false,
-                            ),
-                        ],
+                    StatsRevealIn(
+                      id: 'colors',
+                      reveal: StatsReveal.clockwise,
+                      child: PieChart(
+                        PieChartData(
+                          sectionsSpace: 1,
+                          // Wide enough that the readout below fits inside the
+                          // hole; the ring keeps its 20 dp thickness (40+20 = 60,
+                          // inside the 64 half-extent).
+                          centerSpaceRadius: DashSize.d40,
+                          sections: [
+                            for (final e in drawn)
+                              PieChartSectionData(
+                                value: e.value,
+                                color: colorFromHex(e.key) ?? t.textTertiary,
+                                radius: DashSize.d20,
+                                showTitle: false,
+                              ),
+                            if (sliverTotal > 0)
+                              PieChartSectionData(
+                                value: sliverTotal,
+                                color: t.textTertiary,
+                                radius: DashSize.d20,
+                                showTitle: false,
+                              ),
+                          ],
+                        ),
+                        duration: DashMotion.of(context, DashMotion.value),
+                        curve: DashMotion.curve,
                       ),
                     ),
                     // Bounded to the square that fits inside the hole

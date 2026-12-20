@@ -336,5 +336,71 @@ The app only chooses where a value follows data.
   banner above them and the temperatures and everything from the tools down, and a section matched by place
   would be built again at once instead of leaving. It lives in `app-shared` with
   `DashRiseIn` and the rest, from v0.17.3.
+- **Maintenance** moves what the hours change and what a person opens. A task row's
+  status line rolls (`DashRollingText`, wrapping allowed, since it is a localised
+  sentence), and the bar, the status ink and the check button follow the task's
+  urgency (green to orange and back) in one `TaskRowLook` tween on 400 ms, the time
+  the tile takes to change colour itself (the tile's curve is linear, the rest's is
+  `DashMotion.curve`); `TaskRowLook` compares by value, or
+  every refresh would restart the tween under a row whose colours did not move. A
+  printer's hours roll, and "N due" (`_DueBadge`) grows out of the header's width when
+  the first task falls due and shrinks away when the last is done, as the plug's
+  label does: a width factor under a clip, the last count kept while it leaves,
+  `begin` named from whether that printer had nothing due when its badge was first built (a tween made with
+  only an end starts at it), out of the tree at zero width. A printer's section
+  opens and closes through `DashSectionReveal` on the app's own timing (it had a
+  fixed 200 ms and an `AnimatedSize` that left the box empty while it shrank), the
+  chevron turns on `DashMotion.value`, and the rows of an opening section rise one
+  after another (`DashRiseIn`, the first six, then together); a section that is
+  open when the screen opens has its rows in place (`_rowsRise` starts `false`, is set
+  to whether the section is open on each tap, and goes back to `false` after a second,
+  so a task arriving in a section opened long ago appears as it is). The first screenful of printers rises like the dashboard's
+  cards (`_entranceOpen`, one second after the list first has rows, opened only
+  while the tab is the one on screen), keyed by printer id so a refresh keeps each
+  section open. The log dims over a different printer's history and brings it back
+  (`FilterFade.box` over the whole list, not the rows: the new printer may still be
+  loading when the dim starts, so a load that outlasts the 450 ms shows its rows
+  without a fade; keying the dim on the data arriving as well dimmed a first load
+  and dimmed a quick switch twice, and was taken out), and its first screenful rises with keyed rows under
+  the same window. Picking another printer closes the window at once (the dim is
+  its entrance); after the window a page loaded or a refresh shows new rows as they
+  are, and inside it the keys only keep the rows already on screen from rising
+  again.
+- **Statistics** (`lib/features/stats/`) moves what a new range changes and draws each
+  chart once. **A range or user change keeps the old figures on screen** while the new
+  ones load (the screen passed `skipLoadingOnReload: false`, which blanked the whole body into
+  a spinner and built it again, so nothing could move; now both `skipLoadingOnReload` and
+  `skipLoadingOnRefresh` keep the body, except over a failure, below) and
+  a thin `LinearProgressIndicator` at the top says it is loading. `statsComputedProvider`
+  holds the previous aggregates for the same reason: `whenData` on a reload hands back a
+  bare loading state, and the computed cards vanished. Pull to refresh no longer blanks
+  the body either: `StatsNotifier.refresh()` assigns a bare loading state, which Riverpod
+  reports as a reload (`ref.invalidate`, which the pull does to the list behind the
+  computed cards, reports a refresh instead), so it is `skipLoadingOnReload` that keeps
+  the cards, and the screen knows it is pulling (`_pulling`) to leave out the thin bar and
+  the spinner of a failed load; the thin bar then stays for the list that is still
+  loading after the pull has ended. A failed load asked again still
+  shows the spinner (both flags are `_pulling || !stats.hasError`: a retry and an
+  invalidation from elsewhere are told apart from a pull), so the retry
+  looks like it did something; the list behind the computed cards is watched only once
+  there is a body.
+  What moves: the overview figures, the ring's label and the success legend's counts roll (a material's name does not)
+  (`DashRollingText`); `RingGauge` moves its arc and its colour (value on
+  `DashMotion.value`, colour on `tint`) and, built first, stands at its value (a
+  tween made with only an end starts at it); a bar list's bars move from where they
+  are (`GrowingBar`, which `DashProgressBar` cannot be: it starts every bar at its
+  value), and fl_chart's own morph is set to `DashMotion.value` for the line and the
+  donuts (its default is 150 ms, linear). **A first showing plays once per card per
+  visit**, not per build: `StatsMotion.claim(id)` is true the first time and false when
+  the lazy list builds the card again after scrolling away or a refresh. It draws a
+  line from the left and a donut clockwise (`StatsRevealIn`: a clip that is switched
+  off, not removed, when it ends, so the chart keeps its state), rises a bar list's rows
+  (`DashRiseIn`, the first six) and grows each bar once its row is half risen, and pops
+  the heatmap's cells along a diagonal. The heatmap is one painter (`HeatGrid`), not a
+  `Container` per cell: it has up to 371 cells and all of them animate; a new colour of
+  the same grid fades, another shape replaces it. The first three cards rise like the
+  archive's (`StatsMotion.entranceOpen`, one second, started while the screen is the one on
+  screen). Not moved: the histograms and the habits and time-of-day charts (fl_chart's
+  150 ms default), and the failure analysis card.
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.
