@@ -354,10 +354,11 @@ void main() {
     });
   });
 
-  // `remaining_time` is zero in three different situations and the server never
-  // sends null for a printing machine (`PrinterState` defaults it to 0), so the
-  // number alone cannot say which one this is. Progress is the second half of
-  // the answer, and each group below pins one reading of the pair.
+  // `remaining_time` is zero in several situations (heating, a provider that
+  // never fills it, a Bambu's last minute) and the server never sends null for
+  // a printing machine (`PrinterState` defaults it to 0). The app reads every
+  // zero as "no estimate", whatever the progress or the layer counts, as the web
+  // does; each test below pins one of those situations.
   group('a zero in remaining_time', () {
     testAt('heating does not take the lead from a print about to finish', (_) {
       final fake = RecordingNotifications();

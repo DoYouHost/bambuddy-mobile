@@ -60,8 +60,7 @@ OngoingText? ongoingText(
   );
 }
 
-/// What goes after "ETA", or null for none; branches in the order of
-/// [PrinterStatus.etaRank].
+/// What goes after "ETA", or null while [PrinterStatus.minutesLeft] is unknown.
 String? _etaText(PrinterStatus s, DateTimeFormats formats, DateTime now) {
   final minutes = s.minutesLeft;
   if (minutes == null) return null;

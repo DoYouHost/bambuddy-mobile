@@ -89,7 +89,7 @@ class HomeWidgetPublisher {
       printerId: picked.id,
       statusKey: key,
       progressPct: picked.progressPercent,
-      etaMinutes: printing ? picked.remainingTime : null,
+      etaMinutes: printing ? picked.minutesLeft : null,
       layers: _layers(picked),
       coverUrl: picked.coverUrl,
     );

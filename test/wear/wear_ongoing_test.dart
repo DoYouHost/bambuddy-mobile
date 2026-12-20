@@ -186,7 +186,7 @@ void main() {
       });
     });
 
-    test('a due print gets the next poll in half a minute', () {
+    test('a due print gets the next poll 30 s past its estimate', () {
       fakeAsync((async) {
         transport.eta = 1;
         final container = start();
@@ -200,19 +200,23 @@ void main() {
       });
     });
 
-    test('a zero estimate keeps the slow cadence', () {
-      fakeAsync((async) {
-        transport.eta = 0;
-        final container = start();
-        async.flushMicrotasks();
-        container.read(wearFleetProvider.notifier).pollInBackground();
+    // 157 is the issue 89 payload: an Elegoo SDCP print with layers counted.
+    for (final layers in [null, 0, 157]) {
+      test('a zero estimate keeps the slow cadence ($layers layers)', () {
+        fakeAsync((async) {
+          transport.eta = 0;
+          transport.totalLayers = layers;
+          final container = start();
+          async.flushMicrotasks();
+          container.read(wearFleetProvider.notifier).pollInBackground();
 
-        async.elapse(const Duration(seconds: 31));
-        expect(polls, 1, reason: 'zero is no estimate, layers or not');
+          async.elapse(const Duration(seconds: 31));
+          expect(polls, 1, reason: 'zero is no estimate, layers or not');
 
-        container.read(wearFleetProvider.notifier).stopPolling();
+          container.read(wearFleetProvider.notifier).stopPolling();
+        });
       });
-    });
+    }
 
     test('a failed rebuild does not end it', () {
       fakeAsync((async) {

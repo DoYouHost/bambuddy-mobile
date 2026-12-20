@@ -83,6 +83,43 @@ void main() {
     );
   });
 
+  group('HomeWidgetPublisher.keyFor ETA', () {
+    // A zero or negative time is "no estimate", and the widget draws no ETA for
+    // it either, so the key must not tell it apart from a missing one.
+    for (final remaining in [null, 0, -3]) {
+      test('a running print with remaining_time $remaining has no ETA', () {
+        final key = HomeWidgetPublisher.keyFor({
+          1: PrinterStatus(
+            id: 1,
+            name: 'Centauri',
+            connected: true,
+            state: 'RUNNING',
+            progress: 5,
+            remainingTime: remaining,
+          ),
+        }, describeHms: _describeNone);
+
+        expect(key.statusKey, 'printing');
+        expect(key.etaMinutes, isNull);
+      });
+    }
+
+    test('a real estimate is kept', () {
+      final key = HomeWidgetPublisher.keyFor({
+        1: const PrinterStatus(
+          id: 1,
+          name: 'X1C',
+          connected: true,
+          state: 'RUNNING',
+          progress: 40,
+          remainingTime: 25,
+        ),
+      }, describeHms: _describeNone);
+
+      expect(key.etaMinutes, 25);
+    });
+  });
+
   group('HomeWidgetPublisher.publish', () {
     test('an hms[] fault reads in the server words the alert uses', () async {
       // The widget isolate has its own catalogue; with no word for an hms[]
