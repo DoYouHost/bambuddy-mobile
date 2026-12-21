@@ -176,7 +176,8 @@ class InventoryScreen extends ConsumerStatefulWidget {
   ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
 }
 
-class _InventoryScreenState extends ConsumerState<InventoryScreen> {
+class _InventoryScreenState extends ConsumerState<InventoryScreen>
+    with DashEntrance<InventoryScreen> {
   /// Spool ids picked in multi-select mode. Non-empty → selection mode.
   final Set<int> _selected = {};
 
@@ -185,14 +186,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// Held here so the field follows [inventoryQueryProvider] when something
   /// other than typing clears it — a supplier's spool count does.
   final _search = TextEditingController();
-
-  /// Whether a tile built now is part of the first screenful, which rises in.
-  /// It closes a second after the shelf first has rows (the dashboard's rule), so
-  /// a tile that scrolls into view or a spool that arrives on a refresh appears
-  /// as it is.
-  bool _entranceOpen = true;
-  Timer? _entranceClosing;
-  static const _entranceWindow = Duration(seconds: 1);
 
   /// Tiles past this place arrive with the last staggered one, so a long shelf
   /// does not make the bottom of the screen wait.
@@ -204,7 +197,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   @override
   void dispose() {
-    _entranceClosing?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -368,15 +360,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 ref.read(inventoryProvider.notifier).refresh(askBackend: true),
             data: (inv) {
               final spools = visible;
-              // The window opens when the tab is the one on screen: the shell
-              // keeps every tab mounted, and the tiles of a shelf that fills in
-              // the background rise when it is first shown.
-              if (spools.isNotEmpty && TickerMode.valuesOf(context).enabled) {
-                _entranceClosing ??= Timer(
-                  _entranceWindow,
-                  () => _entranceOpen = false,
-                );
-              }
+              // The window opens when the tab is the one on screen (the shell
+              // keeps every tab mounted) and again when it comes back after a
+              // while.
+              if (spools.isNotEmpty) armEntrance();
               final indexOfRow = {
                 // Past the header, which takes the first place.
                 for (var i = 0; i < spools.length; i++)
@@ -429,7 +416,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   final spool = spools[i - 1];
                                   return DashRiseIn(
                                     key: _rowKey(spool.id),
-                                    play: _entranceOpen,
+                                    play: entranceOpen,
+                                    replay: entranceEpoch,
                                     delay:
                                         DashMotion.stagger *
                                         math.min(i - 1, _entranceStaggered),

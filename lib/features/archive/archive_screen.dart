@@ -53,7 +53,8 @@ class ArchiveScreen extends ConsumerStatefulWidget {
   ConsumerState<ArchiveScreen> createState() => _ArchiveScreenState();
 }
 
-class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
+class _ArchiveScreenState extends ConsumerState<ArchiveScreen>
+    with DashEntrance<ArchiveScreen> {
   final _debounce = SearchDebouncer(const Duration(milliseconds: 200));
 
   /// Purge-stats choice from the delete dialog, carried from `confirmDismiss`
@@ -68,14 +69,6 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
   /// The month calendar instead of the list (the web's calendar view). Not
   /// kept across visits: the list is what the tab is for.
   bool _calendar = false;
-
-  /// Whether a card built now is part of the first screenful, which rises in.
-  /// It closes a second after the list first has rows (the dashboard's rule), so
-  /// a card that scrolls into view or a print that arrives on a refresh appears
-  /// as it is.
-  bool _entranceOpen = true;
-  Timer? _entranceClosing;
-  static const _entranceWindow = Duration(seconds: 1);
 
   /// Cards past this place arrive with the last staggered one, so a long list
   /// does not make the bottom of the screen wait.
@@ -107,7 +100,6 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
 
   @override
   void dispose() {
-    _entranceClosing?.cancel();
     _debounce.dispose();
     super.dispose();
   }
@@ -242,17 +234,10 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
               final indexOfRow = {
                 for (var i = 0; i < items.length; i++) _rowKey(items[i].id): i,
               };
-              // The window opens when the tab is the one on screen: the shell
-              // keeps every tab mounted, and the cards of a list that fills in
-              // the background rise when it is first shown.
-              if (items.isNotEmpty &&
-                  !_calendar &&
-                  TickerMode.valuesOf(context).enabled) {
-                _entranceClosing ??= Timer(
-                  _entranceWindow,
-                  () => _entranceOpen = false,
-                );
-              }
+              // The window opens when the tab is the one on screen (the shell
+              // keeps every tab mounted) and again when it comes back after a
+              // while.
+              if (items.isNotEmpty && !_calendar) armEntrance();
               return RefreshIndicator(
                 onRefresh: () => ref.read(archiveProvider.notifier).refresh(),
                 child: CustomScrollView(
@@ -335,7 +320,8 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
   /// delete dialog it is waiting on, down with it.
   Widget _row(Archive archive, int place) {
     final card = DashRiseIn(
-      play: _entranceOpen,
+      play: entranceOpen,
+      replay: entranceEpoch,
       delay: DashMotion.stagger * math.min(place, _entranceStaggered),
       child: _ArchiveCard(
         archive: archive,

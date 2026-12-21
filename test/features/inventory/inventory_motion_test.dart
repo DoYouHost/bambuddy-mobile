@@ -1,9 +1,11 @@
+import 'package:clock/clock.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +26,10 @@ class _Shelf extends InventoryNotifier {
   Future<InventoryState> build() async => _first;
 
   void put(InventoryState next) => state = AsyncData(next);
+
+  // A tab back after 30 s asks to refresh; the fake has no server to ask.
+  @override
+  Future<void> refresh({bool askBackend = false}) async {}
 }
 
 /// A 1000 g spool with [left] grams on it, low below 20 %.
@@ -46,12 +52,15 @@ Widget _tab(
   InventoryState first, {
   required bool mounted,
   required bool shown,
+  List<Override>? overrides,
 }) => ProviderScope(
   retry: neverRetry,
-  overrides: [
-    inventoryProvider.overrideWith(() => _Shelf(first)),
-    noServerProfileOverride,
-  ],
+  overrides:
+      overrides ??
+      [
+        inventoryProvider.overrideWith(() => _Shelf(first)),
+        noServerProfileOverride,
+      ],
   child: plApp(
     Column(
       children: [
@@ -166,6 +175,54 @@ void main() {
       expect(find.text('B3 PLA'), findsOneWidget);
       expect(fading(tester), 0);
     });
+
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        usePhoneWindow(tester);
+        var now = DateTime(2026, 12, 21, 12);
+        // One set of overrides, so the shelf is not read again at each switch:
+        // the tab stays mounted with its rows, as in the shell.
+        final shelf = _state([_spool(1), _spool(2), _spool(3)]);
+        final overrides = [
+          inventoryProvider.overrideWith(() => _Shelf(shelf)),
+          noServerProfileOverride,
+        ];
+        Future<void> show(bool shown) => withClock(
+          Clock(() => now),
+          () => tester.pumpWidget(
+            _tab(shelf, mounted: true, shown: shown, overrides: overrides),
+          ),
+        );
+        // The shelf is loaded before the tab is built, as in the shell.
+        await tester.pumpWidget(
+          _tab(shelf, mounted: false, shown: false, overrides: overrides),
+        );
+        await tester.pumpAndSettle();
+        await show(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(fading(tester), greaterThan(0), reason: 'the first entrance');
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(tester), 0);
+
+        await show(false);
+        now = now.add(away);
+        await show(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(tester), replays ? greaterThan(0) : 0);
+        await tester.pumpAndSettle();
+        expect(fading(tester), 0);
+      });
+    }
 
     testWidgets('a tab built hidden with its shelf opens the window when it is '
         'shown, not while it waits', (tester) async {

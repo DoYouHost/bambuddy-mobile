@@ -177,10 +177,24 @@ The app only chooses where a value follows data.
   so a finder, the layout and a screen reader see what they would without it; the
   semantics never hold the old value. It is for one short line, not a paragraph.
 - **A surface that arrives goes through `DashRiseIn`.** The dashboard plays it
-  for the first screenful only: `_entranceOpen` closes a second after the list
+  for the first screenful only: `entranceOpen` (`DashEntrance`) closes a second after the list
   first has rows, because the list builds rows lazily and an entrance on every
   build would replay while scrolling. A row that appears later, or after a refresh,
   is simply there.
+- **A tab that comes back plays its entrance again** (`DashEntrance`, app-shared's
+  `dash_kit`). The five tabs live in an `IndexedStack`, so without it the first
+  screenful rose once per cold start. The mixin holds the one-second window and an
+  `entranceEpoch`; a tab that was out of sight for 30 s (`entranceReplayAfter`), or
+  an app that was in the background that long, opens the window again and bumps the
+  epoch the next time the list is on screen (`armEntrance`, so a tab back on its History
+  view waits for the queue), and `DashRiseIn(replay: entranceEpoch)` plays for the rows already built. A
+  shorter absence is still what the user just saw. 30 s is the product's choice, not
+  Google's: Material says nothing about replaying an entrance, and recommends a plain
+  cross-fade between bottom-navigation destinations. A screen pushed from the drawer
+  is built again at each opening, so it needs none of this (Projects, Finance and
+  Statistics keep their own window). The visibility check keeps `TickerMode` and the
+  app's lifecycle apart: a dependency change while the app is in the background must
+  not read as the tab coming back (`RefreshWhenShown` had the same flaw).
 - **Animations off.** `DashMotion.of(context, d)` is `Duration.zero` where the
   system turned animations off (Android's "Remove animations", which Flutter
   reports as `MediaQuery.disableAnimations`), and `DashRollingText`/`DashRiseIn`
@@ -228,7 +242,7 @@ The app only chooses where a value follows data.
   count the old rows. `DashPill(rolling: true)`
   is for a count on a pill, and `DashRollingText(maxLines: null)` for a line that
   may wrap (the heating line).
-- **The archive** rises its first screenful like the dashboard (`_entranceOpen`,
+- **The archive** rises its first screenful like the dashboard (`DashEntrance`,
   the window opens only while the tab is on screen) and does three things the
   others do not. The rise sits *inside* the swipe-to-delete. Until app-shared v0.17.2,
   `DashRiseIn` dropped its `Opacity`/`Transform` wrapper when a rise ended and
@@ -270,7 +284,7 @@ The app only chooses where a value follows data.
   the row stuck half-way and a fling that finishes later would ask to delete in the
   middle of picking.
 - **The shelf** (Filaments tab) takes the archive's list pieces unchanged: the first
-  screenful rises (`_entranceOpen`, rows keyed `spool_row_<id>` and found again by
+  screenful rises (`DashEntrance`, rows keyed `spool_row_<id>` and found again by
   `findChildIndexCallback`, with the header taking place 0), and `FilterFade` dims
   the list on a change of filter or sort, not of the search text. The key it
   compares is the filters JSON-encoded, not joined (`{"A,B"}` and `{"A","B"}` must
@@ -355,7 +369,7 @@ The app only chooses where a value follows data.
   open when the screen opens has its rows in place (`_rowsRise` starts `false`, is set
   to whether the section is open on each tap, and goes back to `false` after a second,
   so a task arriving in a section opened long ago appears as it is). The first screenful of printers rises like the dashboard's
-  cards (`_entranceOpen`, one second after the list first has rows, opened only
+  cards (`DashEntrance`, one second after the list first has rows, opened only
   while the tab is the one on screen), keyed by printer id so a refresh keeps each
   section open. The log dims over a different printer's history and brings it back
   (`FilterFade.box` over the whole list, not the rows: the new printer may still be
@@ -402,5 +416,16 @@ The app only chooses where a value follows data.
   archive's (`StatsMotion.entranceOpen`, one second, started while the screen is the one on
   screen). Not moved: the histograms and the habits and time-of-day charts (fl_chart's
   150 ms default), and the failure analysis card.
+- **Projects and Finance** take the archive's pieces. The project list and the ledger
+  rise their first screenful (`_entranceOpen`, one second from the first rows) and
+  `FilterFade.box` dims them on a change of status, type or cost center. Counts, the
+  stat tiles, the balance and the budget figures go through `DashRollingText`;
+  `ProjectProgressBar` glides both segments, `ProjectStatusChip` and the budget bar
+  move their colour over a tint (the bar turns red as it fills). The ledger's own rule
+  is by id: `_seenRows` holds every row that has been on screen, so a page from "load
+  more" or a row a refresh found rises in (staggered among the new ones) and a filter
+  that builds a seen row again does not replay it. A count of rows shown was tried
+  first and mistook the oldest row for a new one when a refresh prepended one. Not
+  moved: the per-file words under a project file, which come and go as text.
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.

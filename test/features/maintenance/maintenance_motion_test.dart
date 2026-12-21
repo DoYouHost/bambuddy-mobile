@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:bambuddy_mobile/core/models/maintenance.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/maintenance/maintenance_format.dart';
@@ -60,6 +61,10 @@ class _Live extends MaintenanceOverviewNotifier {
 
   void put(List<PrinterMaintenanceOverview> printers) =>
       state = AsyncData(printers);
+
+  // A tab back after 30 s asks to refresh; the fake has no server to ask.
+  @override
+  Future<void> refresh() async {}
 }
 
 void main() {
@@ -656,6 +661,41 @@ void main() {
       expect(fading(1), findsNothing);
       expect(fading(2), findsNothing);
     });
+
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        var now = DateTime(2026, 12, 21, 12);
+        Future<void> show(bool shown) => withClock(
+          Clock(() => now),
+          () => open(tester, two, shown: shown, settle: false),
+        );
+        // The overview is loaded before the tab is built, as in the shell.
+        await open(tester, two, shown: false, mounted: false);
+        await show(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(fading(1), findsWidgets, reason: 'the first entrance');
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(1), findsNothing);
+
+        await show(false);
+        now = now.add(away);
+        await show(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(1), replays ? findsWidgets : findsNothing);
+        await tester.pumpAndSettle();
+        expect(fading(1), findsNothing);
+      });
+    }
 
     testWidgets('a tab built hidden with its data opens the window when it is '
         'shown, not while it waits', (tester) async {

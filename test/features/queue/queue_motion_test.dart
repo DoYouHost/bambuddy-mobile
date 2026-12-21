@@ -1,5 +1,7 @@
 import 'dart:ui' show Tristate;
 
+import 'package:clock/clock.dart';
+
 import 'package:bambuddy_mobile/core/api/action_outcome.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -122,6 +124,9 @@ void main() {
     PrinterStatus? status,
     bool reduceMotion = false,
     List<Override> extra = const [],
+
+    /// Puts the screen in a tab's `TickerMode`, on screen or not as this says.
+    ValueNotifier<bool>? shown,
   }) => ProviderScope(
     retry: neverRetry,
     overrides: layerOverrides([
@@ -136,7 +141,13 @@ void main() {
         inertStatusesOverride,
     ], extra),
     child: plApp(
-      const QueueScreen(),
+      shown == null
+          ? const QueueScreen()
+          : ValueListenableBuilder<bool>(
+              valueListenable: shown,
+              builder: (_, on, _) =>
+                  TickerMode(enabled: on, child: const QueueScreen()),
+            ),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
         child: child!,
@@ -287,6 +298,46 @@ void main() {
       expect(fading(tester), 0);
       expect(find.text('Part 3'), findsOneWidget);
     });
+
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        usePhoneWindow(tester);
+        var now = DateTime(2026, 12, 21, 12);
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+        Future<void> switchTo(bool on) => withClock(Clock(() => now), () async {
+          shown.value = on;
+          await tester.pump();
+        });
+
+        await withClock(
+          Clock(() => now),
+          () => tester.pumpWidget(
+            screen(FakeQueue([item(1), item(2), item(3)]), shown: shown),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(fading(tester), greaterThan(0), reason: 'the first entrance');
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(tester), 0);
+
+        await switchTo(false);
+        now = now.add(away);
+        await switchTo(true);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(tester), replays ? greaterThan(0) : 0);
+        await tester.pumpAndSettle();
+        expect(fading(tester), 0);
+      });
+    }
 
     testWidgets('a job that arrives afterwards is simply there', (
       tester,

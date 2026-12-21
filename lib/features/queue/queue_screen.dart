@@ -43,7 +43,7 @@ class QueueScreen extends ConsumerStatefulWidget {
 }
 
 class _QueueScreenState extends ConsumerState<QueueScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, DashEntrance<QueueScreen> {
   /// Auto-refresh frequency in foreground. Less frequent than Dashboard's roster
   /// (5s) — queue changes slower and fetch is heavier.
   static const _refreshInterval = Duration(seconds: 10);
@@ -51,14 +51,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   Timer? _timer;
   late final AppLifecycleListener _lifecycle;
 
-  /// Whether a card built now is part of the first screenful, which rises in.
-  /// It closes a second after the list first has rows (the dashboard's rule), so
-  /// a card that scrolls into view, a job that arrives on a refresh or a row that
-  /// comes back after a failed reorder appears as it is.
-  bool _entranceOpen = true;
-  Timer? _entranceClosing;
   final _list = GlobalKey<_QueueListState>();
-  static const _entranceWindow = Duration(seconds: 1);
 
   /// The label filter's text, held here so the field keeps it while the To do
   /// tab hides the field.
@@ -209,7 +202,6 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
 
   @override
   void dispose() {
-    _entranceClosing?.cancel();
     _stopTimer();
     _lifecycle.dispose();
     _labelText.dispose();
@@ -255,14 +247,10 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
     final filter = ref.watch(queueLabelFilterProvider);
     final items = _matching(all, filter);
     // From the first time the list is on screen with rows in it: a list that
-    // fills while another tab is shown plays its entrance when it is first seen.
-    if (_visible && _onQueue && items.isNotEmpty) {
-      _entranceClosing ??= Timer(_entranceWindow, () {
-        // Rebuilt, so that the list is told: a card built after this (a scroll,
-        // a drag) reads the closed window and does not rise in.
-        if (mounted) setState(() => _entranceOpen = false);
-      });
-    }
+    // fills while another tab is shown plays its entrance when it is first seen,
+    // and again when the tab comes back after a while. The window closing
+    // rebuilds, so a card built after it (a scroll, a drag) does not rise in.
+    if (_onQueue && items.isNotEmpty) armEntrance();
     final shortestFirst = ref.watch(queueShortestFirstProvider);
     final order = ref.watch(queuePendingOrderProvider);
     final queued = queuedInSchedulerOrder(items, shortestFirst: shortestFirst);
@@ -447,7 +435,8 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
                               )
                             : _QueueList(
                                 key: _list,
-                                entering: _entranceOpen,
+                                entering: entranceOpen,
+                                replay: entranceEpoch,
                                 dragEnabled: _held == null,
                                 items: _drawn =
                                     _held ??
@@ -605,11 +594,15 @@ class _QueueList extends ConsumerStatefulWidget {
     required this.filter,
     required this.manual,
     required this.entering,
+    required this.replay,
     required this.dragEnabled,
   });
 
   /// Whether the cards rise in as they are built: the first screenful only.
   final bool entering;
+
+  /// Changes when the tab comes back after a while: the cards rise again.
+  final int replay;
 
   /// What the label filter lets through, in the order it is drawn.
   final List<QueueItem> items;
@@ -764,6 +757,7 @@ class _QueueListState extends ConsumerState<_QueueList> {
   Widget _rise(int place, int id, Widget card) => DashRiseIn(
     key: ValueKey(id),
     play: widget.entering && !_moved.containsKey(id),
+    replay: widget.replay,
     delay: DashMotion.stagger * math.min(place, _entranceStaggered),
     child: card,
   );

@@ -58,7 +58,8 @@ class DashboardScreen extends ConsumerStatefulWidget {
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with DashEntrance<DashboardScreen> {
   String _query = '';
   AppLifecycleListener? _lifecycle;
 
@@ -84,14 +85,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   static const _onboardingFlag = 'notif_onboarded';
 
-  /// Whether a row built now is part of the first screenful, which rises in.
-  /// It closes a second after the list first has rows, so a row that scrolls into
-  /// view later, or a printer that shows up over the socket, appears as it is.
-  bool _entranceOpen = true;
-  Timer? _entranceClosing;
-
-  static const _entranceWindow = Duration(seconds: 1);
-
   /// Rows past this place arrive together with the last staggered one, so a long
   /// list does not make the bottom of the screen wait.
   static const _entranceStaggered = 5;
@@ -101,7 +94,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// wrapper and the row keeps its own inside.
   Widget _entering(int index, Key key, Widget row) => DashRiseIn(
     key: key,
-    play: _entranceOpen,
+    play: entranceOpen,
+    replay: entranceEpoch,
     delay: DashMotion.stagger * math.min(index, _entranceStaggered),
     child: row,
   );
@@ -429,7 +423,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   @override
   void dispose() {
-    _entranceClosing?.cancel();
     _lifecycle?.dispose();
     super.dispose();
   }
@@ -667,9 +660,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           if (!collapsedGroups.contains(g.key)) ...g.printers,
         ],
     ];
-    if (rows.isNotEmpty) {
-      _entranceClosing ??= Timer(_entranceWindow, () => _entranceOpen = false);
-    }
+    // A row that scrolls into view later, or a printer that shows up over the
+    // socket, appears as it is: the window closes a second after the first rows.
+    if (rows.isNotEmpty) armEntrance();
 
     // Show the search + filter row whenever there is more than one printer, or
     // filters are active (so the user can always clear a filter that hid them

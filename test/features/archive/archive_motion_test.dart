@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/core/models/no_3mf_warning.dart';
 import 'package:bambuddy_mobile/features/archive/archive_providers.dart';
@@ -35,6 +36,10 @@ class _Archives extends ArchiveNotifier {
   Future<List<Archive>> build() async => _items;
 
   void setAll(List<Archive> items) => state = AsyncData(items);
+
+  // A tab back after 30 s asks to refresh; the fake has no server to ask.
+  @override
+  Future<void> refresh() async {}
 }
 
 List<Override> _overrides(List<Archive> items) => [
@@ -51,9 +56,10 @@ Widget _tab(
   List<Archive> items, {
   required bool mounted,
   required bool shown,
+  List<Override>? overrides,
 }) => ProviderScope(
   retry: neverRetry,
-  overrides: _overrides(items),
+  overrides: overrides ?? _overrides(items),
   child: plApp(
     Column(
       children: [
@@ -181,6 +187,51 @@ void main() {
       );
       await tester.pumpAndSettle();
     });
+
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        usePhoneWindow(tester);
+        var now = DateTime(2026, 12, 21, 12);
+        // One set of overrides, so the list is not read again at each switch:
+        // the tab stays mounted with its rows, as in the shell.
+        final items = [for (var i = 1; i <= 3; i++) _archive(i)];
+        final overrides = _overrides(items);
+        Future<void> show(bool shown) => withClock(
+          Clock(() => now),
+          () => tester.pumpWidget(
+            _tab(items, mounted: true, shown: shown, overrides: overrides),
+          ),
+        );
+        // The list is loaded before the tab is built, as in the shell.
+        await tester.pumpWidget(
+          _tab(items, mounted: false, shown: false, overrides: overrides),
+        );
+        await tester.pumpAndSettle();
+        await show(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(fading(tester), greaterThan(0), reason: 'the first entrance');
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(tester), 0);
+
+        await show(false);
+        now = now.add(away);
+        await show(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(tester), replays ? greaterThan(0) : 0);
+        await tester.pumpAndSettle();
+        expect(fading(tester), 0);
+      });
+    }
 
     testWidgets('a card that scrolls into view after the window is simply '
         'there', (tester) async {

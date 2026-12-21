@@ -27,14 +27,7 @@ class MaintenanceScreen extends ConsumerStatefulWidget {
 }
 
 class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
-    with WidgetsBindingObserver {
-  /// Whether a printer section built now is part of the first screenful, which
-  /// rises in. It closes a second after the list first has rows (the dashboard's
-  /// rule), so a section that arrives on a refresh appears as it is.
-  bool _entranceOpen = true;
-  Timer? _entranceClosing;
-  static const _entranceWindow = Duration(seconds: 1);
-
+    with WidgetsBindingObserver, DashEntrance<MaintenanceScreen> {
   /// Sections past this place arrive with the last staggered one.
   static const _entranceStaggered = 5;
 
@@ -49,7 +42,6 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
 
   @override
   void dispose() {
-    _entranceClosing?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -110,15 +102,10 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
             onRetry: () =>
                 ref.read(maintenanceOverviewProvider.notifier).refresh(),
             data: (printers) {
-              // The window opens when the tab is the one on screen: the shell
-              // keeps every tab mounted, and a list that fills in the background
-              // rises when it is first shown.
-              if (printers.isNotEmpty && TickerMode.valuesOf(context).enabled) {
-                _entranceClosing ??= Timer(
-                  _entranceWindow,
-                  () => _entranceOpen = false,
-                );
-              }
+              // The window opens when the tab is the one on screen (the shell
+              // keeps every tab mounted) and again when it comes back after a
+              // while.
+              if (printers.isNotEmpty) armEntrance();
               return RefreshIndicator(
                 onRefresh: () =>
                     ref.read(maintenanceOverviewProvider.notifier).refresh(),
@@ -139,7 +126,8 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
                               key: ValueKey(
                                 'maintenance_printer_${p.printerId}',
                               ),
-                              play: _entranceOpen,
+                              play: entranceOpen,
+                              replay: entranceEpoch,
                               delay:
                                   DashMotion.stagger *
                                   math.min(i, _entranceStaggered),

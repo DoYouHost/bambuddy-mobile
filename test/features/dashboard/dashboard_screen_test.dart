@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:convert';
 import 'package:app_usage/app_usage.dart';
 import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
@@ -164,11 +165,20 @@ Widget _app(
   List<Override> extra = const [],
   TextScaler textScaler = TextScaler.noScaling,
   bool reduceMotion = false,
+
+  /// Puts the screen in a tab's `TickerMode`, on screen or not as this says.
+  ValueNotifier<bool>? shown,
 }) => ProviderScope(
   retry: neverRetry,
   overrides: layerOverrides([..._overrides(state)], extra),
   child: plApp(
-    const DashboardScreen(),
+    shown == null
+        ? const DashboardScreen()
+        : ValueListenableBuilder<bool>(
+            valueListenable: shown,
+            builder: (_, on, _) =>
+                TickerMode(enabled: on, child: const DashboardScreen()),
+          ),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(
         context,
@@ -841,6 +851,41 @@ void main() {
       expect(fading(tester), 0);
       expect(find.text('Printer 1'), findsOneWidget);
     });
+
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        var now = DateTime(2026, 12, 21, 12);
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+        Future<void> switchTo(bool on) => withClock(Clock(() => now), () async {
+          shown.value = on;
+          await tester.pump();
+        });
+
+        await withClock(
+          Clock(() => now),
+          () => tester.pumpWidget(_app(farm, shown: shown)),
+        );
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(tester), 0);
+
+        await switchTo(false);
+        now = now.add(away);
+        await switchTo(true);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(tester), replays ? greaterThan(0) : 0);
+        await tester.pumpAndSettle();
+        expect(fading(tester), 0);
+      });
+    }
 
     testWidgets('staggers: a later row has not started when the first has', (
       tester,
