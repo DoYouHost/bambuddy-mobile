@@ -387,11 +387,12 @@ class _ProgressRow extends StatelessWidget {
             runSpacing: DashSpace.xs,
             children: [
               Text(label, style: t.body),
-              Text(
+              DashRollingText(
                 trailing == null
                     ? '${percent.toStringAsFixed(0)}%'
                     : '${percent.toStringAsFixed(0)}% · $trailing',
                 style: t.monoLabel,
+                maxLines: null,
               ),
             ],
           ),
@@ -511,7 +512,7 @@ class _StatTile extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: t.titleMd),
+                DashRollingText(value, style: t.titleMd, maxLines: null),
                 Text(
                   label,
                   maxLines: 1,
