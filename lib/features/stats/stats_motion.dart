@@ -266,7 +266,7 @@ class _GrowingBarState extends State<GrowingBar>
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: BorderRadius.circular(DashRadius.xs),
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) => LinearProgressIndicator(
