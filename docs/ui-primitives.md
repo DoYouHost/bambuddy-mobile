@@ -182,7 +182,7 @@ The app only chooses where a value follows data.
   build would replay while scrolling. A row that appears later, or after a refresh,
   is simply there.
 - **A tab that comes back plays its entrance again** (`DashEntrance`, app-shared's
-  `dash_kit`). The five tabs live in an `IndexedStack`, so without it the first
+  `dash_kit`). The five tabs stay mounted, so without it the first
   screenful rose once per cold start. The mixin holds the one-second window and an
   `entranceEpoch`; a tab that was out of sight for 30 s (`entranceReplayAfter`), or
   an app that was in the background that long, opens the window again and bumps the
@@ -427,5 +427,22 @@ The app only chooses where a value follows data.
   that builds a seen row again does not replay it. A count of rows shown was tried
   first and mistook the oldest row for a new one when a refresh prepended one. Not
   moved: the per-file words under a project file, which come and go as text.
+- **The bottom navigation** moves in three ways. The screen changes by Material's *fade
+  through* (`DashFadeThroughStack`, app-shared's `dash_kit`, wired in as the shell's
+  `navigatorContainerBuilder`, `shellTabContainer`): 90 ms for the old one out, then 210 ms
+  for the new one in, growing from 92 %. The five branches stay mounted with
+  `Offstage` and a `TickerMode` per branch, as in go_router's own `IndexedStack`
+  container, so what tells a screen it is out of sight (the tab timers, `DashEntrance`)
+  is unchanged; the wrapper widgets around a branch are the same whatever it is doing,
+  so a change never builds one again. The tab tapped changes its colour over
+  `DashMotion.tint` and, on a tab that has a filled twin of its glyph, the outlined one gives way to it
+  by a cross-fade (`AnimatedSwitcher`, keyed by `selected`; the two SVG glyphs only
+  tint, since a glyph faded against itself dips to 75 % half way). The count on a tab (`_NavBadge`) scales and
+  fades in at one and out at zero, and keeps its last number while it leaves; a count
+  already there on the first frame is drawn as it is. Material names fade through for
+  exactly this, and its `NavigationBar` animates the selection too, with a pill the
+  app does not draw. Drawer, bottom sheets and dialogs are Flutter's own Material
+  routes, which already move and shorten themselves to almost nothing when the system
+  turns animations off, so nothing is added to them.
 - **Not covered:** the wall mode, the watch and the controller screen keep their
   own, still values; `lib/wear/` does not use the shared widgets.

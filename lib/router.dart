@@ -475,7 +475,8 @@ GoRouter buildAppRouter({
       ),
 
       // Shell with bottom navigation bar — five tabs as branches.
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: shellTabContainer,
         builder: (context, state, navigationShell) =>
             RootScaffold(navigationShell: navigationShell),
         branches: [

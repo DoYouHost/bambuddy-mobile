@@ -165,7 +165,7 @@ class _QueueScreenState extends ConsumerState<QueueScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // `StatefulShellRoute`'s IndexedStack keeps every branch mounted (see
+    // The shell's tab container keeps every branch mounted (see
     // `root_scaffold.dart`) so this timer would otherwise tick on the
     // foreground for the app's entire lifetime once the Queue tab was
     // visited once, even while another tab is shown. go_router wraps each

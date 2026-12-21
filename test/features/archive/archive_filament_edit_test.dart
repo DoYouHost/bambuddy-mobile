@@ -403,7 +403,7 @@ void main() {
     );
     addTearDown(container.dispose);
     // The archive screen behind the sheet, which is what keeps the list alive
-    // while the sheet is dismissed — the tabs are an `IndexedStack`, so it does
+    // while the sheet is dismissed — the tabs stay mounted, so it does
     // not go away. Without a listener the auto-disposed provider is rebuilt
     // from scratch and there is no list to write into.
     container.listen(archiveProvider, (_, _) {});

@@ -33,6 +33,16 @@ void warmServerAnswers(void Function(ProviderListenable<Object?>) keep) {
   keep(externalLinksProvider);
 }
 
+/// The container of the five tabs: every one stays mounted, as in go_router's
+/// own `IndexedStack`, and the screen changes by Material's fade through (the
+/// pattern it names for a bottom navigation). `TickerMode` per branch is what
+/// tells a screen it is out of sight.
+Widget shellTabContainer(
+  BuildContext context,
+  StatefulNavigationShell shell,
+  List<Widget> branches,
+) => DashFadeThroughStack(index: shell.currentIndex, children: branches);
+
 /// Main shell scaffold with the modernized ("2a") bottom navigation bar.
 /// Displayed for all routes inside [StatefulShellRoute].
 class RootScaffold extends ConsumerStatefulWidget {
@@ -85,7 +95,7 @@ class _RootScaffoldState extends ConsumerState<RootScaffold> {
     }
   }
 
-  /// The tabs are an [IndexedStack], so a screen the user left is still mounted
+  /// The tabs stay mounted ([shellTabContainer]), so a screen the user left is still mounted
   /// and its providers keep running. Nothing tells them they are off screen —
   /// this does, for the ones that poll.
   void _reportVisibleTab() {
@@ -235,7 +245,12 @@ class _SvgGlyph extends StatelessWidget {
 }
 
 /// Single bottom-nav item: icon + label, green when selected, dimmed otherwise.
-/// Optional [badge] draws a small count in the top-right corner of the icon.
+/// A non-null [badge] draws a small count in the top-right corner of the icon:
+/// it pops in at one and out at zero.
+///
+/// The colour follows a change of tab over a tint, and where there is a filled
+/// glyph (a [selectedIcon]) the outlined one gives way to it by a cross-fade;
+/// where animations are off, both are at once.
 class _NavItem extends StatelessWidget {
   const _NavItem({
     required this.icon,
@@ -245,7 +260,7 @@ class _NavItem extends StatelessWidget {
     required this.onTap,
     required this.id,
     this.selectedIcon,
-    this.badge = 0,
+    this.badge,
   });
 
   final Widget icon;
@@ -254,7 +269,7 @@ class _NavItem extends StatelessWidget {
   final bool selected;
   final DashTokens tokens;
   final VoidCallback onTap;
-  final int badge;
+  final int? badge;
 
   /// Name for the diagnostic log — the visible label is localized and is not
   /// recorded.
@@ -262,7 +277,7 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? tokens.accentGreenInk : tokens.textTertiary;
+    final tint = DashMotion.of(context, DashMotion.tint);
     final glyph = selected ? (selectedIcon ?? icon) : icon;
     return logTag(
       id,
@@ -271,73 +286,168 @@ class _NavItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(DashRadius.lg),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                height: DashSize.d24,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    IconTheme.merge(
-                      // The 24 dp slot is fixed: a glyph that grew with the text
-                      // would paint over the label under it.
-                      data: IconThemeData(
-                        color: color,
-                        size: DashIcon.lg,
-                        applyTextScaling: false,
-                      ),
-                      child: glyph,
-                    ),
-                    if (badge > 0)
-                      Positioned(
-                        top: -5,
-                        right: -8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: DashSpace.xs,
-                          ),
-                          constraints: const BoxConstraints(
-                            minWidth: DashSize.d16,
-                            minHeight: DashSize.d16,
-                          ),
-                          decoration: BoxDecoration(
-                            color: tokens.dangerInk,
-                            borderRadius: BorderRadius.circular(DashRadius.sm),
-                          ),
-                          child: Center(
-                            child: DashRollingText(
-                              '$badge',
-                              style: TextStyle(
-                                fontFamily: DashTokens.fontUi,
-                                fontSize: DashFontSize.micro,
-                                fontWeight: DashWeight.bold,
-                                color: tokens.onDanger,
-                                height: DashLeading.snug,
-                              ),
-                            ),
-                          ),
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(
+              end: selected ? tokens.accentGreenInk : tokens.textTertiary,
+            ),
+            duration: tint,
+            curve: DashMotion.curve,
+            builder: (context, shown, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: DashSize.d24,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      IconTheme.merge(
+                        // The 24 dp slot is fixed: a glyph that grew with the text
+                        // would paint over the label under it.
+                        data: IconThemeData(
+                          color: shown,
+                          size: DashIcon.lg,
+                          applyTextScaling: false,
                         ),
+                        // Only where there are two glyphs: a cross-fade of one glyph
+                        // with itself dips to 75 % half way.
+                        child: selectedIcon == null
+                            ? glyph
+                            : AnimatedSwitcher(
+                                duration: tint,
+                                child: KeyedSubtree(
+                                  key: ValueKey(selected),
+                                  child: glyph,
+                                ),
+                              ),
                       ),
-                  ],
+                      if (badge != null)
+                        Positioned(
+                          top: -5,
+                          right: -8,
+                          child: _NavBadge(count: badge!, tokens: tokens),
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: DashSpace.xs),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: DashTokens.fontUi,
-                  fontSize: DashFontSize.micro,
-                  fontWeight: selected ? DashWeight.bold : DashWeight.semibold,
-                  color: color,
+                const SizedBox(height: DashSpace.xs),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: DashTokens.fontUi,
+                    fontSize: DashFontSize.micro,
+                    fontWeight: selected
+                        ? DashWeight.bold
+                        : DashWeight.semibold,
+                    color: shown,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The count on a tab: absent at zero, and popping in and out (scale and fade)
+/// as it crosses it. The last count stays on screen while it leaves, since the
+/// number that took it to zero is gone by then. A tab that has a count on its
+/// first frame is drawn with it.
+class _NavBadge extends StatefulWidget {
+  const _NavBadge({required this.count, required this.tokens});
+
+  final int count;
+  final DashTokens tokens;
+
+  @override
+  State<_NavBadge> createState() => _NavBadgeState();
+}
+
+class _NavBadgeState extends State<_NavBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: DashMotion.tint,
+    value: widget.count > 0 ? 1 : 0,
+  );
+  late final Animation<double> _eased = _controller.drive(
+    CurveTween(curve: DashMotion.enterCurve),
+  );
+
+  /// The count to draw: the last one above zero.
+  late int _shown = widget.count;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _controller.duration = DashMotion.of(context, DashMotion.tint);
+  }
+
+  @override
+  void didUpdateWidget(_NavBadge old) {
+    super.didUpdateWidget(old);
+    // The tab's colour tween builds this again every frame: only a new count
+    // moves the badge.
+    if (widget.count == old.count) return;
+    if (widget.count > 0) {
+      _shown = widget.count;
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.tokens;
+    // Built once per count; only the fade and the scale follow the controller.
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: DashSpace.xs),
+      constraints: const BoxConstraints(
+        minWidth: DashSize.d16,
+        minHeight: DashSize.d16,
+      ),
+      decoration: BoxDecoration(
+        color: t.dangerInk,
+        borderRadius: BorderRadius.circular(DashRadius.sm),
+      ),
+      child: Center(
+        child: DashRollingText(
+          '$_shown',
+          style: TextStyle(
+            fontFamily: DashTokens.fontUi,
+            fontSize: DashFontSize.micro,
+            fontWeight: DashWeight.bold,
+            color: t.onDanger,
+            height: DashLeading.snug,
+          ),
+        ),
+      ),
+    );
+    return AnimatedBuilder(
+      animation: _controller,
+      child: pill,
+      builder: (context, pill) {
+        if (_controller.isDismissed) return const SizedBox.shrink();
+        // A count on its way out is already out of semantics: the number that
+        // took it to zero is no longer true.
+        return ExcludeSemantics(
+          excluding: widget.count == 0,
+          child: FadeTransition(
+            opacity: _eased,
+            child: ScaleTransition(scale: _eased, child: pill),
+          ),
+        );
+      },
     );
   }
 }

@@ -113,7 +113,7 @@ variants.
 plain `StateError('Using "ref" when a widget is about to or has been unmounted is unsafe.')` once
 `!context.mounted` (flutter_riverpod 3.4.3, `consumer.dart`). It is not a debug
 assert, so every `ref.read` after an `await` is a crash waiting for the widget to
-leave. The realistic case is not a tab change (the tabs are an `IndexedStack`, so
+leave. The realistic case is not a tab change (the tabs stay mounted, so
 a screen stays mounted) but a **row disappearing**: queue rows are keyed by item id
 and the list rebuilds on every WebSocket refresh.
 

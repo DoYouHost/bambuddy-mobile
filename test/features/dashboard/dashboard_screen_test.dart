@@ -550,7 +550,8 @@ void main() {
       final server = _SettingsServer();
       final router = GoRouter(
         routes: [
-          StatefulShellRoute.indexedStack(
+          StatefulShellRoute(
+            navigatorContainerBuilder: shellTabContainer,
             builder: (_, _, shell) => RootScaffold(navigationShell: shell),
             branches: [
               StatefulShellBranch(

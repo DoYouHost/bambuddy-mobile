@@ -1251,7 +1251,8 @@ void main() {
       usePhoneWindow(tester);
       router = GoRouter(
         routes: [
-          StatefulShellRoute.indexedStack(
+          StatefulShellRoute(
+            navigatorContainerBuilder: shellTabContainer,
             builder: (_, _, shell) => RootScaffold(navigationShell: shell),
             branches: [
               StatefulShellBranch(
