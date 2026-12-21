@@ -21,8 +21,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_diagnostics"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.4.0"
@@ -30,8 +30,8 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/app_guards"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.3.0"
@@ -39,8 +39,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_news_core"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.1.0"
@@ -48,8 +48,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_news_ui"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.1.0"
@@ -57,8 +57,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_report_client"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.1.2"
@@ -66,8 +66,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_report_ui"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.2.1"
@@ -75,8 +75,8 @@ packages:
     dependency: "direct dev"
     description:
       path: "packages/app_test_kit"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.2.0"
@@ -84,8 +84,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_update"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.1.1"
@@ -93,8 +93,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_usage"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.1.0"
@@ -102,8 +102,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/app_util"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
     version: "0.3.0"
@@ -327,20 +327,20 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/dash_kit"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
-    version: "0.4.4"
+    version: "0.4.5"
   dash_ui:
     dependency: transitive
     description:
       path: "packages/dash_ui"
-      ref: "v0.17.4"
-      resolved-ref: "3ec8f9d9587d470d8b3d4e0826c7710506321eb5"
+      ref: "v0.17.5"
+      resolved-ref: c86a57617174012464919754e1375945485fdcb3
       url: "https://github.com/DoYouHost/app-shared.git"
     source: git
-    version: "0.9.0"
+    version: "0.10.0"
   dbus:
     dependency: transitive
     description:
