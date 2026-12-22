@@ -216,6 +216,29 @@ The app only chooses where a value follows data.
   and a dialog that grows beside one that does not is the price until then.
   Where the system turned animations off, none of it runs (Flutter's own routes
   would only run about twenty times faster).
+- **The camera tile** (`WallCamera`: the wall, the controller's overview and its Move
+  tab; chosen 2026-12-22 from a mock-up, option B of three). Falling from a stream to
+  snapshots used to blank the tile until the first snapshot decoded, then cut to it,
+  and coming back cut again. Now `MjpegView.keepFrameOnError` keeps the last live frame
+  under the snapshots, with the retry spinner on it, until the first snapshot has
+  arrived; the snapshot then fades in over it over `DashMotion.value` and the "live
+  paused" marker with it (a snapshot that is refused still brings the marker, in place
+  of the spinner). Later snapshots replace each other outright: fading those too was
+  option C, not taken. When the stream is back the snapshot layer stays until the first
+  live frame (across a resume, an uncover and a re-minted token too, which clear the
+  error and open the stream again, and across a failed attempt of that) and fades out
+  over it; the picture does not also fade in, or the two would
+  dip to black. A restream is `MjpegView.restart`, not a new key, which would lose the
+  frame and the error; the error builder is not run again for an error that is over,
+  and the tile schedules one restream per refusal (`_refusal`), since a timer started
+  by that rebuild restarted a stream that had just come back. A token refused while a
+  re-mint is under way, or already replaced, mints nothing more, and a 401 counts only for
+  the snapshot being asked for now. The full-screen camera
+  has no snapshots and keeps its message cutting in. While the tile is on snapshots
+  the last live frame stays mounted under the current one, so two decoded images at tile
+  width exist for the whole fallback and not only during the fades (the frame was cached
+  anyway; a snapshot is the second); the frame splitter, the 8 MB cap and the cache
+  eviction are as they were ([android-platform.md](android-platform.md)).
 - **No loop.** Everything here ends, so `pumpAndSettle` still settles. An animation
   that repeats forever hangs it in every test that mounts the card.
 - **The queue** uses the same pieces. A pick is a cross-fade: `_CardSurface`
@@ -519,7 +542,6 @@ The app only chooses where a value follows data.
   - **First screenful and camera:** the tiles rise in one after another (the
     dashboard's `DashEntrance` window), and a stream's first frame comes up from black
     (`MjpegView.fadeIn`, the first frame of a stream only). The fall from a stream to
-    the snapshot stays a cut, with its "paused" pill fading in: crossfading the two is
-    inside `MjpegView`'s own states.
+    the snapshot and the way back are cross-fades, above.
 - **Not covered:** the watch keeps its own, still values; `lib/wear/` does not use the
   shared widgets.

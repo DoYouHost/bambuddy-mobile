@@ -73,6 +73,11 @@ the platform side.
   earlier version re-joined the whole buffer for every chunk, which is quadratic
   (`1ebfaaef` made it a single linear pass); a regression would show up as the
   same GC stack.
+- **The wall tile's cross-fade does not touch any of that.** `MjpegView.keepFrameOnError`
+  holds the frame `_frame` already holds and puts the snapshot layer over it; the splitter,
+  the cap, the eviction and the decode width are untouched, and the held error is dropped
+  at the end of its fade (at once with animations off), so a tile that is live again does
+  not keep a snapshot timer running behind it.
 - **A second report on 0.15.0 is not actionable.** A MIUI device, one user, one
   event: "Input dispatching timed out (No focused window)" with the main thread
   idle in `nativePollOnce` and no app frame on any visible thread. The paste was

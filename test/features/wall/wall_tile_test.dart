@@ -456,6 +456,14 @@ void main() {
     ) async {
       _serve(stream: 404, snapshot: 401);
       var mints = 0;
+      // The server takes the fresh token, as it would an expired one's
+      // replacement: a 401 for every token ends in a chain of re-mints, which
+      // is nothing a real server does.
+      Future<String> mint() async {
+        final n = ++mints;
+        if (n == 2) _server.snapshot = 200;
+        return 'tok$n';
+      }
 
       await pumpPhone(
         tester,
@@ -471,7 +479,7 @@ void main() {
         ),
         overrides: [
           fakeServerProfileOverride(),
-          cameraTokenProvider.overrideWith((ref) async => 'tok${++mints}'),
+          cameraTokenProvider.overrideWith((ref) => mint()),
         ],
       );
       await tester.pump();
@@ -484,6 +492,15 @@ void main() {
       }
 
       expect(mints, 2);
+      expect(
+        _server.urls.any(
+          (u) =>
+              u.path.endsWith('/snapshot') &&
+              u.queryParameters['token'] == 'tok2',
+        ),
+        isTrue,
+        reason: 'the snapshot is asked for again with the fresh token',
+      );
     });
 
     testWidgets('opens the full-screen camera on a tap', (tester) async {

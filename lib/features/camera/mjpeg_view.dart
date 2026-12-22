@@ -87,6 +87,8 @@ class MjpegView extends StatefulWidget {
     this.fit,
     this.cacheWidth,
     this.fadeIn = false,
+    this.keepFrameOnError = false,
+    this.restart = 0,
     this.idleTimeout = const Duration(seconds: 15),
     this.reconnectDelays = const [
       Duration(seconds: 1),
@@ -118,6 +120,21 @@ class MjpegView extends StatefulWidget {
   /// picture coming back after a dropped connection, are drawn as they are.
   final bool fadeIn;
 
+  /// Keeps the last frame on screen under what [error] draws, and lets [error]
+  /// fade away over the first frame of the stream that comes back. Without it
+  /// the error replaces the picture at once and the next frame replaces the
+  /// error, which is what a full-screen camera with its message wants and what
+  /// a tile that falls back to snapshots does not.
+  ///
+  /// [error] is built while it is showing and not again while it fades out: a
+  /// caller whose builder has side effects (the wall tile's re-mint and
+  /// restream timer) would otherwise repeat them for an error that is over.
+  final bool keepFrameOnError;
+
+  /// Opens the stream again, on the same state, when this changes. A new key
+  /// would do the same and take the frame and the error with it.
+  final int restart;
+
   /// How long a live stream may say nothing before it counts as dead. A remote
   /// connection is slow, not silent — 15 s is the same figure the app's HTTP
   /// client uses for a receive.
@@ -141,6 +158,17 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
 
   /// A frame has been drawn, so a later one does not fade in again.
   bool _faded = false;
+
+  /// What [MjpegView.error] last drew, kept while it fades out over the frame
+  /// of a stream that came back ([MjpegView.keepFrameOnError]).
+  Widget? _heldError;
+
+  /// The error is on screen until a live frame replaces it, not only while
+  /// [_showsError] says so: a resume, an uncover or a re-minted token clears the
+  /// error and starts the stream again, and the picture it fell back to is still
+  /// the truest one until that stream delivers. Set while the error shows,
+  /// cleared by the frame.
+  bool _holding = false;
   Object? _error;
   Timer? _reconnect;
   int _attempt = 0;
@@ -179,7 +207,19 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
       // would no longer find to evict when the next frame replaces it.
       _evictAt(_frame, old.cacheWidth);
     }
-    if (old.url == widget.url) return;
+    if (old.url == widget.url) {
+      // Same stream, asked for again. Only an error showing is waiting for
+      // that: a stream that has come back by itself since the request was made
+      // is not restarted, and a held error whose stream is already being opened
+      // again (a resume, a new token) or retried is not cut off. The error stays on screen until a frame replaces it, and a
+      // failure of this attempt does not start the blip grace period over (the
+      // fallback is already showing, which is what that period guards against).
+      if (old.restart != widget.restart && _showsError) {
+        _attempt = widget.reconnectDelays.length + 1;
+        if (_shown ?? false) unawaited(_start());
+      }
+      return;
+    }
     if (sameStreamExceptToken(old.url, widget.url)) {
       // A live stream survives a re-minted token: the server checks the token
       // only when the connection opens (a route dependency; the fan-out never
@@ -202,6 +242,8 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
     _stop();
     _evict(_frame);
     _frame = null;
+    _heldError = null;
+    _holding = false;
     _faded = false;
     _error = null;
     _attempt = 0;
@@ -305,6 +347,7 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
     setState(() {
       _frame = frame;
       _error = null;
+      _holding = false;
       _attempt = 0;
     });
     // `Image.memory` keys the image cache by the identity of the byte list, so
@@ -375,31 +418,76 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
   bool get _retrying =>
       _attempt > 0 && _attempt <= widget.reconnectDelays.length;
 
+  /// What [MjpegView.error] is for: a failure the backoff has been through, or
+  /// one with no frame to keep on screen under it.
+  bool get _showsError => _error != null && !(_retrying && _frame != null);
+
   @override
   Widget build(BuildContext context) {
-    final error = _error;
-    final frame = _frame;
-    if (error != null && !(_retrying && frame != null)) {
-      return widget.error(context, error);
+    if (!widget.keepFrameOnError) {
+      return _showsError ? widget.error(context, _error!) : _live(context);
     }
-    if (frame == null) return widget.loading(context);
-    final plain = Image(
-      image: _image(frame),
-      gaplessPlayback: true,
-      fit: widget.fit,
-    );
-    final begin = _faded ? 1.0 : 0.0;
-    if (widget.fadeIn) _faded = true;
-    final image = !widget.fadeIn
-        ? plain
-        : TweenAnimationBuilder<double>(
-            tween: Tween(begin: begin, end: 1),
-            duration: DashMotion.of(context, DashMotion.value),
+    return _keeping(context);
+  }
+
+  /// The tree of a view that keeps its frame under its error. One shape for
+  /// all of its states, so the picture's element survives the error coming and
+  /// going: a rebuilt one would lose the frame it holds while the next decodes.
+  Widget _keeping(BuildContext context) {
+    final fade = DashMotion.of(context, DashMotion.value);
+    if (_showsError) {
+      _holding = true;
+      _heldError = widget.error(context, _error!);
+    }
+    final keep = _showsError || _holding;
+    if (!keep && fade == Duration.zero) {
+      // No fade to wait for, and a zero one never reports its end.
+      _heldError = null;
+    }
+    final held = _heldError;
+    final frame = _frame;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // The frame stays under the error, so a tile that fell to snapshots
+        // never goes dark while the first one is on its way, and the error
+        // fades away over the first frame of the stream that comes back (which
+        // cannot fade in as well: the two together would dip to black).
+        if (frame != null)
+          _picture(context, frame, fade: held == null)
+        else if (held != null)
+          const SizedBox.expand()
+        else
+          widget.loading(context),
+        if (held != null)
+          AnimatedOpacity(
+            opacity: keep ? 1 : 0,
+            duration: fade,
             curve: DashMotion.curve,
-            builder: (context, v, picture) =>
-                Opacity(opacity: v, child: picture),
-            child: plain,
-          );
+            onEnd: _dropHeldError,
+            child: held,
+          ),
+        // The error already says the picture is not live; the badge is for a
+        // blip, where the frame is all there is.
+        if (_retrying && frame != null && !keep)
+          PositionedDirectional(
+            top: 0,
+            end: 0,
+            child: widget.retrying(context),
+          ),
+      ],
+    );
+  }
+
+  void _dropHeldError() {
+    if (!mounted || _showsError || _holding) return;
+    setState(() => _heldError = null);
+  }
+
+  Widget _live(BuildContext context) {
+    final frame = _frame;
+    if (frame == null) return widget.loading(context);
+    final image = _picture(context, frame, fade: true);
     if (!_retrying) return image;
     return Stack(
       fit: StackFit.passthrough,
@@ -410,6 +498,26 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
         // pass on and be stretched by.
         PositionedDirectional(top: 0, end: 0, child: widget.retrying(context)),
       ],
+    );
+  }
+
+  /// The frame as a picture. [fade] is whether [MjpegView.fadeIn] may play for
+  /// it: not under an error that is fading away over it.
+  Widget _picture(BuildContext context, Uint8List frame, {required bool fade}) {
+    final plain = Image(
+      image: _image(frame),
+      gaplessPlayback: true,
+      fit: widget.fit,
+    );
+    final begin = fade && !_faded ? 0.0 : 1.0;
+    if (widget.fadeIn) _faded = true;
+    if (!widget.fadeIn) return plain;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: begin, end: 1),
+      duration: DashMotion.of(context, DashMotion.value),
+      curve: DashMotion.curve,
+      builder: (context, v, picture) => Opacity(opacity: v, child: picture),
+      child: plain,
     );
   }
 }

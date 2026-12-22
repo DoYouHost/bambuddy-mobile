@@ -20,7 +20,7 @@ import '../camera/demo_camera_feed.dart';
 /// with a status (the server's 503 while the camera is busy) is retried here
 /// every [restreamAfter], since [MjpegView] leaves a status to its caller.
 /// Either way the tile goes live again on its own. A snapshot that fails too
-/// leaves the tile dark under its status.
+/// leaves the last live frame under its marker.
 class WallCamera extends ConsumerStatefulWidget {
   const WallCamera({
     super.key,
@@ -50,8 +50,11 @@ class _WallCameraState extends ConsumerState<WallCamera> {
   /// expiry cannot loop — the same guard as [CameraView].
   String? _remintedFor;
 
-  /// Bumped to open the stream again after a refusal.
+  /// Bumped to open the stream again after a refusal ([MjpegView.restart]).
   int _generation = 0;
+
+  /// The refusal a restream was last scheduled for.
+  Object? _refusal;
   Timer? _restream;
 
   @override
@@ -63,7 +66,11 @@ class _WallCameraState extends ConsumerState<WallCamera> {
   /// Re-mint once per token: a 401 on the stream or on a snapshot means it
   /// expired, and a second one for the same token is not an expiry.
   bool _remint(String token) {
-    if (_remintedFor == token) return false;
+    // A refusal for a token that has already been replaced is the old news of a
+    // fallback that still holds it: minting again would discard the new one.
+    if (_remintedFor == token || ref.read(cameraTokenProvider).value != token) {
+      return false;
+    }
     _remintedFor = token;
     Future.microtask(() {
       if (!mounted) return;
@@ -95,22 +102,44 @@ class _WallCameraState extends ConsumerState<WallCamera> {
       );
     }
     final baseUrl = profile?.baseUrl;
-    final token = ref.watch(cameraTokenProvider).value;
+    final tokenState = ref.watch(cameraTokenProvider);
+    final token = tokenState.value;
     if (baseUrl == null || token == null) return const SizedBox.expand();
     return MjpegView(
-      key: ValueKey(_generation),
       url: '$baseUrl${Endpoints.cameraStream(widget.printerId)}?token=$token',
       fit: BoxFit.cover,
       cacheWidth: widget.cacheWidth,
       fadeIn: true,
+      // The last frame stays under the snapshots and the snapshot fades away
+      // over the first frame that comes back, rather than the picture going
+      // dark between them. A restream is the same view asked again, not a new
+      // one, or it would lose both.
+      keepFrameOnError: true,
+      restart: _generation,
       loading: (_) => const SizedBox.expand(),
       retrying: (_) => const CameraRetryingBadge(),
       error: (context, error) {
         if (error is MjpegHttpStatus) {
-          if (error.status == 401 && _remint(token)) {
-            return const SizedBox.expand();
+          // A re-mint that is under way is still a re-mint: the rebuild it
+          // causes comes back here with the same token and the same error.
+          if (error.status == 401 &&
+              (_remint(token) ||
+                  (_remintedFor == token && tokenState.isLoading))) {
+            // The spinner, not nothing: the frame under it is only the last
+            // one, and a tile with neither it nor the marker would pass for
+            // live.
+            return const Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: CameraRetryingBadge(),
+            );
           }
-          _scheduleRestream();
+          // Once per refusal: this builder also runs for the same one again
+          // when the restream asks the view to open the stream, and a timer
+          // started then would restart a stream that has just come back.
+          if (!identical(_refusal, error)) {
+            _refusal = error;
+            _scheduleRestream();
+          }
         }
         return _Snapshots(
           url:
@@ -144,6 +173,33 @@ class _Snapshots extends StatefulWidget {
 class _SnapshotsState extends State<_Snapshots> {
   late final Timer _tick;
   int _n = 0;
+
+  /// A snapshot has been drawn, so the first one fades in over what is under
+  /// it and later ones just replace the one before.
+  bool _arrived = false;
+
+  /// The snapshot was refused or lost before any arrived: nothing is coming
+  /// soon, and the marker has to say so rather than the spinner.
+  bool _failed = false;
+
+  /// Whether the tile has told the user what it is showing: a snapshot, or that
+  /// there is none. Until then the frame under it is only a frozen one, so the
+  /// spinner of a stream being retried stays on it.
+  bool get _settled => _arrived || _failed;
+
+  /// From a build callback, which cannot `setState` itself.
+  void _settle({required bool arrived}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        if (arrived) {
+          _arrived = true;
+        } else {
+          _failed = true;
+        }
+      });
+    });
+  }
 
   /// [TickerMode], as in [MjpegView]: a tile under the full-screen camera it
   /// opened skips its shots rather than fetching and decoding them unseen.
@@ -180,10 +236,10 @@ class _SnapshotsState extends State<_Snapshots> {
   @override
   void didUpdateWidget(_Snapshots old) {
     super.didUpdateWidget(old);
-    // A new token never lands here: the stream restarts on it and takes this
-    // fallback down, and `dispose` evicts under the old URL.
-    if (old.cacheWidth == widget.cacheWidth) return;
-    // Cached under the old width, which the next tick would no longer find.
+    // The same fallback lives through a re-minted token and a resize, so a shot
+    // cached under the old URL or width is dropped here, not at dispose, which
+    // would look for it under the new ones.
+    if (old.url == widget.url && old.cacheWidth == widget.cacheWidth) return;
     unawaited(_shotOf(old, _n).evict());
   }
 
@@ -198,19 +254,36 @@ class _SnapshotsState extends State<_Snapshots> {
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
+    final fade = DashMotion.of(context, DashMotion.value);
     return Stack(
       fit: StackFit.expand,
       children: [
-        Image(
-          image: _shot(_n),
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          errorBuilder: (_, error, _) {
-            if (error is NetworkImageLoadException && error.statusCode == 401) {
-              Future.microtask(widget.onUnauthorized);
-            }
-            return const SizedBox.expand();
-          },
+        AnimatedOpacity(
+          opacity: _arrived ? 1 : 0,
+          duration: fade,
+          curve: DashMotion.curve,
+          child: Image(
+            image: _shot(_n),
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            frameBuilder: (_, picture, frame, _) {
+              if (frame != null && !_arrived) _settle(arrived: true);
+              return picture;
+            },
+            errorBuilder: (_, error, _) {
+              if (!_settled) _settle(arrived: false);
+              // Only a refusal of the snapshot being asked for now: this state
+              // outlives a re-minted token, and the 401 of the old one is still
+              // the image's error until the new one loads, which would mint a
+              // token for the token just minted.
+              if (error is NetworkImageLoadException &&
+                  error.statusCode == 401 &&
+                  error.uri.toString().startsWith('${widget.url}&')) {
+                Future.microtask(widget.onUnauthorized);
+              }
+              return const SizedBox.expand();
+            },
+          ),
         ),
         Align(
           alignment: AlignmentDirectional.topEnd,
@@ -222,11 +295,10 @@ class _SnapshotsState extends State<_Snapshots> {
             child: ResetsZoom(
               // Fades in with the first snapshot, so the stream falling away
               // reads as a change and not a glitch.
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: DashMotion.of(context, DashMotion.value),
+              child: AnimatedOpacity(
+                opacity: _settled ? 1 : 0,
+                duration: fade,
                 curve: DashMotion.curve,
-                builder: (context, v, pill) => Opacity(opacity: v, child: pill),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: DashPill(
@@ -241,6 +313,13 @@ class _SnapshotsState extends State<_Snapshots> {
             ),
           ),
         ),
+        // Last, so taking it away shifts nothing. The stream is still being asked for while no snapshot is on screen,
+        // which is all the frozen frame under it says.
+        if (!_settled)
+          const Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: CameraRetryingBadge(),
+          ),
       ],
     );
   }
