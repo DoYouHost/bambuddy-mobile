@@ -2122,6 +2122,38 @@ void main() {
       expect(ratios.reduce((a, b) => a + b), closeTo(1, 1e-9));
     });
 
+    testWidgets('three components: a finger past what the other shares leave '
+        'is held at the most they allow', (tester) async {
+      await open(
+        tester,
+        mixes: const [
+          MixedFilament(
+            slotId: 6,
+            components: [1, 2, 3],
+            color: '#8C8C78',
+            ratios: [0.4, 0.3, 0.3],
+          ),
+        ],
+      );
+      await tune(tester, 0);
+      final slider = find.byType(Slider).first;
+      final box = tester.getRect(slider);
+      double x(double fraction) => box.left + 24 + (box.width - 48) * fraction;
+
+      final gesture = await tester.startGesture(Offset(x(0.4), box.center.dy));
+      await gesture.moveTo(Offset(x(0.95), box.center.dy));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      // The others keep 1% and 30%, so the first takes 69% at most: the label
+      // says so, and so does the thumb, not the finger.
+      expect(find.textContaining('69%'), findsWidgets);
+      expect(tester.widget<Slider>(slider).value, 69);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 69);
+    });
+
     testWidgets('a picked spool in another colour resends the mix in the '
         'colour it will print', (tester) async {
       await open(

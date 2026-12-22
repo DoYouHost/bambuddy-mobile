@@ -186,7 +186,7 @@ class _SaverSettings extends ConsumerWidget {
         Text(l10n.controllerSaverBrightnessHint, style: t.labelSoft),
         logTag(
           'controller.saver_brightness',
-          Slider(
+          DashSlider(
             value: prefs.saverBrightness.toDouble(),
             min: ControllerPrefs.minSaverBrightness.toDouble(),
             max: ControllerPrefs.maxSaverBrightness.toDouble(),

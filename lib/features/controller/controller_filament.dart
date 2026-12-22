@@ -46,6 +46,18 @@ class ControllerFilament extends ConsumerStatefulWidget {
 /// What the rail lists: a unit of [PrinterStatus.ams], or the external holder.
 typedef _Entry = ({int? unitIndex, AmsUnit? unit});
 
+/// What a unit's pane and rail tile are identified by: the printer and the unit,
+/// not the place it has in the list. The id and the place are different
+/// namespaces: a unit with no id at index 1 must not meet the unit that has
+/// id 1.
+Key _unitKey(int printerId, _Entry entry) => ValueKey(
+  entry.unit == null
+      ? '$printerId:external'
+      : entry.unit!.id != null
+      ? '$printerId:id:${entry.unit!.id}'
+      : '$printerId:index:${entry.unitIndex}',
+);
+
 class _ControllerFilamentState extends ConsumerState<ControllerFilament> {
   int _selected = 0;
 
@@ -83,6 +95,9 @@ class _ControllerFilamentState extends ConsumerState<ControllerFilament> {
       _slot = null;
     });
     final pane = _Pane(
+      // Another unit is another set of figures, not the same ones changing: a
+      // pane that kept its state would roll one unit's slots into the next's.
+      key: _unitKey(widget.printerId, entry),
       printerId: widget.printerId,
       status: status,
       nozzleCount: item.printer.nozzleCount,
@@ -132,20 +147,7 @@ class _ControllerFilamentState extends ConsumerState<ControllerFilament> {
           ),
         ),
         const SizedBox(width: DashSpace.md),
-        Expanded(
-          child: _Pane(
-            printerId: widget.printerId,
-            status: status,
-            nozzleCount: item.printer.nozzleCount,
-            serial: item.printer.serialNumber,
-            unitIndex: entry.unitIndex,
-            unit: entry.unit,
-            trays: trays,
-            slot: slot,
-            dual: dual,
-            onSlot: (i) => setState(() => _slot = i),
-          ),
-        ),
+        Expanded(child: pane),
       ],
     );
   }
@@ -204,6 +206,9 @@ class _Rail extends StatelessWidget {
                 ? const SizedBox(width: DashSpace.sm)
                 : const SizedBox(height: DashSpace.sm),
           Flexible(
+            // The tile is its unit's: when one goes, the next does not take over
+            // the figures that were rolling in its place.
+            key: _unitKey(status.id, entry),
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: _minHeight,
@@ -276,7 +281,7 @@ class _Rail extends StatelessWidget {
                               color: t.accentBlue,
                             ),
                             const SizedBox(width: DashSpace.xs),
-                            Text(
+                            DashRollingText(
                               '${entry.unit!.humidity}%',
                               style: t.monoValue,
                             ),
@@ -285,7 +290,7 @@ class _Rail extends StatelessWidget {
                           // the unit's temperature.
                           if (horizontal && entry.unit?.temp != null) ...[
                             const SizedBox(width: DashSpace.xs),
-                            Text(
+                            DashRollingText(
                               '${entry.unit!.temp!.toStringAsFixed(0)}°C',
                               style: t.monoValue,
                             ),
@@ -314,6 +319,7 @@ class _Rail extends StatelessWidget {
 /// chosen slot.
 class _Pane extends ConsumerWidget {
   const _Pane({
+    super.key,
     required this.printerId,
     required this.status,
     required this.nozzleCount,
@@ -733,7 +739,7 @@ class _Reading extends StatelessWidget {
             color: color,
           ),
           const SizedBox(width: DashSpace.xs),
-          Text(value, style: t.monoTitle),
+          DashRollingText(value, style: t.monoTitle),
         ],
       ),
     );
@@ -986,20 +992,18 @@ class _SlotCard extends StatelessWidget {
                     ),
                     LayoutBuilder(
                       builder: (context, box) {
-                        final style = t.monoValue.copyWith(
-                          color: percent != null && percent < _lowPercent
-                              ? t.dangerInk
-                              : t.textSecondary,
-                        );
+                        final ink = percent != null && percent < _lowPercent
+                            ? t.dangerInk
+                            : t.textSecondary;
+                        final style = t.monoValue.copyWith(color: ink);
                         final weight = grams == null
                             ? null
                             : l10n.inventoryUsageWeight(
                                 grams.toStringAsFixed(0),
                               );
-                        final one = [
-                          if (percent != null) '$percent%',
-                          ?weight,
-                        ].join(' · ');
+                        final percentText = percent == null
+                            ? null
+                            : '$percent%';
                         // At a large text size the two facts take a line each
                         // only where the fullest spool, 100% and 1000 g, would
                         // not fit one; the same for every card of a row.
@@ -1014,15 +1018,74 @@ class _SlotCard extends StatelessWidget {
                         // A card with one fact has one line: the spool takes
                         // the line that is not there, so the card is filled to
                         // its bottom edge.
-                        if (one.isEmpty) return const SizedBox.shrink();
-                        final both = one.contains(' · ');
-                        return Text(
-                          twoLines && both
-                              ? one.replaceFirst(' · ', '\n')
-                              : one,
-                          maxLines: twoLines && both ? 2 : 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: style,
+                        if (percentText == null && weight == null) {
+                          return const SizedBox.shrink();
+                        }
+                        // Each fact rolls on its own: one text for both would
+                        // roll the percentage too when the grams arrive after
+                        // it, and when a digit of the grams comes or goes.
+                        // The ink moves over a tint where a spool drops under
+                        // the low mark.
+                        return TweenAnimationBuilder<Color?>(
+                          tween: ColorTween(end: ink),
+                          duration: DashMotion.of(context, DashMotion.tint),
+                          curve: DashMotion.curve,
+                          builder: (context, shownInk, _) {
+                            final shown = style.copyWith(color: shownInk);
+                            // Keyed, and in one structure whichever facts there
+                            // are: a fact that joins or leaves does not remount
+                            // the other and cut a roll it is in. Only a change
+                            // of layout (two lines or one) builds them again.
+                            Widget fact(String key, String text) =>
+                                DashRollingText(
+                                  text,
+                                  key: ValueKey(key),
+                                  style: shown,
+                                  overflow: TextOverflow.ellipsis,
+                                );
+                            final percentFact = percentText == null
+                                ? null
+                                : fact('percent', percentText);
+                            if (twoLines) {
+                              return Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  ?percentFact,
+                                  if (weight != null) fact('weight', weight),
+                                ],
+                              );
+                            }
+                            // The separator belongs to the grams, so it stands
+                            // still when their digits change (not when their
+                            // number of digits does: the roll compares from the
+                            // right). The percentage is bounded by the card, so
+                            // a row of a dozen spools ellipsizes it instead of
+                            // overflowing, and the grams give way first.
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (percentFact != null)
+                                  ConstrainedBox(
+                                    key: const ValueKey('percent-slot'),
+                                    constraints: BoxConstraints(
+                                      maxWidth: box.maxWidth,
+                                    ),
+                                    child: percentFact,
+                                  ),
+                                if (weight != null)
+                                  Flexible(
+                                    key: const ValueKey('weight-slot'),
+                                    child: fact(
+                                      'weight',
+                                      percentText == null
+                                          ? weight
+                                          : ' · $weight',
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         );
                       },
                     ),

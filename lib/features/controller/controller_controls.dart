@@ -170,10 +170,15 @@ class _ReadingTile extends ConsumerWidget {
     // The heat state tints the pictogram and nothing else; the reading and the
     // bar are neutral, as on the printer card.
     final inkOfState = reading.gaugeInk(t);
-    final glyph = TempGlyph(
-      kind: reading.kind,
-      color: inkOfState,
-      airductIsHeating: reading.airductIsHeating,
+    final glyph = TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: inkOfState),
+      duration: DashMotion.of(context, DashMotion.tint),
+      curve: DashMotion.curve,
+      builder: (context, ink, _) => TempGlyph(
+        kind: reading.kind,
+        color: ink ?? inkOfState,
+        airductIsHeating: reading.airductIsHeating,
+      ),
     );
     // On two heads the plain key is the first nozzle, not "the" nozzle.
     final label =
@@ -181,22 +186,34 @@ class _ReadingTile extends ConsumerWidget {
         ? l10n.tempNozzleNumbered('1')
         : reading.label(l10n);
     final radius = BorderRadius.circular(DashSpace.md + DashSpace.xs);
-    final readingText = Text.rich(
-      TextSpan(
+    // Two figures, each rolling its own changed digits. The actual one takes the
+    // room it needs (up to the whole row) and the target is what gives way: two
+    // equal `Flexible`s would cap each at half the row, ellipsizing a pair that
+    // fits.
+    final readingText = LayoutBuilder(
+      builder: (context, box) => Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          TextSpan(
-            text: actual == null ? '—' : '${actual.round()}°',
-            style: t.monoHeadline.copyWith(color: t.textPrimary),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth),
+            child: DashRollingText(
+              actual == null ? '—' : '${actual.round()}°',
+              style: t.monoHeadline.copyWith(color: t.textPrimary),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           if (showTarget && target != null && target > 0)
-            TextSpan(
-              text: ' / ${target.round()}°',
-              style: t.monoValue.copyWith(color: t.textTertiary),
+            Flexible(
+              child: DashRollingText(
+                ' / ${target.round()}°',
+                style: t.monoValue.copyWith(color: t.textTertiary),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
         ],
       ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
     );
     return Semantics(
       container: true,

@@ -444,5 +444,23 @@ The app only chooses where a value follows data.
   app does not draw. Drawer, bottom sheets and dialogs are Flutter's own Material
   routes, which already move and shorten themselves to almost nothing when the system
   turns animations off, so nothing is added to them.
-- **Not covered:** the wall mode, the watch and the controller screen keep their
+- **The controller** (`lib/features/controller/`) moves its figures the same way: the
+  Heat ring glides (`TweenAnimationBuilder` round the `CircularProgressIndicator`, no
+  `begin`, so the first frame stands at the reading), the reading in it and the
+  Overview's percentage are `DashRollingText`, and the heat pictogram changes colour
+  over `DashMotion.tint` (blue off or cooling, orange heating or at target, as
+  `gaugeInk` decides). The figures that must not follow the system font sit under a
+  `MediaQuery` that resets the scaler, because `DashRollingText` reads the ambient one.
+  The "actual / target" reading is two rolling figures in a `Row`: the actual one is
+  bounded by the row and the target is the `Flexible` that gives way. Two equal
+  `Flexible`s cap each at half the row and cut a pair that fits.
+  The fan's percentage and the Filament tab's figures (what is left in a slot and its
+  grams, the unit's humidity and temperature) are `DashRollingText` too; a slot's ink
+  and a fan's move over `DashMotion.tint` when a spool drops under the low mark or a fan
+  starts or stops. A slot's grams arrive after its first frame (the inventory loads
+  separately). The percentage and the grams are two figures, so the arrival of the
+  grams rolls nothing of its own: the grams are simply there, and the percentage rolls
+  only if the inventory reports another one than the printer did (88 % for 82 %). A test
+  reads the card after `pumpAndSettle`.
+- **Not covered:** the wall mode, the watch, and the controller's tab switch keep their
   own, still values; `lib/wear/` does not use the shared widgets.

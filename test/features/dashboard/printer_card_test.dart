@@ -685,6 +685,76 @@ void main() {
     ],
   );
 
+  group('the target slider of a sheet', () {
+    Future<void> openNozzle(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(historyCard());
+      await tester.pumpAndSettle();
+      await tester.tap(_glyph(TempKind.nozzle));
+      await tester.pumpAndSettle();
+    }
+
+    double thumb(WidgetTester tester) =>
+        tester.widget<Slider>(find.byType(Slider)).value;
+
+    testWidgets('glides to a preset instead of jumping', (tester) async {
+      await openNozzle(tester);
+      final before = thumb(tester);
+
+      await tester.tap(byLogId('temperature.preset').last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final mid = thumb(tester);
+      await tester.pumpAndSettle();
+      final end = thumb(tester);
+
+      expect(end, isNot(before), reason: 'the preset moved it');
+      expect(mid, isNot(before), reason: 'already on its way');
+      expect(mid, isNot(end), reason: 'not there yet');
+    });
+
+    testWidgets('jumps where animations are off', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await openNozzle(tester);
+      final before = thumb(tester);
+
+      await tester.tap(byLogId('temperature.preset').last);
+      await tester.pump();
+      await tester.pump();
+
+      final jumped = thumb(tester);
+      expect(jumped, isNot(before));
+      await tester.pumpAndSettle();
+      expect(thumb(tester), jumped, reason: 'it was already there');
+    });
+
+    testWidgets('follows a finger at once, with no glide behind it', (
+      tester,
+    ) async {
+      await openNozzle(tester);
+      final slider = byLogId('temperature.slider');
+      final box = tester.getRect(slider);
+      final before = thumb(tester);
+
+      final gesture = await tester.startGesture(box.center);
+      await gesture.moveBy(Offset(box.width * 0.2, 0));
+      await tester.pump();
+      final during = thumb(tester);
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(during, isNot(before), reason: 'the thumb left where it was');
+      expect(thumb(tester), closeTo(during, 1.0), reason: 'and is not gliding');
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+  });
+
   for (final scale in testTextScales) {
     testWidgets('the setting tab\'s controls are 48 dp and named at text scale '
         '$scale', (tester) async {

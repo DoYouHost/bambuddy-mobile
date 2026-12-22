@@ -302,10 +302,11 @@ void main() {
               .evaluate()
               .map((e) => tester.getRect(find.byWidget(e.widget)))
               .toList();
-          // The label is the upper text, the reading the lower one.
+          // The label is the upper text, the reading the lower one: the actual
+          // figure and, where there is room, the target beside it.
           texts.sort((a, b) => a.top.compareTo(b.top));
           final label = texts.first;
-          final reading = texts.last;
+          final reading = texts.skip(1).reduce((a, b) => a.expandToInclude(b));
           final bar = tester.getRect(
             find.descendant(
               of: tiles.at(i),
@@ -617,6 +618,79 @@ void main() {
       await pump(tester, _printing(state: 'IDLE'), plugState: _plug());
 
       expect(find.byIcon(Icons.lock_outline), findsNothing);
+    });
+  });
+
+  group('a reading tile', () {
+    // Two figures share one row: the actual one and, beside it, the target. The
+    // pair that fits is shown whole, and only a pair that does not fit gives
+    // way, target first.
+    Future<Size> sizeOf(WidgetTester tester, String text, double width) async {
+      useLogicalWindow(tester, _phone);
+      SharedPreferences.setMockInitialValues({});
+      final sp = await SharedPreferences.getInstance();
+      await pumpPhone(
+        tester,
+        Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: ControllerReadings(
+                status: _printing(
+                  temps: const {
+                    'nozzle': 218,
+                    'nozzle_target': 220,
+                    'bed': 60,
+                    'bed_target': 60,
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(sp),
+          noServerProfileOverride,
+        ],
+      );
+      return tester.getSize(find.text(text).first);
+    }
+
+    testWidgets('shows both figures whole when the pair just fits', (
+      tester,
+    ) async {
+      // Two tiles side by side, each with its horizontal padding and border.
+      const inset = 2 * DashSpace.md + 2;
+      const gap = DashSpace.sm;
+      final actual = await sizeOf(tester, '218°', 800);
+      final target = await sizeOf(tester, ' / 220°', 800);
+
+      final tile = actual.width + target.width + inset;
+      final narrow = tile * 2 + gap;
+      final shownActual = await sizeOf(tester, '218°', narrow);
+      final shownTarget = await sizeOf(tester, ' / 220°', narrow);
+
+      expect(shownActual.width, actual.width, reason: 'the actual figure');
+      expect(shownTarget.width, target.width, reason: 'the target');
+    });
+
+    testWidgets('lets the target give way first when the pair does not fit', (
+      tester,
+    ) async {
+      const inset = 2 * DashSpace.md + 2;
+      const gap = DashSpace.sm;
+      final actual = await sizeOf(tester, '218°', 800);
+      final target = await sizeOf(tester, ' / 220°', 800);
+
+      // Room for the actual figure and half the target.
+      final tile = actual.width + target.width / 2 + inset;
+      final narrow = tile * 2 + gap;
+      final shownActual = await sizeOf(tester, '218°', narrow);
+      final shownTarget = await sizeOf(tester, ' / 220°', narrow);
+
+      expect(shownActual.width, actual.width, reason: 'the actual figure');
+      expect(shownTarget.width, lessThan(target.width), reason: 'the target');
     });
   });
 }

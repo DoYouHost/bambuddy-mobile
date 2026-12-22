@@ -646,14 +646,18 @@ class _JobCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (progress != null && !preparing)
-                      Text(
-                        '${status.progressPercent}%',
-                        style: t.monoValue.copyWith(fontSize: percentSize),
-                        // Already the biggest figure on the screen: it keeps its
-                        // size at any text size so the lines under it stay in the card.
-                        textScaler: MediaQuery.textScalerOf(
-                          context,
-                        ).clamp(maxScaleFactor: 1),
+                      // Already the biggest figure on the screen: it keeps its
+                      // size at any text size so the lines under it stay in the card.
+                      MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: MediaQuery.textScalerOf(
+                            context,
+                          ).clamp(maxScaleFactor: 1),
+                        ),
+                        child: DashRollingText(
+                          '${status.progressPercent}%',
+                          style: t.monoValue.copyWith(fontSize: percentSize),
+                        ),
                       ),
                     const SizedBox(width: DashSpace.md),
                     Expanded(

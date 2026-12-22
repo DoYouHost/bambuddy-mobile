@@ -816,28 +816,26 @@ void main() {
 
       for (final ring in find.byType(CircularProgressIndicator).evaluate()) {
         final side = tester.getSize(find.byWidget(ring.widget)).width;
-        final reading =
-            find
-                    .descendant(
-                      of: find
-                          .ancestor(
-                            of: find.byWidget(ring.widget),
-                            matching: find.byType(Stack),
-                          )
-                          .first,
-                      matching: find.byType(Text),
-                    )
-                    .evaluate()
-                    .single
-                    .widget
-                as Text;
+        final element = find
+            .descendant(
+              of: find
+                  .ancestor(
+                    of: find.byWidget(ring.widget),
+                    matching: find.byType(Stack),
+                  )
+                  .first,
+              matching: find.byType(Text),
+            )
+            .evaluate()
+            .single;
+        final reading = element.widget as Text;
         expect(
           reading.style!.fontSize! / side,
           closeTo(0.28, 0.001),
           reason: reading.data,
         );
         // Not scaled again by the system font, which the ring already counts.
-        expect(reading.textScaler, TextScaler.noScaling);
+        expect(MediaQuery.textScalerOf(element), TextScaler.noScaling);
       }
     });
   });
@@ -1030,6 +1028,65 @@ void main() {
       await tester.pump();
 
       expect(commands.calls, ['fan:1:part:50']);
+    });
+
+    testWidgets('a refusal that lands under a held thumb lets the card go', (
+      tester,
+    ) async {
+      await pump(tester, _status());
+      commands.error = const AuthException(AppErrorCode.forbidden);
+      final box = tester.getRect(byLogId('controller.fan.part'));
+
+      final gesture = await tester.startGesture(box.center);
+      await gesture.moveBy(Offset(box.width * 0.2, 0));
+      await tester.pump();
+      expect(find.text('70%'), findsNothing, reason: 'the finger is elsewhere');
+
+      // Another command is refused while the finger is still down.
+      await tapStep(tester, 'controller.heat_plus');
+      await settle(tester);
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      // The card shows what the printer says again, not where it was held.
+      expect(find.text('70%'), findsOneWidget);
+    });
+
+    testWidgets('a drag sets that fan where it is dropped and stays there', (
+      tester,
+    ) async {
+      await pump(tester, _status());
+      final slider = byLogId('controller.fan.part');
+      double thumb() => tester
+          .widget<Slider>(
+            find.descendant(of: slider, matching: find.byType(Slider)).first,
+          )
+          .value;
+
+      // A finger, with frames between its moves as on a device: `drag` would
+      // lift it before the slider had drawn a single one.
+      final box = tester.getRect(slider);
+      final gesture = await tester.startGesture(box.center);
+      await gesture.moveBy(Offset(box.width * 0.25, 0));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await gesture.up();
+      await tester.pump();
+
+      final sent = commands.calls.where((c) => c.startsWith('fan:1:part:'));
+      expect(sent, hasLength(1), reason: 'one command, on release');
+      final value = int.parse(sent.single.split(':').last);
+      expect(value, greaterThan(50));
+      expect(value % 5, 0, reason: 'the slider moves in steps of five');
+      // Dropped, and the thumb has no trip back to the old value (70) to make:
+      // from the first frame it is within a step of what was sent, and it ends
+      // on it, within the hold of the optimistic value.
+      for (final ms in [0, 60, 60]) {
+        await tester.pump(Duration(milliseconds: ms));
+        expect(thumb(), closeTo(value.toDouble(), 5.001), reason: 'at +$ms');
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(thumb(), closeTo(value.toDouble(), 0.001));
     });
   });
 

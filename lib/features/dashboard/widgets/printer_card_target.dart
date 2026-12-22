@@ -76,7 +76,7 @@ class _StepSlider extends StatelessWidget {
               // No `divisions`: tick marks would be far denser on a wide range
               // (a nozzle's 0–300) than on a narrow one (a bed's 0–120) and look
               // inconsistent. The slider stays smooth and moves in whole units.
-              child: Slider(
+              child: DashSlider(
                 value: clamp(value).toDouble(),
                 min: min.toDouble(),
                 max: max.toDouble(),

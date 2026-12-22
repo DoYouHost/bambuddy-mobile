@@ -71,12 +71,20 @@ class ControllerHeat extends ConsumerWidget {
       value: fan.value,
       locked: refused || !traits.canSetFanOf(fan.key),
     );
+    // A fan that appears or goes (a status frame that lacks one) moves the
+    // others along; within a row their cards keep their own drag and glide. At
+    // a large text size a card that moves to another row (two to a row) starts
+    // over: a key only matches inside one parent, and a GlobalKey per card is
+    // more than a fan that vanishes mid-session is worth.
+    Key fanKey(({String key, String label, int value}) fan) =>
+        ValueKey('fan.$printerId.${fan.key}');
+    Key heaterKey(TempReading r) => ValueKey('heater.$printerId.${r.raw}');
     final fansRow = Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, fan) in fans.indexed) ...[
           if (i > 0) const SizedBox(width: DashSpace.md),
-          Expanded(child: fanCard(fan)),
+          Expanded(key: fanKey(fan), child: fanCard(fan)),
         ],
       ],
     );
@@ -100,6 +108,7 @@ class ControllerHeat extends ConsumerWidget {
                       in readings.skip(i).take(_perRow).indexed) ...[
                     if (j > 0) const SizedBox(width: DashSpace.md),
                     Expanded(
+                      key: heaterKey(r),
                       child: _HeaterCard(
                         printerId: printerId,
                         status: status,
@@ -126,7 +135,7 @@ class ControllerHeat extends ConsumerWidget {
                     for (final (j, fan)
                         in fans.skip(i).take(_perRow).indexed) ...[
                       if (j > 0) const SizedBox(width: DashSpace.md),
-                      Expanded(child: fanCard(fan)),
+                      Expanded(key: fanKey(fan), child: fanCard(fan)),
                     ],
                   ],
                 ),
@@ -152,6 +161,7 @@ class ControllerHeat extends ConsumerWidget {
                 for (final (i, r) in readings.indexed) ...[
                   if (i > 0) const SizedBox(width: DashSpace.md),
                   Expanded(
+                    key: heaterKey(r),
                     child: _HeaterCard(
                       printerId: printerId,
                       status: status,
@@ -302,30 +312,42 @@ class _HeaterCard extends ConsumerWidget {
     // The ring takes the room the card has, and the reading in it grows with it.
     // The target is on the button, not here.
     final readingText = actual == null ? '—' : '${actual.round()}°';
+    final ringFraction = actual == null
+        ? 0.0
+        : (actual / reading.gaugeMax(chamberMax)).clamp(0.0, 1.0);
     Widget ringOf(double side) => Stack(
       alignment: Alignment.center,
       children: [
         ExcludeSemantics(
           child: SizedBox.square(
             dimension: side,
-            child: CircularProgressIndicator(
-              value: actual == null
-                  ? 0
-                  : (actual / reading.gaugeMax(chamberMax)).clamp(0.0, 1.0),
-              strokeWidth: _ringStroke * side / _ringSize,
-              backgroundColor: t.gaugeTrack,
-              valueColor: AlwaysStoppedAnimation(t.textSecondary),
-              strokeCap: StrokeCap.round,
+            // No `begin`: the first frame stands at the reading, and each later
+            // one glides to the next, on the same timing as the digits inside.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: ringFraction),
+              duration: DashMotion.of(context, DashMotion.value),
+              curve: DashMotion.curve,
+              builder: (context, shownFraction, _) => CircularProgressIndicator(
+                value: shownFraction,
+                strokeWidth: _ringStroke * side / _ringSize,
+                backgroundColor: t.gaugeTrack,
+                valueColor: AlwaysStoppedAnimation(t.textSecondary),
+                strokeCap: StrokeCap.round,
+              ),
             ),
           ),
         ),
-        Text(
-          readingText,
-          // Sized by the ring, so the system font does not outgrow it.
-          textScaler: TextScaler.noScaling,
-          style: t.monoDisplay.copyWith(
-            fontSize: side * _readingShare,
-            color: t.textPrimary,
+        // Sized by the ring, so the system font does not outgrow it.
+        MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.noScaling),
+          child: DashRollingText(
+            readingText,
+            style: t.monoDisplay.copyWith(
+              fontSize: side * _readingShare,
+              color: t.textPrimary,
+            ),
           ),
         ),
       ],
@@ -393,12 +415,19 @@ class _HeaterCard extends ConsumerWidget {
 
     return ControllerCard.single(
       title: label,
-      titleLeading: TempGlyph(
-        kind: reading.kind,
-        color: heatInk,
-        airductIsHeating: reading.kind == TempKind.chamber
-            ? (pending.airductHeating ?? reading.airductIsHeating)
-            : null,
+      titleLeading: TweenAnimationBuilder<Color?>(
+        // The pictogram changes colour with the heat state (blue off or
+        // cooling, orange heating or at target) over one timing, not in a frame.
+        tween: ColorTween(end: heatInk),
+        duration: DashMotion.of(context, DashMotion.tint),
+        curve: DashMotion.curve,
+        builder: (context, ink, _) => TempGlyph(
+          kind: reading.kind,
+          color: ink ?? heatInk,
+          airductIsHeating: reading.kind == TempKind.chamber
+              ? (pending.airductHeating ?? reading.airductIsHeating)
+              : null,
+        ),
       ),
       shrink: wide,
       trailing: dual && reading.kind == TempKind.nozzle
@@ -1048,6 +1077,14 @@ class _FanCardState extends ConsumerState<_FanCard> {
   double? _drag;
 
   @override
+  void didUpdateWidget(_FanCard old) {
+    super.didUpdateWidget(old);
+    // A slider locked under a finger (a refusal arrives while it is held) never
+    // reports the finger leaving, and the drag would stay on the card for good.
+    if (widget.locked) _drag = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final pending = ref.watch(
@@ -1130,19 +1167,31 @@ class _FanCardState extends ConsumerState<_FanCard> {
     ],
   );
 
-  Widget _percent(DashTokens t, double shown) => Text(
-    shown > 0 ? '${shown.round()}%' : AppLocalizations.of(context).ctrlOff,
-    style: t.monoHeadline.copyWith(
-      color: shown > 0 ? t.accentBlue : t.textTertiary,
+  // The figure rolls its changed digits and the ink moves between "off" grey and
+  // blue over a tint, as on the printer card's fan cell.
+  Widget _percent(DashTokens t, double shown) => TweenAnimationBuilder<Color?>(
+    tween: ColorTween(end: shown > 0 ? t.accentBlue : t.textTertiary),
+    duration: DashMotion.of(context, DashMotion.tint),
+    curve: DashMotion.curve,
+    builder: (context, ink, _) => DashRollingText(
+      shown > 0 ? '${shown.round()}%' : AppLocalizations.of(context).ctrlOff,
+      style: t.monoHeadline.copyWith(color: ink),
     ),
   );
 
+  // Under a finger `shown` is the finger's, so the thumb follows it; once the
+  // finger lifts it is the optimistic value, and the slider glides when the
+  // printer or a refusal's rollback moves the fan.
   Widget _slider(double shown) => logTag(
     'controller.fan.${widget.fan}',
-    Slider(
+    DashSlider(
       value: shown,
       max: 100,
       divisions: 20,
+      // The thumb is the finger's from the moment it is taken: before a
+      // division is crossed nothing else says so, and a thumb caught on its way
+      // would stand still beside a reading that goes on to the printer's value.
+      onChangeStart: widget.locked ? null : (v) => setState(() => _drag = v),
       onChanged: widget.locked ? null : (v) => setState(() => _drag = v),
       onChangeEnd: widget.locked ? null : _send,
     ),
