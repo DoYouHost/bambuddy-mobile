@@ -96,7 +96,10 @@ class _HistoryBodyState extends ConsumerState<_HistoryBody> with WearAction {
           : const Center(child: CircularProgressIndicator());
     }
     return Stack(
-      children: [_list(context, l10n, history), if (busy) wearBusyVeil],
+      children: [
+        _list(context, l10n, history),
+        WearBusyVeil(busy: busy),
+      ],
     );
   }
 

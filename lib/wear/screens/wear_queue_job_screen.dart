@@ -76,7 +76,7 @@ class _JobBodyState extends ConsumerState<_JobBody> with WearAction {
               ),
           ],
         ),
-        if (busy) wearBusyVeil,
+        WearBusyVeil(busy: busy),
       ],
     );
   }

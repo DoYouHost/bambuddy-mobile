@@ -194,3 +194,30 @@ learned while debugging it applies to any field that is added:
 - Upstream: [flutter/flutter#24001](https://github.com/flutter/flutter/issues/24001)
   (open since 2018): the engine puts `IME_FLAG_NO_FULLSCREEN` in every
   `EditorInfo` with no Dart-side opt-out.
+
+## Motion
+
+The watch follows the phone's rules (`docs/ui-primitives.md`, Motion): every
+animation ends, reads `DashMotion.of(context, …)` so "Remove animations" makes it
+instant, and nothing types its own `Duration`. What differs is how much there is.
+
+- **Only what a poll changes, plus the first screenful.** The poll answers every
+  30 s, so a figure that follows data moves for 450 ms after it and is still the
+  rest of the time. The control screen's bar glides and its readout rolls one
+  figure per part (percent or stage, time left, layers): the roll compares from the
+  right, so one string for the whole line would roll the percentage when "1h 0min"
+  becomes "59min".
+- **The picker's rows rise once, in a one-second window.** Not `DashEntrance`: its
+  30 s replay would fire at every glance at a watch that sleeps between looks. The
+  cached frame of a cold start and the live answer build the list under different
+  parents, so a row remembers by printer id that it has risen (`_risen`).
+- **The busy veil** (`WearBusyVeil`, four screens) arrives in the frame the command
+  starts, because taps must stop then, and fades out over `DashMotion.tint`. It is
+  one widget retargeted, never two: a command sent mid-fade must not stack a second
+  scrim and spinner.
+- **A button whose label changes in place** (Pause to Resume) goes through
+  `WearCrossFade`, which also animates the width: left in one stack, the pair is as
+  wide as the wider label until the fade ends and then snaps, and "Pause" to
+  "Fortsetzen" is five characters.
+- **Not done: the toast.** `WearToast` is a full-face layer that fades in over
+  120 ms and leaves in one frame. Pause shows none at all (no `okMsg`).

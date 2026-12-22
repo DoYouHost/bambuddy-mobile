@@ -24,18 +24,47 @@ const wearSpinner = Center(
 /// the rest of the screen stays usable. A printer command has to take the whole
 /// screen with it — every other button on that screen acts on the same printer,
 /// and a second tap mid-command is how a print gets stopped twice.
-const wearBusyVeil = Positioned.fill(
-  child: ColoredBox(
-    color: wearScrim,
-    child: Center(
-      child: SizedBox(
-        width: DashSize.d32,
-        height: DashSize.d32,
-        child: CircularProgressIndicator(),
+///
+/// It arrives in the frame the command starts, because from that frame on taps
+/// must not reach the screen, and it fades out over [DashMotion.tint] once the
+/// command is over. Taps pass through from the first frame of that fade: the
+/// veil is picture by then, not a guard.
+class WearBusyVeil extends StatelessWidget {
+  const WearBusyVeil({super.key, required this.busy});
+
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => Positioned.fill(
+    child: IgnorePointer(
+      ignoring: !busy,
+      // One veil that is retargeted, never two: a command sent while the last
+      // veil is still leaving picks it up where it is rather than stacking a
+      // second scrim and a second spinner on it.
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: busy ? 1 : 0),
+        duration: busy
+            ? Duration.zero
+            : DashMotion.of(context, DashMotion.tint),
+        builder: (_, shown, _) => shown == 0
+            ? const SizedBox.shrink()
+            : Opacity(
+                opacity: shown,
+                child: const ColoredBox(
+                  color: wearScrim,
+                  child: Center(
+                    child: SizedBox(
+                      width: DashSize.d32,
+                      height: DashSize.d32,
+                      child: CircularProgressIndicator(),
+                    ),
+                  ),
+                ),
+              ),
       ),
     ),
-  ),
-);
+  );
+}
 
 /// The third thing a wear screen says about itself: this is last run's data,
 /// drawn while the first poll is still out ([WearFleetCache]).

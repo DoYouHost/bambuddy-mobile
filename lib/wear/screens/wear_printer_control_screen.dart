@@ -20,6 +20,7 @@ import '../wear_status.dart';
 import '../wear_transport.dart';
 import '../widgets/wear_center_message.dart';
 import '../widgets/wear_confirm_dialog.dart';
+import '../widgets/wear_cross_fade.dart';
 import '../widgets/wear_face.dart';
 import '../widgets/wear_header.dart';
 import '../widgets/wear_screen.dart';
@@ -147,7 +148,7 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
             ],
           ),
         ),
-        if (busy) wearBusyVeil,
+        WearBusyVeil(busy: busy),
       ],
     );
   }
@@ -161,11 +162,13 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
     final layers = (s != null && s.reportsLayers)
         ? 'L ${s.layerNum}/${s.totalLayers}'
         : '';
-    final line = [
-      stage ?? '$pct%',
-      if (eta.isNotEmpty) eta,
-      if (layers.isNotEmpty) layers,
-    ].join('  ·  ');
+    // Keyed by what each part is, so a part that appears or goes (the time
+    // left at the end of a print) does not hand its figure to its neighbour.
+    final parts = [
+      ('lead', stage ?? '$pct%'),
+      if (eta.isNotEmpty) ('eta', eta),
+      if (layers.isNotEmpty) ('layers', layers),
+    ];
     // The radius is the height so the bar's ends are round rather than merely
     // softened; two numbers that have to agree, written once.
     const barHeight = 6.0;
@@ -173,10 +176,19 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(barHeight),
-          child: LinearProgressIndicator(
-            value: stage != null ? null : pct / 100,
-            minHeight: barHeight,
-            backgroundColor: wearSurfaceHigh,
+          // Glides from wherever it is, so a poll that moves 1% is a nudge and
+          // one after a long gap is a slide. Kept mounted through a named
+          // stage (which only hides its value), so the first percentage after
+          // one glides too instead of arriving on a fresh builder.
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: pct / 100),
+            duration: DashMotion.of(context, DashMotion.value),
+            curve: DashMotion.curve,
+            builder: (_, shown, _) => LinearProgressIndicator(
+              value: stage != null ? null : shown,
+              minHeight: barHeight,
+              backgroundColor: wearSurfaceHigh,
+            ),
           ),
         ),
         const SizedBox(height: DashSpace.sm),
@@ -186,12 +198,28 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
         // default scale nothing is scaled at all.
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(
-            line,
-            maxLines: 1,
-            softWrap: false,
-            textAlign: TextAlign.center,
-            style: WearText.body,
+          // One rolling figure per part: the roll compares from the right, so
+          // a part that changes length ("1h 0min" to "59min") would otherwise
+          // shift every character before it and roll the percentage too.
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, (id, text)) in parts.indexed) ...[
+                // The dots are decoration: a screen reader reads the readout as
+                // one line without them.
+                if (i > 0)
+                  ExcludeSemantics(
+                    key: ValueKey('sep-$id'),
+                    child: const Text('  ·  ', style: WearText.body),
+                  ),
+                DashRollingText(
+                  text,
+                  key: ValueKey(id),
+                  maxLines: 1,
+                  style: WearText.body,
+                ),
+              ],
+            ],
           ),
         ),
       ],
@@ -490,8 +518,8 @@ class _WearPrinterControlBodyState extends ConsumerState<WearPrinterControlBody>
     onPressed: busy || _stale
         ? null
         : () => _run(action, okMsg: okMsg, okText: okText, errMsg: errMsg),
-    icon: Icon(icon),
-    label: _label(label),
+    icon: WearCrossFade(value: icon, child: Icon(icon)),
+    label: WearCrossFade(value: label, child: _label(label)),
     style: color != null
         ? FilledButton.styleFrom(backgroundColor: color)
         : null,
