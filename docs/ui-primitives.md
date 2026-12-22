@@ -462,5 +462,14 @@ The app only chooses where a value follows data.
   grams rolls nothing of its own: the grams are simply there, and the percentage rolls
   only if the inventory reports another one than the printer did (88 % for 82 %). A test
   reads the card after `pumpAndSettle`.
-- **Not covered:** the wall mode, the watch, and the controller's tab switch keep their
-  own, still values; `lib/wear/` does not use the shared widgets.
+- **The controller's tab switch** is the same fade through as the bottom navigation, by
+  another widget: `DashFadeThroughSwitcher` mounts **one tab at a time** (the camera
+  view and the tabs that poll must not run behind another one; the stack keeps every
+  branch mounted). The new tab is built on the first frame of the change, so what it
+  loads is there when it fades in; the old one is dropped from the tree as soon as it
+  has faded out (the first 30 % of `DashMotion.screen`), which keeps the two tabs
+  mounted together for 90 ms and no longer. Each tab is a `KeyedSubtree` keyed by
+  `ControllerTab`; a widget without a key is refused. The numbers are shared with the
+  stack in `fade_through.dart`, so the two cannot drift apart.
+- **Not covered:** the wall mode and the watch keep their own, still values;
+  `lib/wear/` does not use the shared widgets.

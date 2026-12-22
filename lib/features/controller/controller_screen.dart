@@ -192,22 +192,34 @@ class _ControllerScreenState extends ConsumerState<ControllerScreen> {
           )
         : ScaleToFit(
             reflows: true,
-            child: switch (_tab) {
-              ControllerTab.overview => ControllerOverview(
-                printerId: widget.printerId,
+            // One tab is mounted at a time (a camera view and the polling tabs
+            // must not run behind another), so the change is a fade through of
+            // the one going out and the one coming in, not of a stack.
+            child: DashFadeThroughSwitcher(
+              child: KeyedSubtree(
+                key: ValueKey(_tab),
+                child: switch (_tab) {
+                  ControllerTab.overview => ControllerOverview(
+                    printerId: widget.printerId,
+                  ),
+                  ControllerTab.heat => ControllerHeat(
+                    printerId: widget.printerId,
+                  ),
+                  ControllerTab.move => ControllerMove(
+                    printerId: widget.printerId,
+                  ),
+                  ControllerTab.filament => ControllerFilament(
+                    printerId: widget.printerId,
+                  ),
+                  ControllerTab.prints => ControllerPrints(
+                    printerId: widget.printerId,
+                    view: _printsView,
+                    onView: _selectPrintsView,
+                  ),
+                  ControllerTab.settings => const ControllerSettings(),
+                },
               ),
-              ControllerTab.heat => ControllerHeat(printerId: widget.printerId),
-              ControllerTab.move => ControllerMove(printerId: widget.printerId),
-              ControllerTab.filament => ControllerFilament(
-                printerId: widget.printerId,
-              ),
-              ControllerTab.prints => ControllerPrints(
-                printerId: widget.printerId,
-                view: _printsView,
-                onView: _selectPrintsView,
-              ),
-              ControllerTab.settings => const ControllerSettings(),
-            },
+            ),
           );
     // `pop`, not `maybePop`: the panel's Exit is tapped while it is open, when
     // the PopScope below would take a `maybePop` for a request to close it.

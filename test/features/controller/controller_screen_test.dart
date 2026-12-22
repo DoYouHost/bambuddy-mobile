@@ -1,7 +1,10 @@
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/features/controller/controller_heat.dart';
+import 'package:bambuddy_mobile/features/controller/controller_overview.dart';
 import 'package:bambuddy_mobile/features/controller/controller_picker.dart';
+import 'package:bambuddy_mobile/features/controller/controller_settings.dart';
 import 'package:bambuddy_mobile/features/controller/controller_rail.dart';
 import 'package:bambuddy_mobile/features/controller/controller_screen.dart';
 import 'package:bambuddy_mobile/features/dashboard/providers.dart';
@@ -127,6 +130,95 @@ void main() {
     expect(find.text('X1C Warsztat'), findsOneWidget);
     expect(find.text('X1C'), findsOneWidget);
     expect(find.text(pl.controllerTabOverview), findsOneWidget);
+  });
+
+  group('changing the tab', () {
+    /// The rail's panel, then a tab in it; the panel closes with the choice.
+    Future<void> chooseTab(WidgetTester tester, String tab) async {
+      await openPanel(tester);
+      await tester.tap(byLogId('controller.panel_$tab'));
+      await tester.pump();
+    }
+
+    testWidgets('the old tab fades out and goes, the new one is mounted at '
+        'once and fades in', (tester) async {
+      await pumpController(tester);
+      await open(tester);
+      expect(find.byType(ControllerOverview), findsOneWidget);
+
+      await chooseTab(tester, 'heat');
+      await tester.pump(const Duration(milliseconds: 20));
+
+      expect(find.byType(ControllerHeat), findsOneWidget, reason: 'mounted');
+      expect(find.byType(ControllerOverview), findsOneWidget, reason: 'going');
+
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(find.byType(ControllerOverview), findsNothing, reason: 'gone');
+      expect(find.byType(ControllerHeat), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(ControllerHeat), findsOneWidget);
+    });
+
+    testWidgets('only the tab on view is mounted once the change is over', (
+      tester,
+    ) async {
+      await pumpController(tester);
+      await open(tester);
+
+      await chooseTab(tester, 'heat');
+      await tester.pumpAndSettle();
+      await chooseTab(tester, 'settings');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ControllerSettings), findsOneWidget);
+      expect(find.byType(ControllerHeat), findsNothing);
+      expect(find.byType(ControllerOverview), findsNothing);
+    });
+
+    testWidgets('another choice in the middle of a change ends on that tab '
+        'alone', (tester) async {
+      await pumpController(tester);
+      await open(tester);
+
+      await chooseTab(tester, 'heat');
+      await tester.pump(const Duration(milliseconds: 100));
+      await chooseTab(tester, 'settings');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ControllerSettings), findsOneWidget);
+      expect(find.byType(ControllerHeat), findsNothing);
+      expect(find.byType(ControllerOverview), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('is at once where the system turned animations off', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpController(tester);
+      await open(tester);
+
+      await chooseTab(tester, 'heat');
+      await tester.pump();
+
+      expect(find.byType(ControllerHeat), findsOneWidget);
+      expect(find.byType(ControllerOverview), findsNothing);
+    });
+
+    testWidgets('a tab that is chosen again is left as it is', (tester) async {
+      await pumpController(tester);
+      await open(tester);
+
+      await chooseTab(tester, 'overview');
+
+      expect(find.byType(ControllerOverview), findsOneWidget);
+      expect(tester.hasRunningAnimations, isFalse);
+    });
   });
 
   testWidgets('a camera cutout at the side does not push the content in', (
