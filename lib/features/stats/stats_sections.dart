@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app_util/app_util.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1198,13 +1199,23 @@ class _ColorChip extends StatelessWidget {
 // ── Bar histograms (duration / habits / time of day) ──────────────────
 
 /// Shared bar chart with X-axis labels.
-class _BarHistogram extends StatelessWidget {
+///
+/// The bars draw themselves once, the first time the card is built: one after
+/// another from the left, over the same 0.9 s as the lines and rings. When the
+/// values change (another metric, another range) the old bars fall to the
+/// baseline, the axis changes on the empty chart, and the new bars grow in the
+/// same wave. Drawn here and not by `fl_chart`, which would slide every bar
+/// while the axis numbers hop with its scale.
+class _BarHistogram extends StatefulWidget {
   const _BarHistogram({
+    required this.id,
     required this.values,
     required this.labels,
     this.everyLabel = 1,
   });
 
+  /// Names this chart for [StatsMotion]: only its first showing is drawn.
+  final String id;
   final List<double> values;
   final List<String> labels;
 
@@ -1212,70 +1223,195 @@ class _BarHistogram extends StatelessWidget {
   final int everyLabel;
 
   @override
+  State<_BarHistogram> createState() => _BarHistogramState();
+}
+
+class _BarHistogramState extends State<_BarHistogram>
+    with TickerProviderStateMixin {
+  /// The old bars falling to the baseline.
+  static const _fallDuration = Duration(milliseconds: 200);
+
+  /// The share of the wave one bar takes to grow ([DashMotion.value] of it).
+  static final _barShare =
+      DashMotion.value.inMilliseconds / StatsRevealIn.duration.inMilliseconds;
+
+  late final AnimationController _grow;
+  late final AnimationController _fall;
+  late final bool _play;
+  bool _started = false;
+
+  /// The values that stand, or are growing, on the chart.
+  late List<double> _rest;
+
+  /// While the old bars fall: their heights when the fall began, and the top of
+  /// the axis they stood on. Null the rest of the time.
+  List<double>? _falling;
+  double _fallingTop = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _rest = widget.values;
+    _grow = AnimationController(vsync: this, duration: StatsRevealIn.duration);
+    _fall = AnimationController(vsync: this, duration: _fallDuration)
+      ..addStatusListener((status) {
+        if (status != AnimationStatus.completed) return;
+        _falling = null;
+        _grow.forward(from: 0);
+      });
+    _play = StatsMotion.of(context).claim(widget.id);
+  }
+
+  // The system setting is read from the context, which `initState` may not do.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = DashMotion.reduced(context);
+    if (_started) {
+      // Turned on mid-run: stand at the values now.
+      if (reduced) _settle();
+      return;
+    }
+    _started = true;
+    if (_play && !reduced) {
+      _grow.forward();
+    } else {
+      _grow.value = 1;
+    }
+  }
+
+  @override
+  void didUpdateWidget(_BarHistogram old) {
+    super.didUpdateWidget(old);
+    if (listEquals(widget.values, _rest)) return;
+    if (DashMotion.reduced(context)) {
+      _rest = widget.values;
+      _settle();
+      return;
+    }
+    // Whatever is drawn now falls, so a change in the middle of a growth or of
+    // a fall does not jump.
+    final (heights, top) = _drawn();
+    _falling = heights;
+    _fallingTop = top;
+    _rest = widget.values;
+    _grow.stop();
+    _fall.forward(from: 0);
+  }
+
+  void _settle() {
+    _fall.stop();
+    _falling = null;
+    _grow.value = 1;
+  }
+
+  @override
+  void dispose() {
+    _grow.dispose();
+    _fall.dispose();
+    super.dispose();
+  }
+
+  static double _topOf(List<double> values) =>
+      values.fold<double>(1, math.max) * 1.2;
+
+  /// The heights to draw now, and the top of the axis they are drawn on.
+  (List<double>, double) _drawn() {
+    final falling = _falling;
+    if (falling != null) {
+      final left = 1 - DashMotion.curve.transform(_fall.value);
+      return ([for (final h in falling) h * left], _fallingTop);
+    }
+    final n = _rest.length;
+    return (
+      [for (var i = 0; i < n; i++) _rest[i] * _grown(i, n)],
+      _topOf(_rest),
+    );
+  }
+
+  /// How far bar [i] of [n] has grown: each starts a little after the last.
+  double _grown(int i, int n) {
+    final wave = _grow.value;
+    if (wave >= 1) return 1;
+    final start = n > 1 ? i * (1 - _barShare) / (n - 1) : 0.0;
+    return DashMotion.curve.transform(
+      ((wave - start) / _barShare).clamp(0.0, 1.0),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final axisStyle = t.monoMicro;
-    final maxY = values.fold<double>(1, math.max);
+    final labels = widget.labels;
+    final everyLabel = widget.everyLabel;
     return SizedBox(
       height: DashSize.d160,
-      child: BarChart(
-        BarChartData(
-          alignment: BarChartAlignment.spaceAround,
-          maxY: maxY * 1.2,
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          barTouchData: BarTouchData(enabled: false),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            rightTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: DashSize.d32,
-                getTitlesWidget: (v, meta) => v == meta.max
-                    ? const SizedBox.shrink()
-                    : Text(v.toInt().toString(), style: axisStyle),
-              ),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: DashSize.d24,
-                getTitlesWidget: (v, meta) {
-                  final i = v.round();
-                  if (i < 0 || i >= labels.length) {
-                    return const SizedBox.shrink();
-                  }
-                  if (i % everyLabel != 0) return const SizedBox.shrink();
-                  return Padding(
-                    padding: const EdgeInsets.only(top: DashSpace.xs),
-                    child: Text(labels[i], style: axisStyle),
-                  );
-                },
-              ),
-            ),
-          ),
-          barGroups: [
-            for (var i = 0; i < values.length; i++)
-              BarChartGroupData(
-                x: i,
-                barRods: [
-                  BarChartRodData(
-                    toY: values[i],
-                    color: t.accentGreen,
-                    width: DashSize.d12,
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(DashRadius.xs),
-                    ),
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_grow, _fall]),
+        builder: (context, _) {
+          final (heights, top) = _drawn();
+          return BarChart(
+            duration: Duration.zero,
+            BarChartData(
+              alignment: BarChartAlignment.spaceAround,
+              maxY: top,
+              gridData: const FlGridData(show: false),
+              borderData: FlBorderData(show: false),
+              barTouchData: BarTouchData(enabled: false),
+              titlesData: FlTitlesData(
+                topTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                rightTitles: const AxisTitles(
+                  sideTitles: SideTitles(showTitles: false),
+                ),
+                leftTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: DashSize.d32,
+                    getTitlesWidget: (v, meta) => v == meta.max
+                        ? const SizedBox.shrink()
+                        : Text(v.toInt().toString(), style: axisStyle),
                   ),
-                ],
+                ),
+                bottomTitles: AxisTitles(
+                  sideTitles: SideTitles(
+                    showTitles: true,
+                    reservedSize: DashSize.d24,
+                    getTitlesWidget: (v, meta) {
+                      final i = v.round();
+                      if (i < 0 || i >= labels.length) {
+                        return const SizedBox.shrink();
+                      }
+                      if (i % everyLabel != 0) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: DashSpace.xs),
+                        child: Text(labels[i], style: axisStyle),
+                      );
+                    },
+                  ),
+                ),
               ),
-          ],
-        ),
+              barGroups: [
+                for (var i = 0; i < heights.length; i++)
+                  BarChartGroupData(
+                    x: i,
+                    barRods: [
+                      BarChartRodData(
+                        toY: heights[i],
+                        color: t.accentGreen,
+                        width: DashSize.d12,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(DashRadius.xs),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -1292,6 +1428,7 @@ class DurationHistogramCard extends StatelessWidget {
     return SectionCard(
       title: l10n.statsPrintDuration,
       child: _BarHistogram(
+        id: 'duration_histogram',
         values: data.durationBuckets.map((e) => e.toDouble()).toList(),
         labels: durationBucketLabels,
       ),
@@ -1324,6 +1461,7 @@ class _HabitsCardState extends State<HabitsCard> {
         onChanged: (m) => setState(() => _metric = m),
       ),
       child: _BarHistogram(
+        id: 'habits_histogram',
         values: [
           for (final b in widget.data.byWeekday) _metric.of(b).toDouble(),
         ],
@@ -1345,6 +1483,7 @@ class TimeOfDayCard extends StatelessWidget {
     return SectionCard(
       title: l10n.statsPrintTimeOfDay,
       child: _BarHistogram(
+        id: 'time_of_day_histogram',
         values: data.byHour.map((e) => e.toDouble()).toList(),
         labels: [
           for (var h = 0; h < 24; h++) h % 6 == 0 ? fmt.hourOfDay(h) : '',

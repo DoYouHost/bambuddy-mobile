@@ -169,7 +169,9 @@ The app only chooses where a value follows data.
   that follows data: `DashProgressBar`, the glyph's progress ring, a rolling
   digit. A frame that changes several of them moves them together, which is why a
   bar and the figures beside it arrive at the same moment. Nothing in `lib/` types
-  its own `Duration` for an animation.
+  its own `Duration` for an animation that follows data; the statistics charts' draws
+  (`StatsRevealIn`, `HeatGrid`, the bars' fall) are longer than a value change and keep
+  their own constants.
 - **A figure that changes goes through `DashRollingText`**, not `Text`: the
   percentage, the time left, the clock, the layer count and the temperatures. Only
   the characters that differ from the ones in the same place roll (compared from
@@ -452,8 +454,14 @@ The app only chooses where a value follows data.
   `Container` per cell: it has up to 371 cells and all of them animate; a new colour of
   the same grid fades, another shape replaces it. The first three cards rise like the
   archive's (`StatsMotion.entranceOpen`, one second, started while the screen is the one on
-  screen). Not moved: the histograms and the habits and time-of-day charts (fl_chart's
-  150 ms default), and the failure analysis card.
+  screen). The three bar charts (print duration, habits, time of day) draw their own
+  bars: `fl_chart`'s morph is off (`Duration.zero`) because it slides every bar while the
+  axis numbers hop with the new scale. A first showing grows the bars one after another
+  from the left over the same 0.9 s as the lines; a change of metric or range lets the
+  drawn bars fall to the baseline (0.2 s), changes the axis on the empty chart, and grows
+  the new bars in the same wave, so a change mid-fall or mid-growth falls from what is
+  on screen. Identical figures (a refresh) do nothing. Not moved: the failure analysis
+  card.
 - **Projects and Finance** take the archive's pieces. The project list and the ledger
   rise their first screenful (`_entranceOpen`, one second from the first rows) and
   `FilterFade.box` dims them on a change of status, type or cost center. Counts, the

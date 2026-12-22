@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/format/datetime_format.dart';
 import 'package:bambuddy_mobile/core/models/archive_slim.dart';
 import 'package:bambuddy_mobile/core/models/archive_stats.dart';
 import 'package:bambuddy_mobile/core/models/failure_analysis.dart';
@@ -8,12 +9,14 @@ import 'package:bambuddy_mobile/core/models/supplier.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/common/progress_ring.dart';
 import 'package:bambuddy_mobile/features/stats/stats_common.dart';
+import 'package:bambuddy_mobile/features/stats/stats_computed.dart';
 import 'package:bambuddy_mobile/features/stats/stats_heat_grid.dart';
 import 'package:bambuddy_mobile/features/stats/stats_motion.dart';
 import 'package:bambuddy_mobile/features/stats/stats_providers.dart';
 import 'package:bambuddy_mobile/features/stats/stats_sections.dart';
 import 'package:bambuddy_mobile/features/stats/statistics_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -974,6 +977,317 @@ void main() {
       expect(p.tint.value, 1);
       expect(p.from, p.to);
       expect(p.to, hasLength(21));
+    });
+  });
+
+  group('the bar charts', () {
+    Widget card(
+      StatsComputed data, {
+      bool reduced = false,
+      StatsMotion? motion,
+    }) => StatsMotionScope(
+      motion: motion ?? StatsMotion(),
+      child: plApp(
+        Scaffold(
+          body: Builder(
+            builder: (context) =>
+                HabitsCard(data: data, fmt: DateTimeFormats.of(context)),
+          ),
+        ),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+          child: child!,
+        ),
+      ),
+    );
+
+    StatsComputed fixture({bool heavy = false}) =>
+        StatsComputed.from(_slim(heavyFirst: heavy));
+
+    BarChartData chart(WidgetTester tester) =>
+        tester.widget<BarChart>(find.byType(BarChart)).data;
+
+    List<double> heights(WidgetTester tester) => [
+      for (final g in chart(tester).barGroups) g.barRods.single.toY,
+    ];
+
+    double top(WidgetTester tester) => chart(tester).maxY;
+
+    Future<void> tapMetric(WidgetTester tester, String label) =>
+        tester.tap(find.text(label));
+
+    Future<void> after(WidgetTester tester, int ms) =>
+        tester.pump(Duration(milliseconds: ms));
+
+    List<double> prints(StatsComputed d) => [
+      for (final b in d.byWeekday) b.prints.toDouble(),
+    ];
+    List<double> grams(StatsComputed d) => [
+      for (final b in d.byWeekday) b.grams,
+    ];
+    double axisOf(List<double> v) =>
+        v.fold<double>(1, (a, b) => a > b ? a : b) * 1.2;
+
+    testWidgets('draw themselves from the left, one bar after another, on '
+        'their first showing', (tester) async {
+      final data = fixture();
+      await tester.pumpWidget(card(data));
+      await tester.pump();
+      expect(heights(tester), everyElement(0));
+      expect(
+        top(tester),
+        axisOf(grams(data)),
+        reason: 'the axis is not part of it',
+      );
+
+      await after(tester, 300);
+      final mid = heights(tester);
+      expect(mid.first, greaterThan(0));
+      expect(mid.last, 0, reason: 'the last bar has not started');
+
+      await tester.pumpAndSettle();
+      expect(heights(tester), grams(data));
+    });
+
+    testWidgets('are not also slid by fl_chart', (tester) async {
+      await tester.pumpWidget(card(fixture()));
+
+      expect(
+        tester.widget<BarChart>(find.byType(BarChart)).duration,
+        Duration.zero,
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('are there at once where animations are off', (tester) async {
+      final data = fixture();
+      await tester.pumpWidget(card(data, reduced: true));
+      await tester.pump();
+
+      expect(heights(tester), grams(data));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('are not drawn again when the card is built again', (
+      tester,
+    ) async {
+      final motion = StatsMotion();
+      final data = fixture();
+      await tester.pumpWidget(card(data, motion: motion));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+
+      await tester.pumpWidget(card(data, motion: motion));
+      await tester.pump();
+
+      expect(heights(tester), grams(data));
+    });
+
+    testWidgets('another metric: the old bars fall, then the new ones grow '
+        'on the new axis', (tester) async {
+      final data = fixture();
+      await tester.pumpWidget(card(data));
+      await tester.pumpAndSettle();
+      final before = heights(tester);
+
+      await tapMetric(tester, pl.statsMetricPrints);
+      await tester.pump();
+      await after(tester, 100);
+      final falling = heights(tester);
+      for (var i = 0; i < before.length; i++) {
+        expect(falling[i], lessThan(before[i]), reason: 'bar $i');
+        expect(
+          falling[i],
+          greaterThan(0),
+          reason: 'bar $i not yet on the floor',
+        );
+      }
+      expect(top(tester), axisOf(grams(data)), reason: 'still the old axis');
+
+      await after(tester, 150);
+      expect(
+        top(tester),
+        axisOf(prints(data)),
+        reason: 'the axis moved while empty',
+      );
+      expect(heights(tester), everyElement(0));
+      await after(tester, 100);
+      final growing = heights(tester);
+      expect(growing.first, greaterThan(0));
+      expect(growing.last, 0);
+
+      await tester.pumpAndSettle();
+      expect(heights(tester), prints(data));
+    });
+
+    testWidgets('a second change while the bars fall goes on from where they '
+        'are', (tester) async {
+      final data = fixture();
+      await tester.pumpWidget(card(data));
+      await tester.pumpAndSettle();
+
+      await tapMetric(tester, pl.statsMetricPrints);
+      await tester.pump();
+      await after(tester, 100);
+      final seen = heights(tester);
+
+      await tapMetric(tester, pl.statsMetricTime);
+      await tester.pump();
+
+      expect(heights(tester), seen);
+      expect(top(tester), axisOf(grams(data)));
+
+      await after(tester, 100);
+      final lower = heights(tester);
+      for (var i = 0; i < seen.length; i++) {
+        expect(lower[i], lessThan(seen[i]), reason: 'bar $i keeps falling');
+        expect(lower[i], greaterThan(0), reason: 'bar $i is not down yet');
+      }
+      expect(top(tester), axisOf(grams(data)), reason: 'still the old axis');
+
+      await tester.pumpAndSettle();
+      expect(heights(tester), [
+        for (final b in data.byWeekday) b.seconds.toDouble(),
+      ]);
+    });
+
+    testWidgets('a change while the new bars grow lets what is drawn fall, '
+        'with no jump', (tester) async {
+      final data = fixture();
+      await tester.pumpWidget(card(data));
+      await tester.pumpAndSettle();
+
+      await tapMetric(tester, pl.statsMetricPrints);
+      await tester.pump();
+      await after(tester, 250);
+      await after(tester, 500);
+      final seen = heights(tester);
+      expect(seen.first, greaterThan(0));
+      expect(seen.last, lessThan(prints(data).last));
+
+      await tapMetric(tester, pl.statsMetricTime);
+      await tester.pump();
+
+      expect(heights(tester), seen);
+      expect(top(tester), axisOf(prints(data)));
+
+      await after(tester, 100);
+      final falling = heights(tester);
+      for (var i = 0; i < seen.length; i++) {
+        if (seen[i] == 0) continue;
+        expect(falling[i], lessThan(seen[i]), reason: 'bar $i falls');
+        expect(falling[i], greaterThan(0), reason: 'bar $i is not down yet');
+      }
+      expect(top(tester), axisOf(prints(data)), reason: 'still the old axis');
+
+      await tester.pumpAndSettle();
+      expect(heights(tester), [
+        for (final b in data.byWeekday) b.seconds.toDouble(),
+      ]);
+    });
+
+    testWidgets('another metric is a plain change where animations are off', (
+      tester,
+    ) async {
+      final data = fixture();
+      await tester.pumpWidget(card(data, reduced: true));
+      await tester.pumpAndSettle();
+
+      await tapMetric(tester, pl.statsMetricPrints);
+      await tester.pump();
+
+      expect(heights(tester), prints(data));
+      expect(top(tester), axisOf(prints(data)));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a new range with other figures: the bars fall and grow', (
+      tester,
+    ) async {
+      final first = fixture();
+      final other = fixture(heavy: true);
+      expect(grams(other), isNot(grams(first)));
+      await tester.pumpWidget(card(first));
+      await tester.pumpAndSettle();
+      final before = heights(tester);
+
+      await tester.pumpWidget(card(other));
+      await tester.pump();
+      await after(tester, 100);
+      for (var i = 0; i < before.length; i++) {
+        expect(heights(tester)[i], lessThan(before[i]), reason: 'bar $i');
+        expect(heights(tester)[i], greaterThan(0), reason: 'bar $i is up');
+      }
+
+      await tester.pumpAndSettle();
+      expect(heights(tester), grams(other));
+    });
+
+    testWidgets('the same figures again leave the bars alone', (tester) async {
+      await tester.pumpWidget(card(fixture()));
+      await tester.pumpAndSettle();
+      final before = heights(tester);
+
+      await tester.pumpWidget(card(fixture()));
+      await tester.pump();
+
+      await after(tester, 100);
+      expect(heights(tester), before);
+    });
+
+    testWidgets('leaving mid-fall is clean', (tester) async {
+      await tester.pumpWidget(card(fixture()));
+      await tester.pumpAndSettle();
+      await tapMetric(tester, pl.statsMetricPrints);
+      await tester.pump();
+      await after(tester, 100);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the system turning animations off mid-fall puts the new '
+        'bars up at once', (tester) async {
+      final data = fixture();
+      await tester.pumpWidget(card(data));
+      await tester.pumpAndSettle();
+      await tapMetric(tester, pl.statsMetricPrints);
+      await tester.pump();
+      await after(tester, 100);
+
+      await tester.pumpWidget(card(data, reduced: true));
+      await tester.pump();
+
+      expect(heights(tester), prints(data));
+      expect(top(tester), axisOf(prints(data)));
+      await tester.pumpAndSettle();
+      expect(heights(tester), prints(data));
+    });
+
+    testWidgets('on the screen, the first showing is drawn too', (
+      tester,
+    ) async {
+      await open(tester, settle: false);
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      List<List<double>> all() => [
+        for (final c in tester.widgetList<BarChart>(find.byType(BarChart)))
+          [for (final g in c.data.barGroups) g.barRods.single.toY],
+      ];
+      final mid = all();
+      expect(mid, hasLength(3));
+      expect(mid[1].first, greaterThan(0));
+      expect(mid[1].last, 0, reason: 'the wave has not reached the last bar');
+
+      await tester.pumpAndSettle();
+      final done = all();
+      for (var i = 0; i < 3; i++) {
+        expect(mid[i].any((h) => h > 0), isTrue, reason: 'chart $i has begun');
+        expect(done[i].any((h) => h > 0), isTrue, reason: 'chart $i has data');
+        expect(mid[i], isNot(done[i]), reason: 'chart $i was still drawing');
+      }
     });
   });
 }
