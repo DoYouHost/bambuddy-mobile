@@ -471,5 +471,41 @@ The app only chooses where a value follows data.
   mounted together for 90 ms and no longer. Each tab is a `KeyedSubtree` keyed by
   `ControllerTab`; a widget without a key is refused. The numbers are shared with the
   stack in `fade_through.dart`, so the two cannot drift apart.
-- **Not covered:** the wall mode and the watch keep their own, still values;
-  `lib/wear/` does not use the shared widgets.
+- **The wall mode** (`lib/features/wall/`) is looked at from across a room and
+  nobody touches it, so a motion there answers one question, "what changed?", and
+  ends. Nothing loops: an always-on screen that redraws all night for a glow is what
+  this rules out (a breathing dot was looked at and dropped), and the burn-in guard's
+  2 px step every 3 minutes stays a jump, which nobody sees.
+  - **Figures:** the percentage, time left and layer roll (`DashRollingText`), the
+    bar glides, and the counts in the panel and on the rail roll, the rail's colour
+    moving with a fault.
+  - **A print that ends** while the wall watches: `WallHalo` sends one green ring off
+    the tile, the percentage gives way to a tick that is drawn on, the state pill
+    crossfades. **A fault that appears** does the same in red, twice, and its pill pops
+    in and the border comes in over a tint. A tile built already finished, or already
+    faulted, or hit by the frames that follow, stays still: `_signalEpoch` is bumped
+    only on a change between two frames (`was.isPrinting` then finished; no fault, then
+    one).
+  - **The halo is always a `DecoratedBox`**, an empty shadow at rest: a box that
+    appeared only while a pulse ran would change the tile's tree and build it, camera
+    stream and all, again. The tile's `Stack` children are keyed for the same reason
+    (a fault coming and going shifts the caption's slot otherwise).
+  - **Offline** dims over `DashMotion.value` and the cloud crossfades in; the 15 s
+    debounce is unchanged.
+  - **The panel's lists** (`WallRows`): a row that arrives opens its room and fades in,
+    one that leaves fades out and closes it, and a closing row keeps its place. The
+    list the wall opened with stands as drawn, "nothing here" waits for the last row
+    to close, and two equal rows (the same fault twice) get an index each so their keys
+    differ.
+  - **The side column slides** between rail and panel (`_PanelSlot`), the old shape
+    fading out as the new one fades in. The grid takes the room frame by frame, so
+    every tile's size changes for 450 ms: the camera picture is decoded at a width
+    stepped up to 128 px (`decodeWidth`) instead of at each frame's, and the column
+    count may change on the way, which moves the tiles once.
+  - **First screenful and camera:** the tiles rise in one after another (the
+    dashboard's `DashEntrance` window), and a stream's first frame comes up from black
+    (`MjpegView.fadeIn`, the first frame of a stream only). The fall from a stream to
+    the snapshot stays a cut, with its "paused" pill fading in: crossfading the two is
+    inside `MjpegView`'s own states.
+- **Not covered:** the watch keeps its own, still values; `lib/wear/` does not use the
+  shared widgets.

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +17,7 @@ import '../queue/queue_providers.dart';
 import 'wall_faults.dart';
 import 'wall_layout.dart';
 import 'wall_providers.dart';
+import 'wall_rows.dart';
 import 'wall_tile.dart';
 
 const _landscape = [
@@ -202,17 +204,18 @@ class _WallScreenState extends ConsumerState<WallScreen> {
                   children: [
                     const Expanded(child: _WallGrid()),
                     const SizedBox(width: DashSpace.md),
-                    if (expanded)
-                      _WallPanel(
+                    _PanelSlot(
+                      expanded: expanded,
+                      panel: _WallPanel(
                         settings: _settings,
                         onSettings: _toggleSettings,
                         onCollapse: () => _setExpanded(false),
-                      )
-                    else
-                      _WallRail(
+                      ),
+                      rail: _WallRail(
                         onSettings: _toggleSettings,
                         onExpand: () => _setExpanded(true),
                       ),
+                    ),
                   ],
                 );
               },
@@ -225,7 +228,7 @@ class _WallScreenState extends ConsumerState<WallScreen> {
 }
 
 /// The printers, from the same state the dashboard under the wall polls.
-class _WallGrid extends ConsumerWidget {
+class _WallGrid extends ConsumerStatefulWidget {
   const _WallGrid();
 
   static const _gap = 10.0;
@@ -235,8 +238,17 @@ class _WallGrid extends ConsumerWidget {
   /// 150 % overflowed a seven-printer wall.
   static const _minTileHeight = 120.0;
 
+  /// Tiles past this place arrive together with the last staggered one.
+  static const _staggered = 5;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_WallGrid> createState() => _WallGridState();
+}
+
+class _WallGridState extends ConsumerState<_WallGrid>
+    with DashEntrance<_WallGrid> {
+  @override
+  Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final printers = ref.watch(wallPrintersProvider);
@@ -253,6 +265,7 @@ class _WallGrid extends ConsumerWidget {
         ),
       );
     }
+    armEntrance();
     final inTouchSince = ref
         .read(printerStatusesProvider.notifier)
         .inTouchSince;
@@ -262,34 +275,92 @@ class _WallGrid extends ConsumerWidget {
         ref.watch(wallLiveCameraProvider);
     final minTileHeight = MediaQuery.textScalerOf(
       context,
-    ).scale(_minTileHeight);
+    ).scale(_WallGrid._minTileHeight);
     return LayoutBuilder(
       builder: (context, box) {
         final cols = wallColumns(
           printers.length,
           box.biggest,
-          gap: _gap,
+          gap: _WallGrid._gap,
           minTileHeight: minTileHeight,
         );
         final rows = (printers.length / cols).ceil();
-        final fitted = (box.maxHeight - _gap * (rows - 1)) / rows;
+        final fitted = (box.maxHeight - _WallGrid._gap * (rows - 1)) / rows;
         return GridView.builder(
           padding: EdgeInsets.zero,
           itemCount: printers.length,
+          // A tile hidden before this one moves it up a place; found by its key,
+          // it keeps its state (and its camera stream) instead of being built
+          // again at the new index.
+          findChildIndexCallback: (key) {
+            if (key is! ValueKey<int>) return null;
+            final at = printers.indexWhere((p) => p.printer.id == key.value);
+            return at < 0 ? null : at;
+          },
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: cols,
-            crossAxisSpacing: _gap,
-            mainAxisSpacing: _gap,
+            crossAxisSpacing: _WallGrid._gap,
+            mainAxisSpacing: _WallGrid._gap,
             mainAxisExtent: fitted < minTileHeight ? minTileHeight : fitted,
           ),
-          itemBuilder: (_, i) => WallTile(
+          // The first screenful rises in one tile after another; a tile that
+          // scrolls into view later, or a printer shown again, is just there.
+          itemBuilder: (_, i) => DashRiseIn(
             key: ValueKey(printers[i].printer.id),
-            item: printers[i],
-            inTouchSince: inTouchSince,
-            camera: camera,
+            play: entranceOpen,
+            replay: entranceEpoch,
+            delay: DashMotion.stagger * math.min(i, _WallGrid._staggered),
+            child: WallTile(
+              item: printers[i],
+              inTouchSince: inTouchSince,
+              camera: camera,
+            ),
           ),
         );
       },
+    );
+  }
+}
+
+/// The side column between its two shapes: the width slides over
+/// [DashMotion.value] while the old shape fades out and the new one in. Both
+/// keep their own width inside the box, so neither is squeezed on the way.
+///
+/// The grid beside it takes the freed width frame by frame, which is why a
+/// tile's picture is decoded at a stepped width ([decodeWidth]).
+class _PanelSlot extends StatelessWidget {
+  const _PanelSlot({
+    required this.expanded,
+    required this.panel,
+    required this.rail,
+  });
+
+  final bool expanded;
+  final Widget panel;
+  final Widget rail;
+
+  @override
+  Widget build(BuildContext context) {
+    final width = expanded ? WallScreen.panelWidth : WallScreen.railWidth;
+    return ClipRect(
+      child: AnimatedContainer(
+        duration: DashMotion.of(context, DashMotion.value),
+        curve: DashMotion.curve,
+        width: width,
+        child: DashFadeThroughSwitcher(
+          child: KeyedSubtree(
+            key: ValueKey(expanded),
+            child: OverflowBox(
+              // On the screen's edge, so the shape that is closing keeps its
+              // outer side and the one opening grows from it.
+              alignment: AlignmentDirectional.topEnd,
+              minWidth: width,
+              maxWidth: width,
+              child: expanded ? panel : rail,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -410,16 +481,20 @@ class _WallFarm extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionHeader(title: l10n.wallErrorsTitle, count: faults.length),
-        if (faults.isEmpty)
-          _Quiet(l10n.wallNoFaults)
-        else
-          for (final f in faults) _FaultItem(fault: f),
+        WallRows<WallFault>(
+          empty: _Quiet(l10n.wallNoFaults),
+          items: faults,
+          idOf: (f) => (f.printer, f.error),
+          builder: (f) => _FaultItem(fault: f),
+        ),
         const SizedBox(height: DashSpace.lg),
         _SectionHeader(title: l10n.navQueue, count: queue.length),
-        if (queue.isEmpty)
-          _Quiet(l10n.queueEmpty)
-        else
-          for (final q in queue) _QueueRow(item: q),
+        WallRows<QueueItem>(
+          empty: _Quiet(l10n.queueEmpty),
+          items: queue,
+          idOf: (q) => q.id,
+          builder: (q) => _QueueRow(item: q),
+        ),
       ],
     );
   }
@@ -444,7 +519,7 @@ class _SectionHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: SectionLabel(title)),
-          Text('$count', style: t.monoLabel),
+          DashRollingText('$count', style: t.monoLabel),
         ],
       ),
     );
@@ -737,7 +812,16 @@ class _RailCount extends StatelessWidget {
       children: [
         Icon(icon, size: DashIcon.lg, color: color),
         const SizedBox(height: DashSpace.xs),
-        Text('$count', style: t.monoValue.copyWith(color: color)),
+        // The count rolls and its colour moves, so a fault arriving while the
+        // panel is folded is seen on the rail.
+        TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: color),
+          duration: DashMotion.of(context, DashMotion.tint),
+          builder: (context, colour, _) => DashRollingText(
+            '$count',
+            style: t.monoValue.copyWith(color: colour),
+          ),
+        ),
       ],
     );
   }

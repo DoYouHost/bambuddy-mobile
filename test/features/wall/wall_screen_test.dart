@@ -10,6 +10,8 @@ import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/wall/wall_tile.dart';
 import 'package:bambuddy_mobile/features/wall/wall_camera.dart';
 import 'package:bambuddy_mobile/features/wall/wall_providers.dart';
+import 'package:bambuddy_mobile/features/wall/wall_faults.dart';
+import 'package:bambuddy_mobile/features/wall/wall_rows.dart';
 import 'package:bambuddy_mobile/features/wall/wall_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers.dart';
+import '../controller/controller_harness.dart' show rolling;
 
 /// Live statuses, fixed: what the socket would have delivered.
 class _FixedStatuses extends PrinterStatusesNotifier {
@@ -29,6 +32,9 @@ class _FixedStatuses extends PrinterStatusesNotifier {
 
   @override
   Map<int, PrinterStatus> build() => _fixed;
+
+  /// What the socket delivers next.
+  void emit(Map<int, PrinterStatus> next) => state = next;
 }
 
 /// A fixed queue that counts how often the wall asked for it again.
@@ -83,6 +89,7 @@ void main() {
     Map<int, PrinterStatus>? live,
     List<QueueItem> queue = const [],
     Override? profile,
+    bool settle = true,
   }) async {
     _CountingQueue.refreshes = 0;
     useLogicalWindow(tester, size);
@@ -148,7 +155,12 @@ void main() {
       ),
     );
     await tester.tap(find.text('DASHBOARD'));
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      // The route's first frame, where the tiles start their rise.
+      await tester.pump();
+    }
     return container;
   }
 
@@ -723,5 +735,265 @@ void main() {
   test('ScreenAwake on a host without the channel does nothing', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await const ScreenAwake().set(true);
+  });
+
+  group('what moves', () {
+    const fault = HmsError(
+      code: '0x8004',
+      attr: 0x03008004,
+      severity: 2,
+      message: 'Filament ran out',
+    );
+
+    Map<int, PrinterStatus> farm({bool faulty = false}) => {
+      for (final p in _farm)
+        p.printer.id: PrinterStatus(
+          id: p.printer.id,
+          connected: true,
+          state: 'IDLE',
+          hmsErrors: faulty && p.printer.id == 1 ? const [fault] : const [],
+        ),
+    };
+
+    void deliver(ProviderContainer container, Map<int, PrinterStatus> next) =>
+        (container.read(printerStatusesProvider.notifier) as _FixedStatuses)
+            .emit(next);
+
+    /// How much of a tile shows: a tile that has finished rising is no longer
+    /// wrapped in an `Opacity` at all.
+    double opacityOf(WidgetTester tester, String name) {
+      final wrapped = find.ancestor(
+        of: find.text(name),
+        matching: find.byType(Opacity),
+      );
+      return wrapped.evaluate().isEmpty
+          ? 1
+          : tester.widget<Opacity>(wrapped.first).opacity;
+    }
+
+    testWidgets('the first screenful rises in, tile after tile', (
+      tester,
+    ) async {
+      await pumpDashboardWithWall(tester, live: farm(), settle: false);
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(opacityOf(tester, 'X1C-01'), greaterThan(0));
+      expect(
+        opacityOf(tester, 'A1 mini'),
+        0,
+        reason: 'the fourth tile waits its turn',
+      );
+
+      await tester.pumpAndSettle();
+      for (final p in _farm) {
+        expect(opacityOf(tester, p.printer.name), 1);
+      }
+    });
+
+    testWidgets('with animations off the tiles are simply there', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await pumpDashboardWithWall(tester, live: farm(), settle: false);
+
+      expect(opacityOf(tester, 'H2D'), 1);
+    });
+
+    testWidgets('a tile keeps its state when a printer before it is hidden', (
+      tester,
+    ) async {
+      await pumpDashboardWithWall(tester, size: _tablet, live: farm());
+      State tileOf(String name) => tester.state(
+        find.ancestor(of: find.text(name), matching: find.byType(WallTile)),
+      );
+      final before = tileOf('P1S');
+
+      await tester.tap(byLogId('wall.settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'X1C-01'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(WallTile),
+          matching: find.text('X1C-01'),
+        ),
+        findsNothing,
+      );
+      expect(
+        tileOf('P1S'),
+        same(before),
+        reason: 'moved up a place, not built again with its camera stream',
+      );
+    });
+
+    group('the side column', () {
+      Finder slot() => find.byWidgetPredicate(
+        (w) => w.runtimeType.toString() == '_PanelSlot',
+      );
+
+      double width(WidgetTester tester) => tester.getSize(slot()).width;
+
+      testWidgets('slides shut and open instead of jumping', (tester) async {
+        await pumpDashboardWithWall(tester, size: _tablet);
+        expect(width(tester), WallScreen.panelWidth);
+        final gridBefore = tester.getSize(grid()).width;
+
+        await tester.tap(byLogId('wall.panel_collapse'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          width(tester),
+          inExclusiveRange(WallScreen.railWidth, WallScreen.panelWidth),
+        );
+        expect(
+          tester.getSize(grid()).width,
+          greaterThan(gridBefore),
+          reason: 'the grid takes the room as it comes',
+        );
+
+        await tester.pumpAndSettle();
+        expect(width(tester), WallScreen.railWidth);
+
+        await tester.tap(byLogId('wall.panel_expand'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(
+          width(tester),
+          inExclusiveRange(WallScreen.railWidth, WallScreen.panelWidth),
+        );
+        await tester.pumpAndSettle();
+        expect(width(tester), WallScreen.panelWidth);
+      });
+
+      testWidgets('the rail stays on the outer edge while the column shuts', (
+        tester,
+      ) async {
+        await pumpDashboardWithWall(tester, size: _tablet);
+
+        await tester.tap(byLogId('wall.panel_collapse'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(width(tester), greaterThan(WallScreen.railWidth * 2));
+        final icon = tester.getRect(
+          find.byIcon(Icons.format_list_numbered_rounded),
+        );
+        expect(
+          tester.getRect(slot()).right - icon.right,
+          lessThan(WallScreen.railWidth / 2),
+          reason: 'at the screen\'s edge, not left behind the closing gap',
+        );
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('the old shape fades out while the new one fades in', (
+        tester,
+      ) async {
+        await pumpDashboardWithWall(tester, size: _tablet);
+
+        await tester.tap(byLogId('wall.panel_collapse'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+
+        expect(byLogId('wall.panel_collapse'), findsOneWidget);
+        expect(byLogId('wall.panel_expand'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(byLogId('wall.panel_collapse'), findsNothing);
+      });
+
+      testWidgets('with animations off it jumps', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await pumpDashboardWithWall(tester, size: _tablet);
+
+        await tester.tap(byLogId('wall.panel_collapse'));
+        await tester.pump();
+        await tester.pump();
+
+        expect(width(tester), WallScreen.railWidth);
+      });
+    });
+
+    testWidgets(
+      'a fault arriving opens a row in the panel and rolls its count',
+      (tester) async {
+        final container = await pumpDashboardWithWall(
+          tester,
+          size: _tablet,
+          live: farm(),
+        );
+        expect(find.text(pl.wallNoFaults), findsOneWidget);
+
+        deliver(container, farm(faulty: true));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        final rows = find.byWidgetPredicate((w) => w is WallRows<WallFault>);
+        final room = find
+            .descendant(of: rows, matching: find.byType(SizeTransition))
+            .first;
+        final opening = tester.getSize(room).height;
+        expect(opening, greaterThan(0));
+        expect(rolling(tester), isTrue, reason: 'the count 0 → 1 rolls');
+
+        await tester.pumpAndSettle();
+        expect(tester.getSize(room).height, greaterThan(opening));
+        expect(rolling(tester), isFalse);
+      },
+    );
+
+    testWidgets(
+      'a fault arriving moves the rail\'s count, not just changes it',
+      (tester) async {
+        final container = await pumpDashboardWithWall(tester, live: farm());
+        expect(
+          byLogId('wall.panel_expand'),
+          findsOneWidget,
+          reason: 'the rail',
+        );
+
+        deliver(container, farm(faulty: true));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(rolling(tester), isTrue);
+        await tester.pumpAndSettle();
+        expect(rolling(tester), isFalse);
+      },
+    );
+
+    testWidgets('a job joining the queue opens a row and rolls the count', (
+      tester,
+    ) async {
+      final container = await pumpDashboardWithWall(
+        tester,
+        size: _tablet,
+        queue: const [QueueItem(id: 1, position: 1, status: 'pending')],
+        live: farm(),
+      );
+
+      container.read(queueProvider.notifier).state = const AsyncData([
+        QueueItem(id: 1, position: 1, status: 'pending'),
+        QueueItem(id: 2, position: 2, status: 'pending'),
+      ]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final rows = find.byWidgetPredicate((w) => w is WallRows<QueueItem>);
+      expect(
+        find.descendant(of: rows, matching: find.byType(SizeTransition)),
+        findsNWidgets(2),
+      );
+      expect(rolling(tester), isTrue);
+      await tester.pumpAndSettle();
+    });
   });
 }

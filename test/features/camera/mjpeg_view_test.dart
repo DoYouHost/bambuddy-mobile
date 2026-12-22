@@ -33,6 +33,7 @@ void main() {
     WidgetTester tester, {
     String url = 'http://printer.test/stream?token=t',
     int? cacheWidth,
+    bool fadeIn = false,
     bool shown = true,
     bool expand = false,
     Widget? retrying,
@@ -45,6 +46,7 @@ void main() {
     final view = MjpegView(
       url: url,
       cacheWidth: cacheWidth,
+      fadeIn: fadeIn,
       loading: (_) => const Text('connecting'),
       error: (_, _) => const Text('failed'),
       retrying: (_) => retrying ?? const Text('retrying'),
@@ -148,6 +150,105 @@ void main() {
     await tester.pump();
     expect(http.attempts, hasLength(3));
     await quiesce(tester);
+  });
+
+  group('fading in', () {
+    double shown(WidgetTester tester) => tester
+        .widget<Opacity>(
+          find.ancestor(of: find.byType(Image), matching: find.byType(Opacity)),
+        )
+        .opacity;
+
+    testWidgets('the first frame comes up from black, the next ones do not', (
+      tester,
+    ) async {
+      await show(tester, fadeIn: true);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(shown(tester), inExclusiveRange(0, 1));
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown(tester), 1);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(shown(tester), 1, reason: 'a later frame is not a new fade');
+      await quiesce(tester);
+    });
+
+    testWidgets('a picture coming back after a drop is not faded again', (
+      tester,
+    ) async {
+      await show(tester, fadeIn: true);
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      await drop(tester);
+      await tester.pump(const Duration(milliseconds: 101));
+      await tester.pump();
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(shown(tester), 1);
+      await quiesce(tester);
+    });
+
+    testWidgets('a different stream fades in again', (tester) async {
+      await show(tester, fadeIn: true);
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown(tester), 1);
+
+      await show(
+        tester,
+        fadeIn: true,
+        url: 'http://printer.test/other?token=t',
+      );
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(shown(tester), inExclusiveRange(0, 1));
+      await quiesce(tester);
+    });
+
+    testWidgets('with animations off the first frame is simply there', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await show(tester, fadeIn: true);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+
+      expect(shown(tester), 1);
+      await quiesce(tester);
+    });
+
+    testWidgets('left alone it never fades', (tester) async {
+      await show(tester);
+
+      http.attempts.last.add(tinyJpeg());
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(Opacity), findsNothing);
+      await quiesce(tester);
+    });
   });
 
   testWidgets('leaves a status for the caller to act on', (tester) async {

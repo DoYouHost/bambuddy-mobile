@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/dash_theme.dart';
 import 'mjpeg_frames.dart';
 
 /// The server answered, but not with a stream we can show — the status is what
@@ -85,6 +86,7 @@ class MjpegView extends StatefulWidget {
     required this.retrying,
     this.fit,
     this.cacheWidth,
+    this.fadeIn = false,
     this.idleTimeout = const Duration(seconds: 15),
     this.reconnectDelays = const [
       Duration(seconds: 1),
@@ -111,6 +113,11 @@ class MjpegView extends StatefulWidget {
   /// 1080 px wide.
   final int? cacheWidth;
 
+  /// The first frame comes up from black over [DashMotion.value] instead of
+  /// cutting in. Only the first one of this stream: later frames, and the
+  /// picture coming back after a dropped connection, are drawn as they are.
+  final bool fadeIn;
+
   /// How long a live stream may say nothing before it counts as dead. A remote
   /// connection is slow, not silent — 15 s is the same figure the app's HTTP
   /// client uses for a receive.
@@ -131,6 +138,9 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
   /// the error a closed socket raises, above all — is not this stream's news.
   HttpClient? _client;
   Uint8List? _frame;
+
+  /// A frame has been drawn, so a later one does not fade in again.
+  bool _faded = false;
   Object? _error;
   Timer? _reconnect;
   int _attempt = 0;
@@ -192,6 +202,7 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
     _stop();
     _evict(_frame);
     _frame = null;
+    _faded = false;
     _error = null;
     _attempt = 0;
     if (_shown ?? false) unawaited(_start());
@@ -372,11 +383,23 @@ class _MjpegViewState extends State<MjpegView> with WidgetsBindingObserver {
       return widget.error(context, error);
     }
     if (frame == null) return widget.loading(context);
-    final image = Image(
+    final plain = Image(
       image: _image(frame),
       gaplessPlayback: true,
       fit: widget.fit,
     );
+    final begin = _faded ? 1.0 : 0.0;
+    if (widget.fadeIn) _faded = true;
+    final image = !widget.fadeIn
+        ? plain
+        : TweenAnimationBuilder<double>(
+            tween: Tween(begin: begin, end: 1),
+            duration: DashMotion.of(context, DashMotion.value),
+            curve: DashMotion.curve,
+            builder: (context, v, picture) =>
+                Opacity(opacity: v, child: picture),
+            child: plain,
+          );
     if (!_retrying) return image;
     return Stack(
       fit: StackFit.passthrough,

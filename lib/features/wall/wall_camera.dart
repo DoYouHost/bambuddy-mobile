@@ -102,6 +102,7 @@ class _WallCameraState extends ConsumerState<WallCamera> {
       url: '$baseUrl${Endpoints.cameraStream(widget.printerId)}?token=$token',
       fit: BoxFit.cover,
       cacheWidth: widget.cacheWidth,
+      fadeIn: true,
       loading: (_) => const SizedBox.expand(),
       retrying: (_) => const CameraRetryingBadge(),
       error: (context, error) {
@@ -219,14 +220,22 @@ class _SnapshotsState extends State<_Snapshots> {
             // Back to normal size when a zoomed picture falls to snapshots: the
             // pill must be on screen, or a still frame passes for live.
             child: ResetsZoom(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: DashPill(
-                  label: l10n.wallLivePaused,
-                  accent: t.accentOrange,
-                  accentInk: t.accentOrangeInk,
-                  icon: Icons.pause_circle_outline_rounded,
-                  dense: true,
+              // Fades in with the first snapshot, so the stream falling away
+              // reads as a change and not a glitch.
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: DashMotion.of(context, DashMotion.value),
+                curve: DashMotion.curve,
+                builder: (context, v, pill) => Opacity(opacity: v, child: pill),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: DashPill(
+                    label: l10n.wallLivePaused,
+                    accent: t.accentOrange,
+                    accentInk: t.accentOrangeInk,
+                    icon: Icons.pause_circle_outline_rounded,
+                    dense: true,
+                  ),
                 ),
               ),
             ),

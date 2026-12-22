@@ -1,5 +1,3 @@
-import 'package:material_ui/material_ui.dart';
-
 import '../../../core/models/printer_status.dart';
 import '../../../core/theme/dash_theme.dart';
 import '../../../l10n/app_localizations.dart';
@@ -9,7 +7,7 @@ import '../../common/queue_preheat_view.dart';
 /// (`_stateChipLabel`) so every screen that shows a printer says the same thing
 /// about it. [offline] is the debounced answer, not a bare `connected:false`
 /// frame (`OfflineDebounce`).
-Widget printerStatePill(
+DashPill printerStatePill(
   DashTokens t,
   AppLocalizations l10n,
   PrinterStatus? status, {
