@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers.dart';
 
-/// The third rung of the ladder belongs to the flavor (docs/printbuddy-support.md
+/// The third rung of the ladder belongs to the flavor (docs/20-printbuddy-support.md
 /// §4.2): the version table for a Bambuddy, the server's manifest for any other.
 /// What it must never do is let the manifest reach a Bambuddy.
 

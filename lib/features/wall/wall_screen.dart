@@ -25,7 +25,7 @@ const _landscape = [
   DeviceOrientation.landscapeRight,
 ];
 
-/// Always-on farm view for a phone or tablet on a stand (docs/tv-flavor.md
+/// Always-on farm view for a phone or tablet on a stand (docs/40-tv-flavor.md
 /// §13): landscape, no system bars, and the screen held on while the
 /// "keep screen awake" setting says so.
 ///

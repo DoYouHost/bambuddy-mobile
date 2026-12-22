@@ -18,7 +18,7 @@ wear_apk := "build/dist/app-wear-release.apk"
 aab := "build/dist/app-mobile-release.aab"
 wear_aab := "build/dist/app-wear-release.aab"
 repo := "DoYouHost/bambuddy-mobile"
-# Usage statistics (docs/usage-stats.md); the key is this app's, the host is the shared Aptabase server.
+# Usage statistics (docs/30-usage-stats.md); the key is this app's, the host is the shared Aptabase server.
 usage_app_key := "A-SH-1874404113"
 usage_host := "https://stats.doyouhost.dev"
 
@@ -121,7 +121,7 @@ contract-up tag='daily' port='18000':
 contract-down tag='daily':
     bash tool/contract_stack.sh down {{tag}}
 
-# In name order and one file at a time, as CI runs them (docs/dev-environment.md
+# In name order and one file at a time, as CI runs them (docs/30-dev-environment.md
 # says why both matter). Files narrow the run.
 [doc('run the contract tests against the stack contract-up started')]
 [group('1-develop')]
@@ -184,7 +184,7 @@ test-device avd=avd:
 # server_citations_test.dart checks every `file.py::symbol` comment against this
 # clone, so a stale one fails `just test` for a symbol the server has had for days.
 # Fetches dev by name: a clone whose fetch refspec lists only `main` never moves
-# origin/dev on a bare `git fetch` (docs/dev-environment.md).
+# origin/dev on a bare `git fetch` (docs/30-dev-environment.md).
 [doc("clone or fast-forward reference/<server> (bambuddy or printbuddy) to its dev branch")]
 [group('1-develop')]
 reference-pull server='bambuddy':

@@ -87,7 +87,7 @@ ResponseBody heldReply(Completer<void> gate, Object? body) => ResponseBody(
 );
 
 /// Printer firmware kept off the network: the card reads it while it renders. See
-/// "The inert overrides" in docs/test-harness.md.
+/// "The inert overrides" in docs/30-test-harness.md.
 final inertFirmwareOverride = printerFirmwareProvider.overrideWith(
   (ref, id) => null,
 );
@@ -283,7 +283,7 @@ Future<void> pumpPhone(
 
 /// Pumps a wear widget with mock preferences, an in-memory credentials store and
 /// a handle on the container. [wrapInApp] is false for `WearApp`, which builds its
-/// own `MaterialApp`. The scope owns the container on purpose; see docs/test-harness.md.
+/// own `MaterialApp`. The scope owns the container on purpose; see docs/30-test-harness.md.
 /// [animated] is for a screen that never stops animating (an indeterminate bar):
 /// it takes `settle`'s three frames, where `pumpAndSettle` would never return.
 Future<ProviderContainer> pumpWear(
@@ -324,7 +324,7 @@ Future<ProviderContainer> pumpWear(
 }
 
 /// [WearShapeScope] where `WearApp` puts it, above the navigator, so a dialog or
-/// pushed route reads the same shape as its screen. See docs/test-harness.md.
+/// pushed route reads the same shape as its screen. See docs/30-test-harness.md.
 Widget wearShapeBuilder(BuildContext context, Widget? child) =>
     WearShapeScope(child: child!);
 
@@ -467,7 +467,7 @@ void mockImmersiveChannels(
 }
 
 /// The two round faces worth testing against, in physical pixels at density 2;
-/// the small one is the default (see docs/test-harness.md).
+/// the small one is the default (see docs/30-test-harness.md).
 const wearFaceSmall = Size(384, 384);
 const wearFaceLarge = Size(450, 450);
 
@@ -494,7 +494,7 @@ const wearShapeChannel = MethodChannel(
 );
 
 /// Brings [finder] onto the watch face, scrolling the way a user does — into the
-/// middle of the face, not merely the viewport. See docs/test-harness.md.
+/// middle of the face, not merely the viewport. See docs/30-test-harness.md.
 Future<void> revealOnWatch(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty) {
     await tester.scrollUntilVisible(
@@ -513,7 +513,7 @@ Future<void> revealOnWatch(WidgetTester tester, Finder finder) async {
 }
 
 /// Fails unless every corner of [finder]'s box is on the round face's glass. For
-/// anything the layout places itself rather than `WearScrollView`; see docs/test-harness.md.
+/// anything the layout places itself rather than `WearScrollView`; see docs/30-test-harness.md.
 void expectOnGlass(WidgetTester tester, Finder finder, {String? reason}) {
   final face = tester.view.physicalSize / tester.view.devicePixelRatio;
   final centre = Offset(face.width / 2, face.height / 2);
@@ -633,7 +633,7 @@ Override serverProfileOverride([ServerProfile? profile]) =>
     serverProfileProvider.overrideWith(() => _FixedServerProfile(profile));
 
 /// No server configured, so nothing can be fetched. Not optional in a widget test
-/// that renders anything reading the profile; see docs/test-harness.md.
+/// that renders anything reading the profile; see docs/30-test-harness.md.
 final noServerProfileOverride = serverProfileOverride();
 
 /// The fake server, reached over [authMode], which screens and interceptors act on.

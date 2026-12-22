@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers.dart';
 
-/// The behaviour `test/helpers.dart` promises and `docs/test-harness.md`
+/// The behaviour `test/helpers.dart` promises and `docs/30-test-harness.md`
 /// explains: a fake that quietly stopped doing it would make other tests pass
 /// for the wrong reason.
 void main() {

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// The foreground service's lifecycle is one story written from two isolates,
 /// and the log has to read as one: `LogSource` names the subsystem rather than
 /// the writer, so the UI's half files under `fgs` too, with `ui_` verbs that
-/// stay distinct from the service's own (`docs/logging-guide.md`).
+/// stay distinct from the service's own (`docs/20-logging-guide.md`).
 ///
 /// A source scan rather than a widget test: what this guards is the spelling
 /// that reaches a bug report, and the failure it catches — a fourth lifecycle

@@ -311,7 +311,7 @@ class QueueRepository {
 
   /// Whether this server stores the calibration options as `off`/`on`/`auto`. What the
   /// server puts in `bed_levelling` outranks its version number, which cannot be
-  /// trusted here (docs/server-gates.md, `triStateCalibration`). Unknown → the boolean
+  /// trusted here (docs/20-server-gates.md, `triStateCalibration`). Unknown → the boolean
   /// form, which every server accepts.
   late final triStateCapability = ObservedCapability(
     ServerFeature.triStateCalibration,

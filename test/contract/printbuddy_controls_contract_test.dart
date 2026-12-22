@@ -11,7 +11,7 @@ import 'contract_harness.dart';
 /// withhold must be refused or crash (4xx/5xx): if the server grows a method the
 /// app has to read its row again before it offers the control. Run against the
 /// simulated Klipper and the OctoPrint of `tool/contract_stack.sh up printbuddy`.
-/// docs/server-contract-traps.md has the table this keeps true.
+/// docs/10-server-contract-traps.md has the table this keeps true.
 void main() {
   group('printbuddy controls', skip: flavorSkipReason('printbuddy'), () {
     late Dio dio;

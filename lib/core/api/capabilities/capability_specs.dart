@@ -1,10 +1,10 @@
 /// Every [ServerFeature], written once as a question about a server's own
-/// OpenAPI document (docs/printbuddy-support.md §4.2).
+/// OpenAPI document (docs/20-printbuddy-support.md §4.2).
 ///
 /// Each predicate names the route or field the app's gate guards, and is checked
 /// against the documents of five servers in `test/contract/` (Bambuddy 1.2.5,
 /// 1.2.5.7, 1.3.0, daily, Printbuddy). A field in a schema is the right oracle for
-/// the *silent drop* behind most rows (docs/server-gates.md): an old server drops
+/// the *silent drop* behind most rows (docs/20-server-gates.md): an old server drops
 /// an unknown key exactly because its model has no such field.
 ///
 /// Not every row is a predicate. A feature that is a behaviour no document

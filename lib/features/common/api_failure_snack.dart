@@ -10,7 +10,7 @@ import '../../l10n/error_messages.dart';
 export '../../core/api/action_failure.dart' show recordActionFailure;
 
 /// Tells the user an action failed, and records that they were told. The screen
-/// door of the funnel `docs/diagnostics-log.md` describes.
+/// door of the funnel `docs/10-diagnostics-log.md` describes.
 ///
 /// Pass `mounted ? messenger : null`: a null one says the screen went away
 /// while the request was in flight, and the failure is recorded as reaching

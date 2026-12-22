@@ -34,7 +34,7 @@ final _fleet = WearFleet(
   queuePending: 2,
 );
 
-/// Wear OS app quality rows a widget test can check (docs/play-compliance.md).
+/// Wear OS app quality rows a widget test can check (docs/10-play-compliance.md).
 
 void main() {
   final screens = <String, Widget>{

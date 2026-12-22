@@ -2092,7 +2092,7 @@ void main() {
 
   group('how much of the screen it takes', () {
     // Measured at 411 dp wide and 100 % text. A 411 x 900 dp phone leaves about
-    // 650 dp for a card (docs/screens.md, "The dense card").
+    // 650 dp for a card (docs/30-screens.md, "The dense card").
     testWidgets('an idle X2D with its AMS stays under 490 dp', (tester) async {
       await pump(tester);
 

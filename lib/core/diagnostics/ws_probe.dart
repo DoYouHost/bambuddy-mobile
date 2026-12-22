@@ -27,8 +27,8 @@ enum WsDisconnectReason {
 /// Records what the live view is doing: connection attempts, how they ended, and what
 /// frames arrived while they lasted. Writes through `DiagnosticRecorder.active`
 /// rather than holding a store, since a probe outlives any recording. Which frame
-/// fields go in and why repeats collapse: `docs/diagnostics-log.md`
-/// (docs/logging-guide.md, "startActionRecording and the watch socket probe").
+/// fields go in and why repeats collapse: `docs/10-diagnostics-log.md`
+/// (docs/20-logging-guide.md, "startActionRecording and the watch socket probe").
 class WsProbe {
   WsProbe() {
     _live.add(this);

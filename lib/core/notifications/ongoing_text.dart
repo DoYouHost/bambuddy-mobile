@@ -4,7 +4,7 @@ import '../../l10n/app_localizations.dart';
 
 /// What the ongoing print notification says: the phone's foreground service and
 /// the watch's Ongoing Activity both show it, and have to pick the same printer
-/// and call it the same thing (docs/notification-rules.md, "The ongoing notification").
+/// and call it the same thing (docs/20-notification-rules.md, "The ongoing notification").
 class OngoingText {
   const OngoingText({
     required this.lead,

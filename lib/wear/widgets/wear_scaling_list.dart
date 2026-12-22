@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 /// the list Google's Wear OS list guidance prescribes: items shrink and fade
 /// toward the top and bottom of the screen, and the list is anchored on the
 /// middle. Function and parameter names follow the Kotlin source so the two
-/// can be read side by side; `docs/wear-geometry.md` says where each piece is.
+/// can be read side by side; `docs/30-wear-geometry.md` says where each piece is.
 
 /// Side margins of a list, as fractions of the screen width (Google's Wear OS
 /// list guidance; Horologist's `ScalingLazyColumnDefaults`): every item sits

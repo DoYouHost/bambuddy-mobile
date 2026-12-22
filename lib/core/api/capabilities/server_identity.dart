@@ -3,7 +3,7 @@ import 'server_flavor.dart';
 
 /// What `GET /updates/version` says about the server, read once, in one place.
 ///
-/// Two questions are answered separately (docs/printbuddy-support.md §4.1):
+/// Two questions are answered separately (docs/20-printbuddy-support.md §4.1):
 /// whether the answer is *structurally* the contract's ([tryParse]), and which
 /// capability profile it selects ([flavor]).
 final class ServerIdentity {

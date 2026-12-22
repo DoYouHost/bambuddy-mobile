@@ -15,7 +15,7 @@ import 'a11y_harness.dart';
 
 /// Rendered contrast and touch targets, measured on the pixels a screen
 /// paints: the token audit cannot see a colour typed into a widget or text
-/// over a picture. The app-wide coverage plan is docs/plans/a11y-guideline-tests.md;
+/// over a picture. The app-wide coverage plan is docs/40-a11y-guideline-tests.md;
 /// the harness is a11y_harness.dart, the other surfaces live in `<feature>_a11y_test.dart`.
 void main() {
   a11ySurface(

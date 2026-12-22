@@ -20,7 +20,7 @@ class PreviewChoiceTile extends StatelessWidget {
     this.maxPicture,
   });
 
-  /// The diagnostic id of the control, see docs/logging-guide.md.
+  /// The diagnostic id of the control, see docs/20-logging-guide.md.
   final String id;
   final Widget preview;
   final String title;

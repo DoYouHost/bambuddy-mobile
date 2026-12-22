@@ -35,7 +35,7 @@ class PendingWatchConfig extends Notifier<WatchConfig?> {
 
   /// Persist [config] as this watch's server, clear the offer and re-read the
   /// profile so the app re-routes. Rethrows what secure storage threw, and a failure
-  /// leaves the offer standing (docs/wear-fleet-poll.md, "Adopting a pushed config").
+  /// leaves the offer standing (docs/30-wear-fleet-poll.md, "Adopting a pushed config").
   ///
   /// Queued: `WearApp` adopts every push as it arrives, and the phone sends two
   /// within milliseconds when both certificates change. Run side by side, the
@@ -64,7 +64,7 @@ class PendingWatchConfig extends Notifier<WatchConfig?> {
 }
 
 /// Transport for everything the watch asks of the server: relay through the phone
-/// first, direct REST as fallback. Not `autoDispose` (docs/wear-fleet-poll.md, "Transport").
+/// first, direct REST as fallback. Not `autoDispose` (docs/30-wear-fleet-poll.md, "Transport").
 final wearTransportProvider = Provider<HybridWearTransport>((ref) {
   final profile = ref.watch(serverProfileProvider);
   // REST needs a configured profile; only called on a branch that has one.
@@ -129,7 +129,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   Timer? _timer;
 
   /// Which run of this notifier is the current one, bumped by every build and every
-  /// poll. Not a one-way "disposed" latch (docs/wear-fleet-poll.md, "three flags and an epoch").
+  /// poll. Not a one-way "disposed" latch (docs/30-wear-fleet-poll.md, "three flags and an epoch").
   int _epoch = 0;
 
   /// Whether the notifier is mounted at all; [_epoch] cannot answer that alone.
@@ -140,7 +140,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   bool _paused = false;
 
   /// Set while the app is in the background with a print running: the Ongoing
-  /// Activity needs the fleet, at [backgroundInterval] (docs/wear-fleet-poll.md, "Background").
+  /// Activity needs the fleet, at [backgroundInterval] (docs/30-wear-fleet-poll.md, "Background").
   bool _background = false;
 
   static const backgroundInterval = Duration(minutes: 5);
@@ -164,11 +164,11 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
       // Painted at once, refreshed underneath through a zero-length timer, since the
       // poll may only start once `build` has returned. Not while paused: the resume
       // hook starts it. In the background poll it does run, once, since the server may
-      // have changed (docs/wear-fleet-poll.md, "build").
+      // have changed (docs/30-wear-fleet-poll.md, "build").
       if (!_paused) _timer = Timer(Duration.zero, refresh);
       return cached;
     }
-    // Fetched even while paused: `build` owes its caller a fleet (docs/wear-fleet-poll.md, "build").
+    // Fetched even while paused: `build` owes its caller a fleet (docs/30-wear-fleet-poll.md, "build").
     final WearFleet fleet;
     try {
       fleet = await _fetch(epoch);
@@ -211,7 +211,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
         fleet?.printers.any((p) => p.status?.isJobActive ?? false) ??
         // Unknown fleet (fetch failed) → poll fast to recover quickly.
         true;
-    // Also slower after a failed poll that left a frame on screen (docs/wear-fleet-poll.md, "Cadence").
+    // Also slower after a failed poll that left a frame on screen (docs/30-wear-fleet-poll.md, "Cadence").
     final interval = (relaying && !active) || (afterFailure && fleet != null)
         ? const Duration(seconds: 30)
         : const Duration(seconds: 5);
@@ -285,7 +285,7 @@ class WearFleetNotifier extends AsyncNotifier<WearFleet> {
   Future<void> refresh() async {
     if (!_alive) return;
     // Nothing may outrun a build: what this wrote would be replaced by the build's own
-    // answer. `isLoading` alone is the guard (docs/wear-fleet-poll.md, "refresh").
+    // answer. `isLoading` alone is the guard (docs/30-wear-fleet-poll.md, "refresh").
     if (state.isLoading) return;
     // Before anything else, or a tick armed earlier matures while this request is out.
     _timer?.cancel();
@@ -448,7 +448,7 @@ bool _isForbidden(Object e) =>
     (e is AppApiException && e.code == AppErrorCode.forbidden);
 
 /// What a screen should draw out of [wearFleetProvider]: an error is always the
-/// answer, never the old frame Riverpod keeps behind it (docs/wear-fleet-poll.md, "WearFleetView.drawable").
+/// answer, never the old frame Riverpod keeps behind it (docs/30-wear-fleet-poll.md, "WearFleetView.drawable").
 extension WearFleetView on AsyncValue<WearFleet> {
   WearFleet? get drawable => hasError ? null : value;
 }

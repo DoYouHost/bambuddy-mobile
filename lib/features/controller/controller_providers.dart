@@ -35,7 +35,7 @@ typedef ControllerPrinter = ({bool rosterKnown, PrinterWithStatus? item});
 /// **The one place the controller is scoped to its printer.** Every other
 /// provider and widget of the controller reads through here, so a fault, a
 /// status or an event of any other printer cannot reach it
-/// ([docs/single-printer-controller.md] §1).
+/// ([docs/30-single-printer-controller.md] §1).
 ///
 /// The live status goes over the roster's, as on the dashboard: the roster alone
 /// is polled once a minute while the socket is up.

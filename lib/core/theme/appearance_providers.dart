@@ -70,7 +70,7 @@ final systemSchemesReaderProvider = Provider<Future<SystemSchemes?> Function()>(
 ///
 /// On the API 35 emulator a wallpaper change recreates the activity, and this
 /// phone flavor's engine with it, so `main()` reads the new palette anyway
-/// (docs/appearance.md). The resume read covers a build that delivers the
+/// (docs/40-appearance.md). The resume read covers a build that delivers the
 /// change without recreating the activity. Not overridden itself: an override
 /// would replace this notifier and its listener.
 final systemSchemesProvider =

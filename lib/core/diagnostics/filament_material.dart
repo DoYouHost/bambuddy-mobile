@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 export 'package:app_diagnostics/app_diagnostics.dart' show logTag, LogTagged;
 
 /// The one piece of card content the diagnostic log is allowed to carry — see
-/// `docs/diagnostics-log.md` for why this exception is safe.
+/// `docs/10-diagnostics-log.md` for why this exception is safe.
 ///
 /// **The closed list is the whole safety argument**, and it is checked on both
 /// sides because [join] is a call site anyone can add to while [split] is what
@@ -100,7 +100,7 @@ class FilamentMaterial {
 /// The material rides *inside* the identifier because semantics is the only
 /// channel the probe has, and `InteractionProbe.decompose` splits it back out.
 /// Why that is safe: `FilamentMaterial`'s closed list, and
-/// `docs/diagnostics-log.md`.
+/// `docs/10-diagnostics-log.md`.
 Widget logTagMaterial(String id, String? material, Widget child) =>
     logTag(FilamentMaterial.join(id, material), child);
 

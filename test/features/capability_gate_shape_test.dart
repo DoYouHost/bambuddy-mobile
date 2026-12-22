@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Server capability gates take one shape: a latch in the repository, a
 /// `capabilityGate(...)` over it, and a screen reading it with `orFalse` or
-/// `offer` (docs/server-gates.md, "From latch to screen").
+/// `offer` (docs/20-server-gates.md, "From latch to screen").
 ///
 /// The two shapes it replaced are what these catch. A `FutureProvider<bool>`
 /// reports a loading frame for an answer it already has, so its control
@@ -53,7 +53,7 @@ void main() {
       isEmpty,
       reason:
           'Put the latch in the repository and write the gate as '
-          'capabilityGate(...) — see docs/server-gates.md.',
+          'capabilityGate(...) — see docs/20-server-gates.md.',
     );
   });
 

@@ -196,7 +196,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           ),
         ],
       ),
-      // Only a build that has somewhere to send to; see docs/usage-stats.md.
+      // Only a build that has somewhere to send to; see docs/30-usage-stats.md.
       if (ref.watch(usageAvailableProvider)) ...[
         const SizedBox(height: DashSpace.xl),
         SettingsSectionHeader(l10n.usageSectionTitle),

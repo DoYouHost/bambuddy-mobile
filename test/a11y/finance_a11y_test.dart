@@ -19,7 +19,7 @@ import 'a11y_harness.dart';
 /// cost center create, edit and private edit, members, wallet adjustment,
 /// manual charge and ledger row edit, each also with its validation messages
 /// or an open select). The demo backend serves billing as state (see
-/// docs/billing.md); the empty and failed states come from a repository that
+/// docs/40-billing.md); the empty and failed states come from a repository that
 /// answers nothing or refuses.
 void main() {
   group('personal view', () {

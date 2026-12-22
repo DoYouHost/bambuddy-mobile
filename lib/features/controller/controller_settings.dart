@@ -12,7 +12,7 @@ import 'controller_providers.dart';
 import 'controller_saver.dart';
 
 /// The controller's own settings, stored on this device
-/// ([docs/single-printer-controller.md] §4).
+/// ([docs/30-single-printer-controller.md] §4).
 class ControllerSettings extends ConsumerStatefulWidget {
   const ControllerSettings({super.key});
 

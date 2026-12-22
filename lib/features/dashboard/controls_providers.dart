@@ -68,7 +68,7 @@ typedef SlotConfigOutcome = ({ActionOutcome outcome, SlotNameOutcome name});
 /// Two answers because the server's 200 only says the command was published. An
 /// `hms[]` fault is the printer's own state, rebuilt from every report it sends,
 /// so one whose cause is still there comes straight back
-/// (docs/server-contract-traps.md, "Clearing HMS errors").
+/// (docs/10-server-contract-traps.md, "Clearing HMS errors").
 typedef HmsClearOutcome = ({ActionOutcome outcome, int? remaining});
 
 /// What happened to the slot→preset mapping.

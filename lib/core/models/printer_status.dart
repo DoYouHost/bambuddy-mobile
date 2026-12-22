@@ -311,7 +311,7 @@ class PrinterStatus {
   final List<(int, int)>? trayChangeLog;
 
   /// The next pause the slicer put into the running print, null when none is
-  /// ahead — and on a server that does not send it (docs/server-gates.md).
+  /// ahead — and on a server that does not send it (docs/20-server-gates.md).
   /// **Not inherited by [mergedWith]**: the server writes the key into every
   /// status, REST and WebSocket alike, with null for "none ahead", so a frame
   /// without a pause is the answer. Carrying the last one forward would keep a

@@ -23,7 +23,7 @@ import 'controller_faults.dart';
 import 'controller_providers.dart';
 
 /// The Overview tab: what the printer is doing and the controls used while it
-/// does it ([docs/single-printer-controller.md] §2). Reads its printer through
+/// does it ([docs/30-single-printer-controller.md] §2). Reads its printer through
 /// [controllerPrinterProvider] only.
 class ControllerOverview extends ConsumerWidget {
   const ControllerOverview({super.key, required this.printerId});

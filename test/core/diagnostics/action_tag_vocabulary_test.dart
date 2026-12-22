@@ -132,7 +132,7 @@ void main() {
   });
 
   test('a tag carries no data and is not a sentence', () {
-    // `docs/diagnostics-log.md`: ids are dotted, lowercase, stable, never
+    // `docs/10-diagnostics-log.md`: ids are dotted, lowercase, stable, never
     // localized, and carry no data — `archive.card`, not `archive.card.MyModel`.
     final grammar = RegExp(r'^[a-z0-9_]+(\.[a-z0-9_]+)*$');
     for (final tag in actions) {

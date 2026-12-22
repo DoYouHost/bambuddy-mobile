@@ -18,7 +18,7 @@ import 'support/demo_session.dart';
 /// dashboard can be looked at. A person reads the result there; the test only
 /// prints what it did.
 ///
-/// The server is the throwaway docker stack of docs/usage-stats.md, reached from
+/// The server is the throwaway docker stack of docs/30-usage-stats.md, reached from
 /// the emulator at 10.0.2.2. Profile mode, so `isDebug` is false and the events
 /// land in the *release* view:
 ///

@@ -126,7 +126,7 @@ String maintenancePayload(Iterable<int> itemIds, {required String serverUrl}) =>
 }
 
 /// The [AuthService] the isolates without Riverpod build; both leave the same mark in
-/// prefs when a rejection is noticed (docs/notification-delivery.md, "Button taps").
+/// prefs when a rejection is noticed (docs/10-notification-delivery.md, "Button taps").
 AuthService backgroundAuthService(
   SharedPreferences prefs,
   CredentialsStore credentials,
@@ -198,7 +198,7 @@ Future<void> handleNotificationAction(NotificationResponse response) async {
 /// Good or Reject tapped on an outcome question, or the notification itself. The
 /// body opens the app; the two buttons record the verdict from here (a reject without
 /// a cause) and take the notification away once the answer landed or no retry can land
-/// it (docs/notification-delivery.md, "Button taps").
+/// it (docs/10-notification-delivery.md, "Button taps").
 Future<void> handleOutcomeAction(NotificationResponse response) async {
   final target = parseOutcomePayload(response.payload);
   if (target == null) return;
@@ -248,7 +248,7 @@ Future<void> handleOutcomeAction(NotificationResponse response) async {
 /// One button tap, run in whichever isolate the plugin delivered it to: recording
 /// first, client from preferences re-read off disk, every failure recorded rather than
 /// thrown. [failedItems] is what the failure record says was still pending; null where
-/// [run] records its items one by one (docs/notification-delivery.md, "Button taps").
+/// [run] records its items one by one (docs/10-notification-delivery.md, "Button taps").
 Future<void> _runAction(
   String actionId, {
   required int items,
@@ -339,7 +339,7 @@ class ServerChanged implements Exception {
 
 /// Runs the remediation action the user tapped on an HMS alert. Stopping a print
 /// never runs from here: it brings the app up to confirm, parked in
-/// [hmsStopRequests] (docs/notification-delivery.md, "Button taps").
+/// [hmsStopRequests] (docs/10-notification-delivery.md, "Button taps").
 Future<void> handleHmsAction(NotificationResponse response) async {
   final actionId = response.actionId;
   if (actionId == null || !actionId.startsWith(hmsActionIdPrefix)) return;
@@ -390,7 +390,7 @@ Future<void> handleHmsAction(NotificationResponse response) async {
 
 /// Handles tapping "Mark Done" on a maintenance notification, from the plugin's
 /// callback isolate: rebuilds everything, resets the item counter, re-arms the dedup
-/// set, dismisses. Errors are swallowed (docs/notification-delivery.md, "Button taps").
+/// set, dismisses. Errors are swallowed (docs/10-notification-delivery.md, "Button taps").
 Future<void> handleMaintenanceAction(NotificationResponse response) async {
   if (response.actionId != maintenancePerformActionId) return;
   final (:itemIds, :server) = parseMaintenancePayload(response.payload);

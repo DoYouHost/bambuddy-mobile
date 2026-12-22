@@ -5,7 +5,7 @@ import '../models/value_equality.dart';
 ///
 /// Paired with the release that introduced it in [ServerVersion.introducedIn].
 /// Why each row exists, what an older server does without it and what being
-/// early costs are in `docs/server-gates.md` — read that before adding a gate.
+/// early costs are in `docs/20-server-gates.md` — read that before adding a gate.
 enum ServerFeature {
   /// `bed_levelling` / `flow_cali` / `nozzle_offset_cali` as `off`/`on`/`auto`
   /// instead of booleans; `auto` is a 422 below it.
@@ -27,7 +27,7 @@ enum ServerFeature {
   printerSensorHistory,
 
   /// `GET /users/slim`. **`StatsRepository` probes for this and must keep
-  /// doing so** — see `docs/server-gates.md`.
+  /// doing so** — see `docs/20-server-gates.md`.
   usersSlimListing,
 
   /// `cost` / `energy_kwh` / `energy_cost` on a print-log entry, plus
@@ -285,7 +285,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
   ///
   /// Thresholds, not observations — the server revealing a capability outranks
   /// this table. Each row's server issue, and what being early costs, are in
-  /// `docs/server-gates.md`.
+  /// `docs/20-server-gates.md`.
   static const introducedIn = <ServerFeature, (int, int, int, int)>{
     ServerFeature.triStateCalibration: (1, 2, 5, 0),
     ServerFeature.chamberTemp65: (1, 2, 6, 0),
@@ -370,7 +370,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
 
   /// Highest chamber target the server will accept, in °C — the one gate no
   /// observation can settle, since the only probe would be a real command
-  /// heating somebody's chamber. See `docs/server-gates.md`.
+  /// heating somebody's chamber. See `docs/20-server-gates.md`.
   int get chamberMaxTargetC => supports(ServerFeature.chamberTemp65)
       ? chamberMaxTargetRaisedC
       : chamberMaxTargetLegacyC;

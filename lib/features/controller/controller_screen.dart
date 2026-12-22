@@ -66,7 +66,7 @@ enum ControllerTab {
 }
 
 /// The single-printer touch screen for a phone on a stand
-/// ([docs/single-printer-controller.md]): landscape, no system bars, the screen
+/// ([docs/30-single-printer-controller.md]): landscape, no system bars, the screen
 /// held on while the setting says so. It is opened for one printer and reads
 /// that printer through [controllerPrinterProvider] only.
 ///

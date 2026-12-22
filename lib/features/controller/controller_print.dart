@@ -96,7 +96,7 @@ ControllerPrintBlock? controllerPrintBlock({
 }
 
 /// The print screen of the single-printer controller
-/// ([docs/single-printer-controller.md]): a library file or an archive, aimed at
+/// ([docs/30-single-printer-controller.md]): a library file or an archive, aimed at
 /// the controller's printer and at no other. Everything the queue form asks is here
 /// or one tap away, laid out for a phone held sideways instead of upright.
 ///

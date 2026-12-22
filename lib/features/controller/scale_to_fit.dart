@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 /// The smallest box the controller's body is laid out in: the body area of the
 /// touch panel whose look the controller borrows. A floor, not the target — the
 /// screens are designed for a phone in landscape
-/// ([docs/single-printer-controller.md]). Below it the whole body shrinks, above
+/// ([docs/30-single-printer-controller.md]). Below it the whole body shrinks, above
 /// it the whole body grows — one factor for every tab, so a button, a font or a
 /// gap is the same size wherever it appears.
 const controllerBodySize = Size(800, 360);

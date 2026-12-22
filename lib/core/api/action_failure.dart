@@ -7,7 +7,7 @@ import 'api_exceptions.dart';
 /// stopped somebody from one a screen absorbed. Here rather than inside
 /// `ActionOutcome.failed` because attached to that factory it marked "a notifier
 /// used the outcome type", which three quarters of our error handling does not.
-/// Both doors and the field list: `docs/diagnostics-log.md`.
+/// Both doors and the field list: `docs/10-diagnostics-log.md`.
 ///
 /// [action] is the control the user touched, in the `logTag` vocabulary;
 /// [shown] is false where the message was built and then not delivered.

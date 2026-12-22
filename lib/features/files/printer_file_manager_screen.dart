@@ -383,7 +383,7 @@ class _PrinterFileManagerScreenState
   /// **The server's own message is deliberately not recorded.** It is worth
   /// showing on screen, but it can name the file it stopped on, and a file name
   /// is the user's own text — the one thing this log refuses to carry
-  /// (`docs/diagnostics-log.md`).
+  /// (`docs/10-diagnostics-log.md`).
   void _recordPreparedDownload(String state) {
     final job = _job;
     DiagnosticRecorder.active?.add(

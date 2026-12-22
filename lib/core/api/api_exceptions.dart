@@ -253,7 +253,7 @@ Future<T?> guardOrNullAllowingForbidden<T>(Future<T?> Function() body) async {
 /// no printer" reaches a report as a screenshot of a working app. The `http`
 /// record shows the failed request but not the decision to carry on without it,
 /// and a `TypeError` from an unreadable response never reaches the probe at all.
-/// Field list: `docs/diagnostics-log.md`.
+/// Field list: `docs/10-diagnostics-log.md`.
 void _logDegraded(String cause, AppApiException? failure) =>
     DiagnosticRecorder.active?.add(
       LogSource.http,

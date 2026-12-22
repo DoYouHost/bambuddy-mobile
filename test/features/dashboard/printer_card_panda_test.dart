@@ -75,7 +75,7 @@ void main() {
     PrinterCommandsRepository? repo,
     _StatusesHandle? statuses,
   }) async {
-    // The narrow phone the layout has to fit (docs/dev-environment.md).
+    // The narrow phone the layout has to fit (docs/30-dev-environment.md).
     tester.view.physicalSize = const Size(360, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

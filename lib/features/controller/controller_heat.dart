@@ -24,7 +24,7 @@ import 'scale_to_fit.dart';
 const _perRow = 2;
 
 /// The Heat tab: every heater with its target, and the fans
-/// ([docs/single-printer-controller.md] §2). Reads its printer through
+/// ([docs/30-single-printer-controller.md] §2). Reads its printer through
 /// [controllerPrinterProvider] only, and shares the height between the two rows
 /// like the Overview does, so it fills the screen and never scrolls; at a large
 /// text size it is a [ControllerPage] instead.

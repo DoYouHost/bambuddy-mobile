@@ -1,5 +1,5 @@
 /// A capability written once, as a question about the server's own OpenAPI
-/// document, true for every server at once (docs/printbuddy-support.md §4.2).
+/// document, true for every server at once (docs/20-printbuddy-support.md §4.2).
 ///
 /// The answer is three-valued. `true` and `false` are findings: the document was
 /// read and the route or field is there, or is not. `null` is "this predicate

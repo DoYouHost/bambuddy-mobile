@@ -42,7 +42,7 @@ The layout and the reasoning behind it are in [AGENTS.md](AGENTS.md) and
 
 - **Branch from `dev` and open the pull request into `dev`**, never `master`.
   `master` only receives release pull requests
-  ([docs/branching.md](docs/branching.md)).
+  ([docs/20-branching.md](docs/20-branching.md)).
 - Keep a pull request to one fix or feature.
 - Code comments, documentation and commit messages are **English**.
 - **Commit messages** are one line, [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
@@ -53,13 +53,13 @@ The layout and the reasoning behind it are in [AGENTS.md](AGENTS.md) and
   (the format is in the `justfile`), then run `just l10n-check`. Translations you cannot write
   are fine to leave to the maintainer: say so in the pull request.
 - **Every new control** (button, field, list tile, sheet) gets a diagnostic id
-  (`logTag('area.thing', …)`), see [docs/logging-guide.md](docs/logging-guide.md).
+  (`logTag('area.thing', …)`), see [docs/20-logging-guide.md](docs/20-logging-guide.md).
 - **Server fields and routes** are copied from the bambuddy server source and the
-  web UI, not guessed. See [docs/server-contract-traps.md](docs/server-contract-traps.md).
+  web UI, not guessed. See [docs/10-server-contract-traps.md](docs/10-server-contract-traps.md).
   A change that reads or writes a new server field also gets a test in
   `test/contract/`, run against a real server (needs Docker):
   `just contract-up`, `just contract-test`, `just contract-down`
-  ([docs/dev-environment.md](docs/dev-environment.md#contract-tests-locally)).
+  ([docs/30-dev-environment.md](docs/30-dev-environment.md#contract-tests-locally)).
 - Parse server timestamps with the helpers in
   [lib/core/models/json_utils.dart](lib/core/models/json_utils.dart), not
   `DateTime.parse`.

@@ -116,7 +116,7 @@ class DemoBackend {
     },
   };
 
-  /// Route families a Printbuddy does not have at all (docs/printbuddy-support.md
+  /// Route families a Printbuddy does not have at all (docs/20-printbuddy-support.md
   /// §3.1): announcements and the 3D Filament Profiles stand-in. A client that
   /// asks is told 404, which is what hides them.
   static const _bambuddyOnlyRoutes = {'announcements', 'threedfp'};

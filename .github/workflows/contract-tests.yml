@@ -7,7 +7,7 @@ name: Contract tests
 # pull request cannot reach anything.
 
 on:
-  # Daily 04:23 UTC, dispatched by Dagu rather than `schedule:` (docs/release.md).
+  # Daily 04:23 UTC, dispatched by Dagu rather than `schedule:` (docs/10-release.md).
   workflow_dispatch:
   pull_request:
     branches: [master]
@@ -355,7 +355,7 @@ jobs:
           docker rm -f "${{ steps.server.outputs.labelprinter }}" >/dev/null 2>&1 || true
           docker rm -f "${{ steps.manyfold.outputs.name }}" >/dev/null 2>&1 || true
 
-  # Printbuddy, the fork (docs/printbuddy-support.md, stage 0): the same API as
+  # Printbuddy, the fork (docs/20-printbuddy-support.md, stage 0): the same API as
   # Bambuddy for the most part. The stack is the one a maintainer starts with
   # `just contract-up printbuddy`, so a failure here reproduces on a laptop.
   printbuddy:

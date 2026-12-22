@@ -1,5 +1,5 @@
 /// The capability specs asked of a REAL server's own OpenAPI document: the
-/// runtime and the oracle are one piece of code (docs/printbuddy-support.md §4.2),
+/// runtime and the oracle are one piece of code (docs/20-printbuddy-support.md §4.2),
 /// so a server whose document stops saying what the app believes fails here
 /// before it reaches a user.
 ///

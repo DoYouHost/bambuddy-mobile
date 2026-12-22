@@ -81,7 +81,7 @@ dependencies:
       ref: v0.17.20
       path: packages/app_news_ui
   # Opt-in, anonymous usage counts sent to a self-hosted Aptabase, shared with
-  # lubelogger-mobile. Its ref moves with the others (see dependency-upgrades.md).
+  # lubelogger-mobile. Its ref moves with the others (see 10-dependency-upgrades.md).
   app_usage:
     git:
       url: https://github.com/DoYouHost/app-shared.git

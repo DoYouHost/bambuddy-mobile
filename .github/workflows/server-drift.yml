@@ -10,7 +10,7 @@
 name: Server drift
 
 on:
-  # Weekly, Monday 06:37 UTC, dispatched by Dagu rather than `schedule:` (docs/release.md).
+  # Weekly, Monday 06:37 UTC, dispatched by Dagu rather than `schedule:` (docs/10-release.md).
   workflow_dispatch:
     inputs:
       from_sha:

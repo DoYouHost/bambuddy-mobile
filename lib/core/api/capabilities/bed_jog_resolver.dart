@@ -1,6 +1,6 @@
 /// Which bed-jog sign the connected server expects — the one answer in the app
 /// whose wrong value moves the machine with no guard behind it
-/// (docs/printbuddy-support.md §4.2, "The bed-jog sign is a safety class").
+/// (docs/20-printbuddy-support.md §4.2, "The bed-jog sign is a safety class").
 ///
 /// Never cached across restarts and never run through a manifest: it is
 /// resolved fresh on every regained contact. The model-independent arithmetic

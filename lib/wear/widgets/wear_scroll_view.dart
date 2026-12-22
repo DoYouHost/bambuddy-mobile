@@ -16,7 +16,7 @@ import 'wear_scroll_indicator.dart';
 /// shrink and fade toward its top and bottom the way Wear OS's `ScalingLazyColumn`
 /// does ([WearScalingSliverList]). **A panel keeps the rectangle**: anything with a
 /// [centerWhenShort] is a fixed layout. Why, and why the insets go on
-/// the viewport rather than on the content, is in `docs/wear-geometry.md`.
+/// the viewport rather than on the content, is in `docs/30-wear-geometry.md`.
 class WearScrollView extends StatefulWidget {
   const WearScrollView({
     super.key,

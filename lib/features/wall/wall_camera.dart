@@ -12,7 +12,7 @@ import '../camera/mjpeg_view.dart';
 import '../camera/zoomable.dart';
 import '../camera/demo_camera_feed.dart';
 
-/// A printer's camera filling its wall tile (docs/tv-flavor.md §13.2, D12).
+/// A printer's camera filling its wall tile (docs/40-tv-flavor.md §13.2, D12).
 ///
 /// Live MJPEG while the stream holds. A stream the backoff cannot bring back
 /// falls to a snapshot every [snapshotEvery] under a "live paused" marker. A

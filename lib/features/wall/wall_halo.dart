@@ -10,7 +10,7 @@ import '../../core/theme/dash_theme.dart';
 /// It plays when [epoch] changes to a new non-zero value, so a tile that is
 /// built already showing the event (a fault that was there before the wall
 /// opened) stays quiet. It never loops: an always-on screen that redraws all
-/// night for a glow nobody is watching is what docs/ui-primitives.md rules out.
+/// night for a glow nobody is watching is what docs/30-ui-primitives.md rules out.
 class WallHalo extends StatefulWidget {
   const WallHalo({
     super.key,

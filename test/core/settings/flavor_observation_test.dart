@@ -25,7 +25,7 @@ class _HeldWrite extends SettingsRepository {
 }
 
 /// What the profile does with the flavor a server reports about itself, and
-/// what that costs the rest of the app (docs/printbuddy-support.md §4.1): a real
+/// what that costs the rest of the app (docs/20-printbuddy-support.md §4.1): a real
 /// flip rebuilds the client — and with it every repository and its latches — and
 /// anything else rebuilds nothing.
 void main() {

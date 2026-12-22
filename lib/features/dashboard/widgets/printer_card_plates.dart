@@ -196,7 +196,7 @@ class _PlateChangerBanner extends ConsumerWidget {
           builder: (context, constraints) {
             // Measured with the style the button renders with (the theme's
             // padding and text), plus slack: collapsing early looks fine, a
-            // wrapped label does not (docs/conventions.md, "Layout and widgets").
+            // wrapped label does not (docs/40-conventions.md, "Layout and widgets").
             final buttonStyle = FilledButtonTheme.of(context).style;
             final padding =
                 buttonStyle?.padding?.resolve(const {}) ??

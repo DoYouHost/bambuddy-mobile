@@ -17,7 +17,7 @@
 # Tag `printbuddy` (or `printbuddy-<docker tag>`, e.g. printbuddy-v0.2.5.7b1) starts
 # vmhomelabde/printbuddy instead, with a real Moonraker on a simulated Klipper and an
 # OctoPrint on its virtual printer next to the stand-in Bambu, and one printer of each
-# provider seeded. docs/printbuddy-support.md, stage 0, says why those two and not
+# provider seeded. docs/20-printbuddy-support.md, stage 0, says why those two and not
 # PrusaLink or Elegoo.
 #
 # The server is published on the docker bridge's gateway, as in CI, and every

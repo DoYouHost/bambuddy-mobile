@@ -28,7 +28,7 @@ import '../../core/models/value_equality.dart';
 const _fullestSpoolGrams = '1000';
 
 /// The Filament tab: the AMS units, one at a time, with their slots
-/// ([docs/single-printer-controller.md] §2). A tap chooses a slot, and Load and
+/// ([docs/30-single-printer-controller.md] §2). A tap chooses a slot, and Load and
 /// Unload under the slots act on it, through the printer card's own commands
 /// (`runSlotCommand`), so the wording, the Filament Track Switch question and
 /// the addressing are the card's. The pencil on a slot opens the card's slot
@@ -408,7 +408,7 @@ class _Pane extends ConsumerWidget {
     final amsId = unit == null ? externalHolderUnit : (unit.id ?? unitIndex!);
     final active = status.activeTray;
     // The card's lock: on while printing, off while paused, which is when a
-    // runout needs a reload ([docs/single-printer-controller.md] §2).
+    // runout needs a reload ([docs/30-single-printer-controller.md] §2).
     final locked = status.isPrinting && !status.isPaused;
     final rack = status.trayLayout.rack;
     final chosen = slot;

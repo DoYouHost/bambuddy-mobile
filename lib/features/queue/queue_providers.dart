@@ -460,7 +460,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
 /// beside it. The caller cancels the timer.
 ///
 /// Not at once: the callers start it from `initState`, where a provider write
-/// throws ([docs/riverpod-traps.md] §2), and `refresh` writes before it awaits.
+/// throws ([docs/20-riverpod-traps.md] §2), and `refresh` writes before it awaits.
 Timer pollQueue(ProviderContainer providers, Duration every) {
   void refresh() {
     if (providers.read(queueProvider).isLoading) return;

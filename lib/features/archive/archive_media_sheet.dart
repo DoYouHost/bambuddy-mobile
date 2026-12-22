@@ -331,7 +331,7 @@ class _ArchiveMediaSheetState extends ConsumerState<_ArchiveMediaSheet> {
   /// Records how a prepared download ended, for a report that says the button
   /// was pressed and then nothing arrived. The server's own message is
   /// deliberately not recorded: it can name the file it stopped on, and a file
-  /// name is the user's own text (`docs/diagnostics-log.md`).
+  /// name is the user's own text (`docs/10-diagnostics-log.md`).
   void _record(String state) {
     DiagnosticRecorder.active?.add(
       LogSource.app,

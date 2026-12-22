@@ -13,7 +13,7 @@ part of 'printer_card.dart';
 /// - the filament, always shown as compact tiles;
 /// - Wi-Fi, the door and the smart plug in the last line.
 ///
-/// The decisions and the sizes are in docs/screens.md ("The dense card").
+/// The decisions and the sizes are in docs/30-screens.md ("The dense card").
 class _DenseCard extends ConsumerWidget {
   const _DenseCard({
     required this.item,

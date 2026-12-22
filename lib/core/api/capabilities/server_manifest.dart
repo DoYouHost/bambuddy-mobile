@@ -1,5 +1,5 @@
 /// What the server's own OpenAPI document says it can do, reduced to the answers
-/// to the app's questions and nothing else (docs/printbuddy-support.md §4.2).
+/// to the app's questions and nothing else (docs/20-printbuddy-support.md §4.2).
 ///
 /// The document is ~1.3 MB; the answers are about fifty booleans and one number.
 /// Only the answers are kept: cached, handed to a gate, written to disk.

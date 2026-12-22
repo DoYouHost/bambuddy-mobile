@@ -8,7 +8,7 @@ import 'wear_shape.dart';
 /// rectangle inscribed in the circle (a list scales instead —
 /// `widgets/wear_scaling_list.dart`). `SafeArea` is blind here — a round
 /// display is not reported as a view inset. The derivation, and what each
-/// tunable was paid for, are in `docs/wear-geometry.md`.
+/// tunable was paid for, are in `docs/30-wear-geometry.md`.
 
 /// Height kept clear above and below the viewport on a round face, as a fraction
 /// of the display's height.

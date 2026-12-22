@@ -1,5 +1,5 @@
 {
-  "_about": "What each measured server's own OpenAPI document says, per spec in lib/core/api/capabilities/capability_specs.dart. Keyed by the build id /updates/version reports (version, plus +source_ref where sent). A server not listed is checked for soundness only. A difference between two servers fails a run until it is explained here (docs/printbuddy-support.md section 4.2).",
+  "_about": "What each measured server's own OpenAPI document says, per spec in lib/core/api/capabilities/capability_specs.dart. Keyed by the build id /updates/version reports (version, plus +source_ref where sent). A server not listed is checked for soundness only. A difference between two servers fails a run until it is explained here (docs/20-printbuddy-support.md section 4.2).",
   "servers": {
     "1.2.5": {
       "flavor": "bambuddy",

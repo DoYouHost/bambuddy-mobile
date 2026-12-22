@@ -37,7 +37,7 @@ const _pictureSize = DashSize.d48;
 
 /// One queue row. The handle, the picture and the menu are centred on the
 /// height of the card; the text block (name, facts, batch, filaments) is the only
-/// thing that decides that height. The decisions are in docs/queue-and-pipelines.md
+/// thing that decides that height. The decisions are in docs/20-queue-and-pipelines.md
 /// ("The queue card").
 class QueueCard extends ConsumerWidget {
   const QueueCard({

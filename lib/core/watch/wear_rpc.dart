@@ -1,7 +1,7 @@
 /// Watch↔phone RPC contract over the Wear Data Layer (`MessageClient`). The watch
 /// sends a [WearRpcRequest]; the phone replies with a [WearRpcResponse] carrying the
 /// raw server JSON. Requests and responses share one stream, told apart by `kind`;
-/// correlation is by `id`, and delivery is not guaranteed (docs/wear-relay.md, "The RPC contract").
+/// correlation is by `id`, and delivery is not guaranteed (docs/10-wear-relay.md, "The RPC contract").
 library;
 
 import 'dart:math';
@@ -101,7 +101,7 @@ extension WearRpcActionRetry on WearRpcAction {
 
   /// Whether the **watch** may serve this over its own REST connection after the relay
   /// timed out. Only a read: a timed-out command may have run with the reply lost on the
-  /// way back (docs/wear-relay.md, "The RPC contract").
+  /// way back (docs/10-wear-relay.md, "The RPC contract").
   bool get mayRepeatOverRest => retry == WearRpcRetry.read;
 
   /// Whether the **phone** may execute this for a sender that has already
@@ -135,7 +135,7 @@ const _kindAck = 'ack';
 
 /// Contract version, bumped on incompatible changes; a decoder seeing a newer one
 /// still tries to parse, since fields are additive. v2 = the sender understands
-/// [WearRpcAck] (docs/wear-relay.md, "The RPC contract").
+/// [WearRpcAck] (docs/10-wear-relay.md, "The RPC contract").
 const wearRpcVersion = 2;
 
 /// First version whose sender waits for a woken phone. Mirrored natively in
@@ -346,7 +346,7 @@ class WearRpcResponse {
 /// Phone→watch "hold on": the phone had no relay listening, the message woke its
 /// process, and an answer to [id] is coming later than the watch's normal deadline.
 /// A separate `kind`, so a watch built before it existed ignores it
-/// (docs/wear-relay.md, "The RPC contract").
+/// (docs/10-wear-relay.md, "The RPC contract").
 class WearRpcAck {
   const WearRpcAck(this.id, {this.state = wearRpcAckWaking});
 

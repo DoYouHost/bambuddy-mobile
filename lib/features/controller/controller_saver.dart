@@ -25,7 +25,7 @@ typedef Bounce = ({Offset position, Offset velocity, double hue});
 /// One step of the box: it moves by [dt] and turns at the edges of [room]. Every
 /// wall it meets turns its hue — by 90° for a side, by 60° for the top or the
 /// bottom, so a corner turns it by both
-/// ([docs/single-printer-controller.md] §3).
+/// ([docs/30-single-printer-controller.md] §3).
 Bounce bounceStep(Bounce b, Duration dt, Size room, Size box) {
   final seconds = dt.inMicroseconds / Duration.microsecondsPerSecond;
   var x = b.position.dx + b.velocity.dx * seconds;
@@ -64,7 +64,7 @@ const _calmTo = 280.0;
 /// Wraps the controller: counts the time since the last touch and, once it
 /// passes the "Start after" setting, puts the saver over everything — an open
 /// dialog included. Any touch anywhere restarts the count; a touch on the saver
-/// only takes it away ([docs/single-printer-controller.md] §3).
+/// only takes it away ([docs/30-single-printer-controller.md] §3).
 ///
 /// It also answers this printer's faults: one that has paused the print wakes
 /// the screen and opens the fault view, and any other new one wakes it when

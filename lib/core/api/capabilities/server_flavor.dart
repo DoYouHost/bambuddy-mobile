@@ -1,6 +1,6 @@
 /// Which family of server this is. An open registry, not an enum: a third server
 /// is one entry here, not a `switch` the whole app has to learn
-/// (docs/printbuddy-support.md §4.1).
+/// (docs/20-printbuddy-support.md §4.1).
 ///
 /// The flavor only selects a capability profile. Whether the server speaks the
 /// contract at all is decided by the shape of its answers (`ServerIdentity`),
@@ -8,7 +8,7 @@
 library;
 
 /// Where the *declared* rung of the capability ladder comes from for a flavor
-/// (docs/printbuddy-support.md §4.2). One per flavor, in one place: a table for the
+/// (docs/20-printbuddy-support.md §4.2). One per flavor, in one place: a table for the
 /// one server that has one, the server's own document for any other.
 enum CapabilityPolicy {
   /// `ServerVersion.introducedIn`, unchanged. The manifest is never consulted at

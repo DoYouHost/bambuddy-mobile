@@ -73,15 +73,15 @@ const List<int> _milestones = [25, 50, 75];
 const int _maxAlertActions = 3;
 
 /// How long an HMS code is remembered after it last appeared: a flicker shorter
-/// than this is the same fault. Parity with bambuddy (docs/notification-rules.md, "HMS faults").
+/// than this is the same fault. Parity with bambuddy (docs/20-notification-rules.md, "HMS faults").
 const Duration _hmsClearGrace = Duration(seconds: 30);
 
 /// How long an HMS fault has to stand before it alerts. Our own rule, not
-/// bambuddy's (docs/notification-rules.md, "HMS faults").
+/// bambuddy's (docs/20-notification-rules.md, "HMS faults").
 const Duration _hmsHold = Duration(seconds: 15);
 
 /// User-cancel echoes, not faults; dropped as bambuddy does, kept here as a safety
-/// net for older servers (docs/notification-rules.md, "HMS faults").
+/// net for older servers (docs/20-notification-rules.md, "HMS faults").
 const Set<String> _hmsUserActionCodes = {
   '0300_400C', // "The task was canceled."
   '0500_400E', // "Printing was cancelled."
@@ -93,15 +93,15 @@ const Set<String> _hmsUserActionCodes = {
 const Set<int> _requestedPauseStages = {5, 16, 30};
 
 /// How far AMS humidity has to fall back below the threshold before its alert
-/// re-arms (docs/notification-rules.md, "AMS humidity").
+/// re-arms (docs/20-notification-rules.md, "AMS humidity").
 const int _humidityRearmMargin = 3;
 
 /// bambuddy's `AMS_ALARM_COOLDOWN_MINUTES = 60`, but rationing fresh stays rather
-/// than reminding (docs/notification-rules.md, "AMS humidity").
+/// than reminding (docs/20-notification-rules.md, "AMS humidity").
 const Duration _humidityAlertCooldown = Duration(hours: 1);
 
 /// Something that may happen at most once per print: a latch, plus one record for
-/// the ones that explain a silence (docs/notification-rules.md, "Once per print").
+/// the ones that explain a silence (docs/20-notification-rules.md, "Once per print").
 class OncePerPrint {
   bool _fired = false;
 
@@ -178,7 +178,7 @@ class _PrinterMemo {
 
   /// Layers of the pauses this print has already been warned about — warned or
   /// seen inside the lead time when the monitor started, which is not a warning
-  /// either (docs/notification-rules.md, "Pause coming up").
+  /// either (docs/20-notification-rules.md, "Pause coming up").
   final Set<int> pauseWarnedLayers = {};
 
   /// Whether this printer counts as offline, and the wait that keeps a flicker
@@ -388,7 +388,7 @@ class PrintMonitor {
   DateTime? _lastFrameAt;
 
   /// Posts [alert], or records the one line that says why it was not posted
-  /// (docs/notification-rules.md, "Alert or record why not"). [fields] rides on the record only.
+  /// (docs/20-notification-rules.md, "Alert or record why not"). [fields] rides on the record only.
   void _alertOrRecordOff(
     int id,
     NotifEvent event,
@@ -505,7 +505,7 @@ class PrintMonitor {
   }
 
   /// Holds every remembered HMS code over a break in the feed longer than the grace
-  /// (docs/notification-rules.md, "HMS faults").
+  /// (docs/20-notification-rules.md, "HMS faults").
   void _carryHmsMemoryOverFeedGap() {
     final now = clock.now();
     final last = _lastFrameAt;
@@ -590,7 +590,7 @@ class PrintMonitor {
   }
 
   /// Baseline from the first observed frame: records what is already there so later
-  /// frames detect only true edges, and fires nothing (docs/notification-rules.md, "Baseline").
+  /// frames detect only true edges, and fires nothing (docs/20-notification-rules.md, "Baseline").
   /// [id] is the map key, not `status.id`.
   void _prime(int id, _PrinterMemo memo, PrinterStatus status) {
     memo.provider = _provider(id);
@@ -602,7 +602,7 @@ class PrintMonitor {
       memo.runningStage = status.stgCur;
     }
     // Nothing job-scoped is read off a frame that does not describe the job; it is
-    // recorded as the one to beat instead (docs/notification-rules.md, "Baseline").
+    // recorded as the one to beat instead (docs/20-notification-rules.md, "Baseline").
     if (!_jobUnderway(id, status)) {
       memo.previousJob = _jobFrame(status);
     } else {
@@ -742,7 +742,7 @@ class PrintMonitor {
           _onPrintEnded?.call(id);
         // Other/unknown final state → no false alert.
       }
-      // Every end is recorded, handled or not (docs/notification-rules.md, "Print end").
+      // Every end is recorded, handled or not (docs/20-notification-rules.md, "Print end").
       NotifProbe.printEnd(
         id,
         state: state,
@@ -759,7 +759,7 @@ class PrintMonitor {
 
     // 3) First layer DONE (once per print), on bambuddy's own terms — see
     // [_firstLayerDone]. The latch is set whatever the preference says
-    // (docs/notification-rules.md, "First layer").
+    // (docs/20-notification-rules.md, "First layer").
     if (isPrinting &&
         !memo.once(PrintOnce.firstLayer).fired &&
         describesThisPrint &&
@@ -807,7 +807,7 @@ class PrintMonitor {
 
     // 4b) A slicer pause coming up (server #2984): once per pause layer, when it
     // is as close as the server's lead time says — the server's own rule, kept
-    // so the two alerts agree (docs/notification-rules.md, "Pause coming up").
+    // so the two alerts agree (docs/20-notification-rules.md, "Pause coming up").
     if (isPrinting && describesThisPrint) {
       if (_pauseDue(status) case final pause?
           when memo.pauseWarnedLayers.add(pause.layer)) {
@@ -921,7 +921,7 @@ class PrintMonitor {
   /// Whether this frame says the first layer is behind us, on the terms of bambuddy's
   /// `on_layer_change` (server #1837): layer 2, a window that stops at 10, and not
   /// while the printer is in a stage of its own. Records the one frame it turns down
-  /// per print (docs/notification-rules.md, "First layer").
+  /// per print (docs/20-notification-rules.md, "First layer").
   bool _firstLayerDone(int id, PrinterStatus status) {
     if (!status.firstLayerInWindow) return false;
     if (!status.inNamedStage) return true;
@@ -936,7 +936,7 @@ class PrintMonitor {
 
   /// Whether this frame's job numbers belong to the print running now, not to the
   /// previous one that bambuddy's rolling merge still carries
-  /// (docs/notification-rules.md, "Which frame describes this print").
+  /// (docs/20-notification-rules.md, "Which frame describes this print").
   bool _describesThisPrint(int id, PrinterStatus status, _PrinterMemo memo) {
     final previous = memo.previousJob;
     if (previous == null) return true;
@@ -964,7 +964,7 @@ class PrintMonitor {
   }
 
   /// The job half of a frame. The name is compared, never recorded — a print's
-  /// file name is user data and stays out of the log (`docs/diagnostics-log.md`).
+  /// file name is user data and stays out of the log (`docs/10-diagnostics-log.md`).
   static _JobFrame _jobFrame(PrinterStatus status) => (
     layer: status.layerNum,
     progress: status.progress?.round(),
@@ -1018,7 +1018,7 @@ class PrintMonitor {
     final now = clock.now();
     // An offline printer cannot be faulting: its `hms_errors` are carried-forward
     // values. Never alert while disconnected, but still refresh last-seen below
-    // (docs/notification-rules.md, "HMS faults").
+    // (docs/20-notification-rules.md, "HMS faults").
     final online = status.connected != false;
     // Forget codes absent past the grace, only while connected: a frame from a
     // disconnected printer carries no evidence that anything cleared.
@@ -1038,7 +1038,7 @@ class PrintMonitor {
       final isNew = !memo.hmsLastSeen.containsKey(key);
       if (isNew && !online) {
         // Never announced: latching it would silence it for good if the printer returns
-        // with the fault standing. Defer instead (docs/notification-rules.md, "HMS faults").
+        // with the fault standing. Defer instead (docs/20-notification-rules.md, "HMS faults").
         if (memo.hmsDeferredOffline.add(key)) {
           NotifProbe.suppressed(
             NotifSkip.offline,
@@ -1057,7 +1057,7 @@ class PrintMonitor {
       }
       // Only a code's first sighting gets this far: one record per code per grace
       // window, and none for the known case, where the standing code is the dedup
-      // (docs/notification-rules.md, "HMS faults").
+      // (docs/20-notification-rules.md, "HMS faults").
       if (!isNew) continue;
       final skip = _hmsSkipReason(e);
       if (skip != null) {
@@ -1127,7 +1127,7 @@ class PrintMonitor {
   }
 
   /// Why this HMS code produces no alert, or null when it produces one: off, a
-  /// user-action code, or undocumented (docs/notification-rules.md, "HMS faults").
+  /// user-action code, or undocumented (docs/20-notification-rules.md, "HMS faults").
   NotifSkip? _hmsSkipReason(HmsError e) {
     if (!_on(NotifEvent.printerError) && !_faultMayRing(e)) {
       return _offReason;
@@ -1355,7 +1355,7 @@ class PrintMonitor {
     final lead = printing.first; // Finishes earliest
     final percent = lead.progressPercent;
     // The mean over every printing machine, for the log only
-    // (docs/notification-rules.md, "The ongoing notification").
+    // (docs/20-notification-rules.md, "The ongoing notification").
     final reported = [for (final s in printing) ?s.progress?.clamp(0, 100)];
     final overall = reported.isEmpty
         ? percent

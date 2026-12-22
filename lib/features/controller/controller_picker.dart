@@ -16,7 +16,7 @@ import '../wall/wall_providers.dart';
 /// open for the new one, which is how its printer name switches printers.
 ///
 /// Pushed, never `go`: the dashboard under it owns the foreground service
-/// ([docs/tv-flavor.md] §13.2).
+/// ([docs/40-tv-flavor.md] §13.2).
 Future<void> openController(
   BuildContext context,
   WidgetRef ref, {

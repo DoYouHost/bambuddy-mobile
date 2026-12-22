@@ -71,7 +71,7 @@ final _faultRoster = [
 ];
 
 /// One wall surface on a landscape phone, the shape wall mode is designed for
-/// (docs/tv-flavor.md D15).
+/// (docs/40-tv-flavor.md D15).
 void _wall(
   String name, {
   List<Override> overrides = const [],

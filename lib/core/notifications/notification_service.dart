@@ -36,7 +36,7 @@ class NotificationAction {
 
 /// Photo attached to an alert that was already posted — the finish shot the server
 /// takes when a print ends. Both are paths to files on this device, read at post
-/// time, so the photo survives the trip to a paired watch (docs/notification-delivery.md).
+/// time, so the photo survives the trip to a paired watch (docs/10-notification-delivery.md).
 class AlertPicture {
   const AlertPicture({required this.photoPath, this.thumbnailPath});
 
@@ -60,7 +60,7 @@ abstract class NotificationService {
   /// Shows/updates ONE ongoing print notification with a progress bar. A null
   /// [progress] draws the indeterminate bar (running, position unknown); that is not
   /// [clearOngoing]. The record is written by `PrintMonitor._updateOngoing`, not here
-  /// (docs/notification-delivery.md, "The alert contract").
+  /// (docs/10-notification-delivery.md, "The alert contract").
   Future<void> showOngoing({
     required String title,
     required String body,
@@ -76,7 +76,7 @@ abstract class NotificationService {
   /// [event] and [printerId] exist for the diagnostic log and are required so the
   /// compiler refuses a new notification without a name. [picture] marks an **update**
   /// of an alert already on screen and re-posts silently, as does [quiet]
-  /// (docs/notification-delivery.md, "The alert contract"). [silent] posts a
+  /// (docs/10-notification-delivery.md, "The alert contract"). [silent] posts a
   /// new alert without sound or vibration: the alarm rings for the same event.
   Future<void> showAlert({
     required NotifEvent event,
@@ -167,7 +167,7 @@ class LocalNotificationService implements NotificationService {
   }
 
   // No-ops: the only production monitor runs against `FgsNotificationService`, whose
-  // ongoing notification is the foreground service's own (docs/notification-delivery.md, "The alert contract").
+  // ongoing notification is the foreground service's own (docs/10-notification-delivery.md, "The alert contract").
   @override
   Future<void> showOngoing({
     required String title,

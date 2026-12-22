@@ -24,7 +24,7 @@ import 'a11y_contrast_report.dart';
 
 /// The shared half of the rendered-guideline tests: one surface, measured under
 /// every accent and both brightnesses. The plan and the rules are in
-/// docs/plans/a11y-guideline-tests.md; a feature's file only lists its surfaces.
+/// docs/40-a11y-guideline-tests.md; a feature's file only lists its surfaces.
 
 /// The default and the lightest preset fill. Graphite (the exact-grey path) was
 /// dropped to save about 350 s of a 1455 s run; its cost was measured, its

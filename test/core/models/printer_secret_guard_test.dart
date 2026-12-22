@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// A Printbuddy's printer row carries the provider's API key as `auth_token` (an
 /// OctoPrint or Moonraker key), for a caller with `printers:update`. The app does
-/// not model, cache or log it (docs/printbuddy-support.md §3.3). The add and edit
+/// not model, cache or log it (docs/20-printbuddy-support.md §3.3). The add and edit
 /// form sends it from what the user typed, never from a row read back: the
 /// request shapes and the form that fills them are the only files that name it,
 /// and the shapes have no parser.

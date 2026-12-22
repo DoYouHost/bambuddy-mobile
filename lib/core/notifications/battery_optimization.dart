@@ -23,7 +23,7 @@ class BatteryOptimization {
 
   /// Opens the app's own settings page, where the user sets battery use to
   /// unrestricted. Not the one-tap exemption dialog: that needs a permission
-  /// Play refuses for this kind of app (docs/play-compliance.md).
+  /// Play refuses for this kind of app (docs/10-play-compliance.md).
   Future<void> openSettings() async {
     if (!Platform.isAndroid) return;
     await _platform.tell('openBatterySettings');

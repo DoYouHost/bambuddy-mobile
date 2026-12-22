@@ -10,7 +10,7 @@ import '../../core/theme/dash_theme.dart';
 /// ([size]) and the colour as it is, not blended over the surface it sits on (the
 /// archive never did, and neither does [ColorDot]). It is not
 /// [ColorDot]: that one's outline is the hairline, and it takes a ring and a null
-/// colour for a picker (see `docs/unification-lessons.md`).
+/// colour for a picker (see `docs/40-unification-lessons.md`).
 class FilamentDot extends StatelessWidget {
   const FilamentDot({super.key, required this.color});
 
