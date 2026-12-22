@@ -433,34 +433,39 @@ class _FolderTile extends StatelessWidget {
             _emptyHint(context, l10n.projectFilesEmpty)
           else
             for (final f in files)
-              ListTile(
-                dense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: DashSpace.sm,
-                ),
-                leading: LibraryThumbnail(
-                  fileId: f.id,
-                  hasThumbnail: f.thumbnailPath != null,
-                  size: DashSize.d48,
-                ),
-                title: Text(
-                  f.displayName,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.body,
-                ),
-                subtitle: _status(f),
-                trailing: f.isPrintable
-                    ? IconButton(
-                        icon: Icon(
-                          Icons.print_outlined,
-                          color: t.accentGreenInk,
-                        ),
-                        tooltip: l10n.fmPrint,
-                        onPressed: () => onPrint(f),
-                      ).tagged('project.print_file')
-                    : null,
-              ).tagged('project.file'),
+              // Keyed by file: a file that leaves a filtered list must not hand
+              // its status line, and the motion in it, to the file below.
+              KeyedSubtree(
+                key: ValueKey(f.id),
+                child: ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: DashSpace.sm,
+                  ),
+                  leading: LibraryThumbnail(
+                    fileId: f.id,
+                    hasThumbnail: f.thumbnailPath != null,
+                    size: DashSize.d48,
+                  ),
+                  title: Text(
+                    f.displayName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.body,
+                  ),
+                  subtitle: _status(f),
+                  trailing: f.isPrintable
+                      ? IconButton(
+                          icon: Icon(
+                            Icons.print_outlined,
+                            color: t.accentGreenInk,
+                          ),
+                          tooltip: l10n.fmPrint,
+                          onPressed: () => onPrint(f),
+                        ).tagged('project.print_file')
+                      : null,
+                ).tagged('project.file'),
+              ),
         ],
       ).tagged('project.folder'),
     );
@@ -481,61 +486,213 @@ class _FolderTile extends StatelessWidget {
 
 /// One file's prints in words, with a bar towards the project's copies per file.
 /// Only what is above zero is listed, the finished count always.
-class _FileStatus extends StatelessWidget {
+///
+/// When a count moves (the list is read again while something is queued or
+/// printing) the bar and the finished count change colour together over a tint,
+/// a figure that changed rolls, and a word that appears or goes slides in or out
+/// beside the others ([WordFlow]), so nothing next to it jumps.
+class _FileStatus extends StatefulWidget {
   const _FileStatus({required this.counts, required this.target});
 
   final ProjectFileProgress counts;
   final int? target;
 
   @override
+  State<_FileStatus> createState() => _FileStatusState();
+}
+
+/// The words that come and go: printing, queued, failed, rejected.
+List<bool> _wordsShown(ProjectFileProgress c) => [
+  c.printingCount > 0,
+  c.queuedCount > 0,
+  c.failedCount > 0,
+  c.rejectedCount > 0,
+];
+
+class _FileStatusState extends State<_FileStatus>
+    with TickerProviderStateMixin {
+  late final List<_WordSlot> _slots = [
+    for (final shown in _wordsShown(widget.counts))
+      _WordSlot(this, shown, () {
+        if (mounted) setState(() {});
+      }),
+  ];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The system turning animations off under a word that is on its way: let it
+    // arrive or go now.
+    if (DashMotion.reduced(context)) {
+      for (final s in _slots) {
+        if (s.controller.isAnimating) s.controller.value = s.shown ? 1 : 0;
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(_FileStatus old) {
+    super.didUpdateWidget(old);
+    final now = _wordsShown(widget.counts);
+    for (final (i, s) in _slots.indexed) {
+      if (s.shown == now[i]) continue;
+      s.shown = now[i];
+      s.controller.duration = DashMotion.of(context, DashMotion.screen);
+      if (s.shown) {
+        s.controller.forward();
+      } else {
+        s.controller.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in _slots) {
+      s.controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
-    final (fill, ink) = switch (projectFileStatus(counts, target)) {
+    final counts = widget.counts;
+    final (fill, ink) = switch (projectFileStatus(counts, widget.target)) {
       ProjectFileStatus.done => (t.accentGreen, t.accentGreenInk),
       ProjectFileStatus.printing => (t.accentBlue, t.accentBlueInk),
       ProjectFileStatus.queued => (t.accentOrange, t.accentOrangeInk),
       ProjectFileStatus.inProgress => (t.warning, t.warningInk),
       ProjectFileStatus.none => (t.textTertiary, t.textSecondary),
     };
-    Widget word(String text, [Color? colour]) =>
-        Text(text, style: t.micro.copyWith(color: colour ?? t.textSecondary));
-    final aim = target;
+    // Both colours on one tint and curve, so the bar and the word move as one.
+    final duration = DashMotion.of(context, DashMotion.tint);
+    Widget tinted(
+      Color end,
+      Widget Function(BuildContext, Color) builder,
+    ) => TweenAnimationBuilder<Color?>(
+      // A run that is on its way does not take a new duration: the system
+      // turning animations off (or on) mid-tint starts it afresh at its end.
+      key: ValueKey(duration == Duration.zero),
+      tween: ColorTween(end: end),
+      duration: duration,
+      curve: DashMotion.curve,
+      builder: (context, shown, _) => builder(context, shown!),
+    );
+    Widget word(String text, [Color? colour]) => DashRollingText(
+      text,
+      style: t.micro.copyWith(color: colour ?? t.textSecondary),
+      maxLines: null,
+    );
+    final aim = widget.target;
+    final words = [
+      if (counts.printingCount > 0)
+        word(l10n.projectFilePrinting(counts.printingCount))
+      else
+        null,
+      if (counts.queuedCount > 0)
+        word(l10n.projectFileQueued(counts.queuedCount))
+      else
+        null,
+      if (counts.failedCount > 0)
+        word(l10n.projectFileFailed(counts.failedCount), t.dangerInk)
+      else
+        null,
+      if (counts.rejectedCount > 0)
+        word(l10n.projectFileRejected(counts.rejectedCount), t.dangerInk)
+      else
+        null,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
+        WordFlow(
           spacing: DashSpace.md,
           runSpacing: DashSpace.xs,
+          reveals: [kAlwaysCompleteAnimation, for (final s in _slots) s.eased],
           children: [
-            word(
-              aim == null
-                  ? l10n.projectFileDoneCount(counts.completedCount)
-                  : l10n.projectFileDoneOfTarget(counts.completedCount, aim),
+            tinted(
               ink,
+              (context, shown) => word(
+                aim == null
+                    ? l10n.projectFileDoneCount(counts.completedCount)
+                    : l10n.projectFileDoneOfTarget(counts.completedCount, aim),
+                shown,
+              ),
             ),
-            if (counts.printingCount > 0)
-              word(l10n.projectFilePrinting(counts.printingCount)),
-            if (counts.queuedCount > 0)
-              word(l10n.projectFileQueued(counts.queuedCount)),
-            if (counts.failedCount > 0)
-              word(l10n.projectFileFailed(counts.failedCount), t.dangerInk),
-            if (counts.rejectedCount > 0)
-              word(l10n.projectFileRejected(counts.rejectedCount), t.dangerInk),
+            for (final (i, s) in _slots.indexed) s.build(words[i]),
           ],
         ),
         if (aim != null) ...[
           const SizedBox(height: DashSpace.xs),
-          ProjectProgressBar(
-            done: counts.completedCount / aim,
-            planned: counts.plannedCount / aim,
-            height: DashSize.d4,
-            color: fill,
+          tinted(
+            fill,
+            (context, shown) => ProjectProgressBar(
+              done: counts.completedCount / aim,
+              planned: counts.plannedCount / aim,
+              height: DashSize.d4,
+              color: shown,
+            ),
           ),
         ],
       ],
     );
   }
+}
+
+/// One word of the status line that comes and goes: its reveal, and the last word
+/// it showed, which stays on screen while it leaves (its count is already 0).
+class _WordSlot {
+  _WordSlot(TickerProvider vsync, this.shown, VoidCallback onGone)
+    : controller = AnimationController(
+        vsync: vsync,
+        duration: DashMotion.screen,
+        value: shown ? 1 : 0,
+      ) {
+    controller.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed) onGone();
+    });
+  }
+
+  final AnimationController controller;
+  bool shown;
+  Widget? _last;
+
+  late final Animation<double> eased = controller.drive(
+    CurveTween(curve: DashMotion.curve),
+  );
+
+  /// The word as it fades and is uncovered from the left, or nothing once gone.
+  /// A word on its way out is already not true, so a screen reader skips it.
+  Widget build(Widget? word) {
+    if (word != null) _last = word;
+    final leaving = word == null;
+    if (leaving && controller.isDismissed) _last = null;
+    final shown = _last;
+    if (shown == null) return const SizedBox.shrink();
+    return ExcludeSemantics(
+      excluding: leaving,
+      child: FadeTransition(
+        opacity: eased,
+        child: ClipRect(clipper: _RevealClipper(eased), child: shown),
+      ),
+    );
+  }
+}
+
+/// Clips to the left part of the child that has been revealed so far.
+class _RevealClipper extends CustomClipper<Rect> {
+  _RevealClipper(this.reveal) : super(reclip: reveal);
+
+  final Animation<double> reveal;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * reveal.value, size.height);
+
+  @override
+  bool shouldReclip(_RevealClipper old) => old.reveal != reveal;
 }
 
 // --- Attachments section ---

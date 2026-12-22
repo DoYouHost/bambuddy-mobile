@@ -471,8 +471,24 @@ The app only chooses where a value follows data.
   is by id: `_seenRows` holds every row that has been on screen, so a page from "load
   more" or a row a refresh found rises in (staggered among the new ones) and a filter
   that builds a seen row again does not replay it. A count of rows shown was tried
-  first and mistook the oldest row for a new one when a refresh prepended one. Not
-  moved: the per-file words under a project file, which come and go as text.
+  first and mistook the oldest row for a new one when a refresh prepended one. The
+  status line under a project file (`_FileStatus`) moves when the counts are read
+  again while something is queued or printing: the bar and the finished count change
+  colour on one tint (two `TweenAnimationBuilder`s with the same duration and curve),
+  a count rolls (`DashRollingText`), and the words "printing", "queued", "failed" and
+  "rejected" slide in and out beside the others. They are laid out by `WordFlow`
+  (`dash_kit`, app-shared), not a
+  `Wrap`: a `Wrap` breaks a line by the width a child has at that moment, so a growing
+  word starts on a line it will not stay on and drops down mid-slide, and a word that
+  is not there still costs its spacing. `WordFlow` breaks lines by every word's full
+  width (a word above 0 counts, at 0 it does not), so a word is on its final line from
+  its first frame and the gap is exactly the spacing; only the room taken along the
+  line and the height of a line follow the reveal. The fade and the clip to the
+  revealed part are the child's own (`_WordSlot`); a word on its way out is out of
+  semantics and stays on screen while it leaves. A word that is there when the file is
+  first shown is simply there. Left to right only. A word that leaves lets the next
+  line's words move up only once it is gone, in one step. A file leaving the list
+  because a status filter no longer matches it does not move.
 - **The bottom navigation** moves in three ways. The screen changes by Material's *fade
   through* (`DashFadeThroughStack`, app-shared's `dash_kit`, wired in as the shell's
   `navigatorContainerBuilder`, `shellTabContainer`): 90 ms for the old one out, then 210 ms
