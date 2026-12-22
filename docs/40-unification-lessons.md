@@ -22,9 +22,9 @@ is the map and the decisions.
    the merge is wrong.
 4. **Before changing a size, grep the number, not the widget.** `_HeaderLine` in
    [printer_card.dart](../lib/features/dashboard/widgets/printer_card.dart)
-   subtracts the leading glyph square's width from the line, so it once took 2 px
-   from the printer name's guaranteed width when the tile grew from 34 to 36 and
-   nothing failed. The number is now the named constant `glyphSquare`.
+   subtracts the leading glyph square's width from the line, so growing the tile
+   from 34 to 36 silently took 2 px from the name's guaranteed width. The number
+   is now the named constant `glyphSquare`.
 5. **A test that scans sources matches content, not line layout.** `dart format`
    moved a `?.add(` to a new line and broke the first version.
 6. **Log the event, not the intent**, or the log fills with flows that did nothing
@@ -180,9 +180,8 @@ more than the lines it saves.
   `printerModelsProvider` in
   [inventory_providers.dart](../lib/features/inventory/inventory_providers.dart)).
 - **The other colour dots.** `FilamentDot` (archive rows and calendar, and the nozzle
-  sheet; `lib/features/common/filament_dot.dart`) outlines in `textTertiary`, the
-  printer card's `_ColorDot` draws a crossed-out ring for an empty slot, and the
-  mapping sheet's and controller's swatches draw a question mark for an unknown
+  sheet; `lib/features/common/filament_dot.dart`) outlines in `textTertiary`, and
+  the mapping sheet's and controller's swatches draw a question mark for an unknown
   colour. Each differs from `ColorDot` in outline or fallback, so merging them would
   change pixels or need a flag per difference; only the three identical ones
   (queue history, queue edit, substitution chip) share it, and the two identical
@@ -264,29 +263,11 @@ more than the lines it saves.
 - **The label picker's test harness** (`_CapturingRepository`, `_MemoryPrefs`,
   `openTemplatePicker`) has one user, `inventory_labels_test.dart`.
 
-## The 2026-11 critical-code scan
+## Measured, and audits that came back clean
 
-Five candidates, each measured or read before it was touched:
-
-- **Server-tagged payloads** (done): the three builders and parsers repeated the
-  split, the count and the empty-tag check; `taggedPayload` / `parseTaggedPayload`
-  own them. The fields' meaning and the legacy bare maintenance list stay per kind.
-- **`FinishAlertMemory`'s write path** (already done by the write queue of the same
-  scan): `remember` and `forget` both go through `_write`.
-- **WebSocket frame dispatch** (done): nine of the client's ten controllers (the connection state
-  stays one), nine branches and nine `close()` calls became `_Feed<T>`. Four kinds (plate, print, pipeline run, confirm)
-  could be dropped from the dispatch without a test failing, which the one-frame-per-kind
-  test now catches.
-- **`_OngoingKey`** (done, measured): on `ValueEquality`, 45 ns per `==` against 1 ns
-  by hand, once per frame. `PrinterStatus` stays hand-written, as the backlog says.
-- **The media-auth closure** (done): `media.auth` is already the
-  `Future<MediaAuth> Function({bool forceRefresh})` the fetchers take, so the four
-  wrapping closures are the tear-off. The two service helpers that guard the same
-  three fields stay two: with the closure gone each is five lines.
-
-## What was dropped as history
-
-Per-round task lists, audit sweeps whose result was "clean" (timers vs `dispose`,
-`==` without `hashCode`, `firstWhere` without `orElse`, deep-link `int.parse`,
-division by a possible zero) and plan-vs-branch bookkeeping. Re-run an audit when
-the code it covered changes; none of them is a standing rule.
+- **`ValueEquality` on a hot key** (measured): `_OngoingKey` on the mixin costs 45 ns per
+  `==` against 1 ns by hand, once per frame, which is fine; `PrinterStatus` stays
+  hand-written (its own `_fields` / `_deepEquality`).
+- Audits that came back clean (timers vs `dispose`, `==` without `hashCode`,
+  `firstWhere` without `orElse`, deep-link `int.parse`, division by a possible zero)
+  are not standing rules; re-run one when the code it covered changes.

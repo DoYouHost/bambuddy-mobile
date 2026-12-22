@@ -20,7 +20,7 @@ import 'wall_halo.dart';
 import '../../l10n/app_localizations.dart';
 
 /// One printer on the wall: name, state, progress, time left, layer, the first
-/// active fault, or that the printer is gone (docs/40-tv-flavor.md §13.1).
+/// active fault, or that the printer is gone (docs/40-tv-flavor.md §6.1).
 ///
 /// Offline follows the printer card's rule ([OfflineDebounce]), so the wall and
 /// the dashboard beneath it never disagree about the same printer.

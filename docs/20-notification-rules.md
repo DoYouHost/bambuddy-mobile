@@ -195,8 +195,7 @@ since prep lasts minutes at about a frame a second.
 
 `_alertOrRecordOff` is one decision, not two: an alert that never arrives must
 leave a trace, or a report cannot tell a switched-off preference from a lost
-event. Ten call sites once wrote the pair by hand, ten chances to write only the
-half that alerts.
+event.
 
 ## Print end
 

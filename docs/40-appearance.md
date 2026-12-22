@@ -87,7 +87,7 @@ theming with.
 
 ## Not themed on purpose
 
-- QR scanner chrome (`_kScanTokens`): a camera view, dark whatever the theme.
+- QR scanner chrome (`kScanTokens`): a camera view, dark whatever the theme.
 - The G-code viewer's ground: it mirrors the `--bg` of `assets/gcode/viewer.html`.
 - Data colours: heater lines, spool colours, the plate preview's backdrop.
 - Launcher icon (has its own `<monochrome>` layer) and notifications.

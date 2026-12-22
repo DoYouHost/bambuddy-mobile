@@ -253,11 +253,9 @@ that had never run. That the app was paused or resumed is already in the log as
 `ui_start` without a following `start` is the report worth opening: the UI asked
 and the service never came up.
 
-**Renamed on 2026-09-10.** These three used to file as `app` / `bg_service`
-with the verb in an `action` field (`start`, `stop`, `stop_survivor`), which put
-half the service's lifecycle in the generic lane under a second grammar. A bug
-report filed before that date carries the old spelling and no amount of grepping
-the new one will find it — search `bg_service` for anything older.
+A bug report filed before 2026-09-10 spells these `app` / `bg_service` with the
+verb in an `action` field (`start`, `stop`, `stop_survivor`); search `bg_service`
+for anything older.
 
 ## 5. Two traps in the navigation lane
 
@@ -291,7 +289,7 @@ Both are covered by tests; both were live bugs first.
 
 ## Before you ship
 
-1. `flutter analyze` && `just test`.
+1. `flutter analyze`, and the tests of the files you touched and their neighbours.
 2. `/log-coverage` → 0 gaps.
 3. After bulk tagging, check **where** each tag landed: a misplaced `logTag`
    wraps a `ButtonStyle` or an `Icon` and still type-checks, so the analyzer says

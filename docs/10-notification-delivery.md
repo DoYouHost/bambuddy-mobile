@@ -44,8 +44,7 @@ it, which HMS faults count at all, and the alarm. The code keeps one line per ru
   where it was tapped (stopping a print cannot be taken back, and the app is the
   only place a confirmation can be shown); `dismisses` false keeps the
   notification for an answer that may fail, and the handler removes it once the
-  answer landed. Android's shade lays out **three** and drops what follows
-  without a word.
+  answer landed. (The cap of three actions is in `20-notification-rules.md`.)
 - **Channel health**: app-level permission is not the whole story. A user can
   mute the one alerts channel and keep everything else, which looks like a
   granted permission and delivers nothing; `alertsChannelImportance` reads it
@@ -163,8 +162,7 @@ Riverpod or the UI.
   and a maintenance check or a "Mark Done" still in flight across the change
   writes nothing.
 - **`FinishAlertMemory` writes go one at a time per isolate.** Each is a read
-  of the whole map, a change and a write of the whole map; eight prints ending
-  together used to keep one entry. The queue is static because one isolate
+  of the whole map, a change and a write of the whole map. The queue is static because one isolate
   holds several instances over the same key. It does not reach across
   isolates, which is why only one finish-photo notifier may run: the UI's is
   built stopped and `BackgroundHandover` starts it once the service is down.
@@ -174,13 +172,10 @@ Riverpod or the UI.
   (`BackgroundHandover`, `lib/features/dashboard/background_handover.dart`,
   started from `app.dart`). In the foreground this isolate holds the socket,
   the watch relay and the finish-photo hunt; in the background the service
-  does; never both. It lived in the dashboard's state until a mounted
-  dashboard turned out to be a condition of background monitoring (a `go` to a
-  route outside the tabs backgrounded with no service), and the cold-start
-  order was split over two files: the relay started in `app.dart` before the
-  dashboard's first frame had stopped a service left over from the last
-  launch. Now the survivor is stopped first, then the relay and the hunt are
-  taken.
+  does; never both. It does not live in the dashboard's state, because a mounted
+  dashboard must not be a condition of background monitoring (a `go` to a route
+  outside the tabs would background with no service). On a cold start the survivor
+  of the last launch is stopped first, then the relay and the hunt are taken.
 - **Service starts and stops are queued** (`BackgroundHandover._serviceTurn`).
   Each is a platform call that takes time: a stop that overtook the start it
   followed found nothing to stop and left the service running under a
@@ -389,10 +384,8 @@ running). No answer
 means the locale convention (the `jm` pattern), never a hard-coded 12 h. **Every
 other `MediaQuery` system setting (font scale, brightness) has both problems.**
 
-A 12 h clock makes the ETA about 20 px wider, which stopped the
-`remaining / ETA / layers` row on the print card from fitting and let a `Wrap` break
-it anywhere. `PrintMetaRow` now measures its text and drops to a two-column grid (or
-one column). **Measurement trap:** a `TextPainter` with the widget's own style is not
+A 12 h clock makes the ETA about 20 px wider, so `PrintMetaRow` measures its text and
+drops to a two-column grid (or one column) rather than let a `Wrap` break it anywhere. **Measurement trap:** a `TextPainter` with the widget's own style is not
 enough — `Text` merges the style with `DefaultTextStyle` (the theme's `bodyMedium`
 has `letterSpacing: 0.25`, about 8 px over the whole row), and an `Icon` scales with
 the font only when `IconTheme.applyTextScaling` is set. Measure with the `.merge()`d

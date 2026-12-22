@@ -178,12 +178,10 @@ review, so it is the maintainer's click.
   the developer's to confirm. Retention (up to five years) is Aptabase's hardcoded
   default (`EventRow.cs`, no setting), kept on purpose.
 - **The Console's Data safety form and the store listing**, by hand: the table above.
-- **The shared release.** `pubspec.yaml` names `app_usage` at `v0.16.0`, which does
-  not exist yet, and `InteractionProbe.onTap` is in `app_diagnostics` of the same
-  release; every shared ref moves to that tag with it
-  ([10-dependency-upgrades.md](10-dependency-upgrades.md)). Until then `pub get` works only
-  through a git-excluded `pubspec_overrides.yaml`, and `pubspec.lock` must not be
-  committed from such a run.
+- **The shared release.** `app_usage` and `app_diagnostics` (`InteractionProbe.onTap`)
+  ship in the same `app-shared` tag, and every shared ref moves to it together
+  ([10-dependency-upgrades.md](10-dependency-upgrades.md)). How to verify against an
+  unreleased tag is in that doc.
 - **Sheets and dialogs** have no route pattern and are seen only as the taps inside
   them.
 - **The rendered accessibility suite** (`test/a11y/`) does not cover the question or

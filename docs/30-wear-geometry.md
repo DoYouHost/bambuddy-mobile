@@ -48,11 +48,9 @@ paint outside it at any scroll offset. `WearScrollView` owns that.
 `curved: true` is a port of Wear Compose's `ScalingLazyColumn`
 (compose-foundation 1.7.1), the list Google's Wear OS list guidance prescribes —
 [`wear_scaling_list.dart`](../lib/wear/widgets/wear_scaling_list.dart), with
-function names kept from the Kotlin so the two read side by side. It replaced a
-curve of our own that scaled each row down until it fitted the chord where it
-stood: rows near the rim went microscopic and still looked tappable. That curve
-never painted its scale until 2026-10-15 (`getMaxScaleOnAxis` counts the z axis),
-so the moment it worked was the moment it was seen to be wrong.
+function names kept from the Kotlin so the two read side by side. A curve that
+scaled each row down until it fitted the chord where it stood was tried and
+dropped: rows near the rim went microscopic and still looked tappable.
 
 ## The tunables
 

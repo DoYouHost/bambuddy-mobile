@@ -141,8 +141,7 @@ background alert ([20-notification-rules.md](20-notification-rules.md#low-filame
 a spool with no label weight (below), copied from the web
 (`InventoryPage.tsx`) and the server: `remaining / label × 100`, **strictly below** the
 spool's own `low_stock_threshold_pct` or else the server's `low_stock_threshold` (20 when
-unset; `Spool.isLowStock`, `lowStockThresholdProvider`). The app used to hold its own 10
-and "at or below". The same float order as the server (`remaining / label * 100`) on
+unset; `Spool.isLowStock`, `lowStockThresholdProvider`). The same float order as the server (`remaining / label * 100`) on
 purpose: `290 / 1000 * 100` is `28.999999999999996` in all three, and a "fixed" order
 would disagree with the server's alert at exactly those boundaries.
 
@@ -312,7 +311,7 @@ missing channels as `NfcStatus.unsupported`.
 ## Label sheets of the user's own measures (server #3296)
 
 The stock picker lists the built-in labels, the sheets saved on the server and a
-"Custom sheet" entry. Gate: [labelTemplates](20-server-gates.md#labeltemplates--130-server-3296-pr-3385-commit-9a92f7d).
+"Custom sheet" entry. Gate: [labelTemplates](20-server-gates.md#labeltemplates--130-server-3296).
 
 - **A saved sheet and a one-off one print the same way**: `template: "custom"` with the
   `layout` in the request. The saved list is never read to print, which is why anyone who

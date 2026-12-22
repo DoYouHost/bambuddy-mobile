@@ -109,19 +109,17 @@ lane by eye is guesswork whenever more than one call is in flight.
 **Two doors reach it**, because there are two shapes of caller and only one
 event. A notifier holds no `BuildContext`, so `ActionOutcome.failed` carries the
 failure out to a widget that can word it. A screen already holds one, so
-`showApiFailure` snacks on the spot. The recording used to live inside the
-outcome's constructor, which meant it marked "a notifier used the outcome type"
-rather than "a person was told something failed" — and three quarters of our
-error handling never builds an outcome. Recording belongs to the event.
+`showApiFailure` snacks on the spot. Recording belongs to the event
+("a person was told something failed"), not to the outcome's constructor: three
+quarters of our error handling never builds an outcome.
 
 Not in `localized`, though it looks like the obvious place: about twenty of its
 call sites are error-state builders, and a widget stuck on an error rebuilds. See
 "Repeats" below for what that would do to the buffer.
 
 A `shown: false` says the message was built and then not delivered — the screen
-was left while the request was in flight. Absent means it landed. That case used
-to be an `if (!mounted) return;` and nothing at all in the log, which made a
-failed save indistinguishable from a successful one.
+was left while the request was in flight. Absent means it landed. Without it a failed save
+would be indistinguishable from a successful one.
 
 Reading a report, the record says which control was touched, which call it made,
 that it reached the user, and how it was worded to them.

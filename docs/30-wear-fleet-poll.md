@@ -104,10 +104,8 @@ Every relay poll wakes the phone, so it backs off to **30 s** when nothing is
 printing or paused; direct REST, or an active print, keeps **5 s**. An unknown
 fleet (the fetch failed) polls fast to recover. The second reason to slow down
 arrived with the cold-start cache: a poll that failed while something is still
-on screen. Before the cache a failed first fetch left the provider in its error
-state and `_scheduleNext` was never reached, so an unreachable phone cost
-nothing; keeping the frame means keeping the timer, and 5 s of it only wakes the
-bridge for an answer that is not coming.
+on screen. Keeping the frame means keeping the
+timer, and 5 s of it only wakes the bridge for an answer that is not coming.
 
 ## `refresh`
 

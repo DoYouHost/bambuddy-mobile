@@ -20,8 +20,8 @@ permissions.**
    mediaPlayback, health, camera, microphone, phoneCall, mediaProjection,
    remoteMessaging.
 
-Android vitals showed 6.38% of sessions with "excessive partial wakelocks" against
-the 5% threshold. Only a minority was hit because **Doze ignores wakelocks**: the
+Android vitals reported "excessive partial wakelocks" above the 5% threshold. Only a
+minority was hit because **Doze ignores wakelocks**: the
 lock kept the CPU awake only where Doze does not run — users who had exempted the app
 from battery optimisation themselves (the app does not request the exemption, see
 [10-play-compliance.md](10-play-compliance.md)) and phones on a charger. The lock worked
@@ -56,24 +56,18 @@ printers"). After a CPU suspend the watchdog (`idleTimeout`, 60 s) forces a
 reconnect and the snapshot replays the missed edge. What is lost is **latency**, not
 the **event**.
 
-## Verified on an emulator (Android 15 / API 35)
+## What was verified, and what was not
 
-Demo with an active print, `mobile` flavor, app minimised:
+Verified on an Android 15 (API 35) emulator with a demo print, app minimised: the service type
+is enforced (`isForeground=true types=0x00000010`, `connectedDevice`, no exception); `dumpsys
+power` shows **no wake lock** held by the app (only the system's
+`NotificationManagerService:post:<pkg>`); the isolate lives on its own WebSocket; and `Background
+started FGS: Allowed` (reason `ACTIVITY_VISIBILITY_GRACE_PERIOD`) means a start from `onPause`
+fits the grace period and **does not depend on the battery optimisation exemption**, which
+matters only for restarting the service from an alarm.
 
-- `dumpsys activity services` → `isForeground=true types=0x00000010`
-  (`FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE`, 16): the type is enforced, no exception.
-- `dumpsys power` → **`Wake Locks: size=0`** right after start and after 40 s. The
-  only locks touching the package are the system's
-  `NotificationManagerService:post:<pkg>` (uid 1000, ~200 ms per notification).
-- The isolate lives: the FGS notification progressed 42% → 44% in the background,
-  from its own WebSocket.
-- `Background started FGS: Allowed`, reason `ACTIVITY_VISIBILITY_GRACE_PERIOD`: a
-  start from `onPause` fits the grace period and **does not depend on the battery
-  optimisation exemption**. The exemption matters only for restarting the service
-  from an alarm. Returning to the foreground stops the service correctly.
-
-Not covered: real Doze and socket expiry over hours, a hard process kill by an OEM
-killer, real-device policies.
+Not covered: real Doze and socket expiry over hours, a hard process kill by an OEM killer,
+real-device policies.
 
 ## Dead end: the FGS isolate has no platform channels from `MainActivity`
 
@@ -112,10 +106,8 @@ it runs a foreground service that is not `shortService`; playback outside that f
 **silently**, the focus request with `AUDIOFOCUS_REQUEST_FAILED`
 ([bg-audio](https://developer.android.com/about/versions/17/changes/bg-audio)). The
 print alarm's own player depends on it: it rings from this service's process
-([10-notification-delivery.md](10-notification-delivery.md#the-alarm-printalarmkt)). The API 35
-AVD already refuses the focus to a process with neither (`Audio focus request blocked
-by hardening`), so the alarm asks for the focus first and falls back to the system-played
-notification sound when refused.
+([10-notification-delivery.md](10-notification-delivery.md#the-alarm-printalarmkt)), which
+also holds the fallback when the focus is refused.
 
 **From targetSdk 37 the service must also hold while-in-use capabilities**, or the app the
 exact-alarm permission (for `USAGE_ALARM` only). The service starts from `onPause`,

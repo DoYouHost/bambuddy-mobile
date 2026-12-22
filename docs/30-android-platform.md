@@ -40,9 +40,8 @@ the platform side.
   device the request is simply ignored. Measured on a 36.1 emulator: the chip next
   to the clock and the lock-screen indicator both appear.
 - **The permission is a normal one** (no runtime prompt, no Play declaration) and
-  a request is only a request: the user can switch promotion off per app. It is in
-  the main manifest and stripped from the watch's
-  ([10-play-compliance.md](10-play-compliance.md)).
+  a request is only a request: the user can switch promotion off per app. Which manifest
+  carries it: [10-play-compliance.md](10-play-compliance.md).
 - **One UI 8.5 grants the flag and draws nothing.** Measured with `adb` during a
   print on a Galaxy S25 Ultra (Android 16): the system sets the
   `PROMOTED_ONGOING` flag, `ProgressStyle` and the short critical text are on the
@@ -60,15 +59,12 @@ the platform side.
 `lib/features/camera/mjpeg_frames.dart` cuts the byte stream into JPEG frames and
 `mjpeg_view.dart` draws them, replacing `flutter_mjpeg` (no longer a dependency).
 
-- **The 0.14.1 ANR was `flutter_mjpeg`.** The Play Console report (one event, an
-  Android 16 phone): the main thread in the Dart GC (`Heap::AllocateOld`,
-  concurrent marking), the allocation coming from the package's
-  `_StreamManager.updateStream` growing a `List<int>` byte by byte on the UI
-  isolate. The package had no cap on a frame that never ends and created a new
-  uncached `MemoryImage` per frame. Since 0.15.0 the view uses a `BytesBuilder`
-  with an 8 MB cap (`defaultMaxFrameBytes`, after which it drops the frame and
-  resynchronises on the next SOI), scans each chunk once, and evicts the previous
-  frame's image from the cache when the next one replaces it.
+- **The splitter is bounded because the old package was not** (the 0.14.1 ANR: the main
+  thread in the Dart GC while `flutter_mjpeg` grew a `List<int>` byte by byte on the UI
+  isolate, with no cap on a frame that never ends and a new uncached `MemoryImage` per
+  frame). The view uses a `BytesBuilder` with an 8 MB cap (`defaultMaxFrameBytes`, after
+  which it drops the frame and resynchronises on the next SOI), scans each chunk once, and
+  evicts the previous frame's image from the cache when the next one replaces it.
 - **If a camera ANR shows up on 0.15+**, look at the frame splitter first. An
   earlier version re-joined the whole buffer for every chunk, which is quadratic
   (`1ebfaaef` made it a single linear pass); a regression would show up as the
@@ -206,17 +202,12 @@ Flutter 3.44 with Impeller on Vulkan. Not re-measured on later Flutter versions.
 almost every swipe is an overscroll: 4-5 hitches a second. A long list only hitches
 at its ends.
 
-**What was ruled out.** The dashboard rebuilding under the open drawer on every
-status frame: the trace showed no main-thread load. Turning the stretch *down*:
-frames during a running stretch take about 1.4 ms, only the start is expensive, and
-that does not depend on intensity.
-
 **Decision.** The stretch stays app-wide and is off only in the drawer list
 (`ScrollConfiguration(...copyWith(overscroll: false))` around the `ListView` in
 `_AppDrawer`, `dashboard_screen.dart`). `ListView` does not forward
-`scrollBehavior`, only `CustomScrollView` does, hence the wrapper. Still open: the
-old-style `Transform` stretch for every list, and an upstream Flutter report (none
-found that matched).
+`scrollBehavior`, only `CustomScrollView` does, hence the wrapper. The open follow-ups
+(the old-style `Transform` stretch for every list, an upstream report) are a task in the
+Todoist project "Bambuddy".
 
 **How to measure it again.** Wireless `adb` (pair first: the `_adb-tls-connect`
 service refuses an unpaired host), then

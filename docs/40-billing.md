@@ -11,7 +11,7 @@ a display hint it ignores. The reference for what each route accepts is `routes/
 `QueueEditScreen` offers the cost center select whenever billing is on and there is
 something to pick (`printableCostCentersProvider`, from `GET /finance/cost-centers/mine`,
 filtered to active and `can_print` as the web does; the user's private center is the
-default). What the form does is decided by one step per build (`_CostCenterStep`):
+default). What the form does is decided by one step per build (`CostCenterStep`):
 
 | Step | Meaning | Save |
 |---|---|---|

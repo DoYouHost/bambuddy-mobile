@@ -117,7 +117,7 @@ queue screen's two read-only sentences.
 switches a WLED controller to. It is a printer field (`wled_config` on
 `PATCH /printers/{id}`), not an `AppSettings` key, so the lock is `printers:update`
 (`canUpdatePrintersProvider`): an API key never sees the hub entry. The gate is the key on
-the printer row ([20-server-gates.md](20-server-gates.md#wled--131-server-1528-pr-3124-commit-0bf86c2)).
+the printer row ([20-server-gates.md](20-server-gates.md#wled--131-server-1528)).
 
 - **The route replaces the whole config.** The screen sends every state, `null` for the
   unmapped ones, as the web does; a merge would keep a preset the user cleared.
@@ -154,10 +154,6 @@ latches are built is in [20-queue-and-pipelines.md](20-queue-and-pipelines.md#sl
 before it; the app words that as "refused", not "none"
 ([40-billing.md](40-billing.md)). The Finance screen needs `cost_centers:read_own`, which no key
 can hold.
-
-An admin created by `/auth/setup` has **no private cost center**; only users created
-through the API or the admin screen get one, so `mine` is empty for that admin. The web
-behaves identically.
 
 ## Media credentials
 

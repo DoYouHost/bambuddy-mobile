@@ -220,13 +220,11 @@ The app only chooses where a value follows data.
   would only run about twenty times faster).
 - **The camera tile** (`WallCamera`: the wall, the controller's overview and its Move
   tab; chosen 2026-12-22 from a mock-up, option B of three). Falling from a stream to
-  snapshots used to blank the tile until the first snapshot decoded, then cut to it,
-  and coming back cut again. Now `MjpegView.keepFrameOnError` keeps the last live frame
+  snapshots: `MjpegView.keepFrameOnError` keeps the last live frame
   under the snapshots, with the retry spinner on it, until the first snapshot has
   arrived; the snapshot then fades in over it over `DashMotion.value` and the "live
   paused" marker with it (a snapshot that is refused still brings the marker, in place
-  of the spinner). Later snapshots replace each other outright: fading those too was
-  option C, not taken. When the stream is back the snapshot layer stays until the first
+  of the spinner). Later snapshots replace each other outright. When the stream is back the snapshot layer stays until the first
   live frame (across a resume, an uncover and a re-minted token too, which clear the
   error and open the stream again, and across a failed attempt of that) and fades out
   over it; the picture does not also fade in, or the two would
@@ -284,11 +282,8 @@ The app only chooses where a value follows data.
   may wrap (the heating line).
 - **The archive** rises its first screenful like the dashboard (`DashEntrance`,
   the window opens only while the tab is on screen) and does three things the
-  others do not. The rise sits *inside* the swipe-to-delete. Until app-shared v0.17.2,
-  `DashRiseIn` dropped its `Opacity`/`Transform` wrapper when a rise ended and
-  built everything under it again, which took a swipe, or the delete dialog it
-  waited on, down with it (measured: a card swiped mid-rise snapped back); since
-  then the child keeps its state, and the order stays as it was, harmlessly. The list finds rows by
+  others do not. The rise sits *inside* the swipe-to-delete, and the child of `DashRiseIn` keeps its
+  state when a rise ends, so a swipe or the delete dialog it waits on survives. The list finds rows by
   key (`findChildIndexCallback`), or a filter inside the window would give each
   shifted row a fresh rise: a key on a `SliverList` item does nothing without it.
   A thumbnail (`MediaImage`, so also the queue's, the dashboard's covers and the
@@ -304,8 +299,7 @@ The app only chooses where a value follows data.
   away, the demo coming or going) forgets them, since a new `Image` has no pixels
   to keep. Every placeholder inside the `Image` (loading, fade, error) is drawn
   through `_placeholderInside`, which undoes the crop's `zoom`: it is applied by
-  `_clipped` to everything under it, so the placeholder used to be 140 % while
-  loading and 100 % while fading; in a box of known size it is centred in it in every phase, so the zoom
+  `_clipped` to everything under it; in a box of known size it is centred in it in every phase, so the zoom
   and its undo turn about the same point whatever its size and it does not jump
   when the first frame comes; a zoom or a clip that appears under a loaded picture
   builds a new `Image`, which forgets the old pixels like any other branch. With
@@ -340,9 +334,8 @@ The app only chooses where a value follows data.
   its own layout where animations are off). A tile that is low from its first frame is drawn with the badge, so one
   scrolling back into view does not play it again. From the large-text scale (`dashLargeText`) the badge leaves the
   title row for a line of its own under the title, which opens downwards over the
-  same tint: beside the material tag it left the title no room, and the row
-  overflowed (14 dp at 320 dp and 2.0x text; 1.3 dp at 1.33x while picking), as it
-  had before the animations. Not in the meta `Wrap`: a badge growing there would
+  same tint: beside the material tag it left the title no room and the row
+  overflowed. Not in the meta `Wrap`: a badge growing there would
   push the weight onto another line the moment it crossed a run's width. `SpoolSwatch` moves between
   colours only where `animate: true`: the tile and the form's previews, which stay
   with one spool. Anywhere else (the colour catalogue, the label list, the AMS slot
@@ -388,8 +381,7 @@ The app only chooses where a value follows data.
   section is gone must settle first. The three sections on the dense card are keyed (`section.hms`,
   `section.print`, `section.preheat`): a frame with no status removes the plate-clear
   banner above them and the temperatures and everything from the tools down, and a section matched by place
-  would be built again at once instead of leaving. It lives in `app-shared` with
-  `DashRiseIn` and the rest, from v0.17.3.
+  would be built again at once instead of leaving.
 - **Maintenance** moves what the hours change and what a person opens. A task row's
   status line rolls (`DashRollingText`, wrapping allowed, since it is a localised
   sentence), and the bar, the status ink and the check button follow the task's
@@ -402,8 +394,7 @@ The app only chooses where a value follows data.
   label does: a width factor under a clip, the last count kept while it leaves,
   `begin` named from whether that printer had nothing due when its badge was first built (a tween made with
   only an end starts at it), out of the tree at zero width. A printer's section
-  opens and closes through `DashSectionReveal` on the app's own timing (it had a
-  fixed 200 ms and an `AnimatedSize` that left the box empty while it shrank), the
+  opens and closes through `DashSectionReveal` on the app's own timing, the
   chevron turns on `DashMotion.value`, and the rows of an opening section rise one
   after another (`DashRiseIn`, the first six, then together); a section that is
   open when the screen opens has its rows in place (`_rowsRise` starts `false`, is set
@@ -414,17 +405,17 @@ The app only chooses where a value follows data.
   section open. The log dims over a different printer's history and brings it back
   (`FilterFade.box` over the whole list, not the rows: the new printer may still be
   loading when the dim starts, so a load that outlasts the 450 ms shows its rows
-  without a fade; keying the dim on the data arriving as well dimmed a first load
-  and dimmed a quick switch twice, and was taken out), and its first screenful rises with keyed rows under
+  without a fade; the dim is not keyed on the data arriving as well, which dimmed a
+  first load and a quick switch twice), and its first screenful rises with keyed rows under
   the same window. Picking another printer closes the window at once (the dim is
   its entrance); after the window a page loaded or a refresh shows new rows as they
   are, and inside it the keys only keep the rows already on screen from rising
   again.
 - **Statistics** (`lib/features/stats/`) moves what a new range changes and draws each
   chart once. **A range or user change keeps the old figures on screen** while the new
-  ones load (the screen passed `skipLoadingOnReload: false`, which blanked the whole body into
-  a spinner and built it again, so nothing could move; now both `skipLoadingOnReload` and
-  `skipLoadingOnRefresh` keep the body, except over a failure, below) and
+  ones load (both `skipLoadingOnReload` and `skipLoadingOnRefresh` keep the body, except
+  over a failure, below; `skipLoadingOnReload: false` blanks the whole body into a spinner and
+  builds it again, so nothing could move) and
   a thin `LinearProgressIndicator` at the top says it is loading. `statsComputedProvider`
   holds the previous aggregates for the same reason: `whenData` on a reload hands back a
   bare loading state, and the computed cards vanished. Pull to refresh no longer blanks
@@ -535,7 +526,7 @@ The app only chooses where a value follows data.
 - **The wall mode** (`lib/features/wall/`) is looked at from across a room and
   nobody touches it, so a motion there answers one question, "what changed?", and
   ends. Nothing loops: an always-on screen that redraws all night for a glow is what
-  this rules out (a breathing dot was looked at and dropped), and the burn-in guard's
+  this rules out and the burn-in guard's
   2 px step every 3 minutes stays a jump, which nobody sees.
   - **Figures:** the percentage, time left and layer roll (`DashRollingText`), the
     bar glides, and the counts in the panel and on the rail roll, the rail's colour

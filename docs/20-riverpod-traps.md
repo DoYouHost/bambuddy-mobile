@@ -97,8 +97,7 @@ never calls it, the helper holds the one suppression.
 The assignment reports a *reload* (loading that still holds the value), not data with
 `isLoading` set as Riverpod 2 did. `dash_async` skips the spinner for both, which is
 why the screens did not change. The two that pass `skipLoadingOnRefresh: false` on
-their own (`trash_screen`, `project_detail_screen`) used to show a spinner on every
-refresh and now keep the rows.
+their own (`trash_screen`, `project_detail_screen`) keep the rows on refresh.
 
 ## Why the tests are shaped this way
 

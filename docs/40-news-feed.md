@@ -42,7 +42,7 @@ request to the host at all**: the notifier returns `null` before a client is eve
   every resume; the pull on the inbox forces it. Every host is asked and the highest
   `serial` wins, so a stale mirror cannot pin the app.
 - **Links** go only to `newsLinkHosts`; the page has no script and loads nothing; every
-  tap is judged by `classifyBodyTap`.
+  tap is judged by `classifyBodyTap` (in `app_news_ui`).
 
 ## What leaves the phone
 
@@ -58,11 +58,9 @@ the bytes served, so the real fetch, verify and play path runs on them.
 
 ## Releasing
 
-The app names `app_news_core` and `app_news_ui` at app-shared tag v0.15.0, the first one
-that has them ([10-dependency-upgrades.md](10-dependency-upgrades.md)). Working against
-unreleased changes of them needs the git-excluded `pubspec_overrides.yaml`, which turns
-`pubspec.lock` into paths: never commit it in that state, restore it with
-`git checkout pubspec.lock` and move the override aside before running what CI runs.
+The app names `app_news_core` and `app_news_ui` at the same app-shared tag as every
+other shared package; how to verify against unreleased changes is in
+[10-dependency-upgrades.md](10-dependency-upgrades.md).
 
 ## Left out on purpose
 

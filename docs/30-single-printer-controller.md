@@ -3,7 +3,7 @@
 What the controller is, what it shows and the rules it keeps. The research it
 rests on is in §10; this file is what was decided while designing the screens, on
 2026-10-16.
-Wall mode ([40-tv-flavor.md](40-tv-flavor.md) §13) is the sibling this borrows its
+Wall mode ([40-tv-flavor.md](40-tv-flavor.md) §6) is the sibling this borrows its
 mechanics from.
 
 ## 1. Rules that hold everywhere
@@ -19,7 +19,7 @@ mechanics from.
 2. **Landscape only**, about 780–890 × 360–410 dp; height is the constraint, so
    every tab fits without scrolling. Entered from a "Controller" item in the
    dashboard's menu, through a printer picker, pushed over the dashboard (never
-   `go`, [40-tv-flavor.md](40-tv-flavor.md) §13.2).
+   `go`, [40-tv-flavor.md](40-tv-flavor.md) §6.2).
 3. **Risky actions confirm** through `confirmDialog` (stop, and anything that
    cannot be undone). No lock, no PIN.
 4. **A control that cannot be used says why**: a lock on the control, and a
@@ -217,11 +217,8 @@ full-screen camera.
 ### A printer that is not a Bambu (Printbuddy)
 
 Every control above is offered by `traitsOf(printer, status)`, never by the row's model: a Klipper's
-model is free text and is not looked up in the Bambu table. Speed and Skip objects are Bambu-only (the
-server answers a bare 500 to them on any other provider), Move needs G-code (an Elegoo's tab says it has
-none) and keeps Z off with its own note, and Heat's targets, fans, chamber heater and airduct follow the
-provider's routes and what the status says. Why, and the table: `docs/20-printbuddy-support.md` (stage 4b),
-`docs/10-server-contract-traps.md`.
+model is free text and is not looked up in the Bambu table. Which control each provider gets, and why:
+`docs/20-printbuddy-support.md` (stage 4, §4.3), `docs/10-server-contract-traps.md`.
 
 ### Filament lock
 
@@ -293,10 +290,8 @@ live server):
 
 ## 6. Build order
 
-Milestone 1 — foundation and Overview: settings storage, entry and shell,
-Overview. Milestone 2 — Heat, Move and Filament. Milestone 3 — faults, the
-alert, the screen saver and the Settings tab. Each stage is one commit; each
-milestone ends with a review.
+Built in three milestones (foundation and Overview; Heat, Move and Filament; faults, the
+alert, the screen saver and the Settings tab). The order is in git history.
 
 ## 7. Files tab
 
@@ -424,34 +419,23 @@ at it with no word would be misled.
 - A dialog's choice is acted on from the view's context, not the tile's: a refresh
   while the dialog is open may take the tile away.
 
-## 9. Left to do
+## 9. Large-text decisions
 
-Open, most useful first:
+**The print-settings route at large text.** The factor is about 1.07; from 1.3x text the job
+and its options stack on the left and the mapping gets the wider right side, every card is as
+tall as its content (`ControllerCard.single(shrink: true)`) and the page scrolls with the
+buttons pinned. The Prints items' dialog (file, job, archive) is natural-height from 1.3x
+text, body scrolling and actions in equal shares, or one under the other across the width where
+a label does not fit its share (never a `Wrap`: a stacked button would keep its content width
+and stand at one side). The print bar's choices and submit follow the same rule.
 
-1. **Slot number badge on Filament** (the circle with the digit) overlapped the
-   material name at 200 % on a first render, when the spool was small. Check it with
-   the header gone; the latest renders look right.
-2. **The print-settings route at large text** (done 2026-10-28): the factor is about
-   1.07, from 1.3x text the job and its options stack on the left and the mapping gets
-   the wider right side, every card is as tall as its content (`ControllerCard.single(
-   shrink: true)`) and the page scrolls with the buttons pinned. The Prints items' dialog
-   (file, job, archive) is natural-height from 1.3x text, body scrolling and actions
-   in equal shares, or one under the other across the width where a label does not fit its share (never a `Wrap`: a stacked button would keep its content width and stand at one side). The print bar's choices and submit follow the same rule.
-   **Decided (A):** at a large text size the bar's note ("Printer is busy…", the wrong
-   model…) is at the top of the scrolling page, not pinned. After scrolling to the options
-   a disabled button has no reason on screen; pinning one line costs 30-40 dp of a window
-   that has about 200 dp at 200 %. Pin only the notes that disable the button if someone
-   reports it.
-3. **Settings at a large size** show one card at a time behind a [Screen saver |
-   Display] choice. The maintainer disliked splits in general and did not say
-   whether this one stays.
-4. **Unit temperature** is not shown on Filament at a large size; say if it should
-   come back (the row of units has room for one more number).
-5. **Tests**: the L/R mark's reader label is mutation-checked, the colour tests too;
-   `ControllerRailPanel`'s width test only checks the number. No contract test is
-   needed (nothing new is read from the server).
-6. A second Argon round on the Filament and Move changes was not done; the first one
-    (the rail, `_IconScale`, the large-text scroll) found three real bugs, all fixed.
+**Decided (A):** at a large text size the bar's note ("Printer is busy…", the wrong model…) is
+at the top of the scrolling page, not pinned. After scrolling to the options a disabled button
+has no reason on screen; pinning one line costs 30-40 dp of a window that has about 200 dp at
+200 %. Pin only the notes that disable the button if someone reports it.
+
+Open points of this screen (a badge check, two layout choices, a rail test) are tasks in the
+Todoist project "Bambuddy".
 
 ## 10. Reference research: the BTT screen (issue #54)
 
@@ -479,15 +463,11 @@ terms of sale were not read.
   use the product's name or BIGTREETECH branding in the app, the store listing or the
   in-app copy. Naming it in internal docs is fine.
 
-**The firmware** is an MQTT client of the printer plus an FTPS client for uploads;
-temperatures, fans and jogging go out as plain G-code. None of that matters here: the
-app calls the bambuddy server, which already exposes the same operations as REST routes.
-
-**Ideas carried over** because the server allows them: the guided load/unload sequence
-with a failure hint per step, per-fault answer buttons, confirmation wording that names
-the consequence ("cannot be resumed"), a *read only* state with a reason, a pre-flight
-reminder on start. The vendor's own warning on "Always On" (burn-in) supports the screen
-saver (§3).
+The app needs nothing from the device's firmware: it calls the bambuddy server, which already
+exposes the same operations as REST routes. Ideas carried over because the server allows them:
+the guided load/unload sequence with a failure hint per step, per-fault answer buttons,
+confirmation wording that names the consequence, a *read only* state with a reason, a pre-flight
+reminder on start; the vendor's own warning on "Always On" (burn-in) supports the screen saver (§3).
 
 **Mapping to the app.** Route constants are in
 [endpoints.dart](../lib/core/api/endpoints.dart), actions in
@@ -511,10 +491,3 @@ saver (§3).
 No equivalent, and none wanted (the server owns it): Wi-Fi and printer setup,
 cloud-mode login, firmware OTA, USB drive, power-module binding (the server's
 smart plugs cover power), groups and group printing (the queue covers it).
-
-Sources: the [PandaTouch repository](https://github.com/bigtreetech/PandaTouch) (releases,
-v1.0.8.0 release notes, `Translation/en-GB.yml` and its README), its issues
-[#351](https://github.com/bigtreetech/PandaTouch/issues/351),
-[#39](https://github.com/bigtreetech/PandaTouch/issues/39) and
-[#3](https://github.com/bigtreetech/PandaTouch/issues/3), and the
-[BIGTREETECH wiki](https://global.bttwiki.com/PandaTouch.html).

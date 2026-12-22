@@ -146,7 +146,7 @@ the real one. This file keeps the reasons; the code keeps one line each.
   the two ceilings are the app's answers, not the test's — a test that picked its
   own would assert against a session bambuddy never records.
 - The two profile/user fakes left with their own class are the ones that need
-  one: `current_user_provider` drives the profile by hand mid-test, and the
+  one: `currentUserProvider` drives the profile by hand mid-test, and the
   watch's settings screen overrides `clear()` to record that it was called.
 
 ## Proving a test bites

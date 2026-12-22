@@ -131,7 +131,7 @@ touching `pubspec.yaml` refs, `lib/core/diagnostics/` or `report_config.dart`.**
 ### What stays in this repo
 
 `report_config.dart` (redactor dictionary, limits, probe config, decomposer),
-`ws_probe`, `notif_probe`, `auth_probe`, `filament_material`, `log_tag_material.dart`
+`ws_probe`, `notif_probe`, `auth_probe`, `filament_material`
 (the filament wrapper), `loadSessionFacts` / `sessionSecrets`, `startActionRecording`
 (was `DiagnosticRecorder.startAction`) and all of `features/bug_report/`. Tests split
 the same way: those that ask about *this* app stay — the `Endpoints` guard in

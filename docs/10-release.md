@@ -9,7 +9,7 @@ How a version leaves this repository, and the traps behind each recipe in the
 Bumps the version in `pubspec.yaml`, runs the tests, builds the phone and watch
 APKs and publishes a GitHub Release with the APKs as assets. Users update through
 Obtainium. `origin` is `DoYouHost/bambuddy-mobile` on GitHub; the recipes call
-`gh --repo`, not `tea`, and nothing is released from Codeberg any more.
+`gh --repo`.
 
 - **`versionCode` is derived from the version:**
   `(major*10000 + minor*100 + patch) * 20 + 2_000_000` (1.2.3 → 2_204_060); the
@@ -55,7 +55,7 @@ the 19 slots **below** their target. `N` counts the target's builds (the first i
 
 It refuses a dirty tree (untracked files included), `N=0`, `N>19`, a target that
 is not newer than the last tag, and an unpushed HEAD. `just purge-dev-tags [5]`
-cleans up. A bug report's log header carries `0.12.1-dev.7+1200007`, so an issue
+cleans up. A bug report's log header carries `0.12.1-dev.7+2024007`, so an issue
 from a dev build points at a commit.
 
 ## Store screenshots
@@ -143,6 +143,4 @@ the container and installs Dagu:
   server. For Play, "off the device" means off the device. The declaration is
   Personal info → Email addresses, collected, not shared, optional, purpose = app
   functionality; "encrypted in transit" is **no** (`usesCleartextTraffic`).
-- **`WRITE_EXTERNAL_STORAGE` with `maxSdkVersion="29"` stays** — approved, do not
-  ask again; the reason is in [10-play-compliance.md](10-play-compliance.md).
 - The store name is **"Bambuddy"** (capital B, lower-case b in the middle).

@@ -68,7 +68,3 @@ that touches `lib/core/`, `lib/data/` or `test/contract/`, and daily when Dagu
 dispatches it. It is not a required check: making it one would leave a PR that
 touches none of those paths waiting for a check that never arrives.
 
-It used to run on a self-hosted runner with the Docker socket, whose org runner
-group accepted a workflow only from an exact ref and refused a wildcard such as
-`release/*`; that runner is no longer used by any workflow.
-

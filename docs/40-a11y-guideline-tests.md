@@ -39,8 +39,7 @@ release:
 ## Running it
 
 - The whole suite: `just test-a11y` (one `flutter test --concurrency=4` under a
-  12 GB scope). On the maintainer's laptop: 726-732 s against 1409 s one file at a
-  time, about 6 GiB; on the desktop 598 s. Another machine will time differently.
+  12 GB scope, about 6 GiB; about 10 minutes against twice that one file at a time).
 - Several `flutter test` processes at once corrupt the shared `build/test_cache`; the
   parallelism is inside the one run. Kill by PID, never `pkill -f`.
 - The rest of the tests: `flutter test --concurrency=4 test/features test/l10n
@@ -58,8 +57,7 @@ release:
 ## What the harness does
 
 - `a11ySurface` runs a screen under two accents in both themes at 100 % text, plus
-  133 % and 200 % under the first accent in light (`a11yTextScales`). Widget tests
-  elsewhere pass at `testTextScales` (1.33 and 2.0, declared once in `test/helpers.dart`) too (AGENTS.md).
+  133 % and 200 % under the first accent in light (`a11yTextScales`).
 - Widget tests run in the **app theme**: `plApp` in `test/helpers.dart` passes
   `buildDashThemeData`. Before, they used the default Material theme and could not
   see anything that depends on it (icon scaling, button padding, fonts).
@@ -111,10 +109,6 @@ stands. A device pixel ratio other than 1 judges nothing. The judge has its own 
 (`a11y_contrast_judge_test.dart`; they use the real face `Manrope`, because the test
 default paints every glyph as a solid block).
 
-On the first honest measurement 88 % of 1865 contrast findings were artefacts, 7 %
-genuine, 4 % unmatched. A model consultation (Gemini 4 Argon) confirmed the
-mechanism; one claim of it, about Android's two-stage `TextContrastCheck`, was not
-verified.
 
 ## Decisions (do not reopen)
 
@@ -179,47 +173,25 @@ verified.
 
 ## State
 
-**Nothing is red** in `test/a11y` (about 6800 tests; `just test-a11y` runs four files at
-a time, about 10 minutes). Two things are decided and left on purpose: the colour wheel
-stays as it is and its nodes are exempt from the label rule (`A11yLabeledTapTargets`;
-everything else in those dialogs is still checked), and the calendar behind the
-date-range dialog's icon keeps Flutter's 42 dp day cell and is not tested. Contrast
-findings are 0; the two `genuine` rows of the report are the `65°` fixture (see
-Running it), nothing to fix.
+**Nothing is red** in `test/a11y`. Two things are decided and left on purpose: the colour
+wheel stays as it is and its nodes are exempt from the label rule
+(`A11yLabeledTapTargets`; everything else in those dialogs is still checked), and the
+calendar behind the date-range dialog's icon keeps Flutter's 42 dp day cell and is not
+tested. Contrast findings are 0; the two `genuine` rows of the report are the `65°`
+fixture (see Running it), nothing to fix. Harness faults found on the way, so they are not
+rediscovered: a cut control was read as a small one; paging ran without overlap; `a11yTap`
+tapped the old place; tests were arranged only for the normal text size.
 
-Four harness faults were found on the way, so they are not rediscovered: a cut control
-was read as a small one; paging ran without overlap; `a11yTap` tapped the old place;
-and tests were arranged only for the normal text size.
+**Controller.** Every controller surface passes, and so does a window 360 dp tall at 120,
+150 and 200 % (`short window` in `controller_a11y_test.dart`; without the height trigger in
+`ScaleToFit` 27 of them fail). Every tab that could be squeezed is a `ControllerPage` (see
+`30-single-printer-controller.md` §2). **Known limit:** a window narrower than about 890 dp
+shrinks the body by its width (800 dp of window: 0.89, a 48 dp button is 42.7 dp). A surface
+on such a window fails the tap-target guideline; the short-window surfaces use 891 dp for
+that reason. Reflowing for width is not done.
 
-**Controller.** All 520 controller surfaces pass, and 45 more on a window 360 dp tall
-at 120, 150 and 200 % (`short window` in `controller_a11y_test.dart`; without the height
-trigger in `ScaleToFit` 27 of them fail). The four-heater Heat tab at 200 % was squeezed
-by a fixed 440 dp box (42.5 dp buttons), which is why every tab that could be squeezed is
-now a `ControllerPage` (see `30-single-printer-controller.md` §2). **Known limit:** a window
-narrower than about 890 dp shrinks the body by its width (800 dp of window: 0.89, a
-48 dp button is 42.7 dp). A surface on such a window fails the tap-target guideline; the
-short-window surfaces use 891 dp for that reason. Reflowing for width is not done.
-
-## Open, in this order
-
-1. A menu a surface leaves open is measured and then closed (Escape) before the paging
-   starts: the paging jumps the list the menu hangs off, the field leaves the lazy
-   list, and Flutter lays the overlay out at NaN (`TransformLayer is constructed with
-   an invalid matrix`). A finger cannot do that, since the menu's barrier takes the
-   first drag and only closes it. Without `_closeMenu` the spool form's material menu
-   fails again.
-2. No widget test yet for the swatches section header, the queue-edit schedule row,
-   the archive colour-filter row and the timelapse info row (the a11y suite covers
-   them), nor for the maintenance type sheet and the project form (only the a11y suite
-   builds them). The wall tile caption has a test, but its render is black (camera).
-3. Unification: two `SectionCard` classes (`stats_common.dart`,
-   `project_detail_sections.dart`) and two `_StatTile`s that differ in look; needs a
-   decision before merging.
-4. Waiting for the maintainer: new screen-reader copy in five languages (the picker
-   tiles say the icon key or the colour code today; the X/Y jog arrows say "Move X plus"
-   and the like; the plate and chamber steppers say `Plate −1` and `−5°` from existing
-   words and signs; the spool colour wheel and the QR torch button have no name), how
-   many accents after a `timeit`, `°C` on the temperature tiles if wanted.
+The open points of the suite (a menu helper, missing widget tests, a duplicated card, new
+screen-reader copy) are tasks in the Todoist project "Bambuddy".
 
 ## How to prove a change
 

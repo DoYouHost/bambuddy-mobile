@@ -126,29 +126,13 @@ What ships (`android/app/src/wear/`):
   at 48 dp the filament strand nearly touched the rim.
 - `compliance_test.dart` checks the theme's attributes.
 
-Checked on both paths: on API 34 (platform splash) the circle sat on black until
-the first frame, about 2.3 s on a cold start; on API 30 (the library's backport,
-the `wear30x86` AVD) a cold-start screenshot measured pixel by pixel put the icon's
-bounding box at 96x96 px at density 320, which is exactly 48.0 dp, centred, with
-pure `#000000` at the edges. (That check was before the foreground was reduced to
-40 dp inside the same 48 dp circle; the circle's size is unchanged.)
-
 ## Cold start
 
-Measured on the `wear_round` AVD (x86_64, 4 cores, 512 MB, API 34, 384x384) with a
-**debug** build: seven runs of `am force-stop` then `am start -W`, median
-`TotalTime`.
-
-| | median | range |
-|---|---|---|
-| baseline | 1342 ms | 1297-1402 |
-| without `MlKitInitProvider`, `PrintFileProvider`, `ShareFileProvider` | 1259 ms | 1208-1320 |
-
-The 83 ms (6.2%) is an effect, not noise: the ranges barely overlap. The whole
-window before `FlutterJNI: Beginning load of flutter` is about 199 ms including
-ART's bootstrap, so the pre-Flutter phase was never the main cost. Those providers
-are removed in the watch manifest (it carries the same numbers); the Gradle
-dependencies stay, because the phone flavor compiles the same sources.
+Removing `MlKitInitProvider`, `PrintFileProvider` and `ShareFileProvider` from the watch
+manifest (it carries the numbers) cut a cold start on the `wear_round` AVD (debug build,
+median of seven runs) from 1342 ms to 1259 ms, an effect and not noise. The whole window
+before `FlutterJNI: Beginning load of flutter` is about 199 ms, so the pre-Flutter phase was
+never the main cost. The Gradle dependencies stay, because the phone flavor compiles the same sources.
 
 **To A/B a component without rebuilding**: `pm disable-user` is refused
 (`SecurityException: Shell cannot change component state`), but after `adb root`
@@ -173,7 +157,7 @@ A release APK cannot replace the debug one on the AVD: the signatures differ,
 ## Text input
 
 The watch has no text field today (WO-P6: the phone hands over the server, never a
-typed value); an earlier native text-input path was removed with it. What was
+typed value). What was
 learned while debugging it applies to any field that is added:
 
 - **`MediaQuery.viewInsets.bottom` stays 0 on Wear even while the keyboard is up.**

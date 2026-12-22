@@ -225,8 +225,8 @@ version table) and skips, a file about one family skips itself through
 (`isSeededRow`), because the stack lists the two stand-ins beside it by name. The simulated
 Klipper can drop into `shutdown` (*Timer too close*) on a loaded machine: restart its
 container and wait for `/printer/info` to say `"state":"ready"`. PrusaLink, Prusa Connect and Elegoo SDCP have no
-simulator and no stand-in yet; they come with the stage that builds them
-([20-printbuddy-support.md](20-printbuddy-support.md), stage 4).
+simulator and no stand-in
+([20-printbuddy-support.md](20-printbuddy-support.md), stage 0 and §6).
 
 Two environment switches for any stack: `CONTRACT_STACK_NO_SLICER=1` leaves the 2 GB
 slicer out, `CONTRACT_STACK_EXTRAS=1` runs

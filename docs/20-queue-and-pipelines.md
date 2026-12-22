@@ -139,12 +139,10 @@ shortened, so it would also blank rows that are right today. The real fix is ser
 - **The slots stay.** The handle and the menu each have a 48 dp slot flush with the
   card's edge, the 24 dp glyph in its middle. The printing card keeps an empty handle
   slot, and a selection empties both slots instead of removing them, so no picture
-  moves under the finger. On a 411 dp phone the text column is 221 dp wide.
+  moves under the finger.
 - **From 150% text** the handle, the picture and the menu are a bar of their own, a
   fixed 48 dp on every card, and the text takes the card's width under it, starting on
-  the picture's left edge. Measured in a mock-up with the real fonts, four cards took
-  about 960 dp against about 1030 dp for one row with a three-line name; the bar costs
-  height but keeps names whole.
+  the picture's left edge: the bar costs height but keeps names whole.
 - **A waiting job writes no status.** Every row in the queue is waiting, so the grey line
   starts with a status only when that is news: Printing, Paused, Scheduled, or a status
   this app does not know, in its colour. The Staged badge, the printer or target, the
@@ -152,11 +150,9 @@ shortened, so it would also blank rows that are right today. The real fix is ser
   status in one stop (`Hook, Waiting, A1 mini`).
 - **The filaments are one capsule**, not one chip each: the colour discs side by side
   (at most six, each covering 30 % of the one before), then the materials counted
-  (`PLA ×2 · PETG`) and the empty trays in the warning colour (`Empty ×2`). A row of six
-  trays took three rows of chips. The tray, the spool and the colour name of each
+  (`PLA ×2 · PETG`) and the empty trays in the warning colour (`Empty ×2`). The tray, the spool and the colour name of each
   filament are in the spoken label (`A1 · PETG · Blue`), as the web's chips write them,
-  but are no longer drawn. An empty tray is a ring in the warning colour, not the
-  dashed one of the mock-up.
+  but are not drawn. An empty tray is a ring in the warning colour.
 
 ### Which filaments a row shows
 
@@ -308,7 +304,7 @@ the plate-clear confirmation after it. Gate and facts: `20-server-gates.md`
   added at the end is the first one cut, and a longer line is a longer card. The icon
   (`layers_clear_outlined`, the plate-clear banner's) goes at the *start* of the line,
   green; a pending job whose alternatives differ wears it dimmed, and the spoken line
-  says "on some printers". It costs 16 dp of the line's width.
+  says "on some printers".
 - **The print form has one row, the last of When to print**, a checkbox row like the
   other flags, because that card is always open and Print Options is closed. It starts
   from what the file, archive or job says and is **sent only once touched**: untouched,
@@ -338,8 +334,8 @@ Gate and the 422 trap: `20-server-gates.md` (`queueTodo`). The screen, and why:
   a server that has the route, with the count of **entries** (not jobs) beside the label
   in one `Row`; `QueueTodoView` is its body.
 - **The bar scrolls only when the labels need it.** Three equal tabs give a label a third
-  of the width less 32 dp of padding; "History", or "Do zrobienia" with a count, does not
-  fit that at a large text size. `_tabsFit` measures the three labels (with the count's
+  of the width less its padding, which "History" or "Do zrobienia" with a count does not
+  fit at a large text size. `_tabsFit` measures the three labels (with the count's
   pill) against that room and makes the bar scrollable only when one would be cut; with
   two tabs nothing changes. Never `TabAlignment.fill` on a bar that scrolls.
 - **The tab appears and goes while the screen is open** (the route answers a no, the
@@ -471,7 +467,7 @@ pure and tested in `lib/core/slicer/mixed_filaments.dart`; they are the web's
   is the port, `mix_color_test.dart` replays what the web's own code answers on the same assets
   (`test/fixtures/mix_color_vectors.json`, made under node; `assets/slicer/PROVENANCE` says
   where the assets come from and under which licence). Single precision for `t` is kept as in
-  the web, though no input of 60 000 random ones changed an answer by it.
+  the web.
 - **A recoloured component resends its mixes.** When the spool picked for a physical row is
   not the project's colour, every mix made of that row is sent with its own shares (or range)
   and the colour it now prints in, so the sliced file shows the mix as it will print. Not with

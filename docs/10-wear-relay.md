@@ -39,11 +39,10 @@ The watch's own poll is in [30-wear-fleet-poll.md](30-wear-fleet-poll.md).
 The "Clear plate" button needs the server's `require_plate_clear`. It travels
 **with the fleet**, and only where a status says `awaiting_plate_clear`; over
 REST `RestTransport` reads it the same way (`WatchQueueGateway.plateGateFor`).
-Until 2026-11-30 the watch asked the server itself, through the phone's shared
-gate: a watch with no profile never showed the button, and one failed read was
-cached as "off" until the app restarted. A read that fails sends the last value
-read, and leaves the key out only while there is none. Without the key (an older phone) the watch still asks for itself, with
-both of those faults.
+A read that fails sends the last value read, and leaves the key out only while
+there is none. Without the key (an older phone) the watch asks the server itself
+through the phone's shared gate: a watch with no profile never shows the button,
+and one failed read is cached as "off" until the app restarts.
 
 ### The smart plug (`getPlug`, `plugOn`, `plugOff`)
 
