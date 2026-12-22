@@ -201,6 +201,21 @@ The app only chooses where a value follows data.
   skip their animation entirely. A new animation reads that setting the same way
   and has a test with `disableAnimations: true`. There is no in-app switch: the
   system's is the one a person already set for every app.
+- **The drawer, sheets and dialogs** (chosen 2026-12-22 from a mock-up of three
+  options each). The drawer slides as Flutter's does; only its header settles,
+  the icon growing from 80 % and the glow's alpha rising (`_HeaderSettle`, a
+  fifth of `DashMotion.enter` in). It plays once per opening, because Flutter
+  drops a closed drawer's contents, and not on a rebuild of an open one. The
+  tiles stay still on purpose: a drawer dragged open by a finger would start
+  their entrance mid-drag. A sheet (`dashSheet`, `dashSurfaceSheet`) arrives over
+  `DashMotion.screen` on `DashMotion.enterCurve` through Flutter's own
+  `sheetAnimationStyle`, and leaves with Flutter's 200 ms. A dialog opened through
+  `dashDialog` (`confirmDialog`, `promptName`) fades with its route and grows from
+  90 % over `DashMotion.dialog`; leaving is the fade alone. The hand-built
+  `showDialog` calls keep Flutter's plain fade: moving them is a separate step,
+  and a dialog that grows beside one that does not is the price until then.
+  Where the system turned animations off, none of it runs (Flutter's own routes
+  would only run about twenty times faster).
 - **No loop.** Everything here ends, so `pumpAndSettle` still settles. An animation
   that repeats forever hangs it in every test that mounts the card.
 - **The queue** uses the same pieces. A pick is a cross-fade: `_CardSurface`
@@ -441,9 +456,8 @@ The app only chooses where a value follows data.
   fades in at one and out at zero, and keeps its last number while it leaves; a count
   already there on the first frame is drawn as it is. Material names fade through for
   exactly this, and its `NavigationBar` animates the selection too, with a pill the
-  app does not draw. Drawer, bottom sheets and dialogs are Flutter's own Material
-  routes, which already move and shorten themselves to almost nothing when the system
-  turns animations off, so nothing is added to them.
+  app does not draw. The drawer, sheets and dialogs are covered by their own bullet
+  above.
 - **The controller** (`lib/features/controller/`) moves its figures the same way: the
   Heat ring glides (`TweenAnimationBuilder` round the `CircularProgressIndicator`, no
   `begin`, so the first frame stands at the reading), the reading in it and the

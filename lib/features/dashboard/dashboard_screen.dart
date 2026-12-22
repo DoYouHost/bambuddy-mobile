@@ -889,6 +889,9 @@ class _AppDrawer extends ConsumerWidget {
   /// Side of the app icon in the header.
   static const _iconSize = 52.0;
 
+  /// Scale the icon grows from while the header settles.
+  static const _logoFrom = 0.8;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -927,12 +930,18 @@ class _AppDrawer extends ConsumerWidget {
                   Positioned(
                     top: -48,
                     right: -36,
-                    child: Container(
-                      width: DashSize.d160,
-                      height: DashSize.d160,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: t.accentGreen.withValues(alpha: DashAlpha.wash),
+                    // The alpha moves, not an `Opacity` around the circle: that
+                    // would take an offscreen layer on every frame of the slide.
+                    child: _HeaderSettle(
+                      builder: (context, settled, _) => Container(
+                        width: DashSize.d160,
+                        height: DashSize.d160,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: t.accentGreen.withValues(
+                            alpha: DashAlpha.wash * settled,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -947,32 +956,41 @@ class _AppDrawer extends ConsumerWidget {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(
-                                DashRadius.lg,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha: DashAlpha.wash,
-                                  ),
-                                  blurRadius: DashBlur.lg,
-                                  offset: const Offset(0, 4),
+                          _HeaderSettle(
+                            builder: (context, settled, child) =>
+                                Transform.scale(
+                                  scale:
+                                      _AppDrawer._logoFrom +
+                                      (1 - _AppDrawer._logoFrom) * settled,
+                                  child: child,
                                 ),
-                              ],
-                              border: Border.all(color: t.subCardBorder),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                DashRadius.lg,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  DashRadius.lg,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: DashAlpha.wash,
+                                    ),
+                                    blurRadius: DashBlur.lg,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                                border: Border.all(color: t.subCardBorder),
                               ),
-                              child: Image.asset(
-                                'assets/icon/app_logo.png',
-                                width: _iconSize,
-                                height: _iconSize,
-                                cacheWidth: iconDecodeWidth,
-                                fit: BoxFit.cover,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  DashRadius.lg,
+                                ),
+                                child: Image.asset(
+                                  'assets/icon/app_logo.png',
+                                  width: _iconSize,
+                                  height: _iconSize,
+                                  cacheWidth: iconDecodeWidth,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                           ),
@@ -1218,6 +1236,27 @@ class _AppDrawer extends ConsumerWidget {
       await profiles.clear();
     }
   }
+}
+
+/// Plays [builder] from 0 to 1 once each time the drawer is mounted: Flutter
+/// drops a closed drawer's contents, so every opening is a fresh state, while a
+/// rebuild of an open drawer leaves it alone. It starts a fifth of the way in,
+/// so the header settles just after the slide.
+class _HeaderSettle extends StatelessWidget {
+  const _HeaderSettle({required this.builder, this.child});
+
+  final ValueWidgetBuilder<double> builder;
+  final Widget? child;
+
+  static const _late = Interval(0.2, 1, curve: DashMotion.enterCurve);
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: DashMotion.of(context, DashMotion.enter),
+    builder: (context, t, child) => builder(context, _late.transform(t), child),
+    child: child,
+  );
 }
 
 /// Drawer footer: this app's version over the connected server's.
