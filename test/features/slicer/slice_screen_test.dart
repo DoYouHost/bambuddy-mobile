@@ -1871,6 +1871,7 @@ void main() {
       await toggle(tester, 'slice.all_plates');
       await toggle(tester, 'slice.one_per_plate');
       await toggle(tester, 'slice.all_plates');
+      expect(find.text(pl.sliceAllPlatesHint), findsOneWidget);
 
       final body = await submit(tester);
       expect(body.containsKey('plate'), isFalse);

@@ -1098,7 +1098,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
               style: theme.textTheme.labelMedium,
             ),
             subtitle: Text(
-              onePerPlateChoice && _onePerPlate
+              _allPlates && onePerPlateChoice && _onePerPlate
                   ? l10n.sliceAllPlatesSeparateHint
                   : l10n.sliceAllPlatesHint,
               style: theme.textTheme.bodySmall,

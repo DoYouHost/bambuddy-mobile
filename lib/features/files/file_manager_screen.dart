@@ -1400,12 +1400,13 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   }
 
   Future<void> _sliceFile(LibraryFile file) async {
-    final sliced = await showSliceScreen(
+    await showSliceScreen(
       context,
       SliceTarget.libraryFile(file.id, file.displayName),
     );
-    // A completed slice adds a new gcode file to the library — refresh.
-    if (sliced && mounted) {
+    // Also after a failure: one file per plate keeps the plates sliced before
+    // the one that failed.
+    if (mounted) {
       await ref.read(fileManagerProvider.notifier).refresh();
       ref.invalidate(libraryStatsProvider);
     }

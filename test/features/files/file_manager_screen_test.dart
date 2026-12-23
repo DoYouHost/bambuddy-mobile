@@ -29,8 +29,13 @@ class _FakeNotifier extends FileManagerNotifier {
   _FakeNotifier(this._state);
   final FileManagerState _state;
 
+  int refreshes = 0;
+
   @override
   Future<FileManagerState> build() async => _state;
+
+  @override
+  Future<void> refresh() async => refreshes++;
 }
 
 LibraryFile _file({
@@ -965,6 +970,27 @@ void main() {
       await pump(tester, file: file, slicerEnabled: false);
       await openFileSheet(tester, file);
       expect(find.text(pl.sliceAction), findsNothing);
+    });
+
+    // A slice that fails on a later plate has still saved the earlier ones.
+    testWidgets('leaving the slice form reloads the listing, sliced or not', (
+      tester,
+    ) async {
+      final file = _file();
+      await pump(tester, file: file);
+      final notifier =
+          ProviderScope.containerOf(
+                tester.element(find.byType(FileManagerScreen)),
+              ).read(fileManagerProvider.notifier)
+              as _FakeNotifier;
+      await openFileSheet(tester, file);
+      await tester.tap(byLogId('file_actions.slice'));
+      await tester.pump(const Duration(seconds: 1));
+
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop(false);
+      await tester.pumpAndSettle();
+
+      expect(notifier.refreshes, 1);
     });
 
     testWidgets('a gcode file offers printing, not slicing', (tester) async {

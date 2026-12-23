@@ -3988,6 +3988,16 @@ void main() {
         'one_file_per_plate': true,
       });
       expect((await slicer.job(jobId)).result!.fileCount, 2);
+
+      // An STL has no plates, and the flag changes nothing.
+      final single = await slicer.sliceLibraryFile(stl, {
+        ...await slice(stl),
+        'plate': 0,
+        'one_file_per_plate': true,
+      });
+      final job = await slicer.job(single);
+      expect(job.isCompleted, isTrue);
+      expect(job.result!.fileCount, 1);
     });
 
     test('sliced output reports its grams, an un-sliced source none', () async {

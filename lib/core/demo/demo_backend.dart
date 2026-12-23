@@ -1909,6 +1909,11 @@ class DemoBackend {
         : null;
     final jobId = _nextSliceJobId++;
     final process = body['process_preset'];
+    final plates = body['plate'] == 0 && body['one_file_per_plate'] == true
+        ? ((isArchive ? _demoPlates(source) : _libraryPlates(source))['plates']
+                  as List)
+              .length
+        : 1;
     _sliceJobs[jobId] = {
       'kind': isArchive ? 'archive' : 'library_file',
       'source': source,
@@ -1917,13 +1922,8 @@ class DemoBackend {
       'embedded': body['use_embedded_settings'] == true,
       'layer_height': _layerHeightOf(process is Map ? '${process['id']}' : ''),
       'printer_preset': body['printer_preset'],
-      'files': body['plate'] == 0 && body['one_file_per_plate'] == true
-          ? ((isArchive
-                        ? _demoPlates(source)
-                        : _libraryPlates(source))['plates']
-                    as List)
-                .length
-          : 1,
+      // One file for a source without plates, as the server falls back.
+      'files': plates > 1 ? plates : 1,
       'error_detail': editError,
       'result': null,
     };
@@ -2014,11 +2014,15 @@ class DemoBackend {
     // from its size. Either way the picked process preset moves the time, so
     // the two presets do not produce the same estimate.
     final known = toIntOrNull(source['print_time_seconds']);
+    final files = job['files'] as int;
     final seconds =
-        ((known ?? bytes / 520) * (0.2 / (job['layer_height'] as double)))
+        ((known ?? bytes / 520) *
+                (0.2 / (job['layer_height'] as double)) /
+                files)
             .round();
-    final grams =
-        toDoubleOrNull(source['filament_used_grams']) ?? _r1(bytes / 26000);
+    final grams = _r1(
+      (toDoubleOrNull(source['filament_used_grams']) ?? bytes / 26000) / files,
+    );
     final base = '${source['print_name'] ?? source['filename']}';
     final result = <String, dynamic>{
       'print_time_seconds': seconds,
@@ -2033,7 +2037,6 @@ class DemoBackend {
       printerPreset is Map ? '${printerPreset['id']}' : '',
     );
     final archived = job['kind'] == 'archive';
-    final files = job['files'] as int;
     final made = [
       for (var i = 1; i <= files; i++)
         (archived ? _resliceArchive : _slicedLibraryFile)(
