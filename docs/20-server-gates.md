@@ -159,8 +159,8 @@ printer (400), and drops the list itself on a new target or a printer.
 
 **sliceObjectRotations — 1.4.1 (#3971).** `object_rotations` on a slice request. **A
 silent drop**: the file would be sliced as it lies. An entry names an object by its place in
-the `<build>` list of `3D/3dmodel.model` (`core/slicer/model_objects.dart`); one entry per
-object, degrees turned X then Y then Z, `translate_*_mm` from where it stands.
+the `<build>` list of `3D/3dmodel.model` (the preview page reports it,
+`tool/gcode_viewer/src/model_entry.js`); one entry per object, degrees turned X then Y then Z, `translate_*_mm` from where it stands.
 
 **sliceOnePerPlate — 1.4.1 (#2818).** `one_file_per_plate` on a slice request,
 `library_file_ids` / `archive_ids` on its result. **A silent drop**: the older server writes

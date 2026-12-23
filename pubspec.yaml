@@ -88,10 +88,6 @@ dependencies:
       ref: v0.17.26
       path: packages/app_usage
   clock: ^1.1.2
-  # A 3MF's object list, for turning objects before a slice (#3971): the
-  # server names them only by their place in the file.
-  archive: ^4.0.9
-  xml: ^7.0.1
   collection: ^1.19.0
   # SHA-256 of the demo's news files, so the real digest check runs on them.
   crypto: ^3.0.6
@@ -155,6 +151,9 @@ dev_dependencies:
   # the system swipe, permission dialogs, notifications. Dart, so the same tests
   # can later run on the phone and on iOS.
   patrol: ^4.10.0
+  # Test-only: builds the sliced 3MF a contract test uploads. Already in the tree
+  # as a transitive dependency.
+  archive: ^4.0.9
   build_runner: ^2.4.13
   flutter_lints: ^6.0.0
   # A secure storage fake that keeps `storageNamespace`s apart, as the Android
@@ -203,6 +202,8 @@ flutter:
     - assets/gcode/viewer.html
     - assets/gcode/viewer.js
     - assets/gcode/fonts.css
+    - assets/gcode/model.html
+    - assets/gcode/model.js
   fonts:
     - family: Manrope
       fonts:

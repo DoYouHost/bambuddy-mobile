@@ -21,6 +21,17 @@ Both files are copied rather than depended on: the npm package behind the
 renderer carries an 8 MB WASM slicing kernel and pins its own three.js version,
 and the parser is a single module with no package at all.
 
+## The model preview (#3971)
+
+`assets/gcode/model.js` draws the objects of a 3MF or STL to be turned and moved
+before a slice. Its parsing and pivots are cut out of the server frontend's
+`components/ModelViewer.tsx` by `vendor-model.mjs` into
+`src/vendor/modelScene.ts`, beside `utils/objectRotation.ts` and
+`utils/objectPlacement.ts` copied whole; server commit b09ffadc (2026-12-23,
+1.4.1b1). They must agree with the server's `model_orientation.py`, or the
+preview turns an object about another point than the slice does. Re-vendor with
+`node vendor-model.mjs`, then `npm run build`.
+
 ## Why the app carries this at all
 
 The preview used to be a page served by bambuddy itself. The server deleted it
