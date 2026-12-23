@@ -4,7 +4,6 @@ import 'package:archive/archive.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/models/loaded_spools.dart';
-import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/core/slicer/loaded_spool_match.dart';
 import 'package:bambuddy_mobile/core/slicer/slice_nozzles.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
@@ -22,7 +21,6 @@ import 'slice_models.dart';
 ///
 /// An older server drops the two fields without a word, which is why the form
 /// does not offer them there; the same files prove that too.
-const _settings = '/api/v1/settings/';
 
 /// A cold slicer takes far longer than the default 30 s.
 const _slow = Timeout(Duration(minutes: 5));
@@ -32,11 +30,6 @@ void main() {
     const serial = '0948DB000000384';
     const printerPreset = 'Bambu Lab H2D 0.4 nozzle';
     const prefix = 'contract-slice-';
-    const settingKeys = [
-      'use_slicer_api',
-      'preferred_slicer',
-      'bambu_studio_api_url',
-    ];
 
     late Dio dio;
     late SlicerRepository slicer;
@@ -44,22 +37,14 @@ void main() {
     late bool served;
     int? printerId;
     late LoadedSpoolPrinter fitted;
-    Map<String, dynamic>? settingsBefore;
+    Future<void> Function()? restoreSettings;
     late int cube;
     late int twoColour;
 
     /// Waits for [jobId] with the app's own poll, and reads the settings the
     /// slicer wrote into its output.
     Future<Map<String, dynamic>> slicedSettings(int jobId) async {
-      final job = await pollUntil<SliceJob>(
-        'slice job $jobId',
-        () async {
-          final job = await slicer.job(jobId);
-          return job.isTerminal ? job : null;
-        },
-        within: const Duration(minutes: 3),
-        every: const Duration(seconds: 2),
-      );
+      final job = await finishedSliceJob(slicer, jobId);
       expect(job.isCompleted, isTrue, reason: '${job.errorDetail}');
       final bytes = (await dio.get<List<int>>(
         '${Endpoints.libraryFile(job.result!.libraryFileId!)}/download',
@@ -76,16 +61,7 @@ void main() {
       slicer = SlicerRepository(dio);
       library = LibraryRepository(dio);
       served = await contractServes(ServerFeature.sliceNozzles);
-      final settings = (await dio.get<Map<String, dynamic>>(_settings)).data!;
-      settingsBefore = {for (final k in settingKeys) k: settings[k]};
-      await dio.patch<dynamic>(
-        _settings,
-        data: {
-          'use_slicer_api': true,
-          'preferred_slicer': 'bambu_studio',
-          'bambu_studio_api_url': contractSlicerUrl,
-        },
-      );
+      restoreSettings = await useSlicer(dio);
       cube = await uploadModel(library, '${prefix}cube.stl', cubeStl());
       twoColour = await uploadModel(
         library,
@@ -133,10 +109,10 @@ void main() {
     // The settings first: the files after this one expect no slicer. Nothing is
     // created before they are read, and a failed restore still cleans the rest.
     tearDownAll(() async {
-      final before = settingsBefore;
-      if (before == null) return;
+      final restore = restoreSettings;
+      if (restore == null) return;
       try {
-        await dio.patch<dynamic>(_settings, data: before);
+        await restore();
       } finally {
         if (printerId case final id?) {
           await dio.delete<dynamic>(Endpoints.printer(id));

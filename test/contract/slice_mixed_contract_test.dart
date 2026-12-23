@@ -28,17 +28,11 @@ import 'crafted_project.dart';
 ///
 /// A server before #3901 lists no mixes at all, which is also what makes the app
 /// show no section there, so the same file proves that.
-const _settings = '/api/v1/settings/';
 const _slow = Timeout(Duration(minutes: 5));
 
 void main() {
   group('mixed filaments', skip: contractSkipReason, () {
     const prefix = 'contract-mix-';
-    const settingKeys = [
-      'use_slicer_api',
-      'preferred_slicer',
-      'bambu_studio_api_url',
-    ];
     const cyan = '#00AEEF';
     const magenta = '#EC008C';
 
@@ -48,20 +42,7 @@ void main() {
     late int fileId;
     late bool served;
     late MixColorizer colorizer;
-    Map<String, dynamic>? settingsBefore;
-
-    Future<int> upload(String name, List<int> bytes) async {
-      final dir = await Directory.systemTemp.createTemp('slice-mixed');
-      try {
-        final file = File('${dir.path}/$name')..writeAsBytesSync(bytes);
-        await library.uploadFile(filePath: file.path, filename: name);
-      } finally {
-        await dir.delete(recursive: true);
-      }
-      return (await library.listFiles())
-          .firstWhere((f) => f.filename == name)
-          .id;
-    }
+    Future<void> Function()? restoreSettings;
 
     /// Two cubes in the first two filaments, and two mixes of them as Bambu
     /// Studio writes a colour-mixing project: slot 3 a plain mix of the two at
@@ -110,17 +91,8 @@ void main() {
     };
 
     /// The job [sent] started, once it is over.
-    Future<SliceJob> finished(Response<dynamic> sent) => pollUntil<SliceJob>(
-      'slice job',
-      () async {
-        final job = await slicer.job(
-          (sent.data as Map<String, dynamic>)['job_id'] as int,
-        );
-        return job.isTerminal ? job : null;
-      },
-      within: const Duration(minutes: 3),
-      every: const Duration(seconds: 2),
-    );
+    Future<SliceJob> finished(Response<dynamic> sent) =>
+        finishedSliceJob(slicer, sent);
 
     Future<Response<dynamic>> slice(Map<String, dynamic> body) =>
         dio.post<dynamic>(
@@ -137,7 +109,11 @@ void main() {
         File('assets/slicer/mix-recipes.json').readAsStringSync(),
         File('assets/slicer/mix-model.json').readAsStringSync(),
       );
-      fileId = await upload('${prefix}project.3mf', mixedProject());
+      fileId = await uploadModel(
+        library,
+        '${prefix}project.3mf',
+        mixedProject(),
+      );
       served = (await requirements()).containsKey('mixed_filaments');
     });
 
@@ -186,21 +162,11 @@ void main() {
 
     group('on a real slicer', skip: slicerSkipReason, () {
       setUpAll(() async {
-        final settings = (await dio.get<Map<String, dynamic>>(_settings)).data!;
-        settingsBefore = {for (final k in settingKeys) k: settings[k]};
-        await dio.patch<dynamic>(
-          _settings,
-          data: {
-            'use_slicer_api': true,
-            'preferred_slicer': 'bambu_studio',
-            'bambu_studio_api_url': contractSlicerUrl,
-          },
-        );
+        restoreSettings = await useSlicer(dio);
       });
 
       tearDownAll(() async {
-        final before = settingsBefore;
-        if (before != null) await dio.patch<dynamic>(_settings, data: before);
+        await restoreSettings?.call();
       });
 
       test(

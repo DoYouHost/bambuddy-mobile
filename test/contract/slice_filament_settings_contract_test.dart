@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
@@ -26,17 +25,11 @@ import 'crafted_project.dart';
 /// feature drops both
 /// request fields without a word, and says nothing in `.../plates`, which is what
 /// the app reads to offer the control at all.
-const _settings = '/api/v1/settings/';
 const _slow = Timeout(Duration(minutes: 5));
 
 void main() {
   group('filament settings per slot', skip: contractSkipReason, () {
     const prefix = 'contract-fil-';
-    const settingKeys = [
-      'use_slicer_api',
-      'preferred_slicer',
-      'bambu_studio_api_url',
-    ];
     const preset = {'source': 'standard', 'id': 'Bambu PLA Basic @BBL X1C'};
 
     late Dio dio;
@@ -44,20 +37,7 @@ void main() {
     late LibraryRepository library;
     late int fileId;
     late bool served;
-    Map<String, dynamic>? settingsBefore;
-
-    Future<int> upload(String name, List<int> bytes) async {
-      final dir = await Directory.systemTemp.createTemp('slice-filament');
-      try {
-        final file = File('${dir.path}/$name')..writeAsBytesSync(bytes);
-        await library.uploadFile(filePath: file.path, filename: name);
-      } finally {
-        await dir.delete(recursive: true);
-      }
-      return (await library.listFiles())
-          .firstWhere((f) => f.filename == name)
-          .id;
-    }
+    Future<void> Function()? restoreSettings;
 
     /// Two filaments, the second changed from its system preset: the layout of
     /// `different_settings_to_system` is `[process, ...filaments, printer]`.
@@ -132,17 +112,7 @@ void main() {
         options: Options(validateStatus: (_) => true),
       );
       expect(sent.statusCode, 202, reason: '${sent.data}');
-      return pollUntil<SliceJob>(
-        'slice job',
-        () async {
-          final job = await slicer.job(
-            (sent.data as Map<String, dynamic>)['job_id'] as int,
-          );
-          return job.isTerminal ? job : null;
-        },
-        within: const Duration(minutes: 3),
-        every: const Duration(seconds: 2),
-      );
+      return finishedSliceJob(slicer, sent);
     }
 
     /// The project settings the slicer wrote into what it sliced.
@@ -173,7 +143,7 @@ void main() {
       dio = await authenticatedDio();
       slicer = SlicerRepository(dio);
       library = LibraryRepository(dio);
-      fileId = await upload('${prefix}project.3mf', project());
+      fileId = await uploadModel(library, '${prefix}project.3mf', project());
       served = (await platesJson()).containsKey(
         'design_filament_setting_overrides',
       );
@@ -207,21 +177,11 @@ void main() {
 
     group('on a real slicer', skip: slicerSkipReason, () {
       setUpAll(() async {
-        final settings = (await dio.get<Map<String, dynamic>>(_settings)).data!;
-        settingsBefore = {for (final k in settingKeys) k: settings[k]};
-        await dio.patch<dynamic>(
-          _settings,
-          data: {
-            'use_slicer_api': true,
-            'preferred_slicer': 'bambu_studio',
-            'bambu_studio_api_url': contractSlicerUrl,
-          },
-        );
+        restoreSettings = await useSlicer(dio);
       });
 
       tearDownAll(() async {
-        final before = settingsBefore;
-        if (before != null) await dio.patch<dynamic>(_settings, data: before);
+        await restoreSettings?.call();
       });
 
       test(

@@ -2,10 +2,8 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:archive/archive.dart';
-import 'package:bambuddy_mobile/data/library_repository.dart';
 
 const _corners = [
   [0, 0, 0],
@@ -103,19 +101,3 @@ String _plate(int n) =>
     '<plate><metadata key="plater_id" value="$n"/>'
     '<model_instance><metadata key="object_id" value="$n"/>'
     '<metadata key="instance_id" value="0"/></model_instance></plate>';
-
-/// Uploads [bytes] to the library as [name] and returns the file's id.
-Future<int> uploadModel(
-  LibraryRepository library,
-  String name,
-  List<int> bytes,
-) async {
-  final dir = await Directory.systemTemp.createTemp('slice-models');
-  try {
-    final file = File('${dir.path}/$name')..writeAsBytesSync(bytes);
-    await library.uploadFile(filePath: file.path, filename: name);
-  } finally {
-    await dir.delete(recursive: true);
-  }
-  return (await library.listFiles()).firstWhere((f) => f.filename == name).id;
-}

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
-import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/data/slicer_repository.dart';
 import 'package:dio/dio.dart';
@@ -16,43 +15,28 @@ import 'slice_models.dart';
 /// Turning an object before a slice (#3971): the turn the form sends is cut by
 /// a real sidecar, and an older server, which drops the field, cuts the file as
 /// it lies.
-const _settings = '/api/v1/settings/';
 
 void main() {
   group('object rotation on a real slicer', skip: slicerSkipReason, () {
     const prefix = 'contract-objects';
-    const settingKeys = [
-      'use_slicer_api',
-      'preferred_slicer',
-      'bambu_studio_api_url',
-    ];
 
     late Dio dio;
     late SlicerRepository slicer;
     late LibraryRepository library;
-    Map<String, dynamic>? settingsBefore;
+    Future<void> Function()? restoreSettings;
 
     setUpAll(() async {
       dio = await authenticatedDio();
       slicer = SlicerRepository(dio);
       library = LibraryRepository(dio);
-      final settings = (await dio.get<Map<String, dynamic>>(_settings)).data!;
-      settingsBefore = {for (final k in settingKeys) k: settings[k]};
-      await dio.patch<dynamic>(
-        _settings,
-        data: {
-          'use_slicer_api': true,
-          'preferred_slicer': 'bambu_studio',
-          'bambu_studio_api_url': contractSlicerUrl,
-        },
-      );
+      restoreSettings = await useSlicer(dio);
     });
 
     tearDownAll(() async {
-      final before = settingsBefore;
-      if (before == null) return;
+      final restore = restoreSettings;
+      if (restore == null) return;
       try {
-        await dio.patch<dynamic>(_settings, data: before);
+        await restore();
       } finally {
         for (final file in await library.listFiles()) {
           if (file.filename.startsWith(prefix)) {
@@ -76,16 +60,7 @@ void main() {
           item: id,
         )).single;
         expect(sent.statusCode, 202, reason: '${sent.data}');
-        final jobId = (sent.data as Map<String, dynamic>)['job_id'] as int;
-        final job = await pollUntil<SliceJob>(
-          'slice job $jobId',
-          () async {
-            final job = await slicer.job(jobId);
-            return job.isTerminal ? job : null;
-          },
-          within: const Duration(minutes: 4),
-          every: const Duration(seconds: 2),
-        );
+        final job = await finishedSliceJob(slicer, sent);
         expect(job.isCompleted, isTrue, reason: '${job.errorDetail}');
 
         final bytes = (await dio.get<List<int>>(

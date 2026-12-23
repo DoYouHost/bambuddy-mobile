@@ -13,6 +13,9 @@
 /// these tests SKIP rather than fail, so `just test` on a laptop is unaffected.
 library;
 
+import 'package:bambuddy_mobile/core/models/slice_job.dart';
+import 'package:bambuddy_mobile/data/slicer_repository.dart';
+import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -652,3 +655,60 @@ PrinterUpdate saveOf(
   plateChangerShowCount: plateChangerShowCount ?? printer.plateChangerShowCount,
   served: served ?? printer.servedKeys,
 );
+
+/// Uploads [bytes] to the library as [name] and returns the file's id.
+Future<int> uploadModel(
+  LibraryRepository library,
+  String name,
+  List<int> bytes,
+) async {
+  final dir = await Directory.systemTemp.createTemp('slice-models');
+  try {
+    final file = File('${dir.path}/$name')..writeAsBytesSync(bytes);
+    await library.uploadFile(filePath: file.path, filename: name);
+  } finally {
+    await dir.delete(recursive: true);
+  }
+  return (await library.listFiles()).firstWhere((f) => f.filename == name).id;
+}
+
+/// Points the server at the stack's slicer sidecar. Returns what puts its own
+/// settings back, for `tearDownAll`.
+Future<Future<void> Function()> useSlicer(Dio dio) async {
+  const path = '/api/v1/settings/';
+  final settings = (await dio.get<Map<String, dynamic>>(path)).data!;
+  final before = {
+    for (final k in const [
+      'use_slicer_api',
+      'preferred_slicer',
+      'bambu_studio_api_url',
+    ])
+      k: settings[k],
+  };
+  await dio.patch<dynamic>(
+    path,
+    data: {
+      'use_slicer_api': true,
+      'preferred_slicer': 'bambu_studio',
+      'bambu_studio_api_url': contractSlicerUrl,
+    },
+  );
+  return () => dio.patch<dynamic>(path, data: before);
+}
+
+/// The slice job over, polled as the app polls it: [sent] is the answer that
+/// enqueued it, or its id.
+Future<SliceJob> finishedSliceJob(SlicerRepository slicer, Object sent) {
+  final id = sent is Response
+      ? (sent.data as Map<String, dynamic>)['job_id'] as int
+      : sent as int;
+  return pollUntil<SliceJob>(
+    'slice job $id',
+    () async {
+      final job = await slicer.job(id);
+      return job.isTerminal ? job : null;
+    },
+    within: const Duration(minutes: 4),
+    every: const Duration(seconds: 2),
+  );
+}
