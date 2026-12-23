@@ -151,6 +151,11 @@ online the version decides. The 1.3.3b1 dailies of 2026-11-22 to 12-02 have flow
 without `0` (auto) and without `rack`: they are offered by version and answer 422 to a map
 with a 0.
 
+**sliceOnePerPlate — 1.4.1 (#2818).** `one_file_per_plate` on a slice request,
+`library_file_ids` / `archive_ids` on its result. **A silent drop**: the older server writes
+one multi-plate file. The dailies of 1.4.1b1 before 2026-12-21 are offered it by version and
+drop it; their OpenAPI document says no.
+
 **sliceFilamentSettings — 1.3.3 (#3878).** `design_filament_setting_keys` and
 `filament_setting_overrides` on a slice request. **A silent drop**: a value typed for a slot
 would slice without it. No route to observe, but `GET …/plates` carries it: a server with

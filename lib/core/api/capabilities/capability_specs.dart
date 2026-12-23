@@ -183,6 +183,11 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     RequestFieldSpec('POST', _slice, 'design_filament_setting_keys'),
     RequestFieldSpec('POST', _slice, 'filament_setting_overrides'),
   ]),
+  ServerFeature.sliceOnePerPlate: RequestFieldSpec(
+    'POST',
+    _slice,
+    'one_file_per_plate',
+  ),
   ServerFeature.queueTodo: RouteSpec('GET', '/queue/todo'),
   ServerFeature.maintenanceLog: RouteSpec(
     'GET',

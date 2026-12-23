@@ -1326,6 +1326,11 @@ final sliceNozzlesProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).nozzlesCapability,
 );
 
+/// Whether the slice sheet may offer one file per plate.
+final sliceOnePerPlateProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).onePerPlateCapability,
+);
+
 /// Whether the slice form may offer filament settings per slot (#3878).
 final sliceFilamentSettingsProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).filamentSettingsCapability,
