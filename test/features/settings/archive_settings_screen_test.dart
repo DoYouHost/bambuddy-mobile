@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/features/settings/archive_settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,12 +31,14 @@ void main() {
     AuthMode authMode = AuthMode.none,
     double textScale = 1,
     int putStatus = 200,
+    CurrentUser? user,
   }) => pumpQueueSettings(
     tester,
     settings,
     authMode: authMode,
     textScale: textScale,
     screen: const ArchiveSettingsScreen(),
+    user: user,
     routes: (server) => server.onPut(
       Endpoints.appSettingsUpdate,
       (s) => putStatus == 200
@@ -77,13 +80,23 @@ void main() {
     );
   });
 
-  testWidgets('a refusal puts the switch back and says why', (tester) async {
-    await pump(tester, served(), putStatus: 403);
+  testWidgets('a refusal puts the switch back, says why and locks it', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      served(),
+      putStatus: 403,
+      authMode: AuthMode.jwt,
+      user: const CurrentUser(id: 1, username: 'ola', isAdmin: true),
+    );
 
     await tester.tap(find.text(pl.archiveDeleteTimelapseTitle));
     await tester.pumpAndSettle();
 
-    expect(switchFor(tester, pl.archiveDeleteTimelapseTitle).value, isFalse);
+    final row = switchFor(tester, pl.archiveDeleteTimelapseTitle);
+    expect(row.value, isFalse);
+    expect(row.onChanged, isNull, reason: 'a refused session stays read-only');
     expect(find.textContaining('Missing required permissions'), findsOneWidget);
   });
 

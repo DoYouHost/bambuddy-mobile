@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/features/settings/queue_settings_screen.dart';
@@ -19,6 +20,7 @@ Future<RequestLog> pumpQueueSettings(
   double textScale = 1,
   void Function(DioAdapter server)? routes,
   Widget screen = const QueueSettingsScreen(),
+  CurrentUser? user,
 }) async {
   usePhoneWindow(tester, dp: 2400);
   final dio = testDio();
@@ -32,7 +34,7 @@ Future<RequestLog> pumpQueueSettings(
     builder: textScaled(textScale),
     overrides: [
       fakeServerProfileOverride(authMode: authMode),
-      currentUserOverride(null),
+      currentUserOverride(user),
       serverSettingsRepositoryProvider.overrideWithValue(
         ServerSettingsRepository(dio),
       ),

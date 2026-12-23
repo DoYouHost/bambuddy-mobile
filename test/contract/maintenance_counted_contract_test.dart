@@ -87,8 +87,11 @@ void main() {
       addTearDown(
         () => repo.updateType(
           system.id,
+          // The recorded edit also sets the icon and the unit.
           MaintenanceTypeDraft(
             defaultIntervalHours: system.defaultIntervalHours,
+            intervalType: system.intervalType,
+            icon: system.icon,
           ),
         ),
       );

@@ -1187,6 +1187,8 @@ class DemoBackend {
     // would be unreachable in the demo. The switch is on the screen above.
     'queue_shortest_first': false,
     'queue_reread_unidentified_spools': true,
+    // On, off the server's default, so the switch is on the screen and set.
+    'queue_wake_awaiting_plate_clear': true,
     // On, off the server's default, so the archive screen visibly reads it.
     'delete_timelapse_from_printer': true,
     // On, so the print form's override shows the shelf (#3590).
