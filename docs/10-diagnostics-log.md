@@ -98,8 +98,9 @@ tap the user just made look identical there.
 
 So `recordActionFailure` writes one record for a failure the user is about to be
 told about: the `action` they touched (in the `logTag` vocabulary), the `method`
-and `path` of the call, the `code`, the `status`, and the server's own `reason`.
-That `reason` is the field worth having. A 403 is the one refusal a code cannot
+and `path` of the call, the `code`, the `status`, and the server's own `reason`
+(never a 400's: it echoes what the user sent, which the `http` lane keeps out of
+some bodies on purpose). That `reason` is the field worth having. A 403 is the one refusal a code cannot
 explain, and the sentence naming the missing permission (`API key owner does not
 have 'printers:control' permission`) exists nowhere else in structured form —
 only inside the `http` record's body blob, if it was not clipped. `method` and

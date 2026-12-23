@@ -208,25 +208,29 @@ a camera permission on anyone who wanted a thumbnail. `MediaAuthService`
   a user without the "all" permission may get a 403 on someone else's row where the camera
   token used to show everything. Intended.
 
-## A 400's detail takes two halves
+## A 400's detail is shown as the server wrote it
 
 For a rule the app does not re-implement (the slice route's three 400s, "cannot delete the
 last admin user"), the sentence explaining the refusal exists only in the response's
-`detail`. Showing it takes **both**:
+`detail`.
 
-1. The repository keeps it: `guardKeepingDetail` / `mapDioExceptionKeepingDetail`, which
-   keeps `detail` for **400 and 422 only** (a 403's detail is kept by every caller; a 404's
-   is dropped, so tell 404s apart by context). A route whose refusals are other statuses
-   uses plain `guard`; the resume route is one.
-2. The feature words it. `AppApiExceptionL10n.localized` quotes `detail` for 403 only, so a
-   400 still reads "error 400" until the feature passes the error through `serverRefusal`
+1. `mapDioException` keeps it for **every** 400, so every caller has it. A 403's detail is
+   kept the same way; a 404's, 409's and 500's is dropped (tell 404s apart by context).
+   `guardKeepingDetail` / `mapDioExceptionKeepingDetail` are the opt-in for a 422 (a schema
+   violation) or, with `anyStatus`, the routes that answer 409/502/503/504 with what is
+   wrong at a device behind them.
+2. `AppApiExceptionL10n.localized` **quotes the detail in the server's English** for a 400
+   (bare, no frame; "Server returned error 400" only when the server wrote nothing). A
+   feature that has a better sentence passes the error through `serverRefusal`
    (`lib/l10n/server_refusal.dart`) with a `RefusalRule` table: a known refusal is matched
-   by lower-cased needles and shown from the ARB, an unknown one **quotes the server's
-   English** (the most informative thing on screen), and no `detail` falls back to
-   `localized`. Order in the table is specificity (see `sliceRefusalMessage`).
+   by lower-cased needles and shown from the ARB, an unknown one is quoted, and no
+   `detail` falls back to `localized`. Order in the table is specificity (see
+   `sliceRefusalMessage`).
 
 Only `AppErrorCode.badResponse` is ever quoted: other failures carry a Dio message
-("Connecting timed out") that must not reach the user untranslated.
+("Connecting timed out") that must not reach the user untranslated. The `action_failed`
+log record carries the detail as `reason` for everything except a 400, whose detail
+echoes user input (a host, a file name) that the `http` lane keeps out of some bodies.
 
 ## Library, projects and model sources
 

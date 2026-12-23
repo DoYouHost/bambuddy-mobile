@@ -31,8 +31,10 @@ void recordActionFailure(
       'code': error.code.name,
       'status': error.statusCode,
       // What makes a 403 actionable. In the `http` body too, but only as a blob
-      // that clipping can take the end off.
-      'reason': error.detail,
+      // that clipping can take the end off. Never a 400's: it echoes what the
+      // user sent (a host, a file name), which the `http` lane keeps out of the
+      // bodies of `/makerworld/*` and the like on purpose.
+      'reason': error.code == AppErrorCode.badResponse ? null : error.detail,
       // Written only in the negative, like `http`'s `empty`: the ordinary row
       // is the one that reached somebody, and it stays short.
       'shown': shown ? null : false,

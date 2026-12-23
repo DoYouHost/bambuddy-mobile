@@ -2,7 +2,6 @@ import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/features/settings/archive_settings_screen.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../contract/sent_writes.dart';
@@ -17,13 +16,6 @@ void main() {
     'delete_timelapse_from_printer': ?on,
     'queue_shortest_first': true,
   };
-
-  Switch switchFor(WidgetTester tester, String title) => tester.widget<Switch>(
-    find.descendant(
-      of: find.ancestor(of: find.text(title), matching: find.byType(Row)),
-      matching: find.byType(Switch),
-    ),
-  );
 
   Future<RequestLog> pump(
     WidgetTester tester,
@@ -98,6 +90,17 @@ void main() {
     expect(row.value, isFalse);
     expect(row.onChanged, isNull, reason: 'a refused session stays read-only');
     expect(find.textContaining('Missing required permissions'), findsOneWidget);
+  });
+
+  testWidgets('a 400 is told in the server\'s own words', (tester) async {
+    await pump(tester, served(), putStatus: 400);
+
+    await tester.tap(find.text(pl.archiveDeleteTimelapseTitle));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Missing required permissions'), findsOneWidget);
+    expect(find.text(pl.errBadResponse(400)), findsNothing);
+    expect(switchFor(tester, pl.archiveDeleteTimelapseTitle).value, isFalse);
   });
 
   testWidgets('an API key reads it and cannot change it', (tester) async {
