@@ -148,14 +148,6 @@ void main() {
         listen: false,
       );
 
-  /// The switch belonging to the row titled [title].
-  Switch switchFor(WidgetTester tester, String title) => tester.widget<Switch>(
-    find.descendant(
-      of: find.ancestor(of: find.text(title), matching: find.byType(Row)),
-      matching: find.byType(Switch),
-    ),
-  );
-
   group('what the server has', () {
     testWidgets('a server that knows none of them shows no section at all', (
       tester,

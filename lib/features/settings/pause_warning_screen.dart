@@ -5,10 +5,8 @@ import '../../core/format/duration_format.dart';
 import '../../core/models/queue_settings.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
-import '../../providers.dart';
-import '../common/dash_async.dart';
 import 'queue_settings_providers.dart';
+import 'server_setting_scaffold.dart';
 import 'server_settings_lock.dart';
 
 /// How long before a slicer pause the server — and this app — warn (server
@@ -26,49 +24,13 @@ class PauseWarningScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final lock = ref.watch(serverSettingsLockProvider).value;
-    final reason = lock.reason(l10n);
-
-    return DashBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: dashAppBar(context, title: l10n.pauseWarningTitle),
-        body: RefreshIndicator(
-          // The repository too: it carries the latch a 403 closed, and a
-          // permission granted server-side is only noticed through a fresh one.
-          onRefresh: () async {
-            ref.invalidate(serverSettingsRepositoryProvider);
-            await ref.read(serverSettingsProvider.notifier).refresh();
-          },
-          child: dashAsync(
-            context,
-            ref.watch(queueSettingsProvider),
-            onRetry: () => ref.invalidate(serverSettingsProvider),
-            data: (settings) =>
-                settings.known.contains(QueueSetting.pauseWarningMinutes)
-                ? ListView(
-                    padding: screenListPadding(context),
-                    children: [
-                      if (reason != null) ...[
-                        InlineNote(
-                          reason,
-                          icon: Icons.lock_outline,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: DashSpace.xs,
-                          ),
-                        ),
-                        const SizedBox(height: DashSpace.md),
-                      ],
-                      _slider(context, ref, settings, lock, l10n),
-                    ],
-                  )
-                : EmptyStateView(
-                    message: l10n.queueSettingsUnavailable,
-                    icon: Icons.tune,
-                  ),
-          ),
-        ),
-      ),
+    return serverSettingPage(
+      context,
+      ref,
+      title: l10n.pauseWarningTitle,
+      available: (settings) =>
+          settings.known.contains(QueueSetting.pauseWarningMinutes),
+      rows: (settings, lock) => [_slider(context, ref, settings, lock, l10n)],
     );
   }
 
@@ -95,15 +57,7 @@ class PauseWarningScreen extends ConsumerWidget {
           enabled: lock == ServerSettingsLock.none,
           onChanged: (v) =>
               ref.read(queueSettingsProvider.notifier).preview(setting, v),
-          onChangeEnd: (v) async {
-            final messenger = ScaffoldMessenger.of(context);
-            final outcome = await ref
-                .read(queueSettingsProvider.notifier)
-                .set(setting, v);
-            if (outcome.messageFor(l10n) case final message?) {
-              messenger.snack(message);
-            }
-          },
+          onChangeEnd: (v) => writeServerSetting(context, ref, setting, v),
         ),
       ],
     );
