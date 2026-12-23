@@ -15,7 +15,13 @@ import 'queue_form_harness.dart';
 /// "Also print on" (#2590) and the printer list's location filter.
 const _printers = [
   Printer(id: 1, name: 'Carbon', model: 'X1C', location: 'Attic'),
-  Printer(id: 2, name: 'Workshop', model: 'P1S', location: 'Cellar'),
+  Printer(
+    id: 2,
+    name: 'Workshop',
+    model: 'P1S',
+    location: 'Cellar',
+    ipAddress: '10.0.0.44',
+  ),
   Printer(id: 3, name: 'Spare', model: 'P1P', isActive: false),
   Printer(id: 4, name: 'Mini', model: 'A1 mini'),
 ];
@@ -162,6 +168,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(listed(), [1, 2]);
+  });
+
+  testWidgets('typing finds a printer by its model or IP', (tester) async {
+    await open(tester, draft);
+    final field = find.descendant(
+      of: byLogId('queue_edit.printer_select'),
+      matching: find.byType(TextField),
+    );
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+
+    for (final typed in ['p1s', '0.0.44']) {
+      await tester.enterText(field, typed);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.widgetWithText(MenuItemButton, 'Workshop').hitTestable(),
+        findsOneWidget,
+        reason: typed,
+      );
+      expect(
+        find.widgetWithText(MenuItemButton, 'Carbon').hitTestable(),
+        findsNothing,
+        reason: typed,
+      );
+    }
   });
 
   for (final scale in testTextScales) {

@@ -607,6 +607,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       id: 'queue_edit.printer_select',
       label: Text(l10n.queueEditPrinter),
       filterable: true,
+      // Name, model or IP, as the web's search (`PrinterSelector.tsx`).
+      searchText: (id) => [
+        for (final p in listed)
+          if (p.id == id) ...[p.name, ?p.model, ?p.ipAddress],
+      ].join('\n'),
       initialSelection: _printerId,
       errorText: wrong == null
           ? null
