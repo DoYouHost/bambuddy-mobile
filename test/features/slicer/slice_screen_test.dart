@@ -314,12 +314,25 @@ void main() {
   /// indeterminate LinearProgressIndicator while the job runs, and an
   /// indeterminate animation never settles. A few frames are enough for the fake
   /// job to report itself terminal, which also cancels its poll timer.
-  Future<Map<String, dynamic>> slice(WidgetTester tester) async {
-    await tester.tap(find.text(pl.sliceStart));
+  Future<void> pressAndRun(WidgetTester tester, Finder button) async {
+    await tester.tap(button);
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
+  }
+
+  Future<Map<String, dynamic>> slice(WidgetTester tester) async {
+    await pressAndRun(tester, byLogId('slice.submit'));
     return repo.body!;
+  }
+
+  /// Taps [finder] from mid-viewport: `ensureVisible` alone leaves a row under
+  /// the app bar.
+  Future<void> tapRevealed(WidgetTester tester, Finder finder) async {
+    await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
   }
 
   group('turning and moving objects (#3971)', () {
@@ -344,23 +357,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Future<void> tapInEditor(WidgetTester tester, Finder finder) async {
-      await tester.ensureVisible(finder);
-      await tester.pumpAndSettle();
-      await tester.tap(finder);
-      await tester.pumpAndSettle();
-    }
-
     Future<void> done(WidgetTester tester) =>
-        tapInEditor(tester, byLogId('objects.done'));
-
-    Future<Map<String, dynamic>> send(WidgetTester tester) async {
-      await tester.tap(byLogId('slice.submit'));
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      return repo.body!;
-    }
+        tapRevealed(tester, byLogId('objects.done'));
 
     Finder turn(int degrees, String axis) => find.bySemanticsLabel(
       degrees > 0
@@ -379,15 +377,15 @@ void main() {
       expect(preview.source!.isStl, isTrue);
       expect(preview.state!.selected, 0);
 
-      await tapInEditor(tester, turn(90, 'Z'));
+      await tapRevealed(tester, turn(90, 'Z'));
       expect(preview.state!.edits[0]!.z, 90);
-      await tapInEditor(tester, find.text(pl.sliceObjectMove));
+      await tapRevealed(tester, find.text(pl.sliceObjectMove));
       await tester.enterText(field('X mm'), '-12,5');
       await tester.pumpAndSettle();
       await done(tester);
       expect(find.text(pl.sliceObjectCount(1)), findsOneWidget);
 
-      expect((await send(tester))['object_rotations'], [
+      expect((await slice(tester))['object_rotations'], [
         {
           'instance_index': 0,
           'x': 0.0,
@@ -433,12 +431,9 @@ void main() {
       );
       await openEditor(tester);
       // The bar is 60 long on X: a quarter turn about Y stands it up.
-      await tapInEditor(tester, turn(90, 'Y'));
+      await tapRevealed(tester, turn(90, 'Y'));
       await done(tester);
-      await tester.tap(byLogId('slice.submit'));
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      await pressAndRun(tester, byLogId('slice.submit'));
 
       expectSentAsRecorded('slice_objects', writesOf(server.requests));
     });
@@ -454,9 +449,9 @@ void main() {
       expect(preview.state!.selected, 1);
       expect(tester.widget<TextField>(field('X')).controller!.text, '45');
 
-      await tapInEditor(tester, byLogId('objects.reset'));
+      await tapRevealed(tester, byLogId('objects.reset'));
       await done(tester);
-      expect(await send(tester), isNot(contains('object_rotations')));
+      expect(await slice(tester), isNot(contains('object_rotations')));
     });
 
     testWidgets('an angle past half a turn is kept as the shorter one', (
@@ -485,7 +480,7 @@ void main() {
       await tester.enterText(field('X'), '90');
       await tester.enterText(field('X'), '-');
       await tester.pumpAndSettle();
-      await tapInEditor(tester, byLogId('objects.reset'));
+      await tapRevealed(tester, byLogId('objects.reset'));
 
       expect(tester.widget<TextField>(field('X')).controller!.text, '0');
     });
@@ -493,12 +488,12 @@ void main() {
     testWidgets('leaving by Back keeps the edits', (tester) async {
       await openSheet(tester, objectEditing: true, target: stlFile);
       await openEditor(tester);
-      await tapInEditor(tester, turn(-90, 'X'));
+      await tapRevealed(tester, turn(-90, 'X'));
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
       expect(find.text(pl.sliceObjectCount(1)), findsOneWidget);
-      expect((await send(tester))['object_rotations'], hasLength(1));
+      expect((await slice(tester))['object_rotations'], hasLength(1));
     });
 
     testWidgets('auto-arrange keeps the turns and drops the moves', (
@@ -519,7 +514,7 @@ void main() {
       await tester.tap(byLogId('slice.auto_arrange'));
       await tester.pumpAndSettle();
 
-      final sent = (await send(tester))['object_rotations'] as List;
+      final sent = (await slice(tester))['object_rotations'] as List;
       expect(sent.single['instance_index'], 1);
     });
 
@@ -574,7 +569,7 @@ void main() {
         usePhoneWindow(tester);
         await openSheet(tester, objectEditing: true, target: stlFile);
         await openEditor(tester);
-        await tapInEditor(tester, find.text(pl.sliceObjectMove));
+        await tapRevealed(tester, find.text(pl.sliceObjectMove));
         expect(tester.takeException(), isNull);
       });
     }
@@ -2075,31 +2070,9 @@ void main() {
 
       expect(find.text(pl.sliceFilamentUnused), findsNothing);
       expect(find.text(pl.sliceAllPlates(2)), findsWidgets);
-      await tester.tap(find.text(pl.sliceAllPlates(2)).last);
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      await pressAndRun(tester, find.text(pl.sliceAllPlates(2)).last);
       expect(repo.body!['plate'], 0);
     });
-
-    Future<void> toggle(WidgetTester tester, String id) async {
-      // Mid-viewport: `ensureVisible` alone leaves a row under the app bar.
-      await Scrollable.ensureVisible(
-        tester.element(byLogId(id)),
-        alignment: 0.5,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(byLogId(id));
-      await tester.pumpAndSettle();
-    }
-
-    Future<Map<String, dynamic>> submit(WidgetTester tester) async {
-      await tester.tap(byLogId('slice.submit'));
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      return repo.body!;
-    }
 
     testWidgets('one file per plate is sent and the result counts the files', (
       tester,
@@ -2113,12 +2086,12 @@ void main() {
       await openSheet(tester, plates: twoPlates, onePerPlate: true);
       expect(byLogId('slice.one_per_plate'), findsNothing);
 
-      await toggle(tester, 'slice.all_plates');
-      await toggle(tester, 'slice.one_per_plate');
+      await tapRevealed(tester, byLogId('slice.all_plates'));
+      await tapRevealed(tester, byLogId('slice.one_per_plate'));
       expect(find.text(pl.sliceAllPlatesSeparate(2)), findsOneWidget);
       expect(find.text(pl.sliceAllPlatesHint), findsNothing);
 
-      final body = await submit(tester);
+      final body = await slice(tester);
       expect(body['plate'], 0);
       expect(body['one_file_per_plate'], isTrue);
       expect(find.text(pl.sliceDoneFiles(2)), findsOneWidget);
@@ -2164,12 +2137,9 @@ void main() {
           FilamentRequirement(slotId: 2, type: 'PLA', color: '#00FF00'),
         ],
       );
-      await toggle(tester, 'slice.all_plates');
-      await toggle(tester, 'slice.one_per_plate');
-      await tester.tap(byLogId('slice.submit'));
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      await tapRevealed(tester, byLogId('slice.all_plates'));
+      await tapRevealed(tester, byLogId('slice.one_per_plate'));
+      await pressAndRun(tester, byLogId('slice.submit'));
 
       expectSentAsRecorded('slice_per_plate', writesOf(server.requests));
     });
@@ -2178,12 +2148,12 @@ void main() {
       tester,
     ) async {
       await openSheet(tester, plates: twoPlates, onePerPlate: true);
-      await toggle(tester, 'slice.all_plates');
-      await toggle(tester, 'slice.one_per_plate');
-      await toggle(tester, 'slice.all_plates');
+      await tapRevealed(tester, byLogId('slice.all_plates'));
+      await tapRevealed(tester, byLogId('slice.one_per_plate'));
+      await tapRevealed(tester, byLogId('slice.all_plates'));
       expect(find.text(pl.sliceAllPlatesHint), findsOneWidget);
 
-      final body = await submit(tester);
+      final body = await slice(tester);
       expect(body.containsKey('plate'), isFalse);
       expect(body.containsKey('one_file_per_plate'), isFalse);
     });
@@ -2192,7 +2162,7 @@ void main() {
       tester,
     ) async {
       await openSheet(tester, plates: twoPlates);
-      await toggle(tester, 'slice.all_plates');
+      await tapRevealed(tester, byLogId('slice.all_plates'));
       expect(byLogId('slice.one_per_plate'), findsNothing);
     });
 
@@ -2203,8 +2173,8 @@ void main() {
         tester.platformDispatcher.textScaleFactorTestValue = scale;
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         await openSheet(tester, plates: twoPlates, onePerPlate: true);
-        await toggle(tester, 'slice.all_plates');
-        await toggle(tester, 'slice.one_per_plate');
+        await tapRevealed(tester, byLogId('slice.all_plates'));
+        await tapRevealed(tester, byLogId('slice.one_per_plate'));
         expect(tester.takeException(), isNull);
       });
     }
