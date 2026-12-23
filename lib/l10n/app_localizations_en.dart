@@ -12893,4 +12893,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get archiveDeleteTimelapseDesc =>
       'A timelapse is removed from the printer\'s storage once it is in the archive and its size is checked. Off keeps the videos on the printer.';
+
+  @override
+  String get sliceOnePerPlate => 'One file per plate';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Each plate saved as its own file, numbered.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'The filaments cover every slot of the project.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Slice $count plates as separate files';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Saved as $count files';
+  }
 }

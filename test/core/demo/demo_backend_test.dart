@@ -3977,6 +3977,19 @@ void main() {
       expect(second.where((s) => s.usedInPlate).map((s) => s.slotId), [3, 4]);
     });
 
+    test('one file per plate makes a file for each plate', () async {
+      final sliceSeconds = DemoBackend.sliceSeconds;
+      DemoBackend.sliceSeconds = 0;
+      addTearDown(() => DemoBackend.sliceSeconds = sliceSeconds);
+
+      final jobId = await slicer.sliceLibraryFile(twoTone, {
+        ...await slice(twoTone),
+        'plate': 0,
+        'one_file_per_plate': true,
+      });
+      expect((await slicer.job(jobId)).result!.fileCount, 2);
+    });
+
     test('sliced output reports its grams, an un-sliced source none', () async {
       final sliced = await slicer.filamentRequirements(id: 5, isArchive: false);
       expect(sliced.single.usedGrams, closeTo(42.3, 1e-9));

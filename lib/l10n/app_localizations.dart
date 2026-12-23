@@ -21175,6 +21175,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A timelapse is removed from the printer\'s storage once it is in the archive and its size is checked. Off keeps the videos on the printer.'**
   String get archiveDeleteTimelapseDesc;
+
+  /// Slice form switch under slice-all-plates (web: slice.onePerPlateToggle)
+  ///
+  /// In en, this message translates to:
+  /// **'One file per plate'**
+  String get sliceOnePerPlate;
+
+  /// Line under the one-file-per-plate switch
+  ///
+  /// In en, this message translates to:
+  /// **'Each plate saved as its own file, numbered.'**
+  String get sliceOnePerPlateHint;
+
+  /// Line under the slice-all-plates switch while one file per plate is on
+  ///
+  /// In en, this message translates to:
+  /// **'The filaments cover every slot of the project.'**
+  String get sliceAllPlatesSeparateHint;
+
+  /// Submit label with one file per plate (web: slice.actionAllSeparate)
+  ///
+  /// In en, this message translates to:
+  /// **'Slice {count} plates as separate files'**
+  String sliceAllPlatesSeparate(int count);
+
+  /// Slice result when the job made one file per plate
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as {count} files'**
+  String sliceDoneFiles(int count);
 }
 
 class _AppLocalizationsDelegate

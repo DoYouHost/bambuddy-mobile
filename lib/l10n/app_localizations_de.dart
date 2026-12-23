@@ -13023,4 +13023,25 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get archiveDeleteTimelapseDesc =>
       'Ein Zeitraffer wird aus dem Speicher des Druckers gelöscht, sobald er im Archiv liegt und seine Größe geprüft ist. Aus lässt die Videos auf dem Drucker.';
+
+  @override
+  String get sliceOnePerPlate => 'Eine Datei pro Druckplatte';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Jede Druckplatte als eigene, nummerierte Datei.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Die Filamente decken jeden Slot des Projekts ab.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return '$count Druckplatten als einzelne Dateien slicen';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Als $count Dateien gespeichert';
+  }
 }

@@ -3554,5 +3554,10 @@
   "archiveSettingsTitle": "归档",
   "serverSettingsArchiveSubtitle": "保存在打印机上的延时摄影",
   "archiveDeleteTimelapseTitle": "从打印机删除延时摄影",
-  "archiveDeleteTimelapseDesc": "延时摄影存入归档并核对大小后，会从打印机存储中删除。关闭则把视频保留在打印机上。"
+  "archiveDeleteTimelapseDesc": "延时摄影存入归档并核对大小后，会从打印机存储中删除。关闭则把视频保留在打印机上。",
+  "sliceOnePerPlate": "每块打印板一个文件",
+  "sliceOnePerPlateHint": "每块打印板单独保存为带编号的文件。",
+  "sliceAllPlatesSeparateHint": "耗材覆盖项目的全部槽位。",
+  "sliceAllPlatesSeparate": "将 {count} 块打印板切分为单独的文件",
+  "sliceDoneFiles": "已保存为 {count} 个文件"
 }

@@ -13022,6 +13022,27 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get archiveDeleteTimelapseDesc =>
       'Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o seu tamanho foi verificado. Desativado mantém os vídeos na impressora.';
+
+  @override
+  String get sliceOnePerPlate => 'Um ficheiro por placa';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Cada placa guardada num ficheiro próprio numerado.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Os filamentos cobrem todos os slots do projeto.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Fatiar $count placas em ficheiros separados';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Guardado em $count ficheiros';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26051,4 +26072,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get archiveDeleteTimelapseDesc =>
       'Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o tamanho foi verificado. Desativado mantém os vídeos na impressora.';
+
+  @override
+  String get sliceOnePerPlate => 'Um arquivo por placa';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Cada placa salva em um arquivo próprio numerado.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Os filamentos cobrem todos os slots do projeto.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Fatiar $count placas em arquivos separados';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Salvo em $count arquivos';
+  }
 }

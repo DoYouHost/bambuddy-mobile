@@ -13159,4 +13159,25 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get archiveDeleteTimelapseDesc =>
       'Un timelapse est supprimé du stockage de l\'imprimante une fois dans l\'archive et sa taille vérifiée. Désactivé laisse les vidéos sur l\'imprimante.';
+
+  @override
+  String get sliceOnePerPlate => 'Un fichier par plateau';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Chaque plateau dans son propre fichier numéroté.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Les filaments couvrent chaque emplacement du projet.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Découper $count plateaux en fichiers séparés';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Enregistré en $count fichiers';
+  }
 }

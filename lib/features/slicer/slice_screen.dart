@@ -134,6 +134,9 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// sentinel). The rows then cover every project slot, all of them in use.
   bool _allPlates = false;
 
+  /// With [_allPlates]: each plate as its own file (#2818).
+  bool _onePerPlate = false;
+
   /// Nozzle picks (#3136, #3814): the flow per extruder, null while the form
   /// follows the printer, and the side per filament row, absent for Auto.
   List<String>? _pickedFlows;
@@ -204,6 +207,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final layoutOptions = ref.watch(sliceLayoutOptionsProvider).orFalse;
     final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
     final filamentSettings = ref.watch(sliceFilamentSettingsProvider).orFalse;
+    final onePerPlateChoice = ref.watch(sliceOnePerPlateProvider).orFalse;
     final loadedAsync = ref.watch(loadedSpoolsProvider);
     final loadedPrinters = loadedAsync.value;
     final facets =
@@ -436,7 +440,11 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                       // Shown only once the server said what is loaded: on
                       // an older one, or without printers:read, it has nothing
                       // to narrow by.
-                      if (plates.isMultiPlate) _platesCard(plates),
+                      if (plates.isMultiPlate)
+                        _platesCard(
+                          plates,
+                          onePerPlateChoice: onePerPlateChoice,
+                        ),
                       if (loadedPrinters != null)
                         _filtersCard(
                           noneOnline:
@@ -789,6 +797,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                   allPlates: plates.isMultiPlate && _allPlates
                       ? plates.plates.length
                       : null,
+                  separateFiles: onePerPlateChoice && _onePerPlate,
                 ),
               ],
             );
@@ -800,7 +809,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
 
   /// The submit button, pinned outside the scroll area so it is never something
   /// the user has to scroll a nine-row form to find.
-  Widget _submitBar(AppLocalizations l10n, bool ready, {int? allPlates}) {
+  Widget _submitBar(
+    AppLocalizations l10n,
+    bool ready, {
+    int? allPlates,
+    bool separateFiles = false,
+  }) {
     return SafeArea(
       top: false,
       child: Padding(
@@ -814,6 +828,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             label: Text(
               allPlates == null
                   ? l10n.sliceStart
+                  : separateFiles
+                  ? l10n.sliceAllPlatesSeparate(allPlates)
                   : l10n.sliceAllPlates(allPlates),
             ),
             onPressed: ready ? _submit : null,
@@ -1040,7 +1056,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
 
   /// Which plate to slice, and the switch that slices them all — shown only
   /// for a 3MF with more than one plate.
-  Widget _platesCard(PlateList plates) {
+  Widget _platesCard(PlateList plates, {required bool onePerPlateChoice}) {
     final l10n = _l10n;
     final theme = Theme.of(context);
     final current = plates.byIndex(_plate);
@@ -1082,10 +1098,28 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
               style: theme.textTheme.labelMedium,
             ),
             subtitle: Text(
-              l10n.sliceAllPlatesHint,
+              onePerPlateChoice && _onePerPlate
+                  ? l10n.sliceAllPlatesSeparateHint
+                  : l10n.sliceAllPlatesHint,
               style: theme.textTheme.bodySmall,
             ),
           ).tagged('slice.all_plates'),
+          if (_allPlates && onePerPlateChoice)
+            SwitchListTile(
+              value: _onePerPlate,
+              onChanged: _submitting
+                  ? null
+                  : (v) => setState(() => _onePerPlate = v),
+              secondary: const Icon(Icons.file_copy_outlined),
+              title: Text(
+                l10n.sliceOnePerPlate,
+                style: theme.textTheme.labelMedium,
+              ),
+              subtitle: Text(
+                l10n.sliceOnePerPlateHint,
+                style: theme.textTheme.bodySmall,
+              ),
+            ).tagged('slice.one_per_plate'),
         ],
       ),
     );
@@ -1632,6 +1666,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // 0 for every plate, another plate by number; plate 1 is what the sidecar
       // slices with none named, so it is left out as on a single-plate file.
       if (_allPlates) 'plate': 0 else if (_plate != 1) 'plate': _plate,
+      if (_allPlates &&
+          _onePerPlate &&
+          ref.read(sliceOnePerPlateProvider).orFalse)
+        'one_file_per_plate': true,
       // Override the plate only when the user picked one; null inherits.
       if (_bedType != null && !asDesigned) 'bed_type': _bedType,
       // Only when on: both default to false server-side, and an older server
@@ -1875,21 +1913,26 @@ class _SliceProgressDialogState extends ConsumerState<_SliceProgressDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (r?.name != null)
-            Text(
-              r!.name!,
-              style: theme.textTheme.bodyMedium,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          if (r?.printTimeSeconds != null)
-            Text(
-              l10n.sliceResultTime(formatSeconds(l10n, r!.printTimeSeconds!)),
-            ),
-          if (r?.filamentUsedG != null)
-            Text(
-              l10n.sliceResultFilament(r!.filamentUsedG!.toStringAsFixed(1)),
-            ),
+          // Name, time and filament describe the first plate alone then.
+          if (r != null && r.fileCount > 1)
+            Text(l10n.sliceDoneFiles(r.fileCount))
+          else ...[
+            if (r?.name != null)
+              Text(
+                r!.name!,
+                style: theme.textTheme.bodyMedium,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            if (r?.printTimeSeconds != null)
+              Text(
+                l10n.sliceResultTime(formatSeconds(l10n, r!.printTimeSeconds!)),
+              ),
+            if (r?.filamentUsedG != null)
+              Text(
+                l10n.sliceResultFilament(r!.filamentUsedG!.toStringAsFixed(1)),
+              ),
+          ],
           if (r?.externalWriteFallback != null) ...[
             const SizedBox(height: DashSpace.sm),
             Text(

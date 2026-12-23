@@ -173,6 +173,7 @@ void main() {
     String slicer = 'bambu_studio',
     MixColorizer? colorizer,
     bool filamentSettings = false,
+    bool onePerPlate = false,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final preferences = await SharedPreferences.getInstance();
@@ -201,6 +202,7 @@ void main() {
         sliceFilamentSettingsProvider.overrideWithValue(
           AsyncData(filamentSettings),
         ),
+        sliceOnePerPlateProvider.overrideWithValue(AsyncData(onePerPlate)),
         ownedPrinterCodesProvider.overrideWith((ref) async => ownedCodes),
         ownedFilamentsProvider.overrideWith((ref) async => owned),
         ownedSpoolFacetsProvider.overrideWith(
@@ -1769,6 +1771,85 @@ void main() {
       }
       expect(repo.body!['plate'], 0);
     });
+
+    Future<void> toggle(WidgetTester tester, String id) async {
+      // Mid-viewport: `ensureVisible` alone leaves a row under the app bar.
+      await Scrollable.ensureVisible(
+        tester.element(byLogId(id)),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId(id));
+      await tester.pumpAndSettle();
+    }
+
+    Future<Map<String, dynamic>> submit(WidgetTester tester) async {
+      await tester.tap(byLogId('slice.submit'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      return repo.body!;
+    }
+
+    testWidgets('one file per plate is sent and the result counts the files', (
+      tester,
+    ) async {
+      repo.result = const {
+        'library_file_id': 9,
+        'library_file_ids': [9, 10],
+        'name': 'thing - plate 1.gcode.3mf',
+        'print_time_seconds': 60,
+      };
+      await openSheet(tester, plates: twoPlates, onePerPlate: true);
+      expect(byLogId('slice.one_per_plate'), findsNothing);
+
+      await toggle(tester, 'slice.all_plates');
+      await toggle(tester, 'slice.one_per_plate');
+      expect(find.text(pl.sliceAllPlatesSeparate(2)), findsOneWidget);
+      expect(find.text(pl.sliceAllPlatesHint), findsNothing);
+
+      final body = await submit(tester);
+      expect(body['plate'], 0);
+      expect(body['one_file_per_plate'], isTrue);
+      expect(find.text(pl.sliceDoneFiles(2)), findsOneWidget);
+      // The first plate's name and time are not the job's.
+      expect(find.text('thing - plate 1.gcode.3mf'), findsNothing);
+      expect(find.text(pl.sliceResultTime('1m')), findsNothing);
+    });
+
+    testWidgets('one file per plate is not sent once all plates is off', (
+      tester,
+    ) async {
+      await openSheet(tester, plates: twoPlates, onePerPlate: true);
+      await toggle(tester, 'slice.all_plates');
+      await toggle(tester, 'slice.one_per_plate');
+      await toggle(tester, 'slice.all_plates');
+
+      final body = await submit(tester);
+      expect(body.containsKey('plate'), isFalse);
+      expect(body.containsKey('one_file_per_plate'), isFalse);
+    });
+
+    testWidgets('a server without one file per plate is not offered it', (
+      tester,
+    ) async {
+      await openSheet(tester, plates: twoPlates);
+      await toggle(tester, 'slice.all_plates');
+      expect(byLogId('slice.one_per_plate'), findsNothing);
+    });
+
+    for (final scale in testTextScales) {
+      testWidgets('the plate switches fit at ${scale * 100}% text', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await openSheet(tester, plates: twoPlates, onePerPlate: true);
+        await toggle(tester, 'slice.all_plates');
+        await toggle(tester, 'slice.one_per_plate');
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('a new plate\'s rows wait for its slots', (tester) async {
       const tpu = SlicerPreset(

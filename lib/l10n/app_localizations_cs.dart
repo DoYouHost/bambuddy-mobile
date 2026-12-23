@@ -13021,4 +13021,25 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get archiveDeleteTimelapseDesc =>
       'Časosběr se z úložiště tiskárny odstraní, jakmile je v archivu a ověří se jeho velikost. Vypnuto nechá videa na tiskárně.';
+
+  @override
+  String get sliceOnePerPlate => 'Jeden soubor na podložku';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Každá podložka jako vlastní očíslovaný soubor.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Filamenty pokrývají všechny sloty projektu.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Slicovat podložky do samostatných souborů ($count)';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Uložené soubory: $count';
+  }
 }

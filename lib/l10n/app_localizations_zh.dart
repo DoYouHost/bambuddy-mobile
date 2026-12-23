@@ -12330,4 +12330,23 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get archiveDeleteTimelapseDesc =>
       '延时摄影存入归档并核对大小后，会从打印机存储中删除。关闭则把视频保留在打印机上。';
+
+  @override
+  String get sliceOnePerPlate => '每块打印板一个文件';
+
+  @override
+  String get sliceOnePerPlateHint => '每块打印板单独保存为带编号的文件。';
+
+  @override
+  String get sliceAllPlatesSeparateHint => '耗材覆盖项目的全部槽位。';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return '将 $count 块打印板切分为单独的文件';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return '已保存为 $count 个文件';
+  }
 }

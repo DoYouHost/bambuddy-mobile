@@ -13122,4 +13122,24 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get archiveDeleteTimelapseDesc =>
       'Timelapse znika z pamięci drukarki, gdy trafi do archiwum i zgodzi się jego rozmiar. Wyłączone zostawia filmy na drukarce.';
+
+  @override
+  String get sliceOnePerPlate => 'Jeden plik na płytę';
+
+  @override
+  String get sliceOnePerPlateHint => 'Każda płyta w osobnym pliku z numerem.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Filamenty obejmują każdy slot projektu.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Potnij płyty do osobnych plików ($count)';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Zapisane pliki: $count';
+  }
 }

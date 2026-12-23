@@ -5572,5 +5572,10 @@
   "archiveSettingsTitle": "Archiv",
   "serverSettingsArchiveSubtitle": "Zeitraffer auf dem Drucker",
   "archiveDeleteTimelapseTitle": "Zeitraffer vom Drucker löschen",
-  "archiveDeleteTimelapseDesc": "Ein Zeitraffer wird aus dem Speicher des Druckers gelöscht, sobald er im Archiv liegt und seine Größe geprüft ist. Aus lässt die Videos auf dem Drucker."
+  "archiveDeleteTimelapseDesc": "Ein Zeitraffer wird aus dem Speicher des Druckers gelöscht, sobald er im Archiv liegt und seine Größe geprüft ist. Aus lässt die Videos auf dem Drucker.",
+  "sliceOnePerPlate": "Eine Datei pro Druckplatte",
+  "sliceOnePerPlateHint": "Jede Druckplatte als eigene, nummerierte Datei.",
+  "sliceAllPlatesSeparateHint": "Die Filamente decken jeden Slot des Projekts ab.",
+  "sliceAllPlatesSeparate": "{count} Druckplatten als einzelne Dateien slicen",
+  "sliceDoneFiles": "Als {count} Dateien gespeichert"
 }

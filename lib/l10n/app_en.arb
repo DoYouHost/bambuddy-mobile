@@ -9872,5 +9872,35 @@
   "archiveDeleteTimelapseDesc": "A timelapse is removed from the printer's storage once it is in the archive and its size is checked. Off keeps the videos on the printer.",
   "@archiveDeleteTimelapseDesc": {
     "description": "Explains the delete-timelapses switch, including that off keeps them."
+  },
+  "sliceOnePerPlate": "One file per plate",
+  "@sliceOnePerPlate": {
+    "description": "Slice form switch under slice-all-plates (web: slice.onePerPlateToggle)"
+  },
+  "sliceOnePerPlateHint": "Each plate saved as its own file, numbered.",
+  "@sliceOnePerPlateHint": {
+    "description": "Line under the one-file-per-plate switch"
+  },
+  "sliceAllPlatesSeparateHint": "The filaments cover every slot of the project.",
+  "@sliceAllPlatesSeparateHint": {
+    "description": "Line under the slice-all-plates switch while one file per plate is on"
+  },
+  "sliceAllPlatesSeparate": "Slice {count} plates as separate files",
+  "@sliceAllPlatesSeparate": {
+    "description": "Submit label with one file per plate (web: slice.actionAllSeparate)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceDoneFiles": "Saved as {count} files",
+  "@sliceDoneFiles": {
+    "description": "Slice result when the job made one file per plate",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

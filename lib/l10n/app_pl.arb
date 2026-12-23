@@ -4883,5 +4883,10 @@
   "archiveSettingsTitle": "Archiwum",
   "serverSettingsArchiveSubtitle": "Timelapse na drukarce",
   "archiveDeleteTimelapseTitle": "Usuwaj timelapse z drukarki",
-  "archiveDeleteTimelapseDesc": "Timelapse znika z pamięci drukarki, gdy trafi do archiwum i zgodzi się jego rozmiar. Wyłączone zostawia filmy na drukarce."
+  "archiveDeleteTimelapseDesc": "Timelapse znika z pamięci drukarki, gdy trafi do archiwum i zgodzi się jego rozmiar. Wyłączone zostawia filmy na drukarce.",
+  "sliceOnePerPlate": "Jeden plik na płytę",
+  "sliceOnePerPlateHint": "Każda płyta w osobnym pliku z numerem.",
+  "sliceAllPlatesSeparateHint": "Filamenty obejmują każdy slot projektu.",
+  "sliceAllPlatesSeparate": "Potnij płyty do osobnych plików ({count})",
+  "sliceDoneFiles": "Zapisane pliki: {count}"
 }

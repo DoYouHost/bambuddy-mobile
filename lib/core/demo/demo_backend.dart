@@ -1917,6 +1917,13 @@ class DemoBackend {
       'embedded': body['use_embedded_settings'] == true,
       'layer_height': _layerHeightOf(process is Map ? '${process['id']}' : ''),
       'printer_preset': body['printer_preset'],
+      'files': body['plate'] == 0 && body['one_file_per_plate'] == true
+          ? ((isArchive
+                        ? _demoPlates(source)
+                        : _libraryPlates(source))['plates']
+                    as List)
+                .length
+          : 1,
       'error_detail': editError,
       'result': null,
     };
@@ -2025,14 +2032,24 @@ class DemoBackend {
     final model = _modelOfPrinterPreset(
       printerPreset is Map ? '${printerPreset['id']}' : '',
     );
-    if (job['kind'] == 'archive') {
-      final archive = _resliceArchive(source, base, seconds, grams, model);
-      result['archive_id'] = archive['id'];
-      result['name'] = archive['print_name'];
-    } else {
-      final file = _slicedLibraryFile(source, base, seconds, grams, model);
-      result['library_file_id'] = file['id'];
-      result['name'] = file['filename'];
+    final archived = job['kind'] == 'archive';
+    final files = job['files'] as int;
+    final made = [
+      for (var i = 1; i <= files; i++)
+        (archived ? _resliceArchive : _slicedLibraryFile)(
+          source,
+          files > 1 ? '$base - plate $i' : base,
+          seconds,
+          grams,
+          model,
+        ),
+    ];
+    result[archived ? 'archive_id' : 'library_file_id'] = made.first['id'];
+    result['name'] = made.first[archived ? 'print_name' : 'filename'];
+    if (files > 1) {
+      result[archived ? 'archive_ids' : 'library_file_ids'] = [
+        for (final file in made) file['id'],
+      ];
     }
     job['result'] = result;
     return result;

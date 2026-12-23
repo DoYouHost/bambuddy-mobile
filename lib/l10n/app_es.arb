@@ -5572,5 +5572,10 @@
   "archiveSettingsTitle": "Archivo",
   "serverSettingsArchiveSubtitle": "Timelapses en la impresora",
   "archiveDeleteTimelapseTitle": "Borrar los timelapses de la impresora",
-  "archiveDeleteTimelapseDesc": "Un timelapse se borra del almacenamiento de la impresora cuando ya está en el archivo y se ha comprobado su tamaño. Desactivado deja los vídeos en la impresora."
+  "archiveDeleteTimelapseDesc": "Un timelapse se borra del almacenamiento de la impresora cuando ya está en el archivo y se ha comprobado su tamaño. Desactivado deja los vídeos en la impresora.",
+  "sliceOnePerPlate": "Un archivo por placa",
+  "sliceOnePerPlateHint": "Cada placa en su propio archivo numerado.",
+  "sliceAllPlatesSeparateHint": "Los filamentos cubren cada ranura del proyecto.",
+  "sliceAllPlatesSeparate": "Laminar {count} placas en archivos separados",
+  "sliceDoneFiles": "Guardado en {count} archivos"
 }

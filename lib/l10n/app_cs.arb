@@ -3592,5 +3592,10 @@
   "archiveSettingsTitle": "Archiv",
   "serverSettingsArchiveSubtitle": "Časosběry na tiskárně",
   "archiveDeleteTimelapseTitle": "Mazat časosběry z tiskárny",
-  "archiveDeleteTimelapseDesc": "Časosběr se z úložiště tiskárny odstraní, jakmile je v archivu a ověří se jeho velikost. Vypnuto nechá videa na tiskárně."
+  "archiveDeleteTimelapseDesc": "Časosběr se z úložiště tiskárny odstraní, jakmile je v archivu a ověří se jeho velikost. Vypnuto nechá videa na tiskárně.",
+  "sliceOnePerPlate": "Jeden soubor na podložku",
+  "sliceOnePerPlateHint": "Každá podložka jako vlastní očíslovaný soubor.",
+  "sliceAllPlatesSeparateHint": "Filamenty pokrývají všechny sloty projektu.",
+  "sliceAllPlatesSeparate": "Slicovat podložky do samostatných souborů ({count})",
+  "sliceDoneFiles": "Uložené soubory: {count}"
 }

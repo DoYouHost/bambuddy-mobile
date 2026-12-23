@@ -5572,5 +5572,10 @@
   "archiveSettingsTitle": "Archive",
   "serverSettingsArchiveSubtitle": "Timelapses sur l'imprimante",
   "archiveDeleteTimelapseTitle": "Supprimer les timelapses de l'imprimante",
-  "archiveDeleteTimelapseDesc": "Un timelapse est supprimé du stockage de l'imprimante une fois dans l'archive et sa taille vérifiée. Désactivé laisse les vidéos sur l'imprimante."
+  "archiveDeleteTimelapseDesc": "Un timelapse est supprimé du stockage de l'imprimante une fois dans l'archive et sa taille vérifiée. Désactivé laisse les vidéos sur l'imprimante.",
+  "sliceOnePerPlate": "Un fichier par plateau",
+  "sliceOnePerPlateHint": "Chaque plateau dans son propre fichier numéroté.",
+  "sliceAllPlatesSeparateHint": "Les filaments couvrent chaque emplacement du projet.",
+  "sliceAllPlatesSeparate": "Découper {count} plateaux en fichiers séparés",
+  "sliceDoneFiles": "Enregistré en {count} fichiers"
 }

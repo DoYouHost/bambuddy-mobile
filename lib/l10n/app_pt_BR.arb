@@ -3505,5 +3505,10 @@
   "archiveSettingsTitle": "Arquivo",
   "serverSettingsArchiveSubtitle": "Timelapses na impressora",
   "archiveDeleteTimelapseTitle": "Apagar os timelapses da impressora",
-  "archiveDeleteTimelapseDesc": "Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o tamanho foi verificado. Desativado mantém os vídeos na impressora."
+  "archiveDeleteTimelapseDesc": "Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o tamanho foi verificado. Desativado mantém os vídeos na impressora.",
+  "sliceOnePerPlate": "Um arquivo por placa",
+  "sliceOnePerPlateHint": "Cada placa salva em um arquivo próprio numerado.",
+  "sliceAllPlatesSeparateHint": "Os filamentos cobrem todos os slots do projeto.",
+  "sliceAllPlatesSeparate": "Fatiar {count} placas em arquivos separados",
+  "sliceDoneFiles": "Salvo em {count} arquivos"
 }
