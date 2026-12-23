@@ -80,6 +80,7 @@ class FinishPhotoImage {
       data = bytes;
     }
     try {
+      // Real time: a fixed test clock would repeat the name.
       final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
       await tmp.writeAsBytes(data, flush: true);
       final file = await tmp.rename(path);

@@ -155,6 +155,7 @@ const wearRpcAckWaking = 'waking';
 final _rng = Random();
 
 /// Correlation id: time-ordered, collision-safe enough for a single watch.
+// Real time: ids stay in time order under a fixed test clock.
 String _newRpcId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
     '-${_rng.nextInt(1 << 32).toRadixString(36)}';

@@ -648,6 +648,19 @@ void main() {
     });
   });
 
+  test('the simulated print runs on the ambient clock', () {
+    final t0 = DateTime.utc(2024, 2, 29, 23, 59);
+    final backend = withClock(Clock.fixed(t0), DemoBackend.fresh);
+    num at(Duration later) => withClock(
+      Clock.fixed(t0.add(later)),
+      () => backend.statusData(1)['progress'] as num,
+    );
+
+    // A tenth of the cycle apart, from the 42 % the demo starts on.
+    expect(at(const Duration(minutes: 10)), greaterThan(at(Duration.zero)));
+    expect(at(Duration.zero), closeTo(42, 1));
+  });
+
   group('a demo drying cycle counts down', () {
     test('from its start, and ends at its length', () {
       final backend = DemoBackend.fresh();
@@ -1989,11 +2002,23 @@ void main() {
     });
 
     test('the calendar reads this month\'s prints', () async {
-      final repo = ArchiveRepository(dio);
-      final now = DateTime.now();
-      final rows = await repo.printsBetween(
-        DateTime(now.year, now.month - 1),
-        DateTime(now.year, now.month + 1, 0),
+      // A demo of its own, asked under the fixed clock: the shared one has
+      // already dated its prints by the real day.
+      // The 1st of a year: "last month" is in another one.
+      final now = DateTime(2031, 1, 1, 0, 30);
+      final repo = ArchiveRepository(
+        Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+          ..httpClientAdapter = DemoHttpClientAdapter(
+            withClock(Clock.fixed(now), DemoBackend.fresh).handle,
+            latency: Duration.zero,
+          ),
+      );
+      final rows = await withClock(
+        Clock.fixed(now),
+        () => repo.printsBetween(
+          DateTime(now.year, now.month - 1),
+          DateTime(now.year, now.month + 1, 0),
+        ),
       );
 
       expect(rows, isNotEmpty);

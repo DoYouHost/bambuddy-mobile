@@ -53,6 +53,8 @@ import 'demo_nfc.dart';
 /// One instance per process (UI isolate and FGS isolate each get their own —
 /// both compute the same time-based print state, so they stay in sync).
 class DemoBackend {
+  /// Sample data is seeded on first use: a test that fixes the date has to
+  /// make its requests under that clock, not only the construction.
   DemoBackend._() {
     // Start mid-print so the dashboard is immediately interesting.
     _printAnchor = _nowSec() - (_printCycleSec * 0.42).round();
@@ -232,7 +234,7 @@ class DemoBackend {
   /// simulated job starts automatically.
   int _stoppedUntil = 0;
 
-  static int _nowSec() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+  static int _nowSec() => clock.now().millisecondsSinceEpoch ~/ 1000;
 
   int get _elapsedSec {
     if (_paused) return _pausedElapsed;
@@ -1919,8 +1921,8 @@ class DemoBackend {
     _sliceJobs[jobId] = {
       'kind': isArchive ? 'archive' : 'library_file',
       'source': source,
-      'started_ms': DateTime.now().millisecondsSinceEpoch,
-      'created_at': isoUtc(DateTime.now()),
+      'started_ms': clock.now().millisecondsSinceEpoch,
+      'created_at': isoUtc(clock.now()),
       'embedded': body['use_embedded_settings'] == true,
       'layer_height': _layerHeightOf(process is Map ? '${process['id']}' : ''),
       'printer_preset': body['printer_preset'],
@@ -1950,7 +1952,7 @@ class DemoBackend {
       return demoRefuse(404, 'Slice job not found or expired');
     }
     final elapsed =
-        (DateTime.now().millisecondsSinceEpoch - (job['started_ms'] as int)) /
+        (clock.now().millisecondsSinceEpoch - (job['started_ms'] as int)) /
         1000;
     final failure = job['error_detail'] as String?;
     final done = elapsed >= (failure == null ? sliceSeconds : 1);
@@ -1974,7 +1976,7 @@ class DemoBackend {
     if (done) {
       // Stamped alongside the result, so both are decided on the first poll
       // that finds the job over rather than moving with each later one.
-      job['completed_at'] ??= isoUtc(DateTime.now());
+      job['completed_at'] ??= isoUtc(clock.now());
       if (failure == null) {
         body['result'] = _sliceResult(job);
       } else {
@@ -2123,7 +2125,7 @@ class DemoBackend {
       'energy_kwh': 0.0,
       'energy_cost': 0.0,
       'wear_cost': null,
-      'created_at': isoUtc(DateTime.now()),
+      'created_at': isoUtc(clock.now()),
     };
     _setRunTotals(archive, _printLog);
     _archives.insert(0, archive);
@@ -2800,7 +2802,7 @@ class DemoBackend {
       'soak_seconds': _preheatSoakSeconds,
       // Starts over once it runs out, so the demo never stands at zero.
       'soak_ends_at': isoUtc(
-        DateTime.now().add(
+        clock.now().add(
           Duration(
             seconds: _preheatSoakSeconds - _elapsedSec % _preheatSoakSeconds,
           ),
@@ -4232,7 +4234,7 @@ class DemoBackend {
       'path': join(target),
       'is_directory': false,
       'size': file.length,
-      'mtime': isoUtc(DateTime.now()),
+      'mtime': isoUtc(clock.now()),
     });
     return demoOk({
       'status': 'uploaded',
@@ -4401,7 +4403,7 @@ class DemoBackend {
   // --- AMS history ---
 
   Map<String, dynamic> _amsHistory(int printerId, int amsId, int hours) {
-    final now = DateTime.now();
+    final now = clock.now();
     final points = <Map<String, dynamic>>[];
     final samples = math.min(hours * 12, 500); // every 5 min
     for (var i = samples; i >= 0; i--) {
@@ -4450,7 +4452,7 @@ class DemoBackend {
     const printMinutes = 120;
     const rampMinutes = 10;
 
-    final now = DateTime.now();
+    final now = clock.now();
     final samples = math.min(hours * 60, 1000); // every minute, as the server
     final series = <Map<String, dynamic>>[];
 
@@ -4990,7 +4992,7 @@ class DemoBackend {
       'name': '$name ×$copies',
       'library_file_id': null,
       'status': 'active',
-      'created_at': isoUtc(DateTime.now()),
+      'created_at': isoUtc(clock.now()),
       'completed_at': null,
       'created_by_username': 'demo',
       'project_id': null,
@@ -5215,14 +5217,14 @@ class DemoBackend {
         return demoRefuse(409, 'This job is not preheating');
       }
       item['status'] = 'printing';
-      item['started_at'] = isoUtc(DateTime.now());
+      item['started_at'] = isoUtc(clock.now());
       return demoOk(const {'message': 'Starting now'});
     }
     if (s.length >= 3 && s[2] == 'start') {
       final overBudget = _budgetRefusal(item['cost_center_id'], _jobCost(item));
       if (overBudget != null) return overBudget;
       item['status'] = 'printing';
-      item['started_at'] = isoUtc(DateTime.now());
+      item['started_at'] = isoUtc(clock.now());
       return demoOk(const {'ok': true});
     }
     return _fallback(m);
@@ -5298,7 +5300,7 @@ class DemoBackend {
         'batch_id': null,
         'batch_name': null,
         'manual_start': false,
-        'created_at': isoUtc(DateTime.now()),
+        'created_at': isoUtc(clock.now()),
       };
       _queue.add(copy);
       created.add(copy['id'] as int);
@@ -5332,7 +5334,7 @@ class DemoBackend {
             amsMapping: const [3],
           ),
           'started_at': isoUtc(
-            DateTime.now().subtract(Duration(seconds: _elapsedSec)),
+            clock.now().subtract(Duration(seconds: _elapsedSec)),
           ),
         };
 
@@ -5847,7 +5849,7 @@ class DemoBackend {
       'name': name,
       'library_file_id': body['library_file_id'],
       'status': 'active',
-      'created_at': isoUtc(DateTime.now()),
+      'created_at': isoUtc(clock.now()),
       'completed_at': null,
       'created_by_username': 'demo',
       'project_id': body['project_id'],
@@ -6672,7 +6674,7 @@ class DemoBackend {
                 : body['user_verdict_source'] ?? 'api';
             archive['user_verdict_at'] = verdict == null
                 ? null
-                : isoUtc(DateTime.now());
+                : isoUtc(clock.now());
           }
           if (body.containsKey('failure_reason')) {
             archive['failure_reason'] = body['failure_reason'];
@@ -7149,8 +7151,8 @@ class DemoBackend {
           'target_model_class': null,
           'fanout_strategy': 'max_parallel',
           'created_by': 1,
-          'created_at': isoUtc(DateTime.now()),
-          'updated_at': isoUtc(DateTime.now()),
+          'created_at': isoUtc(clock.now()),
+          'updated_at': isoUtc(clock.now()),
         };
         _pipelines.insert(0, row);
         return (status: 201, body: row);
@@ -7192,7 +7194,7 @@ class DemoBackend {
           final asked = '${body['target_model_class']}';
           row['target_model_class'] = asked.isEmpty ? null : asked;
         }
-        row['updated_at'] = isoUtc(DateTime.now());
+        row['updated_at'] = isoUtc(clock.now());
         return demoOk(row);
       }
       if (m == 'DELETE') {
@@ -7402,8 +7404,8 @@ class DemoBackend {
       'eligibility_overridden': forced && report['ok'] != true,
       'error_message': null,
       'created_by': 1,
-      'created_at': isoUtc(DateTime.now()),
-      'started_at': isoUtc(DateTime.now()),
+      'created_at': isoUtc(clock.now()),
+      'started_at': isoUtc(clock.now()),
       'completed_at': null,
       'jobs': [
         for (var i = 0; i < copies; i++)
@@ -7416,7 +7418,7 @@ class DemoBackend {
             'queue_entry_id': null,
             'status': 'queued',
             'error_message': null,
-            'dispatched_at': isoUtc(DateTime.now()),
+            'dispatched_at': isoUtc(clock.now()),
             'completed_at': null,
           },
       ],
@@ -7690,7 +7692,7 @@ class DemoBackend {
       // refused, which is what lets the button be pressed twice safely.
       if (_runFinished(run['status'])) return demoOk(run);
       run['status'] = 'cancelled';
-      run['completed_at'] = isoUtc(DateTime.now());
+      run['completed_at'] = isoUtc(clock.now());
       run['error_message'] ??= 'Cancelled by operator';
       for (final job in (run['jobs'] as List)) {
         if (job is Map && !_jobFinished(job['status'])) {
@@ -7777,7 +7779,7 @@ class DemoBackend {
         'status': 'pending',
         'waiting_reason': null,
         'error_message': null,
-        'created_at': isoUtc(DateTime.now()),
+        'created_at': isoUtc(clock.now()),
         'started_at': null,
         'completed_at': null,
       };
@@ -8050,7 +8052,7 @@ class DemoBackend {
             'type_id': typeId,
             'since': 0.0,
             'enabled': true,
-            'last_performed_at': isoUtc(DateTime.now()),
+            'last_performed_at': isoUtc(clock.now()),
           };
         }
         return demoOk(const {'ok': true});
@@ -8110,7 +8112,7 @@ class DemoBackend {
       if (item == null) return demoNotFound();
       if (s.length >= 4 && s[3] == 'perform') {
         item['since'] = 0.0;
-        item['last_performed_at'] = isoUtc(DateTime.now());
+        item['last_performed_at'] = isoUtc(clock.now());
         _logReset(itemId!, body['notes'] as String?);
         return demoOk(_maintenanceStatus(itemId));
       }
@@ -8199,7 +8201,7 @@ class DemoBackend {
         id: _nextLogId++,
         printerId: printerId,
         typeId: item['type_id'] as int,
-        performedAt: DateTime.now(),
+        performedAt: clock.now(),
         hours: _printerHours[printerId] ?? 0,
         notes: (notes ?? '').isEmpty ? null : notes,
       ),
@@ -8263,7 +8265,7 @@ class DemoBackend {
       if (days == null || days < 1 || days > 36500) {
         return demoRefuse(422, 'older_than_days takes 1..36500');
       }
-      final cutoff = DateTime.now().subtract(Duration(days: days));
+      final cutoff = clock.now().subtract(Duration(days: days));
       final gone = rows
           .where(
             (e) => DateTime.parse(e['performed_at'] as String).isBefore(cutoff),
@@ -8726,7 +8728,7 @@ class DemoBackend {
         if (body.containsKey(key)) row[key] = body[key];
       }
       if (body.containsKey('name')) row['name'] = '${body['name']}'.trim();
-      row['updated_at'] = isoUtc(DateTime.now());
+      row['updated_at'] = isoUtc(clock.now());
       // The links carry the name flattened, as `supplier_name` does server-side.
       for (final spool in _spools) {
         for (final link in _linksOf(spool)) {
@@ -9220,7 +9222,7 @@ class DemoBackend {
         if (s.length >= 4) {
           switch (s[3]) {
             case 'archive':
-              spool['archived_at'] = isoUtc(DateTime.now());
+              spool['archived_at'] = isoUtc(clock.now());
               return demoOk(spool);
             case 'restore':
               spool['archived_at'] = null;
@@ -9257,7 +9259,7 @@ class DemoBackend {
                       'nozzle_diameter': row['nozzle_diameter'] ?? '',
                       'slicer_filament': row['slicer_filament'],
                       'slicer_filament_name': row['slicer_filament_name'],
-                      'created_at': isoUtc(DateTime.now()),
+                      'created_at': isoUtc(clock.now()),
                     },
                 ];
                 _presetOverrides[spoolId!] = rows;
@@ -9423,7 +9425,7 @@ class DemoBackend {
           for (final spool in found)
             if (spool['archived_at'] != null) spool['id'],
         ];
-        final now = isoUtc(DateTime.now());
+        final now = isoUtc(clock.now());
         for (final spool in found) {
           spool['archived_at'] ??= now;
         }
@@ -9552,7 +9554,7 @@ class DemoBackend {
       'label_weight': draft['label_weight'] ?? 1000,
       'core_weight': draft['core_weight'] ?? 250,
       'weight_used': draft['weight_used'] ?? 0.0,
-      'created_at': isoUtc(DateTime.now()),
+      'created_at': isoUtc(clock.now()),
       'k_profiles': const <Object>[],
       ...draft,
     };
@@ -9735,7 +9737,7 @@ class DemoBackend {
         'nozzle_diameter': p['nozzle_diameter'] ?? '',
         'slicer_filament': p['slicer_filament'],
         'slicer_filament_name': p['slicer_filament_name'],
-        'created_at': isoUtc(DateTime.now()),
+        'created_at': isoUtc(clock.now()),
       });
     }
     return added;
@@ -9776,7 +9778,7 @@ class DemoBackend {
           'slicer_filament_name': body['slicer_filament_name'],
           'presets': body['presets'] ?? const <Object>[],
           'k_profiles': body['k_profiles'] ?? const <Object>[],
-          'updated_at': isoUtc(DateTime.now()),
+          'updated_at': isoUtc(clock.now()),
         };
         final at = _profileDefaults.indexWhere(
           (x) => _productKey(x) == _productKey(row),
@@ -10562,7 +10564,7 @@ class DemoBackend {
               'filename': file['filename'],
               'file_size': file['file_size'],
               'thumbnail_path': null,
-              'deleted_at': isoUtc(DateTime.now()),
+              'deleted_at': isoUtc(clock.now()),
             });
             return demoOk(const {'ok': true});
           }
@@ -10878,8 +10880,8 @@ class DemoBackend {
           'id': _nextProjectId++,
           'status': 'active',
           'priority': body['priority'] ?? 'normal',
-          'created_at': isoUtc(DateTime.now()),
-          'updated_at': isoUtc(DateTime.now()),
+          'created_at': isoUtc(clock.now()),
+          'updated_at': isoUtc(clock.now()),
           ...body,
         };
         _projects.add(project);
@@ -10901,7 +10903,7 @@ class DemoBackend {
       if (m == 'GET') return demoOk(_projectDetailJson(project));
       if (m == 'PATCH') {
         body.forEach((k, v) => project[k] = v);
-        project['updated_at'] = isoUtc(DateTime.now());
+        project['updated_at'] = isoUtc(clock.now());
         return demoOk(_projectDetailJson(project));
       }
       if (m == 'DELETE') {
@@ -10971,10 +10973,10 @@ class DemoBackend {
   // --- Helpers ---
 
   static DateTime _daysAgo(int days, {int hours = 0}) =>
-      DateTime.now().subtract(Duration(days: days, hours: hours));
+      clock.now().subtract(Duration(days: days, hours: hours));
 
   static DateTime _minutesAgo(int minutes) =>
-      DateTime.now().subtract(Duration(minutes: minutes));
+      clock.now().subtract(Duration(minutes: minutes));
 }
 
 /// State of one demo download preparation. Advanced by polling it — see

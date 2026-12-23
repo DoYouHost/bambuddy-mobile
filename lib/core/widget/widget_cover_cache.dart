@@ -44,6 +44,7 @@ class WidgetCoverCache {
       // within the same directory is atomic, so a reader only ever sees a
       // fully-written file, whichever isolate wrote it last.
       final tmp = File(
+        // Real time: a fixed test clock would repeat the name.
         '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
       );
       await tmp.writeAsBytes(bytes, flush: true);

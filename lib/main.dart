@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
@@ -25,7 +26,7 @@ import 'features/alarm/alarm_screen.dart';
 import 'features/bug_report/report_wiring.dart';
 
 Future<void> main() async {
-  AppStart.at = DateTime.now();
+  AppStart.at = clock.now();
   WidgetsFlutterBinding.ensureInitialized();
   // The OFL texts of the bundled faces, which dash_ui carries: a font shipped
   // in the APK reaches the licence page no other way.

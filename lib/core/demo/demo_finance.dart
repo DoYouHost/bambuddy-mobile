@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:app_util/app_util.dart';
 
 import '../app_context.dart';
@@ -79,7 +80,7 @@ class DemoFinance {
   List<Map<String, dynamic>> _seed() {
     const names = ['Bag dispenser', 'Hue dial', 'Gridfinity bin', 'Lamp shade'];
     final rows = <Map<String, dynamic>>[];
-    final now = DateTime.now();
+    final now = clock.now();
     for (var n = 0; n < 60; n++) {
       final deposit = n % 15 == 0;
       final partial = !deposit && n % 11 == 5;
@@ -370,7 +371,7 @@ class DemoFinance {
         type: 'manual_adjustment',
         amount: amount,
         description: (body['description'] as String?) ?? 'Manual print charge',
-        at: DateTime.now(),
+        at: clock.now(),
       );
       _insert(row);
       return (status: 200, body: row);
@@ -438,7 +439,7 @@ class DemoFinance {
       type: deposit ? 'deposit' : 'withdraw',
       amount: deposit ? amount : -amount,
       description: body['description'] as String?,
-      at: DateTime.now(),
+      at: clock.now(),
     );
     _insert(row);
     return (
@@ -576,7 +577,7 @@ class DemoFinance {
         'id': i + 1,
         'cost_center_id': id,
         ...m,
-        'created_at': isoUtc(DateTime.now()),
+        'created_at': isoUtc(clock.now()),
       },
   ];
 }

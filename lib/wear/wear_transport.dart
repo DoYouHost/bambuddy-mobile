@@ -2,6 +2,7 @@
 // which may not start with `_`), so assignment happens in the initializer list.
 // ignore_for_file: prefer_initializing_formals
 
+import 'package:clock/clock.dart';
 import 'dart:async';
 
 import 'package:watch_connectivity/watch_connectivity.dart';
@@ -449,8 +450,11 @@ class _PendingCall {
   /// stream before the send that armed the base deadline has returned, and a
   /// deadline that could be shortened would quietly cancel the wake it was
   /// granted for.
+  ///
+  /// Needs a clock that advances with [Timer]: under `Clock.fixed` a later wake
+  /// would not extend the wait.
   void arm(Duration timeout) {
-    final until = DateTime.now().add(timeout);
+    final until = clock.now().add(timeout);
     final current = _expiry;
     if (current != null && !until.isAfter(current)) return;
     _expiry = until;
