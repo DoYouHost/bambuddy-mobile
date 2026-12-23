@@ -479,6 +479,17 @@ void main() {
       expect(preview.state!.edits, isEmpty);
     });
 
+    testWidgets('a reset clears a half-typed number', (tester) async {
+      await openSheet(tester, objectEditing: true, target: stlFile);
+      await openEditor(tester);
+      await tester.enterText(field('X'), '90');
+      await tester.enterText(field('X'), '-');
+      await tester.pumpAndSettle();
+      await tapInEditor(tester, byLogId('objects.reset'));
+
+      expect(tester.widget<TextField>(field('X')).controller!.text, '0');
+    });
+
     testWidgets('leaving by Back keeps the edits', (tester) async {
       await openSheet(tester, objectEditing: true, target: stlFile);
       await openEditor(tester);

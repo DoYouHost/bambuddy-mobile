@@ -207,7 +207,10 @@ class _ObjectPreviewState extends ConsumerState<_ObjectPreview> {
   /// reads, and the lease and the WebView are made below it.
   Future<void> _load() async {
     final profile = ref.read(serverProfileProvider);
-    if (profile == null) return widget.onEvent(const PreviewFailed());
+    if (profile == null) {
+      // Not from `initState`: the listener rebuilds.
+      return Future.microtask(() => _fail(const PreviewFailed()));
+    }
     final headers = await viewerRequestHeaders(
       profile,
       ref.read(credentialsStoreProvider),

@@ -322,6 +322,7 @@ class _ObjectEditorScreenState extends ConsumerState<ObjectEditorScreen> {
               // Another object or axis is another field.
               key: ValueKey('r-$_selected-$name'),
               id: 'objects.angle',
+              isAngle: true,
               prefix: name,
               label: l10n.sliceObjectRotationAxis(name),
               value: value,
@@ -389,8 +390,10 @@ class _NumberField extends StatefulWidget {
     required this.value,
     required this.enabled,
     required this.onChanged,
+    this.isAngle = false,
   });
 
+  final bool isAngle;
   final String id;
   final String prefix;
   final String label;
@@ -420,9 +423,15 @@ class _NumberFieldState extends State<_NumberField> {
   void didUpdateWidget(_NumberField old) {
     super.didUpdateWidget(old);
     if (widget.value == old.value) return;
-    final typed = parseUserDecimal(_text.text) ?? 0;
+    // Half-typed (`-`) is no number, and gives way to the new value.
+    final typed = parseUserDecimal(_text.text);
     // A typed 270 is kept as -90 on screen until the field is left.
-    if (_focus.hasFocus && normalizeAngle(typed) == widget.value) return;
+    if (widget.isAngle &&
+        _focus.hasFocus &&
+        typed != null &&
+        normalizeAngle(typed) == widget.value) {
+      return;
+    }
     if (typed != widget.value) {
       _text.text = formatTransformValue(widget.value);
     }

@@ -1,7 +1,11 @@
 import 'package:bambuddy_mobile/core/demo/demo_model.dart';
 import 'package:bambuddy_mobile/core/slicer/object_transform.dart';
+import 'package:bambuddy_mobile/features/slicer/object_editor_screen.dart';
 import 'package:bambuddy_mobile/features/slicer/object_preview.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers.dart';
 
 void main() {
   group('parsePreviewEvent', () {
@@ -71,6 +75,28 @@ void main() {
     expect(json['positions'], {
       '1': {'x': 3.0, 'y': 0.0},
     });
+  });
+
+  testWidgets('a preview with no server says so, after its first build', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [noServerProfileOverride],
+        child: plApp(
+          ObjectEditorScreen(
+            source: (path: '/x', isStl: true, colours: const []),
+            plate: null,
+            edits: const {},
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(pl.sliceModelError), findsOneWidget);
   });
 
   test('the demo model is a solid STL', () {
