@@ -493,18 +493,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           margin: const EdgeInsets.symmetric(
                             vertical: DashSpace.xs,
                           ),
-                          child: SwitchListTile(
+                          child: _optionSwitch(
+                            icon: Icons.auto_awesome_outlined,
+                            title: l10n.sliceAsDesigned,
+                            hint: l10n.sliceAsDesignedHint,
                             value: _useEmbedded,
                             onChanged: (v) => setState(() => _useEmbedded = v),
-                            secondary: const Icon(Icons.auto_awesome_outlined),
-                            title: Text(
-                              l10n.sliceAsDesigned,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                            subtitle: Text(
-                              l10n.sliceAsDesignedHint,
-                              style: theme.textTheme.bodySmall,
-                            ),
                           ).tagged('slice.as_designed'),
                         ),
                       if (_nozzles case final nozzles?)
@@ -625,35 +619,21 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           ),
                           child: Column(
                             children: [
-                              SwitchListTile(
+                              _optionSwitch(
+                                icon: Icons.screen_rotation_alt_outlined,
+                                title: l10n.sliceAutoOrient,
+                                hint: l10n.sliceAutoOrientHint,
                                 value: _autoOrient,
                                 onChanged: (v) =>
                                     setState(() => _autoOrient = v),
-                                secondary: const Icon(
-                                  Icons.screen_rotation_alt_outlined,
-                                ),
-                                title: Text(
-                                  l10n.sliceAutoOrient,
-                                  style: theme.textTheme.labelMedium,
-                                ),
-                                subtitle: Text(
-                                  l10n.sliceAutoOrientHint,
-                                  style: theme.textTheme.bodySmall,
-                                ),
                               ).tagged('slice.auto_orient'),
-                              SwitchListTile(
+                              _optionSwitch(
+                                icon: Icons.grid_view_outlined,
+                                title: l10n.sliceAutoArrange,
+                                hint: l10n.sliceAutoArrangeHint,
                                 value: _autoArrange,
                                 onChanged: (v) =>
                                     setState(() => _autoArrange = v),
-                                secondary: const Icon(Icons.grid_view_outlined),
-                                title: Text(
-                                  l10n.sliceAutoArrange,
-                                  style: theme.textTheme.labelMedium,
-                                ),
-                                subtitle: Text(
-                                  l10n.sliceAutoArrangeHint,
-                                  style: theme.textTheme.bodySmall,
-                                ),
                               ).tagged('slice.auto_arrange'),
                             ],
                           ),
@@ -1066,6 +1046,24 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
 
   /// Which plate to slice, and the switch that slices them all — shown only
   /// for a 3MF with more than one plate.
+  /// One on/off option of the form. The caller names it (`.tagged`).
+  Widget _optionSwitch({
+    required IconData icon,
+    required String title,
+    required String hint,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    final text = Theme.of(context).textTheme;
+    return SwitchListTile(
+      value: value,
+      onChanged: onChanged,
+      secondary: Icon(icon),
+      title: Text(title, style: text.labelMedium),
+      subtitle: Text(hint, style: text.bodySmall),
+    );
+  }
+
   /// The model the object editor draws; null where there is none to turn: a
   /// STEP, or an archive that kept no un-sliced project.
   String? get _modelPath {
@@ -1179,7 +1177,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
               onTap: () => _pickPlate(plates),
             ).tagged('slice.plate'),
           ),
-          SwitchListTile(
+          _optionSwitch(
+            icon: Icons.layers_clear_outlined,
+            title: l10n.sliceAllPlates(plates.plates.length),
+            hint: _allPlates && onePerPlateChoice && _onePerPlate
+                ? l10n.sliceAllPlatesSeparateHint
+                : l10n.sliceAllPlatesHint,
             value: _allPlates,
             onChanged: _submitting
                 ? null
@@ -1188,33 +1191,16 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                     // The rows become another set of filaments.
                     _sides.clear();
                   }),
-            secondary: const Icon(Icons.layers_clear_outlined),
-            title: Text(
-              l10n.sliceAllPlates(plates.plates.length),
-              style: theme.textTheme.labelMedium,
-            ),
-            subtitle: Text(
-              _allPlates && onePerPlateChoice && _onePerPlate
-                  ? l10n.sliceAllPlatesSeparateHint
-                  : l10n.sliceAllPlatesHint,
-              style: theme.textTheme.bodySmall,
-            ),
           ).tagged('slice.all_plates'),
           if (_allPlates && onePerPlateChoice)
-            SwitchListTile(
+            _optionSwitch(
+              icon: Icons.file_copy_outlined,
+              title: l10n.sliceOnePerPlate,
+              hint: l10n.sliceOnePerPlateHint,
               value: _onePerPlate,
               onChanged: _submitting
                   ? null
                   : (v) => setState(() => _onePerPlate = v),
-              secondary: const Icon(Icons.file_copy_outlined),
-              title: Text(
-                l10n.sliceOnePerPlate,
-                style: theme.textTheme.labelMedium,
-              ),
-              subtitle: Text(
-                l10n.sliceOnePerPlateHint,
-                style: theme.textTheme.bodySmall,
-              ),
             ).tagged('slice.one_per_plate'),
         ],
       ),
