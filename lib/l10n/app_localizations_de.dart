@@ -13002,4 +13002,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get certHintClock => 'Prüfe den Server und die Uhr dieses Telefons.';
+
+  @override
+  String get queueSettingsWakeTitle =>
+      'Drucker einschalten, der auf die Platte wartet';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Für einen Auftrag, der auf einen Drucker eingereiht ist. Aus: Ein ausgeschalteter Drucker bleibt aus, bis die Platte bestätigt ist. An: Er wird trotzdem eingeschaltet, zum Beispiel um die Platte per Kamera zu prüfen.';
 }

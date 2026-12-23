@@ -12871,4 +12871,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get certHintClock => 'Check the server, and this phone\'s clock.';
+
+  @override
+  String get queueSettingsWakeTitle =>
+      'Switch on a printer waiting for its plate';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.';
 }

@@ -3499,5 +3499,7 @@
   "certFingerprintCopied": "Impressão digital copiada",
   "certViewNote": "Ver um certificado não é confiar nele.",
   "certUnavailable": "Não foi possível ler o certificado do servidor.",
-  "certHintClock": "Verifique o servidor e o relógio deste celular."
+  "certHintClock": "Verifique o servidor e o relógio deste celular.",
+  "queueSettingsWakeTitle": "Ligar uma impressora que aguarda a placa",
+  "queueSettingsWakeDesc": "Para um trabalho na fila de uma só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: ela liga mesmo assim, por exemplo para verificar a placa pela câmera."
 }

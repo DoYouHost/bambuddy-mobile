@@ -13001,4 +13001,11 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get certHintClock => 'Zkontroluj server a hodiny v tomto telefonu.';
+
+  @override
+  String get queueSettingsWakeTitle => 'Zapnout tiskárnu čekající na podložku';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Pro úlohu zařazenou na jednu tiskárnu. Vypnuto: vypnutá tiskárna zůstane vypnutá, dokud není potvrzena podložka. Zapnuto: zapne se i tak, například ke kontrole podložky kamerou.';
 }

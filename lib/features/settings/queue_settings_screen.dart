@@ -141,6 +141,16 @@ class QueueSettingsScreen extends ConsumerWidget {
                 ? (v) => write(QueueSetting.requirePlateClear, v)
                 : null,
           ),
+        if (has(QueueSetting.wakeAwaitingPlate))
+          SettingsSwitchRow(
+            tag: 'queue_settings.wake_awaiting_plate',
+            title: l10n.queueSettingsWakeTitle,
+            subtitle: l10n.queueSettingsWakeDesc,
+            value: settings.flag(QueueSetting.wakeAwaitingPlate),
+            onChanged: writable
+                ? (v) => write(QueueSetting.wakeAwaitingPlate, v)
+                : null,
+          ),
         if (has(QueueSetting.shortestFirst))
           SettingsSwitchRow(
             tag: 'queue_settings.shortest_first',

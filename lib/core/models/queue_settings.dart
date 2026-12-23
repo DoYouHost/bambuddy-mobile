@@ -10,6 +10,8 @@ enum QueueSettingKind { flag, number, choice }
 /// answers **422** rather than clamping.
 enum QueueSetting {
   requirePlateClear('require_plate_clear'),
+  // Switch on a printer that waits for its plate, for a job queued on it (#3345).
+  wakeAwaitingPlate('queue_wake_awaiting_plate_clear'),
   shortestFirst('queue_shortest_first'),
   rereadSpools('queue_reread_unidentified_spools'),
   // Inventory colours in the print form's filament override (#3590).

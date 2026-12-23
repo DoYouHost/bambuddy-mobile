@@ -12310,4 +12310,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get certHintClock => '请检查服务器和这部手机的时钟。';
+
+  @override
+  String get queueSettingsWakeTitle => '为等待确认打印板的打印机开机';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      '针对排在某一台打印机上的任务。关闭：已关机的打印机会一直保持关机，直到确认打印板。开启：仍会开机，例如通过摄像头检查打印板。';
 }

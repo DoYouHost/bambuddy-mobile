@@ -13001,6 +13001,13 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get certHintClock =>
       'Verifique o servidor e o relógio deste telemóvel.';
+
+  @override
+  String get queueSettingsWakeTitle => 'Ligar uma impressora à espera da placa';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Para um trabalho em fila numa só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: liga-se na mesma, por exemplo para verificar a placa na câmara.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26008,4 +26015,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get certHintClock => 'Verifique o servidor e o relógio deste celular.';
+
+  @override
+  String get queueSettingsWakeTitle =>
+      'Ligar uma impressora que aguarda a placa';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Para um trabalho na fila de uma só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: ela liga mesmo assim, por exemplo para verificar a placa pela câmera.';
 }

@@ -13137,4 +13137,12 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get certHintClock =>
       'Vérifiez le serveur et l\'horloge de ce téléphone.';
+
+  @override
+  String get queueSettingsWakeTitle =>
+      'Allumer une imprimante qui attend son plateau';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Pour un travail en file d\'une seule imprimante. Désactivé : une imprimante éteinte reste éteinte jusqu\'à la confirmation du plateau. Activé : elle est allumée quand même, par exemple pour vérifier le plateau avec sa caméra.';
 }

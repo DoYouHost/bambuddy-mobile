@@ -4877,5 +4877,7 @@
   "certFingerprintCopied": "Skopiowano odcisk",
   "certViewNote": "Obejrzenie certyfikatu nie oznacza zaufania do niego.",
   "certUnavailable": "Nie udało się odczytać certyfikatu z serwera.",
-  "certHintClock": "Sprawdź serwer i zegar w telefonie."
+  "certHintClock": "Sprawdź serwer i zegar w telefonie.",
+  "queueSettingsWakeTitle": "Włączaj drukarkę czekającą na stół",
+  "queueSettingsWakeDesc": "Dotyczy zadania w kolejce jednej drukarki. Wyłączone: wyłączona drukarka zostaje wyłączona, dopóki stół nie zostanie potwierdzony. Włączone: zostanie włączona mimo to, np. żeby sprawdzić stół w kamerze."
 }

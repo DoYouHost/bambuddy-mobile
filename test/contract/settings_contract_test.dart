@@ -192,6 +192,29 @@ void main() {
       expect((await settings.fetch())[setting.key], isTrue);
     });
 
+    test('queue_wake_awaiting_plate_clear: sent from the server that has it, '
+        'and the switch\'s write is kept', () async {
+      final settings = ServerSettingsRepository(dio);
+      const setting = QueueSetting.wakeAwaitingPlate;
+      final before = await settings.fetch();
+      if (!before.containsKey(setting.key)) {
+        return markTestSkipped('server predates #3345');
+      }
+      final original = QueueSettings.fromSettings(before).flag(setting);
+      addTearDown(
+        () => settings.update(QueueSettings.patch(setting, original)),
+      );
+      await settings.update(QueueSettings.patch(setting, false));
+
+      final [answer] = await replayWrites(
+        dio,
+        recordedWrites('queue_wake_awaiting_plate'),
+      );
+
+      expect(answer.statusCode, 200, reason: '${answer.data}');
+      expect((await settings.fetch())[setting.key], isTrue);
+    });
+
     test('the server parses the blob rather than storing it whole', () async {
       // A well-formed JSON array is still refused: the field is specified as an
       // object keyed by printer model. Worth pinning because it tells us the

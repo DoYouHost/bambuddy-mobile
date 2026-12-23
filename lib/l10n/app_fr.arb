@@ -5566,5 +5566,7 @@
   "certFingerprintCopied": "Empreinte copiée",
   "certViewNote": "Voir un certificat ne signifie pas lui faire confiance.",
   "certUnavailable": "Impossible de lire le certificat du serveur.",
-  "certHintClock": "Vérifiez le serveur et l'horloge de ce téléphone."
+  "certHintClock": "Vérifiez le serveur et l'horloge de ce téléphone.",
+  "queueSettingsWakeTitle": "Allumer une imprimante qui attend son plateau",
+  "queueSettingsWakeDesc": "Pour un travail en file d'une seule imprimante. Désactivé : une imprimante éteinte reste éteinte jusqu'à la confirmation du plateau. Activé : elle est allumée quand même, par exemple pour vérifier le plateau avec sa caméra."
 }

@@ -381,6 +381,68 @@ void main() {
     }
   });
 
+  group('switching on a printer that waits for its plate (server #3345)', () {
+    Map<String, dynamic> served({bool? on = false}) => {
+      ...modernSettings(),
+      'queue_wake_awaiting_plate_clear': ?on,
+    };
+
+    Future<RequestLog> pumpReal(
+      WidgetTester tester,
+      Map<String, dynamic> settings, {
+      AuthMode authMode = AuthMode.none,
+      double textScale = 1,
+    }) => pumpQueueSettings(
+      tester,
+      settings,
+      authMode: authMode,
+      textScale: textScale,
+      routes: (server) => server.onPut(
+        Endpoints.appSettingsUpdate,
+        (s) => s.reply(200, served(on: true)),
+        data: {'queue_wake_awaiting_plate_clear': true},
+      ),
+    );
+
+    testWidgets('a server without the key has no such switch', (tester) async {
+      await pumpReal(tester, served(on: null));
+
+      expect(find.text(pl.queueSettingsWakeTitle), findsNothing);
+      expect(find.text(pl.queueSettingsPlateClearTitle), findsOneWidget);
+    });
+
+    testWidgets('turning it on sends that key alone', (tester) async {
+      final log = await pumpReal(tester, served());
+
+      await tester.tap(find.text(pl.queueSettingsWakeTitle));
+      await tester.pumpAndSettle();
+
+      expect(log.statuses.last, 200, reason: 'the exact-body mock matched');
+      expect(switchFor(tester, pl.queueSettingsWakeTitle).value, isTrue);
+      // Replayed by `settings_contract_test.dart`.
+      expectSentAsRecorded(
+        'queue_wake_awaiting_plate',
+        writesOf(log.requests.where((r) => r.method == 'PUT')),
+      );
+    });
+
+    testWidgets('an API key reads it and cannot change it', (tester) async {
+      await pumpReal(tester, served(on: true), authMode: AuthMode.apiKey);
+
+      final row = switchFor(tester, pl.queueSettingsWakeTitle);
+      expect(row.value, isTrue);
+      expect(row.onChanged, isNull);
+    });
+
+    for (final scale in testTextScales) {
+      testWidgets('lays out at ${scale}x text', (tester) async {
+        await pumpReal(tester, served(), textScale: scale);
+
+        expect(find.text(pl.queueSettingsWakeDesc), findsOneWidget);
+      });
+    }
+  });
+
   group('writing', () {
     testWidgets('a switch writes exactly its own key', (tester) async {
       final repo = await pumpScreen(tester, modernSettings());

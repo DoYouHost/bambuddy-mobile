@@ -13102,4 +13102,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get certHintClock => 'Sprawdź serwer i zegar w telefonie.';
+
+  @override
+  String get queueSettingsWakeTitle => 'Włączaj drukarkę czekającą na stół';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Dotyczy zadania w kolejce jednej drukarki. Wyłączone: wyłączona drukarka zostaje wyłączona, dopóki stół nie zostanie potwierdzony. Włączone: zostanie włączona mimo to, np. żeby sprawdzić stół w kamerze.';
 }

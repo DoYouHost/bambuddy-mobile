@@ -21139,6 +21139,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the server, and this phone\'s clock.'**
   String get certHintClock;
+
+  /// No description provided for @queueSettingsWakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch on a printer waiting for its plate'**
+  String get queueSettingsWakeTitle;
+
+  /// No description provided for @queueSettingsWakeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.'**
+  String get queueSettingsWakeDesc;
 }
 
 class _AppLocalizationsDelegate

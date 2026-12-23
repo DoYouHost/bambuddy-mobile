@@ -3586,5 +3586,7 @@
   "certFingerprintCopied": "Otisk zkopírován",
   "certViewNote": "Prohlédnutí certifikátu neznamená, že mu důvěřuješ.",
   "certUnavailable": "Certifikát se nepodařilo načíst ze serveru.",
-  "certHintClock": "Zkontroluj server a hodiny v tomto telefonu."
+  "certHintClock": "Zkontroluj server a hodiny v tomto telefonu.",
+  "queueSettingsWakeTitle": "Zapnout tiskárnu čekající na podložku",
+  "queueSettingsWakeDesc": "Pro úlohu zařazenou na jednu tiskárnu. Vypnuto: vypnutá tiskárna zůstane vypnutá, dokud není potvrzena podložka. Zapnuto: zapne se i tak, například ke kontrole podložky kamerou."
 }

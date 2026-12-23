@@ -5566,5 +5566,7 @@
   "certFingerprintCopied": "Fingerabdruck kopiert",
   "certViewNote": "Ein Zertifikat anzusehen heißt nicht, ihm zu vertrauen.",
   "certUnavailable": "Das Zertifikat konnte nicht vom Server gelesen werden.",
-  "certHintClock": "Prüfe den Server und die Uhr dieses Telefons."
+  "certHintClock": "Prüfe den Server und die Uhr dieses Telefons.",
+  "queueSettingsWakeTitle": "Drucker einschalten, der auf die Platte wartet",
+  "queueSettingsWakeDesc": "Für einen Auftrag, der auf einen Drucker eingereiht ist. Aus: Ein ausgeschalteter Drucker bleibt aus, bis die Platte bestätigt ist. An: Er wird trotzdem eingeschaltet, zum Beispiel um die Platte per Kamera zu prüfen."
 }

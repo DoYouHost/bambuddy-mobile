@@ -13041,4 +13041,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get certHintClock => 'Revisa el servidor y el reloj de este teléfono.';
+
+  @override
+  String get queueSettingsWakeTitle =>
+      'Encender una impresora que espera la placa';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Para un trabajo en cola de una impresora. Desactivado: una impresora apagada sigue apagada hasta que se confirme la placa. Activado: se enciende igualmente, por ejemplo para revisar la placa con su cámara.';
 }
