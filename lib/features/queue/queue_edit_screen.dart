@@ -94,6 +94,17 @@ class QueueEditScreen extends ConsumerStatefulWidget {
 /// What Save does: update an existing item, or create one from the form.
 enum QueueEditMode { edit, create }
 
+/// One row of a slot's filament list.
+typedef _FilamentOption = ({
+  String? value,
+  String label,
+  Color? swatch,
+  String? group,
+  String? meta,
+  bool warns,
+  String? blocked,
+});
+
 /// When the job should print. Only [QueueScheduleType.queue] can be staged with
 /// `manual_start`; the other two dispatch on their own terms.
 enum QueueScheduleType { asap, queue, scheduled }
@@ -1464,6 +1475,87 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     );
   }
 
+  /// The filament a slot prints with. A heading is a row that cannot be
+  /// picked; a refused filament is listed with the reason in the place of its
+  /// stock line.
+  Widget _filamentCombo(
+    DashTokens t, {
+    required int slotId,
+    required String label,
+    required String? value,
+    required List<_FilamentOption> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final picked = items.where((it) => it.value == value).firstOrNull;
+    final swatch = picked?.swatch;
+    return dashCombo<String?>(
+      context,
+      id: 'queue_edit.picker',
+      // The field writes its text only when the picked value changes, and a
+      // row can be renamed under the same value: colour names arrive, headings
+      // appear, another plate has another filament in this slot.
+      fieldKey: ValueKey((slotId, picked?.label)),
+      label: Text(label),
+      initialSelection: value,
+      maxLines: null,
+      leadingIcon: swatch == null
+          ? null
+          : Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: ColorDot(color: swatch, size: DashSize.d20),
+            ),
+      onSelected: onChanged,
+      entries: [
+        for (final (i, it) in items.indexed) ...[
+          if (it.group != null && it.group != items[i - 1].group)
+            DropdownMenuEntry(
+              // No row has this value, so a heading is never read as the pick.
+              value: 'heading:${it.group}',
+              label: it.group!,
+              enabled: false,
+              labelWidget: SectionLabel(it.group!),
+            ),
+          DropdownMenuEntry(
+            value: it.value,
+            label: it.label,
+            enabled: it.blocked == null,
+            leadingIcon: it.swatch == null
+                ? null
+                : ColorDot(color: it.swatch!, size: DashSize.d20),
+            labelWidget: _filamentRow(
+              t,
+              it,
+            ).tagged('queue_edit.menu_item', selected: it.value == value),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _filamentRow(DashTokens t, _FilamentOption it) {
+    final detail = it.blocked ?? it.meta;
+    if (detail == null) return Text(it.label);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(it.label),
+          Text(
+            detail,
+            style: it.blocked != null
+                ? t.labelSoft.copyWith(color: t.dangerInk)
+                : it.warns
+                ? t.labelSoft.copyWith(color: t.accentOrangeInk)
+                : t.labelSoft,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _overrideRow(
     AppLocalizations l10n,
     DashTokens t,
@@ -1506,10 +1598,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Dropdown<String?>(
+          _filamentCombo(
+            t,
+            slotId: req.slotId,
             label: l10n.queueEditSlotLabel('${req.slotId}', typeLabel),
             value: choices.selected,
-            placeholder: l10n.queueEditOriginal,
             items: [
               (
                 value: null,
@@ -2604,196 +2697,3 @@ class _CheckRow extends StatelessWidget {
 /// the default squared grey Material menu. `T` may be nullable (a null-valued
 /// item is a valid choice, unlike [PopupMenuButton] which treats null as
 /// cancel).
-class _Dropdown<T> extends StatelessWidget {
-  const _Dropdown({
-    required this.label,
-    required this.value,
-    required this.items,
-    required this.onChanged,
-    this.placeholder = '—',
-  });
-
-  final String label;
-  final T value;
-  final String placeholder;
-  final List<
-    ({
-      T value,
-      String label,
-      Color? swatch,
-      String? group,
-      String? meta,
-      bool warns,
-      String? blocked,
-    })
-  >
-  items;
-  final ValueChanged<T> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    final current = items.where((it) => it.value == value).firstOrNull;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return MenuAnchor(
-          crossAxisUnconstrained: false,
-          style: MenuStyle(
-            backgroundColor: WidgetStatePropertyAll(t.overlaySurface),
-            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            elevation: const WidgetStatePropertyAll(DashElevation.raised),
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(vertical: DashSpace.sm),
-            ),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(DashRadius.lg),
-                side: BorderSide(color: t.overlayBorder),
-              ),
-            ),
-            minimumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, 0)),
-            maximumSize: WidgetStatePropertyAll(
-              Size(constraints.maxWidth, double.infinity),
-            ),
-          ),
-          menuChildren: [
-            for (final (i, it) in items.indexed) ...[
-              if (it.group != null && it.group != items[i - 1].group)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    DashSpace.md,
-                    DashSpace.md,
-                    DashSpace.md,
-                    DashSpace.xs,
-                  ),
-                  child: SectionLabel(it.group!),
-                ),
-              _menuItem(
-                t,
-                it.label,
-                it.swatch,
-                it.value == value,
-                () => onChanged(it.value),
-                meta: it.meta,
-                warns: it.warns,
-                blocked: it.blocked,
-              ),
-            ],
-          ],
-          builder: (context, controller, _) => _field(
-            t,
-            current?.label ?? placeholder,
-            current?.swatch,
-            isOpen: controller.isOpen,
-            onTap: () =>
-                controller.isOpen ? controller.close() : controller.open(),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _menuItem(
-    DashTokens t,
-    String label,
-    Color? swatch,
-    bool selected,
-    VoidCallback onTap, {
-    String? meta,
-    bool warns = false,
-    String? blocked,
-  }) {
-    // Listed, not selectable, with the reason in the place of the stock line.
-    final detail = blocked ?? meta;
-    return MenuItemButton(
-      onPressed: blocked == null ? onTap : null,
-      leadingIcon: swatch != null
-          ? ColorDot(
-              color: swatch,
-              size: DashSize.d20,
-              ring: selected ? t.accentGreenInk : null,
-            )
-          : Icon(
-              selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              size: DashIcon.md,
-              color: selected ? t.accentGreenInk : t.textTertiary,
-            ),
-      style: MenuItemButton.styleFrom(
-        foregroundColor: t.textPrimary,
-        textStyle: const TextStyle(
-          fontFamily: DashTokens.fontUi,
-          fontSize: DashFontSize.title,
-          fontWeight: DashWeight.semibold,
-        ),
-      ),
-      child: detail == null
-          ? Text(label)
-          : Padding(
-              padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(label),
-                  Text(
-                    detail,
-                    style: blocked != null
-                        ? t.labelSoft.copyWith(color: t.dangerInk)
-                        : warns
-                        ? t.labelSoft.copyWith(color: t.accentOrangeInk)
-                        : t.labelSoft,
-                  ),
-                ],
-              ),
-            ),
-    ).tagged('queue_edit.menu_item', selected: selected);
-  }
-
-  Widget _field(
-    DashTokens t,
-    String text,
-    Color? swatch, {
-    required bool isOpen,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: t.groupCard,
-      borderRadius: BorderRadius.circular(DashRadius.md),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(DashRadius.md),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: DashSpace.lg,
-            vertical: DashSpace.md,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(DashRadius.md),
-            border: Border.all(color: t.groupCardBorder),
-          ),
-          child: Row(
-            children: [
-              if (swatch != null) ...[
-                ColorDot(color: swatch, size: DashSize.d20),
-                const SizedBox(width: DashSpace.md),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: t.micro),
-                    const SizedBox(height: DashSpace.xs),
-                    Text(text, style: t.titleSm),
-                  ],
-                ),
-              ),
-              Icon(Icons.expand_more, color: t.textSecondary),
-            ],
-          ),
-        ),
-      ).tagged('queue_edit.picker', expanded: isOpen),
-    );
-  }
-}

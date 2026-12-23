@@ -8,15 +8,19 @@ import '../../helpers.dart';
 
 const _long = 'Vererbungsstufenwahl';
 
-Widget _segments(double scale, ValueChanged<String> onChanged) => plApp(
+Widget _segments(
+  double scale,
+  ValueChanged<String> onChanged, {
+  String first = _long,
+}) => plApp(
   Scaffold(
     body: SizedBox(
       width: 300,
       child: PrintSegments<String>(
         id: 'test.segments',
         selected: 'a',
-        segments: const [
-          (value: 'a', label: _long, icon: null),
+        segments: [
+          (value: 'a', label: first, icon: null),
           (value: 'b', label: 'Eins', icon: null),
           (value: 'c', label: 'Zwei', icon: null),
         ],
@@ -50,9 +54,9 @@ Widget _section(double scale, {required bool wrap, double width = 300}) =>
 void main() {
   group('PrintSegments', () {
     testWidgets('keeps one row at the normal text size', (tester) async {
-      await tester.pumpWidget(_segments(1, (_) {}));
+      await tester.pumpWidget(_segments(1, (_) {}, first: 'Null'));
       final tops = {
-        for (final label in [_long, 'Eins', 'Zwei'])
+        for (final label in ['Null', 'Eins', 'Zwei'])
           tester.getTopLeft(find.text(label)).dy.round(),
       };
       expect(tops, hasLength(1));

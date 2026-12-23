@@ -512,9 +512,11 @@ Future<void> main() async {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(Scaffold).first),
       );
-      await tester.tap(
-        find.descendant(of: row, matching: find.text(l10n.commonOn)),
-      );
+      final on = find.descendant(of: row, matching: find.text(l10n.commonOn));
+      // At large text the toggles above stack, which pushes this one down.
+      await tester.ensureVisible(on);
+      await tester.pumpAndSettle();
+      await tester.tap(on);
       await tester.pumpAndSettle();
     },
     shows: find.text(pl.queueBulkApply),
