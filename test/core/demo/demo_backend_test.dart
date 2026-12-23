@@ -3927,6 +3927,29 @@ void main() {
         queue.updateItem(107, extraTargetModels: ['A1 mini']),
         throwsA(isA<AppApiException>()),
       );
+      // A refused edit leaves the rest of the job as it was.
+      Future<int?> center() async =>
+          (await queue.fetch()).firstWhere((i) => i.id == 107).costCenterId;
+      final before = await center();
+      await expectLater(
+        queue.updateItem(107, costCenterId: 2, extraTargetModels: ['A1 mini']),
+        throwsA(isA<AppApiException>()),
+      );
+      expect(await center(), before);
+      // Blanks and the target itself are skipped, not refused.
+      await queue.updateItem(107, extraTargetModels: ['', 'x1c']);
+      expect(await extras(), isEmpty);
+      await expectLater(
+        queue.addFromLibraryFile(
+          5,
+          options: const QueueCreateOptions(
+            targetModel: 'X1C',
+            extraTargetModels: ['A1 mini'],
+          ),
+        ),
+        throwsA(isA<AppApiException>()),
+      );
+
       await queue.updateItem(107, targetModel: 'P1S');
       expect(await extras(), isEmpty);
     },

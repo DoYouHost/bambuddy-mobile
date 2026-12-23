@@ -4932,10 +4932,9 @@ class DemoBackend {
         clearsPlate: clears,
         label: _storedLabel(body['label']),
         targetModel: body['target_model'] as String?,
-        extraTargetModels: _extraModelsStored(
-          body['extra_target_models'] as List?,
-          body['target_model'] as String?,
-        ),
+        extraTargetModels: [
+          ...?(body['extra_target_models'] as List?)?.cast<String>(),
+        ],
         slicedForModel: '${lead?['sliced_for_model'] ?? 'X1C'}',
         variants: [
           for (final (position, f) in variantFiles.indexed)
@@ -5053,12 +5052,34 @@ class DemoBackend {
         );
         if (overBudget != null) return overBudget;
         if (_labelRefusal(body['label']) case final refused?) return refused;
+        final extras = _extraModels(
+          body['extra_target_models'] as List?,
+          target: body['target_model'] as String?,
+          slicedFor:
+              (lead?['sliced_for_model'] ??
+                      rowById(
+                        _libraryFiles,
+                        body['library_file_id'],
+                      )?['sliced_for_model'] ??
+                      archive?['sliced_for_model'])
+                  as String?,
+          printer: body['printer_id'],
+          versions: variantFiles.isNotEmpty,
+        );
+        if (extras.refused case final refused?) return refused;
         final batch = _batchForCopies(body['batch_id'] as int?, copies, name);
         if (batch case DemoResult refused) return refused;
         final batchMap = batch as Map<String, dynamic>?;
         final first = _queue.length;
         for (var n = 0; n < copies; n++) {
-          _addQueued(body, variantFiles, archive, lead, name, batchMap);
+          _addQueued(
+            {...body, 'extra_target_models': extras.models},
+            variantFiles,
+            archive,
+            lead,
+            name,
+            batchMap,
+          );
         }
         // The server answers with the first copy.
         return demoOk(_queue[first]);
@@ -5136,7 +5157,6 @@ class DemoBackend {
       final overBudget = _budgetRefusal(center, _jobCost(item));
       if (overBudget != null) return overBudget;
       if (_labelRefusal(body['label']) case final refused?) return refused;
-      item['cost_center_id'] = center;
       // As `update_queue_item`: a new list is judged against the job it ends
       // up as, and a new target or a printer without one drops the models.
       final target = body.containsKey('target_model')
@@ -5145,15 +5165,17 @@ class DemoBackend {
       final printer = body.containsKey('printer_id')
           ? body['printer_id']
           : item['printer_id'];
+      final extras = _extraModels(
+        body['extra_target_models'] as List?,
+        target: target,
+        slicedFor: item['sliced_for_model'] as String?,
+        printer: printer,
+        versions: (item['variants'] as List?)?.isNotEmpty ?? false,
+      );
+      if (extras.refused case final refused?) return refused;
+      item['cost_center_id'] = center;
       if (body.containsKey('extra_target_models')) {
-        final asked = body['extra_target_models'] as List?;
-        if (asked != null && asked.isNotEmpty) {
-          if (_extraModelsRefusal(asked, target, printer, item)
-              case final refused?) {
-            return refused;
-          }
-        }
-        item['extra_target_models'] = _extraModelsStored(asked, target);
+        item['extra_target_models'] = extras.models;
       } else if (printer != null ||
           target?.toLowerCase() !=
               (item['target_model'] as String?)?.toLowerCase()) {
@@ -5207,39 +5229,42 @@ class DemoBackend {
 
   int _nextQueueId = 200;
 
-  /// The refusals of `_extra_models_json` the app can run into.
-  DemoResult? _extraModelsRefusal(
-    List<dynamic> asked,
-    String? target,
-    Object? printer,
-    Map<String, dynamic> item,
-  ) {
-    if ((item['variants'] as List?)?.isNotEmpty ?? false) {
-      return demoRefuse(400, 'Cannot combine more models with variants');
+  /// The server's `_extra_models_json`: the list to store (never null, no
+  /// blanks or repeats, not the target) or its refusal.
+  ({List<String> models, DemoResult? refused}) _extraModels(
+    List<dynamic>? asked, {
+    required String? target,
+    required String? slicedFor,
+    required Object? printer,
+    required bool versions,
+  }) {
+    ({List<String> models, DemoResult? refused}) refuse(String detail) =>
+        (models: const [], refused: demoRefuse(400, detail));
+    if (asked == null || asked.isEmpty) {
+      return (models: const [], refused: null);
     }
-    if (printer != null || target == null) {
-      return demoRefuse(400, 'More models need a target model');
+    if (versions) return refuse('Cannot combine more models with variants');
+    if (printer != null || target == null || target.isEmpty) {
+      return refuse('More models need a target model');
     }
+    final seen = {target.toLowerCase()};
+    final models = <String>[];
     for (final model in asked.cast<String>()) {
-      if (!isGcodeCompatible(target, model)) {
-        return demoRefuse(400, 'Their G-code is not interchangeable');
+      if (model.isEmpty || !seen.add(model.toLowerCase())) continue;
+      if (!isGcodeCompatible(target, model) ||
+          !isGcodeCompatible(slicedFor, model)) {
+        return refuse('Their G-code is not interchangeable');
       }
       if (!_printers.any(
-        (p) => '${p['model']}'.toLowerCase() == model.toLowerCase(),
+        (p) =>
+            p['is_active'] == true &&
+            (p['model'] as String?)?.toLowerCase() == model.toLowerCase(),
       )) {
-        return demoRefuse(400, 'No active printers for model: $model');
+        return refuse('No active printers for model: $model');
       }
+      models.add(model);
     }
-    return null;
-  }
-
-  /// The list as the server keeps it: never null, no repeats, not the target.
-  List<String> _extraModelsStored(List<dynamic>? asked, String? target) {
-    final seen = {?target?.toLowerCase()};
-    return [
-      for (final model in asked?.cast<String>() ?? const <String>[])
-        if (seen.add(model.toLowerCase())) model,
-    ];
+    return (models: models, refused: null);
   }
 
   /// `POST /queue/duplicate`: a copy of each queued or printing job at the end

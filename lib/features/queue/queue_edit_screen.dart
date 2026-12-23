@@ -539,8 +539,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
               (value: true, label: anyLabel, icon: Icons.groups_outlined),
             ],
             onChanged: (v) => setState(() {
-              // Only the ticks on screen: a model with no chip (its printers
-              // off, the gate not settled) stays.
+              // Only the ticks on screen. A model with no chip (its printers
+              // off, the gate not settled) is kept while nothing else
+              // changes; a changed list drops it, as the server refuses it.
               if (!v) {
                 _extraModels.removeAll(
                   _extraCandidates(watch: false).map((m) => m.toLowerCase()),
