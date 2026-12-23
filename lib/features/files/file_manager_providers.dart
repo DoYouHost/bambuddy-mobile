@@ -384,7 +384,20 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
       );
     });
     if (!ref.mounted) return;
-    state = next;
+    // What was typed or picked while this was loading wins over the snapshot.
+    final latest = state.value;
+    state = latest == null
+        ? next
+        : next.whenData(
+            (read) => read.copyWith(
+              query: latest.query,
+              typeFilter: latest.typeFilter,
+              clearTypeFilter: latest.typeFilter == null,
+              sort: latest.sort,
+              allFiles: read.allFiles ?? latest.allFiles,
+              searching: latest.searching && read.allFiles == null,
+            ),
+          );
   }
 
   /// Whether a [listAllFiles] fetch is currently in flight — guards against
@@ -410,8 +423,13 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
       if (!ref.mounted) return;
       current = state.value;
       if (current == null) return;
+      // A refresh may have read a newer list while this one was on its way.
       state = AsyncValue.data(
-        current.copyWith(allFiles: all, searching: false, fetchFailed: false),
+        current.copyWith(
+          allFiles: current.allFiles ?? all,
+          searching: false,
+          fetchFailed: false,
+        ),
       );
     } on Object {
       if (!ref.mounted) return;
