@@ -2394,7 +2394,7 @@
   "inventoryLabelsMonochrome": "Monochrome (black & white printer)",
   "inventoryLabelsMonochromeHint": "Drops the colour swatch and widens the text",
   "inventoryLabelsShare": "Share PDF instead of printing",
-  "inventoryLabelsPickTemplate": "Pick a label size to print:",
+  "inventoryLabelsPickTemplate": "What will you print on?",
   "inventoryLabelsTooMany": "Pick at most {max} spools per print",
   "@inventoryLabelsTooMany": {
     "placeholders": {
@@ -9086,7 +9086,6 @@
   },
   "labelSendServerPrinter": "Server's printer",
   "labelServerPrintNote": "Printed in black and white on the label printer.",
-  "labelServerPrintMono": "Always black and white on the label printer.",
   "labelServerPrintWrongTape": "The label printer holds {media} tape.",
   "@labelServerPrintWrongTape": {
     "placeholders": {
@@ -10023,5 +10022,14 @@
         "type": "int"
       }
     }
-  }
+  },
+  "labelGroupPrinter": "Label printer",
+  "labelGroupSheet": "Sticker sheet, any printer",
+  "labelGroupAms": "AMS holder",
+  "labelMoreOptions": "More options",
+  "labelServerPrinterSetUp": "Set up the server’s printer",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "One per page; print it with the DYMO driver.",
+  "labelSheetPage4x6": "4 × 6 in"
 }

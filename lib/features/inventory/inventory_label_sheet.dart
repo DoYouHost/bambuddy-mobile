@@ -13,6 +13,7 @@ String _mmLabel(AppLocalizations l10n, double mm) =>
 String _pageName(AppLocalizations l10n, LabelPageSize page) => switch (page) {
   LabelPageSize.a4 => l10n.labelSheetPageA4,
   LabelPageSize.letter => l10n.labelSheetPageLetter,
+  LabelPageSize.photo4x6 => l10n.labelSheetPage4x6,
 };
 
 /// "A4 · 63.5 × 38.1 mm · 21 labels (3 × 7)", the line under a sheet's name.
@@ -302,7 +303,12 @@ class _CustomSheetFormState extends ConsumerState<_CustomSheetForm> {
                   id: 'label_sheet.page',
                   label: l10n.labelSheetPage,
                   options: {
-                    for (final p in LabelPageSize.values) p: _pageName(l10n, p),
+                    for (final p in LabelPageSize.values)
+                      // A saved sheet keeps its page whatever the gate says.
+                      if (p != LabelPageSize.photo4x6 ||
+                          p == _page ||
+                          ref.watch(labelStock141Provider).orFalse)
+                        p: _pageName(l10n, p),
                   },
                   value: _page,
                   onChanged: (p) => setState(() => _page = p),

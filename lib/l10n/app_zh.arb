@@ -969,7 +969,7 @@
   "inventoryLabelsMonochrome": "单色（黑白打印机）",
   "inventoryLabelsMonochromeHint": "去掉色块并加宽文字",
   "inventoryLabelsShare": "分享 PDF 而不打印",
-  "inventoryLabelsPickTemplate": "选择要打印的标签尺寸：",
+  "inventoryLabelsPickTemplate": "打印到什么上面？",
   "inventoryLabelsTooMany": "每次最多选择 {max} 个料盘",
   "inventoryLabelsFailed": "无法生成标签",
   "inventoryLabelsAmsSmall": "AMS 支架 — 小号（74 × 33 毫米）",
@@ -3330,7 +3330,6 @@
   "labelRollLengthInvalid": "请输入 {min} 到 {max} mm 之间的长度。",
   "labelSendServerPrinter": "服务器打印机",
   "labelServerPrintNote": "将在标签打印机上以黑白打印。",
-  "labelServerPrintMono": "标签打印机始终以黑白打印。",
   "labelServerPrintWrongTape": "标签打印机装的是 {media} 标签带。",
   "labelServerPrintTooMany": "一次最多打印 {max} 张标签。请少选一些料盘。",
   "labelServerPrintTooLong": "{total} mm 标签带超过单次打印上限 {max} mm。请减少标签数量或缩短长度。",
@@ -3579,5 +3578,14 @@
   "sliceObjects": "旋转和移动模型",
   "sliceObjectsDone": "完成",
   "sliceModelError": "无法加载模型",
-  "sliceModelHttpError": "服务器未提供模型文件（{status}）。"
+  "sliceModelHttpError": "服务器未提供模型文件（{status}）。",
+  "labelGroupPrinter": "标签打印机",
+  "labelGroupSheet": "不干胶纸张，普通打印机",
+  "labelGroupAms": "AMS 支架",
+  "labelMoreOptions": "更多选项",
+  "labelServerPrinterSetUp": "设置服务器打印机",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "每页一张；请用 DYMO 驱动打印。",
+  "labelSheetPage4x6": "4 × 6 英寸"
 }

@@ -3661,7 +3661,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get inventoryLabelsShare => 'Sdílet PDF místo tisku';
 
   @override
-  String get inventoryLabelsPickTemplate => 'Vyberte rozměr štítku pro tisk:';
+  String get inventoryLabelsPickTemplate => 'Na co budete tisknout?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -12163,9 +12163,6 @@ class AppLocalizationsCs extends AppLocalizations {
       'Vytiskne se černobíle na tiskárně štítků.';
 
   @override
-  String get labelServerPrintMono => 'Na tiskárně štítků vždy černobíle.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'Tiskárna štítků obsahuje pásku $media.';
   }
@@ -13121,4 +13118,32 @@ class AppLocalizationsCs extends AppLocalizations {
   String sliceModelHttpError(int status) {
     return 'Server nevydal soubor modelu ($status).';
   }
+
+  @override
+  String get labelGroupPrinter => 'Tiskárna štítků';
+
+  @override
+  String get labelGroupSheet => 'Arch samolepek, běžná tiskárna';
+
+  @override
+  String get labelGroupAms => 'Držák AMS';
+
+  @override
+  String get labelMoreOptions => 'Další možnosti';
+
+  @override
+  String get labelServerPrinterSetUp => 'Nastavit tiskárnu serveru';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'Jeden na stránku; tiskněte přes ovladač DYMO.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 palce';
 }

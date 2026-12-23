@@ -151,7 +151,8 @@ online the version decides. The 1.3.3b1 dailies of 2026-11-22 to 12-02 have flow
 without `0` (auto) and without `rack`: they are offered by version and answer 422 to a map
 with a 0.
 
-**queueExtraModels — 1.4.1 (#2590).** `extra_target_models` on a queue job. **A silent
+**queueExtraModels — 1.4.2 (#2590).** `extra_target_models` on a queue job; the dailies of
+1.4.1b1 had it, the 1.4.1 release did not (measured). **A silent
 drop**: the job would wait for the target model alone. Every queue row carries the key from
 the feature on (`QueueRepository.extraModelsCapability`). The server refuses a model that
 is not G-code compatible with both the target and the sliced-for model, or has no active
@@ -201,6 +202,12 @@ one label, ZIP for several). Version-only for the same reason. Measured: 1.2.5.6
 PDF to `format: png`, 1.2.5.7 the PNG (`label_options_contract_test.dart`). Early: a PDF
 where a PNG was asked; the app checks the bytes against the format and says so instead of
 saving a PDF as `.png`.
+
+**labelStock141 — 1.4.1 (#3937, #4032, #4069).** `dymo_11352` / `dymo_99012`, the `62x29`
+tape and QL-600 on the server's printer, the `4x6` sheet page. All enum values, so an older
+server refuses them with a 4xx; the dailies of 1.4.1b1 before each one report the same
+number. A value the server already holds (tape, model, a saved sheet) is shown whatever
+the gate says.
 
 #### labelTemplates — 1.3.0 (server #3296)
 

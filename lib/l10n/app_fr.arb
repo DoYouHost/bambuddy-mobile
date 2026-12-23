@@ -1852,7 +1852,7 @@
   "inventoryLabelsMonochrome": "Monochrome (imprimante noir et blanc)",
   "inventoryLabelsMonochromeHint": "Supprime l'échantillon de couleur et élargit le texte",
   "inventoryLabelsShare": "Partager le PDF plutôt que d'imprimer",
-  "inventoryLabelsPickTemplate": "Choisissez une taille d'étiquette à imprimer :",
+  "inventoryLabelsPickTemplate": "Sur quoi imprimez-vous ?",
   "inventoryLabelsTooMany": "Sélectionnez au maximum {max} bobines par impression",
   "@inventoryLabelsTooMany": {
     "placeholders": {
@@ -5348,7 +5348,6 @@
   "labelRollLengthInvalid": "Saisissez une longueur de {min} à {max} mm.",
   "labelSendServerPrinter": "Imprimante du serveur",
   "labelServerPrintNote": "Imprimé en noir et blanc sur l'imprimante d'étiquettes.",
-  "labelServerPrintMono": "Toujours en noir et blanc sur l'imprimante d'étiquettes.",
   "labelServerPrintWrongTape": "L'imprimante d'étiquettes contient du ruban {media}.",
   "labelServerPrintTooMany": "{max} étiquettes au maximum à la fois. Choisissez moins de bobines.",
   "labelServerPrintTooLong": "{total} mm de ruban dépassent la limite de {max} mm par impression. Choisissez moins d'étiquettes ou plus courtes.",
@@ -5597,5 +5596,14 @@
   "sliceObjects": "Faire pivoter et déplacer les objets",
   "sliceObjectsDone": "Terminé",
   "sliceModelError": "Impossible de charger le modèle",
-  "sliceModelHttpError": "Le serveur n'a pas fourni le fichier du modèle ({status})."
+  "sliceModelHttpError": "Le serveur n'a pas fourni le fichier du modèle ({status}).",
+  "labelGroupPrinter": "Imprimante d’étiquettes",
+  "labelGroupSheet": "Feuille d’étiquettes, imprimante classique",
+  "labelGroupAms": "Support AMS",
+  "labelMoreOptions": "Plus d’options",
+  "labelServerPrinterSetUp": "Configurer l’imprimante du serveur",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "Une par page ; à imprimer avec le pilote DYMO.",
+  "labelSheetPage4x6": "4 × 6 po"
 }

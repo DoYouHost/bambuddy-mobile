@@ -969,7 +969,7 @@
   "inventoryLabelsMonochrome": "Monocromático (impressora a preto e branco)",
   "inventoryLabelsMonochromeHint": "Retira a amostra de cor e alarga o texto",
   "inventoryLabelsShare": "Partilhar PDF em vez de imprimir",
-  "inventoryLabelsPickTemplate": "Escolha um tamanho de etiqueta para imprimir:",
+  "inventoryLabelsPickTemplate": "Em que vai imprimir?",
   "inventoryLabelsTooMany": "Escolha no máximo {max} bobinas por impressão",
   "inventoryLabelsFailed": "Não foi possível gerar as etiquetas",
   "inventoryLabelsAmsSmall": "Suporte do AMS — pequeno (74 × 33 mm)",
@@ -3281,7 +3281,6 @@
   "labelRollLengthInvalid": "Introduza um comprimento de {min} a {max} mm.",
   "labelSendServerPrinter": "Impressora do servidor",
   "labelServerPrintNote": "Impresso a preto e branco na impressora de etiquetas.",
-  "labelServerPrintMono": "Na impressora de etiquetas é sempre a preto e branco.",
   "labelServerPrintWrongTape": "A impressora de etiquetas tem fita de {media}.",
   "labelServerPrintTooMany": "No máximo {max} etiquetas de cada vez. Escolha menos bobinas.",
   "labelServerPrintTooLong": "{total} mm de fita excedem o limite de {max} mm por impressão. Escolha menos etiquetas ou mais curtas.",
@@ -3530,5 +3529,14 @@
   "sliceObjects": "Rodar e mover objetos",
   "sliceObjectsDone": "Concluído",
   "sliceModelError": "Não foi possível carregar o modelo",
-  "sliceModelHttpError": "O servidor não entregou o ficheiro do modelo ({status})."
+  "sliceModelHttpError": "O servidor não entregou o ficheiro do modelo ({status}).",
+  "labelGroupPrinter": "Impressora de etiquetas",
+  "labelGroupSheet": "Folha de autocolantes, impressora comum",
+  "labelGroupAms": "Suporte AMS",
+  "labelMoreOptions": "Mais opções",
+  "labelServerPrinterSetUp": "Configurar a impressora do servidor",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "Uma por página; imprima com o controlador da DYMO.",
+  "labelSheetPage4x6": "4 × 6 pol."
 }

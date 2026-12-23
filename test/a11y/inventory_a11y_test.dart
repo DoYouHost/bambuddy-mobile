@@ -523,16 +523,31 @@ void main() {
     alsoIn: const ['fr'],
     overrides: [_pngPrefs],
     home: () => const InventoryScreen(),
-    arrange: _openLabelOptions,
+    arrange: (tester) async {
+      await _openLabelOptions(tester);
+      await a11yTap(tester, byLogId('label_options.more'));
+    },
     shows: byLogId('label_options.dpi'),
   );
 
   a11ySurface(
     'inventory, label options sheet with a label printer set up',
-    overrides: [_labelPrinterChosen],
+    // Picked by hand: the demo's server has a printer, so it is not the default.
+    overrides: [
+      _labelPrinterChosen,
+      memoryLabelPrefs(
+        const LabelPrintPrefs(destination: LabelDestination.labelPrinter),
+      ),
+    ],
     home: () => const InventoryScreen(),
     arrange: (tester) async {
       await _openLabelOptions(tester);
+      await tester.scrollUntilVisible(
+        byLogId('label_options.more').hitTestable(),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await a11yTap(tester, byLogId('label_options.more'));
       await scrollSheetDown(tester);
     },
     shows: byLogId('label_options.cut_at_end'),

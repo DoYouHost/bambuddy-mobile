@@ -3460,7 +3460,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inventoryLabelsShare => '分享 PDF 而不打印';
 
   @override
-  String get inventoryLabelsPickTemplate => '选择要打印的标签尺寸：';
+  String get inventoryLabelsPickTemplate => '打印到什么上面？';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -11514,9 +11514,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get labelServerPrintNote => '将在标签打印机上以黑白打印。';
 
   @override
-  String get labelServerPrintMono => '标签打印机始终以黑白打印。';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return '标签打印机装的是 $media 标签带。';
   }
@@ -12423,4 +12420,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String sliceModelHttpError(int status) {
     return '服务器未提供模型文件（$status）。';
   }
+
+  @override
+  String get labelGroupPrinter => '标签打印机';
+
+  @override
+  String get labelGroupSheet => '不干胶纸张，普通打印机';
+
+  @override
+  String get labelGroupAms => 'AMS 支架';
+
+  @override
+  String get labelMoreOptions => '更多选项';
+
+  @override
+  String get labelServerPrinterSetUp => '设置服务器打印机';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint => '每页一张；请用 DYMO 驱动打印。';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 英寸';
 }

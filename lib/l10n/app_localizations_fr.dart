@@ -3678,8 +3678,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inventoryLabelsShare => 'Partager le PDF plutôt que d\'imprimer';
 
   @override
-  String get inventoryLabelsPickTemplate =>
-      'Choisissez une taille d\'étiquette à imprimer :';
+  String get inventoryLabelsPickTemplate => 'Sur quoi imprimez-vous ?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -12292,10 +12291,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Imprimé en noir et blanc sur l\'imprimante d\'étiquettes.';
 
   @override
-  String get labelServerPrintMono =>
-      'Toujours en noir et blanc sur l\'imprimante d\'étiquettes.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'L\'imprimante d\'étiquettes contient du ruban $media.';
   }
@@ -13259,4 +13254,32 @@ class AppLocalizationsFr extends AppLocalizations {
   String sliceModelHttpError(int status) {
     return 'Le serveur n\'a pas fourni le fichier du modèle ($status).';
   }
+
+  @override
+  String get labelGroupPrinter => 'Imprimante d’étiquettes';
+
+  @override
+  String get labelGroupSheet => 'Feuille d’étiquettes, imprimante classique';
+
+  @override
+  String get labelGroupAms => 'Support AMS';
+
+  @override
+  String get labelMoreOptions => 'Plus d’options';
+
+  @override
+  String get labelServerPrinterSetUp => 'Configurer l’imprimante du serveur';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'Une par page ; à imprimer avec le pilote DYMO.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 po';
 }

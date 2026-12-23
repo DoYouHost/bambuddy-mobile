@@ -299,6 +299,17 @@ void main() {
     await settle(tester);
   }
 
+  /// Opens "More options" on the options sheet, scrolling to it first.
+  Future<void> expandMore(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      byLogId('label_options.more').hitTestable(),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(byLogId('label_options.more'));
+    await settle(tester);
+  }
+
   /// The step after the stock: the options sheet, closed with its Print button.
   Future<void> pressPrint(WidgetTester tester) async {
     await tester.tap(find.text(pl.inventoryLabelsPrint));
@@ -457,7 +468,9 @@ void main() {
         extra: served(),
       );
       await tester.scrollUntilVisible(
-        find.text(pl.labelSheetSavedTitle).hitTestable(),
+        find
+            .text(pl.labelSheetSummary('A4', '63,5', '38,1', 21, 3, 7))
+            .hitTestable(),
         120,
         scrollable: find.byType(Scrollable).last,
       );
@@ -1217,6 +1230,12 @@ void main() {
         120,
         scrollable: find.byType(Scrollable).last,
       );
+      // Mid-screen: at an edge the label is half under the pinned footer.
+      await Scrollable.ensureVisible(
+        tester.element(find.text(field)),
+        alignment: 0.5,
+      );
+      await settle(tester);
       await tester.tap(find.text(field), warnIfMissed: false);
       await settle(tester);
       await tester.tap(find.text(option).last);
@@ -1292,6 +1311,7 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
           await openOptions(tester, fieldsGate: true, scale: scale);
+          await expandMore(tester);
 
           final names = find.descendant(
             of: byLogId('label_options.field'),
@@ -1478,6 +1498,7 @@ void main() {
 
       await tapOption(tester, find.byTooltip(pl.copiesMore));
       await tapOption(tester, find.byTooltip(pl.copiesMore));
+      await expandMore(tester);
       await tapOption(tester, find.text(pl.labelPrinterCutAtEnd));
       await tapOption(tester, find.byTooltip(pl.labelCutEveryMore));
       await tapOption(tester, find.byTooltip(pl.labelCutEveryMore));
@@ -1523,6 +1544,7 @@ void main() {
       tester,
     ) async {
       final container = await openOptions(tester, fieldsGate: true);
+      await expandMore(tester);
       await tapOption(tester, find.text(pl.labelFieldBrand));
       await tapOption(tester, find.text(pl.labelFieldMaterialNumber));
       await settle(tester);
@@ -1560,6 +1582,7 @@ void main() {
 
     testWidgets('reset puts the default lines back', (tester) async {
       final container = await openOptions(tester, fieldsGate: true);
+      await expandMore(tester);
       await tapOption(tester, find.text(pl.labelFieldBrand));
       await settle(tester);
       // Back to the top, where the reset link is. The sheet's own list, not the
@@ -1587,18 +1610,24 @@ void main() {
     testWidgets('PNG takes a resolution and leaves out the printer', (
       tester,
     ) async {
+      // Tall enough for the destination and the options under it at once.
+      tester.view.physicalSize = const Size(411, 2600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await openOptions(
         tester,
         chosen: true,
         fieldsGate: true,
         printer: _RecordingLabelPrinter(),
       );
+      await expandMore(tester);
       await pickOption(tester, pl.labelFormatTitle, 'PNG');
       await pickOption(tester, pl.labelDpiTitle, '203 dpi');
       await settle(tester);
 
       // A PNG cannot be printed or sent to the print server.
       await tester.tap(find.text(pl.labelSendToTitle), warnIfMissed: false);
+      await settle(tester);
       await settle(tester);
       expect(find.text(pl.labelSendSystem), findsNothing);
       expect(find.text(pl.labelSendPrinter), findsNothing);
@@ -1612,6 +1641,7 @@ void main() {
 
     testWidgets('what was chosen is still there the next time', (tester) async {
       final container = await openOptions(tester);
+      await expandMore(tester);
       await tapOption(tester, find.text(pl.inventoryLabelsMonochrome));
       await settle(tester);
 
@@ -1658,6 +1688,7 @@ void main() {
 
       expect(find.text(pl.labelOptionsTitle), findsOneWidget);
       // Below the fold in a list that builds rows lazily.
+      await expandMore(tester);
       await tester.scrollUntilVisible(
         find.text(pl.labelFormatTitle),
         120,
@@ -1685,6 +1716,7 @@ void main() {
         rendering.bytes = Uint8List.fromList([
           0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
         ]);
+        await expandMore(tester);
         await pickOption(tester, pl.labelFormatTitle, 'PNG');
         await tapOption(tester, find.text(pl.inventoryLabelsPrint));
         expect(

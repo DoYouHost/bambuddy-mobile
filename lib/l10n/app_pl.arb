@@ -1332,7 +1332,7 @@
   "inventoryLabelsMonochrome": "Monochromatycznie (drukarka czarno-biała)",
   "inventoryLabelsMonochromeHint": "Pomija próbkę koloru i poszerza tekst",
   "inventoryLabelsShare": "Udostępnij PDF zamiast drukować",
-  "inventoryLabelsPickTemplate": "Wybierz rozmiar etykiety do druku:",
+  "inventoryLabelsPickTemplate": "Na czym drukujesz?",
   "inventoryLabelsTooMany": "Wybierz maksymalnie {max} szpul na jeden wydruk",
   "inventoryLabelsFailed": "Nie udało się wygenerować etykiet",
   "inventoryLabelsAmsSmall": "Uchwyt AMS — mały (74 × 33 mm)",
@@ -4659,7 +4659,6 @@
   "labelRollLengthInvalid": "Podaj długość od {min} do {max} mm.",
   "labelSendServerPrinter": "Drukarka serwera",
   "labelServerPrintNote": "Drukowane w czerni i bieli na drukarce etykiet.",
-  "labelServerPrintMono": "Na drukarce etykiet zawsze w czerni i bieli.",
   "labelServerPrintWrongTape": "Drukarka etykiet ma taśmę {media}.",
   "labelServerPrintTooMany": "Jednorazowo najwyżej {max} etykiet. Wybierz mniej szpul.",
   "labelServerPrintTooLong": "{total} mm taśmy przekracza limit {max} mm na jeden wydruk. Wybierz mniej etykiet lub krótsze.",
@@ -4908,5 +4907,14 @@
   "sliceObjects": "Obróć i przesuń obiekty",
   "sliceObjectsDone": "Gotowe",
   "sliceModelError": "Nie udało się wczytać modelu",
-  "sliceModelHttpError": "Serwer nie wydał pliku modelu ({status})."
+  "sliceModelHttpError": "Serwer nie wydał pliku modelu ({status}).",
+  "labelGroupPrinter": "Drukarka etykiet",
+  "labelGroupSheet": "Arkusz naklejek, zwykła drukarka",
+  "labelGroupAms": "Uchwyt AMS",
+  "labelMoreOptions": "Więcej opcji",
+  "labelServerPrinterSetUp": "Skonfiguruj drukarkę serwera",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "Jedna na stronę; drukuj przez sterownik DYMO.",
+  "labelSheetPage4x6": "4 × 6 cali"
 }

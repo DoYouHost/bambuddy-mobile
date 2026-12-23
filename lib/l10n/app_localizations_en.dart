@@ -3610,7 +3610,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryLabelsShare => 'Share PDF instead of printing';
 
   @override
-  String get inventoryLabelsPickTemplate => 'Pick a label size to print:';
+  String get inventoryLabelsPickTemplate => 'What will you print on?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -12039,10 +12039,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Printed in black and white on the label printer.';
 
   @override
-  String get labelServerPrintMono =>
-      'Always black and white on the label printer.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'The label printer holds $media tape.';
   }
@@ -12992,4 +12988,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String sliceModelHttpError(int status) {
     return 'The server would not hand over the model file ($status).';
   }
+
+  @override
+  String get labelGroupPrinter => 'Label printer';
+
+  @override
+  String get labelGroupSheet => 'Sticker sheet, any printer';
+
+  @override
+  String get labelGroupAms => 'AMS holder';
+
+  @override
+  String get labelMoreOptions => 'More options';
+
+  @override
+  String get labelServerPrinterSetUp => 'Set up the server’s printer';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'One per page; print it with the DYMO driver.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 in';
 }

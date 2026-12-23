@@ -5928,7 +5928,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryLabelsPickTemplate.
   ///
   /// In en, this message translates to:
-  /// **'Pick a label size to print:'**
+  /// **'What will you print on?'**
   String get inventoryLabelsPickTemplate;
 
   /// No description provided for @inventoryLabelsTooMany.
@@ -19822,12 +19822,6 @@ abstract class AppLocalizations {
   /// **'Printed in black and white on the label printer.'**
   String get labelServerPrintNote;
 
-  /// No description provided for @labelServerPrintMono.
-  ///
-  /// In en, this message translates to:
-  /// **'Always black and white on the label printer.'**
-  String get labelServerPrintMono;
-
   /// No description provided for @labelServerPrintWrongTape.
   ///
   /// In en, this message translates to:
@@ -21325,6 +21319,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The server would not hand over the model file ({status}).'**
   String sliceModelHttpError(int status);
+
+  /// No description provided for @labelGroupPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Label printer'**
+  String get labelGroupPrinter;
+
+  /// No description provided for @labelGroupSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker sheet, any printer'**
+  String get labelGroupSheet;
+
+  /// No description provided for @labelGroupAms.
+  ///
+  /// In en, this message translates to:
+  /// **'AMS holder'**
+  String get labelGroupAms;
+
+  /// No description provided for @labelMoreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get labelMoreOptions;
+
+  /// No description provided for @labelServerPrinterSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up the server’s printer'**
+  String get labelServerPrinterSetUp;
+
+  /// No description provided for @inventoryLabelsDymo99012.
+  ///
+  /// In en, this message translates to:
+  /// **'DYMO 99012 / 99013 (89 × 36 mm)'**
+  String get inventoryLabelsDymo99012;
+
+  /// No description provided for @inventoryLabelsDymo11352.
+  ///
+  /// In en, this message translates to:
+  /// **'DYMO 11352 (54 × 25 mm)'**
+  String get inventoryLabelsDymo11352;
+
+  /// No description provided for @inventoryLabelsDymoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One per page; print it with the DYMO driver.'**
+  String get inventoryLabelsDymoHint;
+
+  /// No description provided for @labelSheetPage4x6.
+  ///
+  /// In en, this message translates to:
+  /// **'4 × 6 in'**
+  String get labelSheetPage4x6;
 }
 
 class _AppLocalizationsDelegate

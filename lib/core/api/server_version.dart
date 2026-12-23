@@ -40,6 +40,11 @@ enum ServerFeature {
   /// `fields`, `format` and `dpi` on the two label routes, taken and ignored below it.
   labelFields,
 
+  /// The `62x29` die-cut tape and the QL-600 on the server's label printer, the
+  /// two DYMO label templates and the 4 x 6 inch sheet page. An older server
+  /// refuses each of them.
+  labelStock141,
+
   /// `POST /printers/{id}/files/download-job` and the two routes with it.
   printerFilesDownloadJob,
 
@@ -314,6 +319,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     // Measured against the images, not read off the changelog: 1.2.5.6 answers
     // a PDF to `format: png`, 1.2.5.7 answers the PNG.
     ServerFeature.labelFields: (1, 2, 5, 7),
+    ServerFeature.labelStock141: (1, 4, 1, 0),
     ServerFeature.printerFilesDownloadJob: (1, 2, 6, 0),
     ServerFeature.scheduledDryings: (1, 2, 6, 0),
     ServerFeature.archivePrinterMedia: (1, 2, 6, 0),
@@ -358,7 +364,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
     ServerFeature.sliceOnePerPlate: (1, 4, 1, 0),
-    ServerFeature.queueExtraModels: (1, 4, 1, 0),
+    ServerFeature.queueExtraModels: (1, 4, 2, 0),
     ServerFeature.sliceObjectRotations: (1, 4, 1, 0),
   };
 

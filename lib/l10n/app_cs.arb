@@ -969,7 +969,7 @@
   "inventoryLabelsMonochrome": "Jednobarevně (černobílá tiskárna)",
   "inventoryLabelsMonochromeHint": "Vynechá vzorek barvy a rozšíří text",
   "inventoryLabelsShare": "Sdílet PDF místo tisku",
-  "inventoryLabelsPickTemplate": "Vyberte rozměr štítku pro tisk:",
+  "inventoryLabelsPickTemplate": "Na co budete tisknout?",
   "inventoryLabelsTooMany": "Vyberte nejvýše {max} cívek na jeden tisk",
   "inventoryLabelsFailed": "Štítky se nepodařilo vytvořit",
   "inventoryLabelsAmsSmall": "Držák AMS – malý (74 × 33 mm)",
@@ -3330,7 +3330,6 @@
   "labelRollLengthInvalid": "Zadejte délku od {min} do {max} mm.",
   "labelSendServerPrinter": "Tiskárna serveru",
   "labelServerPrintNote": "Vytiskne se černobíle na tiskárně štítků.",
-  "labelServerPrintMono": "Na tiskárně štítků vždy černobíle.",
   "labelServerPrintWrongTape": "Tiskárna štítků obsahuje pásku {media}.",
   "labelServerPrintTooMany": "Nejvýše {max} štítků najednou. Vyberte méně cívek.",
   "labelServerPrintTooLong": "Délka pásky {total} mm překračuje limit {max} mm na jeden tisk. Vyberte méně štítků nebo kratší štítky.",
@@ -3617,5 +3616,14 @@
   "sliceObjects": "Otočit a přesunout objekty",
   "sliceObjectsDone": "Hotovo",
   "sliceModelError": "Model se nepodařilo načíst",
-  "sliceModelHttpError": "Server nevydal soubor modelu ({status})."
+  "sliceModelHttpError": "Server nevydal soubor modelu ({status}).",
+  "labelGroupPrinter": "Tiskárna štítků",
+  "labelGroupSheet": "Arch samolepek, běžná tiskárna",
+  "labelGroupAms": "Držák AMS",
+  "labelMoreOptions": "Další možnosti",
+  "labelServerPrinterSetUp": "Nastavit tiskárnu serveru",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "Jeden na stránku; tiskněte přes ovladač DYMO.",
+  "labelSheetPage4x6": "4 × 6 palce"
 }

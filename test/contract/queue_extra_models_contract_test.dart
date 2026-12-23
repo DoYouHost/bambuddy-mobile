@@ -1,6 +1,5 @@
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
-import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/data/queue_repository.dart';
@@ -24,7 +23,13 @@ void main() {
     setUpAll(() async {
       dio = await authenticatedDio();
       queue = QueueRepository(dio);
-      served = await contractServes(ServerFeature.queueExtraModels);
+      // The document, not the version: the dailies of 1.4.1b1 have the field
+      // and the 1.4.1 release does not.
+      final document = await dio.get<String>(
+        Endpoints.openApi,
+        options: Options(responseType: ResponseType.plain),
+      );
+      served = document.data!.contains('"extra_target_models"');
       fileId = (await LibraryRepository(dio).listFiles()).first.id;
       for (final (i, model) in ['X1C', 'P1S', 'A1 mini'].indexed) {
         printers.add(

@@ -3682,8 +3682,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get inventoryLabelsShare => 'Udostępnij PDF zamiast drukować';
 
   @override
-  String get inventoryLabelsPickTemplate =>
-      'Wybierz rozmiar etykiety do druku:';
+  String get inventoryLabelsPickTemplate => 'Na czym drukujesz?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -12261,10 +12260,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Drukowane w czerni i bieli na drukarce etykiet.';
 
   @override
-  String get labelServerPrintMono =>
-      'Na drukarce etykiet zawsze w czerni i bieli.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'Drukarka etykiet ma taśmę $media.';
   }
@@ -13221,4 +13216,32 @@ class AppLocalizationsPl extends AppLocalizations {
   String sliceModelHttpError(int status) {
     return 'Serwer nie wydał pliku modelu ($status).';
   }
+
+  @override
+  String get labelGroupPrinter => 'Drukarka etykiet';
+
+  @override
+  String get labelGroupSheet => 'Arkusz naklejek, zwykła drukarka';
+
+  @override
+  String get labelGroupAms => 'Uchwyt AMS';
+
+  @override
+  String get labelMoreOptions => 'Więcej opcji';
+
+  @override
+  String get labelServerPrinterSetUp => 'Skonfiguruj drukarkę serwera';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'Jedna na stronę; drukuj przez sterownik DYMO.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 cali';
 }

@@ -603,7 +603,7 @@ class DemoBackend {
         // gated control appears over data that is not there — and the queue
         // form would offer two states over three-state calibrations.
         //
-        // 1.4.1 is the newest row of the gate table (one file per plate);
+        // 1.4.2 is the newest row of the gate table (extra target models);
         // the beta suffix because that is where the contract really lives
         // today. Every older row is below it, so no gate hides a demo feature —
         // the users listing is the one thing decided by probing instead.
@@ -616,7 +616,7 @@ class DemoBackend {
             });
           }
           return demoOk(const {
-            'version': '1.4.1b1',
+            'version': '1.4.2b1',
             'repo': 'maziggy/bambuddy',
           });
         }

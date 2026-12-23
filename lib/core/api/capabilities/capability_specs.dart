@@ -69,6 +69,13 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     RequestFieldSpec('POST', _labels, 'format'),
     RequestFieldSpec('POST', _labels, 'dpi'),
   ]),
+  // The stocks are enum values, and `dymo_11352` stands for all of them.
+  ServerFeature.labelStock141: EnumValueSpec(
+    'POST',
+    _labels,
+    'template',
+    'dymo_11352',
+  ),
   // Both arrive together; offering an upload with no way to print it, or the
   // reverse, would be half a feature.
   ServerFeature.printerFileUpload: AllSpec([

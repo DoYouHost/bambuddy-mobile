@@ -281,4 +281,29 @@ void main() {
       );
     });
   });
+
+  test("a server with its own printer keeps the LAN one from being picked", () {
+    LabelDestination first({required bool serverConfigured}) =>
+        const LabelPrintPrefs().resolveDestination(
+          printerSet: true,
+          printerFits: true,
+          png: false,
+          serverConfigured: serverConfigured,
+        );
+
+    expect(first(serverConfigured: false), LabelDestination.labelPrinter);
+    expect(first(serverConfigured: true), LabelDestination.system);
+    // Picked by hand: kept.
+    expect(
+      const LabelPrintPrefs(
+        destination: LabelDestination.labelPrinter,
+      ).resolveDestination(
+        printerSet: true,
+        printerFits: true,
+        png: false,
+        serverConfigured: true,
+      ),
+      LabelDestination.labelPrinter,
+    );
+  });
 }

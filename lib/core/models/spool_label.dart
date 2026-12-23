@@ -23,6 +23,10 @@ enum SpoolLabelTemplate {
   amsHolderLarge('ams_holder_75x55'),
   box40x30('box_40x30', printerStock: '40x30'),
   box62x29('box_62x29', printerStock: '62x29'),
+
+  /// DYMO LabelWriter stock, printed through the DYMO driver. Server 1.4.1.
+  dymo11352('dymo_11352'),
+  dymo99012('dymo_99012'),
   averyL7160(
     'avery_l7160',
     sheet: (columns: 3, rows: 7, widthMm: 63.5, heightMm: 38.1),

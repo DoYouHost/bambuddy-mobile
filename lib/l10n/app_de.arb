@@ -1852,7 +1852,7 @@
   "inventoryLabelsMonochrome": "Monochrom (Schwarz-Weiß-Drucker)",
   "inventoryLabelsMonochromeHint": "Entfernt das Farbfeld und verbreitert den Text",
   "inventoryLabelsShare": "PDF teilen statt drucken",
-  "inventoryLabelsPickTemplate": "Etikettengröße zum Drucken auswählen:",
+  "inventoryLabelsPickTemplate": "Worauf drucken Sie?",
   "inventoryLabelsTooMany": "Maximal {max} Spulen pro Druck auswählen",
   "@inventoryLabelsTooMany": {
     "placeholders": {
@@ -5348,7 +5348,6 @@
   "labelRollLengthInvalid": "Geben Sie eine Länge von {min} bis {max} mm ein.",
   "labelSendServerPrinter": "Drucker des Servers",
   "labelServerPrintNote": "Wird schwarzweiß auf dem Etikettendrucker gedruckt.",
-  "labelServerPrintMono": "Auf dem Etikettendrucker immer schwarzweiß.",
   "labelServerPrintWrongTape": "Im Etikettendrucker liegt {media}-Band.",
   "labelServerPrintTooMany": "Höchstens {max} Etiketten auf einmal. Weniger Spulen wählen.",
   "labelServerPrintTooLong": "{total} mm Band überschreiten das Limit von {max} mm je Druck. Weniger oder kürzere Etiketten wählen.",
@@ -5597,5 +5596,14 @@
   "sliceObjects": "Objekte drehen und verschieben",
   "sliceObjectsDone": "Fertig",
   "sliceModelError": "Das Modell konnte nicht geladen werden",
-  "sliceModelHttpError": "Der Server hat die Modelldatei nicht geliefert ({status})."
+  "sliceModelHttpError": "Der Server hat die Modelldatei nicht geliefert ({status}).",
+  "labelGroupPrinter": "Etikettendrucker",
+  "labelGroupSheet": "Etikettenbogen, normaler Drucker",
+  "labelGroupAms": "AMS-Halter",
+  "labelMoreOptions": "Weitere Optionen",
+  "labelServerPrinterSetUp": "Drucker des Servers einrichten",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "Eine pro Seite; mit dem DYMO-Treiber drucken.",
+  "labelSheetPage4x6": "4 × 6 Zoll"
 }

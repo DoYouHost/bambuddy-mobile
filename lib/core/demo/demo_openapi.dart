@@ -134,6 +134,7 @@ const demoPrintbuddyLacks = {
   ServerFeature.dryingPlan,
   ServerFeature.externalSlots,
   ServerFeature.groupFilamentRules,
+  ServerFeature.labelStock141,
   ServerFeature.maintenanceCountedIntervals,
   ServerFeature.maintenanceLog,
   ServerFeature.projectFileStatus,

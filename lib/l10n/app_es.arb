@@ -1852,7 +1852,7 @@
   "inventoryLabelsMonochrome": "Monocromo (impresora en blanco y negro)",
   "inventoryLabelsMonochromeHint": "Omite la muestra de color y ensancha el texto",
   "inventoryLabelsShare": "Compartir PDF en lugar de imprimir",
-  "inventoryLabelsPickTemplate": "Elige un tamaño de etiqueta para imprimir:",
+  "inventoryLabelsPickTemplate": "¿En qué vas a imprimir?",
   "inventoryLabelsTooMany": "Elige como máximo {max} bobinas por impresión",
   "@inventoryLabelsTooMany": {
     "placeholders": {
@@ -5348,7 +5348,6 @@
   "labelRollLengthInvalid": "Introduce una longitud de {min} a {max} mm.",
   "labelSendServerPrinter": "Impresora del servidor",
   "labelServerPrintNote": "Se imprime en blanco y negro en la impresora de etiquetas.",
-  "labelServerPrintMono": "En la impresora de etiquetas, siempre en blanco y negro.",
   "labelServerPrintWrongTape": "La impresora de etiquetas tiene cinta de {media}.",
   "labelServerPrintTooMany": "Como máximo {max} etiquetas a la vez. Elige menos bobinas.",
   "labelServerPrintTooLong": "{total} mm de cinta superan el límite de {max} mm por impresión. Elige menos etiquetas o más cortas.",
@@ -5597,5 +5596,14 @@
   "sliceObjects": "Girar y mover objetos",
   "sliceObjectsDone": "Listo",
   "sliceModelError": "No se pudo cargar el modelo",
-  "sliceModelHttpError": "El servidor no entregó el archivo del modelo ({status})."
+  "sliceModelHttpError": "El servidor no entregó el archivo del modelo ({status}).",
+  "labelGroupPrinter": "Impresora de etiquetas",
+  "labelGroupSheet": "Hoja de adhesivos, impresora normal",
+  "labelGroupAms": "Soporte AMS",
+  "labelMoreOptions": "Más opciones",
+  "labelServerPrinterSetUp": "Configurar la impresora del servidor",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "Una por página; imprímela con el controlador de DYMO.",
+  "labelSheetPage4x6": "4 × 6 pulgadas"
 }

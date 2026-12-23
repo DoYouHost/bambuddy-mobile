@@ -1375,6 +1375,11 @@ final labelFieldsProvider = capabilityGate(
   (ref) => ref.watch(inventoryRepositoryProvider).labelFieldsCapability,
 );
 
+/// Whether the server takes the label stocks added in 1.4.1. Version-only.
+final labelStock141Provider = capabilityGate(
+  (ref) => ref.watch(inventoryRepositoryProvider).labelStockCapability,
+);
+
 /// Whether "Add to queue" in the file manager may ask which printer or model
 /// the files are for (server #3112). Version-only, like the label sheet's.
 final libraryQueueTargetProvider = capabilityGate(
