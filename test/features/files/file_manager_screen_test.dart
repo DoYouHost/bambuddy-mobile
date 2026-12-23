@@ -181,6 +181,31 @@ void main() {
     );
   });
 
+  test('a refresh keeps the search and the type filter', () async {
+    final server = ScriptedAdapter((o) => jsonReply(const <Object>[]));
+    final container = ProviderContainer(
+      overrides: [
+        noServerProfileOverride,
+        libraryRepositoryProvider.overrideWithValue(
+          LibraryRepository(testDio()..httpClientAdapter = server),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.listen(fileManagerProvider, (_, _) {});
+    await container.read(fileManagerProvider.future);
+    final notifier = container.read(fileManagerProvider.notifier);
+    await notifier.setQuery('benchy');
+    notifier.setType('3mf');
+
+    await notifier.refresh();
+
+    final state = container.read(fileManagerProvider).requireValue;
+    expect(state.query, 'benchy');
+    expect(state.typeFilter, '3mf');
+    expect(state.allFiles, isNotNull);
+  });
+
   group('selection mode', () {
     /// The screen in selection mode, its variants gate the real one over a
     /// repository whose latch the test drives.
@@ -972,8 +997,7 @@ void main() {
       expect(find.text(pl.sliceAction), findsNothing);
     });
 
-    // A slice that fails on a later plate has still saved the earlier ones.
-    testWidgets('leaving the slice form reloads the listing, sliced or not', (
+    testWidgets('backing out of the slice form reloads nothing', (
       tester,
     ) async {
       final file = _file();
@@ -987,10 +1011,10 @@ void main() {
       await tester.tap(byLogId('file_actions.slice'));
       await tester.pump(const Duration(seconds: 1));
 
-      tester.state<NavigatorState>(find.byType(Navigator).first).pop(false);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
 
-      expect(notifier.refreshes, 1);
+      expect(notifier.refreshes, 0);
     });
 
     testWidgets('a gcode file offers printing, not slicing', (tester) async {

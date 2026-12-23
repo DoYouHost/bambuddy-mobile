@@ -350,7 +350,8 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
 
   /// Refreshes current folder and folder tree (after mutations).
   ///
-  /// The tag filter survives a refresh and its list is re-fetched: re-tagging is
+  /// The search and the type filter survive too, as the search box keeps its
+  /// text. The tag filter survives and its list is re-fetched: re-tagging is
   /// itself a mutation, and dropping the filter here would throw the user back
   /// to the folder they happened to be standing in the moment they saved.
   Future<void> refresh() async {
@@ -370,6 +371,12 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
         currentFolderId: stillExists ? folderId : null,
         files: stillExists ? files : await repo.listFiles(folderId: null),
         sort: current?.sort ?? FileSort.dateDesc,
+        query: current?.query ?? '',
+        typeFilter: current?.typeFilter,
+        // A search looks through every folder, so its source is re-read too.
+        allFiles: (current?.query.trim().isEmpty ?? true)
+            ? null
+            : await repo.listAllFiles(),
         tagFilter: tagFilter,
         tagFiles: tagFilter.isEmpty
             ? null

@@ -66,8 +66,9 @@ class SliceTarget {
   final int? printerId;
 }
 
-/// Opens the slice form for [target]. Returns true if a slice completed
-/// successfully (so callers can refresh their lists). Caller is responsible for
+/// Opens the slice form for [target]. Returns true if a slice job was started,
+/// so callers refresh their lists: a job that failed on a later plate still
+/// saved the earlier ones. Caller is responsible for
 /// gating on [slicerEnabledProvider] / capabilities before showing.
 ///
 /// A pushed route rather than a bottom sheet. The form is nine rows before a
@@ -1722,15 +1723,13 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       rethrow;
     }
     if (!mounted) return;
-    final ok =
-        await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _SliceProgressDialog(jobId: jobId),
-        ) ??
-        false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _SliceProgressDialog(jobId: jobId),
+    );
     if (!mounted) return;
-    Navigator.pop(context, ok); // close the sheet, report success upward
+    Navigator.pop(context, true);
   }
 
   // --- filtering / auto-pick ---
@@ -1979,7 +1978,7 @@ class _SliceProgressDialogState extends ConsumerState<_SliceProgressDialog> {
               logTag(
                 'slice_progress.close',
                 FilledButton(
-                  onPressed: () => Navigator.pop(context, success),
+                  onPressed: () => Navigator.pop(context),
                   child: Text(l10n.sliceClose),
                 ),
               ),

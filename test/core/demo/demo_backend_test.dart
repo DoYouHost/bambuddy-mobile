@@ -3987,7 +3987,17 @@ void main() {
         'plate': 0,
         'one_file_per_plate': true,
       });
-      expect((await slicer.job(jobId)).result!.fileCount, 2);
+      final perPlate = (await slicer.job(jobId)).result!;
+      expect(perPlate.fileCount, 2);
+
+      // Each plate carries its share of the file's estimate.
+      final whole = await slicer.sliceLibraryFile(
+        twoTone,
+        await slice(twoTone),
+      );
+      final both = (await slicer.job(whole)).result!;
+      expect(perPlate.printTimeSeconds, closeTo(both.printTimeSeconds! / 2, 1));
+      expect(perPlate.filamentUsedG, closeTo(both.filamentUsedG! / 2, 0.1));
 
       // An STL has no plates, and the flag changes nothing.
       final single = await slicer.sliceLibraryFile(stl, {

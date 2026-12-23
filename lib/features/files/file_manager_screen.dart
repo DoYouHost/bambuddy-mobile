@@ -1400,14 +1400,13 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
   }
 
   Future<void> _sliceFile(LibraryFile file) async {
-    await showSliceScreen(
+    final started = await showSliceScreen(
       context,
       SliceTarget.libraryFile(file.id, file.displayName),
     );
-    // Also after a failure: one file per plate keeps the plates sliced before
-    // the one that failed.
-    if (mounted) {
+    if (started && mounted) {
       await ref.read(fileManagerProvider.notifier).refresh();
+      if (!mounted) return;
       ref.invalidate(libraryStatsProvider);
     }
   }

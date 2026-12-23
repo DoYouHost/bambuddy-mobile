@@ -116,6 +116,8 @@ class _CapturingRepository extends SlicerRepository {
     'name': 'out.gcode.3mf',
   };
 
+  String jobStatus = 'completed';
+
   @override
   Future<int> sliceArchive(int archiveId, Map<String, dynamic> request) async {
     if (explode != null) throw explode!;
@@ -126,7 +128,7 @@ class _CapturingRepository extends SlicerRepository {
   @override
   Future<SliceJob> job(int jobId) async => SliceJob.fromJson({
     'job_id': jobId,
-    'status': 'completed',
+    'status': jobStatus,
     'result': result,
   });
 }
@@ -177,6 +179,7 @@ void main() {
     bool onePerPlate = false,
     SliceTarget target = const SliceTarget.archive(5, 'thing.3mf'),
     SlicerRepository? repository,
+    void Function(bool started)? onClosed,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final preferences = await SharedPreferences.getInstance();
@@ -186,7 +189,12 @@ void main() {
         builder: (context) => Scaffold(
           body: Center(
             child: ElevatedButton(
-              onPressed: () => showSliceScreen(context, target),
+              onPressed: () async {
+                // `?.call(await …)` would skip opening the form with no
+                // listener.
+                final started = await showSliceScreen(context, target);
+                onClosed?.call(started);
+              },
               child: const Text('open'),
             ),
           ),
@@ -280,6 +288,17 @@ void main() {
     }
     return repo.body!;
   }
+
+  testWidgets('the form says a job was started, failed or not', (tester) async {
+    bool? started;
+    repo.jobStatus = 'failed';
+    await openSheet(tester, onClosed: (v) => started = v);
+    await slice(tester);
+    await tester.tap(byLogId('slice_progress.close'));
+    await tester.pumpAndSettle();
+
+    expect(started, isTrue);
+  });
 
   testWidgets('a slice that fails with an unexpected error unlocks the form, '
       'and still reports it', (tester) async {
