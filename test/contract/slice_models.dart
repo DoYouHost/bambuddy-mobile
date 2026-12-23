@@ -33,17 +33,24 @@ const _faces = [
 ];
 
 /// A 20 mm cube.
-List<int> cubeStl() => utf8.encode(
+List<int> cubeStl() => _stl(const [20, 20, 20]);
+
+/// An ASCII STL of a box of [size], a corner at the origin.
+List<int> _stl(List<int> size) => utf8.encode(
   [
-    'solid cube',
+    'solid box',
     for (final face in _faces) ...[
       'facet normal 0 0 0\n outer loop',
-      for (final i in face) '  vertex ${_corners[i].join(' ')}',
+      for (final i in face)
+        '  vertex ${[for (var a = 0; a < 3; a++) _corners[i][a] == 0 ? 0 : size[a]].join(' ')}',
       ' endloop\nendfacet',
     ],
-    'endsolid cube\n',
+    'endsolid box\n',
   ].join('\n'),
 );
+
+/// A 60 × 20 × 10 mm bar, for a turn to change its height.
+List<int> barStl() => _stl(const [60, 20, 10]);
 
 /// Two cubes, one per filament, with the project colours a slicer saves: a
 /// multi-filament file without any crashes the sidecar.

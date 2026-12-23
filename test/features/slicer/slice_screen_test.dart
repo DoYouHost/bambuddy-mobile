@@ -399,6 +399,50 @@ void main() {
       ]);
     });
 
+    // Replayed by `slice_objects_contract_test.dart` on a real slicer, so the
+    // presets are named as its sidecar names them.
+    testWidgets('what leaves the phone for a turned object', (tester) async {
+      const printer = 'Bambu Lab X1 Carbon 0.4 nozzle';
+      const process = '0.20mm Standard @BBL X1C';
+      const pla = 'Bambu PLA Basic @BBL X1C';
+      final server = ScriptedAdapter(
+        (o) => jsonReply(
+          o.method == 'GET'
+              ? {
+                  'job_id': 7,
+                  'status': 'completed',
+                  'result': {'library_file_id': 9},
+                }
+              : {'job_id': 7},
+        ),
+      );
+      await openSheet(
+        tester,
+        objectEditing: true,
+        target: const SliceTarget.libraryFile(5, 'bar.stl'),
+        repository: SlicerRepository(testDio()..httpClientAdapter = server),
+        presets: const UnifiedPresets(
+          printers: [
+            SlicerPreset(source: 'standard', id: printer, name: printer),
+          ],
+          processes: [
+            SlicerPreset(source: 'standard', id: process, name: process),
+          ],
+          filaments: [SlicerPreset(source: 'standard', id: pla, name: pla)],
+        ),
+      );
+      await openEditor(tester);
+      // The bar is 60 long on X: a quarter turn about Y stands it up.
+      await tapInEditor(tester, turn(90, 'Y'));
+      await done(tester);
+      await tester.tap(byLogId('slice.submit'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expectSentAsRecorded('slice_objects', writesOf(server.requests));
+    });
+
     testWidgets('a drag on the model fills the fields, and a reset empties '
         'the request', (tester) async {
       await openSheet(tester, objectEditing: true, target: stlFile);
