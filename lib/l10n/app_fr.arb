@@ -5568,5 +5568,9 @@
   "certUnavailable": "Impossible de lire le certificat du serveur.",
   "certHintClock": "Vérifiez le serveur et l'horloge de ce téléphone.",
   "queueSettingsWakeTitle": "Allumer une imprimante qui attend son plateau",
-  "queueSettingsWakeDesc": "Pour un travail en file d'une seule imprimante. Désactivé : une imprimante éteinte reste éteinte jusqu'à la confirmation du plateau. Activé : elle est allumée quand même, par exemple pour vérifier le plateau avec sa caméra."
+  "queueSettingsWakeDesc": "Pour un travail en file d'une seule imprimante. Désactivé : une imprimante éteinte reste éteinte jusqu'à la confirmation du plateau. Activé : elle est allumée quand même, par exemple pour vérifier le plateau avec sa caméra.",
+  "archiveSettingsTitle": "Archive",
+  "serverSettingsArchiveSubtitle": "Timelapses sur l'imprimante",
+  "archiveDeleteTimelapseTitle": "Supprimer les timelapses de l'imprimante",
+  "archiveDeleteTimelapseDesc": "Un timelapse est supprimé du stockage de l'imprimante une fois dans l'archive et sa taille vérifiée. Désactivé laisse les vidéos sur l'imprimante."
 }

@@ -67,6 +67,18 @@ void main() {
     expect(find.text(pl.pauseWarningTitle), findsNothing);
   });
 
+  testWidgets('the archive entry is offered only to a server that answers '
+      'its key', (tester) async {
+    await pumpHub(
+      tester,
+      serverSettings: {'delete_timelapse_from_printer': false},
+    );
+    expect(find.text(pl.archiveSettingsTitle), findsOneWidget);
+
+    await pumpHub(tester, serverSettings: {'queue_shortest_first': true});
+    expect(find.text(pl.archiveSettingsTitle), findsNothing);
+  });
+
   testWidgets('WLED is offered on a server that keeps the mapping', (
     tester,
   ) async {

@@ -12879,4 +12879,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get queueSettingsWakeDesc =>
       'For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.';
+
+  @override
+  String get archiveSettingsTitle => 'Archive';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses kept on the printer';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Delete timelapses from the printer';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'A timelapse is removed from the printer\'s storage once it is in the archive and its size is checked. Off keeps the videos on the printer.';
 }

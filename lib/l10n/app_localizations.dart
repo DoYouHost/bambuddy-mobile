@@ -21151,6 +21151,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.'**
   String get queueSettingsWakeDesc;
+
+  /// Title of the archive settings screen and of its entry in the server settings hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get archiveSettingsTitle;
+
+  /// Subtitle of the Archive entry in the server settings hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Timelapses kept on the printer'**
+  String get serverSettingsArchiveSubtitle;
+
+  /// Title of the switch that makes the server delete a timelapse from the printer once it is archived.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete timelapses from the printer'**
+  String get archiveDeleteTimelapseTitle;
+
+  /// Explains the delete-timelapses switch, including that off keeps them.
+  ///
+  /// In en, this message translates to:
+  /// **'A timelapse is removed from the printer\'s storage once it is in the archive and its size is checked. Off keeps the videos on the printer.'**
+  String get archiveDeleteTimelapseDesc;
 }
 
 class _AppLocalizationsDelegate

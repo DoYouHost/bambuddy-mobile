@@ -59,6 +59,19 @@ class ServerSettingsScreen extends ConsumerWidget {
                 onTap: () => context.push('/settings/pause-warning'),
                 id: 'server_settings.pause_warning',
               ),
+            if (ref
+                    .watch(queueSettingsProvider)
+                    .value
+                    ?.known
+                    .contains(QueueSetting.deleteTimelapse) ??
+                false)
+              SettingsEntryTile(
+                icon: Icons.archive_outlined,
+                title: l10n.archiveSettingsTitle,
+                subtitle: l10n.serverSettingsArchiveSubtitle,
+                onTap: () => context.push('/settings/archive'),
+                id: 'server_settings.archive',
+              ),
             SettingsEntryTile(
               icon: Icons.build_outlined,
               title: l10n.maintenanceSettingsTitle,

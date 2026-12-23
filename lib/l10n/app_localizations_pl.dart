@@ -13109,4 +13109,17 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get queueSettingsWakeDesc =>
       'Dotyczy zadania w kolejce jednej drukarki. Wyłączone: wyłączona drukarka zostaje wyłączona, dopóki stół nie zostanie potwierdzony. Włączone: zostanie włączona mimo to, np. żeby sprawdzić stół w kamerze.';
+
+  @override
+  String get archiveSettingsTitle => 'Archiwum';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapse na drukarce';
+
+  @override
+  String get archiveDeleteTimelapseTitle => 'Usuwaj timelapse z drukarki';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Timelapse znika z pamięci drukarki, gdy trafi do archiwum i zgodzi się jego rozmiar. Wyłączone zostawia filmy na drukarce.';
 }

@@ -4879,5 +4879,9 @@
   "certUnavailable": "Nie udało się odczytać certyfikatu z serwera.",
   "certHintClock": "Sprawdź serwer i zegar w telefonie.",
   "queueSettingsWakeTitle": "Włączaj drukarkę czekającą na stół",
-  "queueSettingsWakeDesc": "Dotyczy zadania w kolejce jednej drukarki. Wyłączone: wyłączona drukarka zostaje wyłączona, dopóki stół nie zostanie potwierdzony. Włączone: zostanie włączona mimo to, np. żeby sprawdzić stół w kamerze."
+  "queueSettingsWakeDesc": "Dotyczy zadania w kolejce jednej drukarki. Wyłączone: wyłączona drukarka zostaje wyłączona, dopóki stół nie zostanie potwierdzony. Włączone: zostanie włączona mimo to, np. żeby sprawdzić stół w kamerze.",
+  "archiveSettingsTitle": "Archiwum",
+  "serverSettingsArchiveSubtitle": "Timelapse na drukarce",
+  "archiveDeleteTimelapseTitle": "Usuwaj timelapse z drukarki",
+  "archiveDeleteTimelapseDesc": "Timelapse znika z pamięci drukarki, gdy trafi do archiwum i zgodzi się jego rozmiar. Wyłączone zostawia filmy na drukarce."
 }

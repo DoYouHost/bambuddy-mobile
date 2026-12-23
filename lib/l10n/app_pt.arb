@@ -3501,5 +3501,9 @@
   "certUnavailable": "Não foi possível ler o certificado do servidor.",
   "certHintClock": "Verifique o servidor e o relógio deste telemóvel.",
   "queueSettingsWakeTitle": "Ligar uma impressora à espera da placa",
-  "queueSettingsWakeDesc": "Para um trabalho em fila numa só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: liga-se na mesma, por exemplo para verificar a placa na câmara."
+  "queueSettingsWakeDesc": "Para um trabalho em fila numa só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: liga-se na mesma, por exemplo para verificar a placa na câmara.",
+  "archiveSettingsTitle": "Arquivo",
+  "serverSettingsArchiveSubtitle": "Timelapses na impressora",
+  "archiveDeleteTimelapseTitle": "Apagar os timelapses da impressora",
+  "archiveDeleteTimelapseDesc": "Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o seu tamanho foi verificado. Desativado mantém os vídeos na impressora."
 }

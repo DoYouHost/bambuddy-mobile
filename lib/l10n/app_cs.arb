@@ -3588,5 +3588,9 @@
   "certUnavailable": "Certifikát se nepodařilo načíst ze serveru.",
   "certHintClock": "Zkontroluj server a hodiny v tomto telefonu.",
   "queueSettingsWakeTitle": "Zapnout tiskárnu čekající na podložku",
-  "queueSettingsWakeDesc": "Pro úlohu zařazenou na jednu tiskárnu. Vypnuto: vypnutá tiskárna zůstane vypnutá, dokud není potvrzena podložka. Zapnuto: zapne se i tak, například ke kontrole podložky kamerou."
+  "queueSettingsWakeDesc": "Pro úlohu zařazenou na jednu tiskárnu. Vypnuto: vypnutá tiskárna zůstane vypnutá, dokud není potvrzena podložka. Zapnuto: zapne se i tak, například ke kontrole podložky kamerou.",
+  "archiveSettingsTitle": "Archiv",
+  "serverSettingsArchiveSubtitle": "Časosběry na tiskárně",
+  "archiveDeleteTimelapseTitle": "Mazat časosběry z tiskárny",
+  "archiveDeleteTimelapseDesc": "Časosběr se z úložiště tiskárny odstraní, jakmile je v archivu a ověří se jeho velikost. Vypnuto nechá videa na tiskárně."
 }

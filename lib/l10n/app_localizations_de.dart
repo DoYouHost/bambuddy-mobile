@@ -13010,4 +13010,17 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get queueSettingsWakeDesc =>
       'Für einen Auftrag, der auf einen Drucker eingereiht ist. Aus: Ein ausgeschalteter Drucker bleibt aus, bis die Platte bestätigt ist. An: Er wird trotzdem eingeschaltet, zum Beispiel um die Platte per Kamera zu prüfen.';
+
+  @override
+  String get archiveSettingsTitle => 'Archiv';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Zeitraffer auf dem Drucker';
+
+  @override
+  String get archiveDeleteTimelapseTitle => 'Zeitraffer vom Drucker löschen';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Ein Zeitraffer wird aus dem Speicher des Druckers gelöscht, sobald er im Archiv liegt und seine Größe geprüft ist. Aus lässt die Videos auf dem Drucker.';
 }

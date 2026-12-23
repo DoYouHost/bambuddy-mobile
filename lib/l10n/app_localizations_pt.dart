@@ -13008,6 +13008,20 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get queueSettingsWakeDesc =>
       'Para um trabalho em fila numa só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: liga-se na mesma, por exemplo para verificar a placa na câmara.';
+
+  @override
+  String get archiveSettingsTitle => 'Arquivo';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses na impressora';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Apagar os timelapses da impressora';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o seu tamanho foi verificado. Desativado mantém os vídeos na impressora.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26023,4 +26037,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get queueSettingsWakeDesc =>
       'Para um trabalho na fila de uma só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: ela liga mesmo assim, por exemplo para verificar a placa pela câmera.';
+
+  @override
+  String get archiveSettingsTitle => 'Arquivo';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses na impressora';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Apagar os timelapses da impressora';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o tamanho foi verificado. Desativado mantém os vídeos na impressora.';
 }

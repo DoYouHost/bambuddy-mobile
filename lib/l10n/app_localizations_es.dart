@@ -13049,4 +13049,18 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get queueSettingsWakeDesc =>
       'Para un trabajo en cola de una impresora. Desactivado: una impresora apagada sigue apagada hasta que se confirme la placa. Activado: se enciende igualmente, por ejemplo para revisar la placa con su cámara.';
+
+  @override
+  String get archiveSettingsTitle => 'Archivo';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses en la impresora';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Borrar los timelapses de la impresora';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Un timelapse se borra del almacenamiento de la impresora cuando ya está en el archivo y se ha comprobado su tamaño. Desactivado deja los vídeos en la impresora.';
 }

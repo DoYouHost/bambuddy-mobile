@@ -92,6 +92,15 @@ nothing and say nothing. `Printer.servesDispatchPriority` is the `dispatch_prior
   its own text box, and a refusal that arrives before the next frame leaves the value
   unchanged for Flutter, so only the counter redraws it.
 
+### Archive: delete timelapses from the printer
+
+`delete_timelapse_from_printer` (server #2842, off by default) makes the server delete a
+timelapse from the printer's storage once it is in the archive and its size is checked.
+It rides on the same machinery as the pause warning: a `QueueSetting`, offered in the hub
+(`ArchiveSettingsScreen`) only when `GET /settings` answers the key, locked by
+`serverSettingsLockProvider`. The delete cannot be undone, so the row's own text says that
+off keeps the videos; the web adds no confirmation either.
+
 ### Pause warning
 
 `pause_warning_minutes` (server #2984, 1 to 120, default 5) is how long before a slicer

@@ -13008,4 +13008,17 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get queueSettingsWakeDesc =>
       'Pro úlohu zařazenou na jednu tiskárnu. Vypnuto: vypnutá tiskárna zůstane vypnutá, dokud není potvrzena podložka. Zapnuto: zapne se i tak, například ke kontrole podložky kamerou.';
+
+  @override
+  String get archiveSettingsTitle => 'Archiv';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Časosběry na tiskárně';
+
+  @override
+  String get archiveDeleteTimelapseTitle => 'Mazat časosběry z tiskárny';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Časosběr se z úložiště tiskárny odstraní, jakmile je v archivu a ověří se jeho velikost. Vypnuto nechá videa na tiskárně.';
 }

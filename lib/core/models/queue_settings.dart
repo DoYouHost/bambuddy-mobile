@@ -31,6 +31,9 @@ enum QueueSetting {
   // warn (#2984). It rides on this block's writer, gate and lock — the same
   // `PUT /settings/`, key-presence gate and denied-to-API-keys rule.
   pauseWarningMinutes.number('pause_warning_minutes', min: 1, max: 120),
+  // Not a queue setting either: whether the server deletes a timelapse from the
+  // printer once it is archived (#2842). Same writer, gate and lock.
+  deleteTimelapse('delete_timelapse_from_printer'),
   // Which printer an "Any model" job takes (#2915), a [ModelDispatchOrder]. The
   // one setting here that is neither a flag nor a number.
   dispatchOrder.choice('model_dispatch_order');

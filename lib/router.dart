@@ -33,6 +33,7 @@ import 'features/maintenance/maintenance_settings.dart';
 import 'features/alarm/alarm_settings_screen.dart';
 import 'features/notifications/notification_settings_screen.dart';
 import 'features/inventory/profile_defaults_screen.dart';
+import 'features/settings/archive_settings_screen.dart';
 import 'features/settings/pause_warning_screen.dart';
 import 'features/settings/queue_settings_screen.dart';
 import 'features/settings/server_label_printer_screen.dart';
@@ -190,6 +191,10 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/settings/pause-warning',
         builder: (_, _) => const PauseWarningScreen(),
+      ),
+      GoRoute(
+        path: '/settings/archive',
+        builder: (_, _) => const ArchiveSettingsScreen(),
       ),
       GoRoute(
         path: '/settings/profile-defaults',

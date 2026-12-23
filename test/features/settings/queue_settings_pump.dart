@@ -3,6 +3,7 @@ import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/features/settings/queue_settings_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
@@ -17,6 +18,7 @@ Future<RequestLog> pumpQueueSettings(
   AuthMode authMode = AuthMode.none,
   double textScale = 1,
   void Function(DioAdapter server)? routes,
+  Widget screen = const QueueSettingsScreen(),
 }) async {
   usePhoneWindow(tester, dp: 2400);
   final dio = testDio();
@@ -26,7 +28,7 @@ Future<RequestLog> pumpQueueSettings(
   final log = captureRequests(dio);
   await pumpPhone(
     tester,
-    const QueueSettingsScreen(),
+    screen,
     builder: textScaled(textScale),
     overrides: [
       fakeServerProfileOverride(authMode: authMode),

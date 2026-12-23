@@ -9856,5 +9856,21 @@
   "certUnavailable": "The certificate could not be read from the server.",
   "certHintClock": "Check the server, and this phone's clock.",
   "queueSettingsWakeTitle": "Switch on a printer waiting for its plate",
-  "queueSettingsWakeDesc": "For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera."
+  "queueSettingsWakeDesc": "For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.",
+  "archiveSettingsTitle": "Archive",
+  "@archiveSettingsTitle": {
+    "description": "Title of the archive settings screen and of its entry in the server settings hub."
+  },
+  "serverSettingsArchiveSubtitle": "Timelapses kept on the printer",
+  "@serverSettingsArchiveSubtitle": {
+    "description": "Subtitle of the Archive entry in the server settings hub."
+  },
+  "archiveDeleteTimelapseTitle": "Delete timelapses from the printer",
+  "@archiveDeleteTimelapseTitle": {
+    "description": "Title of the switch that makes the server delete a timelapse from the printer once it is archived."
+  },
+  "archiveDeleteTimelapseDesc": "A timelapse is removed from the printer's storage once it is in the archive and its size is checked. Off keeps the videos on the printer.",
+  "@archiveDeleteTimelapseDesc": {
+    "description": "Explains the delete-timelapses switch, including that off keeps them."
+  }
 }

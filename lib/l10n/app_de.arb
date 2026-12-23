@@ -5568,5 +5568,9 @@
   "certUnavailable": "Das Zertifikat konnte nicht vom Server gelesen werden.",
   "certHintClock": "Prüfe den Server und die Uhr dieses Telefons.",
   "queueSettingsWakeTitle": "Drucker einschalten, der auf die Platte wartet",
-  "queueSettingsWakeDesc": "Für einen Auftrag, der auf einen Drucker eingereiht ist. Aus: Ein ausgeschalteter Drucker bleibt aus, bis die Platte bestätigt ist. An: Er wird trotzdem eingeschaltet, zum Beispiel um die Platte per Kamera zu prüfen."
+  "queueSettingsWakeDesc": "Für einen Auftrag, der auf einen Drucker eingereiht ist. Aus: Ein ausgeschalteter Drucker bleibt aus, bis die Platte bestätigt ist. An: Er wird trotzdem eingeschaltet, zum Beispiel um die Platte per Kamera zu prüfen.",
+  "archiveSettingsTitle": "Archiv",
+  "serverSettingsArchiveSubtitle": "Zeitraffer auf dem Drucker",
+  "archiveDeleteTimelapseTitle": "Zeitraffer vom Drucker löschen",
+  "archiveDeleteTimelapseDesc": "Ein Zeitraffer wird aus dem Speicher des Druckers gelöscht, sobald er im Archiv liegt und seine Größe geprüft ist. Aus lässt die Videos auf dem Drucker."
 }

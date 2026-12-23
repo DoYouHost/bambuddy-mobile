@@ -12317,4 +12317,17 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get queueSettingsWakeDesc =>
       '针对排在某一台打印机上的任务。关闭：已关机的打印机会一直保持关机，直到确认打印板。开启：仍会开机，例如通过摄像头检查打印板。';
+
+  @override
+  String get archiveSettingsTitle => '归档';
+
+  @override
+  String get serverSettingsArchiveSubtitle => '保存在打印机上的延时摄影';
+
+  @override
+  String get archiveDeleteTimelapseTitle => '从打印机删除延时摄影';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      '延时摄影存入归档并核对大小后，会从打印机存储中删除。关闭则把视频保留在打印机上。';
 }

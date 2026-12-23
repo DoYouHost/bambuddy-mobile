@@ -13145,4 +13145,18 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get queueSettingsWakeDesc =>
       'Pour un travail en file d\'une seule imprimante. Désactivé : une imprimante éteinte reste éteinte jusqu\'à la confirmation du plateau. Activé : elle est allumée quand même, par exemple pour vérifier le plateau avec sa caméra.';
+
+  @override
+  String get archiveSettingsTitle => 'Archive';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses sur l\'imprimante';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Supprimer les timelapses de l\'imprimante';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Un timelapse est supprimé du stockage de l\'imprimante une fois dans l\'archive et sa taille vérifiée. Désactivé laisse les vidéos sur l\'imprimante.';
 }
