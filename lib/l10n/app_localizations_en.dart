@@ -12917,7 +12917,4 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Also print on';
-
-  @override
-  String get queueEditNoPrintersInLocation => 'No printers in this location';
 }

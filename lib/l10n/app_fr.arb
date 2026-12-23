@@ -5578,6 +5578,5 @@
   "sliceAllPlatesSeparateHint": "Les filaments couvrent chaque emplacement du projet.",
   "sliceAllPlatesSeparate": "Découper {count} plateaux en fichiers séparés",
   "sliceDoneFiles": "Enregistré en {count} fichiers",
-  "queueEditAlsoPrintOn": "Imprimer aussi sur",
-  "queueEditNoPrintersInLocation": "Aucune imprimante à cet emplacement"
+  "queueEditAlsoPrintOn": "Imprimer aussi sur"
 }

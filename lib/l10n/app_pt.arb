@@ -3511,6 +3511,5 @@
   "sliceAllPlatesSeparateHint": "Os filamentos cobrem todos os slots do projeto.",
   "sliceAllPlatesSeparate": "Fatiar {count} placas em ficheiros separados",
   "sliceDoneFiles": "Guardado em {count} ficheiros",
-  "queueEditAlsoPrintOn": "Imprimir também em",
-  "queueEditNoPrintersInLocation": "Não há impressoras neste local"
+  "queueEditAlsoPrintOn": "Imprimir também em"
 }

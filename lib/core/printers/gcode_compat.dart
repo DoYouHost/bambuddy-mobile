@@ -54,9 +54,11 @@ List<String> extraTargetCandidates({
   required List<String> models,
 }) {
   if (target == null || target.isEmpty) return const [];
+  // Printers spelling one model in two cases are one model to the server.
+  final seen = {target.toLowerCase()};
   return [
     for (final m in models)
-      if (m.toLowerCase() != target.toLowerCase() &&
+      if (seen.add(m.toLowerCase()) &&
           isGcodeCompatible(target, m) &&
           isGcodeCompatible(slicedFor, m))
         m,

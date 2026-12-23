@@ -9906,9 +9906,5 @@
   "queueEditAlsoPrintOn": "Also print on",
   "@queueEditAlsoPrintOn": {
     "description": "Queue form, over the chips of more models an 'Any X1C' job may run on (web: printModal.printerSelector.alsoModels)"
-  },
-  "queueEditNoPrintersInLocation": "No printers in this location",
-  "@queueEditNoPrintersInLocation": {
-    "description": "Under the printer picker when the location filter leaves no printer"
   }
 }

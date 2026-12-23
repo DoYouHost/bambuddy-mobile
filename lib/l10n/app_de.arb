@@ -5578,6 +5578,5 @@
   "sliceAllPlatesSeparateHint": "Die Filamente decken jeden Slot des Projekts ab.",
   "sliceAllPlatesSeparate": "{count} Druckplatten als einzelne Dateien slicen",
   "sliceDoneFiles": "Als {count} Dateien gespeichert",
-  "queueEditAlsoPrintOn": "Auch drucken auf",
-  "queueEditNoPrintersInLocation": "Keine Drucker an diesem Standort"
+  "queueEditAlsoPrintOn": "Auch drucken auf"
 }

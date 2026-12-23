@@ -12352,7 +12352,4 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => '同时可在以下机型打印';
-
-  @override
-  String get queueEditNoPrintersInLocation => '此位置没有打印机';
 }

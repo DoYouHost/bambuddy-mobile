@@ -186,6 +186,17 @@ void main() {
       );
     });
 
+    test('one model in two spellings is offered once', () {
+      expect(
+        extraTargetCandidates(
+          target: 'X1C',
+          slicedFor: null,
+          models: const ['P1S', 'p1s'],
+        ),
+        ['P1S'],
+      );
+    });
+
     test('the file narrows the family too', () {
       expect(
         extraTargetCandidates(target: 'X1C', slicedFor: 'A1', models: models),

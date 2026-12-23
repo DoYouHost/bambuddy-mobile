@@ -5578,6 +5578,5 @@
   "sliceAllPlatesSeparateHint": "Los filamentos cubren cada ranura del proyecto.",
   "sliceAllPlatesSeparate": "Laminar {count} placas en archivos separados",
   "sliceDoneFiles": "Guardado en {count} archivos",
-  "queueEditAlsoPrintOn": "Imprimir también en",
-  "queueEditNoPrintersInLocation": "No hay impresoras en esta ubicación"
+  "queueEditAlsoPrintOn": "Imprimir también en"
 }

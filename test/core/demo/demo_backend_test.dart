@@ -3906,6 +3906,32 @@ void main() {
     });
   });
 
+  test(
+    'more models on a queue job are kept and refused as the server does',
+    () async {
+      final queue = QueueRepository(dio);
+      Future<List<String>> extras() async => (await queue.fetch())
+          .firstWhere((i) => i.id == 107)
+          .extraTargetModels;
+
+      // The same target in another case keeps them.
+      await queue.updateItem(107, targetModel: 'x1c');
+      expect(await extras(), ['P1S']);
+
+      await queue.updateItem(107, extraTargetModels: null);
+      expect(await extras(), isEmpty);
+      await queue.updateItem(107, extraTargetModels: ['P1S', 'p1s', 'X1C']);
+      expect(await extras(), ['P1S']);
+
+      await expectLater(
+        queue.updateItem(107, extraTargetModels: ['A1 mini']),
+        throwsA(isA<AppApiException>()),
+      );
+      await queue.updateItem(107, targetModel: 'P1S');
+      expect(await extras(), isEmpty);
+    },
+  );
+
   group('server-side slicing (files the slice in — keep last)', () {
     late SlicerRepository slicer;
     setUp(() => slicer = SlicerRepository(dio));

@@ -13047,8 +13047,4 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Auch drucken auf';
-
-  @override
-  String get queueEditNoPrintersInLocation =>
-      'Keine Drucker an diesem Standort';
 }

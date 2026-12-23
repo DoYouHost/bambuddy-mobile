@@ -13046,9 +13046,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Imprimir também em';
-
-  @override
-  String get queueEditNoPrintersInLocation => 'Não há impressoras neste local';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26102,7 +26099,4 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get queueEditAlsoPrintOn => 'Imprimir também em';
-
-  @override
-  String get queueEditNoPrintersInLocation => 'Não há impressoras neste local';
 }

@@ -539,8 +539,14 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
               (value: true, label: anyLabel, icon: Icons.groups_outlined),
             ],
             onChanged: (v) => setState(() {
+              // Only the ticks on screen: a model with no chip (its printers
+              // off, the gate not settled) stays.
+              if (!v) {
+                _extraModels.removeAll(
+                  _extraCandidates(watch: false).map((m) => m.toLowerCase()),
+                );
+              }
               _modelMode = v;
-              if (!v) _extraModels.clear();
               if (v) {
                 _targetModel ??= modelFixed
                     ? slicedModel
@@ -631,14 +637,6 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         ),
         const SizedBox(height: DashSpace.md),
         picker,
-        if (listed.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: DashSpace.sm),
-            child: Text(
-              l10n.queueEditNoPrintersInLocation,
-              style: t.bodyPlain.copyWith(color: t.textTertiary),
-            ),
-          ),
       ],
     );
   }

@@ -4889,6 +4889,5 @@
   "sliceAllPlatesSeparateHint": "Filamenty obejmują każdy slot projektu.",
   "sliceAllPlatesSeparate": "Potnij płyty do osobnych plików ({count})",
   "sliceDoneFiles": "Zapisane pliki: {count}",
-  "queueEditAlsoPrintOn": "Drukuj też na",
-  "queueEditNoPrintersInLocation": "Brak drukarek w tej lokalizacji"
+  "queueEditAlsoPrintOn": "Drukuj też na"
 }

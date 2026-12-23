@@ -135,6 +135,17 @@ void main() {
     expect(tester.widget<FilterChip>(chip('P1S')).selected, isFalse);
   });
 
+  testWidgets('a model with no chip survives the same trip', (tester) async {
+    // The P1P's only printer is inactive.
+    await open(tester, stored(['P1P']), edit: true);
+    await tester.tap(find.text(pl.queueEditSpecificPrinter));
+    await tester.pumpAndSettle();
+    await anyModel(tester);
+    await save(tester);
+
+    expect(written(), isNot(contains('extra_target_models')));
+  });
+
   testWidgets('the location filter narrows the printers, keeping the picked', (
     tester,
   ) async {

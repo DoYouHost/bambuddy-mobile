@@ -630,6 +630,15 @@ void main() {
       }
     });
 
+    test('are not sent without a target model', () {
+      expect(
+        const QueueCreateOptions(
+          extraTargetModels: ['P1S'],
+        ).toJson(triState: true),
+        isNot(contains('extra_target_models')),
+      );
+    });
+
     test('survive the order the copies are filed under', () {
       final options = extras.withOrder(
         plateId: null,

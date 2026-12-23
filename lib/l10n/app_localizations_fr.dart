@@ -13183,8 +13183,4 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Imprimer aussi sur';
-
-  @override
-  String get queueEditNoPrintersInLocation =>
-      'Aucune imprimante à cet emplacement';
 }

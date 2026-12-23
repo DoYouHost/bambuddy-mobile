@@ -168,7 +168,8 @@ class QueueCreateOptions {
   /// cannot keep is sent as the state the form was showing rather than omitted.
   Map<String, dynamic> toJson({required bool triState}) => <String, dynamic>{
     'target_model': ?targetModel,
-    if (extraTargetModels case final models? when models.isNotEmpty)
+    if (extraTargetModels case final models?
+        when targetModel != null && models.isNotEmpty)
       'extra_target_models': models,
     'target_location': ?targetLocation,
     'filament_overrides': ?filamentOverrides,

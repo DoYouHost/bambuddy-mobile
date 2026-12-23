@@ -13045,8 +13045,4 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Tisknout také na';
-
-  @override
-  String get queueEditNoPrintersInLocation =>
-      'V tomto umístění nejsou žádné tiskárny';
 }

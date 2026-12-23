@@ -18,6 +18,7 @@ import '../models/json_utils.dart';
 import '../models/printer_file.dart' show isPrintablePrinterFile;
 import '../models/printer_provider_options.dart';
 import '../models/queue_item.dart' show queueLabelMatches, queueLabelMaxLength;
+import '../printers/gcode_compat.dart';
 import '../printers/model_registry.dart';
 import '../models/pipeline_run.dart';
 import '../models/print_run.dart';
@@ -4931,9 +4932,10 @@ class DemoBackend {
         clearsPlate: clears,
         label: _storedLabel(body['label']),
         targetModel: body['target_model'] as String?,
-        extraTargetModels: [
-          ...?(body['extra_target_models'] as List?)?.cast<String>(),
-        ],
+        extraTargetModels: _extraModelsStored(
+          body['extra_target_models'] as List?,
+          body['target_model'] as String?,
+        ),
         slicedForModel: '${lead?['sliced_for_model'] ?? 'X1C'}',
         variants: [
           for (final (position, f) in variantFiles.indexed)
@@ -5135,12 +5137,26 @@ class DemoBackend {
       if (overBudget != null) return overBudget;
       if (_labelRefusal(body['label']) case final refused?) return refused;
       item['cost_center_id'] = center;
-      // A new target or a printer without a new list drops the models.
+      // As `update_queue_item`: a new list is judged against the job it ends
+      // up as, and a new target or a printer without one drops the models.
+      final target = body.containsKey('target_model')
+          ? body['target_model'] as String?
+          : item['target_model'] as String?;
+      final printer = body.containsKey('printer_id')
+          ? body['printer_id']
+          : item['printer_id'];
       if (body.containsKey('extra_target_models')) {
-        item['extra_target_models'] = body['extra_target_models'];
-      } else if (body['printer_id'] != null ||
-          (body.containsKey('target_model') &&
-              body['target_model'] != item['target_model'])) {
+        final asked = body['extra_target_models'] as List?;
+        if (asked != null && asked.isNotEmpty) {
+          if (_extraModelsRefusal(asked, target, printer, item)
+              case final refused?) {
+            return refused;
+          }
+        }
+        item['extra_target_models'] = _extraModelsStored(asked, target);
+      } else if (printer != null ||
+          target?.toLowerCase() !=
+              (item['target_model'] as String?)?.toLowerCase()) {
         item['extra_target_models'] = const <String>[];
       }
       if (body.containsKey('target_model')) {
@@ -5190,6 +5206,41 @@ class DemoBackend {
   }
 
   int _nextQueueId = 200;
+
+  /// The refusals of `_extra_models_json` the app can run into.
+  DemoResult? _extraModelsRefusal(
+    List<dynamic> asked,
+    String? target,
+    Object? printer,
+    Map<String, dynamic> item,
+  ) {
+    if ((item['variants'] as List?)?.isNotEmpty ?? false) {
+      return demoRefuse(400, 'Cannot combine more models with variants');
+    }
+    if (printer != null || target == null) {
+      return demoRefuse(400, 'More models need a target model');
+    }
+    for (final model in asked.cast<String>()) {
+      if (!isGcodeCompatible(target, model)) {
+        return demoRefuse(400, 'Their G-code is not interchangeable');
+      }
+      if (!_printers.any(
+        (p) => '${p['model']}'.toLowerCase() == model.toLowerCase(),
+      )) {
+        return demoRefuse(400, 'No active printers for model: $model');
+      }
+    }
+    return null;
+  }
+
+  /// The list as the server keeps it: never null, no repeats, not the target.
+  List<String> _extraModelsStored(List<dynamic>? asked, String? target) {
+    final seen = {?target?.toLowerCase()};
+    return [
+      for (final model in asked?.cast<String>() ?? const <String>[])
+        if (seen.add(model.toLowerCase())) model,
+    ];
+  }
 
   /// `POST /queue/duplicate`: a copy of each queued or printing job at the end
   /// of the queue, and a count of the ones it may not copy (not queued or
