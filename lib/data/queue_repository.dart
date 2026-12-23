@@ -828,18 +828,27 @@ class QueueRepository {
   /// Best effort: the start's own error is what the caller has to see, and a
   /// failed restore has nothing better to say than that one.
   Future<void> _restoreAssignment(QueueItem item) async {
+    Future<void> restore(List<String> extras) => _dio.patch<dynamic>(
+      Endpoints.queueItem(item.id),
+      data: {
+        'printer_id': item.printerId,
+        'target_model': item.targetModel,
+        // Giving the job a printer dropped them.
+        if (extras.isNotEmpty) 'extra_target_models': extras,
+        'ams_mapping': item.amsMapping,
+      },
+    );
     try {
-      await _dio.patch<dynamic>(
-        Endpoints.queueItem(item.id),
-        data: {
-          'printer_id': item.printerId,
-          'target_model': item.targetModel,
-          // Giving the job a printer dropped them.
-          if (item.extraTargetModels.isNotEmpty)
-            'extra_target_models': item.extraTargetModels,
-          'ams_mapping': item.amsMapping,
-        },
-      );
+      try {
+        await restore(item.extraTargetModels);
+      } on DioException catch (e) {
+        // A model whose printers are off since refuses the whole edit: the
+        // job goes back to its target without it.
+        if (e.response?.statusCode != 400 || item.extraTargetModels.isEmpty) {
+          rethrow;
+        }
+        await restore(const []);
+      }
     } on DioException {
       // See above.
     }

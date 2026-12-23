@@ -475,6 +475,19 @@ void main() {
       expect(preview.state!.edits, isEmpty);
     });
 
+    testWidgets('an emptied field stays empty while it is typed into', (
+      tester,
+    ) async {
+      await openSheet(tester, objectEditing: true, target: stlFile);
+      await openEditor(tester);
+      await tester.enterText(field('X'), '90');
+      await tester.enterText(field('X'), '');
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<TextField>(field('X')).controller!.text, isEmpty);
+      expect(preview.state!.edits, isEmpty);
+    });
+
     testWidgets('a reset clears a half-typed number', (tester) async {
       await openSheet(tester, objectEditing: true, target: stlFile);
       await openEditor(tester);

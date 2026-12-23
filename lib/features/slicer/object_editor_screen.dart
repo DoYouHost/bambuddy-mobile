@@ -423,9 +423,13 @@ class _NumberFieldState extends State<_NumberField> {
   void didUpdateWidget(_NumberField old) {
     super.didUpdateWidget(old);
     if (widget.value == old.value) return;
+    // A field emptied to type a new number reads as 0, and stays empty.
+    if (_focus.hasFocus && _text.text.trim().isEmpty && widget.value == 0) {
+      return;
+    }
     // Half-typed (`-`) is no number, and gives way to the new value.
     final typed = parseUserDecimal(_text.text);
-    // A typed 270 is kept as -90 on screen until the field is left.
+    // A typed 270 stays as typed until the field is left, then reads -90.
     if (widget.isAngle &&
         _focus.hasFocus &&
         typed != null &&

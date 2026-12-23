@@ -178,6 +178,19 @@ void main() {
       expect(row['reason'], isNull);
     });
 
+    test('another status keeps its sentence', () async {
+      ActionOutcome.failed(
+        const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 409,
+          detail: 'Printer is busy',
+        ),
+        action: 'queue.start',
+      );
+
+      expect((await failures()).single['reason'], 'Printer is busy');
+    });
+
     test('a success writes nothing', () async {
       expect(ActionOutcome.ok.isOk, isTrue);
       expect(await failures(), isEmpty);

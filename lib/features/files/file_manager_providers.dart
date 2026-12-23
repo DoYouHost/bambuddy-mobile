@@ -436,7 +436,11 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
       current = state.value;
       if (current != null) {
         state = AsyncValue.data(
-          current.copyWith(searching: false, fetchFailed: true),
+          current.copyWith(
+            searching: false,
+            // Not over a list a refresh read while this one was failing.
+            fetchFailed: current.allFiles == null,
+          ),
         );
       }
     } finally {

@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -5255,14 +5256,16 @@ class DemoBackend {
           !isGcodeCompatible(slicedFor, model)) {
         return refuse('Their G-code is not interchangeable');
       }
-      if (!_printers.any(
+      final active = _printers.firstWhereOrNull(
         (p) =>
             p['is_active'] == true &&
             (p['model'] as String?)?.toLowerCase() == model.toLowerCase(),
-      )) {
+      );
+      if (active == null) {
         return refuse('No active printers for model: $model');
       }
-      models.add(model);
+      // In the printers' spelling, as the server stores it.
+      models.add(active['model'] as String);
     }
     return (models: models, refused: null);
   }

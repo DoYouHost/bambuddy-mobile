@@ -233,7 +233,7 @@ class _ObjectPreviewState extends ConsumerState<_ObjectPreview> {
       bundle: bundle,
       config: {
         'url': profile.isDemo ? demoModelUrl() : source.gcodeUrl,
-        'headers': source.headers,
+        'headers': profile.isDemo ? const <String, String>{} : source.headers,
         'fileType': widget.source.isStl || profile.isDemo ? 'stl' : '3mf',
         'colors': widget.source.colours,
         'dark': dark,
@@ -246,6 +246,13 @@ class _ObjectPreviewState extends ConsumerState<_ObjectPreview> {
       background: background,
       channel: _channel,
       onMessage: (m) => _onMessage(m.message),
+      navigation: NavigationDelegate(
+        // A main-frame error is this page failing; the model request is the
+        // page's own, and it reports that one itself.
+        onWebResourceError: (error) {
+          if (error.isForMainFrame == true) _fail(const PreviewFailed());
+        },
+      ),
     );
     _watchdog = Timer(_timeout, () => _fail(const PreviewFailed()));
     setState(() => _controller = controller);

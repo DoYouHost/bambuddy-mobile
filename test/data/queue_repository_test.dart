@@ -612,6 +612,39 @@ void main() {
   });
 
   group('more models a job may run on (#2590)', () {
+    test('a refused start puts the job back without a model whose printers '
+        'are off', () async {
+      final dio = testDio();
+      final server = ScriptedAdapter((o) {
+        final body = o.data;
+        if (o.path.endsWith('/start')) {
+          return jsonReply({'detail': 'short of filament'}, 409);
+        }
+        if (body is Map && body.containsKey('extra_target_models')) {
+          return jsonReply({'detail': 'No active printers'}, 400);
+        }
+        return jsonReply({'id': 7});
+      });
+      dio.httpClientAdapter = server;
+      final job = QueueItem.fromJson({
+        'id': 7,
+        'position': 1,
+        'status': 'pending',
+        'target_model': 'X1C',
+        'extra_target_models': ['P1S'],
+      });
+
+      await expectLater(
+        QueueRepository(dio).startOnPrinter(job, 1),
+        throwsA(isA<AppApiException>()),
+      );
+
+      final last = server.requests.last.data as Map<String, dynamic>;
+      expect(last['target_model'], 'X1C');
+      expect(last['printer_id'], isNull);
+      expect(last, isNot(contains('extra_target_models')));
+    });
+
     const extras = QueueCreateOptions(
       targetModel: 'X1C',
       extraTargetModels: ['P1S'],

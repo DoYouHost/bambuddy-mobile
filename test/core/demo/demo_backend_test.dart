@@ -3914,6 +3914,8 @@ void main() {
           .firstWhere((i) => i.id == 107)
           .extraTargetModels;
 
+      await queue.updateItem(107, extraTargetModels: ['p1s']);
+      expect(await extras(), ['P1S']);
       // The same target in another case keeps them.
       await queue.updateItem(107, targetModel: 'x1c');
       expect(await extras(), ['P1S']);

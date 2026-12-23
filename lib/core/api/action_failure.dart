@@ -34,7 +34,10 @@ void recordActionFailure(
       // that clipping can take the end off. Never a 400's: it echoes what the
       // user sent (a host, a file name), which the `http` lane keeps out of the
       // bodies of `/makerworld/*` and the like on purpose.
-      'reason': error.code == AppErrorCode.badResponse ? null : error.detail,
+      'reason':
+          error.code == AppErrorCode.badResponse && error.statusCode == 400
+          ? null
+          : error.detail,
       // Written only in the negative, like `http`'s `empty`: the ordinary row
       // is the one that reached somebody, and it stays short.
       'shown': shown ? null : false,
