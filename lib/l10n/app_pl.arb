@@ -4888,5 +4888,7 @@
   "sliceOnePerPlateHint": "Każda płyta w osobnym pliku z numerem.",
   "sliceAllPlatesSeparateHint": "Filamenty obejmują każdy slot projektu.",
   "sliceAllPlatesSeparate": "Potnij płyty do osobnych plików ({count})",
-  "sliceDoneFiles": "Zapisane pliki: {count}"
+  "sliceDoneFiles": "Zapisane pliki: {count}",
+  "queueEditAlsoPrintOn": "Drukuj też na",
+  "queueEditNoPrintersInLocation": "Brak drukarek w tej lokalizacji"
 }

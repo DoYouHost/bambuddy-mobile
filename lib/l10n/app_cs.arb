@@ -3597,5 +3597,7 @@
   "sliceOnePerPlateHint": "Každá podložka jako vlastní očíslovaný soubor.",
   "sliceAllPlatesSeparateHint": "Filamenty pokrývají všechny sloty projektu.",
   "sliceAllPlatesSeparate": "Slicovat podložky do samostatných souborů ({count})",
-  "sliceDoneFiles": "Uložené soubory: {count}"
+  "sliceDoneFiles": "Uložené soubory: {count}",
+  "queueEditAlsoPrintOn": "Tisknout také na",
+  "queueEditNoPrintersInLocation": "V tomto umístění nejsou žádné tiskárny"
 }

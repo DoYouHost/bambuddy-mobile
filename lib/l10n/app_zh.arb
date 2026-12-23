@@ -3559,5 +3559,7 @@
   "sliceOnePerPlateHint": "每块打印板单独保存为带编号的文件。",
   "sliceAllPlatesSeparateHint": "耗材覆盖项目的全部槽位。",
   "sliceAllPlatesSeparate": "将 {count} 块打印板切分为单独的文件",
-  "sliceDoneFiles": "已保存为 {count} 个文件"
+  "sliceDoneFiles": "已保存为 {count} 个文件",
+  "queueEditAlsoPrintOn": "同时可在以下机型打印",
+  "queueEditNoPrintersInLocation": "此位置没有打印机"
 }

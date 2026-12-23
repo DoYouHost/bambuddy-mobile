@@ -13084,4 +13084,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String sliceDoneFiles(int count) {
     return 'Guardado en $count archivos';
   }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Imprimir también en';
+
+  @override
+  String get queueEditNoPrintersInLocation =>
+      'No hay impresoras en esta ubicación';
 }

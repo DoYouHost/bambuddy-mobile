@@ -13142,4 +13142,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String sliceDoneFiles(int count) {
     return 'Zapisane pliki: $count';
   }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Drukuj też na';
+
+  @override
+  String get queueEditNoPrintersInLocation => 'Brak drukarek w tej lokalizacji';
 }

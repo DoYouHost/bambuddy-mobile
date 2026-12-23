@@ -12914,4 +12914,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String sliceDoneFiles(int count) {
     return 'Saved as $count files';
   }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Also print on';
+
+  @override
+  String get queueEditNoPrintersInLocation => 'No printers in this location';
 }

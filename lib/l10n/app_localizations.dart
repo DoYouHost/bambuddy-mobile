@@ -21205,6 +21205,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved as {count} files'**
   String sliceDoneFiles(int count);
+
+  /// Queue form, over the chips of more models an 'Any X1C' job may run on (web: printModal.printerSelector.alsoModels)
+  ///
+  /// In en, this message translates to:
+  /// **'Also print on'**
+  String get queueEditAlsoPrintOn;
+
+  /// Under the printer picker when the location filter leaves no printer
+  ///
+  /// In en, this message translates to:
+  /// **'No printers in this location'**
+  String get queueEditNoPrintersInLocation;
 }
 
 class _AppLocalizationsDelegate

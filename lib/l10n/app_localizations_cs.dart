@@ -13042,4 +13042,11 @@ class AppLocalizationsCs extends AppLocalizations {
   String sliceDoneFiles(int count) {
     return 'Uložené soubory: $count';
   }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Tisknout také na';
+
+  @override
+  String get queueEditNoPrintersInLocation =>
+      'V tomto umístění nejsou žádné tiskárny';
 }

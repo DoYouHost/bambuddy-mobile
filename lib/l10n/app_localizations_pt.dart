@@ -13043,6 +13043,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String sliceDoneFiles(int count) {
     return 'Guardado em $count ficheiros';
   }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Imprimir também em';
+
+  @override
+  String get queueEditNoPrintersInLocation => 'Não há impressoras neste local';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26093,4 +26099,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String sliceDoneFiles(int count) {
     return 'Salvo em $count arquivos';
   }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Imprimir também em';
+
+  @override
+  String get queueEditNoPrintersInLocation => 'Não há impressoras neste local';
 }

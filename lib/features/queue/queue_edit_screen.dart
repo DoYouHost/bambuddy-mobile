@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:app_util/app_util.dart';
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,6 +105,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   late String? _targetModel;
   late String? _targetLocation;
 
+  /// More models the job may run on (#2590), as the chips or the job name them.
+  late final Set<String> _extraModels;
+
+  /// Narrows the printer list only; nothing of it is sent.
+  String? _printerLocation;
+
   // Filament mapping (printer mode). Null = auto/unchanged.
   late List<int>? _amsMapping;
 
@@ -200,6 +207,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         ? it.targetModel
         : it.slicedForModel;
     _targetLocation = it.targetLocation;
+    // They were picked for the stored target, not for a replaced one.
+    _extraModels = {
+      if (_targetModel == it.targetModel)
+        for (final m in it.extraTargetModels) m.toLowerCase(),
+    };
     _amsMapping = it.amsMapping;
     _plateId = it.plateId;
     // Editing shows the item's own toggles. A new job has none, so it starts
@@ -528,6 +540,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             ],
             onChanged: (v) => setState(() {
               _modelMode = v;
+              if (!v) _extraModels.clear();
               if (v) {
                 _targetModel ??= modelFixed
                     ? slicedModel
@@ -570,9 +583,19 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     }
     final sliced = widget.item.slicedForModel;
     final wrong = _wrongPrinterModel(watch: true);
+    final locations = _printerLocations(printers);
+    final location = locations.contains(_printerLocation)
+        ? _printerLocation
+        : null;
+    // The picked printer stays listed, so a pick is never hidden (web
+    // `displayPrinters`).
+    final listed = [
+      for (final p in printers)
+        if (location == null || p.location == location || p.id == _printerId) p,
+    ];
     // A select, not a tile per printer: a farm of twenty would be twenty tiles
     // between the toggle and the rest of the form. Typing narrows it by name.
-    return dashCombo<int>(
+    final picker = dashCombo<int>(
       context,
       id: 'queue_edit.printer_select',
       label: Text(l10n.queueEditPrinter),
@@ -591,7 +614,111 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         _pickedSlots.clear();
         _printerId = id;
       }),
-      entries: [for (final p in printers) _printerEntry(l10n, t, p, sliced)],
+      entries: [for (final p in listed) _printerEntry(l10n, t, p, sliced)],
+    );
+    if (locations.length < 2) return picker;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        dashAnyOrOne<String>(
+          context,
+          id: 'queue_edit.printer_location',
+          label: Text(l10n.queueEditTargetLocation),
+          anyLabel: l10n.queueEditAnyLocation,
+          selected: location,
+          options: [for (final loc in locations) (loc, loc)],
+          onPick: (v) => setState(() => _printerLocation = v),
+        ),
+        const SizedBox(height: DashSpace.md),
+        picker,
+        if (listed.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: DashSpace.sm),
+            child: Text(
+              l10n.queueEditNoPrintersInLocation,
+              style: t.bodyPlain.copyWith(color: t.textTertiary),
+            ),
+          ),
+      ],
+    );
+  }
+
+  List<String> _printerLocations(List<Printer> printers) => <String>{
+    for (final p in printers)
+      if (p.location != null && p.location!.isNotEmpty) p.location!,
+  }.toList()..sort();
+
+  /// The models the job may also run on, offered only where the server takes
+  /// them: not to a job with versions, which names a model for each.
+  List<String> _extraCandidates({required bool watch}) {
+    final offered = watch
+        ? ref.watch(queueExtraModelsProvider)
+        : ref.read(queueExtraModelsProvider);
+    if (!offered.orFalse || !_modelMode || widget.item.isCrossModel) {
+      return const [];
+    }
+    final printers = watch
+        ? ref.watch(printerListProvider)
+        : ref.read(printerListProvider);
+    return extraTargetCandidates(
+      target: _targetModel,
+      slicedFor: widget.item.slicedForModel,
+      // The server refuses a model with no active printer.
+      models: distinctPrinterModels(
+        (printers.value ?? const <Printer>[]).where((p) => p.isActive != false),
+      ),
+    );
+  }
+
+  List<String> _pickedExtras() => [
+    for (final m in _extraCandidates(watch: false))
+      if (_extraModels.contains(m.toLowerCase())) m,
+  ];
+
+  /// Only a change is sent, so saving something else keeps a model whose
+  /// printers are off for now.
+  Object? get _extraModelsUpdate {
+    if (!ref.read(queueExtraModelsProvider).orFalse || !_modelMode) {
+      return kQueueUpdateUnset;
+    }
+    final stored = _targetModel == widget.item.targetModel
+        ? {for (final m in widget.item.extraTargetModels) m.toLowerCase()}
+        : const <String>{};
+    return setEquals(stored, _extraModels)
+        ? kQueueUpdateUnset
+        : _pickedExtras();
+  }
+
+  Widget _extraModelsPicker(AppLocalizations l10n, DashTokens t) {
+    final candidates = _extraCandidates(watch: true);
+    if (candidates.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DashSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.queueEditAlsoPrintOn,
+            style: t.bodyPlain.copyWith(color: t.textSecondary),
+          ),
+          Wrap(
+            spacing: DashSpace.sm,
+            runSpacing: DashSpace.sm,
+            children: [
+              for (final m in candidates)
+                FilterChip(
+                  label: Text(m),
+                  selected: _extraModels.contains(m.toLowerCase()),
+                  onSelected: (on) => setState(
+                    () => on
+                        ? _extraModels.add(m.toLowerCase())
+                        : _extraModels.remove(m.toLowerCase()),
+                  ),
+                ).tagged('queue_edit.extra_model'),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -638,6 +765,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     bool modelFixed,
   ) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!modelFixed && models.isNotEmpty)
           Padding(
@@ -650,6 +778,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   ? _targetModel
                   : null,
               onSelected: (v) => setState(() {
+                if (v != _targetModel) _extraModels.clear();
                 _targetModel = v;
                 _dropOverridesOnRetarget(plateChanged: false);
               }),
@@ -666,6 +795,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
               ],
             ),
           ),
+        _extraModelsPicker(l10n, t),
         dashAnyOrOne<String>(
           context,
           id: 'queue_edit.target_location',
@@ -2254,6 +2384,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         : _modelMode
         ? _targetModel
         : null,
+    extraTargetModels: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _extraModelsUpdate,
     targetLocation: widget.item.isCrossModel
         ? kQueueUpdateUnset
         : _modelMode
@@ -2334,6 +2467,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       confirmOutcomeSticky: _confirmOutcomeSticky,
       buildOptions: () => QueueCreateOptions(
         targetModel: _modelMode ? _targetModel : null,
+        extraTargetModels: _pickedExtras(),
         targetLocation: _modelMode ? _targetLocation : null,
         filamentOverrides: _modelMode
             ? _buildFilamentOverrides()

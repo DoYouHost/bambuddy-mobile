@@ -3510,5 +3510,7 @@
   "sliceOnePerPlateHint": "Cada placa guardada num ficheiro próprio numerado.",
   "sliceAllPlatesSeparateHint": "Os filamentos cobrem todos os slots do projeto.",
   "sliceAllPlatesSeparate": "Fatiar {count} placas em ficheiros separados",
-  "sliceDoneFiles": "Guardado em {count} ficheiros"
+  "sliceDoneFiles": "Guardado em {count} ficheiros",
+  "queueEditAlsoPrintOn": "Imprimir também em",
+  "queueEditNoPrintersInLocation": "Não há impressoras neste local"
 }
