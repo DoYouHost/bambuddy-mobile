@@ -1336,6 +1336,11 @@ final sliceOnePerPlateProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).onePerPlateCapability,
 );
 
+/// Whether the slice sheet may offer turning and moving objects.
+final sliceObjectRotationsProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).objectRotationsCapability,
+);
+
 /// Whether the slice form may offer filament settings per slot (#3878).
 final sliceFilamentSettingsProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).filamentSettingsCapability,

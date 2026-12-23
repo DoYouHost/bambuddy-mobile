@@ -193,6 +193,11 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     _queue,
     'extra_target_models',
   ),
+  ServerFeature.sliceObjectRotations: RequestFieldSpec(
+    'POST',
+    _slice,
+    'object_rotations',
+  ),
   ServerFeature.queueTodo: RouteSpec('GET', '/queue/todo'),
   ServerFeature.maintenanceLog: RouteSpec(
     'GET',

@@ -183,6 +183,10 @@ enum ServerFeature {
   /// family it may run on. An older server drops it from a write without a word.
   queueExtraModels,
 
+  /// `object_rotations` on a slice request: each object turned and moved on
+  /// the plate. An older server drops it and slices the file as it is.
+  sliceObjectRotations,
+
   /// `provider` on `POST /printers/`: a printer that is not a Bambu (Printbuddy).
   /// No Bambuddy release has it, so the row is a threshold none reaches; a
   /// server that has it says so (`provider` on its printer rows, or its schema).
@@ -355,6 +359,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
     ServerFeature.sliceOnePerPlate: (1, 4, 1, 0),
     ServerFeature.queueExtraModels: (1, 4, 1, 0),
+    ServerFeature.sliceObjectRotations: (1, 4, 1, 0),
   };
 
   /// Whether this server is at or past the release that introduced [feature].
