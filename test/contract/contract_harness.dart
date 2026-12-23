@@ -672,9 +672,11 @@ Future<int> uploadModel(
   return (await library.listFiles()).firstWhere((f) => f.filename == name).id;
 }
 
-/// Points the server at the stack's slicer sidecar. Returns what puts its own
-/// settings back, for `tearDownAll`.
-Future<Future<void> Function()> useSlicer(Dio dio) async {
+/// Points the server at the stack's slicer sidecar until the group is over.
+///
+/// The settings are put back by a tear-down registered before they are written,
+/// so a write that fails or times out is undone too.
+Future<void> useSlicer(Dio dio) async {
   const path = '/api/v1/settings/';
   final settings = (await dio.get<Map<String, dynamic>>(path)).data!;
   final before = {
@@ -685,24 +687,24 @@ Future<Future<void> Function()> useSlicer(Dio dio) async {
     ])
       k: settings[k],
   };
-  Future<void> restore() => dio.patch<dynamic>(path, data: before);
-  try {
-    await dio.patch<dynamic>(
-      path,
-      data: {
-        'use_slicer_api': true,
-        'preferred_slicer': 'bambu_studio',
-        'bambu_studio_api_url': contractSlicerUrl,
-      },
-    );
-  } on DioException {
-    // The server may have taken it with the answer lost, and the caller has no
-    // handle to undo it yet. Its own error is the one to report.
-    await restore().onError((_, _) {});
-    rethrow;
-  }
-  return restore;
+  addTearDown(() => dio.patch<dynamic>(path, data: before));
+  await dio.patch<dynamic>(
+    path,
+    data: {
+      'use_slicer_api': true,
+      'preferred_slicer': 'bambu_studio',
+      'bambu_studio_api_url': contractSlicerUrl,
+    },
+  );
 }
+
+/// Deletes the library files named [prefix]… once the group is over.
+void deleteUploadsAfter(LibraryRepository library, String prefix) =>
+    addTearDown(() async {
+      for (final file in await library.listFiles()) {
+        if (file.filename.startsWith(prefix)) await library.deleteFile(file.id);
+      }
+    });
 
 /// The slice job over, polled as the app polls it: [sent] is the answer that
 /// enqueued it, or its id.

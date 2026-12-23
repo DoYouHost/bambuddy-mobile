@@ -37,7 +37,6 @@ void main() {
     late LibraryRepository library;
     late int fileId;
     late bool served;
-    Future<void> Function()? restoreSettings;
 
     /// Two filaments, the second changed from its system preset: the layout of
     /// `different_settings_to_system` is `[process, ...filaments, printer]`.
@@ -177,11 +176,7 @@ void main() {
 
     group('on a real slicer', skip: slicerSkipReason, () {
       setUpAll(() async {
-        restoreSettings = await useSlicer(dio);
-      });
-
-      tearDownAll(() async {
-        await restoreSettings?.call();
+        await useSlicer(dio);
       });
 
       test(

@@ -35,9 +35,8 @@ void main() {
     late SlicerRepository slicer;
     late LibraryRepository library;
     late bool served;
-    int? printerId;
+    late int printerId;
     late LoadedSpoolPrinter fitted;
-    Future<void> Function()? restoreSettings;
     late int cube;
     late int twoColour;
 
@@ -60,8 +59,9 @@ void main() {
       dio = await authenticatedDio();
       slicer = SlicerRepository(dio);
       library = LibraryRepository(dio);
+      deleteUploadsAfter(library, prefix);
       served = await contractServes(ServerFeature.sliceNozzles);
-      restoreSettings = await useSlicer(dio);
+      await useSlicer(dio);
       cube = await uploadModel(library, '${prefix}cube.stl', cubeStl());
       twoColour = await uploadModel(
         library,
@@ -74,6 +74,7 @@ void main() {
         serial: serial,
         model: 'H2D',
       );
+      addTearDown(() => dio.delete<dynamic>(Endpoints.printer(printerId)));
       fitted = await pollUntil('the H2D\'s nozzles', () async {
         // Again on every poll: a report sent before the server subscribed is
         // lost.
@@ -104,25 +105,6 @@ void main() {
         // An older server lists the printer without the keys at all.
         return p != null && (!served || p.nozzles.length == 2) ? p : null;
       }, within: const Duration(seconds: 60));
-    });
-
-    // The settings first: the files after this one expect no slicer. Nothing is
-    // created before they are read, and a failed restore still cleans the rest.
-    tearDownAll(() async {
-      final restore = restoreSettings;
-      if (restore == null) return;
-      try {
-        await restore();
-      } finally {
-        if (printerId case final id?) {
-          await dio.delete<dynamic>(Endpoints.printer(id));
-        }
-        for (final file in await library.listFiles()) {
-          if (file.filename.startsWith(prefix)) {
-            await library.deleteFile(file.id);
-          }
-        }
-      }
     });
 
     // The printer reports its right nozzle as extruder 0 and its left as 1.

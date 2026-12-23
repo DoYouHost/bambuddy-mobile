@@ -20,7 +20,6 @@ void main() {
     late Dio dio;
     late SlicerRepository slicer;
     late LibraryRepository library;
-    Future<void> Function()? restoreSettings;
 
     Future<List<String>> ownNames() async => [
       for (final f in await library.listFiles())
@@ -31,21 +30,8 @@ void main() {
       dio = await authenticatedDio();
       slicer = SlicerRepository(dio);
       library = LibraryRepository(dio);
-      restoreSettings = await useSlicer(dio);
-    });
-
-    tearDownAll(() async {
-      final restore = restoreSettings;
-      if (restore == null) return;
-      try {
-        await restore();
-      } finally {
-        for (final file in await library.listFiles()) {
-          if (file.filename.startsWith(prefix)) {
-            await library.deleteFile(file.id);
-          }
-        }
-      }
+      deleteUploadsAfter(library, prefix);
+      await useSlicer(dio);
     });
 
     // Recorded by `slice_screen_test.dart`: all plates, one file per plate.

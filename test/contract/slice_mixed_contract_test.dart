@@ -42,7 +42,6 @@ void main() {
     late int fileId;
     late bool served;
     late MixColorizer colorizer;
-    Future<void> Function()? restoreSettings;
 
     /// Two cubes in the first two filaments, and two mixes of them as Bambu
     /// Studio writes a colour-mixing project: slot 3 a plain mix of the two at
@@ -162,11 +161,7 @@ void main() {
 
     group('on a real slicer', skip: slicerSkipReason, () {
       setUpAll(() async {
-        restoreSettings = await useSlicer(dio);
-      });
-
-      tearDownAll(() async {
-        await restoreSettings?.call();
+        await useSlicer(dio);
       });
 
       test(
