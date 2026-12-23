@@ -27,6 +27,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../contract/sent_writes.dart';
 import '../../helpers.dart';
 
 /// The slice screen: its shape, and its process-override wiring — whether the
@@ -174,6 +175,8 @@ void main() {
     MixColorizer? colorizer,
     bool filamentSettings = false,
     bool onePerPlate = false,
+    SliceTarget target = const SliceTarget.archive(5, 'thing.3mf'),
+    SlicerRepository? repository,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final preferences = await SharedPreferences.getInstance();
@@ -183,17 +186,14 @@ void main() {
         builder: (context) => Scaffold(
           body: Center(
             child: ElevatedButton(
-              onPressed: () => showSliceScreen(
-                context,
-                const SliceTarget.archive(5, 'thing.3mf'),
-              ),
+              onPressed: () => showSliceScreen(context, target),
               child: const Text('open'),
             ),
           ),
         ),
       ),
       overrides: [
-        slicerRepositoryProvider.overrideWithValue(repo),
+        slicerRepositoryProvider.overrideWithValue(repository ?? repo),
         slicerPresetsProvider.overrideWith(
           (ref) => heldPresets ?? Future.value(presets),
         ),
@@ -1815,6 +1815,53 @@ void main() {
       // The first plate's name and time are not the job's.
       expect(find.text('thing - plate 1.gcode.3mf'), findsNothing);
       expect(find.text(pl.sliceResultTime('1m')), findsNothing);
+    });
+
+    // Replayed by `slice_per_plate_contract_test.dart` on a real slicer, so the
+    // presets are named as its sidecar names them.
+    testWidgets('what leaves the phone for one file per plate', (tester) async {
+      const printer = 'Bambu Lab X1 Carbon 0.4 nozzle';
+      const process = '0.20mm Standard @BBL X1C';
+      const pla = 'Bambu PLA Basic @BBL X1C';
+      final server = ScriptedAdapter(
+        (o) => jsonReply(
+          o.method == 'GET'
+              ? {
+                  'job_id': 7,
+                  'status': 'completed',
+                  'result': {'library_file_id': 9},
+                }
+              : {'job_id': 7},
+        ),
+      );
+      await openSheet(
+        tester,
+        plates: twoPlates,
+        onePerPlate: true,
+        target: const SliceTarget.libraryFile(5, 'two.3mf'),
+        repository: SlicerRepository(testDio()..httpClientAdapter = server),
+        presets: const UnifiedPresets(
+          printers: [
+            SlicerPreset(source: 'standard', id: printer, name: printer),
+          ],
+          processes: [
+            SlicerPreset(source: 'standard', id: process, name: process),
+          ],
+          filaments: [SlicerPreset(source: 'standard', id: pla, name: pla)],
+        ),
+        requirements: const [
+          FilamentRequirement(slotId: 1, type: 'PLA', color: '#FF0000'),
+          FilamentRequirement(slotId: 2, type: 'PLA', color: '#00FF00'),
+        ],
+      );
+      await toggle(tester, 'slice.all_plates');
+      await toggle(tester, 'slice.one_per_plate');
+      await tester.tap(byLogId('slice.submit'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expectSentAsRecorded('slice_per_plate', writesOf(server.requests));
     });
 
     testWidgets('one file per plate is not sent once all plates is off', (
