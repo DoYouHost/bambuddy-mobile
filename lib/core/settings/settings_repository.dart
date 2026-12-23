@@ -66,6 +66,9 @@ class SettingsRepository {
   static const _dashboardViewKey = 'dashboard_view';
   static const _labelPrinterNameKey = 'label_printer_name';
   static const _wallHiddenPrintersKey = 'wall_hidden_printer_ids';
+
+  /// The address signed out of, so the next save can tell a new server.
+  static const _signedOutUrlKey = 'signed_out_server_url';
   static const _controllerPrefsKey = 'controller_prefs';
   static const _appearancePrefsKey = 'appearance_prefs';
   static const _watchAppearanceKey = 'watch_appearance';
@@ -135,11 +138,21 @@ class SettingsRepository {
   /// Saving the server already saved (a sign-in after the session lapsed)
   /// keeps what is remembered about it; any other server starts clean.
   Future<void> saveProfile(ServerProfile profile) async {
-    if (loadProfile()?.baseUrl != profile.baseUrl) await _forgetServerState();
+    final current = loadProfile()?.baseUrl;
+    if (current != profile.baseUrl) await _forgetServerState();
+    // The wall's hidden printers outlive a sign-out, but not a move to another
+    // server, where their ids name other printers.
+    final previous = current ?? _prefs.getString(_signedOutUrlKey);
+    if (previous != null && previous != profile.baseUrl) {
+      await _prefs.remove(_wallHiddenPrintersKey);
+    }
+    await _prefs.remove(_signedOutUrlKey);
     await _prefs.setString(_profileKey, jsonEncode(profile.toJson()));
   }
 
   Future<void> clearProfile() async {
+    final url = loadProfile()?.baseUrl;
+    if (url != null) await _prefs.setString(_signedOutUrlKey, url);
     await _forgetServerState();
     await _prefs.remove(_profileKey);
   }
@@ -147,7 +160,8 @@ class SettingsRepository {
   /// Drops the notification state that names rows by id: an item or printer id
   /// means something only on the server that issued it, and the next server
   /// reuses the numbers. Not the user's own choices keyed the same way (the
-  /// wall's hidden printers), which a sign-out must not cost them.
+  /// wall's hidden printers), which a sign-out must not cost them; see
+  /// [saveProfile].
   Future<void> _forgetServerState() async {
     await _prefs.remove(_manifestKey);
     await _prefs.remove(_maintNotifiedKey);
