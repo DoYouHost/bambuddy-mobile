@@ -12919,6 +12919,88 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed =>
       'Velocidade volumétrica máxima';
+
+  @override
+  String get certProblemTitle => 'Problema com o certificado';
+
+  @override
+  String get certCauseWrongAddress => 'O certificado é para outro endereço';
+
+  @override
+  String get certCauseExpired => 'O certificado expirou';
+
+  @override
+  String get certCauseNotYetValid => 'O certificado ainda não está em vigor';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'O servidor não envia a cadeia de certificados completa';
+
+  @override
+  String get certCauseUnknownIssuer => 'Este telemóvel não confia no emissor';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'O servidor enviou um certificado emitido para $name. Ligou-se a $host. Use antes esse nome.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'O certificado foi emitido para um nome diferente daquele a que se ligou. Use o nome do certificado.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'O servidor só envia o seu próprio certificado. Devia enviar também a cadeia completa: use fullchain.pem em vez de cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'Se for a sua própria autoridade de certificação, importe o respetivo certificado. Uma autoridade pública também pode falhar quando o servidor omite o certificado intermédio.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'Expirou em $date. Verifique o servidor e o relógio deste telemóvel.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'Passa a ser válido em $date. Verifique o relógio deste telemóvel.';
+  }
+
+  @override
+  String get certHintOther =>
+      'Este telemóvel não conseguiu verificar o certificado. Compare-o com o que espera.';
+
+  @override
+  String get certSheetSent => 'O que o servidor enviou';
+
+  @override
+  String get certIssuedTo => 'Emitido para';
+
+  @override
+  String get certIssuedBy => 'Emitido por';
+
+  @override
+  String get certValid => 'Validade';
+
+  @override
+  String get certFingerprint => 'Impressão digital (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Copiar impressão digital';
+
+  @override
+  String get certFingerprintCopied => 'Impressão digital copiada';
+
+  @override
+  String get certViewNote => 'Ver um certificado não é confiar nele.';
+
+  @override
+  String get certUnavailable =>
+      'Não foi possível ler o certificado do servidor.';
+
+  @override
+  String get certHintClock =>
+      'Verifique o servidor e o relógio deste telemóvel.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -25845,4 +25927,85 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed =>
       'Velocidade volumétrica máxima';
+
+  @override
+  String get certProblemTitle => 'Problema com o certificado';
+
+  @override
+  String get certCauseWrongAddress => 'O certificado é de outro endereço';
+
+  @override
+  String get certCauseExpired => 'O certificado expirou';
+
+  @override
+  String get certCauseNotYetValid => 'O certificado ainda não está em vigor';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'O servidor não envia a cadeia de certificados completa';
+
+  @override
+  String get certCauseUnknownIssuer => 'Este celular não confia no emissor';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'O servidor enviou um certificado emitido para $name. Você se conectou a $host. Use esse nome no lugar.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'O certificado foi emitido para um nome diferente daquele em que você se conectou. Use o nome do certificado.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'O servidor envia só o próprio certificado. Deveria enviar também a cadeia completa: use fullchain.pem em vez de cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'Se for a sua própria autoridade certificadora, importe o certificado dela. Uma autoridade pública também pode falhar quando o servidor omite o certificado intermediário.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'Expirou em $date. Verifique o servidor e o relógio deste celular.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'Passa a valer em $date. Verifique o relógio deste celular.';
+  }
+
+  @override
+  String get certHintOther =>
+      'Este celular não conseguiu verificar o certificado. Compare com o que você espera.';
+
+  @override
+  String get certSheetSent => 'O que o servidor enviou';
+
+  @override
+  String get certIssuedTo => 'Emitido para';
+
+  @override
+  String get certIssuedBy => 'Emitido por';
+
+  @override
+  String get certValid => 'Validade';
+
+  @override
+  String get certFingerprint => 'Impressão digital (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Copiar impressão digital';
+
+  @override
+  String get certFingerprintCopied => 'Impressão digital copiada';
+
+  @override
+  String get certViewNote => 'Ver um certificado não é confiar nele.';
+
+  @override
+  String get certUnavailable =>
+      'Não foi possível ler o certificado do servidor.';
+
+  @override
+  String get certHintClock => 'Verifique o servidor e o relógio deste celular.';
 }

@@ -550,12 +550,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             const EdgeSessionBanner(),
             const AppUpdateReadyBanner(),
             if (state.stale)
-              ConnectionBanner(message: l10n.serverUnreachableStale)
+              ConnectionBanner(
+                id: 'dashboard.stale_banner',
+                message: l10n.serverUnreachableStale,
+              )
             // WS resuming connection, but polling still provides fresh data —
             // informational banner, not alarming. Don't duplicate "stale"
             // banner.
             else if (_wsReconnecting(wsState))
               ConnectionBanner(
+                id: 'dashboard.ws_reconnecting_banner',
                 message: l10n.wsReconnecting,
                 tone: BannerTone.info,
               ),

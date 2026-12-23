@@ -56,6 +56,35 @@ behind the non-obvious rules are here.
   come from the call site, because a shared control that tags itself reports every
   use under the first one's name.
 
+## Banners (`DashBanner`, in `dash_kit`)
+
+One look for a banner, app-wide: a tinted tile with a glyph, a bold title, an optional
+quieter subtitle and, when there is something to open, a chevron, the whole row being
+the target (48 dp at least). **No button**: a line at 200 % text gets the full width
+instead of competing with a one-word button for it, which in the old tinted bar wrapped
+to five lines. `tone` is error, warning or info; `announce` reads it out when it appears
+(the answer to the tap just made). The role (button) and the live region sit *inside* the
+`MergeSemantics`; outside it they land on an empty node of their own.
+
+`actionLabel` names what the tap does under the text ("Sign in", "Merge"); `trailing` is
+a control of its own at the end (a dismiss X, the plate-clear check) that sits outside the
+row's target and outside its merged semantics, so a tap on it never opens the banner.
+
+Every banner in the app is a `DashBanner`: the setup screen's certificate and Cloudflare
+Access banners (#90), `ConnectionBanner` (a wrapper that puts the margin around one), the
+queue's resume banner, archive merge, no-3MF, MakerWorld login, notifications blocked, the
+plate-changer refill row and the plate-clear and scheduled-drying badges in a printer card.
+A new banner starts as a `DashBanner`, never as a copy of the old tinted bar. A banner with
+no tap (`onTap` null) draws its `actionLabel` quiet, as a disabled button would be: the
+action is under way. A banner whose action the user may not take passes no `actionLabel`
+at all (the plate-changer row without the plate-clear permission).
+
+Left as tinted boxes on purpose, because each is a note or a card inside its screen, not a
+banner: the notes above the user and group form fields (`_Notice`), skip objects, slice
+notices and the controller's file and list parts. If one of them grows an action, it moves
+to `DashBanner` rather than getting a button. The panda card is a device control (a power
+switch and a sheet), not a status line, so it is neither.
+
 ## Async state (`dash_async.dart`)
 
 - **`AsyncFlag.orFalse`: unresolved is off.** A name rather than a spelling,

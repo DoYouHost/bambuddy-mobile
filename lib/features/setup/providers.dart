@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/action_failure.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/api/tls_failure.dart';
 import '../../core/auth/auth_service.dart';
 import '../../core/auth/two_factor.dart';
 import '../../core/app_context.dart';
@@ -31,6 +32,7 @@ class SetupState {
     this.baseUrl,
     this.twoFactor,
     this.emailCodeSent = false,
+    this.attempted,
   });
 
   final bool busy;
@@ -52,6 +54,10 @@ class SetupState {
   /// into a resend and tells the user where to look.
   final bool emailCodeSent;
 
+  /// The address a failed probe last tried, which is not the one typed when a
+  /// saved Cloudflare Access credential moved it to its own host.
+  final String? attempted;
+
   /// Probe passed and server requires authentication.
   bool get needsAuth => probe?.authEnabled == true;
 
@@ -64,6 +70,7 @@ class SetupState {
     bool? emailCodeSent,
     bool clearTwoFactor = false,
   }) => SetupState(
+    attempted: attempted,
     busy: busy ?? this.busy,
     error: error,
     probe: probe ?? this.probe,
@@ -76,6 +83,13 @@ class SetupState {
 final setupControllerProvider =
     NotifierProvider.autoDispose<SetupController, SetupState>(
       SetupController.new,
+    );
+
+/// Reads the certificate a server presented, for the sheet that explains a
+/// refusal. A provider so a test never opens a socket to a made-up host.
+final serverCertificateReaderProvider =
+    Provider<Future<ServerCertificate?> Function(String host, int port)>(
+      (_) => fetchServerCertificate,
     );
 
 /// How long the controller leaves the code step up before declaring the
@@ -175,7 +189,7 @@ class SetupController extends Notifier<SetupState> {
         shown: ref.mounted,
       );
       if (!ref.mounted) return;
-      state = SetupState(error: e);
+      state = SetupState(error: e, attempted: url);
     }
   }
 

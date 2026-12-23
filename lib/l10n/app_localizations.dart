@@ -21001,6 +21001,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Max volumetric speed'**
   String get sliceFilamentSettingMaxVolumetricSpeed;
+
+  /// No description provided for @certProblemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate problem'**
+  String get certProblemTitle;
+
+  /// No description provided for @certCauseWrongAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate is for another address'**
+  String get certCauseWrongAddress;
+
+  /// No description provided for @certCauseExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate has expired'**
+  String get certCauseExpired;
+
+  /// No description provided for @certCauseNotYetValid.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate is not valid yet'**
+  String get certCauseNotYetValid;
+
+  /// No description provided for @certCauseIncompleteChain.
+  ///
+  /// In en, this message translates to:
+  /// **'The server does not send its full certificate chain'**
+  String get certCauseIncompleteChain;
+
+  /// No description provided for @certCauseUnknownIssuer.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone does not trust the issuer'**
+  String get certCauseUnknownIssuer;
+
+  /// No description provided for @certHintWrongAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent a certificate issued to {name}. You connected to {host}. Use that name instead.'**
+  String certHintWrongAddress(String name, String host);
+
+  /// No description provided for @certHintWrongAddressNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate was issued to a different name than the one you connected to. Use the name it was issued to.'**
+  String get certHintWrongAddressNoName;
+
+  /// No description provided for @certHintIncompleteChain.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sends only its own certificate. It should send the full chain as well: use fullchain.pem instead of cert.pem.'**
+  String get certHintIncompleteChain;
+
+  /// No description provided for @certHintUnknownIssuer.
+  ///
+  /// In en, this message translates to:
+  /// **'If this is your own certificate authority, import its certificate. A public authority can fail the same way when the server leaves out its intermediate certificate.'**
+  String get certHintUnknownIssuer;
+
+  /// No description provided for @certHintExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'It expired on {date}. Check the server, and this phone\'s clock.'**
+  String certHintExpired(String date);
+
+  /// No description provided for @certHintNotYetValid.
+  ///
+  /// In en, this message translates to:
+  /// **'It becomes valid on {date}. Check this phone\'s clock.'**
+  String certHintNotYetValid(String date);
+
+  /// No description provided for @certHintOther.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone could not verify the certificate. Compare it with the one you expect.'**
+  String get certHintOther;
+
+  /// No description provided for @certSheetSent.
+  ///
+  /// In en, this message translates to:
+  /// **'What the server sent'**
+  String get certSheetSent;
+
+  /// No description provided for @certIssuedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued to'**
+  String get certIssuedTo;
+
+  /// No description provided for @certIssuedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued by'**
+  String get certIssuedBy;
+
+  /// No description provided for @certValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid'**
+  String get certValid;
+
+  /// No description provided for @certFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint (SHA-256)'**
+  String get certFingerprint;
+
+  /// No description provided for @certCopyFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy fingerprint'**
+  String get certCopyFingerprint;
+
+  /// No description provided for @certFingerprintCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint copied'**
+  String get certFingerprintCopied;
+
+  /// No description provided for @certViewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking at a certificate does not trust it.'**
+  String get certViewNote;
+
+  /// No description provided for @certUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate could not be read from the server.'**
+  String get certUnavailable;
+
+  /// No description provided for @certHintClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the server, and this phone\'s clock.'**
+  String get certHintClock;
 }
 
 class _AppLocalizationsDelegate

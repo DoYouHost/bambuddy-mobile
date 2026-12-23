@@ -283,13 +283,10 @@ void main() {
   testWidgets('two taps in one frame open one sign-in', (tester) async {
     await pump(tester, saved: session, ended: _host);
     final press = tester
-        .widget<ButtonStyleButton>(
-          find.descendant(
-            of: banner,
-            matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-          ),
+        .widget<InkWell>(
+          find.descendant(of: banner, matching: find.byType(InkWell)),
         )
-        .onPressed!;
+        .onTap!;
     press();
     press();
     await tester.pumpAndSettle();

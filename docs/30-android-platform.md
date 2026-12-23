@@ -273,6 +273,52 @@ its first request:
 `test/core/api/custom_ca_test.dart` proves the trust against a real TLS server on
 127.0.0.1 (fixtures in `test/fixtures/tls/`; the CA's key was discarded).
 
+## A refused certificate says why, and shows it (#90)
+
+A Let's Encrypt certificate is refused for a reason about *this* setup, not because
+the phone distrusts Let's Encrypt: the address typed is an IP or a LAN name and the
+certificate is for a domain, or the server sends its own certificate without the
+intermediate (Chrome fetches a missing intermediate itself, `dart:io` does not).
+The banner on the setup screen names the cause and opens a sheet with the advice and
+the certificate the server presented. **There is no "trust anyway"**, on purpose:
+
+- `badCertificateCallback` sees the leaf only (subject, issuer, dates, DER). No
+  chain, no SANs, no error code, so a callback cannot accept "only a name mismatch"
+  and would accept any forged certificate that claims the name.
+- A pin of the leaf breaks at every renewal (Let's Encrypt: every 60 to 90 days), and
+  the isolates that cannot ask the user (foreground service, notification buttons,
+  watch relay) would fail silently. A pin of the key breaks too: Certbot, Caddy and
+  Traefik make a new key by default.
+
+**How the cause is read.** `classifyTlsFailure` (`lib/core/api/tls_failure.dart`)
+reads the BoringSSL text of the `HandshakeException`, which `mapDioException` puts on
+`NetworkException.tlsFailure`. The texts, measured through `dart:io` against the
+fixtures in `test/fixtures/tls/chain`: `Hostname mismatch` and `IP address mismatch`
+(wrong address), `certificate has expired`, `certificate is not yet valid`, and
+`unable to get local issuer certificate`. That last one is a server missing its
+intermediate **and** an issuer the phone does not know, in the same words; the sheet
+tells them apart by the issuer on the certificate (`ServerCertificate.isLetsEncrypt`),
+which needs the certificate read by `fetchServerCertificate`.
+
+**Traps.**
+
+- `fetchServerCertificate` answers `false` to the bad-certificate question; it reads,
+  it never accepts (`tls_failure_test.dart` counts the handshakes a server completes:
+  none). `SecureSocket.connect` applies its timeout to the TCP connect only, so the
+  handshake has its own, or a server that accepts and then says nothing holds the sheet.
+- **Which address it reads.** Only an https hop can refuse a certificate. An address
+  typed as http (or with no scheme) reached it by a redirect that Dio does not report,
+  and the port typed belongs to the http hop, so it reads port 443; an https address
+  keeps its port. An alias that redirects to another host is read at the typed host.
+  A server that cannot be read leaves the cause from the handshake and a line saying
+  the certificate could not be read; the date causes then say only to check the server
+  and the clock.
+- The sheet is not shown for a server the Wear setup talks to: the watch shows the
+  one-line cause from `setupErrorText` only.
+- The fixtures last a hundred years, so no test depends on the date; the expired one
+  is 2000 and the not-yet-valid one 2099. Regenerate them with `openssl` 3.4 or newer
+  (`-not_before` / `-not_after`); the CA keys are discarded.
+
 ## A server behind mutual TLS (#65)
 
 A reverse proxy can ask the client for a certificate during the handshake. Android's

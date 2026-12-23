@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/core/api/api_client.dart';
@@ -9,6 +10,7 @@ import 'package:bambuddy_mobile/features/setup/setup_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +39,9 @@ class _Server implements HttpClientAdapter {
   /// A host the request is sent on to before Cloudflare, as an alias is.
   final String? via;
 
+  /// A request that carries the credential meets a refused certificate.
+  var refuseCertificate = false;
+
   /// The URL of each request, in order.
   final urls = <Uri>[];
 
@@ -62,6 +67,16 @@ class _Server implements HttpClientAdapter {
     // As `EdgeHttpClient` does it: the URL a request starts on decides whether it
     // carries the credential, and a redirect that follows never adds it.
     final carried = presentedEdgeAccess()?.appliesTo(options.uri) ?? false;
+    if (carried && refuseCertificate) {
+      throw DioException(
+        requestOptions: options,
+        type: DioExceptionType.connectionError,
+        error: HandshakeException(
+          'Handshake error in client',
+          OSError('\n\tCERTIFICATE_VERIFY_FAILED: Hostname mismatch', 0),
+        ),
+      );
+    }
     final signIn = mode == _Mode.refusing || (mode == _Mode.behind && !carried);
     final guarded = Uri.parse('https://${via ?? options.uri.host}/');
     final moved =
@@ -113,7 +128,11 @@ void main() {
     addTearDown(() => useTls(null, null));
   });
 
-  Future<void> pump(WidgetTester tester, {double scale = 1.0}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    double scale = 1.0,
+    List<Override> extra = const [],
+  }) async {
     server = _Server(mode, via: via);
     final dio = createBareDio()..httpClientAdapter = server;
     await pumpPhone(
@@ -129,6 +148,7 @@ void main() {
         noServerProfileOverride,
         credentialsStoreProvider.overrideWithValue(InMemoryCredentialsStore()),
         bareDioProvider.overrideWithValue(dio),
+        ...extra,
       ],
       builder: textScaled(scale),
     );
@@ -348,6 +368,34 @@ void main() {
       expect(container.read(setupControllerProvider).baseUrl, reached);
     });
   }
+
+  // The certificate is read from the host the credential moved the probe to,
+  // not from the alias that was typed.
+  testWidgets('a refused certificate is read at the host the probe moved to', (
+    tester,
+  ) async {
+    via = 'www.example.com';
+    final asked = <(String, int)>[];
+    await pump(
+      tester,
+      extra: [
+        serverCertificateReaderProvider.overrideWithValue((host, port) async {
+          asked.add((host, port));
+          return null;
+        }),
+      ],
+    );
+    await probe(tester, 'printers.example.com');
+    await saveToken(tester);
+    server.refuseCertificate = true;
+
+    await tester.tap(byLogId('setup.test_connection'));
+    await tester.pumpAndSettle();
+    await tester.tap(byLogId('setup.certificate_problem'));
+    await tester.pumpAndSettle();
+
+    expect(asked, [('www.example.com', 443)]);
+  });
 
   testWidgets('a token refused from an http address is asked about once', (
     tester,

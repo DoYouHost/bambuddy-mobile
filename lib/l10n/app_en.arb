@@ -9807,5 +9807,52 @@
   "sliceFilamentSettingNozzleTemperatureFirstLayer": "Nozzle temperature, first layer",
   "sliceFilamentSettingFlowRatio": "Flow ratio",
   "sliceFilamentSettingRetractionLength": "Retraction length",
-  "sliceFilamentSettingMaxVolumetricSpeed": "Max volumetric speed"
+  "sliceFilamentSettingMaxVolumetricSpeed": "Max volumetric speed",
+  "certProblemTitle": "Certificate problem",
+  "certCauseWrongAddress": "The certificate is for another address",
+  "certCauseExpired": "The certificate has expired",
+  "certCauseNotYetValid": "The certificate is not valid yet",
+  "certCauseIncompleteChain": "The server does not send its full certificate chain",
+  "certCauseUnknownIssuer": "This phone does not trust the issuer",
+  "certHintWrongAddress": "The server sent a certificate issued to {name}. You connected to {host}. Use that name instead.",
+  "@certHintWrongAddress": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintWrongAddressNoName": "The certificate was issued to a different name than the one you connected to. Use the name it was issued to.",
+  "certHintIncompleteChain": "The server sends only its own certificate. It should send the full chain as well: use fullchain.pem instead of cert.pem.",
+  "certHintUnknownIssuer": "If this is your own certificate authority, import its certificate. A public authority can fail the same way when the server leaves out its intermediate certificate.",
+  "certHintExpired": "It expired on {date}. Check the server, and this phone's clock.",
+  "@certHintExpired": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintNotYetValid": "It becomes valid on {date}. Check this phone's clock.",
+  "@certHintNotYetValid": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintOther": "This phone could not verify the certificate. Compare it with the one you expect.",
+  "certSheetSent": "What the server sent",
+  "certIssuedTo": "Issued to",
+  "certIssuedBy": "Issued by",
+  "certValid": "Valid",
+  "certFingerprint": "Fingerprint (SHA-256)",
+  "certCopyFingerprint": "Copy fingerprint",
+  "certFingerprintCopied": "Fingerprint copied",
+  "certViewNote": "Looking at a certificate does not trust it.",
+  "certUnavailable": "The certificate could not be read from the server.",
+  "certHintClock": "Check the server, and this phone's clock."
 }

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exceptions.dart';
+import '../../core/api/tls_failure.dart';
+import '../../core/settings/server_profile.dart';
 import '../../core/auth/two_factor.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_report_ui/app_report_ui.dart' show bugReportRoute;
@@ -14,6 +16,7 @@ import '../../l10n/app_localizations.dart';
 import '../common/qr_scanner_screen.dart';
 import '../common/choice_dialog.dart';
 import 'api_key_qr.dart';
+import 'certificate_problem.dart';
 import 'certificate_rows.dart';
 import 'edge_access_sheet.dart';
 import 'providers.dart';
@@ -135,6 +138,70 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     return ref.read(setupControllerProvider.notifier).probe(raw);
   }
 
+  Widget _errorView(AppLocalizations l10n, DashTokens t, Object error) {
+    if (_isEdgeAccess(error)) {
+      return _EdgeAccessBanner(
+        text: setupErrorText(l10n, error),
+        onSetUp: _setUpEdgeAccess,
+      );
+    }
+    if (_refusedCertificate(error) case final refused?) {
+      return _certificateBanner(l10n, error, refused);
+    }
+    return Text(
+      setupErrorText(l10n, error),
+      style: t.body.copyWith(color: t.dangerInk),
+    );
+  }
+
+  /// The refusal behind [error], when the server's certificate was refused.
+  static NetworkException? _refusedCertificate(Object error) =>
+      error is NetworkException && error.code == AppErrorCode.badCertificate
+      ? error
+      : null;
+
+  /// The host and port to read the refused certificate from. Once a probe has
+  /// reached the server that is the address it reached (after its redirects);
+  /// before, the one typed. Only an https hop can refuse a certificate: an
+  /// address typed as http reached it by a redirect whose port Dio does not
+  /// report, and the port typed belongs to the http hop, so 443 is the better
+  /// guess. (An alias that redirects before the probe succeeds is read at the
+  /// typed host.)
+  ({String host, int port})? get _probedTarget {
+    final state = ref.read(setupControllerProvider);
+    final raw = state.baseUrl ?? state.attempted ?? _probed;
+    if (raw == null) return null;
+    final uri = Uri.tryParse(ServerProfile.normalizeBaseUrl(raw));
+    if (uri == null || uri.host.isEmpty) return null;
+    return (
+      host: uri.host,
+      port: uri.isScheme('https') && uri.hasPort ? uri.port : 443,
+    );
+  }
+
+  Widget _certificateBanner(
+    AppLocalizations l10n,
+    Object error,
+    NetworkException refused,
+  ) {
+    final target = _probedTarget;
+    return DashBanner(
+      id: 'setup.certificate_problem',
+      title: l10n.certProblemTitle,
+      subtitle: setupErrorText(l10n, error),
+      announce: true,
+      onTap: target == null
+          ? null
+          : () => showCertificateProblemSheet(
+              context,
+              failure: refused.tlsFailure ?? TlsFailure.other,
+              host: target.host,
+              port: target.port,
+              read: ref.read(serverCertificateReaderProvider),
+            ),
+    );
+  }
+
   /// The sheet binds the credential to the host Cloudflare is in front of, which
   /// the probe found by following the address: not always the one typed (an
   /// alias redirects to its canonical host first). Saved, it asks the server
@@ -250,15 +317,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                 if (state.error case final error?)
                   Padding(
                     padding: const EdgeInsets.only(top: DashSpace.lg),
-                    child: _isEdgeAccess(error)
-                        ? _EdgeAccessBanner(
-                            text: setupErrorText(l10n, error),
-                            onSetUp: _setUpEdgeAccess,
-                          )
-                        : Text(
-                            setupErrorText(l10n, error),
-                            style: t.body.copyWith(color: t.dangerInk),
-                          ),
+                    child: _errorView(l10n, t, error),
                   ),
                 if (state.twoFactor case final challenge?)
                   ..._twoFactorSection(t, l10n, controller, challenge, state)
@@ -513,7 +572,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   ];
 }
 
-/// One line and a one-word button, the shape of every banner in the app.
+/// Cloudflare Access wants a credential: a [DashBanner] that opens the set-up.
 class _EdgeAccessBanner extends StatelessWidget {
   const _EdgeAccessBanner({required this.text, required this.onSetUp});
 
@@ -523,18 +582,11 @@ class _EdgeAccessBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Text(text, style: t.body.copyWith(color: t.dangerInk)),
-        ),
-        const SizedBox(width: DashSpace.sm),
-        TextButton(
-          onPressed: onSetUp,
-          child: Text(l10n.edgeAccessSetUp),
-        ).tagged('setup.edge_access_set_up'),
-      ],
+    return DashBanner(
+      id: 'setup.edge_access_set_up',
+      title: text,
+      subtitle: l10n.edgeAccessSetUp,
+      onTap: onSetUp,
     );
   }
 }

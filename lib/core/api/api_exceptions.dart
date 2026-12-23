@@ -3,6 +3,7 @@ import 'dart:io' show HandshakeException;
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
+import 'tls_failure.dart';
 
 /// Error codes for the API/auth layer. The core layer is UI-independent:
 /// translation to text happens at display time (see
@@ -159,7 +160,16 @@ class AuthException extends AppApiException {
 
 /// Timeout, connection refused, or no network.
 class NetworkException extends AppApiException {
-  const NetworkException(super.code, {super.detail, super.method, super.path});
+  const NetworkException(
+    super.code, {
+    super.detail,
+    super.method,
+    super.path,
+    this.tlsFailure,
+  });
+
+  /// Why the certificate was refused, set for [AppErrorCode.badCertificate].
+  final TlsFailure? tlsFailure;
 }
 
 /// The `on DioException catch (e) { throw mapDioException(e); }` every
@@ -414,6 +424,9 @@ AppApiException mapDioException(DioException e) {
       AppErrorCode.badCertificate,
       method: method,
       path: path,
+      tlsFailure: classifyTlsFailure(
+        error is HandshakeException ? error.osError?.message : null,
+      ),
     ),
     // A cancel maps as it always has. The one caller that cancels, the printer
     // download job, reports it as a cancellation itself.

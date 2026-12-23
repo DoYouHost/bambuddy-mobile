@@ -12920,4 +12920,85 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed =>
       'Maximální objemová rychlost';
+
+  @override
+  String get certProblemTitle => 'Problém s certifikátem';
+
+  @override
+  String get certCauseWrongAddress => 'Certifikát je pro jinou adresu';
+
+  @override
+  String get certCauseExpired => 'Certifikát vypršel';
+
+  @override
+  String get certCauseNotYetValid => 'Certifikát ještě neplatí';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'Server neposílá celý řetězec certifikátů';
+
+  @override
+  String get certCauseUnknownIssuer => 'Tento telefon nedůvěřuje vydavateli';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'Server poslal certifikát vydaný pro $name. Připojil ses k $host. Použij místo toho tento název.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'Certifikát byl vydán pro jiný název, než ke kterému ses připojil. Použij název z certifikátu.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'Server posílá jen vlastní certifikát. Měl by poslat celý řetězec: použij fullchain.pem místo cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'Pokud jde o tvou vlastní certifikační autoritu, importuj její certifikát. Stejně může selhat i veřejná autorita, když server vynechá zprostředkující certifikát.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'Vypršel $date. Zkontroluj server a hodiny v tomto telefonu.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'Začne platit $date. Zkontroluj hodiny v tomto telefonu.';
+  }
+
+  @override
+  String get certHintOther =>
+      'Telefon certifikát nedokázal ověřit. Porovnej ho s tím, který očekáváš.';
+
+  @override
+  String get certSheetSent => 'Co server poslal';
+
+  @override
+  String get certIssuedTo => 'Vydán pro';
+
+  @override
+  String get certIssuedBy => 'Vydal';
+
+  @override
+  String get certValid => 'Platnost';
+
+  @override
+  String get certFingerprint => 'Otisk (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Kopírovat otisk';
+
+  @override
+  String get certFingerprintCopied => 'Otisk zkopírován';
+
+  @override
+  String get certViewNote =>
+      'Prohlédnutí certifikátu neznamená, že mu důvěřuješ.';
+
+  @override
+  String get certUnavailable => 'Certifikát se nepodařilo načíst ze serveru.';
+
+  @override
+  String get certHintClock => 'Zkontroluj server a hodiny v tomto telefonu.';
 }

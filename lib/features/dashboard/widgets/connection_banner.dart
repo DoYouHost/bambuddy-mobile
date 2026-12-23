@@ -7,21 +7,27 @@ import '../../../core/theme/dash_theme.dart';
 enum BannerTone { error, info }
 
 /// Connection status banner — shown ABOVE last good data,
-/// never instead of it.
+/// never instead of it. A [DashBanner]: [message] is its title, and the one
+/// thing to do about it ([actionLabel], run by [onAction]) its action label, the
+/// whole row being the target. With no [onAction] it is a statement, and a label
+/// still showing is the action under way.
 class ConnectionBanner extends StatelessWidget {
   const ConnectionBanner({
     super.key,
+    required this.id,
     required this.message,
     this.tone = BannerTone.error,
-    this.action,
+    this.actionLabel,
+    this.onAction,
     this.icon,
   });
 
+  /// The name a tap records under in the diagnostic log.
+  final String id;
   final String message;
   final BannerTone tone;
-
-  /// The one thing to do about it, at the end of the line.
-  final Widget? action;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   /// Replaces the tone's own icon, for a banner that is not about the
   /// connection.
@@ -29,39 +35,24 @@ class ConnectionBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (bg, fg, toneIcon) = switch (tone) {
-      BannerTone.error => (
-        scheme.errorContainer,
-        scheme.onErrorContainer,
-        Icons.cloud_off,
-      ),
-      BannerTone.info => (
-        scheme.secondaryContainer,
-        scheme.onSecondaryContainer,
-        Icons.sync,
-      ),
+    final (dashTone, glyph) = switch (tone) {
+      BannerTone.error => (DashBannerTone.error, Icons.cloud_off),
+      BannerTone.info => (DashBannerTone.info, Icons.sync),
     };
-    return Material(
-      color: bg,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: DashSpace.gutter,
-          vertical: DashSpace.md,
-        ),
-        child: Row(
-          children: [
-            Icon(icon ?? toneIcon, size: DashIcon.md, color: fg),
-            const SizedBox(width: DashSpace.sm),
-            Expanded(
-              child: Text(message, style: TextStyle(color: fg)),
-            ),
-            if (action != null) ...[
-              const SizedBox(width: DashSpace.sm),
-              action!,
-            ],
-          ],
-        ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        DashSpace.gutter,
+        DashSpace.sm,
+        DashSpace.gutter,
+        DashSpace.xs,
+      ),
+      child: DashBanner(
+        id: id,
+        title: message,
+        actionLabel: actionLabel,
+        tone: dashTone,
+        icon: icon ?? glyph,
+        onTap: onAction,
       ),
     );
   }

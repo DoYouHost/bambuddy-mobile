@@ -735,7 +735,6 @@ class _No3mfBanner extends ConsumerWidget {
     if (warning == null || !warning.hasFallback) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
     final reason = warning.reason;
     final (title, body) = switch (reason) {
       No3mfReason.internalStorage => (
@@ -760,67 +759,22 @@ class _No3mfBanner extends ConsumerWidget {
         DashSpace.gutter,
         DashSpace.xs,
       ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          DashSpace.lg,
-          DashSpace.md,
-          DashSpace.sm,
-          DashSpace.md,
-        ),
-        decoration: t.tintBox(t.accentOrange),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              size: DashIcon.md,
-              color: t.accentOrangeInk,
-            ),
-            const SizedBox(width: DashSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: t.bodyStrong),
-                  const SizedBox(height: DashSpace.xs),
-                  Text(body, style: t.labelSoft),
-                  if (docs != null) ...[
-                    const SizedBox(height: DashSpace.sm),
-                    logTag(
-                      'archive.no3mf_docs',
-                      TextButton.icon(
-                        onPressed: () => openWebLink(context, docs),
-                        icon: const Icon(Icons.open_in_new, size: DashIcon.sm),
-                        label: Text(
-                          reason == No3mfReason.internalStorage
-                              ? l10n.archiveNo3mfDocsWhy
-                              : l10n.archiveNo3mfDocs,
-                        ),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: DashSpace.sm,
-                          ),
-                          minimumSize: const Size(0, kMinInteractiveDimension),
-                          foregroundColor: t.accentOrangeInk,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            logTag(
-              'archive.no3mf_dismiss',
-              IconButton(
-                icon: const Icon(Icons.close, size: DashIcon.md),
-                tooltip: l10n.archiveNo3mfDismiss,
-                color: t.textTertiary,
-                onPressed: () =>
-                    ref.read(no3mfDismissedProvider.notifier).dismiss(),
-              ),
-            ),
-          ],
-        ),
+      child: DashBanner(
+        id: 'archive.no3mf_docs',
+        title: title,
+        subtitle: body,
+        actionLabel: docs == null
+            ? null
+            : reason == No3mfReason.internalStorage
+            ? l10n.archiveNo3mfDocsWhy
+            : l10n.archiveNo3mfDocs,
+        tone: DashBannerTone.warning,
+        onTap: docs == null ? null : () => openWebLink(context, docs),
+        trailing: IconButton(
+          icon: const Icon(Icons.close, size: DashIcon.md),
+          tooltip: l10n.archiveNo3mfDismiss,
+          onPressed: () => ref.read(no3mfDismissedProvider.notifier).dismiss(),
+        ).tagged('archive.no3mf_dismiss'),
       ),
     );
   }

@@ -141,9 +141,8 @@ class _PlateChangerGlyph extends ConsumerWidget {
 
 /// One row when a plate changer is on its last plate, and when it is empty: the
 /// queue is about to stop or already has, which is the only time a card earns the
-/// height. Shaped like the plate-clear banner (icon, one line of copy, a
-/// one-word button), and the button drops under the copy when they do not fit
-/// side by side, so the copy never wraps to make room.
+/// height. A [DashBanner] whose tap refills; without the permission the server
+/// asks for it is a statement.
 class _PlateChangerBanner extends ConsumerWidget {
   const _PlateChangerBanner({required this.printer});
 
@@ -156,82 +155,26 @@ class _PlateChangerBanner extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final capacity = printer.plateCapacity!;
-    final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
-    final tone = _plateChangerTone(t, left);
-    final accent = left == 0 ? t.dangerInk : t.warningInk;
-    final copy = left == 0
-        ? l10n.plateChangerEmpty(left, capacity)
-        : l10n.plateChangerLast(left, capacity);
-    final label = l10n.plateRefillAction;
-    final copyStyle = t.bodyPlain.copyWith(color: t.textPrimary);
-
-    final button = FilledButton(
-      onPressed: ref.watch(permissionProvider(Permissions.printersClearPlate))
-          ? () => refillPlateChanger(
-              context,
-              ref,
-              printer,
-              action: 'printer.plate_changer_refill',
-            )
-          : null,
-      style: FilledButton.styleFrom(
-        backgroundColor: tone.fill,
-        foregroundColor: tone.ink,
-      ),
-      child: Text(label),
-    ).tagged('printer.plate_changer_refill');
-
+    final may = ref.watch(permissionProvider(Permissions.printersClearPlate));
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.md),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          DashSpace.lg,
-          DashSpace.md,
-          DashSpace.md,
-          DashSpace.md,
-        ),
-        decoration: t.tintBox(accent),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Measured with the style the button renders with (the theme's
-            // padding and text), plus slack: collapsing early looks fine, a
-            // wrapped label does not (docs/40-conventions.md, "Layout and widgets").
-            final buttonStyle = FilledButtonTheme.of(context).style;
-            final padding =
-                buttonStyle?.padding?.resolve(const {}) ??
-                const EdgeInsets.symmetric(horizontal: DashSpace.lg);
-            final labelStyle =
-                buttonStyle?.textStyle?.resolve(const {}) ?? t.bodyBold;
-            final scaler = MediaQuery.textScalerOf(context);
-            final needed =
-                scaler.scale(DashIcon.md) +
-                DashSpace.sm +
-                textWidth(context, copy, copyStyle) +
-                DashSpace.sm +
-                padding.horizontal +
-                textWidth(context, label, labelStyle) +
-                DashSpace.sm;
-            final oneLine = needed <= constraints.maxWidth;
-            final head = Row(
-              children: [
-                Icon(Icons.layers_outlined, size: DashIcon.md, color: accent),
-                const SizedBox(width: DashSpace.sm),
-                Expanded(child: Text(copy, style: copyStyle)),
-                if (oneLine) ...[const SizedBox(width: DashSpace.sm), button],
-              ],
-            );
-            if (oneLine) return head;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                head,
-                const SizedBox(height: DashSpace.sm),
-                button,
-              ],
-            );
-          },
-        ),
+      child: DashBanner(
+        id: 'printer.plate_changer_refill',
+        title: left == 0
+            ? l10n.plateChangerEmpty(left, capacity)
+            : l10n.plateChangerLast(left, capacity),
+        actionLabel: may ? l10n.plateRefillAction : null,
+        tone: left == 0 ? DashBannerTone.error : DashBannerTone.warning,
+        icon: Icons.layers_outlined,
+        onTap: may
+            ? () => refillPlateChanger(
+                context,
+                ref,
+                printer,
+                action: 'printer.plate_changer_refill',
+              )
+            : null,
       ),
     );
   }

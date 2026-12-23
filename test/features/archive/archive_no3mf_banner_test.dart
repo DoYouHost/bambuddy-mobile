@@ -95,7 +95,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining(pl.archiveNo3mfTitleNoStorage), findsOneWidget);
-    expect(find.byIcon(Icons.open_in_new), findsNothing);
+    expect(find.text(pl.archiveNo3mfDocs), findsNothing);
+    expect(find.text(pl.archiveNo3mfDocsWhy), findsNothing);
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
+    expect(byLogId('archive.no3mf_docs'), findsNothing);
   });
 
   testWidgets('dismissing hides it and remembers', (tester) async {

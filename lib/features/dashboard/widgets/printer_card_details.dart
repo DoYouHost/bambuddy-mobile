@@ -54,45 +54,26 @@ class _PlateClearBannerState extends ConsumerState<_PlateClearBanner> {
     final may = ref.watch(permissionProvider(Permissions.printersClearPlate));
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.md),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          DashSpace.lg,
-          DashSpace.md,
-          DashSpace.md,
-          DashSpace.md,
-        ),
-        decoration: t.tintBox(t.accentBlue),
-        child: Row(
-          children: [
-            Icon(
-              Icons.layers_clear_outlined,
-              size: DashIcon.md,
-              color: t.accentBlue,
-            ),
-            const SizedBox(width: DashSpace.sm),
-            Expanded(
-              child: Text(
-                l10n.plateClearBadge,
-                style: t.bodyPlain.copyWith(color: t.textPrimary),
-              ),
-            ),
-            // A checkmark rather than the full "mark plate as cleared": the
-            // sentence spelled the badge next to it out twice and left the badge
-            // itself two words wide on a 360 dp screen. The wording survives as
-            // the tooltip, which is also what a screen reader announces. Being
-            // disabled is how the card's other network buttons say "in flight"
-            // (see `_SmartPlugButton`), so no spinner of its own.
-            _HeaderIconButton(
-              id: 'printer.plate_clear',
-              icon: Icons.check_rounded,
-              tooltip: l10n.plateClearAction,
-              color: t.accentBlue,
-              borderColor: t.accentBlue.withValues(alpha: DashAlpha.scrim),
-              onPressed: _busy || !may || offer == ControlOffer.pending
-                  ? null
-                  : _clear,
-            ),
-          ],
+      child: DashBanner(
+        id: 'printer.plate_clear_banner',
+        title: l10n.plateClearBadge,
+        tone: DashBannerTone.info,
+        icon: Icons.layers_clear_outlined,
+        // A checkmark rather than the full "mark plate as cleared": the
+        // sentence spelled the badge next to it out twice and left the badge
+        // itself two words wide on a 360 dp screen. The wording survives as
+        // the tooltip, which is also what a screen reader announces. Being
+        // disabled is how the card's other network buttons say "in flight"
+        // (see `_SmartPlugButton`), so no spinner of its own.
+        trailing: _HeaderIconButton(
+          id: 'printer.plate_clear',
+          icon: Icons.check_rounded,
+          tooltip: l10n.plateClearAction,
+          color: t.accentBlue,
+          borderColor: t.accentBlue.withValues(alpha: DashAlpha.scrim),
+          onPressed: _busy || !may || offer == ControlOffer.pending
+              ? null
+              : _clear,
         ),
       ),
     );

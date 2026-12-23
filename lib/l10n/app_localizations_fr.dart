@@ -13053,4 +13053,88 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed =>
       'Vitesse volumétrique maximale';
+
+  @override
+  String get certProblemTitle => 'Problème de certificat';
+
+  @override
+  String get certCauseWrongAddress =>
+      'Le certificat est pour une autre adresse';
+
+  @override
+  String get certCauseExpired => 'Le certificat a expiré';
+
+  @override
+  String get certCauseNotYetValid => 'Le certificat n\'est pas encore valide';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'Le serveur n\'envoie pas toute la chaîne de certificats';
+
+  @override
+  String get certCauseUnknownIssuer =>
+      'Ce téléphone ne fait pas confiance à l\'émetteur';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'Le serveur a envoyé un certificat émis pour $name. Vous vous êtes connecté à $host. Utilisez plutôt ce nom.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'Le certificat a été émis pour un autre nom que celui utilisé pour la connexion. Utilisez le nom du certificat.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'Le serveur n\'envoie que son propre certificat. Il doit aussi envoyer la chaîne complète : utilisez fullchain.pem au lieu de cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'S\'il s\'agit de votre propre autorité de certification, importez son certificat. Une autorité publique peut aussi échouer quand le serveur omet son certificat intermédiaire.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'Il a expiré le $date. Vérifiez le serveur et l\'horloge de ce téléphone.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'Il sera valide le $date. Vérifiez l\'horloge de ce téléphone.';
+  }
+
+  @override
+  String get certHintOther =>
+      'Ce téléphone n\'a pas pu vérifier le certificat. Comparez-le à celui que vous attendez.';
+
+  @override
+  String get certSheetSent => 'Ce que le serveur a envoyé';
+
+  @override
+  String get certIssuedTo => 'Émis pour';
+
+  @override
+  String get certIssuedBy => 'Émis par';
+
+  @override
+  String get certValid => 'Validité';
+
+  @override
+  String get certFingerprint => 'Empreinte (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Copier l\'empreinte';
+
+  @override
+  String get certFingerprintCopied => 'Empreinte copiée';
+
+  @override
+  String get certViewNote =>
+      'Voir un certificat ne signifie pas lui faire confiance.';
+
+  @override
+  String get certUnavailable => 'Impossible de lire le certificat du serveur.';
+
+  @override
+  String get certHintClock =>
+      'Vérifiez le serveur et l\'horloge de ce téléphone.';
 }

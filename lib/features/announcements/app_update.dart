@@ -102,13 +102,12 @@ class AppUpdateReadyBanner extends ConsumerWidget {
     }
     final l10n = AppLocalizations.of(context);
     return ConnectionBanner(
+      id: 'dashboard.app_update_restart',
       message: l10n.appUpdateReady,
       tone: BannerTone.info,
       icon: Icons.system_update,
-      action: TextButton(
-        onPressed: ref.read(appUpdateProvider.notifier).install,
-        child: Text(l10n.appUpdateRestart),
-      ).tagged('dashboard.app_update_restart'),
+      actionLabel: l10n.appUpdateRestart,
+      onAction: ref.read(appUpdateProvider.notifier).install,
     );
   }
 }

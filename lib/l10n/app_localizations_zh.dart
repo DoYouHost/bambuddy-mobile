@@ -12233,4 +12233,81 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed => '最大体积速度';
+
+  @override
+  String get certProblemTitle => '证书问题';
+
+  @override
+  String get certCauseWrongAddress => '证书对应的是另一个地址';
+
+  @override
+  String get certCauseExpired => '证书已过期';
+
+  @override
+  String get certCauseNotYetValid => '证书尚未生效';
+
+  @override
+  String get certCauseIncompleteChain => '服务器没有发送完整的证书链';
+
+  @override
+  String get certCauseUnknownIssuer => '此手机不信任该签发机构';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return '服务器发送的证书签发给 $name，而你连接的是 $host。请改用该名称。';
+  }
+
+  @override
+  String get certHintWrongAddressNoName => '证书签发给的名称与你连接时使用的不同。请使用证书中的名称。';
+
+  @override
+  String get certHintIncompleteChain =>
+      '服务器只发送了自己的证书，还应发送完整证书链：请使用 fullchain.pem 而不是 cert.pem。';
+
+  @override
+  String get certHintUnknownIssuer =>
+      '如果这是你自己的证书颁发机构，请导入它的证书。服务器遗漏中间证书时，公共机构的证书也会出同样的问题。';
+
+  @override
+  String certHintExpired(String date) {
+    return '已于 $date 过期。请检查服务器和这部手机的时钟。';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return '将于 $date 生效。请检查这部手机的时钟。';
+  }
+
+  @override
+  String get certHintOther => '此手机无法验证该证书。请与你期望的证书对比。';
+
+  @override
+  String get certSheetSent => '服务器发送的内容';
+
+  @override
+  String get certIssuedTo => '签发给';
+
+  @override
+  String get certIssuedBy => '签发者';
+
+  @override
+  String get certValid => '有效期';
+
+  @override
+  String get certFingerprint => '指纹 (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => '复制指纹';
+
+  @override
+  String get certFingerprintCopied => '已复制指纹';
+
+  @override
+  String get certViewNote => '查看证书并不代表信任它。';
+
+  @override
+  String get certUnavailable => '无法从服务器读取证书。';
+
+  @override
+  String get certHintClock => '请检查服务器和这部手机的时钟。';
 }

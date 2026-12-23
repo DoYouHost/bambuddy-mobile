@@ -125,49 +125,24 @@ class _ScheduledDryingRowState extends ConsumerState<_ScheduledDryingRow> {
     // waiting for before that.
     final waiting = failed ? null : _waitingText(l10n, row.waitingReason);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        DashSpace.md,
-        DashSpace.sm,
-        DashSpace.sm,
-        DashSpace.sm,
-      ),
-      decoration: t.tintBox(accent, radius: DashRadius.md),
-      child: Row(
-        children: [
-          Icon(
-            failed ? Icons.error_outline : Icons.schedule,
-            size: DashIcon.sm,
-            color: accent,
-          ),
-          const SizedBox(width: DashSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  headline,
-                  style: t.bodyPlain.copyWith(color: t.textPrimary),
-                ),
-                if (waiting != null)
-                  Text(waiting, style: t.body.copyWith(color: t.textSecondary)),
-              ],
-            ),
-          ),
-          // One id for both wordings, unlike the sheet's Start/Schedule pair:
-          // this is the same DELETE either way, and a log that split it would
-          // be naming the row's status rather than the button that was pressed.
-          _HeaderIconButton(
-            id: 'printer.drying_schedule_cancel',
-            icon: Icons.close_rounded,
-            tooltip: failed
-                ? l10n.ctrlDryScheduleDismiss
-                : l10n.ctrlDryScheduleCancel,
-            color: accent,
-            borderColor: accent.withValues(alpha: DashAlpha.scrim),
-            onPressed: _busy ? null : _drop,
-          ),
-        ],
+    return DashBanner(
+      id: 'printer.drying_schedule_banner',
+      title: headline,
+      subtitle: waiting,
+      tone: failed ? DashBannerTone.error : DashBannerTone.warning,
+      icon: failed ? Icons.error_outline : Icons.schedule,
+      // One id for both wordings, unlike the sheet's Start/Schedule pair:
+      // this is the same DELETE either way, and a log that split it would
+      // be naming the row's status rather than the button that was pressed.
+      trailing: _HeaderIconButton(
+        id: 'printer.drying_schedule_cancel',
+        icon: Icons.close_rounded,
+        tooltip: failed
+            ? l10n.ctrlDryScheduleDismiss
+            : l10n.ctrlDryScheduleCancel,
+        color: accent,
+        borderColor: accent.withValues(alpha: DashAlpha.scrim),
+        onPressed: _busy ? null : _drop,
       ),
     );
   }
