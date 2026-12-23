@@ -733,6 +733,15 @@ String _shortError(AppLocalizations l10n, Object e) {
   // Relayed server error: the phone forwards the AppErrorCode name.
   if (e is WearRelayRemoteError) {
     final reason = e.reason;
+    // A rule the server refused on (`badResponse`) is quoted in its own English
+    // like on the phone; any other code keeps the watch's own words. Relayed,
+    // the status is gone, so a 422 from a route that keeps its detail is quoted
+    // the same way.
+    if (e.code == AppErrorCode.badResponse.name &&
+        reason != null &&
+        reason.trim().isNotEmpty) {
+      return wearShortText(reason.trim(), max: wearToastMaxChars);
+    }
     if (e.code != AppErrorCode.forbidden.name) return l10n.ctrlFailed;
     // Same policy as the phone: quote the server when it explained itself.
     return reason == null ? l10n.errForbidden : l10n.errForbiddenDetail(reason);

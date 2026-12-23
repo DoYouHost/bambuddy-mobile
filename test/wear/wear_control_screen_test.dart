@@ -4,6 +4,7 @@ import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_printer_control_screen.dart';
 import 'package:bambuddy_mobile/wear/wear_providers.dart';
+import 'package:bambuddy_mobile/wear/wear_theme.dart';
 import 'package:bambuddy_mobile/wear/wear_transport.dart';
 import 'package:bambuddy_mobile/wear/widgets/wear_header.dart';
 import 'package:material_ui/material_ui.dart';
@@ -175,6 +176,67 @@ void main() {
       expect(transport.acks, 1);
       expect(find.text(pl.wearPlateCleared), findsOneWidget);
     });
+
+    for (final (name, error, shows) in [
+      (
+        'a refusal the server explained is quoted as it wrote it',
+        WearRelayRemoteError(
+          'badResponse',
+          reason: 'Printer is not awaiting plate-clear acknowledgment',
+        ),
+        'Printer is not awaiting plate-clear acknowledgment',
+      ),
+      (
+        'one padded with blanks is trimmed first',
+        WearRelayRemoteError('badResponse', reason: '  Printer busy  '),
+        'Printer busy',
+      ),
+      (
+        'a long one is cut to what a toast holds',
+        WearRelayRemoteError('badResponse', reason: 'x' * 150),
+        '${'x' * wearToastMaxChars}…',
+      ),
+    ]) {
+      testWidgets(name, (tester) async {
+        final transport = _PlateTransport(_offlineAwaiting(), error: error);
+        await _pump(tester, _offlineAwaiting(), transport: transport);
+        await revealOnWatch(tester, ack);
+
+        await tester.tap(ack);
+        await tester.pumpAndSettle();
+
+        expect(find.text(shows), findsOneWidget);
+        expect(find.text(pl.ctrlFailed), findsNothing);
+      });
+    }
+
+    for (final (name, error) in [
+      ('a 400 the server did not explain', WearRelayRemoteError('badResponse')),
+      ('a blank one', WearRelayRemoteError('badResponse', reason: '   ')),
+      (
+        'a reason that is not a refusal (unreachable)',
+        WearRelayRemoteError(
+          'serverUnreachable',
+          reason: 'Connecting timed out',
+        ),
+      ),
+      (
+        'a reason that is not a refusal (a dropped connection)',
+        WearRelayRemoteError('connectionError', reason: 'Connecting timed out'),
+      ),
+    ]) {
+      testWidgets('$name keeps the watch\'s own words', (tester) async {
+        final transport = _PlateTransport(_offlineAwaiting(), error: error);
+        await _pump(tester, _offlineAwaiting(), transport: transport);
+        await revealOnWatch(tester, ack);
+
+        await tester.tap(ack);
+        await tester.pumpAndSettle();
+
+        expect(find.text(pl.ctrlFailed), findsOneWidget);
+        expect(find.textContaining('timed out'), findsNothing);
+      });
+    }
 
     testWidgets('an old server\'s refusal is worded for the wrist, and the '
         'button stands down', (tester) async {
