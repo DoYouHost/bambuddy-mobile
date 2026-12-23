@@ -60,6 +60,7 @@ class QueueItem {
     // Editable fields (Edit Queue Item screen). Defaults mirror the server's
     // `PrintQueueItemResponse` so an item missing them still edits sanely.
     this.targetModel,
+    this.extraTargetModels = const [],
     this.targetLocation,
     this.filamentOverrides,
     this.scheduledTime,
@@ -232,6 +233,11 @@ class QueueItem {
   /// Target printer model for model-based assignment (`Any <model>`). Mutually
   /// exclusive with [printerId] server-side.
   final String? targetModel;
+
+  /// More models of the same G-code family the job may run on (#2590). Empty
+  /// from a server without the field.
+  @JsonKey(defaultValue: <String>[])
+  final List<String> extraTargetModels;
 
   /// Location filter, only meaningful together with [targetModel].
   final String? targetLocation;

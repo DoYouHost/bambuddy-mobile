@@ -44,6 +44,11 @@ QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
   startedAt: dateTimeFromJson(json['started_at']),
   completedAt: dateTimeFromJson(json['completed_at']),
   targetModel: json['target_model'] as String?,
+  extraTargetModels:
+      (json['extra_target_models'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      [],
   targetLocation: json['target_location'] as String?,
   filamentOverrides: (json['filament_overrides'] as List<dynamic>?)
       ?.map((e) => e as Map<String, dynamic>)

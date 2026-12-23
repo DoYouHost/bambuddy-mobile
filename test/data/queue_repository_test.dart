@@ -611,6 +611,47 @@ void main() {
     });
   });
 
+  group('more models a job may run on (#2590)', () {
+    const extras = QueueCreateOptions(
+      targetModel: 'X1C',
+      extraTargetModels: ['P1S'],
+    );
+
+    test('are sent on create only when there are some', () {
+      expect(extras.toJson(triState: true)['extra_target_models'], ['P1S']);
+      for (final none in [null, const <String>[]]) {
+        expect(
+          QueueCreateOptions(
+            targetModel: 'X1C',
+            extraTargetModels: none,
+          ).toJson(triState: true),
+          isNot(contains('extra_target_models')),
+        );
+      }
+    });
+
+    test('survive the order the copies are filed under', () {
+      final options = extras.withOrder(
+        plateId: null,
+        batchId: 1,
+        confirmOutcome: null,
+      );
+      expect(options.extraTargetModels, ['P1S']);
+    });
+
+    test('a row without the key is an older server', () async {
+      adapter.onGet(
+        '/api/v1/queue/',
+        (server) => server.reply(200, [readFixture('queue_item.json')]),
+      );
+
+      final item = (await repo.fetch()).single;
+
+      expect(item.extraTargetModels, isEmpty);
+      expect(repo.extraModelsCapability.observedAnswer, isFalse);
+    });
+  });
+
   group('clears its own plate (#3576)', () {
     Map<String, dynamic> row({
       bool? clears,

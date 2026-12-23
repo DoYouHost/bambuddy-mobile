@@ -138,6 +138,7 @@ const demoPrintbuddyLacks = {
   ServerFeature.maintenanceLog,
   ServerFeature.projectFileStatus,
   ServerFeature.queueDuplicate,
+  ServerFeature.queueExtraModels,
   ServerFeature.queueLabel,
   ServerFeature.queueTodo,
   ServerFeature.sliceFilamentSettings,

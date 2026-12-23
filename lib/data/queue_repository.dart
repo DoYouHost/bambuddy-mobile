@@ -39,6 +39,7 @@ Map<String, int>? rackChoiceWire(Object? choice) {
 class QueueCreateOptions {
   const QueueCreateOptions({
     this.targetModel,
+    this.extraTargetModels,
     this.targetLocation,
     this.filamentOverrides,
     this.amsMapping,
@@ -65,6 +66,9 @@ class QueueCreateOptions {
   });
 
   final String? targetModel;
+
+  /// More models the job may run on; sent only with [targetModel].
+  final List<String>? extraTargetModels;
   final String? targetLocation;
   final List<Map<String, dynamic>>? filamentOverrides;
   final List<int>? amsMapping;
@@ -130,6 +134,7 @@ class QueueCreateOptions {
     required bool? confirmOutcome,
   }) => QueueCreateOptions(
     targetModel: targetModel,
+    extraTargetModels: extraTargetModels,
     targetLocation: targetLocation,
     filamentOverrides: filamentOverrides,
     amsMapping: amsMapping,
@@ -163,6 +168,8 @@ class QueueCreateOptions {
   /// cannot keep is sent as the state the form was showing rather than omitted.
   Map<String, dynamic> toJson({required bool triState}) => <String, dynamic>{
     'target_model': ?targetModel,
+    if (extraTargetModels case final models? when models.isNotEmpty)
+      'extra_target_models': models,
     'target_location': ?targetLocation,
     'filament_overrides': ?filamentOverrides,
     'ams_mapping': ?amsMapping,
@@ -344,6 +351,13 @@ class QueueRepository {
     _serverVersion,
   );
 
+  /// Whether a model job can name more models (#2590). Observed like
+  /// [labelCapability].
+  late final extraModelsCapability = ObservedCapability(
+    ServerFeature.queueExtraModels,
+    _serverVersion,
+  );
+
   /// Whether the server has `GET /queue/todo` (#3615). Observed on the route
   /// itself: a 200 says yes, and an older server's 422 (`todo` read as a job id)
   /// or 404 says no. A 403 is this session's refusal, not the server's age.
@@ -418,6 +432,7 @@ class QueueRepository {
     outcomeCapability.observeKey(body.firstOrNull, 'confirm_outcome');
     clearsPlateCapability.observeKey(body.firstOrNull, 'clears_plate');
     labelCapability.observeKey(body.firstOrNull, 'label');
+    extraModelsCapability.observeKey(body.firstOrNull, 'extra_target_models');
     return parseJsonList(body, QueueItem.fromJson);
   }
 
@@ -615,6 +630,7 @@ class QueueRepository {
     int itemId, {
     Object? printerId = kQueueUpdateUnset,
     Object? targetModel = kQueueUpdateUnset,
+    Object? extraTargetModels = kQueueUpdateUnset,
     Object? targetLocation = kQueueUpdateUnset,
     Object? filamentOverrides = kQueueUpdateUnset,
     Object? amsMapping = kQueueUpdateUnset,
@@ -643,6 +659,9 @@ class QueueRepository {
     final body = <String, dynamic>{
       if (printerId != kQueueUpdateUnset) 'printer_id': printerId,
       if (targetModel != kQueueUpdateUnset) 'target_model': targetModel,
+      // `[]` clears; the server drops them itself on a new target or a printer.
+      if (extraTargetModels != kQueueUpdateUnset)
+        'extra_target_models': extraTargetModels,
       if (targetLocation != kQueueUpdateUnset)
         'target_location': targetLocation,
       if (filamentOverrides != kQueueUpdateUnset)
@@ -814,6 +833,9 @@ class QueueRepository {
         data: {
           'printer_id': item.printerId,
           'target_model': item.targetModel,
+          // Giving the job a printer dropped them.
+          if (item.extraTargetModels.isNotEmpty)
+            'extra_target_models': item.extraTargetModels,
           'ams_mapping': item.amsMapping,
         },
       );

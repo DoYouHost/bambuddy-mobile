@@ -98,6 +98,15 @@ void main() {
       );
     });
 
+    test('keeps a job that also runs on its model (#2590)', () {
+      final job = QueueItem.fromJson({
+        ..._jobJson(1, printerId: null, targetModel: 'X1C'),
+        'extra_target_models': ['p1s'],
+      });
+      expect(ids([job]), [1]);
+      expect(ids([job], model: 'A1'), isEmpty);
+    });
+
     test('matches the model in any case, as the server does', () {
       expect(ids([_job(1, printerId: null, targetModel: 'p1s')]), [1]);
     });

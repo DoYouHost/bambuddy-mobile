@@ -45,3 +45,20 @@ bool isGcodeCompatible(String? slicedFor, String? printerModel) {
   final b = _normalise(printerModel);
   return a == b || _families.any((f) => f.contains(a) && f.contains(b));
 }
+
+/// The models a job for [target] may also run on (#2590), of [models] the
+/// printers there are: the web's `familyModels` (`PrinterSelector.tsx`).
+List<String> extraTargetCandidates({
+  required String? target,
+  required String? slicedFor,
+  required List<String> models,
+}) {
+  if (target == null || target.isEmpty) return const [];
+  return [
+    for (final m in models)
+      if (m.toLowerCase() != target.toLowerCase() &&
+          isGcodeCompatible(target, m) &&
+          isGcodeCompatible(slicedFor, m))
+        m,
+  ];
+}

@@ -160,4 +160,37 @@ void main() {
       expect(isGcodeCompatible('\u{1F5A8}', 'P1S'), isFalse);
     });
   });
+
+  group('extraTargetCandidates (#2590)', () {
+    const models = ['A1', 'P1P', 'P1S', 'X1C', 'x1c'];
+
+    test('offers the rest of the target\'s family', () {
+      expect(
+        extraTargetCandidates(target: 'X1C', slicedFor: 'X1C', models: models),
+        ['P1P', 'P1S'],
+      );
+    });
+
+    test('nothing without a target, or outside a family', () {
+      expect(
+        extraTargetCandidates(target: null, slicedFor: null, models: models),
+        isEmpty,
+      );
+      expect(
+        extraTargetCandidates(target: '', slicedFor: null, models: models),
+        isEmpty,
+      );
+      expect(
+        extraTargetCandidates(target: 'A1', slicedFor: null, models: models),
+        isEmpty,
+      );
+    });
+
+    test('the file narrows the family too', () {
+      expect(
+        extraTargetCandidates(target: 'X1C', slicedFor: 'A1', models: models),
+        isEmpty,
+      );
+    });
+  });
 }

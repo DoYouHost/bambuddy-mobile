@@ -151,6 +151,12 @@ online the version decides. The 1.3.3b1 dailies of 2026-11-22 to 12-02 have flow
 without `0` (auto) and without `rack`: they are offered by version and answer 422 to a map
 with a 0.
 
+**queueExtraModels — 1.4.1 (#2590).** `extra_target_models` on a queue job. **A silent
+drop**: the job would wait for the target model alone. Every queue row carries the key from
+the feature on (`QueueRepository.extraModelsCapability`). The server refuses a model that
+is not G-code compatible with both the target and the sliced-for model, or has no active
+printer (400), and drops the list itself on a new target or a printer.
+
 **sliceOnePerPlate — 1.4.1 (#2818).** `one_file_per_plate` on a slice request,
 `library_file_ids` / `archive_ids` on its result. **A silent drop**: the older server writes
 one multi-plate file. The dailies of 1.4.1b1 before 2026-12-21 are offered it by version and

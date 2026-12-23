@@ -179,6 +179,10 @@ enum ServerFeature {
   /// own file. An older server drops it and writes one multi-plate file.
   sliceOnePerPlate,
 
+  /// `extra_target_models` on a queue job: more models of the same G-code
+  /// family it may run on. An older server drops it from a write without a word.
+  queueExtraModels,
+
   /// `provider` on `POST /printers/`: a printer that is not a Bambu (Printbuddy).
   /// No Bambuddy release has it, so the row is a threshold none reaches; a
   /// server that has it says so (`provider` on its printer rows, or its schema).
@@ -350,6 +354,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
     ServerFeature.sliceOnePerPlate: (1, 4, 1, 0),
+    ServerFeature.queueExtraModels: (1, 4, 1, 0),
   };
 
   /// Whether this server is at or past the release that introduced [feature].

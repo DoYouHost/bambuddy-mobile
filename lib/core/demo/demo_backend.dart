@@ -96,7 +96,7 @@ class DemoBackend {
   /// observed key outranks what the document declares, so one left in would turn
   /// the feature back on in a demo that plays the fork.
   static const _bambuddyOnlyKeys = <String, Set<String>>{
-    'queue': {'clears_plate', 'label'},
+    'queue': {'clears_plate', 'label', 'extra_target_models'},
     'library': {'clears_plate'},
     'archives': {'clears_plate'},
     'projects': {'queued_count'},
@@ -4618,6 +4618,7 @@ class DemoBackend {
       id: 107,
       printerId: null,
       targetModel: 'X1C',
+      extraTargetModels: const ['P1S'],
       position: 7,
       name: 'Cable chain links ×20',
       status: 'pending',
@@ -4777,6 +4778,8 @@ class DemoBackend {
     required int id,
     required int? printerId,
     String? targetModel,
+    // Models the job may also run on (#2590).
+    List<String> extraTargetModels = const [],
     required int position,
     required String name,
     required String status,
@@ -4823,6 +4826,7 @@ class DemoBackend {
     'batch_name': batchName,
     'printer_id': printerId,
     'target_model': targetModel,
+    'extra_target_models': extraTargetModels,
     'archive_id': null,
     'library_file_id': libraryFileId,
     'position': position,
@@ -4926,6 +4930,10 @@ class DemoBackend {
         confirmOutcome: body['confirm_outcome'] == true,
         clearsPlate: clears,
         label: _storedLabel(body['label']),
+        targetModel: body['target_model'] as String?,
+        extraTargetModels: [
+          ...?(body['extra_target_models'] as List?)?.cast<String>(),
+        ],
         slicedForModel: '${lead?['sliced_for_model'] ?? 'X1C'}',
         variants: [
           for (final (position, f) in variantFiles.indexed)
@@ -5127,6 +5135,17 @@ class DemoBackend {
       if (overBudget != null) return overBudget;
       if (_labelRefusal(body['label']) case final refused?) return refused;
       item['cost_center_id'] = center;
+      // A new target or a printer without a new list drops the models.
+      if (body.containsKey('extra_target_models')) {
+        item['extra_target_models'] = body['extra_target_models'];
+      } else if (body['printer_id'] != null ||
+          (body.containsKey('target_model') &&
+              body['target_model'] != item['target_model'])) {
+        item['extra_target_models'] = const <String>[];
+      }
+      if (body.containsKey('target_model')) {
+        item['target_model'] = body['target_model'];
+      }
       if (body.containsKey('printer_id')) {
         item['printer_id'] = body['printer_id'];
         item['printer_name'] = rowById(_printers, body['printer_id'])?['name'];

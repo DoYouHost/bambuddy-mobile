@@ -38,7 +38,10 @@ List<QueueItem> queueForPrinter(
       if (item.printerId == printerId ||
           (item.printerId == null &&
               wanted != null &&
-              item.targetModel?.toLowerCase() == wanted))
+              [
+                ?item.targetModel,
+                ...item.extraTargetModels,
+              ].any((m) => m.toLowerCase() == wanted)))
         item,
   ];
 }

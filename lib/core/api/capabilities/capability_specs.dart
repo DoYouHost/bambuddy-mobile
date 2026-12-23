@@ -188,6 +188,11 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     _slice,
     'one_file_per_plate',
   ),
+  ServerFeature.queueExtraModels: RequestFieldSpec(
+    'POST',
+    _queue,
+    'extra_target_models',
+  ),
   ServerFeature.queueTodo: RouteSpec('GET', '/queue/todo'),
   ServerFeature.maintenanceLog: RouteSpec(
     'GET',

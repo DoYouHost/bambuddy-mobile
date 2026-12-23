@@ -1277,6 +1277,11 @@ final queueLabelProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).labelCapability,
 );
 
+/// Whether a model job may name more models (#2590).
+final queueExtraModelsProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).extraModelsCapability,
+);
+
 /// What the server's own print dialog starts the switch at
 /// (`default_confirm_outcome`, Settings → Workflow on the web). A new job here
 /// starts from the same answer rather than from one this phone remembers.
