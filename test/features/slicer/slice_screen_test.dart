@@ -308,7 +308,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Slices and returns the captured body.
+  /// Taps [button], which starts a slice, and lets the progress dialog finish.
   ///
   /// Pumped by hand rather than settled: the progress dialog shows an
   /// indeterminate LinearProgressIndicator while the job runs, and an
@@ -321,6 +321,7 @@ void main() {
     }
   }
 
+  /// Slices and returns the captured body.
   Future<Map<String, dynamic>> slice(WidgetTester tester) async {
     await pressAndRun(tester, byLogId('slice.submit'));
     return repo.body!;

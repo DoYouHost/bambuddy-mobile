@@ -1044,8 +1044,6 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     return _pickDefaultFilament(filaments, owned, req);
   }
 
-  /// Which plate to slice, and the switch that slices them all — shown only
-  /// for a 3MF with more than one plate.
   /// One on/off option of the form. The caller names it (`.tagged`).
   Widget _optionSwitch({
     required IconData icon,
@@ -1150,6 +1148,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
         edit.toJson(index),
   ];
 
+  /// Which plate to slice, and the switch that slices them all — shown only
+  /// for a 3MF with more than one plate.
   Widget _platesCard(PlateList plates, {required bool onePerPlateChoice}) {
     final l10n = _l10n;
     final theme = Theme.of(context);

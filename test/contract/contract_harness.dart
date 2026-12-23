@@ -685,15 +685,23 @@ Future<Future<void> Function()> useSlicer(Dio dio) async {
     ])
       k: settings[k],
   };
-  await dio.patch<dynamic>(
-    path,
-    data: {
-      'use_slicer_api': true,
-      'preferred_slicer': 'bambu_studio',
-      'bambu_studio_api_url': contractSlicerUrl,
-    },
-  );
-  return () => dio.patch<dynamic>(path, data: before);
+  Future<void> restore() => dio.patch<dynamic>(path, data: before);
+  try {
+    await dio.patch<dynamic>(
+      path,
+      data: {
+        'use_slicer_api': true,
+        'preferred_slicer': 'bambu_studio',
+        'bambu_studio_api_url': contractSlicerUrl,
+      },
+    );
+  } on DioException {
+    // The server may have taken it with the answer lost, and the caller has no
+    // handle to undo it yet. Its own error is the one to report.
+    await restore().onError((_, _) {});
+    rethrow;
+  }
+  return restore;
 }
 
 /// The slice job over, polled as the app polls it: [sent] is the answer that
