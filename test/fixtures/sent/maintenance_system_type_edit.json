@@ -1,0 +1,11 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/maintenance/types/5",
+    "body": {
+      "default_interval_hours": 250.0,
+      "interval_type": "hours",
+      "icon": "Droplet"
+    }
+  }
+]

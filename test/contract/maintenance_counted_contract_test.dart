@@ -74,6 +74,33 @@ void main() {
       expect((await taskOf(typeId)).remaining, 50);
     });
 
+    test('a default type takes the form\'s edit, which leaves its name '
+        'out (#4052)', () async {
+      final types = await repo.fetchTypes();
+      final system = types.firstWhere((t) => t.isSystem);
+      // Recorded by `maintenance_units_test.dart`; its type id is the mock's.
+      final answer = (await replayWrites(
+        dio,
+        recordedWrites('maintenance_system_type_edit'),
+        item: system.id,
+      )).single;
+      addTearDown(
+        () => repo.updateType(
+          system.id,
+          MaintenanceTypeDraft(
+            defaultIntervalHours: system.defaultIntervalHours,
+          ),
+        ),
+      );
+
+      expect(answer.statusCode, 200, reason: '${answer.data}');
+      final after = (await repo.fetchTypes()).firstWhere(
+        (t) => t.id == system.id,
+      );
+      expect(after.name, system.name);
+      expect(after.defaultIntervalHours, 250);
+    });
+
     test('grams are kept per printer, and the reset write drops the unit '
         'again', () async {
       final item = (await repo.fetchPrinter(printerId))!.maintenanceItems

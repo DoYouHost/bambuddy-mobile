@@ -375,6 +375,9 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
 
   bool get _isEdit => widget.existing != null;
 
+  /// A default type keeps its name: tracking is keyed on it (#4052).
+  bool get _nameLocked => widget.existing?.isSystem ?? false;
+
   @override
   void initState() {
     super.initState();
@@ -405,7 +408,7 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
       return;
     }
     final draft = MaintenanceTypeDraft(
-      name: _name.text.trim(),
+      name: _nameLocked ? null : _name.text.trim(),
       defaultIntervalHours: parseUserDecimal(_interval.text),
       intervalType: _intervalType,
       icon: _icon,
@@ -475,14 +478,16 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
             const SizedBox(height: DashSpace.lg),
             TextFormField(
               controller: _name,
+              enabled: !_nameLocked,
               textCapitalization: TextCapitalization.sentences,
               decoration: dashDecoration(
                 t,
                 labelText: l10n.maintenanceFieldName,
                 hintText: l10n.maintenanceFieldNameHint,
               ),
-              validator: (v) =>
-                  (v ?? '').trim().isEmpty ? l10n.inventoryFieldRequired : null,
+              validator: (v) => _nameLocked || (v ?? '').trim().isNotEmpty
+                  ? null
+                  : l10n.inventoryFieldRequired,
             ).tagged('maintenance_type_form.name'),
             const SizedBox(height: DashSpace.md),
             Row(

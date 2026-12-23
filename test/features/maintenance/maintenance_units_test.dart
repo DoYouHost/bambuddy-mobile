@@ -275,6 +275,11 @@ void main() {
         (s) => s.reply(200, {}),
       )
       ..onPatch(
+        '/api/v1/maintenance/types/5',
+        (s) => s.reply(200, {'id': 5, 'name': 'Clean carbon rods'}),
+        data: Matchers.any,
+      )
+      ..onPatch(
         '/api/v1/maintenance/items/1',
         (s) => s.reply(200, {}),
         data: Matchers.any,
@@ -500,6 +505,76 @@ void main() {
 
     expect(option('grams'), findsWidgets);
     expect(option('prints'), findsNothing);
+  });
+
+  testWidgets('a default type is edited without its name, which is locked', (
+    tester,
+  ) async {
+    final server = await open(
+      tester,
+      const MaintenanceSettingsScreen(),
+      tasks: const [],
+      types: [
+        {
+          'id': 5,
+          'name': 'Clean carbon rods',
+          'default_interval_hours': 100,
+          'interval_type': 'hours',
+          'is_system': true,
+        },
+      ],
+    );
+    await tester.tap(byLogId('maintenance_settings.type'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.ancestor(
+              of: find.text('Clean carbon rods'),
+              matching: find.byType(TextFormField),
+            ),
+          )
+          .enabled,
+      isFalse,
+    );
+    await tester.enterText(byLogId('maintenance_type_form.interval'), '250');
+    await tester.tap(byLogId('maintenance_type_form.save'));
+    await tester.pumpAndSettle();
+
+    // The server answers 400 to a name it did not hold (#4052); replayed on
+    // the docker server by `maintenance_counted_contract_test.dart`.
+    expectSentAsRecorded(
+      'maintenance_system_type_edit',
+      writesOf(server.log.requests),
+    );
+  });
+
+  testWidgets('a custom type is still sent with its name when edited', (
+    tester,
+  ) async {
+    final server = await open(
+      tester,
+      const MaintenanceSettingsScreen(),
+      tasks: const [],
+      types: [
+        {
+          'id': 5,
+          'name': 'Lube rods',
+          'default_interval_hours': 100,
+          'interval_type': 'hours',
+        },
+      ],
+    );
+    await tester.tap(byLogId('maintenance_settings.type'));
+    await tester.pumpAndSettle();
+    await tester.enterText(byLogId('maintenance_type_form.name'), 'Lube');
+    await tester.tap(byLogId('maintenance_type_form.save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      writesOf(server.log.requests).single.body,
+      containsPair('name', 'Lube'),
+    );
   });
 
   testWidgets('resetting a task\'s interval drops its unit override too', (
