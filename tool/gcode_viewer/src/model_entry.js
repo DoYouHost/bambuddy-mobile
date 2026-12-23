@@ -145,7 +145,10 @@ function frame() {
   if (box.isEmpty()) return;
   const centre = box.getCenter(new THREE.Vector3());
   const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 40);
-  const distance = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2));
+  const vertical = THREE.MathUtils.degToRad(camera.fov);
+  const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * camera.aspect);
+  const distance =
+    (1.15 * radius) / Math.sin(Math.min(vertical, horizontal) / 2);
   camera.position
     .set(0.45, 0.65, 1)
     .normalize()
@@ -192,13 +195,21 @@ function place() {
   render();
 }
 
+/** Keeps the object's lowest point where the file had it. */
+function seat(instance) {
+  const bounds = rotationInstanceBounds(instance);
+  instance.position.y += instance.userData.originalMinY - bounds.min.y;
+}
+gizmo.addEventListener('objectChange', () => {
+  if (gizmo.object) seat(gizmo.object);
+});
+
 /** What a drag did to the attached object, kept on the bed and sent home. */
 function dragged() {
   const instance = gizmo.object;
   if (!instance) return;
   const index = instance.userData.instanceIndex;
-  const bounds = rotationInstanceBounds(instance);
-  instance.position.y += instance.userData.originalMinY - bounds.min.y;
+  seat(instance);
   // What the handles were doing, not what the app asks for by now.
   if (gizmo.getMode() === 'translate') {
     const pivot = instance.userData.rotationPivot;
@@ -220,7 +231,10 @@ gizmo.addEventListener('dragging-changed', (event) => {
   dragging = Boolean(event.value);
   orbit.enabled = !dragging;
   // Sent once, when the finger lifts.
-  if (!dragging) dragged();
+  if (dragging) return;
+  dragged();
+  if (state.plate !== builtPlate) build();
+  place();
 });
 
 // A tap selects; a swipe orbits.
@@ -275,6 +289,7 @@ async function load() {
       objects = [{ index: 0, name: null, plate: null }];
     } else {
       parsed = await parse3MF(bytes);
+      if (!parsed.objects.size) return post({ type: 'error', reason: 'empty' });
       objects = parsed.buildItems.map((item) => ({
         index: item.instanceIndex,
         name: item.name,
