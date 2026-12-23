@@ -1468,6 +1468,14 @@ abstract final class Endpoints {
   /// (multipart, query `folder_id` + `generate_stl_thumbnails`).
   static const libraryFiles = '$apiPrefix/library/files';
 
+  /// The file's own bytes (`GET`).
+  static String libraryFileDownload(int fileId) =>
+      '$apiPrefix/library/files/$fileId/download';
+
+  /// The un-sliced project an archive was made from (`GET`), where it kept one.
+  static String archiveSourceFile(int archiveId) =>
+      '$apiPrefix/archives/$archiveId/source';
+
   /// Single file: `GET` (details), `PUT` (edit `FileUpdate`:
   /// filename/folder_id/notes, and `external_url` from #3077 — `""` clears
   /// it, `null` leaves it), `DELETE` (to trash).

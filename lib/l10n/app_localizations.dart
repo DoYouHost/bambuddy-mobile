@@ -21211,6 +21211,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Also print on'**
   String get queueEditAlsoPrintOn;
+
+  /// Object editor, web: slice.orientation.editCount
+  ///
+  /// In en, this message translates to:
+  /// **'Edits: {count}'**
+  String sliceObjectCount(int count);
+
+  /// Object editor, web: slice.orientation.archiveSourceUnavailable
+  ///
+  /// In en, this message translates to:
+  /// **'No un-sliced source is stored for this archive. Geometry controls are unavailable.'**
+  String get sliceObjectNoSource;
+
+  /// Object editor, web: slice.orientation.objectFallback
+  ///
+  /// In en, this message translates to:
+  /// **'Object {index}'**
+  String sliceObjectFallback(int index);
+
+  /// Object editor, web: slice.orientation.empty
+  ///
+  /// In en, this message translates to:
+  /// **'No rotatable objects found in this file.'**
+  String get sliceObjectsEmpty;
+
+  /// Object editor, web: slice.orientation.axisLabel
+  ///
+  /// In en, this message translates to:
+  /// **'{axis} rotation in degrees'**
+  String sliceObjectRotationAxis(String axis);
+
+  /// Object editor, web: slice.orientation.rotateMinus
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate {axis} by −{degrees} degrees'**
+  String sliceObjectRotateMinus(String axis, int degrees);
+
+  /// Object editor, web: slice.orientation.rotatePlus
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate {axis} by +{degrees} degrees'**
+  String sliceObjectRotatePlus(String axis, int degrees);
+
+  /// Object editor, web: slice.orientation.positionAxisLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Position {axis} (mm)'**
+  String sliceObjectPositionAxis(String axis);
+
+  /// Object editor, web: slice.orientation.resetObject
+  ///
+  /// In en, this message translates to:
+  /// **'Reset object'**
+  String get sliceObjectReset;
+
+  /// Object editor, web: slice.orientation.resetAll
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all changes'**
+  String get sliceObjectResetAll;
+
+  /// Object editor, web: slice.orientation.modeRotate
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
+  String get sliceObjectRotate;
+
+  /// Object editor, web: slice.orientation.modeMove
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get sliceObjectMove;
+
+  /// Object editor, web: slice.orientation.degreesHint
+  ///
+  /// In en, this message translates to:
+  /// **'Rotations use printer coordinates in X, Y, then Z order. Position offsets are millimeters relative to the source.'**
+  String get sliceObjectDegreesHint;
+
+  /// Object editor, web: slice.orientation.autoOrientLocked
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-orient is controlling rotations during preview and slicing. Manual rotations are temporarily ignored.'**
+  String get sliceObjectOrientLocked;
+
+  /// Object editor, web: slice.orientation.autoArrangeLocked
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-arrange is controlling placement during preview and slicing. Manual movement is temporarily ignored.'**
+  String get sliceObjectArrangeLocked;
+
+  /// Slice form row and object editor title
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate and move objects'**
+  String get sliceObjects;
+
+  /// Closes the object editor
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sliceObjectsDone;
+
+  /// Object editor preview failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the model'**
+  String get sliceModelError;
+
+  /// Object editor preview refused
+  ///
+  /// In en, this message translates to:
+  /// **'The server would not hand over the model file ({status}).'**
+  String sliceModelHttpError(int status);
 }
 
 class _AppLocalizationsDelegate

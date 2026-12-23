@@ -12917,4 +12917,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Also print on';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Edits: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'No un-sliced source is stored for this archive. Geometry controls are unavailable.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Object $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty => 'No rotatable objects found in this file.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return '$axis rotation in degrees';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Rotate $axis by −$degrees degrees';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Rotate $axis by +$degrees degrees';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Position $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Reset object';
+
+  @override
+  String get sliceObjectResetAll => 'Reset all changes';
+
+  @override
+  String get sliceObjectRotate => 'Rotate';
+
+  @override
+  String get sliceObjectMove => 'Move';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Rotations use printer coordinates in X, Y, then Z order. Position offsets are millimeters relative to the source.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'Auto-orient is controlling rotations during preview and slicing. Manual rotations are temporarily ignored.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'Auto-arrange is controlling placement during preview and slicing. Manual movement is temporarily ignored.';
+
+  @override
+  String get sliceObjects => 'Rotate and move objects';
+
+  @override
+  String get sliceObjectsDone => 'Done';
+
+  @override
+  String get sliceModelError => 'Could not load the model';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'The server would not hand over the model file ($status).';
+  }
 }

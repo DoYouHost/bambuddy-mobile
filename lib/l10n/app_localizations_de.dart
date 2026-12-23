@@ -13047,4 +13047,80 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Auch drucken auf';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Änderungen: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Für dieses Archiv ist keine ungeslicte Quelldatei gespeichert. Die Geometriesteuerung ist nicht verfügbar.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objekt $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'Keine drehbaren Objekte in dieser Datei gefunden.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Drehung um die $axis-Achse in Grad';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return '$axis um −$degrees Grad drehen';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return '$axis um +$degrees Grad drehen';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Position $axis (Millimeter)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Objekt zurücksetzen';
+
+  @override
+  String get sliceObjectResetAll => 'Alle Änderungen zurücksetzen';
+
+  @override
+  String get sliceObjectRotate => 'Drehen';
+
+  @override
+  String get sliceObjectMove => 'Verschieben';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Drehungen verwenden Druckerkoordinaten in der Reihenfolge X, Y und dann Z. Positionsverschiebungen sind in Millimetern relativ zur Quelle angegeben.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'Die automatische Ausrichtung steuert die Drehungen bei der Vorschau und beim Slicen. Manuelle Drehungen werden vorübergehend ignoriert.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'Die automatische Anordnung steuert die Platzierung bei der Vorschau und beim Slicen. Manuelle Verschiebungen werden vorübergehend ignoriert.';
+
+  @override
+  String get sliceObjects => 'Objekte drehen und verschieben';
+
+  @override
+  String get sliceObjectsDone => 'Fertig';
+
+  @override
+  String get sliceModelError => 'Das Modell konnte nicht geladen werden';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'Der Server hat die Modelldatei nicht geliefert ($status).';
+  }
 }

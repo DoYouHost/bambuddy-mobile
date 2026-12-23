@@ -13145,4 +13145,80 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Drukuj też na';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Zmiany: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'W tym archiwum nie zapisano źródła przed cięciem warstwowym. Sterowanie geometrią jest niedostępne.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Obiekt $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'W tym pliku nie znaleziono obiektów, które można obracać.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Obrót wokół osi $axis w stopniach';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Obrót wokół osi $axis: −$degrees stopni';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Obrót wokół osi $axis: +$degrees stopni';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Pozycja $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Resetuj obiekt';
+
+  @override
+  String get sliceObjectResetAll => 'Resetuj wszystkie zmiany';
+
+  @override
+  String get sliceObjectRotate => 'Obrót';
+
+  @override
+  String get sliceObjectMove => 'Przesunięcie';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Kąty są dodawane do orientacji zapisanej w pliku i stosowane w kolejności X, Y, a następnie Z.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'Automatyczna orientacja kontroluje obroty podczas generowania podglądu i cięcia. Ręczne obroty są tymczasowo ignorowane.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'Automatyczne rozmieszczenie kontroluje położenie obiektów podczas generowania podglądu i cięcia. Ręczne przesunięcia są tymczasowo ignorowane.';
+
+  @override
+  String get sliceObjects => 'Obróć i przesuń obiekty';
+
+  @override
+  String get sliceObjectsDone => 'Gotowe';
+
+  @override
+  String get sliceModelError => 'Nie udało się wczytać modelu';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'Serwer nie wydał pliku modelu ($status).';
+  }
 }

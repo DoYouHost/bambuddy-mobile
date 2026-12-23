@@ -12352,4 +12352,75 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => '同时可在以下机型打印';
+
+  @override
+  String sliceObjectCount(int count) {
+    return '编辑数：$count';
+  }
+
+  @override
+  String get sliceObjectNoSource => '此归档未保存切片前的源模型，几何控制不可用。';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return '模型 $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty => '未在此文件中找到可旋转的模型。';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return '$axis 轴旋转角度（度）';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return '绕 $axis 轴旋转 −$degrees 度';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return '绕 $axis 轴旋转 +$degrees 度';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return '$axis 轴位置（mm）';
+  }
+
+  @override
+  String get sliceObjectReset => '重置模型';
+
+  @override
+  String get sliceObjectResetAll => '重置所有更改';
+
+  @override
+  String get sliceObjectRotate => '旋转';
+
+  @override
+  String get sliceObjectMove => '移动';
+
+  @override
+  String get sliceObjectDegreesHint => '角度会在文件保存的朝向基础上叠加，并按 X、Y、Z 的顺序应用。';
+
+  @override
+  String get sliceObjectOrientLocked => '预览和切片期间的旋转由自动摆正控制。手动旋转将暂时被忽略。';
+
+  @override
+  String get sliceObjectArrangeLocked => '预览和切片期间的摆放由自动排布控制。手动移动将暂时被忽略。';
+
+  @override
+  String get sliceObjects => '旋转和移动模型';
+
+  @override
+  String get sliceObjectsDone => '完成';
+
+  @override
+  String get sliceModelError => '无法加载模型';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return '服务器未提供模型文件（$status）。';
+  }
 }

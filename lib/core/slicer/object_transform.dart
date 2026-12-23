@@ -17,6 +17,20 @@ class ObjectTransform {
   /// Millimetres from where the object stands.
   final double moveX, moveY;
 
+  ObjectTransform copyWith({
+    double? x,
+    double? y,
+    double? z,
+    double? moveX,
+    double? moveY,
+  }) => ObjectTransform(
+    x: x ?? this.x,
+    y: y ?? this.y,
+    z: z ?? this.z,
+    moveX: moveX ?? this.moveX,
+    moveY: moveY ?? this.moveY,
+  );
+
   bool get isIdentity => x == 0 && y == 0 && z == 0 && moveX == 0 && moveY == 0;
 
   /// An `ObjectRotation` of the slice request.

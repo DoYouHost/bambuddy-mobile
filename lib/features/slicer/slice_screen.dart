@@ -37,6 +37,9 @@ import '../../core/slicer/slice_nozzles.dart';
 import '../pipelines/pipeline_presets.dart';
 import '../pipelines/pipeline_slice_bar.dart';
 import 'process_settings_screen.dart';
+import '../../core/api/endpoints.dart';
+import '../../core/slicer/object_transform.dart';
+import 'object_editor_screen.dart';
 import 'slice_chip.dart';
 import 'slice_filament_colours.dart';
 import 'slice_filament_settings_sheet.dart';
@@ -138,6 +141,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// With [_allPlates]: each plate as its own file (#2818).
   bool _onePerPlate = false;
 
+  /// Objects turned or moved, by their place in the file (#3971). Kept across
+  /// plate changes, as the web does.
+  Map<int, ObjectTransform> _objectEdits = const {};
+
   /// Nozzle picks (#3136, #3814): the flow per extruder, null while the form
   /// follows the printer, and the side per filament row, absent for Auto.
   List<String>? _pickedFlows;
@@ -209,6 +216,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
     final filamentSettings = ref.watch(sliceFilamentSettingsProvider).orFalse;
     final onePerPlateChoice = ref.watch(sliceOnePerPlateProvider).orFalse;
+    final objectEditing = ref.watch(sliceObjectRotationsProvider).orFalse;
     final loadedAsync = ref.watch(loadedSpoolsProvider);
     final loadedPrinters = loadedAsync.value;
     final facets =
@@ -609,6 +617,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                       // Hidden entirely before server 1.2.6: the fields are dropped
                       // without a word there, and a switch that does nothing is worse
                       // than no switch. See [sliceLayoutOptionsProvider].
+                      if (objectEditing) _objectsCard(plates),
                       if (layoutOptions)
                         Card(
                           margin: const EdgeInsets.symmetric(
@@ -1057,6 +1066,92 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
 
   /// Which plate to slice, and the switch that slices them all — shown only
   /// for a 3MF with more than one plate.
+  /// The model the object editor draws; null where there is none to turn: a
+  /// STEP, or an archive that kept no un-sliced project.
+  String? get _modelPath {
+    final target = widget.target;
+    if (target.isArchive) {
+      final capabilities = ref.watch(archiveCapabilitiesProvider(target.id));
+      return (capabilities.value?.hasSource ?? false)
+          ? Endpoints.archiveSourceFile(target.id)
+          : null;
+    }
+    final name = target.name.toLowerCase();
+    return name.endsWith('.stl') || name.endsWith('.3mf')
+        ? Endpoints.libraryFileDownload(target.id)
+        : null;
+  }
+
+  Widget _objectsCard(PlateList plates) {
+    final l10n = _l10n;
+    final theme = Theme.of(context);
+    final path = _modelPath;
+    final noSource =
+        widget.target.isArchive &&
+        ref
+                .watch(archiveCapabilitiesProvider(widget.target.id))
+                .value
+                ?.hasSource ==
+            false;
+    if (path == null && !noSource) return const SizedBox.shrink();
+    final subtitle = noSource
+        ? l10n.sliceObjectNoSource
+        : _objectEdits.isEmpty
+        ? null
+        : l10n.sliceObjectCount(_objectEdits.length);
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      child: ListTile(
+        leading: const Icon(Icons.threed_rotation),
+        enabled: path != null && !_submitting,
+        title: Text(l10n.sliceObjects, style: theme.textTheme.labelMedium),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle, style: theme.textTheme.bodySmall),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: path == null
+            ? null
+            : () => openObjectEditor(
+                context,
+                source: (
+                  path: path,
+                  isStl:
+                      !widget.target.isArchive &&
+                      widget.target.name.toLowerCase().endsWith('.stl'),
+                  colours: [
+                    for (final r
+                        in ref
+                                .read(
+                                  filamentRequirementsProvider(_filamentKey),
+                                )
+                                .value ??
+                            const <FilamentRequirement>[])
+                      r.color ?? '#00ae42',
+                  ],
+                ),
+                plate: plates.isMultiPlate && !_allPlates ? _plate : null,
+                edits: _objectEdits,
+                onChanged: (edits) {
+                  if (mounted) setState(() => _objectEdits = edits);
+                },
+                lockRotate: _autoOrient,
+                lockMove: _autoArrange,
+              ),
+      ).tagged('slice.objects'),
+    );
+  }
+
+  /// `object_rotations`, by place in the file. Auto-arrange owns the places, so
+  /// no move goes out with it, as the web sends it.
+  List<Map<String, Object>> _objectRotations() => [
+    for (final index in _objectEdits.keys.toList()..sort())
+      if ((_autoArrange
+              ? _objectEdits[index]!.copyWith(moveX: 0, moveY: 0)
+              : _objectEdits[index]!)
+          case final edit when !edit.isIdentity)
+        edit.toJson(index),
+  ];
+
   Widget _platesCard(PlateList plates, {required bool onePerPlateChoice}) {
     final l10n = _l10n;
     final theme = Theme.of(context);
@@ -1678,6 +1773,9 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // that also hides which servers actually honoured it.
       if (_autoOrient) 'auto_orient': true,
       if (_autoArrange) 'auto_arrange': true,
+      if (ref.read(sliceObjectRotationsProvider).orFalse)
+        if (_objectRotations() case final edits when edits.isNotEmpty)
+          'object_rotations': edits,
       if (_nozzles?.requestFlows case final flows? when !asDesigned)
         'nozzle_volume_type': flows,
       if (_nozzles?.requestMap(refs.length) case final map? when !asDesigned)

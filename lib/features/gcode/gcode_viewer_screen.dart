@@ -464,7 +464,6 @@ String gcodeSourceUrl({
 ///
 /// A `Cookie` is left out: `fetch` forbids it and drops it silently, and a
 /// browser session's cookie is the WebView's own to keep.
-@visibleForTesting
 Future<Map<String, String>> viewerRequestHeaders(
   ServerProfile profile,
   CredentialsStore credentials,
@@ -481,7 +480,6 @@ Future<Map<String, String>> viewerRequestHeaders(
 /// loopback bridge the page is the bridge's origin and the path is the one the
 /// bridge serves the G-code under, with the headers kept in the bridge, which
 /// sends them through `dart:io`.
-@visibleForTesting
 ({String gcodeUrl, Map<String, String> headers, String baseUrl}) viewerSource({
   required ServerProfile profile,
   required String path,

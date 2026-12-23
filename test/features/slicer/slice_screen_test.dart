@@ -19,6 +19,7 @@ import 'package:bambuddy_mobile/features/dashboard/ams_slot_config_providers.dar
 import 'package:bambuddy_mobile/features/pipelines/pipelines_providers.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_filament_settings_sheet.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_providers.dart';
+import 'package:bambuddy_mobile/features/slicer/object_preview.dart';
 import 'package:bambuddy_mobile/features/slicer/slice_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
@@ -119,6 +120,10 @@ class _CapturingRepository extends SlicerRepository {
   String jobStatus = 'completed';
 
   @override
+  Future<int> sliceLibraryFile(int fileId, Map<String, dynamic> request) =>
+      sliceArchive(fileId, request);
+
+  @override
   Future<int> sliceArchive(int archiveId, Map<String, dynamic> request) async {
     if (explode != null) throw explode!;
     body = request;
@@ -133,16 +138,39 @@ class _CapturingRepository extends SlicerRepository {
   });
 }
 
+/// Stands in for the 3D page: keeps what it was told and reports what a test
+/// says.
+class _FakePreview {
+  PreviewState? state;
+  ModelSource? source;
+  late ValueChanged<PreviewEvent> say;
+
+  Widget build({
+    required ModelSource source,
+    required PreviewState state,
+    required ValueChanged<PreviewEvent> onEvent,
+  }) {
+    this.source = source;
+    this.state = state;
+    say = onEvent;
+    return const Placeholder();
+  }
+}
+
 void main() {
   late ProcessSchemaCatalog catalog;
   late _CapturingRepository repo;
+  late _FakePreview preview;
 
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     catalog = await _catalog();
   });
 
-  setUp(() => repo = _CapturingRepository());
+  setUp(() {
+    repo = _CapturingRepository();
+    preview = _FakePreview();
+  });
 
   Future<void> openSheet(
     WidgetTester tester, {
@@ -177,6 +205,7 @@ void main() {
     MixColorizer? colorizer,
     bool filamentSettings = false,
     bool onePerPlate = false,
+    bool objectEditing = false,
     SliceTarget target = const SliceTarget.archive(5, 'thing.3mf'),
     SlicerRepository? repository,
     void Function(bool started)? onClosed,
@@ -211,6 +240,10 @@ void main() {
           AsyncData(filamentSettings),
         ),
         sliceOnePerPlateProvider.overrideWithValue(AsyncData(onePerPlate)),
+        sliceObjectRotationsProvider.overrideWithValue(
+          AsyncData(objectEditing),
+        ),
+        objectPreviewProvider.overrideWithValue(preview.build),
         ownedPrinterCodesProvider.overrideWith((ref) async => ownedCodes),
         ownedFilamentsProvider.overrideWith((ref) async => owned),
         ownedSpoolFacetsProvider.overrideWith(
@@ -288,6 +321,209 @@ void main() {
     }
     return repo.body!;
   }
+
+  group('turning and moving objects (#3971)', () {
+    const stlFile = SliceTarget.libraryFile(5, 'part.stl');
+    const two = [
+      (index: 0, name: 'Bracket', plate: 1),
+      (index: 1, name: null, plate: 2),
+    ];
+
+    Future<void> openEditor(WidgetTester tester) async {
+      // Below the fold under a plate card or at large text.
+      await tester.scrollUntilVisible(
+        byLogId('slice.objects'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(byLogId('slice.objects'));
+      await tester.pumpAndSettle();
+      await tester.tap(byLogId('slice.objects'));
+      await tester.pumpAndSettle();
+      preview.say(const ObjectsLoaded(two));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapInEditor(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> done(WidgetTester tester) =>
+        tapInEditor(tester, byLogId('objects.done'));
+
+    Future<Map<String, dynamic>> send(WidgetTester tester) async {
+      await tester.tap(byLogId('slice.submit'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      return repo.body!;
+    }
+
+    Finder turn(int degrees, String axis) => find.bySemanticsLabel(
+      degrees > 0
+          ? pl.sliceObjectRotatePlus(axis, degrees)
+          : pl.sliceObjectRotateMinus(axis, -degrees),
+    );
+
+    Finder field(String axis) => find.widgetWithText(TextField, axis);
+
+    testWidgets('a turn and a move go out under the object\'s place', (
+      tester,
+    ) async {
+      await openSheet(tester, objectEditing: true, target: stlFile);
+      await openEditor(tester);
+      expect(preview.source!.path, '/api/v1/library/files/5/download');
+      expect(preview.source!.isStl, isTrue);
+      expect(preview.state!.selected, 0);
+
+      await tapInEditor(tester, turn(90, 'Z'));
+      expect(preview.state!.edits[0]!.z, 90);
+      await tapInEditor(tester, find.text(pl.sliceObjectMove));
+      await tester.enterText(field('X mm'), '-12,5');
+      await tester.pumpAndSettle();
+      await done(tester);
+      expect(find.text(pl.sliceObjectCount(1)), findsOneWidget);
+
+      expect((await send(tester))['object_rotations'], [
+        {
+          'instance_index': 0,
+          'x': 0.0,
+          'y': 0.0,
+          'z': 90.0,
+          'translate_x_mm': -12.5,
+          'translate_y_mm': 0.0,
+        },
+      ]);
+    });
+
+    testWidgets('a drag on the model fills the fields, and a reset empties '
+        'the request', (tester) async {
+      await openSheet(tester, objectEditing: true, target: stlFile);
+      await openEditor(tester);
+
+      preview.say(const ObjectTapped(1));
+      preview.say(const ObjectRotated(1, 45, 0, 0));
+      await tester.pumpAndSettle();
+      expect(preview.state!.selected, 1);
+      expect(tester.widget<TextField>(field('X')).controller!.text, '45');
+
+      await tapInEditor(tester, byLogId('objects.reset'));
+      await done(tester);
+      expect(await send(tester), isNot(contains('object_rotations')));
+    });
+
+    testWidgets('an angle past half a turn is kept as the shorter one', (
+      tester,
+    ) async {
+      await openSheet(tester, objectEditing: true, target: stlFile);
+      await openEditor(tester);
+
+      await tester.enterText(field('Y'), '270');
+      await tester.pumpAndSettle();
+      expect(preview.state!.edits[0]!.y, -90);
+      // Still as typed while the field is being written in.
+      expect(tester.widget<TextField>(field('Y')).controller!.text, '270');
+
+      await tester.enterText(field('Y'), '-');
+      await tester.pumpAndSettle();
+      expect(preview.state!.edits[0]!.y, -90, reason: 'not a number yet');
+      await tester.enterText(field('Y'), '');
+      await tester.pumpAndSettle();
+      expect(preview.state!.edits, isEmpty);
+    });
+
+    testWidgets('leaving by Back keeps the edits', (tester) async {
+      await openSheet(tester, objectEditing: true, target: stlFile);
+      await openEditor(tester);
+      await tapInEditor(tester, turn(-90, 'X'));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.sliceObjectCount(1)), findsOneWidget);
+      expect((await send(tester))['object_rotations'], hasLength(1));
+    });
+
+    testWidgets('auto-arrange keeps the turns and drops the moves', (
+      tester,
+    ) async {
+      await openSheet(
+        tester,
+        objectEditing: true,
+        layoutOptions: true,
+        target: stlFile,
+      );
+      await openEditor(tester);
+      preview.say(const ObjectMoved(0, 10, 0));
+      preview.say(const ObjectRotated(1, 0, 0, 90));
+      await tester.pumpAndSettle();
+      await done(tester);
+      await tester.ensureVisible(byLogId('slice.auto_arrange'));
+      await tester.tap(byLogId('slice.auto_arrange'));
+      await tester.pumpAndSettle();
+
+      final sent = (await send(tester))['object_rotations'] as List;
+      expect(sent.single['instance_index'], 1);
+    });
+
+    testWidgets('only the sliced plate\'s objects are listed', (tester) async {
+      await openSheet(
+        tester,
+        objectEditing: true,
+        plates: const PlateList(
+          plates: [PlateInfo(index: 1), PlateInfo(index: 2)],
+        ),
+        target: const SliceTarget.libraryFile(5, 'two.3mf'),
+      );
+      await openEditor(tester);
+
+      expect(byLogId('objects.object'), findsOneWidget);
+      expect(find.text('Bracket #1'), findsOneWidget);
+      expect(preview.state!.plate, 1);
+    });
+
+    testWidgets('a refused file says why and can be tried again', (
+      tester,
+    ) async {
+      await openSheet(tester, objectEditing: true, target: stlFile);
+      await openEditor(tester);
+      preview.say(const PreviewFailed(status: 403));
+      await tester.pumpAndSettle();
+      expect(find.text(pl.sliceModelHttpError(403)), findsOneWidget);
+
+      await tester.tap(find.text(pl.retry));
+      await tester.pumpAndSettle();
+      expect(find.byType(Placeholder), findsOneWidget);
+    });
+
+    testWidgets('no row for a STEP, or on a server without it', (tester) async {
+      await openSheet(
+        tester,
+        objectEditing: true,
+        target: const SliceTarget.libraryFile(5, 'part.step'),
+      );
+      expect(byLogId('slice.objects'), findsNothing);
+    });
+
+    testWidgets('a server without the field is offered no row', (tester) async {
+      await openSheet(tester, target: stlFile);
+      expect(byLogId('slice.objects'), findsNothing);
+    });
+
+    for (final scale in testTextScales) {
+      testWidgets('the editor fits at ${scale * 100}% text', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        usePhoneWindow(tester);
+        await openSheet(tester, objectEditing: true, target: stlFile);
+        await openEditor(tester);
+        await tapInEditor(tester, find.text(pl.sliceObjectMove));
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 
   testWidgets('the form says a job was started, failed or not', (tester) async {
     bool? started;

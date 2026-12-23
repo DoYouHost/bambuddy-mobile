@@ -13183,4 +13183,80 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Imprimer aussi sur';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Modifications : $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Aucune source non découpée n’est enregistrée pour cette archive. Les commandes de géométrie sont indisponibles.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objet $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'Aucun objet pouvant pivoter n\'a été trouvé dans ce fichier.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Rotation autour de $axis en degrés';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Faire pivoter $axis de −$degrees degrés';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Faire pivoter $axis de +$degrees degrés';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Position en $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Réinitialiser l\'objet';
+
+  @override
+  String get sliceObjectResetAll => 'Réinitialiser toutes les modifications';
+
+  @override
+  String get sliceObjectRotate => 'Faire pivoter';
+
+  @override
+  String get sliceObjectMove => 'Déplacer';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Les rotations utilisent les coordonnées de l\'imprimante dans l\'ordre X, Y, puis Z. Les décalages de position sont exprimés en millimètres par rapport à la source.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'L\'orientation automatique contrôle les rotations pendant l\'aperçu et le découpage. Les rotations manuelles sont temporairement ignorées.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'La disposition automatique contrôle le placement pendant l\'aperçu et le découpage. Les déplacements manuels sont temporairement ignorés.';
+
+  @override
+  String get sliceObjects => 'Faire pivoter et déplacer les objets';
+
+  @override
+  String get sliceObjectsDone => 'Terminé';
+
+  @override
+  String get sliceModelError => 'Impossible de charger le modèle';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'Le serveur n\'a pas fourni le fichier du modèle ($status).';
+  }
 }

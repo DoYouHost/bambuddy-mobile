@@ -13045,4 +13045,80 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Tisknout také na';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Úpravy: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Pro tento archiv není uložen žádný zdrojový soubor před slicováním. Ovládání geometrie není k dispozici.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objekt $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'V tomto souboru nebyly nalezeny žádné objekty, které lze otáčet.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Otáčení kolem osy $axis ve stupních';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Otočit kolem osy $axis o −$degrees stupňů';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Otočit kolem osy $axis o +$degrees stupňů';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Poloha $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Resetovat objekt';
+
+  @override
+  String get sliceObjectResetAll => 'Vrátit všechny změny zpět';
+
+  @override
+  String get sliceObjectRotate => 'Otočit';
+
+  @override
+  String get sliceObjectMove => 'Přesunout';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Otáčení používá souřadnice tiskárny v pořadí X, Y a poté Z. Posuny polohy jsou v milimetrech vzhledem ke zdrojovému souboru.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'Automatická orientace řídí otáčení během náhledu a slicování. Ruční úpravy otáčení jsou dočasně ignorovány.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'Automatické rozmístění řídí polohu objektů během náhledu a slicování. Ruční přesuny jsou dočasně ignorovány.';
+
+  @override
+  String get sliceObjects => 'Otočit a přesunout objekty';
+
+  @override
+  String get sliceObjectsDone => 'Hotovo';
+
+  @override
+  String get sliceModelError => 'Model se nepodařilo načíst';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'Server nevydal soubor modelu ($status).';
+  }
 }

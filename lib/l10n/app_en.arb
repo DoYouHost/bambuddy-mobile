@@ -9906,5 +9906,122 @@
   "queueEditAlsoPrintOn": "Also print on",
   "@queueEditAlsoPrintOn": {
     "description": "Queue form, over the chips of more models an 'Any X1C' job may run on (web: printModal.printerSelector.alsoModels)"
+  },
+  "sliceObjectCount": "Edits: {count}",
+  "@sliceObjectCount": {
+    "description": "Object editor, web: slice.orientation.editCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectNoSource": "No un-sliced source is stored for this archive. Geometry controls are unavailable.",
+  "@sliceObjectNoSource": {
+    "description": "Object editor, web: slice.orientation.archiveSourceUnavailable"
+  },
+  "sliceObjectFallback": "Object {index}",
+  "@sliceObjectFallback": {
+    "description": "Object editor, web: slice.orientation.objectFallback",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectsEmpty": "No rotatable objects found in this file.",
+  "@sliceObjectsEmpty": {
+    "description": "Object editor, web: slice.orientation.empty"
+  },
+  "sliceObjectRotationAxis": "{axis} rotation in degrees",
+  "@sliceObjectRotationAxis": {
+    "description": "Object editor, web: slice.orientation.axisLabel",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceObjectRotateMinus": "Rotate {axis} by −{degrees} degrees",
+  "@sliceObjectRotateMinus": {
+    "description": "Object editor, web: slice.orientation.rotateMinus",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      },
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectRotatePlus": "Rotate {axis} by +{degrees} degrees",
+  "@sliceObjectRotatePlus": {
+    "description": "Object editor, web: slice.orientation.rotatePlus",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      },
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectPositionAxis": "Position {axis} (mm)",
+  "@sliceObjectPositionAxis": {
+    "description": "Object editor, web: slice.orientation.positionAxisLabel",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceObjectReset": "Reset object",
+  "@sliceObjectReset": {
+    "description": "Object editor, web: slice.orientation.resetObject"
+  },
+  "sliceObjectResetAll": "Reset all changes",
+  "@sliceObjectResetAll": {
+    "description": "Object editor, web: slice.orientation.resetAll"
+  },
+  "sliceObjectRotate": "Rotate",
+  "@sliceObjectRotate": {
+    "description": "Object editor, web: slice.orientation.modeRotate"
+  },
+  "sliceObjectMove": "Move",
+  "@sliceObjectMove": {
+    "description": "Object editor, web: slice.orientation.modeMove"
+  },
+  "sliceObjectDegreesHint": "Rotations use printer coordinates in X, Y, then Z order. Position offsets are millimeters relative to the source.",
+  "@sliceObjectDegreesHint": {
+    "description": "Object editor, web: slice.orientation.degreesHint"
+  },
+  "sliceObjectOrientLocked": "Auto-orient is controlling rotations during preview and slicing. Manual rotations are temporarily ignored.",
+  "@sliceObjectOrientLocked": {
+    "description": "Object editor, web: slice.orientation.autoOrientLocked"
+  },
+  "sliceObjectArrangeLocked": "Auto-arrange is controlling placement during preview and slicing. Manual movement is temporarily ignored.",
+  "@sliceObjectArrangeLocked": {
+    "description": "Object editor, web: slice.orientation.autoArrangeLocked"
+  },
+  "sliceObjects": "Rotate and move objects",
+  "@sliceObjects": {
+    "description": "Slice form row and object editor title"
+  },
+  "sliceObjectsDone": "Done",
+  "@sliceObjectsDone": {
+    "description": "Closes the object editor"
+  },
+  "sliceModelError": "Could not load the model",
+  "@sliceModelError": {
+    "description": "Object editor preview failed"
+  },
+  "sliceModelHttpError": "The server would not hand over the model file ({status}).",
+  "@sliceModelHttpError": {
+    "description": "Object editor preview refused",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
   }
 }

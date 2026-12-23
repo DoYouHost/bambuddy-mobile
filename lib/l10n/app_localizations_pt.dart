@@ -13046,6 +13046,82 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Imprimir também em';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Alterações: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Nenhuma fonte não fatiada está guardada neste ficheiro. Os controlos de geometria estão indisponíveis.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objeto $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'Nenhum objeto que possa ser girado foi encontrado neste ficheiro.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Rotação em torno do eixo $axis em graus';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Girar −$degrees graus em torno do eixo $axis';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Girar +$degrees graus em torno do eixo $axis';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Posição $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Repor objeto';
+
+  @override
+  String get sliceObjectResetAll => 'Repor todas as alterações';
+
+  @override
+  String get sliceObjectRotate => 'Girar';
+
+  @override
+  String get sliceObjectMove => 'Mover';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Os ângulos são somados à orientação guardada no ficheiro e aplicados na ordem X, Y e, por fim, Z.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'A orientação automática controla as rotações na pré-visualização e no fatiamento. As rotações manuais são temporariamente ignoradas.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'A organização automática controla o posicionamento na pré-visualização e no fatiamento. As movimentações manuais são temporariamente ignoradas.';
+
+  @override
+  String get sliceObjects => 'Rodar e mover objetos';
+
+  @override
+  String get sliceObjectsDone => 'Concluído';
+
+  @override
+  String get sliceModelError => 'Não foi possível carregar o modelo';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'O servidor não entregou o ficheiro do modelo ($status).';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26099,4 +26175,80 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get queueEditAlsoPrintOn => 'Imprimir também em';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Alterações: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Nenhuma fonte não fatiada está salva neste arquivo. Os controles de geometria estão indisponíveis.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objeto $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'Nenhum objeto que possa ser girado foi encontrado neste arquivo.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Rotação em torno do eixo $axis em graus';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Girar −$degrees graus em torno do eixo $axis';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Girar +$degrees graus em torno do eixo $axis';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Posição $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Redefinir objeto';
+
+  @override
+  String get sliceObjectResetAll => 'Redefinir todas as alterações';
+
+  @override
+  String get sliceObjectRotate => 'Girar';
+
+  @override
+  String get sliceObjectMove => 'Mover';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Os ângulos são somados à orientação salva no arquivo e aplicados na ordem X, Y e, por fim, Z.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'A orientação automática controla as rotações na pré-visualização e no fatiamento. As rotações manuais são temporariamente ignoradas.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'A organização automática controla o posicionamento na pré-visualização e no fatiamento. As movimentações manuais são temporariamente ignoradas.';
+
+  @override
+  String get sliceObjects => 'Girar e mover objetos';
+
+  @override
+  String get sliceObjectsDone => 'Concluído';
+
+  @override
+  String get sliceModelError => 'Não foi possível carregar o modelo';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'O servidor não entregou o arquivo do modelo ($status).';
+  }
 }

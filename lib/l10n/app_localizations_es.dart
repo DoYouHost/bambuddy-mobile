@@ -13087,4 +13087,80 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get queueEditAlsoPrintOn => 'Imprimir también en';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Cambios: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Este archivo no tiene guardado un modelo original sin laminar. Los controles de geometría no están disponibles.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objeto $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'No se han encontrado objetos que se puedan girar en este archivo.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Rotación del eje $axis en grados';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Girar $axis en −$degrees grados';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Girar $axis en +$degrees grados';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Posición $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Restablecer objeto';
+
+  @override
+  String get sliceObjectResetAll => 'Restablecer todos los cambios';
+
+  @override
+  String get sliceObjectRotate => 'Girar';
+
+  @override
+  String get sliceObjectMove => 'Mover';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Las rotaciones usan las coordenadas de la impresora en el orden X, Y y Z. Los desplazamientos de posición se expresan en milímetros respecto al origen.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'La orientación automática controla las rotaciones durante la vista previa y el laminado. Las rotaciones manuales se ignoran temporalmente.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'La organización automática controla la colocación durante la vista previa y el laminado. Los desplazamientos manuales se ignoran temporalmente.';
+
+  @override
+  String get sliceObjects => 'Girar y mover objetos';
+
+  @override
+  String get sliceObjectsDone => 'Listo';
+
+  @override
+  String get sliceModelError => 'No se pudo cargar el modelo';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'El servidor no entregó el archivo del modelo ($status).';
+  }
 }

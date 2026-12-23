@@ -108,9 +108,24 @@ String buildViewerDocument({
   required GcodeViewerConfig config,
   String fonts = '',
 }) {
+  return buildPageDocument(
+    shell: shell,
+    bundle: bundle,
+    config: config.toJson(),
+    fonts: fonts,
+  );
+}
+
+/// The shell with its placeholders filled, for any page the app composes.
+String buildPageDocument({
+  required String shell,
+  required String bundle,
+  required Map<String, Object?> config,
+  String fonts = '',
+}) {
   // `<` is escaped throughout so no label can close the script element early;
   // inside a JSON string `<` is the same character.
-  final json = jsonEncode(config.toJson()).replaceAll('<', r'\u003c');
+  final json = jsonEncode(config).replaceAll('<', r'\u003c');
   return shell
       .replaceFirst(_configMarker, 'window.__BB = $json;')
       .replaceFirst(_fontsMarker, fonts)
