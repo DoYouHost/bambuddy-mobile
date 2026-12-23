@@ -13,14 +13,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/api/loopback_proxy.dart';
-import '../../core/api/tls_overrides.dart';
 import '../../core/demo/demo_model.dart';
 import '../../core/slicer/object_transform.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../gcode/gcode_viewer_page.dart';
-import '../gcode/gcode_viewer_screen.dart'
-    show viewerRequestHeaders, viewerSource;
+import '../gcode/web_page.dart';
 
 const _shellAsset = 'assets/gcode/model.html';
 const _bundleAsset = 'assets/gcode/model.js';
@@ -219,21 +217,16 @@ class _ObjectPreviewState extends ConsumerState<_ObjectPreview> {
     final bundle = await rootBundle.loadString(_bundleAsset);
     if (!mounted) return;
 
-    LoopbackLease? lease;
-    if (needsLoopbackBridge(
-      Uri.parse(profile.baseUrl),
-      presentsTlsIdentity: presentsTlsIdentity(),
-    )) {
-      lease = await LoopbackProxy.lease();
-      if (!mounted) return lease.release();
-      _lease = lease;
-    }
+    final lease = await leaseForPage(profile);
+    if (!mounted) return lease?.release();
+    _lease = lease;
     final source = viewerSource(
       profile: profile,
       path: widget.source.path,
       headers: headers,
       lease: lease,
     );
+    final background = webPageBackground(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final document = buildPageDocument(
       shell: shell,
@@ -247,16 +240,13 @@ class _ObjectPreviewState extends ConsumerState<_ObjectPreview> {
         'state': previewStateJson(widget.state),
       },
     );
-    final controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(
-        dark ? const Color(0xFF0B0F0C) : const Color(0xFFF6F8F4),
-      )
-      ..addJavaScriptChannel(
-        _channel,
-        onMessageReceived: (m) => _onMessage(m.message),
-      )
-      ..loadHtmlString(document, baseUrl: source.baseUrl);
+    final controller = composedPage(
+      document: document,
+      baseUrl: source.baseUrl,
+      background: background,
+      channel: _channel,
+      onMessage: (m) => _onMessage(m.message),
+    );
     _watchdog = Timer(_timeout, () => _fail(const PreviewFailed()));
     setState(() => _controller = controller);
   }
