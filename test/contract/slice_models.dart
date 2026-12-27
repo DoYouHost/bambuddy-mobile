@@ -47,6 +47,9 @@ List<int> _stl(List<int> size) => utf8.encode(
   ].join('\n'),
 );
 
+/// The bar stood on its end.
+List<int> tallStl() => _stl(const [10, 20, 60]);
+
 /// A 60 × 20 × 10 mm bar, for a turn to change its height.
 List<int> barStl() => _stl(const [60, 20, 10]);
 

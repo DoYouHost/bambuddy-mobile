@@ -428,9 +428,9 @@ jobs:
   # server (`contractServes`) and skips; a file about a printer takes the seeded
   # Bambu (`isSeededRow`), since the stack lists a Klipper and an OctoPrint too.
   #
-  # What this stack does not carry, so those files skip: the slicer sidecar, the
-  # delayed-commit server (`commit_before_response`), the label printer, Manyfold
-  # and the 3D Filament Profiles stand-in.
+  # What this stack does not carry, so those files skip: the delayed-commit server
+  # (`commit_before_response`), the label printer, Manyfold and the 3D Filament
+  # Profiles stand-in.
   printbuddy-suite:
     name: every contract file (printbuddy)
     runs-on: ubuntu-latest

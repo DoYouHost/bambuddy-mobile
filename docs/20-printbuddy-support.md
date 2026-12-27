@@ -608,9 +608,11 @@ permission or SDK. The form itself is not touched.
 ### Still open
 
 - The **Play Data Safety answers** for the server family are the maintainer's to confirm.
-- The **live round trip for every silent-drop spec on Printbuddy**: the oracle proves the
-  document says what the app believes; the existing contract files round-trip most
-  silent-drop writes on Bambuddy and none has been written against a fork per row.
+- **`auto_arrange` is only half proven on Printbuddy**: the server acts on it (an arrange of
+  all plates reads the plate records), but the `daily` sidecar lays out the test model by
+  itself, so no output shows the arrange. Every other silent-drop spec has a live round trip;
+  `printbuddy_silent_drop_contract_test.dart` holds the ones no other file writes on the
+  fork.
 - **The 16-row Bambuddy backlog** (§3.4 B, measured by the specs): Bambuddy 1.2.5.7 serves
   `crossModelVariants`, `sliceLayoutOptions`, `processOverrides`, `usersSlimListing`,
   `printLogCostEnergy`, `labelStartingPosition`, `printerFilesDownloadJob`,

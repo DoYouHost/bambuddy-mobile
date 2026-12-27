@@ -11,7 +11,7 @@
 #
 # CONTRACT_STACK_EXTRAS=1 also runs tool/ci/seed_extras.py (spools, a project, an archive,
 # a group ...), for tool/contract_shape_diff.py.
-# CONTRACT_STACK_NO_SLICER=1 leaves the 2 GB slicer sidecar out of a Bambuddy stack, for
+# CONTRACT_STACK_NO_SLICER=1 leaves the 2 GB slicer sidecar out of the stack, for
 # a run that only needs the REST API (tool/contract_shape_diff.py).
 #
 # Tag `printbuddy` (or `printbuddy-<docker tag>`, e.g. printbuddy-v0.2.5.7b1) starts
@@ -132,13 +132,14 @@ up() {
   # nozzle choice they slice.
   local slicer_tag="$tag" slicer_url=""
   [[ "$tag" == daily || "$tag" == latest ]] || slicer_tag="bambuddy-$tag"
-  if [[ "$flavor" == bambuddy && "$tag" != 1.2.5 && -z "${CONTRACT_STACK_NO_SLICER:-}" ]] &&
+  # A fork has no sidecar tags of its own; it speaks to Bambuddy's `daily` one.
+  [[ "$flavor" == printbuddy ]] && slicer_tag=daily
+  if [[ "$tag" != 1.2.5 && -z "${CONTRACT_STACK_NO_SLICER:-}" ]] &&
     docker pull --quiet "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null 2>&1; then
     docker run -d --rm --name "$slicer" "ghcr.io/maziggy/bambu-studio-api:$slicer_tag" >/dev/null
     slicer_url="http://$(ip_of "$slicer"):3000"
-  else
-    [[ "$flavor" == bambuddy ]] &&
-      echo "no bambu-studio-api:$slicer_tag (or CONTRACT_STACK_NO_SLICER is set), the slicing tests will skip" >&2
+  elif [[ "$tag" != 1.2.5 ]]; then
+    echo "no bambu-studio-api:$slicer_tag (or CONTRACT_STACK_NO_SLICER is set), the slicing tests will skip" >&2
   fi
 
   docker pull --quiet "$image" >/dev/null
