@@ -17,6 +17,7 @@ import 'package:dash_kit/dash_kit.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -588,10 +589,10 @@ void main() {
         'list wraps and the schedule choices stack', (tester) async {
       await open(tester, textScale: scale);
 
-      final field = tester.widget<DropdownMenu<String?>>(
+      final field = tester.widget<DropdownMenu<String>>(
         find.descendant(
           of: byLogId('queue_edit.picker'),
-          matching: find.byType(DropdownMenu<String?>),
+          matching: find.byType(DropdownMenu<String>),
           matchRoot: true,
         ),
       );
@@ -612,6 +613,31 @@ void main() {
       }
     });
   }
+
+  testWidgets('a nameless PLA pick is not taken for the original on Enter', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      offered: false,
+      loaded: const [AvailableFilament(type: 'PLA', color: '#FFFFFF')],
+      item: stored({'color': '#FFFFFF'}),
+    );
+    final menu = find.descendant(
+      of: byLogId('queue_edit.picker'),
+      matching: find.byType(DropdownMenu<String>),
+      matchRoot: true,
+    );
+    await tester.tap(
+      find.descendant(of: menu, matching: find.byType(IconButton)).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    final body = await send(tester, edit: true);
+    expect(body['color'], '#FFFFFF');
+  });
 
   testWidgets('a picked row renamed under the same value renames the field', (
     tester,

@@ -1475,87 +1475,6 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     );
   }
 
-  /// The filament a slot prints with. A heading is a row that cannot be
-  /// picked; a refused filament is listed with the reason in the place of its
-  /// stock line.
-  Widget _filamentCombo(
-    DashTokens t, {
-    required int slotId,
-    required String label,
-    required String? value,
-    required List<_FilamentOption> items,
-    required ValueChanged<String?> onChanged,
-  }) {
-    final picked = items.where((it) => it.value == value).firstOrNull;
-    final swatch = picked?.swatch;
-    return dashCombo<String?>(
-      context,
-      id: 'queue_edit.picker',
-      // The field writes its text only when the picked value changes, and a
-      // row can be renamed under the same value: colour names arrive, headings
-      // appear, another plate has another filament in this slot.
-      fieldKey: ValueKey((slotId, picked?.label)),
-      label: Text(label),
-      initialSelection: value,
-      maxLines: null,
-      leadingIcon: swatch == null
-          ? null
-          : Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: ColorDot(color: swatch, size: DashSize.d20),
-            ),
-      onSelected: onChanged,
-      entries: [
-        for (final (i, it) in items.indexed) ...[
-          if (it.group != null && it.group != items[i - 1].group)
-            DropdownMenuEntry(
-              // No row has this value, so a heading is never read as the pick.
-              value: 'heading:${it.group}',
-              label: it.group!,
-              enabled: false,
-              labelWidget: SectionLabel(it.group!),
-            ),
-          DropdownMenuEntry(
-            value: it.value,
-            label: it.label,
-            enabled: it.blocked == null,
-            leadingIcon: it.swatch == null
-                ? null
-                : ColorDot(color: it.swatch!, size: DashSize.d20),
-            labelWidget: _filamentRow(
-              t,
-              it,
-            ).tagged('queue_edit.menu_item', selected: it.value == value),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _filamentRow(DashTokens t, _FilamentOption it) {
-    final detail = it.blocked ?? it.meta;
-    if (detail == null) return Text(it.label);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(it.label),
-          Text(
-            detail,
-            style: it.blocked != null
-                ? t.labelSoft.copyWith(color: t.dangerInk)
-                : it.warns
-                ? t.labelSoft.copyWith(color: t.accentOrangeInk)
-                : t.labelSoft,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _overrideRow(
     AppLocalizations l10n,
     DashTokens t,
@@ -1598,9 +1517,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _filamentCombo(
-            t,
-            slotId: req.slotId,
+          _FilamentCombo(
+            key: ValueKey(req.slotId),
             label: l10n.queueEditSlotLabel('${req.slotId}', typeLabel),
             value: choices.selected,
             items: [
@@ -2692,8 +2610,139 @@ class _CheckRow extends StatelessWidget {
   }
 }
 
-/// Anchored dropdown built on [MenuAnchor] — a real popup below the field, with
-/// full control over shape/background/width so it matches the app instead of
-/// the default squared grey Material menu. `T` may be nullable (a null-valued
-/// item is a valid choice, unlike [PopupMenuButton] which treats null as
-/// cancel).
+/// The row that keeps the file's own filament. Not null: the menu also answers
+/// null to an Enter with no row highlighted, which must change nothing.
+const _originalRow = '';
+
+/// The filament a slot prints with. A heading is a row that cannot be picked; a
+/// refused filament is listed with the reason in the place of its stock line.
+class _FilamentCombo extends StatefulWidget {
+  const _FilamentCombo({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String? value;
+  final List<_FilamentOption> items;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  State<_FilamentCombo> createState() => _FilamentComboState();
+}
+
+class _FilamentComboState extends State<_FilamentCombo> {
+  final _text = TextEditingController();
+
+  _FilamentOption? _picked(_FilamentCombo of) =>
+      of.items.where((it) => it.value == of.value).firstOrNull;
+
+  /// The menu writes the field only when the picked value changes, and a row can
+  /// be renamed under the same value: colour names arrive, headings appear,
+  /// another plate has another filament in this slot.
+  @override
+  void didUpdateWidget(_FilamentCombo old) {
+    super.didUpdateWidget(old);
+    final label = _picked(widget)?.label ?? '';
+    if (label != (_picked(old)?.label ?? '')) _text.text = label;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final items = widget.items;
+    final swatch = _picked(widget)?.swatch;
+    return dashCombo<String>(
+      context,
+      id: 'queue_edit.picker',
+      label: Text(widget.label),
+      controller: _text,
+      initialSelection: widget.value ?? _originalRow,
+      maxLines: null,
+      // "PLA" is part of "Original: PLA", which the search would highlight.
+      enableSearch: false,
+      leadingIcon: swatch == null
+          ? null
+          : Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: ColorDot(color: swatch, size: DashSize.d20),
+            ),
+      onSelected: (v) {
+        if (v != null) widget.onChanged(v == _originalRow ? null : v);
+      },
+      entries: [
+        for (final (i, it) in items.indexed) ...[
+          if (it.group != null && it.group != items[i - 1].group)
+            DropdownMenuEntry(
+              // No row has this value, so a heading is never read as the pick.
+              value: 'heading:${it.group}',
+              label: it.group!,
+              enabled: false,
+              labelWidget: SectionLabel(it.group!),
+            ),
+          DropdownMenuEntry(
+            value: it.value ?? _originalRow,
+            label: it.label,
+            enabled: it.blocked == null,
+            leadingIcon: _mark(t, it),
+            labelWidget: _row(t, it).tagged(
+              'queue_edit.menu_item',
+              selected: it.value == widget.value,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Which row is picked, by shape and not by a highlight alone.
+  Widget _mark(DashTokens t, _FilamentOption it) {
+    final selected = it.value == widget.value;
+    return it.swatch != null
+        ? ColorDot(
+            color: it.swatch!,
+            size: DashSize.d20,
+            ring: selected ? t.accentGreenInk : null,
+          )
+        : Icon(
+            selected
+                ? Icons.radio_button_checked
+                : Icons.radio_button_unchecked,
+            size: DashIcon.md,
+            color: selected ? t.accentGreenInk : t.textTertiary,
+          );
+  }
+
+  Widget _row(DashTokens t, _FilamentOption it) {
+    final detail = it.blocked ?? it.meta;
+    if (detail == null) return Text(it.label);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(it.label),
+          Text(
+            detail,
+            style: it.blocked != null
+                ? t.labelSoft.copyWith(color: t.dangerInk)
+                : it.warns
+                ? t.labelSoft.copyWith(color: t.accentOrangeInk)
+                : t.labelSoft,
+          ),
+        ],
+      ),
+    );
+  }
+}
