@@ -558,7 +558,8 @@ Future<void> recoverKlipper(Dio dio, int printerId) async {
   final restarted = !(await ready() ?? false);
   Future<bool?> seen() async {
     final status = await PrintersRepository(dio).fetchStatus(printerId);
-    // A new process is idle: a job still shown is the dead one's.
+    // A new process is idle: a job still shown is the dead one's. This holds
+    // back that only; a stale idle answer passes, and reads the same as new.
     return status != null &&
             (status.connected ?? false) &&
             !(restarted && status.isPrinting)
@@ -569,7 +570,7 @@ Future<void> recoverKlipper(Dio dio, int printerId) async {
   if (restarted) {
     final container =
         Platform.environment['BAMBUDDY_CONTRACT_KLIPPER_CONTAINER'];
-    if (container == null) {
+    if (container == null || container.isEmpty) {
       throw StateError(
         'BAMBUDDY_CONTRACT_KLIPPER_CONTAINER is unset: run contract-up again',
       );
