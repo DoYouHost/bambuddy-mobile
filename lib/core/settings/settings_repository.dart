@@ -157,9 +157,9 @@ class SettingsRepository {
     await _prefs.remove(_profileKey);
   }
 
-  /// Drops the notification state that names rows by id: an item or printer id
-  /// means something only on the server that issued it, and the next server
-  /// reuses the numbers. Not the user's own choices keyed the same way (the
+  /// Drops what was cached from the server, and the notification state that names
+  /// rows by id: an item or printer id means something only on the server that
+  /// issued it, and the next server reuses the numbers. Not the user's own choices keyed the same way (the
   /// wall's hidden printers), which a sign-out must not cost them; see
   /// [saveProfile].
   Future<void> _forgetServerState() async {
@@ -168,6 +168,7 @@ class SettingsRepository {
     await _prefs.remove(_filamentWaitNotifiedKey);
     await _prefs.remove(finishAlertKey);
     await _prefs.remove(_maintLogPrinterKey);
+    await _prefs.remove(_wearFleetCacheKey);
   }
 
   static const _manifestKey = 'server_manifest_v1';

@@ -123,6 +123,26 @@ void main() {
     );
   });
 
+  test('another server is written without waiting out the floor', () async {
+    final cache = WearFleetCache(settings);
+    await cache.save(wearFleetFromJson(_wire()), _profile());
+
+    await cache.save(wearFleetFromJson(_wire()), _profile('http://two.local'));
+
+    expect(cache.load(_profile('http://two.local')), isNotNull);
+  });
+
+  test('a dropped entry is rewritten without waiting out the floor', () async {
+    final cache = WearFleetCache(settings);
+    await settings.saveProfile(_profile());
+    await cache.save(wearFleetFromJson(_wire()), _profile());
+
+    await settings.clearProfile();
+    await cache.save(wearFleetFromJson(_wire()), _profile());
+
+    expect(cache.load(_profile()), isNotNull);
+  });
+
   test('no profile means nothing is written and nothing is read', () async {
     final cache = WearFleetCache(settings);
 

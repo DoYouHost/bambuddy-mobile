@@ -47,6 +47,14 @@ void main() {
     expect(settings.loadMaintenanceLogPrinter(), isNull);
   });
 
+  test("the watch's cached fleet does not survive a server change", () async {
+    await settings.saveWearFleetCache('{}');
+
+    await settings.saveProfile(_profile(_serverB));
+
+    expect(settings.loadWearFleetCache(), isNull);
+  });
+
   test('signing out forgets it too', () async {
     await settings.clearProfile();
     await settings.saveProfile(_profile(_serverA));

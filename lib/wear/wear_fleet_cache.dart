@@ -34,6 +34,7 @@ class WearFleetCache {
   final Duration minInterval;
 
   DateTime? _lastWrite;
+  String? _lastUrl;
 
   /// Stores [fleet] against [profile]. A no-op for anything with no wire map
   /// behind it — the REST path and demo mode both arrive that way.
@@ -45,7 +46,13 @@ class WearFleetCache {
     if (raw == null || profile == null) return;
     final now = clock.now();
     final last = _lastWrite;
-    if (last != null && now.difference(last) < minInterval) return;
+    // No floor for another server, or after a server change dropped the entry.
+    if (last != null &&
+        _lastUrl == profile.baseUrl &&
+        _settings.loadWearFleetCache() != null &&
+        now.difference(last) < minInterval) {
+      return;
+    }
     try {
       await _settings.saveWearFleetCache(
         jsonEncode({_urlKey: profile.baseUrl, _fleetKey: raw}),
@@ -54,6 +61,7 @@ class WearFleetCache {
       // whole [minInterval] for an attempt that failed, so "the next poll tries
       // again" — which is what this catch relies on — was false for a minute.
       _lastWrite = now;
+      _lastUrl = profile.baseUrl;
     } on Object {
       // Nothing to tell and nobody to tell it to; the next poll tries again.
     }
