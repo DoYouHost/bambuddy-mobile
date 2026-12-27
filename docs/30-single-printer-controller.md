@@ -434,7 +434,7 @@ at the top of the scrolling page, not pinned. After scrolling to the options a d
 has no reason on screen; pinning one line costs 30-40 dp of a window that has about 200 dp at
 200 %. Pin only the notes that disable the button if someone reports it.
 
-Open points of this screen (a badge check, two layout choices, a rail test) are tasks in the
+Open points of this screen (two layout choices, a rail test) are tasks in the
 Todoist project "Bambuddy".
 
 ## 10. Reference research: the BTT screen (issue #54)
