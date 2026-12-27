@@ -17,8 +17,8 @@ import 'contract_harness.dart';
 /// what pause, resume and stop do. The stand-ins report no layers and no time
 /// left, so the app must not draw `0/0`; and a state lags a command by one poll.
 /// A stand-in can take a minute to finish the job an earlier file left on it.
-/// Longer than the waits of the longest test added up (restart, then 100 + 60 + 40 s).
-const _slowStandIn = Timeout(Duration(minutes: 7));
+/// Longer than the waits of the longest test added up (a restart, then 100 + 60 s and three of 40 s).
+const _slowStandIn = Timeout(Duration(minutes: 9));
 
 void main() {
   group('printbuddy print in progress', skip: flavorSkipReason('printbuddy'), () {
@@ -141,9 +141,13 @@ void main() {
           }
         }
 
-        /// Starts one again where a restart of the stand-in lost it.
+        /// Starts this file's job unless it is the one running: a restart of the
+        /// stand-in loses it, and a paused or a foreign job proves nothing.
         Future<void> ensureJob() async {
-          if ((await status()).isPrinting) return;
+          final now = await status();
+          if (now.state == 'RUNNING' && (now.gcodeFile ?? '').endsWith(name)) {
+            return;
+          }
           await startJob();
           expect((await until((s) => s.state == 'RUNNING')).state, 'RUNNING');
         }

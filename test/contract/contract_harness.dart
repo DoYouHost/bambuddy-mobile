@@ -539,8 +539,6 @@ Future<T> pollUntil<T extends Object>(
 /// drives it, whose tests need the time: a `setUp` counts against them.
 Future<void> recoverKlipper(Dio dio, int printerId) async {
   final url = Platform.environment['BAMBUDDY_CONTRACT_KLIPPER_URL']!;
-  final container =
-      Platform.environment['BAMBUDDY_CONTRACT_KLIPPER_CONTAINER']!;
   final moonraker = Dio(
     BaseOptions(
       baseUrl: url,
@@ -557,12 +555,25 @@ Future<void> recoverKlipper(Dio dio, int printerId) async {
     }
   }
 
+  final restarted = !(await ready() ?? false);
   Future<bool?> seen() async {
     final status = await PrintersRepository(dio).fetchStatus(printerId);
-    return (status?.connected ?? false) ? true : null;
+    // A new process is idle: a job still shown is the dead one's.
+    return status != null &&
+            (status.connected ?? false) &&
+            !(restarted && status.isPrinting)
+        ? true
+        : null;
   }
 
-  if (!(await ready() ?? false)) {
+  if (restarted) {
+    final container =
+        Platform.environment['BAMBUDDY_CONTRACT_KLIPPER_CONTAINER'];
+    if (container == null) {
+      throw StateError(
+        'BAMBUDDY_CONTRACT_KLIPPER_CONTAINER is unset: run contract-up again',
+      );
+    }
     final restart = await Process.run('docker', [
       'restart',
       '-t',
