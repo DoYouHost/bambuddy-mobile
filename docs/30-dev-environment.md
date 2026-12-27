@@ -223,8 +223,8 @@ get them (stage 5): a file about a feature the fork lacks asks the server
 version table) and skips, a file about one family skips itself through
 `flavorSkipReason`, and a file that needs "the printer" takes the seeded Bambu
 (`isSeededRow`), because the stack lists the two stand-ins beside it by name. The simulated
-Klipper can drop into `shutdown` (*Timer too close*) on a loaded machine: restart its
-container and wait for `/printer/info` to say `"state":"ready"`. PrusaLink, Prusa Connect and Elegoo SDCP have no
+Klipper can drop into `shutdown` (*Timer too close*) on a loaded machine. The files that
+drive it restart its container by themselves (`recoverKlipper`). PrusaLink, Prusa Connect and Elegoo SDCP have no
 simulator and no stand-in
 ([20-printbuddy-support.md](20-printbuddy-support.md), stage 0 and §6).
 

@@ -1,3 +1,7 @@
+// A Klipper restart in `setUp` counts against each test's time.
+@Timeout(Duration(minutes: 3))
+library;
+
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/printers/printer_traits.dart';
@@ -55,6 +59,10 @@ void main() {
         setUpAll(() {
           printer = printers.singleWhere((p) => p.provider.id == provider);
           traits = traitsOf(printer, null);
+        });
+
+        setUp(() async {
+          if (provider == 'klipper') await recoverKlipper(dio, printer.id);
         });
 
         void agrees(String what, bool offered, int? status) {

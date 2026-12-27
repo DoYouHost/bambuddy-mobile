@@ -533,6 +533,60 @@ Future<T> pollUntil<T extends Object>(
   }
 }
 
+/// Restarts the simulated Klipper when it is not ready. On a loaded machine it
+/// drops into `shutdown` (*Timer too close*), and only a new process gets it
+/// back: `FIRMWARE_RESTART` hangs its Moonraker. For the `setUp` of a group that
+/// drives it, whose tests need the time: a `setUp` counts against them.
+Future<void> recoverKlipper(Dio dio, int printerId) async {
+  final url = Platform.environment['BAMBUDDY_CONTRACT_KLIPPER_URL']!;
+  final container =
+      Platform.environment['BAMBUDDY_CONTRACT_KLIPPER_CONTAINER']!;
+  final moonraker = Dio(
+    BaseOptions(
+      baseUrl: url,
+      connectTimeout: const Duration(seconds: 3),
+      receiveTimeout: const Duration(seconds: 3),
+    ),
+  );
+  Future<bool?> ready() async {
+    try {
+      final res = await moonraker.get<Map<String, dynamic>>('/printer/info');
+      return (res.data!['result'] as Map)['state'] == 'ready' ? true : null;
+    } on DioException {
+      return null;
+    }
+  }
+
+  Future<bool?> seen() async {
+    final status = await PrintersRepository(dio).fetchStatus(printerId);
+    return (status?.connected ?? false) ? true : null;
+  }
+
+  if (!(await ready() ?? false)) {
+    final restart = await Process.run('docker', [
+      'restart',
+      '-t',
+      '2',
+      container,
+    ]).timeout(const Duration(seconds: 30));
+    if (restart.exitCode != 0) {
+      throw StateError('docker restart failed: ${restart.stderr}');
+    }
+    await pollUntil(
+      'Klipper to be ready',
+      ready,
+      within: const Duration(seconds: 60),
+    );
+    // Printbuddy asks every 5 s, and until then repeats what the dead one said.
+    await Future<void>.delayed(const Duration(seconds: 6));
+  }
+  await pollUntil(
+    'Printbuddy to see Klipper',
+    seen,
+    within: const Duration(seconds: 30),
+  );
+}
+
 ServerVersionService _versionService() =>
     ServerVersionService(Dio(BaseOptions(baseUrl: contractBaseUrl)));
 
