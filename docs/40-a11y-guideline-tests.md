@@ -190,7 +190,7 @@ shrinks the body by its width (800 dp of window: 0.89, a 48 dp button is 42.7 dp
 on such a window fails the tap-target guideline; the short-window surfaces use 891 dp for
 that reason. Reflowing for width is not done.
 
-The open points of the suite (a menu helper, missing widget tests, a duplicated card, new
+The open points of the suite (a menu helper, a duplicated card, new
 screen-reader copy) are tasks in the Todoist project "Bambuddy".
 
 ## How to prove a change
