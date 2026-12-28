@@ -28,14 +28,15 @@ void main() {
     }
   });
 
-  test('a flow name the app does not know is shown as written', () {
+  test('a flow the app does not know is shown as written', () {
     expect(sliced('0.6', ' Hybrid '), '0.6 Hybrid');
+    expect(fitted('0.4', 'HE01'), '0.4 HE01');
+    expect(fitted('', 'hardened_steel'), '? hardened_steel');
   });
 
   test('what nothing states is left out, not guessed', () {
     expect(sliced('0.6', ''), '0.6');
     expect(sliced('', 'High Flow'), pl.nozzleFlowHigh);
-    expect(fitted('0.6', 'hardened_steel'), '0.6');
-    expect(fitted('', ''), '');
+    expect(fitted('0.6', ''), '0.6');
   });
 }

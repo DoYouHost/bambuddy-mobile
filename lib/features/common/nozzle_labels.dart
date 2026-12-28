@@ -24,13 +24,15 @@ String slicedNozzleLabel(
   );
 }
 
-/// The nozzle a rack position holds, worded as [slicedNozzleLabel]. The flow is
-/// dropped when the printer states none, rather than guessed at standard.
+/// The nozzle a rack position holds, worded as [slicedNozzleLabel]. A code
+/// that names no flow is shown as the printer sent it and a missing size as
+/// "?", as the web does, so a refused position still says what it holds.
 String fittedNozzleLabel(AppLocalizations l10n, NozzleRackSlot slot) {
   final flow = nozzleFlowOf(slot.nozzleType);
+  final diameter = slot.nozzleDiameter?.trim() ?? '';
   return _join(
-    slot.nozzleDiameter,
-    flow == null ? '' : nozzleFlowName(l10n, flow),
+    diameter.isEmpty ? '?' : diameter,
+    flow == null ? slot.nozzleType?.trim() ?? '' : nozzleFlowName(l10n, flow),
   );
 }
 
