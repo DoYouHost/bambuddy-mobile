@@ -12,6 +12,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
+import '../common/copies_row.dart';
 import '../common/label_job_snacks.dart';
 import '../common/roll_fields.dart';
 import '../label_printer/label_printer_providers.dart';
@@ -171,20 +172,12 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
             decoration: field(l10n.projectLabelNote),
           ).tagged('project_label.note'),
           const SizedBox(height: DashSpace.md),
-          Row(
-            children: [
-              Expanded(child: Text(l10n.projectLabelCopies, style: t.body)),
-              DashStepper(
-                value: _copies,
-                min: 1,
-                max: maxServerPrintLabels,
-                onChanged: (v) => setState(() => _copies = v),
-                lessTooltip: l10n.copiesLess,
-                moreTooltip: l10n.copiesMore,
-                lessId: 'project_label.copies_down',
-                moreId: 'project_label.copies_up',
-              ),
-            ],
+          CopiesRow(
+            area: 'project_label',
+            label: l10n.projectLabelCopies,
+            value: _copies,
+            max: maxServerPrintLabels,
+            onChanged: (v) => setState(() => _copies = v),
           ),
           const SizedBox(height: DashSpace.md),
           RollFields(

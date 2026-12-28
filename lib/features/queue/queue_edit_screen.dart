@@ -30,6 +30,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/copies_row.dart';
 import '../slicer/slice_providers.dart';
 import '../common/color_catalog.dart';
 import '../common/color_dot.dart';
@@ -1085,20 +1086,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text(l10n.queueEditCopies, style: t.body)),
-                  DashStepper(
-                    value: _copies,
-                    min: 1,
-                    max: _maxCopies,
-                    onChanged: (v) => setState(() => _copies = v),
-                    lessTooltip: l10n.copiesLess,
-                    moreTooltip: l10n.copiesMore,
-                    lessId: 'queue_edit.copies_down',
-                    moreId: 'queue_edit.copies_up',
-                  ),
-                ],
+              CopiesRow(
+                area: 'queue_edit',
+                label: l10n.queueEditCopies,
+                value: _copies,
+                max: _maxCopies,
+                onChanged: (v) => setState(() => _copies = v),
               ),
               // What more than one copy turns into — said only once it does,
               // and across the card rather than squeezed beside the stepper.

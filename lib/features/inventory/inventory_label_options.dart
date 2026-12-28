@@ -418,23 +418,14 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
     LabelPrintPrefs prefs,
     ValueChanged<LabelPrintPrefs> update,
   ) {
-    final t = DashTokens.of(context);
     return [
       const SizedBox(height: DashSpace.md),
-      Row(
-        children: [
-          Expanded(child: Text(l10n.labelPrinterCopies, style: t.body)),
-          DashStepper(
-            value: prefs.copies,
-            min: 1,
-            max: labelPrinterMaxCopies,
-            onChanged: (v) => update(prefs.copyWith(copies: v)),
-            lessTooltip: l10n.copiesLess,
-            moreTooltip: l10n.copiesMore,
-            lessId: 'label_options.copies_down',
-            moreId: 'label_options.copies_up',
-          ),
-        ],
+      CopiesRow(
+        area: 'label_options',
+        label: l10n.labelPrinterCopies,
+        value: prefs.copies,
+        max: labelPrinterMaxCopies,
+        onChanged: (v) => update(prefs.copyWith(copies: v)),
       ),
     ];
   }

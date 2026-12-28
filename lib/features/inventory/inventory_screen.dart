@@ -50,6 +50,7 @@ import '../../data/server_label_printer_repository.dart' show serverSaid;
 import '../../providers.dart';
 import '../../router.dart';
 import '../common/api_failure_snack.dart';
+import '../common/copies_row.dart';
 import '../common/dash_async.dart';
 import '../common/filter_fade.dart';
 import '../common/device_files.dart' show DeviceFileOutcome;
