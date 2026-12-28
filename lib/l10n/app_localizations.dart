@@ -21373,6 +21373,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'4 × 6 in'**
   String get labelSheetPage4x6;
+
+  /// No description provided for @stepLower.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower by {step}'**
+  String stepLower(String step);
+
+  /// No description provided for @stepRaise.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise by {step}'**
+  String stepRaise(String step);
+
+  /// No description provided for @stepDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease by {step}'**
+  String stepDecrease(String step);
+
+  /// No description provided for @stepIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase by {step}'**
+  String stepIncrease(String step);
+
+  /// No description provided for @dryTempLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature: lower by 1°C'**
+  String get dryTempLess;
+
+  /// No description provided for @dryTempMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature: raise by 1°C'**
+  String get dryTempMore;
+
+  /// No description provided for @dryTimeLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Time: shorten by one hour'**
+  String get dryTimeLess;
+
+  /// No description provided for @dryTimeMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Time: extend by one hour'**
+  String get dryTimeMore;
+
+  /// No description provided for @colorNameTeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get colorNameTeal;
+
+  /// No description provided for @colorWheelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour wheel. You can also type the colour as a HEX code'**
+  String get colorWheelHint;
+
+  /// No description provided for @pickerIconName.
+  ///
+  /// In en, this message translates to:
+  /// **'{icon, select, droplet{Droplet} flame{Flame} ruler{Ruler} sparkles{Sparkles} square{Square} cable{Cable} wrench{Wrench} calendar{Calendar} timer{Timer} cog{Cog} fan{Fan} zap{Lightning} wind{Wind} thermometer{Thermometer} layers{Layers} box{Box} target{Target} refreshcw{Refresh} settings{Settings} filter{Filter} circledot{Circle with dot} globe{Globe} link{Link} externallink{External link} book{Book} filetext{Document} home{Home} star{Star} heart{Heart} bookmark{Bookmark} shoppingcart{Shopping cart} music{Music note} video{Video} image{Picture} camera{Camera} map{Map} compass{Compass} coffee{Coffee} gift{Gift} cloud{Cloud} database{Database} folder{Folder} mail{Envelope} phone{Phone} user{Person} users{People} server{Server} terminal{Terminal} code{Code} other{Icon}}'**
+  String pickerIconName(String icon);
 }
 
 class _AppLocalizationsDelegate

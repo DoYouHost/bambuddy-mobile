@@ -13244,4 +13244,100 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get labelSheetPage4x6 => '4 × 6 cali';
+
+  @override
+  String stepLower(String step) {
+    return 'Obniż o $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Podnieś o $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Zmniejsz o $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Zwiększ o $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperatura: obniż o 1°C';
+
+  @override
+  String get dryTempMore => 'Temperatura: podnieś o 1°C';
+
+  @override
+  String get dryTimeLess => 'Czas: skróć o godzinę';
+
+  @override
+  String get dryTimeMore => 'Czas: wydłuż o godzinę';
+
+  @override
+  String get colorNameTeal => 'Morski';
+
+  @override
+  String get colorWheelHint =>
+      'Koło kolorów. Kolor możesz też wpisać jako kod HEX';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Kropla',
+      'flame': 'Płomień',
+      'ruler': 'Linijka',
+      'sparkles': 'Iskierki',
+      'square': 'Kwadrat',
+      'cable': 'Kabel',
+      'wrench': 'Klucz',
+      'calendar': 'Kalendarz',
+      'timer': 'Minutnik',
+      'cog': 'Koło zębate',
+      'fan': 'Wentylator',
+      'zap': 'Błyskawica',
+      'wind': 'Wiatr',
+      'thermometer': 'Termometr',
+      'layers': 'Warstwy',
+      'box': 'Pudełko',
+      'target': 'Cel',
+      'refreshcw': 'Odświeżanie',
+      'settings': 'Ustawienia',
+      'filter': 'Filtr',
+      'circledot': 'Kropka w kole',
+      'globe': 'Kula ziemska',
+      'link': 'Łącze',
+      'externallink': 'Link zewnętrzny',
+      'book': 'Książka',
+      'filetext': 'Dokument',
+      'home': 'Dom',
+      'star': 'Gwiazda',
+      'heart': 'Serce',
+      'bookmark': 'Zakładka',
+      'shoppingcart': 'Koszyk',
+      'music': 'Nuta',
+      'video': 'Wideo',
+      'image': 'Obraz',
+      'camera': 'Aparat',
+      'map': 'Mapa',
+      'compass': 'Kompas',
+      'coffee': 'Kawa',
+      'gift': 'Prezent',
+      'cloud': 'Chmura',
+      'database': 'Baza danych',
+      'folder': 'Folder',
+      'mail': 'Koperta',
+      'phone': 'Telefon',
+      'user': 'Osoba',
+      'users': 'Osoby',
+      'server': 'Serwer',
+      'terminal': 'Terminal',
+      'code': 'Kod',
+      'other': 'Ikona',
+    });
+    return '$_temp0';
+  }
 }

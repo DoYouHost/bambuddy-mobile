@@ -5605,5 +5605,16 @@
   "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
   "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
   "inventoryLabelsDymoHint": "Une par page ; à imprimer avec le pilote DYMO.",
-  "labelSheetPage4x6": "4 × 6 po"
+  "labelSheetPage4x6": "4 × 6 po",
+  "stepLower": "Baisser de {step}",
+  "stepRaise": "Augmenter de {step}",
+  "stepDecrease": "Réduire de {step}",
+  "stepIncrease": "Accroître de {step}",
+  "dryTempLess": "Température : baisser de 1°C",
+  "dryTempMore": "Température : augmenter de 1°C",
+  "dryTimeLess": "Durée : réduire d’une heure",
+  "dryTimeMore": "Durée : ajouter une heure",
+  "colorNameTeal": "Bleu canard",
+  "colorWheelHint": "Roue des couleurs. Vous pouvez aussi saisir la couleur en code HEX",
+  "pickerIconName": "{icon, select, droplet{Goutte} flame{Flamme} ruler{Règle} sparkles{Étincelles} square{Carré} cable{Câble} wrench{Clé} calendar{Calendrier} timer{Minuteur} cog{Engrenage} fan{Ventilateur} zap{Éclair} wind{Vent} thermometer{Thermomètre} layers{Couches} box{Boîte} target{Cible} refreshcw{Actualiser} settings{Réglages} filter{Filtre} circledot{Point dans un cercle} globe{Globe} link{Lien} externallink{Lien externe} book{Livre} filetext{Document} home{Maison} star{Étoile} heart{Cœur} bookmark{Signet} shoppingcart{Chariot} music{Note de musique} video{Vidéo} image{Image} camera{Appareil photo} map{Carte} compass{Boussole} coffee{Café} gift{Cadeau} cloud{Nuage} database{Base de données} folder{Dossier} mail{Enveloppe} phone{Téléphone} user{Personne} users{Personnes} server{Serveur} terminal{Terminal} code{Code} other{Icône}}"
 }

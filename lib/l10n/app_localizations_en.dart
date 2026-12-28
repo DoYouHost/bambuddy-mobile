@@ -13016,4 +13016,100 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get labelSheetPage4x6 => '4 × 6 in';
+
+  @override
+  String stepLower(String step) {
+    return 'Lower by $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Raise by $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Decrease by $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Increase by $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperature: lower by 1°C';
+
+  @override
+  String get dryTempMore => 'Temperature: raise by 1°C';
+
+  @override
+  String get dryTimeLess => 'Time: shorten by one hour';
+
+  @override
+  String get dryTimeMore => 'Time: extend by one hour';
+
+  @override
+  String get colorNameTeal => 'Teal';
+
+  @override
+  String get colorWheelHint =>
+      'Colour wheel. You can also type the colour as a HEX code';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Droplet',
+      'flame': 'Flame',
+      'ruler': 'Ruler',
+      'sparkles': 'Sparkles',
+      'square': 'Square',
+      'cable': 'Cable',
+      'wrench': 'Wrench',
+      'calendar': 'Calendar',
+      'timer': 'Timer',
+      'cog': 'Cog',
+      'fan': 'Fan',
+      'zap': 'Lightning',
+      'wind': 'Wind',
+      'thermometer': 'Thermometer',
+      'layers': 'Layers',
+      'box': 'Box',
+      'target': 'Target',
+      'refreshcw': 'Refresh',
+      'settings': 'Settings',
+      'filter': 'Filter',
+      'circledot': 'Circle with dot',
+      'globe': 'Globe',
+      'link': 'Link',
+      'externallink': 'External link',
+      'book': 'Book',
+      'filetext': 'Document',
+      'home': 'Home',
+      'star': 'Star',
+      'heart': 'Heart',
+      'bookmark': 'Bookmark',
+      'shoppingcart': 'Shopping cart',
+      'music': 'Music note',
+      'video': 'Video',
+      'image': 'Picture',
+      'camera': 'Camera',
+      'map': 'Map',
+      'compass': 'Compass',
+      'coffee': 'Coffee',
+      'gift': 'Gift',
+      'cloud': 'Cloud',
+      'database': 'Database',
+      'folder': 'Folder',
+      'mail': 'Envelope',
+      'phone': 'Phone',
+      'user': 'Person',
+      'users': 'People',
+      'server': 'Server',
+      'terminal': 'Terminal',
+      'code': 'Code',
+      'other': 'Icon',
+    });
+    return '$_temp0';
+  }
 }

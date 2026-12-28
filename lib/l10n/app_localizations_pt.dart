@@ -13145,6 +13145,102 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get labelSheetPage4x6 => '4 × 6 pol.';
+
+  @override
+  String stepLower(String step) {
+    return 'Baixar $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Subir $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Reduzir $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Aumentar $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperatura: baixar 1°C';
+
+  @override
+  String get dryTempMore => 'Temperatura: subir 1°C';
+
+  @override
+  String get dryTimeLess => 'Tempo: encurtar uma hora';
+
+  @override
+  String get dryTimeMore => 'Tempo: prolongar uma hora';
+
+  @override
+  String get colorNameTeal => 'Verde-azulado';
+
+  @override
+  String get colorWheelHint =>
+      'Roda de cores. Também pode escrever a cor como código HEX';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Gota',
+      'flame': 'Chama',
+      'ruler': 'Régua',
+      'sparkles': 'Brilhos',
+      'square': 'Quadrado',
+      'cable': 'Cabo',
+      'wrench': 'Chave inglesa',
+      'calendar': 'Calendário',
+      'timer': 'Temporizador',
+      'cog': 'Roda dentada',
+      'fan': 'Ventoinha',
+      'zap': 'Raio',
+      'wind': 'Vento',
+      'thermometer': 'Termómetro',
+      'layers': 'Camadas',
+      'box': 'Caixa',
+      'target': 'Alvo',
+      'refreshcw': 'Atualizar',
+      'settings': 'Definições',
+      'filter': 'Filtro',
+      'circledot': 'Ponto num círculo',
+      'globe': 'Globo',
+      'link': 'Ligação',
+      'externallink': 'Ligação externa',
+      'book': 'Livro',
+      'filetext': 'Documento',
+      'home': 'Casa',
+      'star': 'Estrela',
+      'heart': 'Coração',
+      'bookmark': 'Marcador',
+      'shoppingcart': 'Carrinho de compras',
+      'music': 'Nota musical',
+      'video': 'Vídeo',
+      'image': 'Imagem',
+      'camera': 'Câmara',
+      'map': 'Mapa',
+      'compass': 'Bússola',
+      'coffee': 'Café',
+      'gift': 'Presente',
+      'cloud': 'Nuvem',
+      'database': 'Base de dados',
+      'folder': 'Pasta',
+      'mail': 'Envelope',
+      'phone': 'Telefone',
+      'user': 'Pessoa',
+      'users': 'Pessoas',
+      'server': 'Servidor',
+      'terminal': 'Terminal',
+      'code': 'Código',
+      'other': 'Ícone',
+    });
+    return '$_temp0';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26297,4 +26393,100 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get labelSheetPage4x6 => '4 × 6 pol.';
+
+  @override
+  String stepLower(String step) {
+    return 'Diminuir $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Aumentar $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Reduzir $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Aumentar $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperatura: diminuir 1°C';
+
+  @override
+  String get dryTempMore => 'Temperatura: aumentar 1°C';
+
+  @override
+  String get dryTimeLess => 'Tempo: diminuir uma hora';
+
+  @override
+  String get dryTimeMore => 'Tempo: aumentar uma hora';
+
+  @override
+  String get colorNameTeal => 'Verde-azulado';
+
+  @override
+  String get colorWheelHint =>
+      'Disco de cores. Você também pode digitar a cor como código HEX';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Gota',
+      'flame': 'Chama',
+      'ruler': 'Régua',
+      'sparkles': 'Brilhos',
+      'square': 'Quadrado',
+      'cable': 'Cabo',
+      'wrench': 'Chave inglesa',
+      'calendar': 'Calendário',
+      'timer': 'Temporizador',
+      'cog': 'Engrenagem',
+      'fan': 'Ventilador',
+      'zap': 'Raio',
+      'wind': 'Vento',
+      'thermometer': 'Termômetro',
+      'layers': 'Camadas',
+      'box': 'Caixa',
+      'target': 'Alvo',
+      'refreshcw': 'Atualizar',
+      'settings': 'Configurações',
+      'filter': 'Filtro',
+      'circledot': 'Ponto em um círculo',
+      'globe': 'Globo',
+      'link': 'Link',
+      'externallink': 'Link externo',
+      'book': 'Livro',
+      'filetext': 'Documento',
+      'home': 'Casa',
+      'star': 'Estrela',
+      'heart': 'Coração',
+      'bookmark': 'Marcador',
+      'shoppingcart': 'Carrinho de compras',
+      'music': 'Nota musical',
+      'video': 'Vídeo',
+      'image': 'Imagem',
+      'camera': 'Câmera',
+      'map': 'Mapa',
+      'compass': 'Bússola',
+      'coffee': 'Café',
+      'gift': 'Presente',
+      'cloud': 'Nuvem',
+      'database': 'Banco de dados',
+      'folder': 'Pasta',
+      'mail': 'Envelope',
+      'phone': 'Telefone',
+      'user': 'Pessoa',
+      'users': 'Pessoas',
+      'server': 'Servidor',
+      'terminal': 'Terminal',
+      'code': 'Código',
+      'other': 'Ícone',
+    });
+    return '$_temp0';
+  }
 }

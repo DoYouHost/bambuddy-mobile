@@ -10031,5 +10031,51 @@
   "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
   "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
   "inventoryLabelsDymoHint": "One per page; print it with the DYMO driver.",
-  "labelSheetPage4x6": "4 × 6 in"
+  "labelSheetPage4x6": "4 × 6 in",
+  "stepLower": "Lower by {step}",
+  "@stepLower": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRaise": "Raise by {step}",
+  "@stepRaise": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepDecrease": "Decrease by {step}",
+  "@stepDecrease": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepIncrease": "Increase by {step}",
+  "@stepIncrease": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "dryTempLess": "Temperature: lower by 1°C",
+  "dryTempMore": "Temperature: raise by 1°C",
+  "dryTimeLess": "Time: shorten by one hour",
+  "dryTimeMore": "Time: extend by one hour",
+  "colorNameTeal": "Teal",
+  "colorWheelHint": "Colour wheel. You can also type the colour as a HEX code",
+  "pickerIconName": "{icon, select, droplet{Droplet} flame{Flame} ruler{Ruler} sparkles{Sparkles} square{Square} cable{Cable} wrench{Wrench} calendar{Calendar} timer{Timer} cog{Cog} fan{Fan} zap{Lightning} wind{Wind} thermometer{Thermometer} layers{Layers} box{Box} target{Target} refreshcw{Refresh} settings{Settings} filter{Filter} circledot{Circle with dot} globe{Globe} link{Link} externallink{External link} book{Book} filetext{Document} home{Home} star{Star} heart{Heart} bookmark{Bookmark} shoppingcart{Shopping cart} music{Music note} video{Video} image{Picture} camera{Camera} map{Map} compass{Compass} coffee{Coffee} gift{Gift} cloud{Cloud} database{Database} folder{Folder} mail{Envelope} phone{Phone} user{Person} users{People} server{Server} terminal{Terminal} code{Code} other{Icon}}",
+  "@pickerIconName": {
+    "placeholders": {
+      "icon": {
+        "type": "String"
+      }
+    }
+  }
 }

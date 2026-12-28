@@ -3587,5 +3587,16 @@
   "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
   "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
   "inventoryLabelsDymoHint": "每页一张；请用 DYMO 驱动打印。",
-  "labelSheetPage4x6": "4 × 6 英寸"
+  "labelSheetPage4x6": "4 × 6 英寸",
+  "stepLower": "降低 {step}",
+  "stepRaise": "升高 {step}",
+  "stepDecrease": "减少 {step}",
+  "stepIncrease": "增加 {step}",
+  "dryTempLess": "温度：降低 1°C",
+  "dryTempMore": "温度：升高 1°C",
+  "dryTimeLess": "时间：缩短一小时",
+  "dryTimeMore": "时间：延长一小时",
+  "colorNameTeal": "蓝绿色",
+  "colorWheelHint": "色轮。也可以直接输入 HEX 颜色代码",
+  "pickerIconName": "{icon, select, droplet{水滴} flame{火焰} ruler{直尺} sparkles{闪光} square{方形} cable{线缆} wrench{扳手} calendar{日历} timer{计时器} cog{齿轮} fan{风扇} zap{闪电} wind{风} thermometer{温度计} layers{图层} box{盒子} target{靶心} refreshcw{刷新} settings{设置} filter{过滤器} circledot{圆圈中的点} globe{地球} link{链接} externallink{外部链接} book{书} filetext{文档} home{房屋} star{星形} heart{心形} bookmark{书签} shoppingcart{购物车} music{音符} video{视频} image{图片} camera{相机} map{地图} compass{指南针} coffee{咖啡} gift{礼物} cloud{云} database{数据库} folder{文件夹} mail{信封} phone{电话} user{人物} users{多人} server{服务器} terminal{终端} code{代码} other{图标}}"
 }

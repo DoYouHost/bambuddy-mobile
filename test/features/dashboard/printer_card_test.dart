@@ -792,9 +792,12 @@ void main() {
       // A minus and a plus say nothing on their own.
       expect(
         tester.getSemantics(byLogId('temperature.step_down')).label,
-        '−1°',
+        pl.stepLower('1°C'),
       );
-      expect(tester.getSemantics(byLogId('temperature.step_up')).label, '+1°');
+      expect(
+        tester.getSemantics(byLogId('temperature.step_up')).label,
+        pl.stepRaise('1°C'),
+      );
       handle.dispose();
     });
   }

@@ -624,7 +624,7 @@ class _IconChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Tooltip(
-      message: name,
+      message: AppLocalizations.of(context).pickerIconName(name.toLowerCase()),
       child: PickerTile(
         drawing: drawing,
         onTap: onTap,

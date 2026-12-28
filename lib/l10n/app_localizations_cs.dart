@@ -13146,4 +13146,100 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get labelSheetPage4x6 => '4 × 6 palce';
+
+  @override
+  String stepLower(String step) {
+    return 'Snížit o $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Zvýšit o $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Zmenšit o $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Zvětšit o $step';
+  }
+
+  @override
+  String get dryTempLess => 'Teplota: snížit o 1°C';
+
+  @override
+  String get dryTempMore => 'Teplota: zvýšit o 1°C';
+
+  @override
+  String get dryTimeLess => 'Čas: zkrátit o hodinu';
+
+  @override
+  String get dryTimeMore => 'Čas: prodloužit o hodinu';
+
+  @override
+  String get colorNameTeal => 'Modrozelená';
+
+  @override
+  String get colorWheelHint =>
+      'Barevné kolo. Barvu můžete zadat i jako HEX kód';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Kapka',
+      'flame': 'Plamen',
+      'ruler': 'Pravítko',
+      'sparkles': 'Jiskry',
+      'square': 'Čtverec',
+      'cable': 'Kabel',
+      'wrench': 'Klíč',
+      'calendar': 'Kalendář',
+      'timer': 'Časovač',
+      'cog': 'Ozubené kolo',
+      'fan': 'Ventilátor',
+      'zap': 'Blesk',
+      'wind': 'Vítr',
+      'thermometer': 'Teploměr',
+      'layers': 'Vrstvy',
+      'box': 'Krabice',
+      'target': 'Terč',
+      'refreshcw': 'Obnovení',
+      'settings': 'Nastavení',
+      'filter': 'Filtr',
+      'circledot': 'Tečka v kruhu',
+      'globe': 'Glóbus',
+      'link': 'Odkaz',
+      'externallink': 'Externí odkaz',
+      'book': 'Kniha',
+      'filetext': 'Dokument',
+      'home': 'Dům',
+      'star': 'Hvězda',
+      'heart': 'Srdce',
+      'bookmark': 'Záložka',
+      'shoppingcart': 'Nákupní košík',
+      'music': 'Nota',
+      'video': 'Video',
+      'image': 'Obrázek',
+      'camera': 'Fotoaparát',
+      'map': 'Mapa',
+      'compass': 'Kompas',
+      'coffee': 'Káva',
+      'gift': 'Dárek',
+      'cloud': 'Mrak',
+      'database': 'Databáze',
+      'folder': 'Složka',
+      'mail': 'Obálka',
+      'phone': 'Telefon',
+      'user': 'Osoba',
+      'users': 'Osoby',
+      'server': 'Server',
+      'terminal': 'Terminál',
+      'code': 'Kód',
+      'other': 'Ikona',
+    });
+    return '$_temp0';
+  }
 }

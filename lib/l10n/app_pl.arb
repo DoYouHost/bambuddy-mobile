@@ -4916,5 +4916,16 @@
   "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
   "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
   "inventoryLabelsDymoHint": "Jedna na stronę; drukuj przez sterownik DYMO.",
-  "labelSheetPage4x6": "4 × 6 cali"
+  "labelSheetPage4x6": "4 × 6 cali",
+  "stepLower": "Obniż o {step}",
+  "stepRaise": "Podnieś o {step}",
+  "stepDecrease": "Zmniejsz o {step}",
+  "stepIncrease": "Zwiększ o {step}",
+  "dryTempLess": "Temperatura: obniż o 1°C",
+  "dryTempMore": "Temperatura: podnieś o 1°C",
+  "dryTimeLess": "Czas: skróć o godzinę",
+  "dryTimeMore": "Czas: wydłuż o godzinę",
+  "colorNameTeal": "Morski",
+  "colorWheelHint": "Koło kolorów. Kolor możesz też wpisać jako kod HEX",
+  "pickerIconName": "{icon, select, droplet{Kropla} flame{Płomień} ruler{Linijka} sparkles{Iskierki} square{Kwadrat} cable{Kabel} wrench{Klucz} calendar{Kalendarz} timer{Minutnik} cog{Koło zębate} fan{Wentylator} zap{Błyskawica} wind{Wiatr} thermometer{Termometr} layers{Warstwy} box{Pudełko} target{Cel} refreshcw{Odświeżanie} settings{Ustawienia} filter{Filtr} circledot{Kropka w kole} globe{Kula ziemska} link{Łącze} externallink{Link zewnętrzny} book{Książka} filetext{Dokument} home{Dom} star{Gwiazda} heart{Serce} bookmark{Zakładka} shoppingcart{Koszyk} music{Nuta} video{Wideo} image{Obraz} camera{Aparat} map{Mapa} compass{Kompas} coffee{Kawa} gift{Prezent} cloud{Chmura} database{Baza danych} folder{Folder} mail{Koperta} phone{Telefon} user{Osoba} users{Osoby} server{Serwer} terminal{Terminal} code{Kod} other{Ikona}}"
 }

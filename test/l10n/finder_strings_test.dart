@@ -20,6 +20,7 @@ void main() {
   /// diacritic rule. Every entry says where the text really comes from.
   const notAppCopy = <String>{
     'OK', // MaterialLocalizations: the stock date picker's button
+    'Serwer', // about screen: asserts that no server line shows at all
     'Skończył się filament', // HMS description in the fixture catalogue
     'treść', // announcement body in a fixture
     'treść new', // announcement body in a fixture

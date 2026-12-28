@@ -358,7 +358,7 @@ class _HeaterCard extends ConsumerWidget {
               _StepButton(
                 size: buttonSize,
                 id: 'controller.heat_minus',
-                tooltip: '−$_step°',
+                tooltip: l10n.stepLower('$_step°C'),
                 icon: Icons.remove,
                 onPressed: canSet && shown > 0
                     ? () => _set(context, ref, (shown - _step).clamp(0, max))
@@ -378,7 +378,7 @@ class _HeaterCard extends ConsumerWidget {
               _StepButton(
                 size: buttonSize,
                 id: 'controller.heat_plus',
-                tooltip: '+$_step°',
+                tooltip: l10n.stepRaise('$_step°C'),
                 icon: Icons.add,
                 onPressed: canSet && shown < max
                     ? () => _set(context, ref, (shown + _step).clamp(0, max))

@@ -969,8 +969,8 @@ class _FanControlSheetState extends ConsumerState<_FanControlSheet> {
                 presets: _presets,
                 presetLabel: (p) => '$p%',
                 idFor: (part) => 'fan.$part',
-                lessLabel: '−1%',
-                moreLabel: '+1%',
+                lessLabel: l10n.stepDecrease('1%'),
+                moreLabel: l10n.stepIncrease('1%'),
               ),
               const SizedBox(height: DashSpace.xl),
               Row(

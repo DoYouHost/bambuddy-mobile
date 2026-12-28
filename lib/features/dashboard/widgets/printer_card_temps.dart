@@ -831,8 +831,8 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
                       presets: _reading.presets(_chamberMax),
                       presetLabel: (p) => '$p°',
                       idFor: (part) => 'temperature.$part',
-                      lessLabel: '−1°',
-                      moreLabel: '+1°',
+                      lessLabel: l10n.stepLower('1°C'),
+                      moreLabel: l10n.stepRaise('1°C'),
                     ),
                   ],
                 ),
@@ -959,7 +959,6 @@ class _StepButton extends StatelessWidget {
   final IconData icon;
 
   /// The accessible name: a minus or a plus beside a slider says nothing alone.
-  /// The step and its unit, as the controller's buttons spell it.
   final String label;
 
   /// Diagnostic identifier. Required for the same reason as on [_SheetButton]:

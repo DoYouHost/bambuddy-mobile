@@ -12447,4 +12447,99 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get labelSheetPage4x6 => '4 × 6 英寸';
+
+  @override
+  String stepLower(String step) {
+    return '降低 $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return '升高 $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return '减少 $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return '增加 $step';
+  }
+
+  @override
+  String get dryTempLess => '温度：降低 1°C';
+
+  @override
+  String get dryTempMore => '温度：升高 1°C';
+
+  @override
+  String get dryTimeLess => '时间：缩短一小时';
+
+  @override
+  String get dryTimeMore => '时间：延长一小时';
+
+  @override
+  String get colorNameTeal => '蓝绿色';
+
+  @override
+  String get colorWheelHint => '色轮。也可以直接输入 HEX 颜色代码';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': '水滴',
+      'flame': '火焰',
+      'ruler': '直尺',
+      'sparkles': '闪光',
+      'square': '方形',
+      'cable': '线缆',
+      'wrench': '扳手',
+      'calendar': '日历',
+      'timer': '计时器',
+      'cog': '齿轮',
+      'fan': '风扇',
+      'zap': '闪电',
+      'wind': '风',
+      'thermometer': '温度计',
+      'layers': '图层',
+      'box': '盒子',
+      'target': '靶心',
+      'refreshcw': '刷新',
+      'settings': '设置',
+      'filter': '过滤器',
+      'circledot': '圆圈中的点',
+      'globe': '地球',
+      'link': '链接',
+      'externallink': '外部链接',
+      'book': '书',
+      'filetext': '文档',
+      'home': '房屋',
+      'star': '星形',
+      'heart': '心形',
+      'bookmark': '书签',
+      'shoppingcart': '购物车',
+      'music': '音符',
+      'video': '视频',
+      'image': '图片',
+      'camera': '相机',
+      'map': '地图',
+      'compass': '指南针',
+      'coffee': '咖啡',
+      'gift': '礼物',
+      'cloud': '云',
+      'database': '数据库',
+      'folder': '文件夹',
+      'mail': '信封',
+      'phone': '电话',
+      'user': '人物',
+      'users': '多人',
+      'server': '服务器',
+      'terminal': '终端',
+      'code': '代码',
+      'other': '图标',
+    });
+    return '$_temp0';
+  }
 }

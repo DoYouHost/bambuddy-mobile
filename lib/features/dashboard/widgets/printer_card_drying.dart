@@ -897,6 +897,8 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       _DrySlider(
         id: 'drying.temp',
         label: l10n.ctrlDryTemp,
+        lessLabel: l10n.dryTempLess,
+        moreLabel: l10n.dryTempMore,
         valueText: '$_temp°',
         value: _temp,
         min: dryingMinTemp,
@@ -913,6 +915,8 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       _DrySlider(
         id: 'drying.hours',
         label: l10n.ctrlDryDuration,
+        lessLabel: l10n.dryTimeLess,
+        moreLabel: l10n.dryTimeMore,
         valueText: l10n.ctrlDryHours(_hours),
         value: _hours,
         min: 1,
@@ -1696,6 +1700,8 @@ class _DrySlider extends StatelessWidget {
     required this.max,
     required this.presets,
     required this.presetLabel,
+    required this.lessLabel,
+    required this.moreLabel,
     required this.onChanged,
   });
 
@@ -1706,6 +1712,8 @@ class _DrySlider extends StatelessWidget {
   final String id;
 
   final String label;
+  final String lessLabel;
+  final String moreLabel;
   final String valueText;
   final int value;
   final int min;
@@ -1742,8 +1750,8 @@ class _DrySlider extends StatelessWidget {
           presetLabel: presetLabel,
           presetGap: DashSpace.sm,
           idFor: (part) => '${id}_$part',
-          lessLabel: '$label −1',
-          moreLabel: '$label +1',
+          lessLabel: lessLabel,
+          moreLabel: moreLabel,
         ),
       ],
     );

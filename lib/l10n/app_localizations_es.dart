@@ -13186,4 +13186,100 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get labelSheetPage4x6 => '4 × 6 pulgadas';
+
+  @override
+  String stepLower(String step) {
+    return 'Bajar $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Subir $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Reducir $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Aumentar $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperatura: bajar 1°C';
+
+  @override
+  String get dryTempMore => 'Temperatura: subir 1°C';
+
+  @override
+  String get dryTimeLess => 'Tiempo: acortar una hora';
+
+  @override
+  String get dryTimeMore => 'Tiempo: alargar una hora';
+
+  @override
+  String get colorNameTeal => 'Verde azulado';
+
+  @override
+  String get colorWheelHint =>
+      'Rueda de colores. También puedes escribir el color como código HEX';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Gota',
+      'flame': 'Llama',
+      'ruler': 'Regla',
+      'sparkles': 'Destellos',
+      'square': 'Cuadrado',
+      'cable': 'Cable',
+      'wrench': 'Llave inglesa',
+      'calendar': 'Calendario',
+      'timer': 'Temporizador',
+      'cog': 'Engranaje',
+      'fan': 'Ventilador',
+      'zap': 'Rayo',
+      'wind': 'Viento',
+      'thermometer': 'Termómetro',
+      'layers': 'Capas',
+      'box': 'Caja',
+      'target': 'Diana',
+      'refreshcw': 'Actualizar',
+      'settings': 'Ajustes',
+      'filter': 'Filtro',
+      'circledot': 'Punto en un círculo',
+      'globe': 'Globo',
+      'link': 'Enlace',
+      'externallink': 'Enlace externo',
+      'book': 'Libro',
+      'filetext': 'Documento',
+      'home': 'Casa',
+      'star': 'Estrella',
+      'heart': 'Corazón',
+      'bookmark': 'Marcador',
+      'shoppingcart': 'Carrito',
+      'music': 'Nota musical',
+      'video': 'Vídeo',
+      'image': 'Imagen',
+      'camera': 'Cámara',
+      'map': 'Mapa',
+      'compass': 'Brújula',
+      'coffee': 'Café',
+      'gift': 'Regalo',
+      'cloud': 'Nube',
+      'database': 'Base de datos',
+      'folder': 'Carpeta',
+      'mail': 'Sobre',
+      'phone': 'Teléfono',
+      'user': 'Persona',
+      'users': 'Personas',
+      'server': 'Servidor',
+      'terminal': 'Terminal',
+      'code': 'Código',
+      'other': 'Icono',
+    });
+    return '$_temp0';
+  }
 }
