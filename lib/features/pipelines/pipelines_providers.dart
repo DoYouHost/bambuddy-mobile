@@ -42,7 +42,7 @@ final _writeGate = capabilityGate(
 /// Whether this session may create / edit / delete a pipeline, or clear run
 /// history. **An API-key session never may:** `PIPELINES_WRITE` is outside the
 /// allowlist in `core/auth.py`, which is allowlist-only, so it is a 403 on every
-/// version — and `/auth/me` claimed the opposite up to 1.2.5.x. Decided on the
+/// version — and `/auth/me` claimed the opposite up to 1.2.5.2. Decided on the
 /// auth mode for the same reason [identifiedPermissionProvider] is.
 final canWritePipelinesProvider = Provider<AsyncValue<bool>>((ref) {
   if (ref.watch(serverProfileProvider)?.authMode == AuthMode.apiKey) {

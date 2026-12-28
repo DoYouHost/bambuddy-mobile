@@ -160,8 +160,8 @@ class PrinterCommandsRepository {
   /// Chamber target temperature (°C, 0 turns heating off). Only call for models
   /// with an active chamber heater — the server 400s otherwise.
   ///
-  /// The ceiling is the server's (`MAX_CHAMBER_TEMP_C`: 60 up to 1.2.5.x, 65
-  /// from 1.2.6), and the assert takes the higher one because it guards a caller
+  /// The ceiling is the server's (`MAX_CHAMBER_TEMP_C`: 60 up to 1.2.5.2, 65
+  /// from 1.2.5.3), and the assert takes the higher one because it guards a caller
   /// bug rather than an old server — that one answers 422, which is an answer
   /// and not an assertion.
   Future<void> setChamberTemperature(int printerId, int target) {

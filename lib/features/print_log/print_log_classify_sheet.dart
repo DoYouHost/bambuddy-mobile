@@ -127,7 +127,7 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
     final t = DashTokens.of(context);
     final entry = widget.entry;
 
-    // Cost and energy are absent from every row below 1.2.6, so their lines
+    // Cost and energy are absent from every row below 1.2.5.3, so their lines
     // would read as "this run drew nothing" rather than "this server does not
     // say" — the same gate the list columns are behind.
     final showMoney = ref.watch(printLogCostEnergyProvider).orFalse;

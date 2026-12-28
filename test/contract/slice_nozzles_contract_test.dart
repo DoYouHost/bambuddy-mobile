@@ -36,7 +36,7 @@ void main() {
     late LibraryRepository library;
     late bool served;
     late int printerId;
-    late LoadedSpoolPrinter fitted;
+    LoadedSpoolPrinter? fitted;
     late int cube;
     late int twoColour;
 
@@ -75,6 +75,11 @@ void main() {
         model: 'H2D',
       );
       addTearDown(() => dio.delete<dynamic>(Endpoints.printer(printerId)));
+      // A server without the route has no nozzles to wait for.
+      if (await slicer.loadedSpools() == null) {
+        expect(served, isFalse);
+        return;
+      }
       fitted = await pollUntil('the H2D\'s nozzles', () async {
         // Again on every poll: a report sent before the server subscribed is
         // lost.
@@ -109,13 +114,15 @@ void main() {
 
     // The printer reports its right nozzle as extruder 0 and its left as 1.
     test('what an H2D has fitted reaches the form\'s defaults', () {
+      final printer = fitted;
+      if (printer == null) return markTestSkipped('no loaded-spools route');
       if (!served) {
-        expect(fitted.nozzles, isEmpty);
+        expect(printer.nozzles, isEmpty);
         return;
       }
-      final flows = defaultNozzleFlows([fitted], fitted.model, '0.4')!;
+      final flows = defaultNozzleFlows([printer], printer.model, '0.4')!;
       expect(flows.flows, [standardFlow, highFlow]);
-      expect(fittedSides([fitted], fitted.model), [
+      expect(fittedSides([printer], printer.model), [
         (printerName: 'Contract H2D', left: '0.4', right: '0.4'),
       ]);
     });
@@ -137,6 +144,7 @@ void main() {
     // Only an imported profile keeps the name of the one it was saved from.
     test('a profile under a name of its own says it through its parent '
         '(#3250)', () async {
+      if (!served) return markTestSkipped('the server predates #3250');
       const name = '${prefix}Garage tuned';
       await dio.post<dynamic>(
         '/api/v1/local-presets/import',

@@ -608,10 +608,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                             ).tagged('slice.process_settings'),
                           ),
                         ),
-                      // Hidden entirely before server 1.2.6: the fields are dropped
+                      if (objectEditing) _objectsCard(plates),
+                      // Hidden entirely before server 1.2.5.3: the fields are dropped
                       // without a word there, and a switch that does nothing is worse
                       // than no switch. See [sliceLayoutOptionsProvider].
-                      if (objectEditing) _objectsCard(plates),
                       if (layoutOptions)
                         Card(
                           margin: const EdgeInsets.symmetric(

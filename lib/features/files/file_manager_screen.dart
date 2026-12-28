@@ -469,7 +469,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
               onPressed: s.selected.isEmpty ? null : () => _tagSelected(s),
             ),
           ),
-        // Server 1.2.6+ only, and meaningless below two files — a group of one
+        // Server 1.2.5.3+ only, and meaningless below two files — a group of one
         // expresses no choice and the server refuses it.
         if (ref.watch(crossModelVariantsProvider).orFalse)
           logTag(

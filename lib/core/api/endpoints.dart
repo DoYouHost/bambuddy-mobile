@@ -4,8 +4,8 @@
 /// diffed across that range and none of them moved. When updating the server,
 /// compare with `/openapi.json` before changing anything here.
 ///
-/// [usersSlim] is the one exception: it arrives in 1.2.6 and every server
-/// before it refuses the path. Callers probe rather than check a version
+/// [usersSlim] is the one exception: it is gated from 1.2.5.7 and an older server
+/// may refuse the path. Callers probe rather than check a version
 /// number — see [StatsRepository].
 abstract final class Endpoints {
   static const apiPrefix = '/api/v1';
@@ -25,10 +25,10 @@ abstract final class Endpoints {
   ///
   /// An `X-API-Key` session is answered differently by the two server
   /// generations, and both are still supported here:
-  ///  - **≤ 1.2.5.x** — a synthetic admin: `id: 0`, `role: "admin"`,
+  ///  - **≤ 1.2.5.2** — a synthetic admin: `id: 0`, `role: "admin"`,
   /// `is_admin: true`, every permission in the enum. None of it was true; a key
   /// is refused every administrative route whatever it claims.
-  ///  - **1.2.6+** — the key owner's real `id` and `username`, `is_admin`
+  ///  - **1.2.5.3+** — the key owner's real `id` and `username`, `is_admin`
   /// always `false`, and a `permissions` list pinned to exactly what the route
   /// gate admits (`backend/app/api/routes/auth.py::_api_key_to_user_response`).
   /// `email` and `groups` are withheld on purpose. A key predating per-user
@@ -308,7 +308,7 @@ abstract final class Endpoints {
       '$apiPrefix/printers/$printerId/temperature/bed';
 
   /// Chamber target temperature. Query: `target` 0 = off, up to the server's
-  /// own `MAX_CHAMBER_TEMP_C` — **60 up to 1.2.5.x, 65 from 1.2.6** (commit
+  /// own `MAX_CHAMBER_TEMP_C` — **60 up to 1.2.5.2, 65 from 1.2.5.3** (commit
   /// `b04664c6`). The bound is a `Query(le=…)`, so an older server answers 422
   /// rather than clamping; gate on [ServerVersion.chamberMaxTargetC]. Returns
   /// 400 unless the model has an active chamber heater, which the status says
@@ -865,7 +865,7 @@ abstract final class Endpoints {
   /// Print log list (`GET`) → `{items: PrintLogEntry[], total}`. Query:
   /// `search` (print name), `printer_id`, `status`, `created_by_username`,
   /// `date_from`/`date_to` (instants, matched against `created_at`), `limit`
-  /// (**capped at 500**), `offset`, plus `sort_by`/`sort_dir` on 1.2.6+.
+  /// (**capped at 500**), `offset`, plus `sort_by`/`sort_dir` on 1.2.5.3+.
   ///
   /// Trailing slash required, like [archives].
   ///
@@ -925,7 +925,7 @@ abstract final class Endpoints {
   /// and the panel stays usable with blank fields. A sidecar older than the
   /// endpoint is the common cause, which is why the reason is worth showing.
   ///
-  /// **1.2.6+ only** — an older server 404s, and that (not `resolved: false`)
+  /// **1.2.5.3+ only** — an older server 404s, and that (not `resolved: false`)
   /// is what [SlicerRepository] reads as "not supported here".
   static const slicerPresetValues = '$apiPrefix/slicer/preset-values';
 
@@ -944,7 +944,7 @@ abstract final class Endpoints {
   /// readable by any signed-in user or key — unlike [appSettings], which wants
   /// `settings:read` and so answers a non-admin with 403 (#3023).
   ///
-  /// **1.2.6+ only**; an older server 404s and [appSettings] is all there is.
+  /// **1.2.5.6+ only**; an older server 404s and [appSettings] is all there is.
   static const uiFlags = '$apiPrefix/settings/ui-flags';
 
   /// The settings a page needs to draw itself (`require_plate_clear` among
@@ -1229,7 +1229,7 @@ abstract final class Endpoints {
       '$apiPrefix/inventory/spools/$spoolId/k-profiles';
 
   /// Per-printer-model slicer preset overrides for one spool
-  /// (`SpoolFilamentPresetResponse[]`, server 1.2.6). `PUT` replaces the whole
+  /// (`SpoolFilamentPresetResponse[]`, server 1.2.5.4). `PUT` replaces the whole
   /// list (body `SpoolFilamentPresetBase[]`), so an empty list is how the last
   /// override is cleared — and why a caller that could not read the current
   /// rows must not write.
@@ -1572,7 +1572,7 @@ abstract final class Endpoints {
   //
   // The same job sliced for different printer models, grouped so a queue item
   // can offer them as alternatives and take whichever printer frees up first.
-  // **1.2.6+ only** — every path here 404s on an older server.
+  // **Gated from 1.2.5.7**; a server without it 404s every path here.
 
   /// Create a group (`POST`, body `{members:[{library_file_id, target_model?}],
   /// name?}` → `VariantGroupResponse`). Minimum two members: a group of one
@@ -1913,7 +1913,7 @@ abstract final class Endpoints {
   /// Id → name only (`[{id, username}]` —
   /// `backend/app/schemas/auth.py::UserSlim`), so the `created_by_id` values
   /// that come back from archives, the queue and statistics can be shown as
-  /// names. Ordered by `username`. **1.2.6+ only.**
+  /// names. Ordered by `username`. **Gated from 1.2.5.7.**
   ///
   /// Reachable where [users] is not: gated on `users:read_slim` *or*
   /// `users:read` (any-of), and the slim permission is mapped to the API-key

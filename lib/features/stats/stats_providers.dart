@@ -216,7 +216,7 @@ final archiveSlimProvider = FutureProvider.autoDispose<List<ArchiveSlim>>((
 /// gating without the app needing its own permission model.
 ///
 /// Which identities get a non-empty answer is up to the server: the repository
-/// asks `/users/slim` first and falls back to the full listing, so on 1.2.6+
+/// asks `/users/slim` first and falls back to the full listing, so on 1.2.5.3+
 /// the picker also appears for API-key sessions holding the Read Status scope,
 /// where before it never could.
 /// Stock and spend per purchase-source supplier, over the screen's date range.

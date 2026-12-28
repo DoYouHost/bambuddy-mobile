@@ -305,43 +305,43 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
   /// `docs/20-server-gates.md`.
   static const introducedIn = <ServerFeature, (int, int, int, int)>{
     ServerFeature.triStateCalibration: (1, 2, 5, 0),
-    ServerFeature.chamberTemp65: (1, 2, 6, 0),
-    ServerFeature.crossModelVariants: (1, 2, 6, 0),
-    ServerFeature.sliceLayoutOptions: (1, 2, 6, 0),
-    ServerFeature.processOverrides: (1, 2, 6, 0),
-    ServerFeature.usersSlimListing: (1, 2, 6, 0),
-    ServerFeature.printLogCostEnergy: (1, 2, 6, 0),
+    ServerFeature.chamberTemp65: (1, 2, 5, 7),
+    ServerFeature.crossModelVariants: (1, 2, 5, 7),
+    ServerFeature.sliceLayoutOptions: (1, 2, 5, 7),
+    ServerFeature.processOverrides: (1, 2, 5, 7),
+    ServerFeature.usersSlimListing: (1, 2, 5, 7),
+    ServerFeature.printLogCostEnergy: (1, 2, 5, 7),
     // Not a typo: the route shipped in v0.2.4.8, before the scheme changed to
     // 1.2.5, and every 1.x outranks that. `(1, 2, 4, 8)` would hide the chart
     // on the 0.2.4.x servers that serve it.
     ServerFeature.printerSensorHistory: (0, 2, 4, 8),
-    ServerFeature.labelStartingPosition: (1, 2, 6, 0),
+    ServerFeature.labelStartingPosition: (1, 2, 5, 7),
     // Measured against the images, not read off the changelog: 1.2.5.6 answers
     // a PDF to `format: png`, 1.2.5.7 answers the PNG.
     ServerFeature.labelFields: (1, 2, 5, 7),
     ServerFeature.labelStock141: (1, 4, 1, 0),
-    ServerFeature.printerFilesDownloadJob: (1, 2, 6, 0),
-    ServerFeature.scheduledDryings: (1, 2, 6, 0),
-    ServerFeature.archivePrinterMedia: (1, 2, 6, 0),
-    ServerFeature.locationHaSensors: (1, 2, 6, 0),
+    ServerFeature.printerFilesDownloadJob: (1, 2, 5, 7),
+    ServerFeature.scheduledDryings: (1, 2, 5, 7),
+    ServerFeature.archivePrinterMedia: (1, 2, 5, 7),
+    ServerFeature.locationHaSensors: (1, 2, 5, 7),
     ServerFeature.printerLocations: (1, 2, 6, 0),
-    ServerFeature.spoolModelPresets: (1, 2, 6, 0),
+    ServerFeature.spoolModelPresets: (1, 2, 5, 7),
     // Measured against the images: 1.2.5.7 answers 400 to tray_id 128, 1.3.0
     // loads it.
     ServerFeature.amsHtLoad: (1, 3, 0, 0),
     ServerFeature.libraryQueueTarget: (1, 2, 5, 6),
-    ServerFeature.libraryFileExtras: (1, 2, 6, 0),
+    ServerFeature.libraryFileExtras: (1, 2, 5, 7),
     // Old numbering, as for the heater history: every 1.x outranks it.
     ServerFeature.batchListing: (0, 2, 3, 0),
     ServerFeature.batchGrouping: (0, 2, 4, 8),
     ServerFeature.batchOrders: (1, 2, 5, 3),
-    ServerFeature.printOutcome: (1, 2, 6, 0),
-    ServerFeature.apiKeyNotificationScope: (1, 2, 6, 0),
-    ServerFeature.spoolSuppliers: (1, 2, 6, 0),
+    ServerFeature.printOutcome: (1, 2, 5, 7),
+    ServerFeature.apiKeyNotificationScope: (1, 2, 5, 7),
+    ServerFeature.spoolSuppliers: (1, 2, 5, 7),
     ServerFeature.spoolMaterialNumber: (1, 2, 5, 7),
     ServerFeature.spoolLastDried: (1, 2, 6, 0),
     ServerFeature.profileDefaults: (1, 2, 6, 0),
-    ServerFeature.assignmentMove: (1, 3, 1, 0),
+    ServerFeature.assignmentMove: (1, 3, 0, 0),
     ServerFeature.archiveRuns: (1, 3, 0, 0),
     ServerFeature.archiveMerge: (1, 3, 0, 0),
     ServerFeature.archiveCalendar: (1, 3, 0, 0),
@@ -396,11 +396,11 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
       ? chamberMaxTargetRaisedC
       : chamberMaxTargetLegacyC;
 
-  /// The ceiling before the server raised it (1.2.6), and what an unknown
+  /// The ceiling the app keeps below 1.2.5.7, and what an unknown
   /// version is assumed to take.
   static const chamberMaxTargetLegacyC = 60;
 
-  /// The ceiling from 1.2.6.
+  /// The ceiling offered from 1.2.5.7; the server itself raised it in 1.2.5.3.
   static const chamberMaxTargetRaisedC = 65;
 
   List<int> get _base => [major, minor, patch, micro];

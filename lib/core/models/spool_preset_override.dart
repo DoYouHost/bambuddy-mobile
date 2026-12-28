@@ -1,7 +1,7 @@
 import 'package:app_util/app_util.dart';
 
 /// One per-printer-model override of a spool's slicer preset
-/// (`GET/PUT /inventory/spools/{id}/filament-presets`, server 1.2.6).
+/// (`GET/PUT /inventory/spools/{id}/filament-presets`, server 1.2.5.4).
 ///
 /// `Spool.slicerFilament` is a single, printer-agnostic answer, and a cloud or
 /// Orca preset is bound to a model (`@BBL X1C`) — so the same spool assigned to

@@ -18,7 +18,7 @@ part 'print_log_entry.g.dart';
 ///
 /// [copyWith] is generated from the constructor. It exists because a `PATCH
 /// /print-log/{id}` answer is **merged** into the local row rather than
-/// replacing it: a server older than 1.2.6 omits `cost` / `energy_kwh` /
+/// replacing it: a server older than 1.2.5.3 omits `cost` / `energy_kwh` /
 /// `energy_cost` from that answer the same way it omits them from the list, so
 /// taking the response wholesale would blank whatever those columns held.
 /// Passing null to a nullable field nullifies it, which is how a cleared
@@ -132,13 +132,13 @@ class PrintLogEntry with PrintRun {
 
   /// Filament cost of this run, in the server's configured currency.
   ///
-  /// Null on every row from a server older than 1.2.6, which records the value
+  /// Null on every row from a server older than 1.2.5.3, which records the value
   /// but never sends it — see `ServerFeature.printLogCostEnergy`.
   final double? cost;
 
   /// Energy this run drew and what it cost, from the smart plug bound to the
   /// printer. Null when no plug is bound, and — like [cost] — null on every row
-  /// from a server older than 1.2.6.
+  /// from a server older than 1.2.5.3.
   final double? energyKwh;
   final double? energyCost;
 

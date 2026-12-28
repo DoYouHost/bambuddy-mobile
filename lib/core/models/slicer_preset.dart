@@ -97,7 +97,7 @@ class UnifiedPresets {
 }
 
 /// Effective values of one process preset, `inherits:` chain already flattened
-/// by the slicer sidecar (`GET /slicer/preset-values`, server 1.2.6+).
+/// by the slicer sidecar (`GET /slicer/preset-values`, server 1.2.5.3+).
 ///
 /// Without these the override panel can only show the option schema's
 /// compiled-in defaults, so a preset that sets a 0.42 mm line width would

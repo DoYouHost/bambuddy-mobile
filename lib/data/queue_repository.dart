@@ -987,7 +987,7 @@ class QueueRepository {
   );
 
   /// POST /queue/ — one job offering several sliced files, whichever printer frees up
-  /// first (server #671, **1.2.6+**). [fileIds] is the priority order, two minimum,
+  /// first (server #671, **1.2.5.3+**). [fileIds] is the priority order, two minimum,
   /// with no `printer_id` (the server refuses the combination) and no per-file
   /// `target_model` (it reads each file's own `sliced_for_model`). The caller checks
   /// [LibraryRepository.variantsCapability] first: an older server answers 422 only

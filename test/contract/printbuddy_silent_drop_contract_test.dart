@@ -17,14 +17,23 @@ import 'contract_harness.dart';
 import 'sent_writes.dart';
 import 'slice_models.dart';
 
-/// The silent-drop specs of Printbuddy's document that no other file writes on
-/// the fork (docs/20-printbuddy-support.md, "Still open"): a declared field the
-/// handler ignores looks the same to the oracle, so each is read back here.
+/// The silent-drop specs that no other file writes (docs/20-printbuddy-support.md,
+/// "Still open"): a declared field the handler ignores looks the same to the
+/// oracle, so each is read back here. On a Bambuddy the ones its table offers.
 const _slow = Timeout(Duration(minutes: 5));
 const _prefix = 'contract-drop-';
 
+/// Whether to leave a test out, marked so: the server does not offer
+/// [feature]. A fork has to offer every one of them.
+Future<bool> _lacks(ServerFeature feature) async {
+  if (await contractServes(feature)) return false;
+  expect(contractFlavor, 'bambuddy', reason: feature.name);
+  markTestSkipped('the server predates ${feature.name}');
+  return true;
+}
+
 void main() {
-  group('printbuddy silent drops', skip: flavorSkipReason('printbuddy'), () {
+  group('silent drops', skip: contractSkipReason, () {
     late Dio dio;
     late LibraryRepository library;
 
@@ -35,7 +44,7 @@ void main() {
     });
 
     test('files added for a model are queued for that model', () async {
-      expect(await contractServes(ServerFeature.libraryQueueTarget), isTrue);
+      if (await _lacks(ServerFeature.libraryQueueTarget)) return;
       final queue = QueueRepository(dio);
       final printer = await createBrokerPrinter(
         dio,
@@ -79,7 +88,7 @@ void main() {
       skip: brokerSkipReason,
       timeout: _slow,
       () async {
-        expect(await contractServes(ServerFeature.printLogCostEnergy), isTrue);
+        if (await _lacks(ServerFeature.printLogCostEnergy)) return;
         const serial = '00M09A000000392';
         // With the server's document, as in the app: without it the repository
         // drops the sort itself.
@@ -163,6 +172,20 @@ void main() {
 
         expect(await names(PrintLogSort.printName, false), ['a', 'b', 'c']);
         expect(await names(PrintLogSort.printName, true), ['c', 'b', 'a']);
+
+        // The model reads a missing key as null, so presence is asked of the row.
+        final row = (await dio.get<Map<String, dynamic>>(
+          Endpoints.printLog,
+          queryParameters: {'printer_id': printer},
+        )).data!;
+        expect(
+          (row['items'] as List).first,
+          allOf(
+            containsPair('cost', anything),
+            containsPair('energy_kwh', anything),
+            containsPair('energy_cost', anything),
+          ),
+        );
       },
     );
 
@@ -200,7 +223,7 @@ void main() {
       });
 
       test('a process override reaches the G-code', timeout: _slow, () async {
-        expect(await contractServes(ServerFeature.processOverrides), isTrue);
+        if (await _lacks(ServerFeature.processOverrides)) return;
         final file = await uploadModel(
           library,
           '${_prefix}cube.stl',
@@ -229,7 +252,7 @@ void main() {
 
       // A bar standing on its end: oriented, it lies down and prints lower.
       test('auto orient lays a part down', timeout: _slow, () async {
-        expect(await contractServes(ServerFeature.sliceLayoutOptions), isTrue);
+        if (await _lacks(ServerFeature.sliceLayoutOptions)) return;
         final file = await uploadModel(
           library,
           '${_prefix}tall.stl',
@@ -252,6 +275,7 @@ void main() {
       // What does: an arrange of all plates reads the file's plate records, and
       // this file has none.
       test('the server acts on auto arrange', timeout: _slow, () async {
+        if (await _lacks(ServerFeature.sliceLayoutOptions)) return;
         final file = await uploadModel(
           library,
           '${_prefix}two.3mf',
@@ -262,7 +286,8 @@ void main() {
         final arranged = await slice(file, {'auto_arrange': true});
 
         expect(arranged.isCompleted, isFalse);
-        expect(arranged.errorDetail, contains('plate IDs'));
+        // The fork says 'plate IDs', Bambuddy 1.2.5.7 'plate count'.
+        expect(arranged.errorDetail, contains('plate'));
       });
     });
   });

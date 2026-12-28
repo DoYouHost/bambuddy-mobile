@@ -1289,7 +1289,7 @@ final defaultConfirmOutcomeProvider = serverGate<bool>(
   (settings) => settings.settingBool('default_confirm_outcome'),
 );
 
-/// Highest chamber target the connected server accepts, in °C — 65 from 1.2.6, 60
+/// Highest chamber target the connected server accepts, in °C — 65 from 1.2.5.7, 60
 /// before it and whenever the version is not known yet. A value, not a gate
 /// (docs/20-providers.md, "Versions").
 final chamberMaxTargetProvider = Provider<int>((ref) {

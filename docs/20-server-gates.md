@@ -35,8 +35,8 @@ nothing can be observed and the version (or the server's schema, below) has to d
 - **Numeric base only** (`major, minor, patch, micro`). `supports()` compares nothing
   else, deliberately: a feature ships during its release's beta cycle, so `1.2.6b1` has to
   count as 1.2.6. The alternative takes `auto` away from a server that stores it.
-- Most rows landed *inside* the 1.2.6 or 1.3.x beta cycle, which the numeric base cannot
-  split finer. A "daily older than the commit" is told yes and gets the early cost; each
+- Many rows landed *inside* a release's beta cycle, which the numeric base cannot split
+  finer. A "daily older than the commit" is told yes and gets the early cost; each
   row says what that costs.
 - **Three rows are in the old numbering** (`printerSensorHistory` and `batchGrouping` at
   `0.2.4.8`, `batchListing` at `0.2.3`). The project renumbered the 0.2.5 cycle to 1.2.5
@@ -59,14 +59,14 @@ as `off`/`on`/`auto`. Sending `auto` to a server that stores booleans is a **422
 payload and outranks the row, which cannot be trusted alone: `0.2.5b2` is a beta of the
 very release that introduced the options yet sorts below `1.2.5`.
 
-**chamberTemp65 — 1.2.6.** `MAX_CHAMBER_TEMP_C` 60 → 65: a *value*, and the one gate that
+**chamberTemp65 — 1.2.5.7.** `MAX_CHAMBER_TEMP_C` 60 → 65: a *value*, and the one gate that
 can never be observed (the only probe would heat somebody's chamber). The bound is a
 `Query(le=…)`, so an older server answers **422** for 61–65. 60 whenever the version is
 unknown; for a flavor with a manifest the bound comes from the document, capped at 65.
 
 ### Library and queue
 
-**crossModelVariants — 1.2.6 (#671).** `POST /library/variant-groups`, `variants[]` on
+**crossModelVariants — 1.2.5.7 (#671).** `POST /library/variant-groups`, `variants[]` on
 queue create. `LibraryRepository.variantsCapability` observes it. Folding a group into one
 card (#3628) has no row: the listing is asked `with_variant_members`, which an older server
 ignores, and a file with no `variant_position` is never folded.
@@ -76,7 +76,7 @@ ignores, and a file with no `variant_position` is never folded.
 older server queues the files unassigned and says nothing; nothing to observe. Early: the
 choice is dropped (the queue screen can still assign rows one by one).
 
-**libraryFileExtras — 1.2.6 (#3077).** Photos, a link and notes on a library file
+**libraryFileExtras — 1.2.5.7 (#3077).** Photos, a link and notes on a library file
 (`photo_count` / `external_url` / `has_notes` on the listing, `photos` / `source_url` on
 the detail). `LibraryRepository` observes `photo_count`, so the row only speaks before the
 first listing. Early: a screen whose photo routes 404 and whose link `FileUpdate` drops.
@@ -98,7 +98,7 @@ silently). Early: an error page, nothing silent.
 Only an order row (`has_targets`) observes it; otherwise the version decides. Early: a
 refused button.
 
-**printOutcome — 1.2.6 (#1898).** `user_verdict` / `user_verdict_source` on
+**printOutcome — 1.2.5.7 (#1898).** `user_verdict` / `user_verdict_source` on
 `PATCH /archives/{id}`, four verdict fields on `ArchiveResponse`, `confirm_outcome` on the
 queue. Both writes are silent drops (`ArchiveUpdate`, `PrintQueueItemCreate`).
 `ArchiveRepository.outcomeCapability` observes `confirm_requested` and
@@ -135,11 +135,11 @@ latch (`clearsPlateCapabilityProvider`). Switching it **on** takes `printers:cle
 
 ### Slicer
 
-**sliceLayoutOptions — 1.2.6 (#2548).** `auto_orient` / `auto_arrange` on `SliceRequest`.
+**sliceLayoutOptions — 1.2.5.7 (#2548).** `auto_orient` / `auto_arrange` on `SliceRequest`.
 **The reference silent drop:** the model does not forbid unknown fields, so an older server
 drops them. The controls must be *hidden*, not merely left unsent.
 
-**processOverrides — 1.2.6.** `process_overrides` on `SliceRequest` plus
+**processOverrides — 1.2.5.7.** `process_overrides` on `SliceRequest` plus
 `GET /slicer/preset-values`. Same hazard, but that endpoint 404s on older servers, which
 `SlicerRepository` uses as the outranking observation.
 
@@ -186,14 +186,14 @@ from the file. The typed value wins. Not sent with "use the file's own settings"
 
 ### Inventory and labels
 
-**usersSlimListing — 1.2.6 (#1894).** `GET /users/slim`. **Listed for completeness;
+**usersSlimListing — 1.2.5.7 (#1894).** `GET /users/slim`. **Listed for completeness;
 `StatsRepository` decides by probing and that must not be replaced with this row.** The
 route existing is not the same as *this session* being allowed to read it (403 without
 `users:read_slim` or `users:read`), and using the row to skip the attempt would resurrect
-the numbering trap: a server whose version parses below 1.2.6 while serving the route would
+the numbering trap: a server whose version parses below 1.2.5.7 while serving the route would
 be pinned to the full listing — which an API key is refused outright.
 
-**labelStartingPosition — 1.2.6 (#2879).** `starting_position` on the two label routes.
+**labelStartingPosition — 1.2.5.7 (#2879).** `starting_position` on the two label routes.
 `LabelRequest` forbids no extra fields: an older server prints from position 1 anyway and
 both replies are a valid PDF, so nothing is observable. Early: a wasted sheet.
 
@@ -245,7 +245,7 @@ the first spool row (the Spoolman listing unpacks its `bambu_last_dried_*` extra
 same keys). An empty inventory leaves the version, which costs nothing: the date is written
 only to a spool that exists. Reading needs no gate.
 
-**spoolModelPresets — 1.2.6.** `GET/PUT /inventory/spools/{id}/filament-presets` and the
+**spoolModelPresets — 1.2.5.7.** `GET/PUT /inventory/spools/{id}/filament-presets` and the
 Spoolman twin: the slicer preset a spool uses per printer *model*. A route pair, so
 `InventoryRepository` prefers the 404. Early: a section offering to write where the write
 404s.
@@ -258,21 +258,20 @@ and 403 both hide the feature); the writes settle nothing (a 404 is a default th
 a 403 a missing `inventory:update`). Measured on 1.2.5.7: the routes 404. Early: a switch
 row in the spool form until the first `resolve` 404s.
 
-**spoolSuppliers — 1.2.6 (#2988).** `/inventory/suppliers`, a spool's assignments and
+**spoolSuppliers — 1.2.5.7 (#2988).** `/inventory/suppliers`, a spool's assignments and
 `GET /inventory/stats/suppliers`. A route family nothing shadows (`/inventory` has no
 `/{id}` route), so the listing's 404 settles `SuppliersRepository.capability`; so does the
 first spool row (`SpoolResponse` defaults `suppliers`). Early: one 404 and a supplier entry
 that disappears.
 
-**assignmentMove — 1.3.1 (#1574).** `move` on `POST /inventory/assignments` and
+**assignmentMove — 1.3.0 (#1574).** `move` on `POST /inventory/assignments` and
 `POST /spoolman/inventory/slot-assignments`: the spool leaves every other slot in the same
 commit. Without it a move is two requests with a manual put-back when the second fails.
 **A silent drop with the costly side early**: an older server takes `move`, says nothing and
 assigns the spool a second time, so it ends up in two slots; the reply is the same either
-way. The commit landed on `dev` while `APP_VERSION` still read 1.3.0b1, so the row is 1.3.1
-and a 1.3.0b1 daily that has it is merely sent the two-request path, which works everywhere.
-The 1.3.0 release carries `move` too and the row stays 1.3.1: a 1.3.0b1 daily from before the
-commit would take `move` and keep the spool in its old slot too. Late costs one extra request.
+way. The commit landed on `dev` while `APP_VERSION` still read 1.3.0b1; the 1.3.0 release
+carries it, so the row is 1.3.0. A 1.3.0b1 daily from before the commit is told yes and keeps
+the spool in its old slot too.
 
 **groupFilamentRules — 1.3.3 (#3522).** `restrict_filaments`, `filament_rule_mode`,
 `filament_rules` on a group, `filament_policies` on `/auth/me`. An older server drops the
@@ -309,7 +308,7 @@ days (`tz` is the device's zone). An older server answers 422 like `merge-count`
 places each archive as its one print, which is all an older server can say. On a live
 server the row changes nothing (`printsBetween` asks whatever the row says).
 
-**printLogCostEnergy — 1.2.6 (#2636).** `cost` / `energy_kwh` / `energy_cost` on a print-log
+**printLogCostEnergy — 1.2.5.7 (#2636).** `cost` / `energy_kwh` / `energy_cost` on a print-log
 entry and the `sort_by` / `sort_dir` query params. Both halves are silent below it, in the two
 ways that make a gate necessary: the three fields were written to the table all along but
 never named by the serialiser, so they arrive **absent** and parse as `null`, exactly like a
@@ -317,7 +316,7 @@ run made without a smart plug (showing the columns anyway would put "no energy r
 against every row of a server that records it); and `sort_by` on an older server is an unknown
 query param that FastAPI drops, so the list comes back `created_at desc` whatever was asked.
 
-**archivePrinterMedia — 1.2.6 (#2853).** `GET /archives/{id}/printer-media` and the
+**archivePrinterMedia — 1.2.5.7 (#2853).** `GET /archives/{id}/printer-media` and the
 media-download token pair. A route family, `ArchiveRepository` prefers the 404. Early: a
 sheet that opens onto nothing, so the entry is hidden until this says yes.
 
@@ -329,7 +328,7 @@ temperature tiles' chart. It 404s before, and reading it also needs
 outranking the row (a version cannot see a permission). Old numbering, see **Reading the
 thresholds**.
 
-**printerFilesDownloadJob — 1.2.6 (#2850).** `POST /printers/{id}/files/download-job` and two
+**printerFilesDownloadJob — 1.2.5.7 (#2850).** `POST /printers/{id}/files/download-job` and two
 routes: a download prepared in the background. A route family; `PrinterFilesRepository`
 prefers the 404. Free either way: the legacy `download-zip` is on every server.
 
@@ -340,12 +339,12 @@ link that opens onto an empty screen until the screen's 404 hides it. **The writ
 nothing**: their 403 is a missing `printers:update`, which no API key can hold — the screen
 is read-only for a key. The free-text `location` string the printer form sends is unchanged.
 
-**locationHaSensors — 1.2.6 (#2827).** `GET /location-ha-sensors/` and per-location
+**locationHaSensors — 1.2.5.7 (#2827).** `GET /location-ha-sensors/` and per-location
 readings through the server's Home Assistant connection. A route family; the gate only
 spares one 404 on a known-older server: nothing is offered until the listing comes back
 non-empty.
 
-**scheduledDryings — 1.2.6 (#2638).** `GET/POST/DELETE /scheduled-dryings`: a manual AMS
+**scheduledDryings — 1.2.5.7 (#2638).** `GET/POST/DELETE /scheduled-dryings`: a manual AMS
 drying run started later. The gate decides whether the drying sheet offers "Later" before the
 first listing comes back (an offer ending in a 404 costs a filled-in form).
 
@@ -409,7 +408,7 @@ not answer); all four need `printers:update`, which no API key can hold, so the 
 also reads `canUpdatePrintersProvider`. On 1.2.5 the routes answer 405, not 404; the app
 never calls them there.
 
-**apiKeyNotificationScope — 1.2.6.** `can_send_notifications` on an API key (the one door to
+**apiKeyNotificationScope — 1.2.5.7.** `can_send_notifications` on an API key (the one door to
 `POST /notifications/app-message`). `APIKeyCreate`/`APIKeyUpdate` forbid no extra fields, so
 an older server issues a key that cannot send — a switch that reads as on and does nothing.
 `ApiKeysRepository.notificationScopeCapability` observes the field on the first row of
@@ -530,9 +529,8 @@ needs:
   an old server drops an unknown key *because* its model has no such field, so absence from
   the schema is the drop and presence is a model that honours it. The reverse — declared and
   ignored — is a server bug only a round trip can see.
-- What this deliberately does **not** do: widen a Bambuddy (the document says 1.2.5.7 serves
-  15 features the table keeps behind 1.2.6 — a separate product decision, see "Still open" in
-  the Printbuddy doc); push into a latch (the manifest is a provider the gates watch, and the
+- What this deliberately does **not** do: widen a Bambuddy (the table is the only answer
+  for a Bambuddy); push into a latch (the manifest is a provider the gates watch, and the
   async path reaches it through `ServerVersionService.declares`); carry the bed-jog sign.
 - `ServerFlavor`, `ServerIdentity` and the bed-jog resolver are importable only under
   `lib/core/api/`, `lib/core/auth/`, the diagnostics and usage code, the demo,
@@ -738,8 +736,8 @@ Thumbnails, photos and camera frames are bundled as WebP under
 2. If the server gives *any* sign, prefer `ObservedCapability` and give the row only as its
    fallback.
 3. Add the enum member, a row in `introducedIn`, and a paragraph here. `server_version_test.dart`
-   fails on a member with no row, and its `supports()` test lists the 1.2.6 members (a few
-   newer ones have a test of their own) — add yours to the right one.
+   fails on a member with no row, and its `supports()` test lists the 1.2.5.7 and 1.2.6
+   members (newer ones have a test of their own) — add yours to the right one.
 4. Put the latch in the repository and route every call that can settle it through
    `watching(...)`. A 404 settles it only on a handler that raises no 404 of its own — read the
    handler, then pass `observing: treat404AsAbsent`.

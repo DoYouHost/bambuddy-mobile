@@ -6189,7 +6189,7 @@ class DemoBackend {
   /// reach, so the demo would misrepresent the screen without them.
   ///
   /// Carries `cost` / `energy_kwh` / `energy_cost` because the reported version
-  /// is past 1.2.6, which sends them (server #2636). The archives already hold both
+  /// is past 1.2.5.3, which sends them (server #2636). The archives already hold both
   /// figures, so a run reads the same here as it does in the statistics.
   late final List<Map<String, dynamic>> _printLog = _buildPrintLog();
 
@@ -7745,7 +7745,7 @@ class DemoBackend {
   }
 
   /// `/scheduled-dryings` — list, schedule, cancel. Served because the demo
-  /// reports 1.2.6b1, which is the release the route shipped in: a version that
+  /// reports 1.2.6b1, past the 1.2.5.4 that shipped the route: a version that
   /// offers the sheet's "later" modes over a 404 would be the one thing the
   /// gate exists to prevent.
   DemoResult? _scheduledDryingRoute(

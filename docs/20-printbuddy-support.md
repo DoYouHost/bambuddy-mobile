@@ -295,7 +295,7 @@ manifest's cache:
   sentence holds inside the Bambuddy lineage and nowhere else.
 
 **The chamber ceiling is a cached value spec, not a safety class**: the server enforces
-its own `le` and answers 422. `bambuddy` stays on the table (1.2.5.7 keeps 60);
+its own `le` and answers 422. `bambuddy` stays on the table (below 1.2.5.7 the app offers 60);
 `printbuddy` / `other` take the `maximum` and fall back to 60 when missing, with a **hard
 client-side ceiling of 65 °C** (decision 6): raising it is a reviewed code change, never a
 server's say-so.
@@ -323,9 +323,10 @@ by a rebuild without answering. Until the manifest lands a gate answers by rungs
 upside (0 real cases of table-on, document-off in 164 comparisons) and four ways to take a
 feature from a Bambuddy user (a predicate bug, a proxy serving a partial document, a stale
 cache after an in-place upgrade, a verdict reused across flavors). Widening changes what
-the installed base sees (AGENTS.md "do not break what already works"), so the 16 rows
-where the document says yes and the table says no are a **backlog** (below), each to be
-lowered by a reviewed change with a contract test on the 1.2.5.7 image.
+the installed base sees (AGENTS.md "do not break what already works"), so the 17 rows
+where the document said yes and the table said no were lowered by a reviewed change, checked
+on the 1.2.5.7 and 1.3.0 images (`lowered_gates_contract_test.dart`,
+`assignment_move_contract_test.dart`).
 
 **The specs reach beyond the 44 rows.** Routes that "predate every server" are
 `unversioned` latches (9, `whenUnknown: true` by default); on Printbuddy that assumption is
@@ -613,16 +614,6 @@ permission or SDK. The form itself is not touched.
   itself, so no output shows the arrange. Every other silent-drop spec has a live round trip;
   `printbuddy_silent_drop_contract_test.dart` holds the ones no other file writes on the
   fork.
-- **The 16-row Bambuddy backlog** (§3.4 B, measured by the specs): Bambuddy 1.2.5.7 serves
-  `crossModelVariants`, `sliceLayoutOptions`, `processOverrides`, `usersSlimListing`,
-  `printLogCostEnergy`, `labelStartingPosition`, `printerFilesDownloadJob`,
-  `scheduledDryings`, `archivePrinterMedia`, `locationHaSensors`, `spoolModelPresets`,
-  `libraryFileExtras`, `printOutcome`, `apiKeyNotificationScope`, `spoolSuppliers` and a
-  chamber ceiling of 65 (the table says 60); 1.3.0 serves `assignmentMove` (the table says
-  1.3.1). Only four 1.2.5.7 rows were checked on the running image (`/users/slim`,
-  `/scheduled-dryings`, `/location-ha-sensors/`, `/inventory/suppliers`); the rest are the
-  document's word. Lowering a row is a reviewed change with a contract test on the 1.2.5.7
-  image; it changes what the installed base sees, so it is a separate decision.
 - **Not checked at all**: the app on a real Printbuddy server with real printers, Wear OS and
   the home-screen widgets against a Printbuddy printer, the foreground service over a
   Printbuddy WebSocket for hours, the 2FA login against Printbuddy (the routes match, no
