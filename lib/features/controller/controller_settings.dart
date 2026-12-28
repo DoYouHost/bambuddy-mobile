@@ -13,19 +13,11 @@ import 'controller_saver.dart';
 
 /// The controller's own settings, stored on this device
 /// ([docs/30-single-printer-controller.md] §4).
-class ControllerSettings extends ConsumerStatefulWidget {
+class ControllerSettings extends ConsumerWidget {
   const ControllerSettings({super.key});
 
   @override
-  ConsumerState<ControllerSettings> createState() => _ControllerSettingsState();
-}
-
-class _ControllerSettingsState extends ConsumerState<ControllerSettings> {
-  /// Which card shows at a large text size, where there is room for one.
-  int _card = 0;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final prefs = ref.watch(controllerPrefsProvider);
     final notifier = ref.read(controllerPrefsProvider.notifier);
@@ -77,8 +69,8 @@ class _ControllerSettingsState extends ConsumerState<ControllerSettings> {
         children: [keepAwakeRow, liveCameraRow],
       ),
     );
-    // A large text size leaves room for one card at a time: a row of two picks
-    // it, and the card has no title of its own, since the row says it.
+    // At a large text size the cards stack on a page, the display's first: the
+    // saver depends on it.
     if (controllerPaged(context)) {
       final t = DashTokens.of(context);
       final preview = logTag(
@@ -99,30 +91,52 @@ class _ControllerSettingsState extends ConsumerState<ControllerSettings> {
               : null,
         ),
       );
+      // [inset] is off for a card of switch rows only, which bring their own
+      // side padding.
+      Widget section(String title, Widget child, {bool inset = true}) {
+        final side = EdgeInsets.symmetric(horizontal: inset ? 0 : DashSpace.md);
+        return Container(
+          padding: inset
+              ? const EdgeInsets.all(DashSpace.md)
+              : const EdgeInsets.symmetric(vertical: DashSpace.md),
+          decoration: t.cardBox,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: side,
+                child: Semantics(
+                  header: true,
+                  child: Text(title, style: t.titleSm),
+                ),
+              ),
+              const SizedBox(height: DashSpace.sm),
+              child,
+            ],
+          ),
+        );
+      }
+
       return ControllerPage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ControllerChoices(
-              id: 'controller.settings_card',
-              labels: [l10n.controllerSaverTitle, l10n.controllerDisplayTitle],
-              selected: _card,
-              onChanged: (i) => setState(() => _card = i),
+            section(
+              l10n.controllerDisplayTitle,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: keepAwakeRow),
+                  const SizedBox(width: DashSpace.md),
+                  Expanded(child: liveCameraRow),
+                ],
+              ),
+              inset: false,
             ),
             const SizedBox(height: DashSpace.sm),
-            Container(
-              padding: const EdgeInsets.all(DashSpace.md),
-              decoration: t.cardBox,
-              child: _card == 0
-                  ? _SaverSettings(prefs: prefs, large: true, preview: preview)
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: keepAwakeRow),
-                        const SizedBox(width: DashSpace.md),
-                        Expanded(child: liveCameraRow),
-                      ],
-                    ),
+            section(
+              l10n.controllerSaverTitle,
+              _SaverSettings(prefs: prefs, large: true, preview: preview),
             ),
           ],
         ),

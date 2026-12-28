@@ -172,9 +172,6 @@ class _Rail extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final bool horizontal;
 
-  /// The width of a unit's button in the row.
-  static const _tileWidth = 236.0;
-
   /// A rail button never grows past this, so a printer with one unit does not
   /// get one enormous button.
   static const _minHeight = 56.0;
@@ -206,6 +203,8 @@ class _Rail extends StatelessWidget {
                 ? const SizedBox(width: DashSpace.sm)
                 : const SizedBox(height: DashSpace.sm),
           Flexible(
+            // In the row every unit takes an equal share of it.
+            fit: horizontal ? FlexFit.tight : FlexFit.loose,
             // The tile is its unit's: when one goes, the next does not take over
             // the figures that were rolling in its place.
             key: _unitKey(status.id, entry),
@@ -308,9 +307,16 @@ class _Rail extends StatelessWidget {
       ],
     );
     if (!horizontal) return rail;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SizedBox(width: entries.length * _tileWidth, child: rail),
+    // The units share the row. Once the widest one no longer fits its share they
+    // all take its width, and the row scrolls.
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: box.maxWidth),
+          child: IntrinsicWidth(child: rail),
+        ),
+      ),
     );
   }
 }

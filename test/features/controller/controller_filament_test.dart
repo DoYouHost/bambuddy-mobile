@@ -1371,6 +1371,103 @@ void main() {
         expect(find.text('28°C'), findsOneWidget);
       });
 
+      for (final scale in testTextScales) {
+        for (final units in [1, 2]) {
+          testWidgets('name $units units in full, sharing the row, at $scale x '
+              'text', (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            await pump(
+              tester,
+              _status(
+                ams: [
+                  for (var id = 0; id < units; id++)
+                    AmsUnit(
+                      id: id,
+                      humidity: 24,
+                      temp: 28.4,
+                      trays: _unit(id).trays,
+                    ),
+                ],
+                sides: units == 2 ? {0: 1, 1: 0} : null,
+              ),
+              size: const Size(891, 450),
+              reflows: true,
+              nozzleCount: units,
+            );
+
+            final tiles = byLogId('controller.filament_unit');
+            for (var i = 0; i < units; i++) {
+              final name = tester.renderObject<RenderParagraph>(
+                find.descendant(
+                  of: tiles.at(i),
+                  matching: find.textContaining('AMS-'),
+                ),
+              );
+              expect(name.didExceedMaxLines, isFalse);
+            }
+            // Together they reach from one edge of the slots to the other.
+            expect(
+              tester.getRect(tiles.first).left,
+              closeTo(tester.getRect(slots().first).left, 1),
+            );
+            expect(
+              tester.getRect(tiles.last).right,
+              closeTo(tester.getRect(slots().last).right, 1),
+            );
+          });
+        }
+      }
+
+      testWidgets('scroll once there are more units than the row holds, each '
+          'still named in full and chosen by a tap', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue =
+            testTextScales.last;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(
+          tester,
+          _status(
+            ams: [
+              for (var id = 0; id < 8; id++)
+                AmsUnit(
+                  id: id,
+                  humidity: 24,
+                  temp: 28.4,
+                  trays: _unit(id).trays,
+                ),
+            ],
+            sides: {for (var id = 0; id < 8; id++) id: id % 2},
+          ),
+          size: const Size(891, 450),
+          reflows: true,
+          nozzleCount: 2,
+        );
+
+        final tiles = byLogId('controller.filament_unit');
+        final row = tester.getRect(slots().last).right;
+        expect(tester.getRect(tiles.last).left, greaterThan(row));
+        await tester.ensureVisible(tiles.last);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(tiles.last).right, closeTo(row, 1));
+        final name = find.descendant(
+          of: tiles.last,
+          matching: find.textContaining('AMS-'),
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(name).didExceedMaxLines,
+          isFalse,
+        );
+
+        await tester.tap(tiles.last);
+        await tester.pumpAndSettle();
+
+        expect(tester.getSemantics(tiles.last), isSemantics(isSelected: true));
+        expect(tester.getRect(tiles.last).right, closeTo(row, 1));
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('keep Drying, in the row with the slot\'s buttons', (
         tester,
       ) async {

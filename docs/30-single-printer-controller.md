@@ -131,6 +131,9 @@ touch target stays 48 dp or more at every size.
   rows, the job card is no taller than it needs. **Speed is a `dashCombo` at every
   size**, not four buttons. There is no Status/Controls split (the maintainer
   rejected it).
+- **Settings** are one page, the Display card above the Screen saver card (the
+  saver depends on the screen being held on). No switcher between the two (the
+  maintainer rejected it).
 - **Heat**: on a page, every heater count is a grid of compact cards two to a row,
   the ring beside the buttons (three heaters used to be three stacked columns).
   Four heaters (two nozzles) are a 2×2 grid of compact cards. A ring is
@@ -138,7 +141,8 @@ touch target stays 48 dp or more at every size.
   as an ellipse. "Chamber has no heater" is one line with an ellipsis.
 - **Filament**: from a large size the unit's header is gone and the row of units
   above the slots says it all: name, which head it feeds (`L` / `R`, said in words
-  to a reader) and humidity. The unit's temperature is not shown at those sizes.
+  to a reader), humidity and temperature. The units share the row equally; once the
+  widest no longer fits its share, all take its width and the row scrolls.
   Drying moves into the row with Load and Unload. A slot's facts are one line
   (`88% · 880 g`) unless the fullest spool (`100% · 1000 g`) would not fit the card,
   measured with the real text style; then each fact takes a line, for every card in
