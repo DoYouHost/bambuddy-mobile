@@ -311,6 +311,7 @@ class _ControllerScreenState extends ConsumerState<ControllerScreen> {
                             ),
                             Positioned(
                               left: DashSpace.sm,
+                              right: DashSpace.gutter,
                               top: DashSpace.sm,
                               bottom: DashSpace.sm,
                               child: ControllerRailPanel(

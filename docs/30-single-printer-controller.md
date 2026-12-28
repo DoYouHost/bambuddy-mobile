@@ -31,9 +31,12 @@ mechanics from.
 
 A collapsible rail on the left (an arrow and one icon per tab) beside one tab at
 a time. The arrow opens a panel that lies over the screen instead of pushing it:
-the printer's name and model (a switcher when there are several printers), its
-state, the tabs with their names and
-Exit. The arrow, a touch outside the panel or the system Back closes it (Back
+a header with the printer's name and model (a switcher when there are several
+printers), its state and Exit, and under it the tabs as tiles — three, two or one
+in a row, as many as the longest name fits. The panel fills the
+window between its margins up to 600 dp and is as tall as its content, scrolling
+when taller; whatever room that spares beside and under it can be touched. Its
+cross, a touch outside the panel or the system Back closes it (Back
 closes the panel first, the next one leaves); while it is open the screen and the
 rail under it take no touch and say nothing to a reader. **Exit lives only in the
 open panel** and in the system Back; the collapsed rail has none. The rail is
@@ -434,7 +437,7 @@ at the top of the scrolling page, not pinned. After scrolling to the options a d
 has no reason on screen; pinning one line costs 30-40 dp of a window that has about 200 dp at
 200 %. Pin only the notes that disable the button if someone reports it.
 
-Open points of this screen (two layout choices, a rail test) are tasks in the
+Open points of this screen (two layout choices) are tasks in the
 Todoist project "Bambuddy".
 
 ## 10. Reference research: the BTT screen (issue #54)

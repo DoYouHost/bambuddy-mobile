@@ -21,12 +21,19 @@ const _phone = Size(844, 390);
 SemanticsFinder _semanticsId(String id) =>
     find.semantics.byPredicate((node) => node.identifier == id);
 
+Finder _panelPill() => find.descendant(
+  of: find.byType(ControllerRailPanel),
+  matching: find.byType(DashPill),
+);
+
 void main() {
   Future<void> pumpOpen(
     WidgetTester tester, {
     Size size = _phone,
     Locale? locale,
     bool several = false,
+    String name = 'X1C Warsztat',
+    String? model = 'X1C',
   }) async {
     useLogicalWindow(tester, size);
     mockImmersiveChannels(tester, onWindow: (_) {}, onPlatform: (_) {});
@@ -61,10 +68,7 @@ void main() {
           fixedDashboardOverride(
             DashboardState(
               printers: [
-                ...singlePrinterDashboard(
-                  name: 'X1C Warsztat',
-                  model: 'X1C',
-                ).printers!,
+                ...singlePrinterDashboard(name: name, model: model).printers!,
                 if (several) ...singlePrinterDashboard(id: 2).printers!,
               ],
             ),
@@ -89,7 +93,7 @@ void main() {
     await tester.tap(find.text('OPEN'));
     await settle(tester);
     if (several) {
-      await tester.tap(find.text('X1C Warsztat'));
+      await tester.tap(find.text(name));
       await settle(tester);
     }
   }
@@ -100,6 +104,8 @@ void main() {
       (_phone, true),
       (Size(568, 320), false),
       (Size(568, 320), true),
+      // A split screen.
+      (Size(360, 640), true),
     ]) {
       testWidgets('the open panel shows the printer and every tab in full, '
           'in every language, at text scale $scale on $size, '
@@ -114,22 +120,22 @@ void main() {
           await settle(tester);
 
           expect(tester.takeException(), isNull, reason: '$locale');
-          final panel = tester.getRect(find.byType(ControllerRailPanel));
+          final panel = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(ControllerRailPanel),
+                  matching: find.byType(Material),
+                )
+                .first,
+          );
           expect(panel.right, lessThanOrEqualTo(size.width));
-          // What the wider panel at a large text size is for: the tab names fit
-          // the narrow one too, the printer's name between the buttons does not.
           final name = tester.renderObject<RenderParagraph>(
             find.descendant(
               of: find.byType(ControllerRailPanel),
               matching: find.text('X1C Warsztat'),
             ),
           );
-          // With several printers the switch arrow takes room too, and at the
-          // largest text the name is ellipsized (an open layout point).
-          if (!several || scale < testTextScales.last) {
-            expect(name.didExceedMaxLines, isFalse, reason: '$locale name');
-          }
-          var above = double.negativeInfinity;
+          expect(name.didExceedMaxLines, isFalse, reason: '$locale name');
           for (final tab in ControllerTab.values) {
             final row = byLogId('controller.panel_${tab.name}');
             await tester.ensureVisible(row);
@@ -144,13 +150,6 @@ void main() {
             );
             final rect = tester.getRect(row);
             expect(rect.height, greaterThanOrEqualTo(kMinInteractiveDimension));
-          }
-          for (final tab in ControllerTab.values) {
-            final rect = tester.getRect(
-              byLogId('controller.panel_${tab.name}'),
-            );
-            expect(rect.top, greaterThanOrEqualTo(above), reason: tab.name);
-            above = rect.bottom;
           }
           for (final id in [
             'controller.rail_close',
@@ -168,6 +167,94 @@ void main() {
       });
     }
   }
+
+  // Beside the pill such a name would wrap; the pill moves under it instead.
+  testWidgets('the state pill gives way to a long name', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = testTextScales.last;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const long = 'Drukarka w warsztacie';
+
+    await pumpOpen(
+      tester,
+      size: const Size(568, 320),
+      several: true,
+      name: long,
+    );
+    await tester.tap(byLogId('controller.rail_open'));
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    final name = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byType(ControllerRailPanel),
+        matching: find.text(long),
+      ),
+    );
+    expect(
+      name.size.width,
+      greaterThanOrEqualTo(name.getMaxIntrinsicWidth(double.infinity) - 1),
+    );
+    expect(
+      tester.getRect(_panelPill()).top,
+      greaterThanOrEqualTo(tester.getRect(find.text(long).last).bottom),
+    );
+  });
+
+  testWidgets('the state pill stays beside a name that leaves it room', (
+    tester,
+  ) async {
+    await pumpOpen(tester);
+    await tester.tap(byLogId('controller.rail_open'));
+    await settle(tester);
+
+    final name = find.descendant(
+      of: find.byType(ControllerRailPanel),
+      matching: find.text('X1C Warsztat'),
+    );
+    expect(
+      tester.getRect(_panelPill()).top,
+      lessThan(tester.getRect(name).bottom),
+    );
+  });
+
+  testWidgets('a one-letter name still gives the switcher a full tap target', (
+    tester,
+  ) async {
+    await pumpOpen(tester, several: true, name: 'A', model: null);
+    await tester.tap(byLogId('controller.rail_open'));
+    await settle(tester);
+
+    expect(
+      tester.getSize(byLogId('controller.switch_printer')).width,
+      greaterThanOrEqualTo(kMinInteractiveDimension),
+    );
+  });
+
+  testWidgets('every control of the rail and the panel is read as a button', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pumpOpen(tester, several: true);
+    void isButton(String id) => expect(
+      tester.getSemantics(byLogId(id)),
+      isSemantics(isButton: true),
+      reason: id,
+    );
+    isButton('controller.rail_open');
+    isButton('controller.tab_heat');
+
+    await tester.tap(byLogId('controller.rail_open'));
+    await settle(tester);
+    for (final id in [
+      'controller.rail_close',
+      'controller.switch_printer',
+      'controller.panel_exit',
+      'controller.panel_heat',
+    ]) {
+      isButton(id);
+    }
+    semantics.dispose();
+  });
 
   testWidgets('the collapsed rail has no exit: it is in the open panel', (
     tester,
@@ -217,11 +304,20 @@ void main() {
     await tester.tap(byLogId('controller.rail_open'));
     await settle(tester);
 
-    await tester.tapAt(const Offset(800, 200));
-    await settle(tester);
+    // Beside the panel, and under it: it is only as tall as its content.
+    for (final outside in const [Offset(800, 200), Offset(200, 370)]) {
+      await tester.tapAt(outside);
+      await settle(tester);
 
-    expect(byLogId('controller.panel_exit'), findsNothing);
-    expect(find.byType(ControllerScreen), findsOneWidget);
+      expect(
+        byLogId('controller.panel_exit'),
+        findsNothing,
+        reason: '$outside',
+      );
+      expect(find.byType(ControllerScreen), findsOneWidget);
+      await tester.tap(byLogId('controller.rail_open'));
+      await settle(tester);
+    }
   });
 
   testWidgets('under the open panel neither the rail nor the screen is read', (

@@ -31,6 +31,14 @@ PrinterWithStatus _printer(
   status: PrinterStatus(id: id, connected: connected, state: state),
 );
 
+/// The panel itself: its widget also spans the clear room beside and under it.
+final _panelSurface = find
+    .descendant(
+      of: find.byType(ControllerRailPanel),
+      matching: find.byType(Material),
+    )
+    .first;
+
 void main() {
   /// Every `keepScreenOn` the screen asked for, in order.
   late List<bool> awake;
@@ -331,13 +339,13 @@ void main() {
     await openPanel(tester);
 
     expect(tester.takeException(), isNull);
-    final panel = tester.getRect(find.byType(ControllerRailPanel));
+    final panel = tester.getRect(_panelSurface);
     final name = tester.getRect(find.textContaining('Pracownia'));
     final state = tester.getRect(find.text('PREPARE'));
     expect(name.right, lessThanOrEqualTo(panel.right));
     expect(state.right, lessThanOrEqualTo(panel.right));
-    // The tabs scroll inside what the header leaves them, so the last one is
-    // reached by scrolling and then lies inside the panel.
+    // Brought into view in case the panel has to scroll, the last tile lies
+    // inside it.
     await tester.ensureVisible(byLogId('controller.panel_settings'));
     await tester.pump();
     for (final tab in ControllerTab.values) {
@@ -356,8 +364,8 @@ void main() {
     await open(tester);
     await openPanel(tester);
 
-    // The width the tab names need, not the width of what the header says.
-    expect(tester.getRect(find.byType(ControllerRailPanel)).width, 252);
+    // The cap, in a window wider than it; not the width of what the panel says.
+    expect(tester.getSize(_panelSurface).width, 600);
   });
 
   testWidgets('a printer the server no longer has says so, and can be left', (
