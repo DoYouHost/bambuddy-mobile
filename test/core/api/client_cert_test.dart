@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/client_cert.dart';
-import 'package:bambuddy_mobile/core/api/custom_ca.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';

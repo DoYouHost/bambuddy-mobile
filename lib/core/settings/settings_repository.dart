@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:material_ui/material_ui.dart' show Color, DynamicSchemeVariant;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/capabilities/server_manifest_repository.dart' show ManifestStore;
-import '../api/custom_ca.dart';
 import '../demo/demo_backend.dart';
 import '../models/swatch_code.dart';
 import '../notifications/notification_prefs.dart';

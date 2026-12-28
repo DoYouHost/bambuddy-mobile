@@ -4,11 +4,11 @@
 
 import 'dart:convert';
 
+import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:material_ui/material_ui.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 
 import '../api/client_cert.dart';
-import '../api/custom_ca.dart';
 import '../api/edge_access.dart';
 import '../auth/credentials_store.dart';
 import '../settings/server_profile.dart';

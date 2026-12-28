@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
-import 'package:bambuddy_mobile/core/api/custom_ca.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/notifications/background_api.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
@@ -18,61 +18,6 @@ List<int> _fixture(String name) =>
     File('test/fixtures/tls/$name').readAsBytesSync();
 
 void main() {
-  group('parse', () {
-    test('takes a PEM file', () {
-      final ca = CustomCa.parse('root.pem', _fixture('ca.pem'))!;
-      expect(ca.name, 'root.pem');
-      expect(ca.pem, startsWith('-----BEGIN CERTIFICATE-----'));
-    });
-
-    test('takes a DER file as the same certificate', () {
-      final der = CustomCa.parse('root.cer', _fixture('ca.der'))!;
-      final pem = CustomCa.parse('root.pem', _fixture('ca.pem'))!;
-      String body(String p) => p.replaceAll(RegExp(r'\s'), '');
-      expect(body(der.pem), body(pem.pem));
-    });
-
-    test('keeps the certificate and drops a private key next to it', () {
-      final bundle = [..._fixture('server.key'), ..._fixture('server.pem')];
-      final ca = CustomCa.parse('bundle.pem', bundle)!;
-      expect(ca.pem, isNot(contains('PRIVATE KEY')));
-      expect(ca.pem, contains('BEGIN CERTIFICATE'));
-    });
-
-    test('refuses what is not a certificate', () {
-      expect(CustomCa.parse('key.pem', _fixture('server.key')), isNull);
-      expect(CustomCa.parse('notes.txt', utf8.encode('hello')), isNull);
-      expect(CustomCa.parse('empty.crt', const []), isNull);
-      expect(
-        CustomCa.parse(
-          'broken.pem',
-          utf8.encode(
-            '-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n',
-          ),
-        ),
-        isNull,
-      );
-    });
-
-    test('refuses a file over the cap', () {
-      final pem = _fixture('ca.pem');
-      final atCap = [
-        ...pem,
-        ...List.filled(CustomCa.maxBytes - pem.length, 10),
-      ];
-      expect(CustomCa.parse('root.pem', atCap), isNotNull);
-      expect(CustomCa.parse('root.pem', [...atCap, 10]), isNull);
-    });
-
-    test('survives a round trip through storage', () {
-      final ca = CustomCa.parse('root.pem', _fixture('ca.pem'))!;
-      final back = CustomCa.fromJson(
-        jsonDecode(jsonEncode(ca.toJson())) as Map<String, dynamic>,
-      );
-      expect((back.name, back.pem), (ca.name, ca.pem));
-    });
-  });
-
   group('trust', () {
     late HttpServer server;
     late Uri url;
