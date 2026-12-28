@@ -321,6 +321,33 @@ void main() {
       });
     }
 
+    testWidgets('reads as the list names it once the list has it', (
+      tester,
+    ) async {
+      var centers = [alice, workshop];
+      await open(tester, centers: () => centers);
+
+      centers = [
+        ...centers,
+        const CostCenter(id: 3, name: 'Theirs', isPrivate: true),
+      ];
+      ProviderScope.containerOf(
+        tester.element(_costCenterField),
+      ).invalidate(printableCostCentersProvider);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: _costCenterField,
+          matching: find.widgetWithText(
+            TextField,
+            pl.queueCostCenterPersonal('Theirs'),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
     for (final scale in testTextScales) {
       testWidgets('fits a long name at ${scale}x text', (tester) async {
         await pump(

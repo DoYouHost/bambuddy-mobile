@@ -5137,7 +5137,7 @@ class DemoBackend {
           );
         }
         // The server answers with the first copy.
-        return demoOk(_queue[first]);
+        return demoOk(_queueRow(_queue[first]));
       }
     }
     if (s.length == 2 && s[1] == 'history' && m == 'GET') {
@@ -5262,7 +5262,7 @@ class DemoBackend {
       if (body.containsKey('label')) {
         item['label'] = _storedLabel(body['label']);
       }
-      return demoOk(item);
+      return demoOk(_queueRow(item));
     }
     if (s.length >= 3 && s[2] == 'cancel') {
       item['status'] = 'cancelled';

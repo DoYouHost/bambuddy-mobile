@@ -891,8 +891,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       : _storedCostCenterId ?? selectedCostCenter(centers, null)?.id;
 
   /// `cost_center_id` for the write, or null to leave the key out: where there
-  /// is no center to offer, and on an edit that keeps the item's own. The server
-  /// keeps it then, and one before 1.4.1 does too.
+  /// is no center to offer, and on an edit that keeps the item's own. No server
+  /// moves the job then; one before 1.4.1 refuses the edit if the editor may not
+  /// bill that center.
   int? get _costCenterPayload {
     final id = _shownCostCenterId(_costCenterState(watch: false).centers);
     return id == _storedCostCenterId ? null : id;
@@ -963,6 +964,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     // Null for a kept center that is not listed: nothing is known of its budget.
     final selected = centers.where((c) => c.id == shown).firstOrNull;
     final stored = _storedCostCenterId;
+    final storedListed = centers.any((c) => c.id == stored);
     String label(CostCenter c) =>
         c.isPrivate ? l10n.queueCostCenterPersonal(c.name) : c.name;
     DropdownMenuEntry<int> entry(int id, String text) => DropdownMenuEntry(
@@ -978,10 +980,13 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         dashCombo<int>(
           context,
           id: 'queue_edit.cost_center',
+          // The menu keeps its text while the selection stands, but a refresh
+          // that lists the stored center renames its row.
+          fieldKey: ValueKey(storedListed),
           initialSelection: shown,
           onSelected: (v) => setState(() => _costCenterId = v),
           entries: [
-            if (stored != null && !centers.any((c) => c.id == stored))
+            if (stored != null && !storedListed)
               entry(stored, widget.item.costCenterName ?? '#$stored'),
             for (final c in centers) entry(c.id, label(c)),
           ],
