@@ -52,6 +52,8 @@ class TodoFilament {
     this.colorName = '',
     this.noStock = false,
     this.nozzle,
+    this.hotendDiameter = '',
+    this.hotendVolumeType = '',
     this.short = false,
     this.shortTrays = const [],
     this.requiredGrams,
@@ -63,6 +65,8 @@ class TodoFilament {
     colorName: json['color_name']?.toString() ?? '',
     noStock: json['no_stock'] == true,
     nozzle: toIntOrNull(json['nozzle']),
+    hotendDiameter: json['hotend_diameter']?.toString() ?? '',
+    hotendVolumeType: json['hotend_volume_type']?.toString() ?? '',
     short: json['short'] == true,
     shortTrays: parseJsonList(json['short_trays'], TodoShortTray.fromJson),
     requiredGrams: toDoubleOrNull(json['required_grams']),
@@ -79,6 +83,12 @@ class TodoFilament {
 
   /// The nozzle a dual-nozzle file wants it on: 0 right, 1 left, null none.
   final int? nozzle;
+
+  /// The rack hotend an H3C / P3C file was sliced for (server #3883): "0.6"
+  /// and the slicer's flow name. Empty when the file names none, and from
+  /// older servers.
+  final String hotendDiameter;
+  final String hotendVolumeType;
 
   /// Loaded, but its spool holds less than the job needs.
   final bool short;

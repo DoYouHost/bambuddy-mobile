@@ -303,7 +303,7 @@ class _EntryRowState extends ConsumerState<_EntryRow> {
 }
 
 /// A swatch and its line: "PETG White", a short spool's sentence, and what to
-/// say about stock and nozzle.
+/// say about nozzle, rack hotend and stock.
 class _FilamentLine extends StatelessWidget {
   const _FilamentLine({required this.group, required this.filament});
 
@@ -320,6 +320,7 @@ class _FilamentLine extends StatelessWidget {
       1 => l10n.extruderLeft,
       _ => null,
     };
+    final hotend = todoHotendLabel(l10n, f);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -349,6 +350,7 @@ class _FilamentLine extends StatelessWidget {
                   ),
                 ),
                 if (nozzle != null) TextSpan(text: ' ($nozzle)'),
+                if (hotend.isNotEmpty) TextSpan(text: ' ($hotend)'),
                 if (f.noStock)
                   TextSpan(
                     text: ' (${l10n.queueTodoNoStock})',

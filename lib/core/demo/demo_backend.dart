@@ -2482,6 +2482,25 @@ class DemoBackend {
               },
             ],
           ),
+        if (id == 7)
+          entry(
+            'load_filament',
+            waiting,
+            filaments: const [
+              {
+                'type': 'PETG',
+                'color': '#000000',
+                'color_name': 'Black',
+                'no_stock': false,
+                'nozzle': null,
+                'hotend_diameter': '0.6',
+                'hotend_volume_type': 'High Flow',
+                'short': false,
+                'short_trays': <Object>[],
+                'required_grams': null,
+              },
+            ],
+          ),
       ];
       if (entries.isNotEmpty) groups.add(group(printer, null, entries));
     }
@@ -4707,6 +4726,24 @@ class DemoBackend {
       color: '#161616',
       createdDaysAgo: 0,
       libraryFileId: 1,
+    ),
+    // Waits on the H3C for PETG in the slot of its 0.6 High Flow hotend: the
+    // to-do list names that hotend (#3883).
+    _queueItem(
+      id: 111,
+      printerId: 7,
+      position: 9,
+      name: 'Vase mode planter',
+      status: 'pending',
+      timeSec: 4800,
+      grams: 36.0,
+      type: 'PETG',
+      color: '#000000',
+      createdDaysAgo: 0,
+      slicedForModel: 'H3C',
+      libraryFileId: 1,
+      waitingReason:
+          'Waiting for filament: PETG Black (0.6mm High Flow hotend)',
     ),
   ];
 

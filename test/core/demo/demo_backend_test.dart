@@ -3673,6 +3673,20 @@ void main() {
       expect(filaments.where((f) => f.noStock), isNotEmpty);
     });
 
+    test('names the rack hotend of the H3C job', () async {
+      final filament = (await read()).groups
+          .singleWhere((g) => g.printerId == 7)
+          .entries
+          .single
+          .filaments
+          .single;
+
+      expect(
+        (filament.hotendDiameter, filament.hotendVolumeType),
+        ('0.6', 'High Flow'),
+      );
+    });
+
     test('a plate confirmed takes its entry away', () async {
       final commands = PrinterCommandsRepository(dio);
       expect(
