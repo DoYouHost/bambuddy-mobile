@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/models/json_utils.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
 import 'package:dio/dio.dart';
@@ -30,11 +31,16 @@ void main() {
         );
 
     test('an assignment says when it was made', () async {
-      final held = (await source.fetchAssignments(
-        printerId: printerId,
-      )).singleWhere((a) => a.spoolId == spoolId);
+      final row = (await dio.get<List<dynamic>>(Endpoints.inventoryAssignments))
+          .data!
+          .cast<Map<String, dynamic>>()
+          .singleWhere((r) => r['spool_id'] == spoolId);
 
-      expect(held.assignedAt, isNotNull);
+      expect(row['created_at'], isNotNull);
+      expect(
+        SpoolAssignment.fromNative(row).assignedAt,
+        dateTimeFromJson(row['created_at']),
+      );
     });
 
     Future<Set<int>> heldTrays() async => {

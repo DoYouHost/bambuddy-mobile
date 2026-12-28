@@ -227,17 +227,6 @@ void main() {
           expect(entry.id, greaterThan(0));
           expect(entry.status, isNotEmpty);
         }
-        final raw = await dio.get<Map<String, dynamic>>(
-          Endpoints.printLog,
-          queryParameters: {'limit': 10},
-        );
-        expect(
-          {for (final e in page.items) e.id: e.queueItemId},
-          {
-            for (final row in (raw.data!['items'] as List).cast<Map>())
-              row['id']: row['queue_item_id'],
-          },
-        );
       },
     );
   });

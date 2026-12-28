@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
+import 'package:bambuddy_mobile/core/models/json_utils.dart';
 import 'package:bambuddy_mobile/core/models/api_key.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -120,16 +121,21 @@ void main() {
 
       await source.assignSpool(draft);
       addTearDown(() => source.unassignSpool(printerId, 0, 3));
-      final held = await slotsOf(spool.id);
-      expect(held.map((a) => (a.amsId, a.trayId)), [(0, 3)]);
-      final raw = (await dio.get<List<dynamic>>(
-        Endpoints.spoolmanAssignments,
-      )).data!.cast<Map<String, dynamic>>();
+      expect((await slotsOf(spool.id)).map((a) => (a.amsId, a.trayId)), [
+        (0, 3),
+      ]);
+      final row = (await dio.get<List<dynamic>>(Endpoints.spoolmanAssignments))
+          .data!
+          .cast<Map<String, dynamic>>()
+          .singleWhere((r) => r['spoolman_spool_id'] == spool.id);
       // Served from 1.4.2.
-      expect(
-        held.single.assignedAt != null,
-        raw.first.containsKey('assigned_at'),
-      );
+      if (row.containsKey('assigned_at')) {
+        expect(row['assigned_at'], isNotNull);
+        expect(
+          SpoolAssignment.fromSpoolman(row).assignedAt,
+          dateTimeFromJson(row['assigned_at']),
+        );
+      }
 
       await source.unassignSpool(printerId, 0, 3);
       expect(await slotsOf(spool.id), isEmpty);
