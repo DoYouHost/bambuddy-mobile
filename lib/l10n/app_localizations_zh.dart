@@ -12542,4 +12542,13 @@ class AppLocalizationsZh extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => '盘面份数';
+
+  @override
+  String get sliceCopiesHint => '切片器在同一热床上排布。放不下时切片失败。';
+
+  @override
+  String get sliceObjectCopiesLocked => '副本由切片软件排布，手动移动将被忽略。';
 }

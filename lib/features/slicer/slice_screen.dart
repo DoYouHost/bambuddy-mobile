@@ -105,6 +105,9 @@ const _bedTypes = <String>[
   'Supertack Plate',
 ];
 
+/// `copies` on `SliceRequest` is capped at this.
+const _maxCopies = 100;
+
 class _SliceScreenState extends ConsumerState<_SliceScreen> {
   SlicerPreset? _printer;
   SlicerPreset? _process;
@@ -122,6 +125,21 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// Let the slicer lay the objects out on the plate (`--arrange 1`). Off by
   /// default for the same reason — it discards a deliberate layout.
   bool _autoArrange = false;
+
+  /// Copies of the plate on one bed (#3865). Read through [_copiesActive].
+  int _copies = 1;
+
+  /// The web's rule, by the name the form shows: the server repeats objects
+  /// only in a 3MF.
+  bool get _canCopy => widget.target.name.toLowerCase().endsWith('.3mf');
+
+  /// Whether copies go out. The server refuses them with every plate, and
+  /// arranges them itself, so arrange counts as on while this holds.
+  bool get _copiesActive =>
+      _copies > 1 &&
+      !_allPlates &&
+      _canCopy &&
+      ref.read(sliceCopiesProvider).orFalse;
 
   /// What the user asked for; whether it applies needs the gate too, so read it
   /// through [_asDesigned].
@@ -216,6 +234,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
     final filamentSettings = ref.watch(sliceFilamentSettingsProvider).orFalse;
     final onePerPlateChoice = ref.watch(sliceOnePerPlateProvider).orFalse;
+    final copiesChoice = ref.watch(sliceCopiesProvider).orFalse;
     final objectEditing = ref.watch(sliceObjectRotationsProvider).orFalse;
     final loadedAsync = ref.watch(loadedSpoolsProvider);
     final loadedPrinters = loadedAsync.value;
@@ -631,10 +650,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                                 icon: Icons.grid_view_outlined,
                                 title: l10n.sliceAutoArrange,
                                 hint: l10n.sliceAutoArrangeHint,
-                                value: _autoArrange,
-                                onChanged: (v) =>
-                                    setState(() => _autoArrange = v),
+                                value: _autoArrange || _copiesActive,
+                                onChanged: _copiesActive
+                                    ? null
+                                    : (v) => setState(() => _autoArrange = v),
                               ).tagged('slice.auto_arrange'),
+                              if (copiesChoice && _canCopy) _copiesRow(),
                             ],
                           ),
                         ),
@@ -1062,6 +1083,36 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     );
   }
 
+  /// How many of the plate to print on one bed. The stepper sits under the
+  /// text so large text keeps the full width.
+  Widget _copiesRow() {
+    final l10n = _l10n;
+    final text = Theme.of(context).textTheme;
+    return ListTile(
+      leading: const Icon(Icons.copy_all_outlined),
+      enabled: !_allPlates,
+      title: Text(l10n.sliceCopies, style: text.labelMedium),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.sliceCopiesHint, style: text.bodySmall),
+          DashStepper(
+            value: _copies,
+            min: 1,
+            max: _maxCopies,
+            onChanged: _allPlates || _submitting
+                ? null
+                : (v) => setState(() => _copies = v),
+            lessTooltip: l10n.copiesLess,
+            moreTooltip: l10n.copiesMore,
+            lessId: 'slice.copies_down',
+            moreId: 'slice.copies_up',
+          ),
+        ],
+      ),
+    ).tagged('slice.copies');
+  }
+
   /// The model the object editor draws; null where there is none to turn: a
   /// STEP, or an archive that kept no un-sliced project.
   String? get _modelPath {
@@ -1131,17 +1182,18 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                   if (mounted) setState(() => _objectEdits = edits);
                 },
                 lockRotate: _autoOrient,
-                lockMove: _autoArrange,
+                lockMove: _autoArrange || _copiesActive,
+                copiesPlacement: _copiesActive && !_autoArrange,
               ),
       ).tagged('slice.objects'),
     );
   }
 
-  /// `object_rotations`, by place in the file. Auto-arrange owns the places, so
-  /// no move goes out with it, as the web sends it.
+  /// `object_rotations`, by place in the file. Auto-arrange and copies own the
+  /// places, so no move goes out with them, as the web sends it.
   List<Map<String, Object>> _objectRotations() => [
     for (final index in _objectEdits.keys.toList()..sort())
-      if ((_autoArrange
+      if ((_autoArrange || _copiesActive
               ? _objectEdits[index]!.copyWith(moveX: 0, moveY: 0)
               : _objectEdits[index]!)
           case final edit when !edit.isIdentity)
@@ -1759,6 +1811,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // that also hides which servers actually honoured it.
       if (_autoOrient) 'auto_orient': true,
       if (_autoArrange) 'auto_arrange': true,
+      if (_copiesActive) 'copies': _copies,
       if (ref.read(sliceObjectRotationsProvider).orFalse)
         if (_objectRotations() case final edits when edits.isNotEmpty)
           'object_rotations': edits,

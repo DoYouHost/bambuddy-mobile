@@ -13282,4 +13282,15 @@ class AppLocalizationsEs extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => 'Copias de la bandeja';
+
+  @override
+  String get sliceCopiesHint =>
+      'El laminador las coloca en una base. Falla si no caben.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'El laminador coloca las copias: el movimiento manual se ignora.';
 }

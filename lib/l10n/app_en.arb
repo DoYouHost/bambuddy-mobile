@@ -10077,5 +10077,8 @@
         "type": "String"
       }
     }
-  }
+  },
+  "sliceCopies": "Copies of the plate",
+  "sliceCopiesHint": "The slicer arranges them on one bed. It fails if they do not fit.",
+  "sliceObjectCopiesLocked": "The slicer places the copies, so manual moves are ignored."
 }

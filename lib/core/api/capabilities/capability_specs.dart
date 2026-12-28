@@ -195,6 +195,7 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     _slice,
     'one_file_per_plate',
   ),
+  ServerFeature.sliceCopies: RequestFieldSpec('POST', _slice, 'copies'),
   ServerFeature.queueExtraModels: RequestFieldSpec(
     'POST',
     _queue,

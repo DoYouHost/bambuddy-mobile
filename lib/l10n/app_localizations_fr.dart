@@ -13378,4 +13378,15 @@ class AppLocalizationsFr extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => 'Copies du plateau';
+
+  @override
+  String get sliceCopiesHint =>
+      'Le trancheur les dispose sur un plateau. Échec si elles ne tiennent pas.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'Le trancheur place les copies : les déplacements manuels sont ignorés.';
 }

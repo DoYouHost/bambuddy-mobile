@@ -126,6 +126,15 @@ void main() {
     shows: byLogId('slice.auto_orient'),
   );
 
+  a11ySurface(
+    'slice form, copies',
+    home: () => _sliceLauncher(_plain),
+    arrange: _form((tester) async {
+      await a11yTap(tester, byLogId('slice.copies_up'));
+    }),
+    shows: byLogId('slice.copies_up'),
+  );
+
   // --- Mixed filaments (#3919) ---
 
   a11ySurface(
@@ -250,8 +259,12 @@ void main() {
   );
 
   Future<void> openFilamentSheet(WidgetTester tester) async {
-    await tester.tap(byLogId('slice.slot').at(2));
-    await a11ySettle(tester, const Duration(seconds: 1));
+    // By name, paging to it: at 200% text the list has not built it yet.
+    await a11yTap(
+      tester,
+      find.text(pl.sliceFilament),
+      settle: const Duration(seconds: 1),
+    );
   }
 
   a11ySurface(

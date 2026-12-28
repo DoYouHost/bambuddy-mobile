@@ -61,6 +61,12 @@ class SlicerRepository {
     _serverVersion,
   );
 
+  /// Whether the slice form may offer copies of the plate (#3865).
+  late final copiesCapability = ObservedCapability(
+    ServerFeature.sliceCopies,
+    _serverVersion,
+  );
+
   /// Whether the slice form may offer turning and moving objects (#3971).
   late final objectRotationsCapability = ObservedCapability(
     ServerFeature.sliceObjectRotations,

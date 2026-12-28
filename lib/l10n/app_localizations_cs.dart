@@ -13242,4 +13242,15 @@ class AppLocalizationsCs extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => 'Kopie podložky';
+
+  @override
+  String get sliceCopiesHint =>
+      'Slicer je rozmístí na jednu podložku. Selže, pokud se nevejdou.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'Kopie rozmisťuje slicer, ruční posun se ignoruje.';
 }

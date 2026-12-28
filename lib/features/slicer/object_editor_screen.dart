@@ -28,6 +28,7 @@ Future<void> openObjectEditor(
   required ValueChanged<Map<int, ObjectTransform>> onChanged,
   bool lockRotate = false,
   bool lockMove = false,
+  bool copiesPlacement = false,
 }) => Navigator.of(context).push<void>(
   MaterialPageRoute(
     builder: (_) => ObjectEditorScreen(
@@ -37,6 +38,7 @@ Future<void> openObjectEditor(
       onChanged: onChanged,
       lockRotate: lockRotate,
       lockMove: lockMove,
+      copiesPlacement: copiesPlacement,
     ),
   ),
 );
@@ -50,6 +52,7 @@ class ObjectEditorScreen extends ConsumerStatefulWidget {
     required this.onChanged,
     this.lockRotate = false,
     this.lockMove = false,
+    this.copiesPlacement = false,
   });
 
   final ModelSource source;
@@ -61,6 +64,9 @@ class ObjectEditorScreen extends ConsumerStatefulWidget {
 
   /// Auto-orient owns the angles, auto-arrange the places.
   final bool lockRotate, lockMove;
+
+  /// The places are locked because of the copies, not by auto-arrange.
+  final bool copiesPlacement;
 
   @override
   ConsumerState<ObjectEditorScreen> createState() => _ObjectEditorScreenState();
@@ -251,7 +257,11 @@ class _ObjectEditorScreenState extends ConsumerState<ObjectEditorScreen> {
             for (final axis in _Axis.values) _rotationRow(l10n, axis),
             if (_moving) ...[
               if (widget.lockMove)
-                note(l10n.sliceObjectArrangeLocked)
+                note(
+                  widget.copiesPlacement
+                      ? l10n.sliceObjectCopiesLocked
+                      : l10n.sliceObjectArrangeLocked,
+                )
               else ...[
                 _positionRow(
                   l10n,

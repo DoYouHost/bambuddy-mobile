@@ -13241,6 +13241,17 @@ class AppLocalizationsPt extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => 'Cópias da placa';
+
+  @override
+  String get sliceCopiesHint =>
+      'O slicer coloca-as numa única base. Falha se não couberem.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'O slicer posiciona as cópias, por isso o movimento manual é ignorado.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26489,4 +26500,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => 'Cópias da bandeja';
+
+  @override
+  String get sliceCopiesHint =>
+      'O fatiador as organiza em uma única mesa. Falha se não couberem.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'O fatiador posiciona as cópias, então o movimento manual é ignorado.';
 }

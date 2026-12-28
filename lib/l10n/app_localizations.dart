@@ -21439,6 +21439,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{icon, select, droplet{Droplet} flame{Flame} ruler{Ruler} sparkles{Sparkles} square{Square} cable{Cable} wrench{Wrench} calendar{Calendar} timer{Timer} cog{Cog} fan{Fan} zap{Lightning} wind{Wind} thermometer{Thermometer} layers{Layers} box{Box} target{Target} refreshcw{Refresh} settings{Settings} filter{Filter} circledot{Circle with dot} globe{Globe} link{Link} externallink{External link} book{Book} filetext{Document} home{Home} star{Star} heart{Heart} bookmark{Bookmark} shoppingcart{Shopping cart} music{Music note} video{Video} image{Picture} camera{Camera} map{Map} compass{Compass} coffee{Coffee} gift{Gift} cloud{Cloud} database{Database} folder{Folder} mail{Envelope} phone{Phone} user{Person} users{People} server{Server} terminal{Terminal} code{Code} other{Icon}}'**
   String pickerIconName(String icon);
+
+  /// No description provided for @sliceCopies.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies of the plate'**
+  String get sliceCopies;
+
+  /// No description provided for @sliceCopiesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The slicer arranges them on one bed. It fails if they do not fit.'**
+  String get sliceCopiesHint;
+
+  /// No description provided for @sliceObjectCopiesLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The slicer places the copies, so manual moves are ignored.'**
+  String get sliceObjectCopiesLocked;
 }
 
 class _AppLocalizationsDelegate

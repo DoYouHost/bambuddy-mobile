@@ -1335,6 +1335,11 @@ final sliceOnePerPlateProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).onePerPlateCapability,
 );
 
+/// Whether the slice sheet may offer copies of the plate.
+final sliceCopiesProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).copiesCapability,
+);
+
 /// Whether the slice sheet may offer turning and moving objects.
 final sliceObjectRotationsProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).objectRotationsCapability,

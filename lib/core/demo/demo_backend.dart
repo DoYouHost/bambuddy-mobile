@@ -1938,6 +1938,7 @@ class DemoBackend {
       'printer_preset': body['printer_preset'],
       // One file for a source without plates, as the server falls back.
       'files': plates > 1 ? plates : 1,
+      'copies': toIntOrNull(body['copies']) ?? 1,
       'error_detail': editError,
       'result': null,
     };
@@ -2029,13 +2030,17 @@ class DemoBackend {
     // the two presets do not produce the same estimate.
     final known = toIntOrNull(source['print_time_seconds']);
     final files = job['files'] as int;
+    final copies = job['copies'] as int;
     final seconds =
         ((known ?? bytes / 520) *
-                (0.2 / (job['layer_height'] as double)) /
+                (0.2 / (job['layer_height'] as double)) *
+                copies /
                 files)
             .round();
     final grams = _r1(
-      (toDoubleOrNull(source['filament_used_grams']) ?? bytes / 26000) / files,
+      (toDoubleOrNull(source['filament_used_grams']) ?? bytes / 26000) *
+          copies /
+          files,
     );
     final base = '${source['print_name'] ?? source['filename']}';
     final result = <String, dynamic>{

@@ -25,6 +25,7 @@ import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dash_kit/dash_kit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -109,6 +110,8 @@ class _CapturingRepository extends SlicerRepository {
   Map<String, dynamic>? body;
 
   /// When set, the request fails with it: something the app cannot read.
+  int sent = 0;
+
   Object? explode;
 
   /// What the finished job reports back, as the server's `SliceResponse`.
@@ -125,6 +128,7 @@ class _CapturingRepository extends SlicerRepository {
 
   @override
   Future<int> sliceArchive(int archiveId, Map<String, dynamic> request) async {
+    sent++;
     if (explode != null) throw explode!;
     body = request;
     return 7;
@@ -205,6 +209,7 @@ void main() {
     MixColorizer? colorizer,
     bool filamentSettings = false,
     bool onePerPlate = false,
+    bool copies = false,
     bool objectEditing = false,
     SliceTarget target = const SliceTarget.archive(5, 'thing.3mf'),
     SlicerRepository? repository,
@@ -240,6 +245,7 @@ void main() {
           AsyncData(filamentSettings),
         ),
         sliceOnePerPlateProvider.overrideWithValue(AsyncData(onePerPlate)),
+        sliceCopiesProvider.overrideWithValue(AsyncData(copies)),
         sliceObjectRotationsProvider.overrideWithValue(
           AsyncData(objectEditing),
         ),
@@ -2012,6 +2018,235 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('slice_only_loaded_spools'), isTrue);
     });
+  });
+
+  group('copies of the plate', () {
+    const model = SliceTarget.libraryFile(5, 'part.3MF');
+    const plates = PlateList(
+      plates: [PlateInfo(index: 1), PlateInfo(index: 2)],
+    );
+
+    Future<void> open(
+      WidgetTester tester, {
+      SliceTarget target = model,
+      PlateList plates = PlateList.none,
+      bool copies = true,
+      bool objectEditing = false,
+    }) => openSheet(
+      tester,
+      target: target,
+      plates: plates,
+      copies: copies,
+      layoutOptions: true,
+      objectEditing: objectEditing,
+    );
+
+    // Rows low in the form are not built until scrolled to.
+    Future<void> reveal(WidgetTester tester, String id) =>
+        tester.scrollUntilVisible(
+          byLogId(id),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+    Future<void> more(WidgetTester tester, [int times = 1]) async {
+      await reveal(tester, 'slice.copies_up');
+      for (var i = 0; i < times; i++) {
+        await tapRevealed(tester, byLogId('slice.copies_up'));
+      }
+    }
+
+    SwitchListTile arrange(WidgetTester tester) => tester.widget(
+      find.ancestor(
+        of: find.text(pl.sliceAutoArrange),
+        matching: find.byType(SwitchListTile),
+      ),
+    );
+
+    IconButton button(WidgetTester tester, String id) => tester.widget(
+      find.descendant(
+        of: byLogId(id),
+        matching: find.byType(IconButton),
+        matchRoot: true,
+      ),
+    );
+
+    testWidgets('a server without copies is not offered them', (tester) async {
+      await open(tester, copies: false);
+      expect(find.text(pl.sliceCopies), findsNothing);
+      expect((await slice(tester)).containsKey('copies'), isFalse);
+    });
+
+    testWidgets('a STL is not offered copies', (tester) async {
+      await open(tester, target: const SliceTarget.libraryFile(5, 'part.stl'));
+      expect(find.text(pl.sliceCopies), findsNothing);
+    });
+
+    testWidgets('one copy sends nothing', (tester) async {
+      await open(tester);
+      expect(button(tester, 'slice.copies_down').onPressed, isNull);
+      final body = await slice(tester);
+      expect(body.containsKey('copies'), isFalse);
+      expect(body.containsKey('auto_arrange'), isFalse);
+    });
+
+    testWidgets('more than one is sent and shows arrange on and locked', (
+      tester,
+    ) async {
+      await open(tester);
+      await more(tester, 2);
+
+      expect(arrange(tester).value, isTrue);
+      expect(arrange(tester).onChanged, isNull);
+      final body = await slice(tester);
+      expect(body['copies'], 3);
+      // The server arranges copies itself; only the user's own choice is sent.
+      expect(body.containsKey('auto_arrange'), isFalse);
+    });
+
+    for (final chosen in [false, true]) {
+      testWidgets(
+        'back at one copy arrange is ${chosen ? 'on' : 'off'} again',
+        (tester) async {
+          await open(tester);
+          if (chosen) {
+            await tapRevealed(tester, byLogId('slice.auto_arrange'));
+          }
+          await more(tester);
+          await tapRevealed(tester, byLogId('slice.copies_down'));
+
+          expect(arrange(tester).value, chosen);
+          expect(arrange(tester).onChanged, isNotNull);
+          final body = await slice(tester);
+          expect(body.containsKey('copies'), isFalse);
+          expect(body['auto_arrange'], chosen ? true : null);
+        },
+      );
+    }
+
+    testWidgets('the count stops at 100', (tester) async {
+      await open(tester);
+      await more(tester);
+      // 98 more taps would say nothing new: drive the control itself.
+      tester.widget<DashStepper>(find.byType(DashStepper)).onChanged!(99);
+      await tester.pumpAndSettle();
+      await more(tester);
+
+      expect(button(tester, 'slice.copies_up').onPressed, isNull);
+      expect((await slice(tester))['copies'], 100);
+    });
+
+    testWidgets('all plates holds the copies back', (tester) async {
+      await open(tester, plates: plates);
+      await more(tester);
+      await tester.scrollUntilVisible(
+        byLogId('slice.all_plates'),
+        -150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tapRevealed(tester, byLogId('slice.all_plates'));
+      await reveal(tester, 'slice.copies_up');
+
+      expect(button(tester, 'slice.copies_up').onPressed, isNull);
+      expect(button(tester, 'slice.copies_down').onPressed, isNull);
+      expect(arrange(tester).value, isFalse);
+      expect(arrange(tester).onChanged, isNotNull);
+      final body = await slice(tester);
+      expect(body['plate'], 0);
+      expect(body.containsKey('copies'), isFalse);
+    });
+
+    testWidgets('copies take the moves and keep the turns', (tester) async {
+      await open(tester, objectEditing: true);
+      await more(tester);
+      await reveal(tester, 'slice.objects');
+      await tapRevealed(tester, byLogId('slice.objects'));
+      preview.say(
+        const ObjectsLoaded([
+          (index: 0, name: 'Bracket', plate: 1),
+          (index: 1, name: null, plate: 1),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      preview.say(const ObjectMoved(0, 10, 0));
+      preview.say(const ObjectRotated(1, 0, 0, 90));
+      await tester.pumpAndSettle();
+      await tapRevealed(tester, find.text(pl.sliceObjectMove));
+      expect(find.text(pl.sliceObjectCopiesLocked), findsOneWidget);
+      expect(find.text(pl.sliceObjectArrangeLocked), findsNothing);
+      await tester.tap(byLogId('objects.done'));
+      await tester.pumpAndSettle();
+
+      final sent = (await slice(tester))['object_rotations'] as List;
+      expect(sent.single['instance_index'], 1);
+    });
+
+    testWidgets('a double tap on Slice sends one request', (tester) async {
+      await open(tester);
+      await more(tester);
+      await tester.tap(byLogId('slice.submit'));
+      await tester.tap(byLogId('slice.submit'), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(repo.sent, 1);
+    });
+
+    // Recorded here, replayed by `slice_copies_contract_test.dart`.
+    testWidgets('what leaves the phone for two copies', (tester) async {
+      const printer = 'Bambu Lab X1 Carbon 0.4 nozzle';
+      const process = '0.20mm Standard @BBL X1C';
+      const pla = 'Bambu PLA Basic @BBL X1C';
+      final server = ScriptedAdapter(
+        (o) => jsonReply(
+          o.method == 'GET'
+              ? {
+                  'job_id': 7,
+                  'status': 'completed',
+                  'result': {'library_file_id': 9},
+                }
+              : {'job_id': 7},
+        ),
+      );
+      await openSheet(
+        tester,
+        copies: true,
+        layoutOptions: true,
+        target: const SliceTarget.libraryFile(5, 'two.3mf'),
+        repository: SlicerRepository(testDio()..httpClientAdapter = server),
+        presets: const UnifiedPresets(
+          printers: [
+            SlicerPreset(source: 'standard', id: printer, name: printer),
+          ],
+          processes: [
+            SlicerPreset(source: 'standard', id: process, name: process),
+          ],
+          filaments: [SlicerPreset(source: 'standard', id: pla, name: pla)],
+        ),
+        requirements: const [
+          FilamentRequirement(slotId: 1, type: 'PLA', color: '#FF0000'),
+          FilamentRequirement(slotId: 2, type: 'PLA', color: '#00FF00'),
+        ],
+      );
+      await more(tester);
+      await pressAndRun(tester, byLogId('slice.submit'));
+
+      expectSentAsRecorded('slice_copies', writesOf(server.requests));
+    });
+
+    for (final scale in testTextScales) {
+      testWidgets('the copies row fits at ${scale * 100}% text', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await open(tester, plates: plates);
+        await more(tester);
+        for (final id in ['slice.copies_down', 'slice.copies_up']) {
+          final size = tester.getSize(byLogId(id));
+          expect(size.shortestSide, greaterThanOrEqualTo(48));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('which plate to slice', () {

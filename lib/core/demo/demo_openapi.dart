@@ -142,6 +142,7 @@ const demoPrintbuddyLacks = {
   ServerFeature.queueExtraModels,
   ServerFeature.queueLabel,
   ServerFeature.queueTodo,
+  ServerFeature.sliceCopies,
   ServerFeature.sliceFilamentSettings,
   ServerFeature.sliceNozzles,
   ServerFeature.sliceObjectRotations,

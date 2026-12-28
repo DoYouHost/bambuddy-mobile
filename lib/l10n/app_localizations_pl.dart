@@ -13340,4 +13340,15 @@ class AppLocalizationsPl extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => 'Kopie płyty';
+
+  @override
+  String get sliceCopiesHint =>
+      'Slicer rozmieszcza je na jednym stole. Błąd, jeśli się nie zmieszczą.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'Slicer rozmieszcza kopie, więc ręczne przesunięcia są ignorowane.';
 }

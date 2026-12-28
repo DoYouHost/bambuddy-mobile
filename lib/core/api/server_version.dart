@@ -184,6 +184,10 @@ enum ServerFeature {
   /// own file. An older server drops it and writes one multi-plate file.
   sliceOnePerPlate,
 
+  /// `copies` on a slice request: the plate repeated on one bed. An older server
+  /// drops it and slices one.
+  sliceCopies,
+
   /// `extra_target_models` on a queue job: more models of the same G-code
   /// family it may run on. An older server drops it from a write without a word.
   queueExtraModels,
@@ -364,6 +368,7 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
     ServerFeature.sliceOnePerPlate: (1, 4, 1, 0),
+    ServerFeature.sliceCopies: (1, 4, 1, 0),
     ServerFeature.queueExtraModels: (1, 4, 2, 0),
     ServerFeature.sliceObjectRotations: (1, 4, 1, 0),
   };

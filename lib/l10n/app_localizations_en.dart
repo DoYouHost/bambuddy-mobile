@@ -13112,4 +13112,15 @@ class AppLocalizationsEn extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => 'Copies of the plate';
+
+  @override
+  String get sliceCopiesHint =>
+      'The slicer arranges them on one bed. It fails if they do not fit.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'The slicer places the copies, so manual moves are ignored.';
 }

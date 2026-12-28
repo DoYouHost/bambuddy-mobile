@@ -13242,4 +13242,15 @@ class AppLocalizationsDe extends AppLocalizations {
     });
     return '$_temp0';
   }
+
+  @override
+  String get sliceCopies => 'Kopien der Platte';
+
+  @override
+  String get sliceCopiesHint =>
+      'Der Slicer ordnet sie auf einem Druckbett an. Fehler, wenn sie nicht passen.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'Der Slicer ordnet die Kopien an, manuelle Verschiebungen werden ignoriert.';
 }
