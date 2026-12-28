@@ -31,6 +31,7 @@ class PrintLogEntry with PrintRun {
     required this.status,
     required this.createdAt,
     this.archiveId,
+    this.queueItemId,
     this.printName,
     this.printerName,
     this.printerId,
@@ -68,6 +69,7 @@ class PrintLogEntry with PrintRun {
         dateTimeFromJson(json['created_at']) ??
         DateTime.fromMillisecondsSinceEpoch(0),
     archiveId: toIntOrNull(json['archive_id']),
+    queueItemId: toIntOrNull(json['queue_item_id']),
     printName: toStringOrNull(json['print_name']),
     printerName: toStringOrNull(json['printer_name']),
     printerId: toIntOrNull(json['printer_id']),
@@ -104,6 +106,11 @@ class PrintLogEntry with PrintRun {
   /// is `ON DELETE SET NULL`, so the run survives it. Those orphans are half
   /// the reason this screen exists: nothing else in the app can reach them.
   final int? archiveId;
+
+  /// The queue job that started this run (server #3342); null for a print
+  /// started elsewhere, a deleted job and a server before 1.4.1. The web shows
+  /// it nowhere, so neither does the app.
+  final int? queueItemId;
 
   final String? printName;
   final String? printerName;

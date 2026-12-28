@@ -29,6 +29,14 @@ void main() {
           move: move,
         );
 
+    test('an assignment says when it was made', () async {
+      final held = (await source.fetchAssignments(
+        printerId: printerId,
+      )).singleWhere((a) => a.spoolId == spoolId);
+
+      expect(held.assignedAt, isNotNull);
+    });
+
     Future<Set<int>> heldTrays() async => {
       for (final a in await source.fetchAssignments(printerId: printerId))
         if (a.spoolId == spoolId) a.trayId,

@@ -737,6 +737,7 @@ class SpoolAssignment {
     this.amsLabel,
     this.spool,
     this.printerModel,
+    this.assignedAt,
   });
 
   factory SpoolAssignment.fromNative(Map<String, dynamic> json) =>
@@ -748,6 +749,7 @@ class SpoolAssignment {
         printerName: toStringOrNull(json['printer_name']),
         amsLabel: toStringOrNull(json['ams_label']),
         printerModel: toStringOrNull(json['printer_model']),
+        assignedAt: dateTimeFromJson(json['created_at']),
         spool: switch (json['spool']) {
           final Map<String, dynamic> spool => Spool.fromNative(spool),
           _ => null,
@@ -763,6 +765,7 @@ class SpoolAssignment {
         printerName: toStringOrNull(json['printer_name']),
         amsLabel: toStringOrNull(json['ams_label']),
         printerModel: toStringOrNull(json['printer_model']),
+        assignedAt: dateTimeFromJson(json['assigned_at']),
       );
 
   final int spoolId;
@@ -775,6 +778,11 @@ class SpoolAssignment {
   /// The printer's model, which names a rack printer's external inputs "Ext-n"
   /// (server #3442); absent on an older server.
   final String? printerModel;
+
+  /// When the spool was put on the slot: `created_at` from the built-in
+  /// inventory, `assigned_at` from Spoolman, as the web reads them. The web
+  /// shows it nowhere, so neither does the app.
+  final DateTime? assignedAt;
 
   /// A rack printer's external input: by model, or by a tray past the two a
   /// holder has, which only a rack printer reports.

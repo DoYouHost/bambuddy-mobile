@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/ams/slot_addressing.dart';
 import 'package:bambuddy_mobile/core/models/api_key.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
@@ -119,9 +120,16 @@ void main() {
 
       await source.assignSpool(draft);
       addTearDown(() => source.unassignSpool(printerId, 0, 3));
-      expect((await slotsOf(spool.id)).map((a) => (a.amsId, a.trayId)), [
-        (0, 3),
-      ]);
+      final held = await slotsOf(spool.id);
+      expect(held.map((a) => (a.amsId, a.trayId)), [(0, 3)]);
+      final raw = (await dio.get<List<dynamic>>(
+        Endpoints.spoolmanAssignments,
+      )).data!.cast<Map<String, dynamic>>();
+      // Served from 1.4.2.
+      expect(
+        held.single.assignedAt != null,
+        raw.first.containsKey('assigned_at'),
+      );
 
       await source.unassignSpool(printerId, 0, 3);
       expect(await slotsOf(spool.id), isEmpty);
