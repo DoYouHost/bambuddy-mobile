@@ -205,9 +205,9 @@ at its ends.
 **Decision.** The stretch stays app-wide and is off only in the drawer list
 (`ScrollConfiguration(...copyWith(overscroll: false))` around the `ListView` in
 `_AppDrawer`, `dashboard_screen.dart`). `ListView` does not forward
-`scrollBehavior`, only `CustomScrollView` does, hence the wrapper. The open follow-ups
-(the old-style `Transform` stretch for every list, an upstream report) are a task in the
-Todoist project "Bambuddy".
+`scrollBehavior`, only `CustomScrollView` does, hence the wrapper. The follow-ups (the
+old-style `Transform` stretch for every list, an upstream report) were dropped on
+2026-12-28: a long list hitches only at its ends.
 
 **How to measure it again.** Wireless `adb` (pair first: the `_adb-tls-connect`
 service refuses an unpaired host), then
