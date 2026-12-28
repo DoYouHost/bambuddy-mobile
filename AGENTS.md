@@ -180,9 +180,10 @@ Plans, backlogs and follow-ups live in the **Todoist project "Bambuddy"**, not i
 files in the repo. A local plan file is invisible to a fresh session and to CI, and it
 goes stale unnoticed.
 
-- **One task per open item**, titled `bambuddy-mobile: <what>`, in English. The
-  description makes it stand alone: where it came from, the file paths, what it waits
-  on, and the first step. No reference to a local file or to a conversation.
+- **One task per open item**, titled `bambuddy-mobile: <what>`, in Polish, written
+  for a person: the problem in plain words, what it waits on or what is to be decided,
+  and the first step, with the file paths last. It stands alone: no reference to a
+  local file of notes or to a conversation.
 - **A plan with several steps** is one parent task with the steps as subtasks.
 - **Check the project before you start** (search the "Bambuddy" project) so an item
   is not added twice, and complete the task when the work is done end to end — merged
