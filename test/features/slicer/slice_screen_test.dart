@@ -109,9 +109,9 @@ class _CapturingRepository extends SlicerRepository {
 
   Map<String, dynamic>? body;
 
-  /// When set, the request fails with it: something the app cannot read.
   int sent = 0;
 
+  /// When set, the request fails with it: something the app cannot read.
   Object? explode;
 
   /// What the finished job reports back, as the server's `SliceResponse`.
@@ -314,6 +314,61 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  const twoColours = [
+    FilamentRequirement(slotId: 1, type: 'PLA', color: '#FF0000'),
+    FilamentRequirement(slotId: 2, type: 'PLA', color: '#00FF00'),
+  ];
+
+  /// Opens the form over a real repository and returns the server it talks to,
+  /// for the requests a contract test replays on a real slicer. The presets are
+  /// named as that slicer's sidecar names them.
+  Future<ScriptedAdapter> openRecorded(
+    WidgetTester tester, {
+    required SliceTarget target,
+    bool objectEditing = false,
+    bool copies = false,
+    bool layoutOptions = false,
+    bool onePerPlate = false,
+    PlateList plates = PlateList.none,
+    List<FilamentRequirement> requirements = const [],
+  }) async {
+    const printer = 'Bambu Lab X1 Carbon 0.4 nozzle';
+    const process = '0.20mm Standard @BBL X1C';
+    const pla = 'Bambu PLA Basic @BBL X1C';
+    final server = ScriptedAdapter(
+      (o) => jsonReply(
+        o.method == 'GET'
+            ? {
+                'job_id': 7,
+                'status': 'completed',
+                'result': {'library_file_id': 9},
+              }
+            : {'job_id': 7},
+      ),
+    );
+    await openSheet(
+      tester,
+      target: target,
+      objectEditing: objectEditing,
+      copies: copies,
+      layoutOptions: layoutOptions,
+      onePerPlate: onePerPlate,
+      plates: plates,
+      requirements: requirements,
+      repository: SlicerRepository(testDio()..httpClientAdapter = server),
+      presets: const UnifiedPresets(
+        printers: [
+          SlicerPreset(source: 'standard', id: printer, name: printer),
+        ],
+        processes: [
+          SlicerPreset(source: 'standard', id: process, name: process),
+        ],
+        filaments: [SlicerPreset(source: 'standard', id: pla, name: pla)],
+      ),
+    );
+    return server;
+  }
+
   /// Taps [button], which starts a slice, and lets the progress dialog finish.
   ///
   /// Pumped by hand rather than settled: the progress dialog shows an
@@ -404,37 +459,12 @@ void main() {
       ]);
     });
 
-    // Replayed by `slice_objects_contract_test.dart` on a real slicer, so the
-    // presets are named as its sidecar names them.
+    // Replayed by `slice_objects_contract_test.dart`.
     testWidgets('what leaves the phone for a turned object', (tester) async {
-      const printer = 'Bambu Lab X1 Carbon 0.4 nozzle';
-      const process = '0.20mm Standard @BBL X1C';
-      const pla = 'Bambu PLA Basic @BBL X1C';
-      final server = ScriptedAdapter(
-        (o) => jsonReply(
-          o.method == 'GET'
-              ? {
-                  'job_id': 7,
-                  'status': 'completed',
-                  'result': {'library_file_id': 9},
-                }
-              : {'job_id': 7},
-        ),
-      );
-      await openSheet(
+      final server = await openRecorded(
         tester,
         objectEditing: true,
         target: const SliceTarget.libraryFile(5, 'bar.stl'),
-        repository: SlicerRepository(testDio()..httpClientAdapter = server),
-        presets: const UnifiedPresets(
-          printers: [
-            SlicerPreset(source: 'standard', id: printer, name: printer),
-          ],
-          processes: [
-            SlicerPreset(source: 'standard', id: process, name: process),
-          ],
-          filaments: [SlicerPreset(source: 'standard', id: pla, name: pla)],
-        ),
       );
       await openEditor(tester);
       // The bar is 60 long on X: a quarter turn about Y stands it up.
@@ -2192,39 +2222,12 @@ void main() {
 
     // Recorded here, replayed by `slice_copies_contract_test.dart`.
     testWidgets('what leaves the phone for two copies', (tester) async {
-      const printer = 'Bambu Lab X1 Carbon 0.4 nozzle';
-      const process = '0.20mm Standard @BBL X1C';
-      const pla = 'Bambu PLA Basic @BBL X1C';
-      final server = ScriptedAdapter(
-        (o) => jsonReply(
-          o.method == 'GET'
-              ? {
-                  'job_id': 7,
-                  'status': 'completed',
-                  'result': {'library_file_id': 9},
-                }
-              : {'job_id': 7},
-        ),
-      );
-      await openSheet(
+      final server = await openRecorded(
         tester,
         copies: true,
         layoutOptions: true,
         target: const SliceTarget.libraryFile(5, 'two.3mf'),
-        repository: SlicerRepository(testDio()..httpClientAdapter = server),
-        presets: const UnifiedPresets(
-          printers: [
-            SlicerPreset(source: 'standard', id: printer, name: printer),
-          ],
-          processes: [
-            SlicerPreset(source: 'standard', id: process, name: process),
-          ],
-          filaments: [SlicerPreset(source: 'standard', id: pla, name: pla)],
-        ),
-        requirements: const [
-          FilamentRequirement(slotId: 1, type: 'PLA', color: '#FF0000'),
-          FilamentRequirement(slotId: 2, type: 'PLA', color: '#00FF00'),
-        ],
+        requirements: twoColours,
       );
       await more(tester);
       await pressAndRun(tester, byLogId('slice.submit'));
@@ -2349,42 +2352,14 @@ void main() {
       expect(find.text(pl.sliceResultTime('1m')), findsNothing);
     });
 
-    // Replayed by `slice_per_plate_contract_test.dart` on a real slicer, so the
-    // presets are named as its sidecar names them.
+    // Replayed by `slice_per_plate_contract_test.dart`.
     testWidgets('what leaves the phone for one file per plate', (tester) async {
-      const printer = 'Bambu Lab X1 Carbon 0.4 nozzle';
-      const process = '0.20mm Standard @BBL X1C';
-      const pla = 'Bambu PLA Basic @BBL X1C';
-      final server = ScriptedAdapter(
-        (o) => jsonReply(
-          o.method == 'GET'
-              ? {
-                  'job_id': 7,
-                  'status': 'completed',
-                  'result': {'library_file_id': 9},
-                }
-              : {'job_id': 7},
-        ),
-      );
-      await openSheet(
+      final server = await openRecorded(
         tester,
         plates: twoPlates,
         onePerPlate: true,
         target: const SliceTarget.libraryFile(5, 'two.3mf'),
-        repository: SlicerRepository(testDio()..httpClientAdapter = server),
-        presets: const UnifiedPresets(
-          printers: [
-            SlicerPreset(source: 'standard', id: printer, name: printer),
-          ],
-          processes: [
-            SlicerPreset(source: 'standard', id: process, name: process),
-          ],
-          filaments: [SlicerPreset(source: 'standard', id: pla, name: pla)],
-        ),
-        requirements: const [
-          FilamentRequirement(slotId: 1, type: 'PLA', color: '#FF0000'),
-          FilamentRequirement(slotId: 2, type: 'PLA', color: '#00FF00'),
-        ],
+        requirements: twoColours,
       );
       await tapRevealed(tester, byLogId('slice.all_plates'));
       await tapRevealed(tester, byLogId('slice.one_per_plate'));
