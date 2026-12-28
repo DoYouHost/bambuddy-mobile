@@ -47,6 +47,7 @@ import 'package:bambuddy_mobile/core/models/cost_center.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/data/ai_detection_repository.dart';
 import 'package:bambuddy_mobile/data/external_links_repository.dart';
+import 'package:bambuddy_mobile/data/account_repository.dart';
 import 'package:bambuddy_mobile/data/finance_repository.dart';
 import 'package:bambuddy_mobile/data/firmware_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
@@ -1572,6 +1573,28 @@ void main() {
 
       final added = (await queue.fetch()).where((i) => i.costCenterId != null);
       expect(added.map((i) => i.costCenterId), containsAll([1, 2]));
+    });
+
+    test('billing: a job stays editable on a center since lost', () async {
+      final queue = QueueRepository(dio);
+      final known = {for (final i in await queue.fetch()) i.id};
+      await queue.addFromArchive(
+        1,
+        options: const QueueCreateOptions(costCenterId: 2),
+      );
+      final added = (await queue.fetch()).firstWhere(
+        (i) => !known.contains(i.id),
+      );
+      expect(added.costCenterName, isNotNull);
+
+      final me = await AccountRepository(dio).me();
+      await FinanceRepository(dio).removeMember(2, me.id);
+
+      // Only the right to bill it is skipped, and only while it stays put.
+      await queue.updateItem(added.id, manualStart: true);
+      final after = (await queue.fetch()).firstWhere((i) => i.id == added.id);
+      expect(after.costCenterId, 2);
+      expect(after.costCenterName, added.costCenterName);
     });
 
     test(

@@ -91,6 +91,7 @@ QueueItem _$QueueItemFromJson(Map<String, dynamic> json) => QueueItem(
   createdById: (json['created_by_id'] as num?)?.toInt(),
   createdByUsername: json['created_by_username'] as String?,
   costCenterId: (json['cost_center_id'] as num?)?.toInt(),
+  costCenterName: json['cost_center_name'] as String?,
 );
 
 ColorSubstitution _$ColorSubstitutionFromJson(Map<String, dynamic> json) =>

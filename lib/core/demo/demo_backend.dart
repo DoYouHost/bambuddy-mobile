@@ -1070,13 +1070,23 @@ class DemoBackend {
 
   /// `validate_print_budget` for a job of [cost] booked to [costCenterId], when
   /// the server has billing on (it does, in the demo).
-  DemoResult? _budgetRefusal(Object? costCenterId, double cost) =>
+  DemoResult? _budgetRefusal(
+    Object? costCenterId,
+    double cost, {
+    bool checkAccess = true,
+  }) =>
       // A fork has no billing: its settings carry no flag and its print form
       // sends no cost center, so nothing is refused for the want of one.
       flavor != ServerFlavor.printbuddy &&
           {..._settings, ..._settingsWrites}['billing_enabled'] == true
-      ? _finance.budgetRefusal(costCenterId, cost)
+      ? _finance.budgetRefusal(costCenterId, cost, checkAccess: checkAccess)
       : null;
+
+  /// A queue row as served: the center's name beside its id (#4026).
+  Map<String, dynamic> _queueRow(Map<String, dynamic> item) => {
+    ...item,
+    'cost_center_name': _finance.centerName(item['cost_center_id']),
+  };
 
   /// A job's cost as the demo works it out: the filament at the rate the
   /// archives are priced with, times the copies.
@@ -5057,7 +5067,7 @@ class DemoBackend {
         final status = q['status'];
         return demoOk([
           for (final item in [?_printingRow, ..._queue])
-            if (status == null || item['status'] == status) item,
+            if (status == null || item['status'] == status) _queueRow(item),
         ]);
       }
       if (m == 'POST') {
@@ -5183,18 +5193,22 @@ class DemoBackend {
     final item = rowById(_queue, itemId);
     if (item == null) return demoNotFound();
     // One row, which the watch's queue reads before a start or a mapping.
-    if (m == 'GET' && s.length == 2) return demoOk(item);
+    if (m == 'GET' && s.length == 2) return demoOk(_queueRow(item));
     if (m == 'DELETE') {
       _queue.remove(item);
       return demoOk(const {'ok': true});
     }
     if (m == 'PATCH') {
-      // Every edit is checked against the cost center it will have, as
-      // `update_queue_item` does.
+      // Every edit is checked against the budget of the center it will have;
+      // the right to bill it only when the job moves (`update_queue_item`).
       final center = body.containsKey('cost_center_id')
           ? body['cost_center_id']
           : item['cost_center_id'];
-      final overBudget = _budgetRefusal(center, _jobCost(item));
+      final overBudget = _budgetRefusal(
+        center,
+        _jobCost(item),
+        checkAccess: center != item['cost_center_id'],
+      );
       if (overBudget != null) return overBudget;
       if (_labelRefusal(body['label']) case final refused?) return refused;
       // As `update_queue_item`: a new list is judged against the job it ends

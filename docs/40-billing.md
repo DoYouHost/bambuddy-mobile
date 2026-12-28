@@ -42,6 +42,14 @@ A job that already has a center is never blocked by any of this: the server keep
 stored center on a PATCH that omits it. `_costCenterRequired` is "a new job, or one
 queued before billing".
 
+**An edit keeps the job's center until another is picked**, and sends `cost_center_id`
+only then (maziggy/bambuddy#4026). The editor need not be allowed to bill that center: it
+is an option of the select anyway, named by the item's `cost_center_name` (`#<id>` on a
+server before 1.4.1, which sends none), in `pick`, `none` and `refused`, with no budget
+warning since the list says nothing about it. Falling back to the editor's default there
+moved other people's jobs on any unrelated save. A server before 1.4.1 refuses such an edit
+(403) instead of saving it. Unlike the web, an admin's select does not list every center.
+
 ## Where a job gets its center without the form
 
 - **The library's bulk "Add to queue"** (`POST /library/files/add-to-queue`) takes no

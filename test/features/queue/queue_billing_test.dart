@@ -122,6 +122,7 @@ void main() {
     QueueItem? item,
     FutureOr<List<CostCenter>?> Function()? centers,
     bool billing = true,
+    double textScale = 1,
   }) async {
     // Tall enough that the whole form is built: the section sits below the fold.
     usePhoneWindow(tester, dp: 2400);
@@ -129,6 +130,7 @@ void main() {
       queueFormScreen(
         item ?? archiveDraft(),
         mode: item == null ? QueueEditMode.create : QueueEditMode.edit,
+        textScale: textScale,
         extra: [
           serverUiFlagsProvider.overrideWith(
             (ref) async => {'billing_enabled': billing},
@@ -142,13 +144,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  QueueItem queued({int? costCenter}) => QueueItem.fromJson({
+  QueueItem queued({int? costCenter, String? name}) => QueueItem.fromJson({
     'id': 5,
     'position': 1,
     'status': 'pending',
     'printer_id': 1,
     'archive_id': 77,
     'cost_center_id': costCenter,
+    'cost_center_name': name,
   });
 
   Future<void> pick(WidgetTester tester, String name) async {
@@ -225,7 +228,7 @@ void main() {
 
       await submitQueueForm(tester, edit: true);
 
-      expect(capturedBody?['cost_center_id'], 2);
+      expect(capturedBody?.containsKey('cost_center_id'), isFalse);
     });
 
     testWidgets('gives an item queued before billing one on its edit', (
@@ -238,6 +241,98 @@ void main() {
 
       expect(capturedBody?['cost_center_id'], 2);
     });
+  });
+
+  group('an edit of a job on a center the editor may not bill', () {
+    Future<void> saveAnotherSetting(WidgetTester tester) async {
+      await tester.ensureVisible(byLogId('queue_edit.require_previous'));
+      await tester.tap(byLogId('queue_edit.require_previous'));
+      await tester.pumpAndSettle();
+      await submitQueueForm(tester, edit: true);
+      expect(capturedBody?['require_previous_success'], isTrue);
+    }
+
+    Future<void> open(
+      WidgetTester tester, {
+      String? name = 'Theirs',
+      FutureOr<List<CostCenter>?> Function()? centers,
+    }) => pump(
+      tester,
+      item: queued(costCenter: 3, name: name),
+      centers: centers ?? () => [alice, workshop],
+    );
+
+    testWidgets('keeps it, and does not send it', (tester) async {
+      await open(tester);
+
+      expect(find.text('Theirs'), findsOneWidget);
+      // Its budget is not the editor's to see.
+      expect(find.text(pl.queueCostCenterUnlimited), findsNothing);
+      expect(find.text(pl.queueInsufficientBudget), findsNothing);
+
+      await saveAnotherSetting(tester);
+
+      expect(capturedBody?.containsKey('cost_center_id'), isFalse);
+    });
+
+    testWidgets('names it by its id where the server sends no name', (
+      tester,
+    ) async {
+      await open(tester, name: null);
+
+      expect(find.text('#3'), findsOneWidget);
+    });
+
+    testWidgets('sends another one once picked', (tester) async {
+      await open(tester);
+
+      await pick(tester, 'Workshop');
+      await submitQueueForm(tester, edit: true);
+
+      expect(capturedBody?['cost_center_id'], 2);
+    });
+
+    testWidgets('sends nothing after picking another and then it back', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await pick(tester, 'Workshop');
+      await pick(tester, 'Theirs');
+      await saveAnotherSetting(tester);
+
+      expect(capturedBody?.containsKey('cost_center_id'), isFalse);
+    });
+
+    for (final (who, centers) in <(String, List<CostCenter>?)>[
+      ('with no center of their own', const []),
+      ('who may not list centers', null),
+    ]) {
+      testWidgets('shows it to an editor $who', (tester) async {
+        await open(tester, centers: () => centers);
+
+        expect(find.text('Theirs'), findsOneWidget);
+        expect(find.text(pl.queueBillingNoCostCenter), findsNothing);
+        expect(find.text(pl.queueBillingCostCentersRefused), findsNothing);
+
+        await saveAnotherSetting(tester);
+
+        expect(capturedBody?.containsKey('cost_center_id'), isFalse);
+      });
+    }
+
+    for (final scale in testTextScales) {
+      testWidgets('fits a long name at ${scale}x text', (tester) async {
+        await pump(
+          tester,
+          item: queued(costCenter: 3, name: 'Robotics club, second floor ' * 3),
+          textScale: scale,
+        );
+
+        expect(_costCenterField, findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   group('the cost preview', () {

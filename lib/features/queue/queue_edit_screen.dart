@@ -186,7 +186,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   late bool _requireManualStart;
 
   /// The cost center the user picked; null until they do, and then the form
-  /// follows [_selectedCostCenter]'s fallback. Starts at the item's own.
+  /// follows [_shownCostCenterId]'s fallback. Starts at the item's own.
   late int? _costCenterId = widget.item.costCenterId;
 
   /// [awaitingReviewProvider] as [_submit] found it, for the payload builders
@@ -878,16 +878,25 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       costCenterAllowsCreate(_costCenterState(watch: true).step) ||
       !_costCenterRequired;
 
-  /// The center Save sends: what the user picked if it is still on offer, else
-  /// the web's default. Null when there is nothing to choose from.
-  CostCenter? _selectedCostCenter(List<CostCenter> centers) =>
-      selectedCostCenter(centers, _costCenterId);
+  /// The center an edit keeps until another is picked.
+  int? get _storedCostCenterId =>
+      widget._isCreate ? null : widget.item.costCenterId;
 
-  /// `cost_center_id` for the write, or null to leave the key out: on a server
-  /// without billing, where the field is not read, and wherever there is no
-  /// center to offer — an item that already has one keeps it server-side.
-  int? get _costCenterPayload =>
-      _selectedCostCenter(_costCenterState(watch: false).centers)?.id;
+  /// The center the form shows: the pick while it is on offer, else the item's
+  /// own, else the web's default. The item's own may be missing from [centers]:
+  /// the editor need not be allowed to bill it.
+  int? _shownCostCenterId(List<CostCenter> centers) =>
+      centers.any((c) => c.id == _costCenterId)
+      ? _costCenterId
+      : _storedCostCenterId ?? selectedCostCenter(centers, null)?.id;
+
+  /// `cost_center_id` for the write, or null to leave the key out: where there
+  /// is no center to offer, and on an edit that keeps the item's own. The server
+  /// keeps it then, and one before 1.4.1 does too.
+  int? get _costCenterPayload {
+    final id = _shownCostCenterId(_costCenterState(watch: false).centers);
+    return id == _storedCostCenterId ? null : id;
+  }
 
   /// Why the job cannot be saved, said before the form is filled in. Only for
   /// a job that needs a center: an item that has one is not blocked by this.
@@ -930,6 +939,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         ],
       ),
       CostCenterStep.pick => _costCenterPicker(l10n, t, state.centers),
+      // As the web: the job's center is shown to an editor with none to offer.
+      CostCenterStep.none || CostCenterStep.refused
+          when _storedCostCenterId != null =>
+        _costCenterPicker(l10n, t, const []),
       _ => null,
     };
     return body == null
@@ -946,29 +959,31 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     DashTokens t,
     List<CostCenter> centers,
   ) {
-    final selected = _selectedCostCenter(centers);
+    final shown = _shownCostCenterId(centers);
+    // Null for a kept center that is not listed: nothing is known of its budget.
+    final selected = centers.where((c) => c.id == shown).firstOrNull;
+    final stored = _storedCostCenterId;
     String label(CostCenter c) =>
         c.isPrivate ? l10n.queueCostCenterPersonal(c.name) : c.name;
+    DropdownMenuEntry<int> entry(int id, String text) => DropdownMenuEntry(
+      value: id,
+      label: text,
+      // A center's name is the user's own words, so every row is one id — see
+      // `dashAnyOrOne`.
+      labelWidget: logTag('queue_edit.cost_center.option', Text(text)),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         dashCombo<int>(
           context,
           id: 'queue_edit.cost_center',
-          initialSelection: selected?.id,
+          initialSelection: shown,
           onSelected: (v) => setState(() => _costCenterId = v),
           entries: [
-            for (final c in centers)
-              DropdownMenuEntry(
-                value: c.id,
-                label: label(c),
-                // A center's name is the user's own words, so every row is one
-                // id — see `dashAnyOrOne`.
-                labelWidget: logTag(
-                  'queue_edit.cost_center.option',
-                  Text(label(c)),
-                ),
-              ),
+            if (stored != null && !centers.any((c) => c.id == stored))
+              entry(stored, widget.item.costCenterName ?? '#$stored'),
+            for (final c in centers) entry(c.id, label(c)),
           ],
         ),
         if (selected?.budget == CostCenterBudget.none)

@@ -91,6 +91,7 @@ class QueueItem {
     this.createdById,
     this.createdByUsername,
     this.costCenterId,
+    this.costCenterName,
   });
 
   factory QueueItem.fromJson(Map<String, dynamic> json) =>
@@ -370,6 +371,10 @@ class QueueItem {
   /// on, every create, edit and start of an item without one is refused
   /// (`finance_budget.py::validate_print_budget`).
   final int? costCenterId;
+
+  /// That center's name, for an editor who may not list it
+  /// (maziggy/bambuddy#4026). Absent on servers before 1.4.1.
+  final String? costCenterName;
 
   /// Cross-model alternatives in priority order (server #671) — several sliced
   /// files, one job, whichever printer frees up first. Empty for every ordinary
