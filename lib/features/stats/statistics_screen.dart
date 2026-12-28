@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +10,8 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/dash_async.dart';
 import '../common/pick_date_range.dart';
+import '../common/section_card.dart';
+import '../common/stat_row.dart';
 import 'stats_common.dart';
 import 'stats_motion.dart';
 import 'stats_providers.dart';
@@ -300,20 +304,7 @@ class _StatsBody extends ConsumerWidget {
       children: [
         rising('overview', 0, _OverviewCard(data: data)),
         const SizedBox(height: DashSpace.md),
-        rising(
-          'rates',
-          1,
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: _SuccessRateCard(data: data)),
-                const SizedBox(width: DashSpace.md),
-                Expanded(child: _TimeAccuracyCard(data: data)),
-              ],
-            ),
-          ),
-        ),
+        rising('rates', 1, _RateCards(data: data)),
         const SizedBox(height: DashSpace.md),
         rising('failures', 2, const FailureAnalysisCard()),
         // Its own data, not the slim list's, so it does not wait for that.
@@ -376,82 +367,48 @@ class _OverviewCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     return SectionCard(
+      icon: Icons.insights_outlined,
       title: l10n.statsOverview,
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _StatTile(
-                  icon: Icons.view_in_ar_outlined,
-                  label: l10n.statsTotalPrints,
-                  value: '${data.totalPrints}',
-                ),
-              ),
-              Expanded(
-                child: _StatTile(
-                  icon: Icons.schedule,
-                  label: l10n.statsPrintTime,
-                  value: l10n.statsHours(fmtNum(data.totalPrintTimeHours)),
-                ),
-              ),
-            ],
+          StatRow(
+            icon: Icons.view_in_ar_outlined,
+            label: l10n.statsTotalPrints,
+            value: '${data.totalPrints}',
           ),
-          const SizedBox(height: DashSpace.md),
-          Row(
-            children: [
-              Expanded(
-                child: _StatTile(
-                  icon: Icons.inventory_2_outlined,
-                  label: l10n.statsFilamentUsed,
-                  value: fmtGrams(data.totalFilamentGrams),
-                ),
-              ),
-              Expanded(
-                child: _StatTile(
-                  icon: Icons.payments_outlined,
-                  label: l10n.statsFilamentCost,
-                  value: fmtNum(data.totalCost),
-                ),
-              ),
-            ],
+          StatRow(
+            icon: Icons.schedule,
+            label: l10n.statsPrintTime,
+            value: l10n.statsHours(fmtNum(data.totalPrintTimeHours)),
           ),
-          const SizedBox(height: DashSpace.md),
-          Row(
-            children: [
-              Expanded(
-                child: _StatTile(
-                  icon: Icons.bolt_outlined,
-                  label: l10n.statsEnergyUsed,
-                  value: '${fmtNum(data.totalEnergyKwh)} kWh',
-                ),
-              ),
-              Expanded(
-                child: _StatTile(
-                  icon: Icons.electrical_services,
-                  label: l10n.statsEnergyCost,
-                  value: fmtNum(data.totalEnergyCost),
-                ),
-              ),
-            ],
+          StatRow(
+            icon: Icons.inventory_2_outlined,
+            label: l10n.statsFilamentUsed,
+            value: fmtGrams(data.totalFilamentGrams),
+          ),
+          StatRow(
+            icon: Icons.payments_outlined,
+            label: l10n.statsFilamentCost,
+            value: fmtNum(data.totalCost),
+          ),
+          StatRow(
+            icon: Icons.bolt_outlined,
+            label: l10n.statsEnergyUsed,
+            value: '${fmtNum(data.totalEnergyKwh)} kWh',
+          ),
+          StatRow(
+            icon: Icons.electrical_services,
+            label: l10n.statsEnergyCost,
+            value: fmtNum(data.totalEnergyCost),
           ),
           // Only once a printer has a wear rate, as on the web: without one
-          // the tile would read zero on every install forever.
-          if (data.totalWearCost > 0) ...[
-            const SizedBox(height: DashSpace.md),
-            Row(
-              children: [
-                Expanded(
-                  child: _StatTile(
-                    icon: Icons.build_outlined,
-                    label: l10n.statsWearCost,
-                    value: fmtNum(data.totalWearCost),
-                  ),
-                ),
-                const Spacer(),
-              ],
+          // the row would read zero on every install forever.
+          if (data.totalWearCost > 0)
+            StatRow(
+              icon: Icons.build_outlined,
+              label: l10n.statsWearCost,
+              value: fmtNum(data.totalWearCost),
             ),
-          ],
           if (data.energyDataWarmingUp) ...[
             const SizedBox(height: DashSpace.sm),
             Row(
@@ -469,22 +426,12 @@ class _OverviewCard extends StatelessWidget {
             ),
           ],
           Divider(height: DashSize.d24, color: t.hairline),
-          Row(
-            children: [
-              Icon(
-                Icons.summarize_outlined,
-                size: DashIcon.xl,
-                color: t.accentGreenInk,
-              ),
-              const SizedBox(width: DashSpace.md),
-              Expanded(child: Text(l10n.statsTotalCost, style: t.body)),
-              DashRollingText(
-                fmtNum(
-                  data.totalCost + data.totalEnergyCost + data.totalWearCost,
-                ),
-                style: t.monoTitle,
-              ),
-            ],
+          StatRow(
+            icon: Icons.summarize_outlined,
+            label: l10n.statsTotalCost,
+            value: fmtNum(
+              data.totalCost + data.totalEnergyCost + data.totalWearCost,
+            ),
           ),
         ],
       ),
@@ -492,52 +439,87 @@ class _OverviewCard extends StatelessWidget {
   }
 }
 
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
+// ── Success rate / Time accuracy (ring gauges) ────────────────────────────
 
-  final IconData icon;
-  final String label;
-  final String value;
+/// The two gauges side by side, or one under the other where half the screen
+/// no longer holds their titles and legends (large text, narrow window).
+class _RateCards extends StatefulWidget {
+  const _RateCards({required this.data});
+
+  final ArchiveStats data;
+
+  @override
+  State<_RateCards> createState() => _RateCardsState();
+}
+
+class _RateCardsState extends State<_RateCards> {
+  // The cards change parents when the layout flips (rotation, split screen);
+  // keyed, their gauges carry on instead of starting over.
+  final _successKey = GlobalKey();
+  final _accuracyKey = GlobalKey();
+
+  /// The narrowest window, per unit of text scale, that fits two cards.
+  static const _sideBySideWidth = 340.0;
+
+  /// Whether the longest word of either title fits half the screen: which word
+  /// that is depends on the language ("Zeitgenauigkeit").
+  bool _titlesFit(BuildContext context, double width) {
+    final l10n = AppLocalizations.of(context);
+    // Measured as `Text` will draw it, the system's spacing overrides included.
+    final style = DefaultTextStyle.of(context).style
+        .merge(DashTokens.of(context).titleSm)
+        .copyWith(
+          letterSpacing: MediaQuery.maybeLetterSpacingOverrideOf(context),
+          wordSpacing: MediaQuery.maybeWordSpacingOverrideOf(context),
+        );
+    final room =
+        (width - screenListPadding(context).horizontal - DashSpace.md) / 2 -
+        SectionCard.titleInsetOf(context);
+    return [l10n.statsSuccessRate, l10n.statsTimeAccuracy].every((title) {
+      final painter = TextPainter(
+        text: TextSpan(text: title, style: style),
+        textDirection: Directionality.of(context),
+        locale: Localizations.maybeLocaleOf(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final longestWord = painter.minIntrinsicWidth;
+      painter.dispose();
+      return longestWord <= room;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    return Row(
-      children: [
-        Icon(icon, size: DashIcon.xl, color: t.accentGreenInk),
-        const SizedBox(width: DashSpace.md),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.micro,
-              ),
-              DashRollingText(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: t.monoTitle,
-              ),
-            ],
-          ),
-        ),
-      ],
+    // Never below 1: the ring does not shrink with the text.
+    final scale = math.max(1.0, MediaQuery.textScalerOf(context).scale(1));
+    final success = _SuccessRateCard(key: _successKey, data: widget.data);
+    final accuracy = _TimeAccuracyCard(key: _accuracyKey, data: widget.data);
+    final width = MediaQuery.sizeOf(context).width;
+    if (width < _sideBySideWidth * scale || !_titlesFit(context, width)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          success,
+          const SizedBox(height: DashSpace.md),
+          accuracy,
+        ],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: success),
+          const SizedBox(width: DashSpace.md),
+          Expanded(child: accuracy),
+        ],
+      ),
     );
   }
 }
 
-// ── Success rate / Time accuracy (ring gauges) ────────────────────────────
-
 class _SuccessRateCard extends StatelessWidget {
-  const _SuccessRateCard({required this.data});
+  const _SuccessRateCard({super.key, required this.data});
 
   final ArchiveStats data;
 
@@ -547,6 +529,7 @@ class _SuccessRateCard extends StatelessWidget {
     final t = DashTokens.of(context);
     final rate = data.successRate;
     return SectionCard(
+      icon: Icons.check_circle_outline,
       title: l10n.statsSuccessRate,
       child: SizedBox(
         width: double.infinity,
@@ -590,7 +573,7 @@ class _SuccessRateCard extends StatelessWidget {
 }
 
 class _TimeAccuracyCard extends StatelessWidget {
-  const _TimeAccuracyCard({required this.data});
+  const _TimeAccuracyCard({super.key, required this.data});
 
   final ArchiveStats data;
 
@@ -600,6 +583,7 @@ class _TimeAccuracyCard extends StatelessWidget {
     final t = DashTokens.of(context);
     final acc = data.averageTimeAccuracy;
     return SectionCard(
+      icon: Icons.speed,
       title: l10n.statsTimeAccuracy,
       child: SizedBox(
         width: double.infinity,

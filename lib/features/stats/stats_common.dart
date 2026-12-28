@@ -33,54 +33,6 @@ extension StatMetricValue on StatMetric {
   };
 }
 
-/// Section card with fixed header — common wrapper for all widgets.
-class SectionCard extends StatelessWidget {
-  const SectionCard({
-    super.key,
-    required this.title,
-    required this.child,
-    this.trailing,
-    this.stackTrailing = false,
-  });
-
-  final String title;
-  final Widget child;
-  final Widget? trailing;
-
-  /// For a [trailing] control that fills the width it is given (a
-  /// `SegmentedButton`): at large text it goes under the title, spanning the
-  /// card, instead of squeezing the title to nothing beside it.
-  final bool stackTrailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.all(DashSpace.lg),
-      decoration: t.cardBox,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (stackTrailing && trailing != null)
-            BesideOrBelow(
-              label: Text(title, style: t.titleSm),
-              control: trailing!,
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: Text(title, style: t.titleSm)),
-                ?trailing,
-              ],
-            ),
-          const SizedBox(height: DashSpace.lg),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
 /// Metric toggle (Weight / Prints / Time) as compact SegmentedButton.
 class MetricToggle extends StatelessWidget {
   const MetricToggle({super.key, required this.value, required this.onChanged});

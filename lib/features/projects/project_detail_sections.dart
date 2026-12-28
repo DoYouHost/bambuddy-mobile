@@ -20,66 +20,15 @@ import 'project_common.dart';
 import '../files/library_thumbnail.dart';
 import '../queue/queue_edit_screen.dart';
 import 'projects_providers.dart';
+import '../common/section_card.dart';
 import '../common/web_link.dart';
 import '../queue/queue_drafts.dart';
 
-/// Card wrapper for a detail section: header (icon + title + optional action)
-/// over its body. Matches the web's stacked-card layout.
-class SectionCard extends StatelessWidget {
-  const SectionCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.child,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final Widget child;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    return Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: DashSpace.gutter,
-        vertical: DashSpace.sm,
-      ),
-      padding: const EdgeInsets.fromLTRB(
-        DashSpace.lg,
-        DashSpace.md,
-        DashSpace.md,
-        DashSpace.md,
-      ),
-      decoration: t.cardBox,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // The action drops under the title when the two do not fit one line.
-          OverflowBar(
-            alignment: MainAxisAlignment.spaceBetween,
-            overflowAlignment: OverflowBarAlignment.end,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: DashIcon.md, color: t.accentGreenInk),
-                  const SizedBox(width: DashSpace.sm),
-                  Flexible(child: Text(title, style: t.titleSm)),
-                ],
-              ),
-              ?action,
-            ],
-          ),
-          const SizedBox(height: DashSpace.sm),
-          child,
-        ],
-      ),
-    );
-  }
-}
+/// The detail list insets nothing: each card brings its own place in it.
+const projectCardMargin = EdgeInsets.symmetric(
+  horizontal: DashSpace.gutter,
+  vertical: DashSpace.sm,
+);
 
 /// Green "ghost" action button used in a [SectionCard] header (link folder,
 /// upload attachment, add BOM item, edit the notes).
@@ -124,6 +73,7 @@ class ProjectFilesSection extends ConsumerWidget {
     final mayLink = ref.watch(permissionProvider(Permissions.libraryUpdateAll));
 
     return SectionCard(
+      margin: projectCardMargin,
       icon: Icons.folder_open_outlined,
       title: l10n.projectTabFiles,
       action: mayLink
@@ -708,6 +658,7 @@ class ProjectAttachmentsSection extends ConsumerWidget {
     final t = DashTokens.of(context);
     final files = project.attachments;
     return SectionCard(
+      margin: projectCardMargin,
       icon: Icons.attach_file,
       title: l10n.projectTabAttachments,
       action: sectionCardAction(
@@ -837,6 +788,7 @@ class ProjectBomSection extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final async = ref.watch(projectBomProvider(projectId));
     return SectionCard(
+      margin: projectCardMargin,
       icon: Icons.shopping_cart_outlined,
       title: l10n.projectTabBom,
       action: sectionCardAction(
@@ -962,6 +914,7 @@ class ProjectTimelineSection extends ConsumerWidget {
     final t = DashTokens.of(context);
     final async = ref.watch(projectTimelineProvider(projectId));
     return SectionCard(
+      margin: projectCardMargin,
       icon: Icons.history,
       title: l10n.projectTabTimeline,
       child: dashAsyncStrip(

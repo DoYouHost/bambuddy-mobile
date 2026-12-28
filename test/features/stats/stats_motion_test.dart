@@ -8,7 +8,7 @@ import 'package:bambuddy_mobile/core/models/failure_analysis.dart';
 import 'package:bambuddy_mobile/core/models/supplier.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/common/progress_ring.dart';
-import 'package:bambuddy_mobile/features/stats/stats_common.dart';
+import 'package:bambuddy_mobile/features/common/section_card.dart';
 import 'package:bambuddy_mobile/features/stats/stats_computed.dart';
 import 'package:bambuddy_mobile/features/stats/stats_heat_grid.dart';
 import 'package:bambuddy_mobile/features/stats/stats_motion.dart';

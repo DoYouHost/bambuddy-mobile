@@ -16,6 +16,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/dash_async.dart';
 import '../common/print_run_labels.dart';
+import '../common/section_card.dart';
 import 'stats_common.dart';
 import 'stats_computed.dart';
 import 'stats_heat_grid.dart';
@@ -38,11 +39,13 @@ class FailureAnalysisCard extends ConsumerWidget {
     );
     final async = ref.watch(failureAnalysisProvider);
     return SectionCard(
+      icon: Icons.error_outline,
+      iconAction: true,
       title: l10n.statsFailureAnalysis,
       // The causes this card groups by are set per run in the print log, and
       // that is the only place they can be set — so the widget that shows a
       // pile of "Unknown" is also the way to go and name them.
-      trailing: logTag(
+      action: logTag(
         'stats.open_print_log',
         IconButton(
           icon: const Icon(Icons.receipt_long_outlined, size: DashIcon.md),
@@ -184,6 +187,7 @@ class PrintActivityCard extends StatelessWidget {
     String weekdayLabel(int d) => d.isEven ? wd[d] : '';
 
     return SectionCard(
+      icon: Icons.calendar_month_outlined,
       title: l10n.statsPrintActivity,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,6 +368,7 @@ class RecordsCard extends StatelessWidget {
     }
 
     return SectionCard(
+      icon: Icons.emoji_events_outlined,
       title: l10n.statsRecords,
       child: Column(children: rows),
     );
@@ -511,6 +516,7 @@ class SupplierStatsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return _StockStatsCard(
+      icon: Icons.local_shipping_outlined,
       title: l10n.statsBySupplier,
       hint: l10n.statsBySupplierHint,
       failed: l10n.statsBySupplierFailed,
@@ -527,6 +533,7 @@ class MaterialNumberStatsCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return _StockStatsCard(
+      icon: Icons.numbers,
       title: l10n.statsByMaterialNumber,
       hint: l10n.statsByMaterialNumberHint,
       failed: l10n.statsByMaterialNumberFailed,
@@ -540,12 +547,14 @@ class MaterialNumberStatsCard extends ConsumerWidget {
 /// noise. A failed read is shown, because it is not the same answer as "none".
 class _StockStatsCard extends StatelessWidget {
   const _StockStatsCard({
+    required this.icon,
     required this.title,
     required this.hint,
     required this.failed,
     required this.stats,
   });
 
+  final IconData icon;
   final String title;
   final String hint;
   final String failed;
@@ -565,6 +574,7 @@ class _StockStatsCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.md),
       child: SectionCard(
+        icon: icon,
         title: title,
         child: stats.hasError
             ? Text(failed, style: t.bodyPlain.copyWith(color: t.textSecondary))
@@ -632,9 +642,10 @@ class _PrinterStatsCardState extends ConsumerState<PrinterStatsCard> {
     );
 
     return SectionCard(
+      icon: Icons.print_outlined,
       title: l10n.statsByPrinter,
-      stackTrailing: true,
-      trailing: MetricToggle(
+      stackAction: true,
+      action: MetricToggle(
         value: _metric,
         onChanged: (m) => setState(() => _metric = m),
       ),
@@ -668,6 +679,7 @@ class FilamentTrendsHeader extends StatelessWidget {
         ? 0.0
         : stats.totalFilamentGrams / stats.totalPrints;
     return SectionCard(
+      icon: Icons.trending_up,
       title: l10n.statsFilamentTrends,
       child: Row(
         children: [
@@ -721,6 +733,7 @@ class UsageOverTimeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _OverTimeChart(
+    icon: Icons.show_chart,
     title: AppLocalizations.of(context).statsUsageOverTime,
     points: data.usageOverTime,
     fmt: fmt,
@@ -742,6 +755,7 @@ class EnergyOverTimeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _OverTimeChart(
+    icon: Icons.electric_bolt,
     title: AppLocalizations.of(context).statsEnergyOverTime,
     points: data.energyOverTime,
     fmt: fmt,
@@ -754,6 +768,7 @@ class EnergyOverTimeCard extends StatelessWidget {
 
 class _OverTimeChart extends StatelessWidget {
   const _OverTimeChart({
+    required this.icon,
     required this.title,
     required this.points,
     required this.fmt,
@@ -761,6 +776,7 @@ class _OverTimeChart extends StatelessWidget {
     required this.formatY,
   });
 
+  final IconData icon;
   final String title;
   final List<MapEntry<DateTime, double>> points;
   final DateTimeFormats fmt;
@@ -774,6 +790,7 @@ class _OverTimeChart extends StatelessWidget {
     final axisStyle = t.monoMicro;
     if (points.length < 2) {
       return SectionCard(
+        icon: icon,
         title: title,
         child: SizedBox(
           height: DashSize.d64,
@@ -796,6 +813,7 @@ class _OverTimeChart extends StatelessWidget {
     final maxY = points.fold<double>(1, (m, e) => math.max(m, e.value));
 
     return SectionCard(
+      icon: icon,
       title: title,
       child: SizedBox(
         height: DashSize.d192,
@@ -956,9 +974,10 @@ class _ByMaterialCardState extends State<ByMaterialCard> {
     );
 
     return SectionCard(
+      icon: Icons.category_outlined,
       title: l10n.statsByMaterialTitle,
-      stackTrailing: true,
-      trailing: MetricToggle(
+      stackAction: true,
+      action: MetricToggle(
         value: _metric,
         onChanged: (m) => setState(() => _metric = m),
       ),
@@ -996,6 +1015,7 @@ class SuccessByMaterialCard extends StatelessWidget {
     final entries = data.byMaterial.entries.toList()
       ..sort((a, b) => b.value.successRate.compareTo(a.value.successRate));
     return SectionCard(
+      icon: Icons.task_alt,
       title: l10n.statsSuccessByMaterial,
       child: BarList(
         motionId: 'success_by_material',
@@ -1028,6 +1048,7 @@ class ColorDistributionCard extends StatelessWidget {
       ..sort((a, b) => b.value.compareTo(a.value));
     if (entries.isEmpty) {
       return SectionCard(
+        icon: Icons.palette_outlined,
         title: l10n.statsColorDistribution,
         child: SizedBox(
           height: DashSize.d48,
@@ -1060,6 +1081,7 @@ class ColorDistributionCard extends StatelessWidget {
     final drawn = entries.where((e) => e.value / total >= sliverShare);
 
     return SectionCard(
+      icon: Icons.palette_outlined,
       title: l10n.statsColorDistribution,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1426,6 +1448,7 @@ class DurationHistogramCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return SectionCard(
+      icon: Icons.timelapse,
       title: l10n.statsPrintDuration,
       child: _BarHistogram(
         id: 'duration_histogram',
@@ -1454,9 +1477,10 @@ class _HabitsCardState extends State<HabitsCard> {
     final l10n = AppLocalizations.of(context);
     final labels = widget.fmt.shortWeekdaysMondayFirst;
     return SectionCard(
+      icon: Icons.event_repeat_outlined,
       title: l10n.statsPrintHabits,
-      stackTrailing: true,
-      trailing: MetricToggle(
+      stackAction: true,
+      action: MetricToggle(
         value: _metric,
         onChanged: (m) => setState(() => _metric = m),
       ),
@@ -1481,6 +1505,7 @@ class TimeOfDayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return SectionCard(
+      icon: Icons.schedule,
       title: l10n.statsPrintTimeOfDay,
       child: _BarHistogram(
         id: 'time_of_day_histogram',
