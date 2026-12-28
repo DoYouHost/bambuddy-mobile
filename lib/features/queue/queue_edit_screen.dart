@@ -1087,7 +1087,8 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               CopiesRow(
-                area: 'queue_edit',
+                lessId: 'queue_edit.copies_down',
+                moreId: 'queue_edit.copies_up',
                 label: l10n.queueEditCopies,
                 value: _copies,
                 max: _maxCopies,

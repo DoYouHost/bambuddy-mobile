@@ -4,23 +4,24 @@ import 'package:flutter/widgets.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 
-/// How many copies, from 1 to [max]: the label and its stepper on one line. The
-/// buttons are logged as `<area>.copies_down` and `<area>.copies_up`.
+/// How many copies, from 1 to [max]: the label and its stepper on one line.
 class CopiesRow extends StatelessWidget {
   const CopiesRow({
     super.key,
-    required this.area,
     required this.label,
     required this.value,
     required this.max,
     required this.onChanged,
+    required this.lessId,
+    required this.moreId,
   });
 
-  final String area;
   final String label;
   final int value;
   final int max;
   final ValueChanged<int> onChanged;
+  final String lessId;
+  final String moreId;
 
   @override
   Widget build(BuildContext context) {
@@ -35,8 +36,8 @@ class CopiesRow extends StatelessWidget {
           onChanged: onChanged,
           lessTooltip: l10n.copiesLess,
           moreTooltip: l10n.copiesMore,
-          lessId: '$area.copies_down',
-          moreId: '$area.copies_up',
+          lessId: lessId,
+          moreId: moreId,
         ),
       ],
     );

@@ -12,20 +12,27 @@ import 'dash_async.dart';
 String rollLengthText(double value) =>
     value == value.roundToDouble() ? '${value.round()}' : '$value';
 
+/// The diagnostic ids of one sheet's [RollFields].
+typedef RollFieldIds = ({
+  String tape,
+  String tapeOption,
+  String length,
+  String lengthFixed,
+});
+
 /// The tape of a roll label and how long each label is cut (server #3612);
-/// die-cut labels have their own length. [area] names the sheet, for the
-/// diagnostic ids.
+/// die-cut labels have their own length.
 class RollFields extends ConsumerWidget {
   const RollFields({
     super.key,
-    required this.area,
+    required this.ids,
     required this.tape,
     required this.length,
     required this.onTape,
     required this.onLength,
   });
 
-  final String area;
+  final RollFieldIds ids;
   final String tape;
 
   /// What is typed; ignored for die-cut labels.
@@ -43,7 +50,7 @@ class RollFields extends ConsumerWidget {
       children: [
         dashCombo<String>(
           context,
-          id: '$area.tape',
+          id: ids.tape,
           label: Text(l10n.labelRollMedia),
           textStyle: t.body,
           initialSelection: tape,
@@ -58,7 +65,7 @@ class RollFields extends ConsumerWidget {
                 DropdownMenuEntry(
                   value: item.id,
                   label: item.label,
-                  labelWidget: logTag('$area.tape.option', Text(item.label)),
+                  labelWidget: logTag(ids.tapeOption, Text(item.label)),
                 ),
           ],
         ),
@@ -70,7 +77,7 @@ class RollFields extends ConsumerWidget {
             enabled: false,
             style: t.bodyStrong,
             decoration: dashFieldDecoration(t, labelText: l10n.labelRollLength),
-          ).tagged('$area.length_fixed')
+          ).tagged(ids.lengthFixed)
         else
           TextField(
             controller: length,
@@ -87,7 +94,7 @@ class RollFields extends ConsumerWidget {
                       : null,
                 ),
             onChanged: onLength,
-          ).tagged('$area.length'),
+          ).tagged(ids.length),
       ],
     );
   }

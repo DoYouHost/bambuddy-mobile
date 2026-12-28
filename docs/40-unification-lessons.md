@@ -74,7 +74,7 @@ is the map and the decisions.
 | `mockActiveQueue`, `expectPrinterSave`: the queue screen's two opening reads; the edit-printer form's check and save | [queue_fakes.dart](../test/features/queue/queue_fakes.dart), [edit_printer_expect.dart](../test/features/dashboard/edit_printer_expect.dart) |
 | `textScaled(scale)`: the `builder:` for a run at 150 % or 200 % text, for `plApp` and `pumpPhone` | [test/helpers.dart](../test/helpers.dart) |
 | `mintContractApiKey`, `apiKeyClient`, `contractApiKeyDio`: a contract test's API key, waited for until committed and deleted with the test; `firstRequest`: what the server published to the stand-in printer | [test/contract/contract_harness.dart](../test/contract/contract_harness.dart) |
-| `CopiesRow`: "how many copies" as a label and its stepper on one line, from the queue form and both label sheets; `area` builds the diagnostic ids | [copies_row.dart](../lib/features/common/copies_row.dart) |
+| `CopiesRow`: "how many copies" as a label and its stepper on one line, from the queue form and both label sheets | [copies_row.dart](../lib/features/common/copies_row.dart) |
 | `nozzleFlowName`, `slicedNozzleLabel`, `fittedNozzleLabel`: a nozzle's flow, and size with flow, for what a file was sliced for and what a rack position holds. Naming only: which position fits stays with `rackSlotFits`, which knows just standard and high flow, as the web does | [nozzle_labels.dart](../lib/features/common/nozzle_labels.dart) |
 
 ## Traps that cost real debugging

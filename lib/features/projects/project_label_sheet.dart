@@ -173,7 +173,8 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
           ).tagged('project_label.note'),
           const SizedBox(height: DashSpace.md),
           CopiesRow(
-            area: 'project_label',
+            lessId: 'project_label.copies_down',
+            moreId: 'project_label.copies_up',
             label: l10n.projectLabelCopies,
             value: _copies,
             max: maxServerPrintLabels,
@@ -181,7 +182,12 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
           ),
           const SizedBox(height: DashSpace.md),
           RollFields(
-            area: 'project_label',
+            ids: const (
+              tape: 'project_label.tape',
+              tapeOption: 'project_label.tape.option',
+              length: 'project_label.length',
+              lengthFixed: 'project_label.length_fixed',
+            ),
             tape: tape,
             length: _length,
             onTape: (v) => setState(() => _tape = v),

@@ -141,7 +141,12 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
                 if (isRoll) ...[
                   const SizedBox(height: DashSpace.lg),
                   RollFields(
-                    area: 'label_options',
+                    ids: const (
+                      tape: 'label_options.tape',
+                      tapeOption: 'label_options.tape.option',
+                      length: 'label_options.length',
+                      lengthFixed: 'label_options.length_fixed',
+                    ),
                     tape: tape,
                     length: _length,
                     onTape: (v) => update(prefs.copyWith(rollTape: v)),
@@ -421,7 +426,8 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
     return [
       const SizedBox(height: DashSpace.md),
       CopiesRow(
-        area: 'label_options',
+        lessId: 'label_options.copies_down',
+        moreId: 'label_options.copies_up',
         label: l10n.labelPrinterCopies,
         value: prefs.copies,
         max: labelPrinterMaxCopies,
