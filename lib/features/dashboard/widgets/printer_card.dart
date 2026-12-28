@@ -37,6 +37,7 @@ import '../../../core/notifications/hms_catalog.dart';
 import '../../../core/slicer/loaded_spool_match.dart';
 import '../../../core/settings/ams_view.dart';
 import '../../../core/settings/printer_card_layout.dart';
+import '../../common/nozzle_labels.dart';
 import '../../common/queue_preheat_view.dart';
 import '../external_slot_providers.dart';
 import 'external_slot_sheet.dart';

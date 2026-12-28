@@ -68,11 +68,7 @@ List<FactRow> _nozzleRows(
     null => type,
   };
   final flow = switch (nozzleFlowOf(type)) {
-    NozzleFlow.standard => l10n.nozzleFlowStandard,
-    NozzleFlow.highFlow => l10n.nozzleFlowHigh,
-    NozzleFlow.tpuHighFlow => l10n.nozzleFlowTpuHigh,
-    NozzleFlow.tpu285 => l10n.nozzleFlowTpu285,
-    NozzleFlow.e3dHighFlow => l10n.nozzleFlowE3dHigh,
+    final known? => nozzleFlowName(l10n, known),
     null => '',
   };
   final wear = slot.wear;
