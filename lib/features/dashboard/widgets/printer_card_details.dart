@@ -2579,7 +2579,7 @@ class _SlotActions extends ConsumerWidget {
               controls,
               slot,
               loadTrayId,
-              beforeSend: () => Navigator.of(context).pop(),
+              beforeSend: () => closeOwnRoute(context),
             )
           : null,
       icon: const Icon(Icons.login, size: DashIcon.md),
@@ -3316,7 +3316,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
         from.trayId == slot.trayId) {
       // Already where it is being put. Nothing to send, and asking to move it
       // off itself would be nonsense.
-      Navigator.of(context).pop();
+      closeOwnRoute(context);
       messenger.snack(l10n.inventorySpoolAssigned);
       return;
     }
@@ -3352,7 +3352,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       if (!ok || !context.mounted) return;
     }
 
-    Navigator.of(context).pop();
+    closeOwnRoute(context);
     try {
       final outcome = await ref
           .read(inventoryProvider.notifier)

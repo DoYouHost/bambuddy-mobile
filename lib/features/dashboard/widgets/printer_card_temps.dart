@@ -564,7 +564,6 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
 
   Future<void> _apply(int target) async {
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
@@ -583,9 +582,8 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
         ),
         TempKind.unknown => ActionOutcome.ok,
       };
-      if (!mounted) return;
-      navigator.pop();
-      snackOutcome(messenger, result, l10n);
+      if (mounted) closeOwnRoute(context);
+      if (messenger.mounted) snackOutcome(messenger, result, l10n);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
       rethrow;

@@ -176,13 +176,11 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
 
   Future<void> _run(Future<ActionOutcome> Function() action) async {
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     final result = await action();
-    if (!mounted) return;
-    navigator.pop();
-    snackOutcome(messenger, result, l10n);
+    if (mounted) closeOwnRoute(context);
+    if (messenger.mounted) snackOutcome(messenger, result, l10n);
   }
 
   /// Hands the run to the server's scheduler instead of the printer.
@@ -192,7 +190,6 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
   /// the request — see [detachFrom].
   Future<void> _schedule(DateTime startAfter) async {
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
     final (:providers, :messenger) = detachFrom(context);
     final repository = providers.read(scheduledDryingRepositoryProvider);
     setState(() => _busy = true);
@@ -210,7 +207,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
         startAfter: startAfter,
       );
       providers.invalidate(scheduledDryingsProvider);
-      if (mounted) navigator.pop();
+      if (mounted) closeOwnRoute(context);
       messenger.snack(l10n.ctrlDryScheduled, clearQueue: true);
     } on AppApiException catch (e) {
       showApiFailure(
@@ -272,7 +269,6 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
   /// handles taken before it ([detachFrom]).
   Future<void> _restart() async {
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
     final (:providers, :messenger) = detachFrom(context);
     final controls = providers.read(controlsProvider.notifier);
     final temp = _temp;
@@ -327,7 +323,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
             wanted: true,
           ),
     );
-    if (mounted) navigator.pop();
+    if (mounted) closeOwnRoute(context);
     snackOutcome(messenger, result, l10n);
   }
 

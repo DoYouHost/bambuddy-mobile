@@ -138,6 +138,10 @@ class _FakeRepo implements AmsSlotConfigRepository {
     if (saveError != null) throw saveError!;
   }
 
+  /// Held to answer the reset late; [resetError] then refuses it.
+  Completer<void>? resetGate;
+  Object? resetError;
+
   @override
   Future<void> resetSlot(
     int printerId, {
@@ -145,6 +149,8 @@ class _FakeRepo implements AmsSlotConfigRepository {
     required int trayId,
   }) async {
     calls.add('reset:$printerId:$amsId:$trayId');
+    await resetGate?.future;
+    if (resetError != null) throw resetError!;
   }
 
   @override
@@ -526,6 +532,53 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.calls, ['reset:1:0:2']);
+  });
+
+  group('dismissed before the reset is answered', () {
+    Future<Completer<void>> resetAndDismiss(
+      WidgetTester tester, {
+      Object? error,
+    }) async {
+      final held = Completer<void>();
+      await openSheet(
+        tester,
+        repo: _FakeRepo()
+          ..resetGate = held
+          ..resetError = error,
+      );
+      await tapVisible(tester, find.text(pl.amsSlotReset));
+      await tester.tap(find.text(pl.amsSlotReset).last);
+      // The button spins until the answer, so nothing settles.
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      return held;
+    }
+
+    testWidgets('only the sheet goes, not the page under it', (tester) async {
+      final held = await resetAndDismiss(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(AmsSlotConfigSheet), findsOneWidget);
+      held.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AmsSlotConfigSheet), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(find.text(pl.amsSlotResetStarted), findsOneWidget);
+    });
+
+    testWidgets('a refusal is still said', (tester) async {
+      final held = await resetAndDismiss(
+        tester,
+        error: const AuthException(AppErrorCode.forbidden),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AmsSlotConfigSheet), findsNothing);
+      held.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
   });
 
   group('printer filter', () {

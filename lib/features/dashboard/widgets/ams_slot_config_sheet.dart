@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/ams/filament_naming.dart';
+import '../../common/own_route.dart';
 import '../../common/spool_colour_wheel.dart';
 import '../../../core/ams/filament_preset_catalog.dart';
 import '../../../core/ams/k_profile_match.dart';
@@ -11,6 +12,7 @@ import '../../../core/ams/preset_colours.dart';
 import '../../../core/ams/printer_model_match.dart';
 import '../../../core/ams/slot_configuration.dart';
 import '../../../core/api/action_outcome.dart';
+import '../../../core/app_context.dart';
 import '../../../core/diagnostics/filament_material.dart';
 import '../../../core/format/filament_colour.dart';
 import '../../../core/models/ams_filament_preset.dart';
@@ -1049,14 +1051,15 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     Future<ActionOutcome> Function() send,
     String Function() succeeded,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
+    final target = widget.target;
     final outcome = await send();
-    ref.invalidate(slotPresetProvider(widget.target.key));
-    ref.invalidate(slotPresetsProvider(widget.target.printerId));
-    if (!mounted) return;
-    navigator.pop();
-    messenger.snack(outcome.messageFor(l10n) ?? succeeded());
+    providers.invalidate(slotPresetProvider(target.key));
+    providers.invalidate(slotPresetsProvider(target.printerId));
+    if (mounted) closeOwnRoute(context);
+    if (messenger.mounted) {
+      messenger.snack(outcome.messageFor(l10n) ?? succeeded());
+    }
   }
 
   String _tierLabel(AppLocalizations l10n, AmsPresetSource source) =>

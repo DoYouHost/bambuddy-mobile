@@ -223,6 +223,23 @@ void main() {
     expect(find.byType(PrinterCard), findsOneWidget);
   });
 
+  testWidgets('dismissed long before the answer, a refusal is still said', (
+    tester,
+  ) async {
+    final held = commands.gate = Completer<void>();
+    commands.error = const AuthException(AppErrorCode.forbidden);
+    await pump(tester);
+    await open(tester);
+    await tester.tap(chip(pl.airPurifierModeMax));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(byLogId('air_purifier.mode'), findsNothing);
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
   testWidgets('a session that may not control reads but cannot switch', (
     tester,
   ) async {

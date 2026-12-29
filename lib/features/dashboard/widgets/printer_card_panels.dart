@@ -930,16 +930,14 @@ class _FanControlSheetState extends ConsumerState<_FanControlSheet> {
 
   Future<void> _apply(int speed) async {
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
       final result = await ref
           .read(controlsProvider.notifier)
           .setFanSpeed(widget.printerId, widget.fan, speed);
-      if (!mounted) return;
-      navigator.pop();
-      snackOutcome(messenger, result, l10n);
+      if (mounted) closeOwnRoute(context);
+      if (messenger.mounted) snackOutcome(messenger, result, l10n);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
       rethrow;

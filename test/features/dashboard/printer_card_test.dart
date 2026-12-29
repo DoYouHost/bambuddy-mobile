@@ -264,6 +264,9 @@ class _StubScheduledDrying extends ScheduledDryingRepository {
   /// answered: a 403, recorded on the latch as the real repository does.
   final bool refuseCreate;
 
+  /// Held to answer a schedule late.
+  Completer<void>? createGate;
+
   final List<ScheduledDrying> created = [];
   final List<int> cancelled = [];
   int listCalls = 0;
@@ -284,6 +287,7 @@ class _StubScheduledDrying extends ScheduledDryingRepository {
     bool rotateTray = false,
     DateTime? startAfter,
   }) async {
+    await createGate?.future;
     if (refuseCreate) {
       schedulingCapability.observeRefusal();
       throw const AuthException(AppErrorCode.forbidden);
@@ -1023,6 +1027,96 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  group('a sheet dismissed before its command is answered', () {
+    // Everything the three sheets need: a temperature, a fan and a dryer.
+    const item = PrinterWithStatus(
+      printer: Printer(id: 3, name: 'X2D'),
+      status: PrinterStatus(
+        id: 3,
+        connected: true,
+        state: 'IDLE',
+        coolingFanSpeed: 40,
+        temperatures: {'nozzle': 244, 'bed': 70},
+        supportsDrying: true,
+        ams: [
+          AmsUnit(
+            id: 1,
+            humidity: 28,
+            temp: 24,
+            moduleType: 'n3f',
+            trays: [AmsTray(id: 0, trayType: 'PLA')],
+          ),
+        ],
+      ),
+    );
+
+    for (final (name, opener, send) in [
+      ('temperature', () => _glyph(TempKind.nozzle), 'temperature.set'),
+      ('fan', () => byLogId('printer.fan_part'), 'fan.off'),
+      ('drying', () => byLogId('printer.drying'), 'drying.start'),
+    ]) {
+      Future<Completer<void>> sendAndDismiss(
+        WidgetTester tester, {
+        Object? error,
+      }) async {
+        useLogicalWindow(tester, const Size(800, 1600));
+        final held = Completer<void>();
+        final commands = RecordingCommands()
+          ..gate = held
+          ..error = error;
+        await tester.pumpWidget(
+          _cardWithProviders(
+            item,
+            extra: [
+              printerCommandsRepositoryProvider.overrideWithValue(commands),
+              heaterHistoryRepositoryProvider.overrideWithValue(
+                _EmptyHeaterHistory(),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(byLogId('printer.details_toggle'));
+        await tester.pumpAndSettle();
+        await tester.tap(opener());
+        await tester.pumpAndSettle();
+        await tester.tap(byLogId(send));
+        await tester.pump();
+        expect(commands.calls, hasLength(1));
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        return held;
+      }
+
+      testWidgets('$name: only the sheet goes, not the page under it', (
+        tester,
+      ) async {
+        final held = await sendAndDismiss(tester);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(byLogId(send), findsOneWidget, reason: 'still sliding away');
+        held.complete();
+        await _settleCard(tester);
+
+        expect(byLogId(send), findsNothing);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
+
+      testWidgets('$name: a refusal is still said', (tester) async {
+        final held = await sendAndDismiss(
+          tester,
+          error: const AuthException(AppErrorCode.forbidden),
+        );
+        await _settleCard(tester);
+        expect(byLogId(send), findsNothing);
+        held.complete();
+        await _settleCard(tester);
+
+        expect(find.byType(SnackBar), findsOneWidget);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('the tile opens one sheet with a setting tab and a history tab', (
@@ -3299,6 +3393,41 @@ void main() {
             commands.calls.where((c) => c.startsWith('dryStart')).single,
             endsWith(':rotate'),
           );
+        });
+
+        testWidgets('dismissed just before the restart is answered, only the '
+            'sheet goes', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [printerStatusesProvider.overrideWith(() => live)],
+          );
+          final held = commands.holds['dryStart'] = Completer<void>();
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+          expect(commands.calls.last, startsWith('dryStart'));
+
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(byLogId('sheet.drying'), findsOneWidget);
+          held.complete();
+          await _settleCard(tester);
+
+          expect(byLogId('sheet.drying'), findsNothing);
+          expect(find.byType(PrinterCard), findsOneWidget);
         });
 
         testWidgets('a spool fed to the toolhead during the restart wait '
@@ -9291,6 +9420,29 @@ void main() {
       expect(repo.created.single.filament, 'PLA');
       expect(repo.created.single.temp, 45);
       expect(find.text(pl.ctrlDryScheduled), findsOneWidget);
+    });
+
+    testWidgets('dismissed just before the schedule is saved, only the sheet '
+        'goes', (tester) async {
+      final repo = _StubScheduledDrying()..createGate = Completer<void>();
+
+      await pumpCard(tester, repo);
+      await tester.tap(find.text(pl.ctrlDry));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(pl.ctrlDryStartAfter));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(pl.ctrlDrySchedule));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(byLogId('sheet.drying'), findsOneWidget);
+      repo.createGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(repo.created, hasLength(1));
+      expect(byLogId('sheet.drying'), findsNothing);
+      expect(find.byType(PrinterCard), findsOneWidget);
     });
 
     testWidgets('a refused schedule takes the mode away with the picker', (

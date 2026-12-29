@@ -167,8 +167,10 @@ Future<void> _sendAndClose(
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final result = await command(ref.read(controlsProvider.notifier));
-  if (!context.mounted) return;
   // Dismissed meanwhile, the sheet is still mounted while it slides away.
-  if (result.isOk) closeOwnRoute(context);
-  snackOutcome(messenger, result, l10n, fallback: done);
+  if (context.mounted && result.isOk) closeOwnRoute(context);
+  // Said even after that, or a refused command reads as one that worked.
+  if (messenger.mounted) {
+    snackOutcome(messenger, result, l10n, fallback: done);
+  }
 }
