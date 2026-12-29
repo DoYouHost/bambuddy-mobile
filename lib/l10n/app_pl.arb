@@ -4956,5 +4956,10 @@
   "editPrinterDetectionCamera": "Kamera wykrywania awarii",
   "editPrinterDetectionCameraHelp": "Wykrywanie działa, gdy ta kamera jest na podglądzie.",
   "editPrinterDetectionAtStart": "Włączaj ją na czas wydruku",
-  "editPrinterDetectionAtStartHelp": "Bambu Studio i Handy też się przełączą."
+  "editPrinterDetectionAtStartHelp": "Bambu Studio i Handy też się przełączą.",
+  "aiDetectionPaused": "Wykrywanie wstrzymane",
+  "aiDetectionPausedWhy": "Wykrywanie awarii patrzy przez kamerę {wanted}, a na żywo jest {live}.",
+  "aiDetectionSwitchBack": "Przełącz na: {camera}",
+  "aiDetectionReadLive": "Wykrywaj przez: {camera}",
+  "aiDetectionReadLiveHelp": "Podgląd się nie zmieni."
 }

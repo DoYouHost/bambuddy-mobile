@@ -52,6 +52,7 @@ import '../../../providers.dart';
 import '../../camera/camera_pane.dart';
 import '../../camera/camera_access.dart';
 import '../../camera/camera_view.dart';
+import '../../camera/detection_pause.dart';
 import '../../../core/ams/color_names.dart';
 import '../../common/api_failure_snack.dart';
 import '../../common/color_catalog.dart';

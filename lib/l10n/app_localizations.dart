@@ -21613,6 +21613,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bambu Studio and Handy switch too.'**
   String get editPrinterDetectionAtStartHelp;
+
+  /// No description provided for @aiDetectionPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Detection paused'**
+  String get aiDetectionPaused;
+
+  /// No description provided for @aiDetectionPausedWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Failure detection watches through the {wanted} camera, but {live} is live.'**
+  String aiDetectionPausedWhy(String wanted, String live);
+
+  /// No description provided for @aiDetectionSwitchBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to: {camera}'**
+  String aiDetectionSwitchBack(String camera);
+
+  /// No description provided for @aiDetectionReadLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect with: {camera}'**
+  String aiDetectionReadLive(String camera);
+
+  /// No description provided for @aiDetectionReadLiveHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The live view stays as it is.'**
+  String get aiDetectionReadLiveHelp;
 }
 
 class _AppLocalizationsDelegate

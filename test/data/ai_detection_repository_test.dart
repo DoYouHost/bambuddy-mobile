@@ -27,6 +27,16 @@ void main() {
   void notFound(String path) =>
       server.onGet(path, (s) => s.reply(404, {'detail': 'Not Found'}));
 
+  test('waiting for its camera is a pause, any other reason an error', () {
+    AiDetectionClass read(String cls, Object? code) =>
+        AiDetection.fromJson({'class': cls, 'error_code': code}).cls;
+    expect(read('error', 'camera_not_live'), AiDetectionClass.paused);
+    expect(read('error', null), AiDetectionClass.error);
+    expect(read('error', AiDetection.usageLimitCode), AiDetectionClass.error);
+    expect(read('safe', 'camera_not_live'), AiDetectionClass.safe);
+    expect(read('paused', null), AiDetectionClass.unknown);
+  });
+
   group('which provider answers', () {
     test('OctoEverywhere when it is enabled', () async {
       server.onGet(

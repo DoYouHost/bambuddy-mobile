@@ -12,6 +12,10 @@ enum AiDetectionClass {
   /// The last poll produced no verdict: the print is not being watched.
   error,
 
+  /// Waiting for its camera (#3870): an [error] on the wire with
+  /// [AiDetection.cameraNotLiveCode], but a choice and not a fault.
+  paused,
+
   /// Monitored, but no result has come back yet. Also every class this app
   /// does not know — never [safe], which would call an unwatched print healthy
   /// (server #2952).
@@ -44,7 +48,11 @@ class AiDetection with ValueEquality {
   });
 
   factory AiDetection.fromJson(Map<String, dynamic> json) => AiDetection(
-    cls: AiDetectionClass.parse(json['class']),
+    cls: switch (AiDetectionClass.parse(json['class'])) {
+      AiDetectionClass.error when json['error_code'] == cameraNotLiveCode =>
+        AiDetectionClass.paused,
+      final cls => cls,
+    },
     frameCount: toIntOrNull(json['frame_count']) ?? 0,
     score: toDoubleOrNull(json['score']),
     printQuality: toIntOrNull(json['print_quality']),
@@ -56,6 +64,10 @@ class AiDetection with ValueEquality {
   /// `error_code` when OctoEverywhere's free plan has run out
   /// (`OCTOEVERYWHERE_USAGE_LIMIT` in the web's `aiDetection.ts`).
   static const usageLimitCode = 'OE_FREE_USAGE_LIMIT_REACHED';
+
+  /// `error_code` while the printer's other camera is live, sent to every
+  /// viewer (`CAMERA_NOT_LIVE` in the server's `failure_detection_camera.py`).
+  static const cameraNotLiveCode = 'camera_not_live';
 
   final AiDetectionClass cls;
   final int frameCount;

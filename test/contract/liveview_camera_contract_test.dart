@@ -187,6 +187,21 @@ void main() {
       after = await row();
       expect(after.detectionCamera, LiveviewCamera.birdseye);
       expect(after.detectionCameraAtPrintStart, isTrue);
+
+      // The paused sheet's "Detect with": the camera, and nothing else.
+      await printers.saveDetectionCamera(
+        printerId,
+        camera: LiveviewCamera.chamber,
+      );
+      final [readLive] = await replayWrites(
+        dio,
+        recordedWrites('detection_read_live'),
+        item: printerId,
+      );
+      expect(readLive.statusCode, 200, reason: '${readLive.data}');
+      after = await row();
+      expect(after.detectionCamera, LiveviewCamera.birdseye);
+      expect(after.detectionCameraAtPrintStart, isTrue);
     });
   });
 }

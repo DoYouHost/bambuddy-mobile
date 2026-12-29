@@ -253,7 +253,15 @@ class _PrintPanel extends ConsumerWidget {
     final progress = status.progress;
     final name = status.currentPrint ?? status.gcodeFile;
 
-    final meta = _printMeta(context, ref, l10n, status, printerId);
+    final paused = ref.watch(detectionPauseProvider(printerId)) != null;
+    final meta = _printMeta(
+      context,
+      ref,
+      l10n,
+      status,
+      printerId,
+      withAi: !paused,
+    );
 
     final stage = status.preparingStage;
     final showStage = stage != null;
@@ -326,6 +334,10 @@ class _PrintPanel extends ConsumerWidget {
           if (meta.isNotEmpty) ...[
             const SizedBox(height: DashSpace.md),
             PrintMetaRow(items: meta),
+          ],
+          if (paused) ...[
+            const SizedBox(height: DashSpace.sm),
+            DetectionPausedLink(printerId: printerId),
           ],
         ],
       ),

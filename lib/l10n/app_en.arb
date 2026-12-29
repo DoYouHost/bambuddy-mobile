@@ -10141,5 +10141,34 @@
   "editPrinterDetectionCamera": "Failure detection camera",
   "editPrinterDetectionCameraHelp": "Detection works while this camera is on the live view.",
   "editPrinterDetectionAtStart": "Turn it on for prints",
-  "editPrinterDetectionAtStartHelp": "Bambu Studio and Handy switch too."
+  "editPrinterDetectionAtStartHelp": "Bambu Studio and Handy switch too.",
+  "aiDetectionPaused": "Detection paused",
+  "aiDetectionPausedWhy": "Failure detection watches through the {wanted} camera, but {live} is live.",
+  "@aiDetectionPausedWhy": {
+    "placeholders": {
+      "wanted": {
+        "type": "String"
+      },
+      "live": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionSwitchBack": "Switch to: {camera}",
+  "@aiDetectionSwitchBack": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionReadLive": "Detect with: {camera}",
+  "@aiDetectionReadLive": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionReadLiveHelp": "The live view stays as it is."
 }

@@ -288,7 +288,14 @@ one word, in the class's colour. Read only.
   pull-to-refresh; detection that is on is re-read every 10 s while the app is foreground and the
   dashboard is the visible tab (`dashboardWatchedProvider`, outside the notifier, which comes and
   goes with the prints and, born on another tab, must start silent).
-- **Deviations from the web**: no grey "Idle" badge between prints; no detail dialog (a tap shows
+- **"Detection paused"** ([detection_pause.dart](../lib/features/camera/detection_pause.dart)): on a
+  printer with two cameras (#3870) detection stops while the live view shows the one it does not
+  read. The app works this out from the live camera and `detection_camera`, not from the server's
+  `camera_not_live`, which follows a switch about 10 s late; the code alone reads as "Starting".
+  A tap opens a sheet with two ways out: switch the live view back (`printers:control`) or read
+  the live camera from now on (`printers:update`). An external camera never pauses it.
+- **Deviations from the web**: the pause is also said on the camera screen, where the switch that
+  causes it is; no grey "Idle" badge between prints; no detail dialog for a verdict (a tap shows
   the badge's `title` sentence as a tooltip, which a screen reader says too); configuring a
   provider, its history and test-connection stay in the web UI; the collapsed card, controller and
   watch do not show it.

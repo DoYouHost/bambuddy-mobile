@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -102,6 +103,7 @@ void main() {
     PrinterStatus? status,
     bool external = false,
     bool refused = false,
+    bool detecting = false,
     CameraAccess access = CameraAccess.allowed,
     double scale = 1,
     bool demo = false,
@@ -119,6 +121,14 @@ void main() {
       cameraAccessProvider(6).overrideWithValue(access),
       if (!demo)
         printerCommandsRepositoryProvider.overrideWithValue(repo ?? commands),
+      aiDetectionOverride(
+        AiDetectionStatus(
+          enabled: true,
+          perPrinter: {
+            if (detecting) 6: const AiDetection(cls: AiDetectionClass.safe),
+          },
+        ),
+      ),
       printerStatusesProvider.overrideWith(() => statuses),
       dashboardProvider.overrideWith(
         () => dashboard = _Dashboard(
@@ -365,6 +375,26 @@ void main() {
     expect(toggle, findsNothing);
     expect(find.text(pl.liveviewNow(pl.liveviewChamber)), findsOneWidget);
   });
+
+  testWidgets(
+    'a switch away from the camera detection reads says so above it',
+    (tester) async {
+      await pump(tester, detecting: true);
+      final paused = byLogId('detection.paused');
+      expect(paused, findsNothing);
+      await tester.tap(segment('BirdsEye'));
+      statuses.report({6: _status(active: _birdseye)});
+      await settle(tester);
+      expect(
+        tester.getBottomLeft(paused).dy,
+        lessThanOrEqualTo(tester.getTopLeft(toggle.first).dy),
+      );
+      await tester.tap(segment(pl.liveviewChamber));
+      statuses.report({6: _status()});
+      await settle(tester);
+      expect(paused, findsNothing);
+    },
+  );
 
   testWidgets('a live camera this build does not know: the switch stays', (
     tester,

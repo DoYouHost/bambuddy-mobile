@@ -12639,4 +12639,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get editPrinterDetectionAtStartHelp => 'Bambu Studio 和 Handy 也会切换。';
+
+  @override
+  String get aiDetectionPaused => '检测已暂停';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return '故障检测使用“$wanted”摄像头，但当前实时画面是“$live”。';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return '切换到：$camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return '改用检测摄像头：$camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => '实时画面保持不变。';
 }

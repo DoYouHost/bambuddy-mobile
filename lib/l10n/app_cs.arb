@@ -3665,5 +3665,10 @@
   "editPrinterDetectionCamera": "Kamera pro detekci chyb",
   "editPrinterDetectionCameraHelp": "Detekce funguje, když je tato kamera v živém náhledu.",
   "editPrinterDetectionAtStart": "Zapínat ji při tisku",
-  "editPrinterDetectionAtStartHelp": "Přepnou se i Bambu Studio a Handy."
+  "editPrinterDetectionAtStartHelp": "Přepnou se i Bambu Studio a Handy.",
+  "aiDetectionPaused": "Detekce pozastavena",
+  "aiDetectionPausedWhy": "Detekce selhání sleduje kameru {wanted}, ale živě běží {live}.",
+  "aiDetectionSwitchBack": "Přepnout na: {camera}",
+  "aiDetectionReadLive": "Detekovat přes: {camera}",
+  "aiDetectionReadLiveHelp": "Živý náhled se nezmění."
 }

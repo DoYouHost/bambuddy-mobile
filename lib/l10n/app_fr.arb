@@ -5645,5 +5645,10 @@
   "editPrinterDetectionCamera": "Caméra de détection d’échecs",
   "editPrinterDetectionCameraHelp": "La détection marche tant que cette caméra est en vue en direct.",
   "editPrinterDetectionAtStart": "L’activer pendant les impressions",
-  "editPrinterDetectionAtStartHelp": "Bambu Studio et Handy changent aussi."
+  "editPrinterDetectionAtStartHelp": "Bambu Studio et Handy changent aussi.",
+  "aiDetectionPaused": "Détection en pause",
+  "aiDetectionPausedWhy": "La détection d’échec utilise la caméra « {wanted} », mais « {live} » est en direct.",
+  "aiDetectionSwitchBack": "Passer à : {camera}",
+  "aiDetectionReadLive": "Détecter avec : {camera}",
+  "aiDetectionReadLiveHelp": "La vue en direct ne change pas."
 }

@@ -3578,5 +3578,10 @@
   "editPrinterDetectionCamera": "Câmara de deteção de falhas",
   "editPrinterDetectionCameraHelp": "A deteção funciona enquanto esta câmara está na vista em direto.",
   "editPrinterDetectionAtStart": "Ligá-la durante as impressões",
-  "editPrinterDetectionAtStartHelp": "O Bambu Studio e o Handy também mudam."
+  "editPrinterDetectionAtStartHelp": "O Bambu Studio e o Handy também mudam.",
+  "aiDetectionPaused": "Deteção em pausa",
+  "aiDetectionPausedWhy": "A deteção de falhas usa a câmara «{wanted}», mas em direto está «{live}».",
+  "aiDetectionSwitchBack": "Mudar para: {camera}",
+  "aiDetectionReadLive": "Detetar com: {camera}",
+  "aiDetectionReadLiveHelp": "A vista em direto não muda."
 }

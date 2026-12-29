@@ -11,6 +11,7 @@ import '../../l10n/error_messages.dart';
 import '../dashboard/controls_providers.dart';
 import '../dashboard/providers.dart';
 import '../dashboard/ws_providers.dart';
+import 'detection_pause.dart';
 import 'liveview_switch.dart';
 
 /// Names a live-view camera. BirdsEye is Bambu's product name, never translated.
@@ -19,6 +20,50 @@ String liveviewCameraName(AppLocalizations l10n, LiveviewCamera camera) =>
       LiveviewCamera.chamber => l10n.liveviewChamber,
       LiveviewCamera.birdseye => 'BirdsEye',
     };
+
+/// How long "Try again" stays within reach, as on the web.
+const _retryShownFor = Duration(seconds: 10);
+
+/// Says how a switch ended, once. Touches neither `context` nor `ref`: "Try
+/// again" outlives the screen that offered it.
+void sayLiveviewResult(
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  LiveviewSwitchNotifier switches,
+  int printerId,
+  LiveviewResult result,
+) {
+  if (result.said) return;
+  result.said = true;
+  final camera = result.camera;
+  switch (result.outcome) {
+    case ActionOk():
+      messenger.snack(
+        l10n.liveviewSwitched(liveviewCameraName(l10n, camera)),
+        clearQueue: true,
+      );
+    case ActionFailed(error: ApiException(statusCode: 504)):
+      messenger.snack(
+        l10n.liveviewNotConfirmed,
+        clearQueue: true,
+        duration: _retryShownFor,
+        persist: false,
+        action: SnackBarAction(
+          label: l10n.retry,
+          onPressed: () async {
+            final again = await switches.retry(printerId, result);
+            if (again != null && messenger.mounted) {
+              sayLiveviewResult(messenger, l10n, switches, printerId, again);
+            }
+          },
+        ),
+      );
+    case final failed:
+      if (failed.messageFor(l10n) case final message?) {
+        messenger.snack(message, clearQueue: true);
+      }
+  }
+}
 
 /// Under the picture of a printer with two live-view cameras (#3870): the
 /// switch, or only which one is live for a session that may not control. Empty
@@ -34,9 +79,6 @@ class LiveviewBar extends ConsumerStatefulWidget {
 }
 
 class _LiveviewBarState extends ConsumerState<LiveviewBar> {
-  /// How long "Try again" stays within reach, as on the web.
-  static const _retryShownFor = Duration(seconds: 10);
-
   final _changes = LiveviewChangeDetector();
 
   int get _id => widget.printerId;
@@ -71,53 +113,13 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
   void _switch(LiveviewCamera camera) =>
       ref.read(liveviewSwitchProvider.notifier).switchTo(_id, camera);
 
-  void _say(LiveviewResult result) => _sayOn(
+  void _say(LiveviewResult result) => sayLiveviewResult(
     ScaffoldMessenger.of(context),
     AppLocalizations.of(context),
     ref.read(liveviewSwitchProvider.notifier),
     _id,
     result,
   );
-
-  /// Touches neither `context` nor `ref`: "Try again" outlives this screen.
-  void _sayOn(
-    ScaffoldMessengerState messenger,
-    AppLocalizations l10n,
-    LiveviewSwitchNotifier switches,
-    int printerId,
-    LiveviewResult result,
-  ) {
-    if (result.said) return;
-    result.said = true;
-    final camera = result.camera;
-    switch (result.outcome) {
-      case ActionOk():
-        messenger.snack(
-          l10n.liveviewSwitched(liveviewCameraName(l10n, camera)),
-          clearQueue: true,
-        );
-      case ActionFailed(error: ApiException(statusCode: 504)):
-        messenger.snack(
-          l10n.liveviewNotConfirmed,
-          clearQueue: true,
-          duration: _retryShownFor,
-          persist: false,
-          action: SnackBarAction(
-            label: l10n.retry,
-            onPressed: () async {
-              final again = await switches.retry(printerId, result);
-              if (again != null && messenger.mounted) {
-                _sayOn(messenger, l10n, switches, printerId, again);
-              }
-            },
-          ),
-        );
-      case final failed:
-        if (failed.messageFor(l10n) case final message?) {
-          messenger.snack(message, clearQueue: true);
-        }
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -172,7 +174,17 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
       );
     }
     return SafeArea(
-      child: Padding(padding: const EdgeInsets.all(DashSpace.lg), child: child),
+      child: Padding(
+        padding: const EdgeInsets.all(DashSpace.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DetectionPausedLink(printerId: _id),
+            child,
+          ],
+        ),
+      ),
     );
   }
 }

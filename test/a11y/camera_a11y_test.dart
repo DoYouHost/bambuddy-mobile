@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
+import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
+import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +50,47 @@ void main() {
     ],
     home: () => const CameraView(printerId: 6, printerName: 'H2D'),
     shows: byLogId('camera.switch').first,
+  );
+
+  // Its live view on the camera detection does not read, and the way out.
+  final paused = [
+    aiDetectionOverride(
+      const AiDetectionStatus(
+        enabled: true,
+        perPrinter: {6: AiDetection(cls: AiDetectionClass.paused)},
+      ),
+    ),
+    fixedDashboardOverride(
+      const DashboardState(
+        printers: [PrinterWithStatus(printer: Printer(id: 6, name: 'H2D'))],
+      ),
+    ),
+    printerStatusesProvider.overrideWith(
+      () => FixedStatuses(const {
+        6: PrinterStatus(
+          id: 6,
+          connected: true,
+          cameras: LiveviewCamera.values,
+          activeCamera: LiveviewCamera.birdseye,
+        ),
+      }),
+    ),
+  ];
+  a11ySurface(
+    'camera, detection paused',
+    overrides: paused,
+    home: () => const CameraView(printerId: 6, printerName: 'H2D'),
+    shows: byLogId('detection.paused'),
+  );
+  a11ySurface(
+    'camera, detection paused, its sheet',
+    overrides: paused,
+    home: () => const CameraView(printerId: 6, printerName: 'H2D'),
+    arrange: (tester) async {
+      await tester.tap(byLogId('detection.paused'));
+      await tester.pumpAndSettle();
+    },
+    shows: byLogId('detection.switch_back'),
   );
 
   a11ySurface(

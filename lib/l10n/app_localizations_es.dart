@@ -13386,4 +13386,25 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get editPrinterDetectionAtStartHelp =>
       'Bambu Studio y Handy también cambian.';
+
+  @override
+  String get aiDetectionPaused => 'Detección en pausa';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'La detección de fallos usa la cámara «$wanted», pero en vivo está «$live».';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Cambiar a: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detectar con: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'La vista en vivo no cambia.';
 }

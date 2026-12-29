@@ -5645,5 +5645,10 @@
   "editPrinterDetectionCamera": "Kamera für die Fehlererkennung",
   "editPrinterDetectionCameraHelp": "Die Erkennung läuft, solange diese Kamera in der Live-Ansicht ist.",
   "editPrinterDetectionAtStart": "Bei Drucken einschalten",
-  "editPrinterDetectionAtStartHelp": "Bambu Studio und Handy wechseln mit."
+  "editPrinterDetectionAtStartHelp": "Bambu Studio und Handy wechseln mit.",
+  "aiDetectionPaused": "Erkennung pausiert",
+  "aiDetectionPausedWhy": "Die Fehlererkennung nutzt die Kamera {wanted}, live ist aber {live}.",
+  "aiDetectionSwitchBack": "Wechseln zu: {camera}",
+  "aiDetectionReadLive": "Erkennen mit: {camera}",
+  "aiDetectionReadLiveHelp": "Die Live-Ansicht bleibt, wie sie ist."
 }

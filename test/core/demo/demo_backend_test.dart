@@ -526,6 +526,30 @@ void main() {
       expect(saved.detectionCameraAtPrintStart, isTrue);
     });
 
+    test('detection waits while the other camera is live', () {
+      final previous = DemoBackend.printingPrinters;
+      addTearDown(() => DemoBackend.printingPrinters = previous);
+      DemoBackend.printingPrinters = DemoBackend.maxPrintingPrinters;
+      final backend = DemoBackend.fresh();
+      AiDetection detection() {
+        final answer = backend.handle(
+          'GET',
+          Uri.parse('/api/v1/octoeverywhere/printer-status'),
+          null,
+        );
+        final all = (answer.body! as Map)['per_printer'] as Map;
+        return AiDetection.fromJson((all['6'] as Map).cast<String, dynamic>());
+      }
+
+      expect(detection().cls, isNot(AiDetectionClass.paused));
+      switchTo(backend, 6, 'birdseye');
+      expect(detection().cls, AiDetectionClass.paused);
+      backend.handle('PATCH', Uri.parse('/api/v1/printers/6'), {
+        'detection_camera': 'birdseye',
+      });
+      expect(detection().cls, isNot(AiDetectionClass.paused));
+    });
+
     test('a Printbuddy serves none of it', () async {
       playPrintbuddy();
       final all = await PrintersRepository(dio).fetchAll();

@@ -13346,4 +13346,25 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get editPrinterDetectionAtStartHelp =>
       'Přepnou se i Bambu Studio a Handy.';
+
+  @override
+  String get aiDetectionPaused => 'Detekce pozastavena';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'Detekce selhání sleduje kameru $wanted, ale živě běží $live.';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Přepnout na: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detekovat přes: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'Živý náhled se nezmění.';
 }

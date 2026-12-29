@@ -16,6 +16,7 @@ import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/printer_card_layout.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/firmware_providers.dart';
+import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ai_detection_item.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
@@ -99,6 +100,17 @@ class _UnreachablePlug extends SmartPlugsNotifier {
 PrinterWithStatus _demoX1c() => PrinterWithStatus(
   printer: const Printer(id: 1, name: 'X1 Carbon', model: 'X1C'),
   status: PrinterStatus.fromJson(DemoBackend.instance.statusJson(1)),
+);
+
+/// The same print on a machine with two cameras, the live view on the one
+/// detection does not read.
+PrinterWithStatus _pausedDetection() => PrinterWithStatus(
+  printer: const Printer(id: 1, name: 'H2D', model: 'H2D'),
+  status: PrinterStatus.fromJson({
+    ...DemoBackend.instance.statusJson(1),
+    'cameras': ['chamber', 'birdseye'],
+    'active_camera': 'birdseye',
+  }),
 );
 
 /// A plug the key may not switch (a 403 on an earlier command).
@@ -1299,6 +1311,31 @@ void main() {
         expect(icons.values.toSet(), hasLength(4));
       },
     );
+
+    for (final layout in PrinterCardLayout.values) {
+      testWidgets('a pause for the camera opens the way out of it, '
+          '${layout.name}', (tester) async {
+        final item = _pausedDetection();
+        await pump(
+          tester,
+          item: item,
+          layout: layout,
+          extra: [
+            verdict(AiDetectionClass.paused),
+            fixedDashboardOverride(DashboardState(printers: [item])),
+            printerStatusesProvider.overrideWith(
+              () => FixedStatuses({1: item.status!}),
+            ),
+          ],
+        );
+        expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+        expect(find.text(pl.aiDetectionStarting), findsNothing);
+        await tester.tap(byLogId('detection.paused'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(byLogId('detection.switch_back'), findsOneWidget);
+      });
+    }
 
     testWidgets('sits inside the bounds of its own stack, so every edge of it '
         'can be tapped', (tester) async {

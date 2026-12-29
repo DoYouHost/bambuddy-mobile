@@ -3627,5 +3627,10 @@
   "editPrinterDetectionCamera": "故障检测摄像头",
   "editPrinterDetectionCameraHelp": "此摄像头处于实时画面时，检测才会运行。",
   "editPrinterDetectionAtStart": "打印时启用该摄像头",
-  "editPrinterDetectionAtStartHelp": "Bambu Studio 和 Handy 也会切换。"
+  "editPrinterDetectionAtStartHelp": "Bambu Studio 和 Handy 也会切换。",
+  "aiDetectionPaused": "检测已暂停",
+  "aiDetectionPausedWhy": "故障检测使用“{wanted}”摄像头，但当前实时画面是“{live}”。",
+  "aiDetectionSwitchBack": "切换到：{camera}",
+  "aiDetectionReadLive": "改用检测摄像头：{camera}",
+  "aiDetectionReadLiveHelp": "实时画面保持不变。"
 }

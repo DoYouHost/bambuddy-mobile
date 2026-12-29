@@ -13345,6 +13345,27 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get editPrinterDetectionAtStartHelp =>
       'O Bambu Studio e o Handy também mudam.';
+
+  @override
+  String get aiDetectionPaused => 'Deteção em pausa';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'A deteção de falhas usa a câmara «$wanted», mas em direto está «$live».';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Mudar para: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detetar com: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'A vista em direto não muda.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -26697,4 +26718,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get editPrinterDetectionAtStartHelp =>
       'O Bambu Studio e o Handy também mudam.';
+
+  @override
+  String get aiDetectionPaused => 'Detecção em pausa';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'A detecção de falhas usa a câmera “$wanted”, mas ao vivo está “$live”.';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Mudar para: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detectar com: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'A visualização ao vivo não muda.';
 }

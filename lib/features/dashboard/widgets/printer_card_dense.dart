@@ -471,18 +471,52 @@ class _AiBadge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final detection = ref.watch(aiDetectionForProvider(printerId));
+    final pause = ref.watch(detectionPauseProvider(printerId));
     final item = aiDetectionMetaItem(context, l10n, detection);
     if (item == null) return const SizedBox.shrink();
     final t = DashTokens.of(context);
-    final colour = item.color ?? t.textSecondary;
+    final colour = pause != null ? t.warningInk : item.color ?? t.textSecondary;
     // Colour must not be the only difference between "Safe" and "Failure": the
     // two that ask for a look have an icon of their own.
     final icon = switch (detection?.cls) {
+      _ when pause != null => Icons.visibility_off_outlined,
       AiDetectionClass.warning => Icons.warning_amber_rounded,
       AiDetectionClass.failure => Icons.error_outline,
       _ => item.icon,
     };
     final sentence = item.semanticLabel ?? item.text;
+    // A 48 dp target over the cover's corner, with the 24 dp badge in its own
+    // corner: the sentence behind the badge (an error's reason, a score) is only
+    // read by a tap, so the tap is a touch target.
+    final badge = SizedBox.square(
+      dimension: kMinInteractiveDimension,
+      child: Align(
+        alignment: AlignmentDirectional.bottomEnd,
+        child: Container(
+          width: _size,
+          height: _size,
+          decoration: BoxDecoration(
+            color: t.overlaySurface,
+            shape: BoxShape.circle,
+            border: Border.all(color: colour, width: DashStroke.regular),
+          ),
+          child: Icon(icon, size: DashIcon.xs, color: colour),
+        ),
+      ),
+    );
+    if (pause != null) {
+      return Semantics(
+        button: true,
+        label: l10n.aiDetectionPaused,
+        excludeSemantics: true,
+        onTap: () => openDetectionPause(context, printerId, pause),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => openDetectionPause(context, printerId, pause),
+          child: badge,
+        ),
+      ).tagged('detection.paused');
+    }
     return Semantics(
       label: sentence,
       excludeSemantics: true,
@@ -490,25 +524,7 @@ class _AiBadge extends ConsumerWidget {
         message: item.tooltip ?? sentence,
         triggerMode: TooltipTriggerMode.tap,
         excludeFromSemantics: true,
-        // A 48 dp target over the cover's corner, with the 24 dp badge in its
-        // own corner: the sentence behind the badge (an error's reason, a score)
-        // is only read by a tap, so the tap is a touch target.
-        child: SizedBox.square(
-          dimension: kMinInteractiveDimension,
-          child: Align(
-            alignment: AlignmentDirectional.bottomEnd,
-            child: Container(
-              width: _size,
-              height: _size,
-              decoration: BoxDecoration(
-                color: t.overlaySurface,
-                shape: BoxShape.circle,
-                border: Border.all(color: colour, width: DashStroke.regular),
-              ),
-              child: Icon(icon, size: DashIcon.xs, color: colour),
-            ),
-          ),
-        ),
+        child: badge,
       ),
     );
   }

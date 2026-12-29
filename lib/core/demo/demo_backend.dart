@@ -2605,6 +2605,13 @@ class DemoBackend {
   static const _twoCameraPrinterId = 6;
   String _activeCamera = 'chamber';
 
+  bool get _detectionWaits {
+    final row = rowById(_printers, _twoCameraPrinterId);
+    return row != null &&
+        row['external_camera_enabled'] != true &&
+        _activeCamera != (row['detection_camera'] ?? 'chamber');
+  }
+
   /// `POST /printers/{id}/camera/liveview`, refusals in the server's order.
   DemoResult _switchLiveview(Map<String, dynamic> row, String? camera) {
     if (camera != 'chamber' && camera != 'birdseye') {
@@ -10104,11 +10111,18 @@ class DemoBackend {
       'per_printer': {
         for (final (i, id) in running.indexed)
           '$id': {
-            'class': i == 1 ? 'warning' : 'safe',
-            'print_quality': i == 1 ? 4 : 9,
+            // Waits while the live view shows another camera than its own.
+            if (id == _twoCameraPrinterId && _detectionWaits) ...{
+              'class': 'error',
+              'print_quality': null,
+              'error_code': 'camera_not_live',
+            } else ...{
+              'class': i == 1 ? 'warning' : 'safe',
+              'print_quality': i == 1 ? 4 : 9,
+              'error_code': null,
+            },
             'frame_count': _elapsedSec ~/ 10,
             'error': null,
-            'error_code': null,
           },
       },
       'last_error': null,
