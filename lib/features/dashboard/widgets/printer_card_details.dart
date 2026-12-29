@@ -2747,6 +2747,7 @@ Future<void> _runSlotAction(
   final messenger = ScaffoldMessenger.of(context);
   beforeSend?.call();
   final outcome = await action();
+  if (!messenger.mounted) return;
   final failure = switch (outcome) {
     ActionFailed(error: final ApiException e) => wordFailure?.call(e),
     _ => null,
@@ -3208,7 +3209,9 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       await ref
           .read(inventoryProvider.notifier)
           .createSpoolFromSlot(slot.printerId, slot.amsId, slot.trayId);
-      messenger.snack(l10n.inventoryFromSlotDone);
+      if (messenger.mounted) {
+        messenger.snack(l10n.inventoryFromSlotDone);
+      }
     } on AppApiException catch (e) {
       showApiFailure(
         messenger,
@@ -3299,7 +3302,8 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       // Added on the server since this list was loaded — worth one refresh
       // before telling the user their label is unknown.
       await ref.read(inventoryProvider.notifier).refresh();
-      if (!mounted) return;
+      // Dismissed meanwhile: the user no longer wants the spool assigned.
+      if (!mounted || !ownRouteShown(context)) return;
       spool = scanned();
     }
     if (spool == null) {
@@ -3337,7 +3341,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       final names = from.isExternalSpool
           ? await readExternalSlots(ref, from.printerId)
           : const ExternalSlotSettings();
-      if (!context.mounted) return;
+      if (!context.mounted || !ownRouteShown(context)) return;
       final fromLabel = [
         ?from.printerName,
         assignmentSlotLabel(l10n, from, names: names),
@@ -3365,7 +3369,9 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
             ),
             from: from,
           );
-      messenger.snack(spoolAssignedMessage(l10n, outcome));
+      if (messenger.mounted) {
+        messenger.snack(spoolAssignedMessage(l10n, outcome));
+      }
     } on AppApiException catch (e) {
       showApiFailure(messenger, e, l10n, action: 'sheet.assign_spool');
     }
@@ -3382,7 +3388,9 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       await ref
           .read(inventoryProvider.notifier)
           .unassignSpool(slot.printerId, slot.amsId, slot.trayId);
-      messenger.snack(l10n.inventorySpoolUnassigned);
+      if (messenger.mounted) {
+        messenger.snack(l10n.inventorySpoolUnassigned);
+      }
     } on AppApiException catch (e) {
       showApiFailure(messenger, e, l10n, action: 'printer.ams_slot');
     }

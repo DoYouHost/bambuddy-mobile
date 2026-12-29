@@ -1039,9 +1039,8 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
 
   /// Runs a command, closes the sheet and reports the outcome.
   ///
-  /// Closing first, like the load/unload actions: the printer takes seconds to
-  /// act and its answer arrives over the socket, so there is nothing here left
-  /// to watch. The saved mapping is invalidated either way — a failed write may
+  /// It closes on the server's answer, not the printer's: that one takes
+  /// seconds and arrives over the socket. The saved mapping is invalidated either way — a failed write may
   /// still have cleared it.
   ///
   /// [succeeded] is a callback, not a string, because what "it worked" should

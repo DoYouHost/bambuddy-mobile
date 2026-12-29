@@ -583,7 +583,7 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
         TempKind.unknown => ActionOutcome.ok,
       };
       if (mounted) closeOwnRoute(context);
-      if (messenger.mounted) snackOutcome(messenger, result, l10n);
+      snackOutcome(messenger, result, l10n);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
       rethrow;

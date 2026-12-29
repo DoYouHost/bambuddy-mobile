@@ -937,7 +937,7 @@ class _FanControlSheetState extends ConsumerState<_FanControlSheet> {
           .read(controlsProvider.notifier)
           .setFanSpeed(widget.printerId, widget.fan, speed);
       if (mounted) closeOwnRoute(context);
-      if (messenger.mounted) snackOutcome(messenger, result, l10n);
+      snackOutcome(messenger, result, l10n);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
       rethrow;

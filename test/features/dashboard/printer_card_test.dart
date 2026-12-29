@@ -37,7 +37,9 @@ import 'package:bambuddy_mobile/features/dashboard/add_printer_screen.dart';
 import 'package:bambuddy_mobile/features/dashboard/temp_glyph.dart';
 import 'package:bambuddy_mobile/features/dashboard/temp_readings.dart';
 import 'package:bambuddy_mobile/core/printers/hms_readback.dart';
-import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
+import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart'
+    hide SlotConfigOutcome;
+import 'package:bambuddy_mobile/features/dashboard/external_slot_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/firmware_providers.dart';
 import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
@@ -220,6 +222,34 @@ class _RecordingInventory extends InventoryNotifier {
   Future<int?> createSpoolFromSlot(int printerId, int amsId, int trayId) async {
     calls.add('$printerId:$amsId:$trayId');
     return 99;
+  }
+}
+
+/// Records assignments; [reload] holds a refresh, which then brings the spool
+/// the scan is about.
+class _AssigningInventory extends InventoryNotifier {
+  _AssigningInventory(this._first);
+
+  final InventoryState _first;
+  final assigned = <int>[];
+  Completer<void>? reload;
+
+  @override
+  Future<InventoryState> build() async => _first;
+
+  @override
+  Future<void> refresh({bool askBackend = false}) async {
+    await reload?.future;
+    state = AsyncData(InventoryState(spools: const [_assignedSpool]));
+  }
+
+  @override
+  Future<SlotConfigOutcome> assignSpool(
+    SpoolAssignmentDraft draft, {
+    SpoolAssignment? from,
+  }) async {
+    assigned.add(draft.spoolId);
+    return SlotConfigOutcome.configured;
   }
 }
 
@@ -3758,6 +3788,39 @@ void main() {
           );
         });
 
+        testWidgets('dismissed just before the wait runs out, the refused '
+            'restart is said on the card', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final commands = await openSheet(
+            tester,
+            item: item,
+            extra: [
+              printerStatusesProvider.overrideWith(
+                () => FixedStatuses.of([item.status!]),
+              ),
+            ],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          // The last of the 15 polls, one a second, comes at 14 s.
+          await tester.pump(const Duration(milliseconds: 13900));
+          await tester.binding.handlePopRoute();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+          expect(byLogId('sheet.drying'), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 50));
+          await _settleCard(tester);
+
+          expect(byLogId('sheet.drying'), findsNothing);
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+          );
+        });
+
         testWidgets('a slot cannot be opened while a restart is out', (
           tester,
         ) async {
@@ -6386,6 +6449,7 @@ void main() {
       bool apiKeySession = false,
       FilaSwitch? filaSwitch,
       Map<int, ExtruderSlot>? extruderSlots,
+      List<Override> extra = const [],
     }) async {
       final item = realItem(tagged: tagged);
       final status = PrinterStatus(
@@ -6411,6 +6475,7 @@ void main() {
             inventoryProvider.overrideWith(
               inventory ?? (stocked ? _stockedInventory : _emptyInventory),
             ),
+            ...extra,
           ],
           backend: backend,
           apiKeySession: apiKeySession,
@@ -6445,6 +6510,117 @@ void main() {
       expect(find.text(pl.amsRfidReread), findsNothing);
       expect(find.text(pl.amsLoad), findsOneWidget);
       expect(find.text(pl.amsUnload), findsOneWidget);
+    });
+
+    testWidgets('a second tap before the next frame does not reach the closing '
+        'sheet', (tester) async {
+      final commands = await openSlotSheet(tester, state: 'IDLE');
+
+      await tester.tap(byLogId('assign_spool.ams_unload'));
+      await tester.tap(byLogId('assign_spool.ams_unload'), warnIfMissed: false);
+      await _settleCard(tester);
+
+      expect(commands.calls, ['amsUnload:1:0']);
+      expect(find.byType(PrinterCard), findsOneWidget);
+    });
+
+    testWidgets('the app gone before the printer answers is not an error', (
+      tester,
+    ) async {
+      final held = Completer<void>();
+      await openSlotSheet(
+        tester,
+        state: 'IDLE',
+        withCommands: RecordingCommands()..gate = held,
+      );
+      await tester.tap(byLogId('assign_spool.ams_unload'));
+      await _settleCard(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      held.complete();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
+
+    group('a slot sheet dismissed while the spool is looked up', () {
+      Future<void> dismiss(WidgetTester tester) async {
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(byLogId('sheet.assign_spool'), findsOneWidget);
+      }
+
+      testWidgets('a scan assigns nothing', (tester) async {
+        final inventory = _AssigningInventory(InventoryState())
+          ..reload = Completer<void>();
+        await openSlotSheet(tester, state: 'IDLE', inventory: () => inventory);
+        await tester.ensureVisible(byLogId('assign_spool.scan'));
+        await tester.pump();
+        await tester.tap(byLogId('assign_spool.scan'));
+        // Answered before the scanner builds: it would need a camera.
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pop(_assignedSpool.id);
+        await _settleCard(tester);
+        await dismiss(tester);
+        inventory.reload!.complete();
+        await _settleCard(tester);
+
+        expect(inventory.assigned, isEmpty);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
+
+      testWidgets('a scan with the sheet still open assigns the spool', (
+        tester,
+      ) async {
+        final inventory = _AssigningInventory(InventoryState());
+        await openSlotSheet(tester, state: 'IDLE', inventory: () => inventory);
+        await tester.ensureVisible(byLogId('assign_spool.scan'));
+        await tester.pump();
+        await tester.tap(byLogId('assign_spool.scan'));
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .pop(_assignedSpool.id);
+        await _settleCard(tester);
+
+        expect(inventory.assigned, [_assignedSpool.id]);
+        expect(byLogId('sheet.assign_spool'), findsNothing);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
+
+      testWidgets('no question about moving the spool is asked', (
+        tester,
+      ) async {
+        useLogicalWindow(tester, const Size(800, 1600));
+        final names = Completer<ExternalSlotSettings>();
+        final inventory = _AssigningInventory(
+          InventoryState(
+            spools: const [_assignedSpool],
+            assignments: const [
+              SpoolAssignment(spoolId: 42, printerId: 9, amsId: 255, trayId: 0),
+            ],
+          ),
+        );
+        await openSlotSheet(
+          tester,
+          state: 'IDLE',
+          inventory: () => inventory,
+          extra: [externalSlotsProvider(9).overrideWith((ref) => names.future)],
+        );
+        final option = byLogId('assign_spool.option@PLA');
+        await tester.ensureVisible(option);
+        await tester.pump();
+        await tester.tap(option);
+        await tester.pump();
+        await dismiss(tester);
+        names.complete(const ExternalSlotSettings());
+        await _settleCard(tester);
+
+        expect(find.text(pl.inventoryReassignTitle), findsNothing);
+        expect(inventory.assigned, isEmpty);
+        expect(find.byType(PrinterCard), findsOneWidget);
+      });
     });
 
     testWidgets('slot sheet loads the slot by its global tray number', (

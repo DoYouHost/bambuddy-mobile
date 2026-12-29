@@ -180,7 +180,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
     setState(() => _busy = true);
     final result = await action();
     if (mounted) closeOwnRoute(context);
-    if (messenger.mounted) snackOutcome(messenger, result, l10n);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// Hands the run to the server's scheduler instead of the printer.
@@ -208,7 +208,9 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       );
       providers.invalidate(scheduledDryingsProvider);
       if (mounted) closeOwnRoute(context);
-      messenger.snack(l10n.ctrlDryScheduled, clearQueue: true);
+      if (messenger.mounted) {
+        messenger.snack(l10n.ctrlDryScheduled, clearQueue: true);
+      }
     } on AppApiException catch (e) {
       showApiFailure(
         mounted ? messenger : null,
@@ -301,7 +303,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
           _busy = false;
           _restartRefused = true;
         });
-      } else {
+      }
+      // The sheet says it itself, unless nobody is looking at it.
+      final seen = mounted && ownRouteShown(context);
+      if (!seen && messenger.mounted) {
         messenger.snack(l10n.ctrlDryRestartNotIdle);
       }
       return;

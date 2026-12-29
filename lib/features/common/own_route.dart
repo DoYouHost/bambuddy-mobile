@@ -12,3 +12,8 @@ void closeOwnRoute(BuildContext context) {
     Navigator.of(context).removeRoute(route);
   }
 }
+
+/// Whether the route [context] sits in is the one on screen. `mounted` does not
+/// say it: a dismissed sheet stays mounted while it slides away.
+bool ownRouteShown(BuildContext context) =>
+    context.mounted && (ModalRoute.of(context)?.isCurrent ?? true);

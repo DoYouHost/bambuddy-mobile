@@ -53,6 +53,17 @@ void main() {
     expect(find.text(pl.cancel), findsOneWidget);
   });
 
+  testWidgets('an answer after the app is gone is dropped, not thrown', (
+    tester,
+  ) async {
+    final messenger = await harness(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    snackOutcome(messenger, failed, pl);
+
+    expect(messenger.mounted, isFalse);
+  });
+
   testWidgets('a success without a fallback stays silent', (tester) async {
     final messenger = await harness(tester);
 

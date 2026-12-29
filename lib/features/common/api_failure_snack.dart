@@ -29,7 +29,8 @@ void showApiFailure(
   String? action,
   String? message,
 }) {
-  recordActionFailure(error, action: action, shown: messenger != null);
-  if (messenger == null) return;
+  final shown = messenger != null && messenger.mounted;
+  recordActionFailure(error, action: action, shown: shown);
+  if (!shown) return;
   messenger.snack(message ?? error.localized(l10n));
 }

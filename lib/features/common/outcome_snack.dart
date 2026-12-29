@@ -19,5 +19,8 @@ void snackOutcome(
   String? fallback,
 }) {
   final message = outcome.messageFor(l10n) ?? fallback;
-  if (message != null) messenger.snack(message, clearQueue: true);
+  // The whole app can be gone by the time a command is answered.
+  if (message != null && messenger.mounted) {
+    messenger.snack(message, clearQueue: true);
+  }
 }

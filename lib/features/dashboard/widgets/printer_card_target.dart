@@ -170,7 +170,5 @@ Future<void> _sendAndClose(
   // Dismissed meanwhile, the sheet is still mounted while it slides away.
   if (context.mounted && result.isOk) closeOwnRoute(context);
   // Said even after that, or a refused command reads as one that worked.
-  if (messenger.mounted) {
-    snackOutcome(messenger, result, l10n, fallback: done);
-  }
+  snackOutcome(messenger, result, l10n, fallback: done);
 }
