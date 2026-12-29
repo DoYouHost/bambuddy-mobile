@@ -247,6 +247,22 @@ void main() {
     expect(errors, [isA<StateError>()]);
   });
 
+  test('a bug in a save that another one waits for is rethrown too', () {
+    final errors = <Object>[];
+    runZonedGuarded(() {
+      run((time, container, repo, devices) {
+        notifier(container).step(devices().first, up: true);
+        time.elapse(_debounce);
+        notifier(container).step(devices().first, up: true);
+        time.elapse(_debounce);
+        repo.answers.first.completeError(StateError('boom'));
+        time.flushMicrotasks();
+        expect(repo.writes, hasLength(2));
+      });
+    }, (e, _) => errors.add(e));
+    expect(errors, [isA<StateError>()]);
+  });
+
   test('leaving the screen right after a tap still saves', () {
     run(listening: false, (time, container, repo, devices) {
       final edits = container.listen(scanStartWeightProvider, (_, _) {});

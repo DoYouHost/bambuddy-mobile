@@ -991,7 +991,8 @@ final inertStatusesOverride = printerStatusesProvider.overrideWith(
   FixedStatuses.new,
 );
 
-/// Printer statuses that only a test changes, through [report].
+/// Printer statuses that only a test changes: all of them through [report], one
+/// printer's through [put].
 class FixedStatuses extends PrinterStatusesNotifier {
   FixedStatuses([this._initial = const {}]);
 

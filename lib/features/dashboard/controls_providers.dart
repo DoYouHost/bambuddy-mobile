@@ -584,10 +584,9 @@ class ControlsNotifier extends Notifier<ControlsState> {
   Future<ActionOutcome> homeAxes(int id) =>
       _run(id, ControlAction.move, () => _repo.homeAxes(id));
 
-  /// Optimistic apply with rollback on error: [apply] overlays the override,
-  /// [rollback] restores the touched field from [before] surgically, so a
-  /// concurrent different action survives, and [clearKey] discards the override
-  /// once real status catches up.
+  /// Sends a command with its optimistic value: [override] is shown at once,
+  /// taken back on an error without touching what a concurrent action set, and
+  /// let go once real status catches up.
   ///
   /// [permission] decides what a 403 costs: only the buttons needing that same
   /// permission go away.
