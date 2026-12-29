@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/models/air_purifier.dart';
+import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/mixed_filament.dart';
@@ -480,6 +481,58 @@ void main() {
       expect(p2s!.leftAuxFanSpeed, isNotNull);
       expect(p2s.usesExhaustFanLabel, isTrue);
       expect(p2s.chamberFanAvailable, isTrue);
+    });
+  });
+
+  group('the two cameras of the demo\'s H2D (#3870)', () {
+    DemoResult switchTo(DemoBackend backend, int printer, String camera) =>
+        backend.handle(
+          'POST',
+          Uri.parse('/api/v1/printers/$printer/camera/liveview?camera=$camera'),
+          null,
+        );
+
+    Object? live(DemoBackend backend, int printer) =>
+        backend.statusData(printer)['active_camera'];
+
+    test('switches, and refuses as the server does', () {
+      final backend = DemoBackend.fresh();
+      expect(backend.statusData(6)['cameras'], ['chamber', 'birdseye']);
+      expect(live(backend, 6), 'chamber');
+      expect(switchTo(backend, 6, 'birdseye').status, 200);
+      expect(live(backend, 6), 'birdseye');
+      expect(switchTo(backend, 6, 'nozzle').status, 422);
+      // One camera, offline, external.
+      expect(switchTo(backend, 1, 'birdseye').status, 400);
+      expect(switchTo(backend, 3, 'birdseye').status, 400);
+      backend.flavor = ServerFlavor.printbuddy;
+      expect(switchTo(backend, 9, 'birdseye').status, 409);
+    });
+
+    test('keeps the detection settings a save sends', () async {
+      final repo = PrintersRepository(dio);
+      final before = (await repo.fetchPrinters()).firstWhere((p) => p.id == 6);
+      expect(before.servesDetectionCamera, isTrue);
+      addTearDown(
+        () => repo.saveDetectionCamera(
+          6,
+          camera: LiveviewCamera.chamber,
+          atPrintStart: false,
+        ),
+      );
+      await repo.saveDetectionCamera(6, camera: LiveviewCamera.birdseye);
+      final saved = await repo.saveDetectionCamera(6, atPrintStart: true);
+      expect(saved.detectionCamera, LiveviewCamera.birdseye);
+      expect(saved.detectionCameraAtPrintStart, isTrue);
+    });
+
+    test('a Printbuddy serves none of it', () async {
+      playPrintbuddy();
+      final all = await PrintersRepository(dio).fetchAll();
+      for (final p in all) {
+        expect(p.printer.servesDetectionCamera, isFalse);
+        expect(p.status?.cameras, isNull);
+      }
     });
   });
 

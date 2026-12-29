@@ -659,3 +659,13 @@ maintainer. Add to the list instead of deviating silently.
 - **"Dismiss all" reads the status back** and says "the printer still reports N errors"
   when the fault returned; the web shows its "cleared" toast on the 200 alone.
   Phone and watch. [The section above](#clearing-hms-errors-does-not-clear-a-standing-fault).
+
+## Two live-view cameras (#3870)
+
+No version row: the status keys `cameras` / `active_camera` and the printer keys
+`detection_camera*` say whether the server has it (an older one drops a `PATCH`
+of the latter unseen). Both status keys are in every REST and WebSocket status,
+so `mergedWith` does not inherit them. A switch does not end the MJPEG response:
+the server restarts its capture inside it (`routes/camera.py`, `if switched:`),
+so a viewer keeps its connection. A REST poll asked before a confirmed switch
+still answers with the old camera (`ingestPoll(askedAt:)`).

@@ -289,6 +289,10 @@ abstract final class Endpoints {
   static String hmsExecuteAction(int printerId) =>
       '$apiPrefix/printers/$printerId/hms/execute-action';
 
+  /// Picks which camera feeds the live view (#3870).
+  static String cameraLiveview(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/liveview';
+
   /// Chamber light. Query: `on=true|false`.
   static String chamberLight(int printerId) =>
       '$apiPrefix/printers/$printerId/chamber-light';

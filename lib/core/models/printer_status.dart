@@ -12,6 +12,7 @@ import 'panda_breath.dart';
 import 'queue_preheat.dart';
 import 'value_equality.dart';
 import 'json_utils.dart';
+import 'liveview_camera.dart';
 
 part 'printer_status.g.dart';
 
@@ -72,6 +73,8 @@ class PrinterStatus {
     this.queuePreheat,
     this.pandaBreath,
     this.airPurifier,
+    this.cameras,
+    this.activeCamera,
     this.toolSlots,
     this.position,
     this.zOffset,
@@ -349,6 +352,18 @@ class PrinterStatus {
   @JsonKey(fromJson: airPurifierFromJson)
   final AirPurifierState? airPurifier;
 
+  /// The live-view cameras the printer can switch between (#3870), chamber
+  /// first: one for a single camera, empty before the first report, null on a
+  /// server that does not say. **Not inherited by [mergedWith]**, nor is
+  /// [activeCamera]: a server that knows them writes both keys into every
+  /// status, so null or empty is the answer.
+  @JsonKey(fromJson: LiveviewCamera.listFromWire)
+  final List<LiveviewCamera>? cameras;
+
+  /// The camera feeding the live view, null when unreported or unknown.
+  @JsonKey(fromJson: LiveviewCamera.fromWire)
+  final LiveviewCamera? activeCamera;
+
   /// Which AMS slot each hotend is fed from, keyed by extruder id (0 = right /
   /// main, 1 = left / deputy). Null on servers and printers that do not report
   /// it; [trayNow] is printer-wide and cannot answer the same question, because
@@ -480,6 +495,8 @@ class PrinterStatus {
     pandaBreath,
     airPurifier,
     queuePreheat,
+    cameras,
+    activeCamera,
     toolSlots,
     position,
     zOffset,
@@ -581,6 +598,8 @@ class PrinterStatus {
       pandaBreath: pandaBreath,
       airPurifier: airPurifier,
       queuePreheat: queuePreheat,
+      cameras: cameras,
+      activeCamera: activeCamera,
       toolSlots: toolSlots ?? previous.toolSlots,
       position: position ?? previous.position,
       zOffset: zOffset ?? previous.zOffset,
@@ -595,13 +614,24 @@ class PrinterStatus {
 
   /// This status with the plate-clear gate released, ahead of the server
   /// saying so. What [mergedWith] never inherits has to be carried by hand.
-  PrinterStatus plateGateCleared() => PrinterStatus(
+  PrinterStatus plateGateCleared() => _patched(awaitingPlateClear: false);
+
+  /// This status showing [camera], after a confirmed live-view switch.
+  PrinterStatus withActiveCamera(LiveviewCamera? camera) =>
+      _patched(activeCamera: () => camera);
+
+  PrinterStatus _patched({
+    bool? awaitingPlateClear,
+    LiveviewCamera? Function()? activeCamera,
+  }) => PrinterStatus(
     id: id,
-    awaitingPlateClear: false,
+    awaitingPlateClear: awaitingPlateClear,
     nextPause: nextPause,
     pandaBreath: pandaBreath,
     airPurifier: airPurifier,
     queuePreheat: queuePreheat,
+    cameras: cameras,
+    activeCamera: activeCamera == null ? this.activeCamera : activeCamera(),
   ).mergedWith(this);
 
   /// Blank runtime telemetry when the printer is disconnected. On the backend an
@@ -662,6 +692,8 @@ class PrinterStatus {
       hmsErrors: hmsErrors,
       awaitingPlateClear: awaitingPlateClear,
       pandaBreath: pandaBreath,
+      // Hardware; which one is live ([activeCamera]) is dropped.
+      cameras: cameras,
       // Hardware, like the rest above; the position, the Z offset and the
       // connection details are live, and dropped with the Wi-Fi signal.
       toolSlots: toolSlots,

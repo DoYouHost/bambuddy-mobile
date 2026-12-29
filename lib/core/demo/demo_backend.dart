@@ -94,6 +94,8 @@ class DemoBackend {
     'plates_remaining',
     'plate_changer_show_count',
     'wled_config',
+    'detection_camera',
+    'detection_camera_at_print_start',
   };
 
   /// Keys a Printbuddy's answers do not carry, by the first segment of the route:
@@ -108,7 +110,7 @@ class DemoBackend {
     'groups': {'restrict_filaments'},
     'maintenance': {'count_since_maintenance', 'count_until_due'},
     'slicer': {'rack'},
-    'printers': _bambuddyOnlyRowKeys,
+    'printers': {..._bambuddyOnlyRowKeys, 'cameras', 'active_camera'},
     // Billing and the server's own label printer are Bambuddy's: a fork's settings
     // carry neither flag, so the app reads both as off.
     'settings': {
@@ -657,6 +659,9 @@ class DemoBackend {
         // route table to be whole.
         if (at(2, 'camera') && at(3, 'access')) {
           return demoOk(const {'allowed': true});
+        }
+        if (at(2, 'camera') && at(3, 'liveview') && m == 'POST') {
+          return _switchLiveview(row, q['camera']);
         }
         if (at(2, 'print')) {
           if (at(3, 'objects')) return demoOk(_printObjectsResponse(pid));
@@ -2334,6 +2339,8 @@ class DemoBackend {
       ..._demoPlateFields,
       ..._demoWearFields,
       'nozzle_count': 2,
+      'detection_camera': null,
+      'detection_camera_at_print_start': false,
     },
     // A rack printer: an AMS 3H numbered 28-36 with its dryer, nine external
     // inputs and the nine-nozzle rack, none of which a regular machine
@@ -2586,6 +2593,34 @@ class DemoBackend {
       'count': groups.fold<int>(0, (n, g) => n + (g['entries'] as List).length),
       'groups': groups,
     };
+  }
+
+  /// The one demo printer with both live-view cameras (#3870).
+  static const _twoCameraPrinterId = 6;
+  String _activeCamera = 'chamber';
+
+  /// `POST /printers/{id}/camera/liveview`, refusals in the server's order.
+  DemoResult _switchLiveview(Map<String, dynamic> row, String? camera) {
+    if (camera != 'chamber' && camera != 'birdseye') {
+      return demoRefuse(422, "Input should be 'chamber' or 'birdseye'");
+    }
+    if (row['external_camera_enabled'] == true &&
+        row['external_camera_url'] != null) {
+      return demoRefuse(
+        409,
+        "This printer's live view uses an external camera",
+      );
+    }
+    final status = statusData(row['id'] as int);
+    if (status['connected'] != true) {
+      return demoRefuse(400, 'Printer not connected');
+    }
+    final cameras = status['cameras'] as List? ?? const ['chamber'];
+    if (!cameras.contains(camera)) {
+      return demoRefuse(400, 'This printer has no $camera camera to switch to');
+    }
+    _activeCamera = camera!;
+    return demoOk({'active_camera': camera});
   }
 
   /// `PATCH /printers/{id}` as the server applies it: the access code is
@@ -3216,7 +3251,9 @@ class DemoBackend {
   /// An idle H2D: `nozzle_2` in the temperatures is what says it has two heads
   /// (the plain `nozzle` key is the left one), and it has a chamber heater.
   Map<String, dynamic> _statusDualNozzle() => {
-    ..._idleReport(6),
+    ..._idleReport(_twoCameraPrinterId),
+    'cameras': const ['chamber', 'birdseye'],
+    'active_camera': _activeCamera,
     'name': 'H2D',
     'model': 'H2D',
     'temperatures': {

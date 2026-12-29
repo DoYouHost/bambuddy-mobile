@@ -157,6 +157,27 @@ void main() {
     });
   });
 
+  testWidgets('a save leaves the detection camera alone (#3870)', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      Printer.fromJson({
+        'id': 1,
+        'name': 'X1 Carbon',
+        'ip_address': '192.168.4.21',
+        'serial_number': '01P00A390800000',
+        'detection_camera': 'birdseye',
+        'detection_camera_at_print_start': true,
+      }),
+    );
+
+    await save(tester);
+
+    expect(patched(), isNot(contains('detection_camera')));
+    expect(patched(), isNot(contains('detection_camera_at_print_start')));
+  });
+
   group('plate-clear policy', () {
     testWidgets('"follow" names what the server setting is', (tester) async {
       await pump(tester, _printer());

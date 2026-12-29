@@ -648,12 +648,15 @@ class ControlsNotifier extends Notifier<ControlsState> {
       final outcome = ActionOutcome.failed(e, action: 'printer.${action.name}');
       // One refusal answers for every route behind the same gate, and for none
       // of the routes behind another.
-      if (outcome.isForbidden) {
-        state = state.copyWith(refused: {...state.refused, permission});
-      }
+      if (outcome.isForbidden) noteRefused(permission);
       return outcome;
     }
   }
+
+  /// Records a 403 on a route behind [permission], also from a command sent
+  /// outside this notifier.
+  void noteRefused(ControlPermission permission) =>
+      state = state.copyWith(refused: {...state.refused, permission});
 
   PendingControls _withoutInFlight(PendingControls p, ControlAction a) =>
       p.setInFlight({...p.inFlight}..remove(a));

@@ -12,6 +12,7 @@ import '../core/api/server_version_service.dart';
 import '../core/models/drying_plan.dart';
 import '../core/models/external_slot.dart';
 import '../core/models/air_purifier.dart';
+import '../core/models/liveview_camera.dart';
 import '../core/models/panda_breath.dart';
 
 /// Printer control commands — pause/resume/stop, light, speed, temperatures,
@@ -128,6 +129,14 @@ class PrinterCommandsRepository {
   /// Chamber light: `on=true|false`.
   Future<void> setChamberLight(int printerId, {required bool on}) =>
       _post(Endpoints.chamberLight(printerId), query: {'on': on});
+
+  /// Switches the printer's live view (#3870), for every viewer of it. Answers
+  /// once the printer confirmed, within the server's 5 s; 504 = it did not.
+  Future<void> setLiveviewCamera(int printerId, LiveviewCamera camera) => _post(
+    Endpoints.cameraLiveview(printerId),
+    query: {'camera': camera.wire},
+    keepDetail: true,
+  );
 
   /// Print speed: `mode` 1–4 (1 Silent … 4 Ludicrous).
   Future<void> setPrintSpeed(int printerId, int mode) {

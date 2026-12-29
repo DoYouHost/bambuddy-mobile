@@ -9,6 +9,7 @@ import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
 import '../core/models/available_filament.dart';
 import '../core/models/inventory_filament.dart';
+import '../core/models/liveview_camera.dart';
 import '../core/models/printer.dart';
 import '../core/models/printer_create.dart';
 import '../core/models/printer_diagnostic.dart';
@@ -249,6 +250,24 @@ class PrintersRepository {
     final res = await _dio.patch<Map<String, dynamic>>(
       Endpoints.printer(id),
       data: data.toJson(),
+    );
+    return Printer.fromJson(res.data!);
+  });
+
+  /// Saves only the detection camera settings given (#3870), as the web does.
+  /// Offered where `Printer.servesDetectionCamera`: an older server takes the
+  /// keys and drops them.
+  Future<Printer> saveDetectionCamera(
+    int printerId, {
+    LiveviewCamera? camera,
+    bool? atPrintStart,
+  }) => guard(() async {
+    final res = await _dio.patch<Map<String, dynamic>>(
+      Endpoints.printer(printerId),
+      data: {
+        PrinterKey.detectionCamera: ?camera?.wire,
+        PrinterKey.detectionCameraAtPrintStart: ?atPrintStart,
+      },
     );
     return Printer.fromJson(res.data!);
   });

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
@@ -194,13 +195,16 @@ class DashboardNotifier extends Notifier<DashboardState> {
   Future<void> _poll(int generation) async {
     final repo = ref.read(printersRepositoryProvider);
     try {
+      final askedAt = clock.now();
       final data = await repo.fetchAll();
       if (!ref.mounted) return;
       if (generation != _generation) return; // result from previous life
       // Hook into shared statuses map: polling feeds same provider as WS,
       // so PrintMonitor catches changes also on REST fallback (not just live
       // socket). Done before `state` so UI and monitor see same thing in same tick.
-      ref.read(printerStatusesProvider.notifier).ingestPoll(data);
+      ref
+          .read(printerStatusesProvider.notifier)
+          .ingestPoll(data, askedAt: askedAt);
       state = DashboardState(printers: data);
     } on AuthException {
       if (generation != _generation) return;

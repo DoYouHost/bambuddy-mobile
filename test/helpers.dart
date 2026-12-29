@@ -6,6 +6,7 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_test_kit/app_test_kit.dart';
 import 'package:app_report_ui/app_report_ui.dart';
 import 'package:bambuddy_mobile/core/models/air_purifier.dart';
+import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/announcement.dart';
 import 'package:bambuddy_mobile/core/models/drying_plan.dart';
@@ -1088,6 +1089,10 @@ class RecordingCommands implements PrinterCommandsRepository {
     final failure = errors[kind] ?? error;
     if (failure != null) throw failure;
   }
+
+  @override
+  Future<void> setLiveviewCamera(int id, LiveviewCamera camera) =>
+      _do('liveview:$id:${camera.wire}');
 
   /// No version behind it, so it answers no, as a server too old to say.
   @override
