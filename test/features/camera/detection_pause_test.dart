@@ -9,6 +9,7 @@ import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/ai_detection_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/camera/detection_pause.dart';
+import 'package:bambuddy_mobile/features/camera/liveview_switch.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
@@ -65,11 +66,11 @@ class _Dashboard extends FixedDashboard {
   _Dashboard(super.fixed);
 
   DashboardState? next;
-  var refreshes = 0;
+  var rereads = 0;
 
   @override
-  Future<void> refresh() async {
-    refreshes++;
+  Future<void> reread() async {
+    rereads++;
     if (next case final next?) state = next;
   }
 }
@@ -358,7 +359,7 @@ void main() {
     (container.read(serverProfileProvider.notifier) as _Profile).move();
     held.complete();
     await tester.pumpAndSettle();
-    expect(dashboard.refreshes, 0);
+    expect(dashboard.rereads, 0);
     expect(find.byType(SnackBar), findsNothing);
     expect(why, findsNothing);
   });
@@ -376,7 +377,7 @@ void main() {
     held.complete();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(dashboard.refreshes, 0);
+    expect(dashboard.rereads, 0);
     expect(find.text(pl.editPrinterSaved), findsOneWidget);
   });
 

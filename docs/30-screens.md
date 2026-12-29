@@ -294,6 +294,8 @@ one word, in the class's colour. Read only.
   `camera_not_live`, which follows a switch about 10 s late; the code alone reads as "Starting".
   A tap opens a sheet with two ways out: switch the live view back (`printers:control`) or read
   the live camera from now on (`printers:update`). An external camera never pauses it.
+  `detection_camera` is a roster column, so a check that disagrees with the app's own answer
+  re-reads the roster: somebody may have changed the camera.
 - **Deviations from the web**: the pause is also said on the camera screen, where the switch that
   causes it is; no grey "Idle" badge between prints; no detail dialog for a verdict (a tap shows
   the badge's `title` sentence as a tooltip, which a screen reader says too); configuring a

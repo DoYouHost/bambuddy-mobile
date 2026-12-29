@@ -5,8 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api/action_outcome.dart';
-import '../../core/models/ai_detection.dart';
-import '../../core/models/liveview_camera.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -18,40 +16,24 @@ import '../dashboard/ws_providers.dart';
 import 'liveview_bar.dart';
 import 'liveview_switch.dart';
 
-/// Failure detection waiting for its camera: the one it reads and the one that
-/// is live instead.
-typedef DetectionPause = ({LiveviewCamera wanted, LiveviewCamera live});
-
-/// Whether detection of a monitored print waits because the printer's other
-/// camera is live (#3870), or null.
-///
-/// Worked out from the cameras and not from [AiDetectionClass.paused]: the
-/// server notices a switch at its next check, some ten seconds on, both ways.
+/// [detectionPauseOf] for one printer of the roster. Without a monitored print
+/// it touches neither the roster nor the socket, which watching would start.
 final detectionPauseProvider = Provider.autoDispose
     .family<DetectionPause?, int>((ref, printerId) {
       final detection = ref.watch(aiDetectionForProvider(printerId));
-      // Not checking for a reason of its own, which switching does not cure.
-      if (detection == null || detection.cls == AiDetectionClass.error) {
-        return null;
-      }
-      final status = ref.watch(
-        printerStatusesProvider.select((m) => m[printerId]),
-      );
-      if (!liveviewSwitchApplies(status, externalCamera: false)) return null;
-      final printer = ref.watch(
-        dashboardProvider.select(
-          (d) => d.printers
-              ?.where((p) => p.printer.id == printerId)
-              .firstOrNull
-              ?.printer,
+      if (detection == null) return null;
+      return detectionPauseOf(
+        detection,
+        ref.watch(printerStatusesProvider.select((m) => m[printerId])),
+        ref.watch(
+          dashboardProvider.select(
+            (d) => d.printers
+                ?.where((p) => p.printer.id == printerId)
+                .firstOrNull
+                ?.printer,
+          ),
         ),
       );
-      if (printer == null || printer.hasExternalCamera) return null;
-      final live = status!.activeCamera;
-      final wanted = printer.detectionCamera ?? LiveviewCamera.chamber;
-      return live == null || live == wanted
-          ? null
-          : (wanted: wanted, live: live);
     });
 
 /// "Detection paused" as a line of its own, opening the way out of it. Nothing
@@ -197,7 +179,7 @@ class _DetectionPauseSheetState extends ConsumerState<_DetectionPauseSheet> {
         logId: 'detection.read_live',
         onSuccess: () async {
           if (sameServer() && container.exists(dashboardProvider)) {
-            await container.read(dashboardProvider.notifier).refresh();
+            await container.read(dashboardProvider.notifier).reread();
           }
         },
       );

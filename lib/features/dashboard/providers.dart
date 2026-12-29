@@ -170,9 +170,7 @@ class DashboardNotifier extends Notifier<DashboardState> {
   /// Re-reads the roster only, for a change the server already holds. Not
   /// while paused: an answer awaited since the foreground may ask for it, and
   /// [resumePolling] reads the roster anyway.
-  Future<void> reread() async {
-    if (!_paused) await _poll(_generation);
-  }
+  Future<void> reread() => _poll(_generation);
 
   /// Ask the printers to republish their state — one when [printerId] is given,
   /// otherwise every printer on the roster.
@@ -199,19 +197,22 @@ class DashboardNotifier extends Notifier<DashboardState> {
   /// Resume polling on return from background (rearm + immediate backfill).
   void resumePolling() {
     _paused = false;
+    // What was asked before the pause is old by now, a refusal included.
+    _answered = _asked;
     _arm(connected: _wsConnectedNow(), generation: _generation);
     _poll(_generation);
   }
 
-  /// Whether an answer comes too late to count: the dashboard is gone, another
-  /// server is in use, a newer poll was answered, or the app went to the
-  /// background, where the service has the feed ([resumePolling] asks again).
+  /// Whether a poll is pointless, or its answer too late to count: the dashboard
+  /// is gone, another server is in use, a newer poll was answered, or the app
+  /// went to the background since, where the service has the feed.
   bool _outdated(int poll, int generation) =>
-      !ref.mounted || _paused || generation != _generation || poll < _answered;
+      !ref.mounted || _paused || generation != _generation || poll <= _answered;
 
   Future<void> _poll(int generation) async {
-    final repo = ref.read(printersRepositoryProvider);
     final poll = ++_asked;
+    if (_outdated(poll, generation)) return;
+    final repo = ref.read(printersRepositoryProvider);
     try {
       final askedAt = clock.now();
       final data = await repo.fetchAll();

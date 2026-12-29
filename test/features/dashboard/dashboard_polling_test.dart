@@ -224,6 +224,62 @@ void main() {
     });
   });
 
+  for (final (name, late) in [
+    (
+      'answer',
+      (Completer<List<PrinterWithStatus>> c) => c.complete(const [
+        PrinterWithStatus(printer: Printer(id: 1, name: 'old')),
+      ]),
+    ),
+    (
+      'failure',
+      (Completer<List<PrinterWithStatus>> c) =>
+          c.completeError(const NetworkException(AppErrorCode.connectionError)),
+    ),
+    (
+      'expired session',
+      (Completer<List<PrinterWithStatus>> c) =>
+          c.completeError(const AuthException(AppErrorCode.unauthorized)),
+    ),
+  ]) {
+    test('back from the background, an $name asked for before is dropped', () {
+      fakeAsync((async) {
+        final container = makeContainer();
+        addTearDown(container.dispose);
+        async.flushMicrotasks();
+        final held = repo.held = [];
+        final notifier = container.read(dashboardProvider.notifier)..reread();
+        async.flushMicrotasks();
+        notifier
+          ..pausePolling()
+          ..resumePolling();
+        async.flushMicrotasks();
+        late(held[0]);
+        async.flushMicrotasks();
+        final state = container.read(dashboardProvider);
+        expect(state.printers, isEmpty);
+        expect(state.error, isNull);
+        expect(state.authExpired, isFalse);
+        held[1].complete(const [
+          PrinterWithStatus(printer: Printer(id: 1, name: 'fresh')),
+        ]);
+        async.flushMicrotasks();
+        expect(
+          container.read(dashboardProvider).printers?.single.printer.name,
+          'fresh',
+        );
+      });
+    });
+  }
+
+  test('gone before its first poll, the dashboard asks nothing', () {
+    fakeAsync((async) {
+      makeContainer().dispose();
+      async.flushMicrotasks();
+      expect(repo.polls, 0);
+    });
+  });
+
   for (final error in const <AppApiException>[
     NetworkException(AppErrorCode.connectionError),
     AuthException(AppErrorCode.unauthorized),

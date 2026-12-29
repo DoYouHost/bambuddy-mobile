@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/action_outcome.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/models/ai_detection.dart';
 import '../../core/models/liveview_camera.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_status.dart';
@@ -30,6 +31,35 @@ bool detectionCameraPickerApplies(Printer printer, PrinterStatus? status) {
   return cameras == 0 &&
       (printer.detectionCamera != null ||
           printer.detectionCameraAtPrintStart == true);
+}
+
+/// Failure detection waiting for its camera: the one it reads and the one that
+/// is live instead.
+typedef DetectionPause = ({LiveviewCamera wanted, LiveviewCamera live});
+
+/// Whether detection of a monitored print waits because the printer's other
+/// camera is live (#3870), or null.
+///
+/// Worked out from the cameras and not from [AiDetectionClass.paused]: the
+/// server notices a switch at its next check, some ten seconds on, both ways.
+DetectionPause? detectionPauseOf(
+  AiDetection? detection,
+  PrinterStatus? status,
+  Printer? printer,
+) {
+  // An error is not checking for a reason of its own, which switching does not
+  // cure.
+  if (detection == null || detection.cls == AiDetectionClass.error) return null;
+  if (printer == null ||
+      !liveviewSwitchApplies(
+        status,
+        externalCamera: printer.hasExternalCamera,
+      )) {
+    return null;
+  }
+  final live = status!.activeCamera;
+  final wanted = printer.detectionCamera ?? LiveviewCamera.chamber;
+  return live == null || live == wanted ? null : (wanted: wanted, live: live);
 }
 
 /// How long after a 504 the printer may still switch and it counts as ours,
