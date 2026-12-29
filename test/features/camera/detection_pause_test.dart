@@ -5,6 +5,7 @@ import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/ai_detection_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/camera/detection_pause.dart';
@@ -49,13 +50,26 @@ DashboardState _roster({LiveviewCamera? reads, bool external = false}) =>
     );
 
 /// A roster whose re-read brings [next].
+class _Profile extends ServerProfileNotifier {
+  @override
+  ServerProfile? build() =>
+      const ServerProfile(baseUrl: 'http://a.lan', authMode: AuthMode.none);
+
+  void move() => state = const ServerProfile(
+    baseUrl: 'http://b.lan',
+    authMode: AuthMode.none,
+  );
+}
+
 class _Dashboard extends FixedDashboard {
   _Dashboard(super.fixed);
 
   DashboardState? next;
+  var refreshes = 0;
 
   @override
   Future<void> refresh() async {
+    refreshes++;
     if (next case final next?) state = next;
   }
 }
@@ -171,10 +185,12 @@ void main() {
   late RequestLog log;
   late int saveAnswer;
   Completer<void>? saveGate;
+  late ValueNotifier<bool> onScreen;
   setUp(() {
     commands = RecordingCommands();
     saveAnswer = 200;
     saveGate = null;
+    onScreen = ValueNotifier(true);
   });
 
   final link = byLogId('detection.paused');
@@ -207,10 +223,17 @@ void main() {
     log = captureRequests(dio);
     await pumpPhone(
       tester,
-      const Scaffold(body: DetectionPausedLink(printerId: 1)),
+      Scaffold(
+        body: ValueListenableBuilder(
+          valueListenable: onScreen,
+          builder: (_, shown, _) => shown
+              ? const DetectionPausedLink(printerId: 1)
+              : const SizedBox(),
+        ),
+      ),
       builder: textScaled(scale),
       overrides: [
-        fakeServerProfileOverride(),
+        serverProfileProvider.overrideWith(_Profile.new),
         aiDetectionOverride(_detects(AiDetectionClass.safe)),
         printerStatusesProvider.overrideWith(() => statuses),
         dashboardProvider.overrideWith(() => dashboard),
@@ -322,6 +345,67 @@ void main() {
     expect(link, findsNothing);
     expect(find.byType(DetectionPausedLink), findsOneWidget);
     expect(find.text(pl.editPrinterSaved), findsOneWidget);
+  });
+
+  testWidgets('a save answered after a move to another server says nothing', (
+    tester,
+  ) async {
+    final held = saveGate = Completer<void>();
+    await pump(tester);
+    final container = ProviderScope.containerOf(tester.element(why));
+    await tester.tap(readLive);
+    await tester.pump();
+    (container.read(serverProfileProvider.notifier) as _Profile).move();
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(dashboard.refreshes, 0);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(why, findsNothing);
+  });
+
+  testWidgets('left mid-save, with no roster to re-read, it still says so', (
+    tester,
+  ) async {
+    final held = saveGate = Completer<void>();
+    await pump(tester);
+    await tester.tap(readLive);
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    onScreen.value = false;
+    await tester.pumpAndSettle();
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(dashboard.refreshes, 0);
+    expect(find.text(pl.editPrinterSaved), findsOneWidget);
+  });
+
+  testWidgets('a dialog that came on top stays when the sheet closes', (
+    tester,
+  ) async {
+    await pump(tester);
+    unawaited(
+      showDialog<void>(
+        context: tester.element(why),
+        builder: (_) => const Dialog(child: Text('on top')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    statuses.report({1: _status(active: _chamber)});
+    await tester.pumpAndSettle();
+    expect(find.text('on top'), findsOneWidget);
+    expect(why, findsNothing);
+  });
+
+  testWidgets('a pause over before the sheet is built closes it', (
+    tester,
+  ) async {
+    await pump(tester, open: false);
+    await tester.tap(link);
+    statuses.report({1: _status(active: _chamber)});
+    await tester.pumpAndSettle();
+    expect(why, findsNothing);
+    expect(find.byType(DetectionPausedLink), findsOneWidget);
   });
 
   testWidgets('a refused save says so and the pause stays', (tester) async {

@@ -31,6 +31,15 @@ class _CountingRepo extends AiDetectionRepository {
   }
 }
 
+class _Roster extends FixedDashboard {
+  _Roster() : super(const DashboardState());
+
+  int reads = 0;
+
+  @override
+  Future<void> reread() async => reads++;
+}
+
 void main() {
   late _CountingRepo repo;
 
@@ -108,6 +117,39 @@ void main() {
       async.elapse(aiDetectionPollInterval * 4);
       expect(repo.polls, after);
       expect(container.read(aiDetectionForProvider(1)), isNull);
+    });
+  });
+
+  test('a pause that comes or goes re-reads the roster once', () {
+    fakeAsync((async) {
+      final roster = _Roster();
+      final container = ProviderContainer(
+        retry: neverRetry,
+        overrides: [
+          aiDetectionRepositoryProvider.overrideWithValue(repo),
+          fakeServerProfileOverride(),
+          dashboardProvider.overrideWith(() => roster),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(dashboardProvider, (_, _) {});
+      container.listen(aiDetectionProvider, (_, _) {});
+      async.elapse(aiDetectionPollInterval * 2);
+      expect(roster.reads, 0);
+
+      repo.answer = const AiDetectionStatus(
+        enabled: true,
+        perPrinter: {1: AiDetection(cls: AiDetectionClass.paused)},
+      );
+      async.elapse(aiDetectionPollInterval * 3);
+      expect(roster.reads, 1);
+
+      repo.answer = const AiDetectionStatus(
+        enabled: true,
+        perPrinter: {1: _safe},
+      );
+      async.elapse(aiDetectionPollInterval * 3);
+      expect(roster.reads, 2);
     });
   });
 

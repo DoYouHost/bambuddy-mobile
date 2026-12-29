@@ -544,6 +544,11 @@ void main() {
       expect(detection().cls, isNot(AiDetectionClass.paused));
       switchTo(backend, 6, 'birdseye');
       expect(detection().cls, AiDetectionClass.paused);
+      // Enabled without a URL it is no external camera.
+      backend.handle('PATCH', Uri.parse('/api/v1/printers/6'), {
+        'external_camera_enabled': true,
+      });
+      expect(detection().cls, AiDetectionClass.paused);
       backend.handle('PATCH', Uri.parse('/api/v1/printers/6'), {
         'detection_camera': 'birdseye',
       });

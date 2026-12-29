@@ -17,6 +17,7 @@ import '../ams/slot_addressing.dart';
 import '../models/external_slot.dart' show externalSlotNameMax;
 import '../models/json_utils.dart';
 import '../models/printer_file.dart' show isPrintablePrinterFile;
+import '../models/printer.dart';
 import '../models/printer_provider_options.dart';
 import '../models/queue_item.dart' show queueLabelMatches, queueLabelMaxLength;
 import '../printers/gcode_compat.dart';
@@ -2607,9 +2608,10 @@ class DemoBackend {
 
   bool get _detectionWaits {
     final row = rowById(_printers, _twoCameraPrinterId);
-    return row != null &&
-        row['external_camera_enabled'] != true &&
-        _activeCamera != (row['detection_camera'] ?? 'chamber');
+    if (row == null) return false;
+    final printer = Printer.fromJson(row);
+    return !printer.hasExternalCamera &&
+        _activeCamera != (printer.detectionCamera?.name ?? 'chamber');
   }
 
   /// `POST /printers/{id}/camera/liveview`, refusals in the server's order.

@@ -13,7 +13,9 @@ String aiDetectionLabel(AppLocalizations l10n, AiDetectionClass cls) =>
       AiDetectionClass.warning => l10n.aiDetectionWarning,
       AiDetectionClass.failure => l10n.aiDetectionFailure,
       AiDetectionClass.error => l10n.aiDetectionNotChecking,
-      // Shown only once its camera is live again (`detectionPauseProvider`).
+      // Reaches here only where `detectionPauseProvider` finds no pause: its
+      // camera is live again and the server's next check is due, or the roster
+      // or the status is behind.
       AiDetectionClass.paused ||
       AiDetectionClass.unknown => l10n.aiDetectionStarting,
     };

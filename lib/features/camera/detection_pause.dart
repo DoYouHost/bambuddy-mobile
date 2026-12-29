@@ -150,11 +150,18 @@ class _DetectionPauseSheetState extends ConsumerState<_DetectionPauseSheet> {
   bool _saving = false;
   bool _closed = false;
 
-  /// Once: an action and the pause it ends would each close a route.
+  /// Once, and its own route: an action and the pause it ends would each close
+  /// one, and a dialog or a page may have come on top by then.
   void _close() {
     if (_closed || !mounted) return;
     _closed = true;
-    Navigator.of(context).pop();
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    if (route.isCurrent) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).removeRoute(route);
+    }
   }
 
   Future<void> _switchBack() async {
@@ -175,7 +182,10 @@ class _DetectionPauseSheetState extends ConsumerState<_DetectionPauseSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     final printers = ref.read(printersRepositoryProvider);
-    final dashboard = ref.read(dashboardProvider.notifier);
+    // Not `ref`: the save outlives a sheet dismissed meanwhile.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final server = container.read(serverProfileProvider);
+    bool sameServer() => container.read(serverProfileProvider) == server;
     setState(() => _saving = true);
     try {
       final outcome = await runAction(
@@ -184,9 +194,13 @@ class _DetectionPauseSheetState extends ConsumerState<_DetectionPauseSheet> {
           camera: widget.pause.live,
         ),
         logId: 'detection.read_live',
-        onSuccess: dashboard.refresh,
+        onSuccess: () async {
+          if (sameServer() && container.exists(dashboardProvider)) {
+            await container.read(dashboardProvider.notifier).refresh();
+          }
+        },
       );
-      if (messenger.mounted) {
+      if (messenger.mounted && sameServer()) {
         snackOutcome(messenger, outcome, l10n, fallback: l10n.editPrinterSaved);
       }
       _close();
@@ -197,9 +211,10 @@ class _DetectionPauseSheetState extends ConsumerState<_DetectionPauseSheet> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(detectionPauseProvider(widget.printerId), (_, pause) {
-      if (pause != widget.pause) _close();
-    });
+    // Watched, not listened to: it may have changed before the first build.
+    if (ref.watch(detectionPauseProvider(widget.printerId)) != widget.pause) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _close());
+    }
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final wanted = liveviewCameraName(l10n, widget.pause.wanted);

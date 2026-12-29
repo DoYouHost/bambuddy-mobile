@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
@@ -75,9 +76,23 @@ class AiDetectionNotifier extends Notifier<AiDetectionStatus?> {
       return;
     }
     if (!ref.mounted || generation != _generation) return;
+    final before = state;
     state = status;
     _arm(generation);
+    // Which camera detection reads is a column of the roster, re-read once a
+    // minute: a pause that came or went may be somebody changing it.
+    if (before != null &&
+        !setEquals(_pausedIn(before), _pausedIn(status)) &&
+        ref.exists(dashboardProvider)) {
+      unawaited(ref.read(dashboardProvider.notifier).reread());
+    }
   }
+
+  Set<int> _pausedIn(AiDetectionStatus? status) => {
+    for (final MapEntry(:key, :value)
+        in (status?.perPrinter ?? const {}).entries)
+      if (value.cls == AiDetectionClass.paused) key,
+  };
 }
 
 /// The entry for one printer's card, or null when there is none to show

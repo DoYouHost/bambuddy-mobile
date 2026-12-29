@@ -160,8 +160,11 @@ class DashboardNotifier extends Notifier<DashboardState> {
   /// reason to fail the refresh the user asked for.
   Future<void> refresh() {
     nudgeRepublish();
-    return _poll(_generation);
+    return reread();
   }
+
+  /// Re-reads the roster only, for a change the server already holds.
+  Future<void> reread() => _poll(_generation);
 
   /// Ask the printers to republish their state — one when [printerId] is given,
   /// otherwise every printer on the roster.
