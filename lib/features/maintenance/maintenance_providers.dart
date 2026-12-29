@@ -93,7 +93,8 @@ class MaintenanceTypesNotifier extends AsyncNotifier<List<MaintenanceType>> {
   }
 
   Future<void> refresh() async {
-    if (ref.read(serverProfileProvider) == null) return;
+    // A save answered after its screen was left lands here too.
+    if (!ref.mounted || ref.read(serverProfileProvider) == null) return;
     state = const AsyncLoading<List<MaintenanceType>>();
     final next = await AsyncValue.guard(
       () => ref.read(maintenanceRepositoryProvider).fetchTypes(),
@@ -138,14 +139,21 @@ class MaintenanceTypesNotifier extends AsyncNotifier<List<MaintenanceType>> {
     String action,
     Future<void> Function(MaintenanceRepository) mutate, {
     bool invalidateOverview = false,
-  }) => runAction(
-    () => mutate(ref.read(maintenanceRepositoryProvider)),
-    logId: action,
-    onSuccess: () async {
-      await refresh();
-      if (invalidateOverview) ref.invalidate(maintenanceOverviewProvider);
-    },
-  );
+  }) {
+    // Outlives this notifier: the overview is the screen under this one, still
+    // open when the save is answered after this one was left.
+    final providers = ref.container;
+    return runAction(
+      () => mutate(ref.read(maintenanceRepositoryProvider)),
+      logId: action,
+      onSuccess: () async {
+        await refresh();
+        if (invalidateOverview) {
+          providers.invalidate(maintenanceOverviewProvider);
+        }
+      },
+    );
+  }
 }
 
 /// Total print time (hours) of printer from maintenance overview. Data is historical
@@ -268,7 +276,8 @@ class MaintenanceLogNotifier extends AsyncNotifier<MaintenanceLogView> {
   /// Reloads the first page for a pull-to-refresh: the old rows stay underneath
   /// and a failure becomes the state, for the screen's retry.
   Future<void> refresh() async {
-    if (ref.read(serverProfileProvider) == null) return;
+    // A save answered after its screen was left lands here too.
+    if (!ref.mounted || ref.read(serverProfileProvider) == null) return;
     final epoch = ++_epoch;
     state = const AsyncLoading<MaintenanceLogView>();
     final next = await AsyncValue.guard(_firstPage);

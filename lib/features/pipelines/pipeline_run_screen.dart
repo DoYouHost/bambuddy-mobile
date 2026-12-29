@@ -10,6 +10,7 @@ import '../../data/pipelines_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
+import '../common/own_route.dart';
 import 'pipeline_eligibility_view.dart';
 import 'pipeline_picker_sheet.dart';
 import 'pipeline_run_status_labels.dart';
@@ -285,8 +286,10 @@ class _PipelineRunScreenState extends ConsumerState<_PipelineRunScreen> {
             copies: _copies,
             force: force,
           );
-      if (!mounted) return;
-      messenger.snack(l10n.pipelineRunStarted);
+      if (messenger.mounted) {
+        messenger.snack(l10n.pipelineRunStarted);
+      }
+      if (!mounted || !ownRouteShown(context)) return;
       // Replace rather than pop-then-push: the run is dispatched, so this
       // screen has nothing left to show, and popping first plays a whole
       // dismissal animation before the dashboard slides in over it. `result`

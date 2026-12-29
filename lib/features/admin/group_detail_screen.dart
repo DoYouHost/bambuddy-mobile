@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_context.dart';
+import '../common/own_route.dart';
 import '../common/section_label.dart';
 import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -197,8 +199,7 @@ class _GroupMenu extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
     final confirmed = await confirmDialog(
       context,
       title: l10n.groupsDeleteQuestion(group.name),
@@ -212,14 +213,18 @@ class _GroupMenu extends ConsumerWidget {
     if (!confirmed) return;
 
     final result = await runAction(
-      () => ref.read(groupsRepositoryProvider).delete(group.id),
+      () => providers.read(groupsRepositoryProvider).delete(group.id),
       logId: 'group_detail.delete',
     );
-    ref.invalidate(groupsListProvider);
-    ref.invalidate(usersListProvider);
-    await ref.read(currentUserProvider.notifier).refresh();
-    messenger.snack(userWriteText(l10n, result, l10n.groupsDeleted));
-    if (result.isOk) navigator.pop();
+    providers.invalidate(groupsListProvider);
+    providers.invalidate(usersListProvider);
+    await providers.read(currentUserProvider.notifier).refresh();
+    if (messenger.mounted) {
+      messenger.snack(userWriteText(l10n, result, l10n.groupsDeleted));
+    }
+    if (result.isOk && context.mounted && ownRouteShown(context)) {
+      Navigator.of(context).pop();
+    }
   }
 }
 

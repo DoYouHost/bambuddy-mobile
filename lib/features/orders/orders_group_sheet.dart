@@ -12,6 +12,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
+import '../common/own_route.dart';
 import '../queue/queue_providers.dart';
 import 'orders_providers.dart';
 import 'orders_screen.dart';
@@ -64,7 +65,6 @@ class _GroupSheetState extends ConsumerState<_GroupSheet> {
   Future<void> _group() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final providers = ProviderScope.containerOf(context, listen: false);
     setState(() => _saving = true);
     try {
@@ -91,7 +91,7 @@ class _GroupSheetState extends ConsumerState<_GroupSheet> {
             ? l10n.ordersGroupedNone
             : l10n.ordersGrouped(grouped, batch.name),
       );
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
     } on AppApiException catch (e) {
       showApiFailure(
         messenger,

@@ -319,9 +319,10 @@ class _SupplierFormSheetState extends ConsumerState<_SupplierFormSheet> {
         unawaited(container.read(inventoryProvider.notifier).refresh());
       }
       container.invalidate(supplierListProvider);
-      if (!mounted) return;
-      Navigator.of(context).pop(saved);
-      messenger.snack(l10n.inventorySupplierSaved);
+      if (mounted) closeOwnRoute(context, saved);
+      if (messenger.mounted) {
+        messenger.snack(l10n.inventorySupplierSaved);
+      }
     } on AppApiException catch (e) {
       if (!mounted) return;
       setState(() {

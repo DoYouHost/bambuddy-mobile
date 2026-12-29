@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
+import '../common/own_route.dart';
 import 'archive_providers.dart';
 
 /// Whether this session is offered "Merge duplicates" at all: a server with the
@@ -237,7 +238,6 @@ class _ArchiveMergeSheetState extends ConsumerState<ArchiveMergeSheet> {
     if (!ok || !mounted) return;
     setState(() => _merging = true);
     final (:providers, :messenger) = detachFrom(context);
-    final navigator = Navigator.of(context);
     try {
       final result = await providers
           .read(archiveRepositoryProvider)
@@ -250,7 +250,7 @@ class _ArchiveMergeSheetState extends ConsumerState<ArchiveMergeSheet> {
       }
       if (result.skipped.isEmpty) {
         messenger.snack(l10n.archiveMergeDone(result.merged.length));
-        if (mounted) navigator.pop();
+        if (mounted) closeOwnRoute(context);
         return;
       }
       messenger.snack(

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_context.dart';
+import '../common/own_route.dart';
 import '../common/section_label.dart';
 import '../../core/ams/filament_scope.dart';
 import '../../core/api/action_outcome.dart';
@@ -294,8 +296,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
     final repo = ref.read(groupsRepositoryProvider);
     final existing = widget.existing;
     final filaments = ref.read(groupFilamentRulesProvider).orFalse
@@ -334,21 +335,22 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
         await repo.update(existing.id, body);
       }, logId: 'group_form.save');
 
-      ref.invalidate(groupsListProvider);
+      providers.invalidate(groupsListProvider);
       if (existing != null) {
-        ref.invalidate(groupDetailProvider(existing.id));
+        providers.invalidate(groupDetailProvider(existing.id));
       }
       // What a group grants is where a member's permissions come from — your own
       // included.
       if (result.isOk) {
-        await ref.read(currentUserProvider.notifier).refresh();
+        await providers.read(currentUserProvider.notifier).refresh();
       }
-      ref.invalidate(usersListProvider);
-      if (!mounted) return;
-      setState(() => _saving = false);
+      providers.invalidate(usersListProvider);
+      if (mounted) setState(() => _saving = false);
 
-      messenger.snack(userWriteText(l10n, result, l10n.groupsSaved));
-      if (result.isOk) navigator.pop();
+      if (messenger.mounted) {
+        messenger.snack(userWriteText(l10n, result, l10n.groupsSaved));
+      }
+      if (mounted && result.isOk) closeOwnRoute(context);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;

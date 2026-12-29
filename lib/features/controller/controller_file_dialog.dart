@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../archive/archive_providers.dart';
+import '../common/own_route.dart';
 import '../files/file_manager_providers.dart';
 import '../files/library_thumbnail.dart';
 import '../stats/stats_common.dart';
@@ -77,7 +78,6 @@ class _FileDialogState extends ConsumerState<_FileDialog> {
     if (!ok || !mounted) return;
     setState(() => _deleting = true);
     try {
-      final nav = Navigator.of(context);
       // The listing is the screen's, not the dialog's: it is refreshed through the
       // container, which outlives this dialog if it is closed mid-request.
       final container = ProviderScope.containerOf(context);
@@ -86,7 +86,7 @@ class _FileDialogState extends ConsumerState<_FileDialog> {
         container.invalidate(libraryStatsProvider);
         await container.read(fileManagerProvider.notifier).refresh();
         messenger.snack(l10n.fmDeleted);
-        if (mounted) nav.pop();
+        if (mounted) closeOwnRoute(context);
       } on AppApiException catch (e) {
         if (mounted) setState(() => _deleting = false);
         showApiFailure(

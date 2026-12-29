@@ -194,13 +194,13 @@ class _CustomSheetFormState extends ConsumerState<_CustomSheetForm> {
     try {
       await repo.delete(saved.id);
       messenger.snack(l10n.labelSheetDeleted(saved.name));
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) closeOwnRoute(context);
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       if (e.statusCode == 404) {
         // Someone else deleted it first: what was asked for has happened.
         messenger.snack(l10n.labelSheetDeleted(saved.name));
-        if (mounted) Navigator.of(context).pop();
+        if (mounted) closeOwnRoute(context);
         return;
       }
       showApiFailure(

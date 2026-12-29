@@ -11,6 +11,7 @@ import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/filament_scope.dart';
 import '../../core/ams/inventory_override.dart';
 import '../../core/ams/job_cost.dart';
+import '../../core/app_context.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/format/filament_colour.dart';
 import '../../core/models/available_filament.dart';
@@ -31,6 +32,7 @@ import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/copies_row.dart';
+import '../common/own_route.dart';
 import '../slicer/slice_providers.dart';
 import '../common/color_catalog.dart';
 import '../common/color_dot.dart';
@@ -2131,8 +2133,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     // The button is disabled only from the next frame on.
     if (_saving) return;
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
 
     // A job with versions has no target to be missing.
     final pickedTarget = !widget.item.isCrossModel;
@@ -2169,11 +2170,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       // Editing an existing item is about THAT item — treating it as "what I print
       // with" would let a one-off tweak follow the user into every later job.
       if (widget._isCreate && result.isOk) {
-        await ref.read(settingsRepositoryProvider).savePrintOptions(_options);
+        await providers
+            .read(settingsRepositoryProvider)
+            .savePrintOptions(_options);
       }
 
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
       final ok = !widget._isCreate
           ? l10n.queueEditSaved
           : (_orderRefused
@@ -2182,7 +2184,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       snackQueueOutcome(messenger, result, l10n, ok: ok);
       // Create pops `true` — its caller (a list of archives or files) refreshes
       // what it shows only when something was really added.
-      if (result.isOk) navigator.pop(widget._isCreate);
+      if (mounted && result.isOk) {
+        closeOwnRoute(context, widget._isCreate);
+      }
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;

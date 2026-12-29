@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../common/fact_row.dart';
+import '../common/own_route.dart';
 import '../dashboard/external_slot_providers.dart';
 import '../common/section_label.dart';
 import '../../core/ams/slot_addressing.dart';
@@ -556,19 +557,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
     );
   }
 
-  /// Opens the mass-edit sheet. It reports its own refusals — the sheet stays
-  /// open so the typed values survive one — and pops with the tally only when
-  /// the edit actually went through.
+  /// Opens the mass-edit sheet. It says how the edit ended itself, so that is
+  /// said to someone who dismissed it before the answer too, and pops with the
+  /// tally only when the edit actually went through.
   Future<void> _bulkEdit(Set<int> ids) async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final outcome = await dashSurfaceSheet<BulkOutcome>(
       context,
       builder: (_) => _BulkEditSheet(spoolIds: ids),
     );
     if (outcome == null || !mounted) return;
     _clearSelection();
-    messenger.snack(_bulkTally(l10n, outcome));
   }
 
   Future<void> _bulkResetUsage(Set<int> ids) => _runBulk(
@@ -657,7 +655,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
   ///
   /// All three counts can be non-zero at once on a chunked selection, so they
   /// are reported together rather than one winning over the others.
-  String _bulkTally(AppLocalizations l10n, BulkOutcome outcome) {
+  static String _bulkTally(AppLocalizations l10n, BulkOutcome outcome) {
     if (outcome.failed > 0 && outcome.skipped > 0) {
       return l10n.inventoryBulkPartialSkipped(
         outcome.ok,

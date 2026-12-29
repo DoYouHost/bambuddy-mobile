@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import '../../core/app_context.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/group_summary.dart';
 import '../../core/models/user_write.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/own_route.dart';
 import 'user_messages.dart';
 import 'users_providers.dart';
 
@@ -252,8 +254,7 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
     final repo = ref.read(usersRepositoryProvider);
     final existing = widget.existing;
     setState(() => _saving = true);
@@ -297,21 +298,22 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
         await repo.update(existing.id, body);
       }, logId: 'user_form.save');
 
-      await ref.read(usersListProvider.notifier).refresh();
+      await providers.read(usersListProvider.notifier).refresh();
       // Editing your own account can change your own role, groups and therefore
       // what the app offers you — re-read the identity rather than keep the one
       // from before the edit.
       if (result.isOk && existing != null) {
-        final self = ref.read(currentUserProvider).value;
+        final self = providers.read(currentUserProvider).value;
         if (self != null && self.id == existing.id) {
-          await ref.read(currentUserProvider.notifier).refresh();
+          await providers.read(currentUserProvider.notifier).refresh();
         }
       }
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
 
-      messenger.snack(userWriteText(l10n, result, l10n.usersSaved));
-      if (result.isOk) navigator.pop();
+      if (messenger.mounted) {
+        messenger.snack(userWriteText(l10n, result, l10n.usersSaved));
+      }
+      if (mounted && result.isOk) closeOwnRoute(context);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;

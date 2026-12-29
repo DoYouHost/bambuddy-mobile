@@ -10,6 +10,8 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
+import '../common/outcome_snack.dart';
+import '../common/own_route.dart';
 import 'maintenance_format.dart';
 import 'maintenance_icons.dart';
 import 'maintenance_providers.dart';
@@ -402,6 +404,7 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     // Custom types only appear on printers they're assigned to (create only).
     if (!_isEdit && _availablePrinters().isNotEmpty && _printers.isEmpty) {
       ScaffoldMessenger.of(context).snack(l10n.maintenanceSelectPrinter);
@@ -420,13 +423,12 @@ class _TypeFormSheetState extends ConsumerState<_TypeFormSheet> {
       final result = _isEdit
           ? await notifier.editType(widget.existing!.id, draft)
           : await notifier.create(draft, _printers.toList());
+      snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceSaved);
       if (!mounted) return;
       if (result.isOk) {
-        Navigator.of(context).pop();
-        showMaintenanceResult(context, l10n, result);
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
-        showMaintenanceResult(context, l10n, result);
       }
     } catch (_) {
       if (mounted) setState(() => _saving = false);

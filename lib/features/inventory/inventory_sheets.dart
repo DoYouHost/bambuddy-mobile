@@ -300,9 +300,10 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
       final outcome = await ref
           .read(inventoryProvider.notifier)
           .assignSpool(draft);
-      if (!mounted) return;
-      Navigator.of(context).pop();
-      messenger.snack(spoolAssignedMessage(l10n, outcome));
+      if (mounted) closeOwnRoute(context);
+      if (messenger.mounted) {
+        messenger.snack(spoolAssignedMessage(l10n, outcome));
+      }
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       showApiFailure(

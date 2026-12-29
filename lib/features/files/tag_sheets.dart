@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import '../../core/app_context.dart';
 import '../../core/models/library_file.dart';
 import '../../core/models/library_tag.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
+import '../common/own_route.dart';
 import 'file_manager_providers.dart';
 
 /// Bottom sheets for library tags: the filter, per-file assignment, bulk
@@ -341,6 +343,7 @@ class _FileTagsSheetState extends ConsumerState<_FileTagsSheet>
   /// One file, so "the tags are exactly these" — `replace` says that in a single
   /// call, including the case where the user unticked everything.
   Future<void> _save() async {
+    final providers = detachFrom(context).providers;
     setState(() => _saving = true);
     try {
       await ref
@@ -350,9 +353,8 @@ class _FileTagsSheetState extends ConsumerState<_FileTagsSheet>
             tagIds: _selected.toList(),
             action: TagAssignAction.replace,
           );
-      ref.invalidate(libraryTagsProvider);
-      if (!mounted) return;
-      Navigator.pop(context, true);
+      providers.invalidate(libraryTagsProvider);
+      if (mounted) closeOwnRoute(context, true);
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       failed(e, 'file_tags.save');
@@ -428,6 +430,7 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
   /// then a control the log can name, and "replace" cannot be triggered by a
   /// mis-set radio the user forgot about.
   Future<void> _apply(TagAssignAction action) async {
+    final l10n = this.l10n;
     if (_selected.isEmpty && action != TagAssignAction.replace) {
       snack(l10n.fmTagsPickSome);
       return;
@@ -443,6 +446,7 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
       );
       if (!ok || !mounted) return;
     }
+    final (:providers, :messenger) = detachFrom(context);
     setState(() => _saving = true);
     try {
       final result = await ref
@@ -452,19 +456,17 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
             tagIds: _selected.toList(),
             action: action,
           );
-      ref.invalidate(libraryTagsProvider);
-      if (!mounted) return;
+      providers.invalidate(libraryTagsProvider);
       // The server silently drops files the caller may not edit, so a count
       // short of what we sent is the only hint the user gets that their
       // permissions cut the operation down.
       final message = result.filesUpdated < widget.fileIds.length
           ? l10n.fmTagsPartial(result.filesUpdated, widget.fileIds.length)
           : l10n.fmTagsSaved;
-      // Messenger resolved before the pop: looking it up afterwards means
-      // walking a tree this sheet is already leaving.
-      final messenger = ScaffoldMessenger.of(context);
-      Navigator.pop(context, true);
-      messenger.snack(message);
+      if (mounted) closeOwnRoute(context, true);
+      if (messenger.mounted) {
+        messenger.snack(message);
+      }
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       failed(e, 'bulk_tags.${action.name}');

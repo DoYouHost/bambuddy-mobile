@@ -11,6 +11,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
+import '../common/own_route.dart';
 import '../common/print_run_labels.dart';
 import '../stats/stats_common.dart' show fmtGrams, fmtNum;
 import 'print_log_providers.dart';
@@ -53,7 +54,6 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final original = widget.entry.failureReason ?? '';
 
     setState(() => _saving = true);
@@ -70,8 +70,7 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
             clearFailureReason: _reason != original && _reason.isEmpty,
             status: _status == widget.entry.status ? null : _status,
           );
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
       if (error != null) {
         showApiFailure(
           messenger,
@@ -82,7 +81,7 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
         );
         return;
       }
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;
@@ -92,7 +91,6 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final confirmed = await confirmDialog(
       context,
       title: l10n.printLogDeleteTitle,
@@ -107,7 +105,6 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
     final error = await ref
         .read(printLogProvider.notifier)
         .deleteEntry(widget.entry.id);
-    if (!mounted) return;
     if (error != null) {
       showApiFailure(
         messenger,
@@ -118,7 +115,7 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
       );
       return;
     }
-    navigator.pop();
+    if (mounted) closeOwnRoute(context);
   }
 
   @override

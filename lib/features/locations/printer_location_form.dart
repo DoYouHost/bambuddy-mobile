@@ -9,6 +9,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
+import '../common/own_route.dart';
 import 'printer_location_icons.dart';
 import 'printer_locations_providers.dart';
 
@@ -78,13 +79,14 @@ class _PrinterLocationFormState extends ConsumerState<_PrinterLocationForm> {
       }
       // An edit hands the re-read to the screen, which waits for it.
       if (existing == null) container.invalidate(printerLocationsProvider);
-      if (!mounted) return;
-      Navigator.of(context).pop(saved);
-      messenger.snack(
-        existing == null
-            ? l10n.printerLocationsCreated
-            : l10n.printerLocationsSaved,
-      );
+      if (mounted) closeOwnRoute(context, saved);
+      if (messenger.mounted) {
+        messenger.snack(
+          existing == null
+              ? l10n.printerLocationsCreated
+              : l10n.printerLocationsSaved,
+        );
+      }
     } on AppApiException catch (e) {
       if (!mounted) return;
       setState(() {

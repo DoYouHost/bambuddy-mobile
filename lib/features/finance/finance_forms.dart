@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/server_refusal.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
+import '../common/own_route.dart';
 import '../stats/stats_providers.dart' show statsUsersProvider;
 import 'finance_providers.dart';
 
@@ -345,7 +346,7 @@ class _CostCenterFormState extends ConsumerState<_CostCenterForm> {
       );
       if (!mounted) return;
       if (ok) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
       }
@@ -488,7 +489,7 @@ class _WalletAdjustFormState extends ConsumerState<_WalletAdjustForm> {
       );
       if (!mounted) return;
       if (ok) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
       }
@@ -634,7 +635,7 @@ class _ManualPrintFormState extends ConsumerState<_ManualPrintForm> {
       );
       if (!mounted) return;
       if (ok) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
       }
@@ -770,7 +771,7 @@ class _TransactionEditFormState extends ConsumerState<_TransactionEditForm> {
       );
       if (!mounted) return;
       if (ok) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
       }

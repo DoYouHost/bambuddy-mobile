@@ -14,6 +14,7 @@ import '../common/api_failure_snack.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
 import '../common/device_files.dart';
+import '../common/own_route.dart';
 import 'project_common.dart';
 import 'project_cover_image.dart';
 import '../common/section_card.dart';
@@ -741,7 +742,6 @@ class _OverflowMenu extends ConsumerWidget {
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final confirmed = await confirmDialog(
       context,
       title: l10n.projectDeleteTitle,
@@ -755,6 +755,8 @@ class _OverflowMenu extends ConsumerWidget {
         .read(projectsListProvider.notifier)
         .delete(project.id);
     messenger.snack(result.messageFor(l10n) ?? l10n.projectDeleted);
-    if (result.isOk) navigator.pop();
+    if (result.isOk && context.mounted && ownRouteShown(context)) {
+      Navigator.of(context).pop();
+    }
   }
 }

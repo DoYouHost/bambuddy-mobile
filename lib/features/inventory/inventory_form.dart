@@ -653,7 +653,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         }
       }
       if (mounted) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
         if (!defaultFailed && !threedfpFailed) messenger.snack(message);
       }
       // Runs on after the sheet: the spools are saved either way.

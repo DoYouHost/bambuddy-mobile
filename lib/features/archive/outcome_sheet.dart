@@ -16,6 +16,7 @@ import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
 import '../../core/app_context.dart';
 import '../common/media_image.dart';
+import '../common/own_route.dart';
 import '../common/print_run_labels.dart';
 import '../common/print_thumbnail.dart';
 import '../queue/queue_drafts.dart';
@@ -341,7 +342,6 @@ class _OutcomeSheetState extends ConsumerState<OutcomeSheet> {
     // The sheet can be dismissed while the PATCH is out, and the server
     // stores the verdict anyway.
     final (:providers, :messenger) = detachFrom(context);
-    final navigator = Navigator.of(context);
     // The reprint form opens on whatever pushed this sheet, which outlives it.
     final host = Navigator.of(context).context;
     setState(() => _saving = true);
@@ -356,9 +356,7 @@ class _OutcomeSheetState extends ConsumerState<OutcomeSheet> {
       messenger.snack(
         verdictSavedMessage(l10n, verdict, applied: result.applied),
       );
-      // Only while this sheet is still the route: dismissed during the
-      // request, the navigator's top is somebody else's screen.
-      if (mounted) navigator.pop();
+      if (mounted) closeOwnRoute(context);
       if (reprint && result.applied && host.mounted) {
         unawaited(openQueueCreate(host, draft: archiveQueueDraft(archive)));
       }

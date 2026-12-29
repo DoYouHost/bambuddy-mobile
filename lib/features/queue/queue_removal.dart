@@ -58,7 +58,7 @@ void snackQueueOutcome(
   String? ok,
 }) {
   final text = queueWriteMessage(l10n, outcome) ?? ok;
-  if (text != null) messenger.snack(text);
+  if (text != null && messenger.mounted) messenger.snack(text);
 }
 
 /// [queueWriteMessage] for a caller that holds the exception itself, such as a

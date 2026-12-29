@@ -10,6 +10,7 @@ import '../../core/models/threedfp.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/own_route.dart';
 import '../common/qr_scanner_screen.dart';
 import '../common/web_link.dart';
 
@@ -138,7 +139,7 @@ class _SearchState extends ConsumerState<_Search> {
     final full = filament.isSummary
         ? await ref.read(threedfpRepositoryProvider).filament(filament.id)
         : filament;
-    if (mounted) Navigator.of(context).pop(full);
+    if (mounted) closeOwnRoute(context, full);
   }
 
   Future<void> _asking(Future<void> Function() request) async {

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/app_context.dart';
 import '../../core/models/discovery.dart';
 import '../../core/models/current_user.dart';
 import '../../core/models/liveview_camera.dart';
@@ -24,6 +25,7 @@ import '../../providers.dart';
 import '../camera/liveview_bar.dart' show liveviewCameraName;
 import '../camera/liveview_switch.dart' show detectionCameraPickerApplies;
 import '../common/dash_async.dart';
+import '../common/own_route.dart';
 import '../common/plate_changer.dart';
 import 'providers.dart';
 import '../../core/models/printer_location.dart';
@@ -352,8 +354,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     final l10n = AppLocalizations.of(context);
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (_editing) return _checkThenSave();
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
     setState(() {
       _busy = true;
       _error = null;
@@ -385,10 +386,11 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                   : null,
             ),
           );
-      await ref.read(dashboardProvider.notifier).refresh();
-      if (!mounted) return;
-      messenger.snack(l10n.addPrinterSuccess);
-      navigator.pop();
+      await providers.read(dashboardProvider.notifier).refresh();
+      if (messenger.mounted) {
+        messenger.snack(l10n.addPrinterSuccess);
+      }
+      if (mounted) closeOwnRoute(context);
     } on CreatePrinterException catch (e) {
       if (!mounted) return;
       setState(() => _error = _failureText(l10n, e));
@@ -443,9 +445,9 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
 
   Future<void> _saveEdit() async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
     final printer = widget.printer!;
+    final repository = ref.read(printersRepositoryProvider);
     // "Save anyway" comes from under fields that stayed editable.
     if (!(_formKey.currentState?.validate() ?? false)) return;
     // The warning stays up until the save lands, so a refused save can be
@@ -455,43 +457,42 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       _error = null;
     });
     try {
-      await ref
-          .read(printersRepositoryProvider)
-          .updatePrinter(
-            printer.id,
-            PrinterUpdate(
-              name: _name.text.trim(),
-              // An OctoPrint's address is its URL: the server keeps the host in
-              // step, and an old one sent beside a new URL would undo that.
-              ipAddress: _spec?.address == ProviderAddress.fromUrl
-                  ? null
-                  : _ip.text.trim(),
-              accessCode: _accessCode.text,
-              apiUrl: _urlChanged(printer) && !_urlCleared(printer)
-                  ? _apiUrl.text
-                  : null,
-              clearApiUrl: _urlCleared(printer),
-              authToken: _authToken.text,
-              providerOptions: _newProviderOptions(printer.providerOptions),
-              powerWatts: parseUserDecimal(_powerWatts.text),
-              model: _modelValue,
-              location: _location.text.trim(),
-              autoArchive: _autoArchive,
-              isActive: _isActive,
-              wearCostPerHour: parseUserDecimal(_wearCost.text),
-              abrasiveWearCostPerHour: parseUserDecimal(_abrasiveWearCost.text),
-              dispatchPriority: parseDispatchPriority(_dispatchPriority.text),
-              requirePlateClear: _plateClear.required,
-              plateCapacity: parsePlateCapacity(_plateCapacity.text),
-              plateChangerShowCount: _showPlateCount,
-              served: _keysToSend(printer),
-            ),
-          );
-      await _saveDetection(printer);
-      await ref.read(dashboardProvider.notifier).refresh();
-      if (!mounted) return;
-      messenger.snack(l10n.editPrinterSaved);
-      navigator.pop();
+      await repository.updatePrinter(
+        printer.id,
+        PrinterUpdate(
+          name: _name.text.trim(),
+          // An OctoPrint's address is its URL: the server keeps the host in
+          // step, and an old one sent beside a new URL would undo that.
+          ipAddress: _spec?.address == ProviderAddress.fromUrl
+              ? null
+              : _ip.text.trim(),
+          accessCode: _accessCode.text,
+          apiUrl: _urlChanged(printer) && !_urlCleared(printer)
+              ? _apiUrl.text
+              : null,
+          clearApiUrl: _urlCleared(printer),
+          authToken: _authToken.text,
+          providerOptions: _newProviderOptions(printer.providerOptions),
+          powerWatts: parseUserDecimal(_powerWatts.text),
+          model: _modelValue,
+          location: _location.text.trim(),
+          autoArchive: _autoArchive,
+          isActive: _isActive,
+          wearCostPerHour: parseUserDecimal(_wearCost.text),
+          abrasiveWearCostPerHour: parseUserDecimal(_abrasiveWearCost.text),
+          dispatchPriority: parseDispatchPriority(_dispatchPriority.text),
+          requirePlateClear: _plateClear.required,
+          plateCapacity: parsePlateCapacity(_plateCapacity.text),
+          plateChangerShowCount: _showPlateCount,
+          served: _keysToSend(printer),
+        ),
+      );
+      await _saveDetection(repository, printer);
+      await providers.read(dashboardProvider.notifier).refresh();
+      if (messenger.mounted) {
+        messenger.snack(l10n.editPrinterSaved);
+      }
+      if (mounted) closeOwnRoute(context);
     } on AppApiException catch (e) {
       // A 403 here can carry its own sentence (moving a printer between
       // locations that groups are tied to is admin-only), which `localized`
@@ -504,7 +505,10 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
 
   /// Only what changed, in a request of its own as on the web: both settings
   /// have another editor there, and an untouched one must not undo it.
-  Future<void> _saveDetection(Printer printer) async {
+  Future<void> _saveDetection(
+    PrintersRepository repository,
+    Printer printer,
+  ) async {
     final camera = _detectionCamera == _detectionCameraOf(printer)
         ? null
         : _detectionCamera;
@@ -513,9 +517,11 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
         ? null
         : _detectionAtStart;
     if (camera == null && atStart == null) return;
-    await ref
-        .read(printersRepositoryProvider)
-        .saveDetectionCamera(printer.id, camera: camera, atPrintStart: atStart);
+    await repository.saveDetectionCamera(
+      printer.id,
+      camera: camera,
+      atPrintStart: atStart,
+    );
   }
 
   /// The model as the server stores it: a Bambu's from the list, any other

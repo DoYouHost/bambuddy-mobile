@@ -22,6 +22,7 @@ import '../../core/notifications/battery_optimization.dart';
 import '../../core/settings/sign_in_reason.dart';
 import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/own_route.dart';
 import '../usage/usage_prompt.dart';
 import '../../l10n/error_messages.dart';
 import '../links/external_links_providers.dart';
@@ -417,7 +418,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     // Disabling takes effect at once if the service is running; enabling at
     // the next background transition (no service is needed in the foreground).
     if (!enabled) await handover.stopDisabledService();
-    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+    if (sheetCtx.mounted) closeOwnRoute(sheetCtx);
     messenger.snack(enabled ? l10n.bgMonitoringOn : l10n.bgMonitoringOff);
   }
 

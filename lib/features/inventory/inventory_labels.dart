@@ -372,7 +372,7 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
                 fields: canChoose ? chosenFields : null,
               ),
             );
-        if (mounted) Navigator.of(context).pop();
+        if (mounted) closeOwnRoute(context);
         await reportLabelJob(
           printer: printer,
           job: job,
@@ -402,7 +402,7 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
             ),
           );
       if (!mounted) return;
-      Navigator.of(context).pop();
+      closeOwnRoute(context);
       final kind = SpoolLabelFile.of(file) ?? SpoolLabelFile.pdf;
       final filename = 'bambuddy-labels-${template.wire}.${kind.extension}';
       switch (destination) {
@@ -835,7 +835,7 @@ class _TemplateSheet extends ConsumerWidget {
                 .copyWith(customLayout: stock.layout),
           );
     }
-    if (context.mounted) Navigator.of(context).pop(stock);
+    if (context.mounted) closeOwnRoute(context, stock);
   }
 }
 

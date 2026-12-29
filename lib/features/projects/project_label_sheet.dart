@@ -14,6 +14,7 @@ import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../common/copies_row.dart';
 import '../common/label_job_snacks.dart';
+import '../common/own_route.dart';
 import '../common/roll_fields.dart';
 import '../label_printer/label_printer_providers.dart';
 
@@ -88,7 +89,7 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
         // One item per label, as the web sends copies.
         'items': List.filled(_copies, item),
       });
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) closeOwnRoute(context);
       unawaited(
         reportLabelJob(
           printer: printer,
