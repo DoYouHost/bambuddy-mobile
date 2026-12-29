@@ -259,6 +259,9 @@ class _Loading extends StatelessWidget {
 class CameraRetryingBadge extends StatelessWidget {
   const CameraRetryingBadge({super.key});
 
+  /// How far it reaches in from the picture's edge.
+  static const double extent = DashSpace.md + DashSpace.sm * 2 + DashSize.d16;
+
   @override
   Widget build(BuildContext context) {
     return ResetsZoom(

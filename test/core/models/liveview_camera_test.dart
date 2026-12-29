@@ -15,6 +15,16 @@ PrinterStatus _live() => _status({
 
 void main() {
   group('the status', () {
+    test('a camera listed twice is one camera', () {
+      expect(LiveviewCamera.listFromWire(['chamber', 'chamber']), [
+        LiveviewCamera.chamber,
+      ]);
+      expect(LiveviewCamera.listFromWire(['birdseye', 'chamber', 'birdseye']), [
+        LiveviewCamera.birdseye,
+        LiveviewCamera.chamber,
+      ]);
+    });
+
     test('parses, drops unknown names, tolerates junk', () {
       expect(_live().cameras, _both);
       expect(_live().activeCamera, LiveviewCamera.birdseye);

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +16,8 @@ import '../../core/theme/dash_theme.dart';
 import '../../data/printers_repository.dart';
 import '../camera/camera_access.dart';
 import '../camera/camera_view.dart';
+import '../camera/liveview_bar.dart';
+import '../camera/liveview_switch.dart';
 import '../dashboard/widgets/printer_state_pill.dart';
 import 'wall_camera.dart';
 import 'wall_halo.dart';
@@ -64,6 +68,10 @@ class _WallTileState extends ConsumerState<WallTile> {
   /// the pill that is built for it, so a pill built again later (a camera
   /// switched on or off) is simply drawn.
   bool _popFault = false;
+
+  /// What the camera's own mark takes of the top-end corner
+  /// ([WallCamera.onCorner]).
+  double _corner = 0;
 
   /// The last status this tile showed while it was reachable, which a new frame
   /// is compared with. Not the previous frame: that may be one the offline
@@ -303,6 +311,74 @@ class _WallTileState extends ConsumerState<WallTile> {
     ),
   );
 
+  /// The fault and the camera's name over the picture. With a mark in the far
+  /// corner too, the name moves up to it and is dropped when there is no room
+  /// for all three.
+  Widget _topEdge(
+    BuildContext context,
+    BoxConstraints box,
+    DashTokens t,
+    HmsError? fault, {
+    required bool named,
+  }) {
+    final corner = named && fault != null ? _corner : 0.0;
+    final shared = corner > 0;
+    // One tree whatever is shown, or the pill would pop in again and the
+    // switch forget the live camera.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (fault != null)
+          Flexible(
+            key: const ValueKey('fault'),
+            flex: shared ? 0 : LiveviewChip.restFlex,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: shared
+                    ? math.max(
+                        0,
+                        box.maxWidth - corner - LiveviewChip.bareWidth(context),
+                      )
+                    : double.infinity,
+              ),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: DashSpace.md,
+                  top: DashSpace.md,
+                ),
+                // A pill does not ellipsize; on a narrow tile it shrinks
+                // instead.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _faultPill(t, fault),
+                ),
+              ),
+            ),
+          ),
+        // Mounted while it shows nothing too: it remembers the live one while
+        // the printer is briefly away.
+        Flexible(
+          key: const ValueKey('camera'),
+          flex: named ? LiveviewChip.flex : 0,
+          fit: shared ? FlexFit.tight : FlexFit.loose,
+          child: Align(
+            alignment: shared
+                ? AlignmentDirectional.topEnd
+                : AlignmentDirectional.topStart,
+            widthFactor: shared ? null : 1,
+            heightFactor: 1,
+            child: LiveviewChip(
+              printerId: widget.item.printer.id,
+              nameOptional: shared,
+            ),
+          ),
+        ),
+        if (shared) SizedBox(width: corner),
+        if (named && fault == null) const Spacer(flex: LiveviewChip.restFlex),
+      ],
+    );
+  }
+
   /// The camera fills the tile and the status sits on a scrim at its foot,
   /// drawn in the dark theme: the picture behind it is dark in either.
   Widget _cameraTile(
@@ -314,6 +390,7 @@ class _WallTileState extends ConsumerState<WallTile> {
     final danger = DashTokens.of(context).danger;
     final printer = widget.item.printer;
     final printing = status?.isPrinting ?? false;
+    final named = ref.watch(liveviewShownProvider(printer.id));
     // This tile draws no tick, so a print that ended under it is not drawn on
     // later, when the camera goes off and the tick appears.
     _celebrated = false;
@@ -349,89 +426,94 @@ class _WallTileState extends ConsumerState<WallTile> {
                         cacheWidth: decodeWidth(
                           box.maxWidth * MediaQuery.devicePixelRatioOf(context),
                         ),
+                        crowded: fault != null,
+                        onCorner: (width) {
+                          if (mounted) setState(() => _corner = width);
+                        },
                       ),
                     ),
-                    if (fault != null)
-                      Align(
-                        // Keyed: the caption below must not take over this
-                        // slot's element when the fault comes and goes.
-                        key: const ValueKey('fault'),
-                        alignment: AlignmentDirectional.topStart,
-                        child: Padding(
-                          padding: const EdgeInsets.all(DashSpace.sm),
-                          // A pill does not ellipsize; on a narrow tile it
-                          // shrinks instead.
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: _faultPill(t, fault),
-                          ),
-                        ),
+                    Align(
+                      key: const ValueKey('corner'),
+                      alignment: AlignmentDirectional.topStart,
+                      child: LayoutBuilder(
+                        builder: (context, box) =>
+                            _topEdge(context, box, t, fault, named: named),
                       ),
+                    ),
                     Align(
                       key: const ValueKey('caption'),
                       alignment: Alignment.bottomCenter,
-                      child: DecoratedBox(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Color(0xD9000000)],
-                          ),
-                        ),
-                        child: SizedBox(
-                          width: double.infinity,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              DashSpace.md,
-                              DashSpace.xl,
-                              DashSpace.md,
-                              DashSpace.md,
+                      // Its shade reaches the camera switch on a small tile
+                      // and would take the taps.
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.transparent, Color(0xD9000000)],
                             ),
-                            // A tile has a fixed size; at large text the caption
-                            // scales down to it rather than spilling over the edge.
-                            child: LayoutBuilder(
-                              builder: (context, box) => FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.bottomCenter,
-                                child: SizedBox(
-                                  width: box.maxWidth,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              printer.name,
-                                              style: t.titleMd,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
+                          ),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                DashSpace.md,
+                                DashSpace.xl,
+                                DashSpace.md,
+                                DashSpace.md,
+                              ),
+                              // A tile has a fixed size; at large text the caption
+                              // scales down to it rather than spilling over the edge.
+                              child: LayoutBuilder(
+                                builder: (context, box) => FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.bottomCenter,
+                                  child: SizedBox(
+                                    width: box.maxWidth,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                printer.name,
+                                                style: t.titleMd,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(width: DashSpace.sm),
-                                          _statePillBox(
-                                            box,
-                                            _pill(
-                                              t,
-                                              l10n,
-                                              status,
-                                              offline: false,
+                                            const SizedBox(width: DashSpace.sm),
+                                            _statePillBox(
+                                              box,
+                                              _pill(
+                                                t,
+                                                l10n,
+                                                status,
+                                                offline: false,
+                                              ),
                                             ),
+                                          ],
+                                        ),
+                                        if (printing) ...[
+                                          const SizedBox(height: DashSpace.sm),
+                                          ..._progress(t, l10n, status!),
+                                        ],
+                                        if (status?.shownPreheat
+                                            case final preheat?) ...[
+                                          const SizedBox(height: DashSpace.sm),
+                                          _preheating(
+                                            t,
+                                            l10n,
+                                            status!,
+                                            preheat,
                                           ),
                                         ],
-                                      ),
-                                      if (printing) ...[
-                                        const SizedBox(height: DashSpace.sm),
-                                        ..._progress(t, l10n, status!),
                                       ],
-                                      if (status?.shownPreheat
-                                          case final preheat?) ...[
-                                        const SizedBox(height: DashSpace.sm),
-                                        _preheating(t, l10n, status!, preheat),
-                                      ],
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),

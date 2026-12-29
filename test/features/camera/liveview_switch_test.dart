@@ -371,6 +371,49 @@ void main() {
       expect(see(d, _status(active: _birdseye)), isNull);
     });
 
+    test('a viewer opened after our switch does not claim the next one', () {
+      final d = LiveviewChangeDetector();
+      final settled = LiveviewSwitchState(
+        attempt: 1,
+        settled: (
+          camera: _birdseye,
+          until: clock.now().add(liveviewLateSwitch),
+          confirmed: true,
+        ),
+      );
+      expect(see(d, _status(active: _birdseye), own: settled), isNull);
+      see(d, _status(), own: settled);
+      expect(see(d, _status(active: _birdseye), own: settled)!.ours, isFalse);
+    });
+
+    test('nor when it was undone before the viewer opened', () {
+      final d = LiveviewChangeDetector();
+      final settled = LiveviewSwitchState(
+        attempt: 1,
+        settled: (
+          camera: _birdseye,
+          until: clock.now().add(liveviewLateSwitch),
+          confirmed: true,
+        ),
+      );
+      expect(see(d, _status(), own: settled), isNull);
+      expect(see(d, _status(active: _birdseye), own: settled)!.ours, isFalse);
+    });
+
+    test('a switch still unconfirmed when the viewer opens is ours', () {
+      final d = LiveviewChangeDetector();
+      final late = LiveviewSwitchState(
+        attempt: 1,
+        settled: (
+          camera: _birdseye,
+          until: clock.now().add(liveviewLateSwitch),
+          confirmed: false,
+        ),
+      );
+      expect(see(d, _status(), own: late), isNull);
+      expect(see(d, _status(active: _birdseye), own: late)!.ours, isTrue);
+    });
+
     test('our switch is claimed once', () {
       final d = LiveviewChangeDetector();
       see(d, _status());

@@ -9,6 +9,7 @@ import '../../core/models/printer.dart';
 import '../../core/models/printer_status.dart';
 import '../../providers.dart';
 import '../dashboard/controls_providers.dart';
+import '../dashboard/providers.dart';
 import '../dashboard/ws_providers.dart';
 
 /// Whether the live-view switch applies (#3870): connected, two cameras, the
@@ -20,6 +21,38 @@ bool liveviewSwitchApplies(
     !externalCamera &&
     status?.connected == true &&
     (status?.cameras?.length ?? 0) > 1;
+
+/// Whether the printer's picture comes from an external camera; an unread roster
+/// counts as one.
+bool liveviewExternalOf(DashboardState dashboard, int printerId) =>
+    dashboard.printers?.any(
+      (p) => p.printer.id == printerId && p.printer.hasExternalCamera,
+    ) ??
+    true;
+
+/// Whether a printer's pictures say which camera is live. Asks for the roster
+/// only for a printer with two cameras, since that starts its poll.
+final liveviewShownProvider = Provider.autoDispose.family<bool, int>((
+  ref,
+  printerId,
+) {
+  final (applies, named) = ref.watch(
+    printerStatusesProvider.select(
+      (m) => (
+        liveviewSwitchApplies(m[printerId], externalCamera: false),
+        m[printerId]?.activeCamera != null,
+      ),
+    ),
+  );
+  if (!applies) return false;
+  if (ref.watch(
+    dashboardProvider.select((d) => liveviewExternalOf(d, printerId)),
+  )) {
+    return false;
+  }
+  // A camera this build does not know has no name, only a switch.
+  return named || !ref.watch(controlRefusedProvider(ControlPermission.control));
+});
 
 /// Whether to offer the choice of failure detection's camera, as the web's
 /// `pickerApplies`. An offline printer lists no cameras, so a choice saved
@@ -124,13 +157,24 @@ final liveviewSwitchProvider =
 class LiveviewSwitchNotifier extends Notifier<Map<int, LiveviewSwitchState>> {
   int _server = 0;
   int _attempts = 0;
+  final _seen = <int, LiveviewCamera>{};
 
   @override
   Map<int, LiveviewSwitchState> build() {
     ref.watch(serverProfileProvider);
     _server++;
+    _seen.clear();
     ref.listen(printerStatusesProvider, (_, next) => _confirmLate(next));
     return const {};
+  }
+
+  /// Whether no other viewer of the printer has seen [camera] live yet, so that
+  /// a change is told once: a wall tile under the full screen it opened hears
+  /// of it as well.
+  bool firstToSee(int printerId, LiveviewCamera camera) {
+    if (_seen[printerId] == camera) return false;
+    _seen[printerId] = camera;
+    return true;
   }
 
   /// Null when nothing was sent (that camera is live, or a switch is running),
@@ -277,7 +321,15 @@ class LiveviewChangeDetector {
     if (camera == null || status?.connected == false) return null;
     final seen = _seen;
     _seen = camera;
-    if (seen == null || seen == camera) return null;
+    if (seen == null) {
+      // A viewer opened after our switch was over must not take a later one for
+      // it. One still unconfirmed may yet come.
+      if (own.pending == null && own.unconfirmed == null) {
+        _claimed = own.attempt;
+      }
+      return null;
+    }
+    if (seen == camera) return null;
     final ours = own.attempt != _claimed && own.claims(camera, clock.now());
     if (ours) _claimed = own.attempt;
     return (camera: camera, ours: ours);

@@ -13,8 +13,9 @@ enum LiveviewCamera {
   static LiveviewCamera? fromWire(Object? value) =>
       enumByWire(values, value, (c) => c.wire);
 
-  /// The cameras of a `cameras` list, unknown names dropped. Null for no list,
+  /// The cameras of a `cameras` list, each once, unknown names dropped. Null for no list,
   /// which is a server that does not send one.
-  static List<LiveviewCamera>? listFromWire(Object? value) =>
-      value is List ? [for (final name in value) ?fromWire(name)] : null;
+  static List<LiveviewCamera>? listFromWire(Object? value) => value is List
+      ? {for (final name in value) ?fromWire(name)}.toList()
+      : null;
 }

@@ -82,6 +82,7 @@ Future<void> pumpTile(
   ),
   overrides: [
     fakeServerProfileOverride(),
+    inertStatusesOverride,
     cameraTokenProvider.overrideWith((ref) async => 'tok'),
   ],
   builder: textScaled(textScale),
@@ -387,6 +388,7 @@ void main() {
         ),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) async => 'tok${++mints}'),
         ],
       );
@@ -420,6 +422,7 @@ void main() {
         ),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) async => 'tok'),
         ],
       );
@@ -479,6 +482,7 @@ void main() {
         ),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) => mint()),
         ],
       );
@@ -624,6 +628,7 @@ void main() {
       ),
       overrides: [
         fakeServerProfileOverride(),
+        inertStatusesOverride,
         cameraTokenProvider.overrideWith((ref) async => 'tok'),
       ],
     );
@@ -1143,6 +1148,7 @@ void main() {
           ),
           overrides: [
             fakeServerProfileOverride(),
+            inertStatusesOverride,
             cameraTokenProvider.overrideWith((ref) async => 'tok'),
             cameraAccessProvider.overrideWith(
               (ref, id) => ref.watch(_accessProvider),
