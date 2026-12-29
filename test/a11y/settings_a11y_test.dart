@@ -9,6 +9,7 @@ import 'package:bambuddy_mobile/features/settings/pause_warning_screen.dart';
 import 'package:bambuddy_mobile/features/settings/queue_settings_screen.dart';
 import 'package:bambuddy_mobile/features/settings/server_label_printer_screen.dart';
 import 'package:bambuddy_mobile/features/settings/server_settings_screen.dart';
+import 'package:bambuddy_mobile/features/settings/spoolbuddy_screen.dart';
 import 'package:bambuddy_mobile/features/settings/wled_settings_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,7 @@ void main() {
   _pauseWarning();
   _archive();
   _wled();
+  _spoolbuddy();
   _cloudAccount();
   _threeDfp();
   _appSettings();
@@ -159,6 +161,14 @@ void _archive() {
     ],
     home: () => const ArchiveSettingsScreen(),
     shows: find.text(pl.queueSettingsReadOnlyApiKey),
+  );
+}
+
+void _spoolbuddy() {
+  a11ySurface(
+    'SpoolBuddy',
+    home: () => const SpoolBuddyScreen(),
+    shows: byLogId('spoolbuddy.weight_more'),
   );
 }
 

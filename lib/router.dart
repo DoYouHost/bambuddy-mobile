@@ -49,6 +49,7 @@ import 'features/print_log/print_log_screen.dart';
 import 'features/projects/projects_screen.dart';
 import 'features/projects/project_detail_screen.dart';
 import 'features/settings/cloud_account_screen.dart';
+import 'features/settings/spoolbuddy_screen.dart';
 import 'features/settings/threedfp_screen.dart';
 import 'features/queue/queue_screen.dart';
 import 'features/setup/setup_screen.dart';
@@ -380,6 +381,11 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/settings/threedfp',
         builder: (_, _) => const ThreeDfpScreen(),
+      ),
+
+      GoRoute(
+        path: '/settings/spoolbuddy',
+        builder: (_, _) => const SpoolBuddyScreen(),
       ),
 
       // Administration hub — full screen outside shell (pushed from the

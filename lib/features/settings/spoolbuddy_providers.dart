@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/action_failure.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/spoolbuddy_device.dart';
 import '../../providers.dart';
@@ -140,6 +141,13 @@ class ScanStartWeightNotifier extends Notifier<Map<String, ScanWeightEdit>> {
       }
       _finish(id, const ScanWeightEdit(result: ScanWeightResult.saved));
     } on Object catch (e) {
+      if (e is AppApiException) {
+        recordActionFailure(
+          e,
+          action: 'spoolbuddy.weight',
+          shown: ref.mounted && ref.exists(spoolbuddyDevicesProvider),
+        );
+      }
       if (ref.mounted && !superseded()) {
         // An earlier write may have landed: read what the server holds.
         ref.invalidate(spoolbuddyDevicesProvider);

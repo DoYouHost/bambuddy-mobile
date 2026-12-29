@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/dash_theme.dart';
+import '../../core/models/current_user.dart';
 import '../../core/models/queue_settings.dart';
 import '../../core/models/server_label_printer.dart';
 import '../../l10n/app_localizations.dart';
@@ -10,6 +11,7 @@ import '../../providers.dart';
 import '../common/dash_async.dart';
 import '../admin/admin_screen.dart';
 import 'queue_settings_providers.dart';
+import 'spoolbuddy_providers.dart';
 
 /// One entry for everything this app can change **on the server** — the
 /// configuration every user of that server shares.
@@ -117,6 +119,17 @@ class ServerSettingsScreen extends ConsumerWidget {
                 subtitle: l10n.serverSettingsThreedfpSubtitle,
                 onTap: () => context.push('/settings/threedfp'),
                 id: 'server_settings.threedfp',
+              ),
+            // `inventory:update` is what the write asks for (#4078); without a
+            // device that has the setting there is nothing to set.
+            if (ref.watch(permissionProvider(Permissions.inventoryUpdate)) &&
+                ref.watch(scanWeightDevicesProvider).isNotEmpty)
+              SettingsEntryTile(
+                icon: Icons.scale_outlined,
+                title: l10n.spoolbuddyTitle,
+                subtitle: l10n.serverSettingsSpoolbuddySubtitle,
+                onTap: () => context.push('/settings/spoolbuddy'),
+                id: 'server_settings.spoolbuddy',
               ),
             SettingsEntryTile(
               icon: Icons.cloud_outlined,

@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// The SpoolBuddy list and the scan start weight (#4078). A server without the
 /// setting sends no field and has no write route; there the app offers nothing.
@@ -64,6 +65,18 @@ void main() {
         container.read(scanWeightDevicesProvider).map((d) => d.deviceId),
         contains(id),
       );
+      // What the screen's buttons send, to this device's own path.
+      final [sent] = recordedWrites('spoolbuddy_weight');
+      final [answer] = await replayWrites(dio, [
+        (
+          method: sent.method,
+          path: sent.path.replaceFirst('sb-1', Uri.encodeComponent(id)),
+          body: sent.body,
+          query: sent.query,
+        ),
+      ]);
+      expect(answer.statusCode, 200, reason: '${answer.data}');
+      expect((await device()).scanStartWeight, 30);
       expect(await repo.setScanStartWeight(id, 35), 35);
       expect((await device()).scanStartWeight, 35);
       for (final grams in [4, 255, 7]) {
