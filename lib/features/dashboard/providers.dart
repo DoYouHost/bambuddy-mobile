@@ -86,6 +86,10 @@ class DashboardNotifier extends Notifier<DashboardState> {
   Timer? _timer;
   int _generation = 0;
 
+  /// The newest poll asked for, and the newest one answered.
+  int _asked = 0;
+  int _answered = 0;
+
   /// Whether the app is in the background. A flag rather than "no timer",
   /// because going to the background also closes the socket, and a socket that
   /// closes looks to [_retune] exactly like a network drop: it re-arms the very
@@ -163,8 +167,12 @@ class DashboardNotifier extends Notifier<DashboardState> {
     return reread();
   }
 
-  /// Re-reads the roster only, for a change the server already holds.
-  Future<void> reread() => _poll(_generation);
+  /// Re-reads the roster only, for a change the server already holds. Not
+  /// while paused: an answer awaited since the foreground may ask for it, and
+  /// [resumePolling] reads the roster anyway.
+  Future<void> reread() async {
+    if (!_paused) await _poll(_generation);
+  }
 
   /// Ask the printers to republish their state — one when [printerId] is given,
   /// otherwise every printer on the roster.
@@ -197,11 +205,14 @@ class DashboardNotifier extends Notifier<DashboardState> {
 
   Future<void> _poll(int generation) async {
     final repo = ref.read(printersRepositoryProvider);
+    final poll = ++_asked;
     try {
       final askedAt = clock.now();
       final data = await repo.fetchAll();
       if (!ref.mounted) return;
       if (generation != _generation) return; // result from previous life
+      if (poll < _answered) return; // overtaken by a newer roster
+      _answered = poll;
       // Hook into shared statuses map: polling feeds same provider as WS,
       // so PrintMonitor catches changes also on REST fallback (not just live
       // socket). Done before `state` so UI and monitor see same thing in same tick.
@@ -210,11 +221,13 @@ class DashboardNotifier extends Notifier<DashboardState> {
           .ingestPoll(data, askedAt: askedAt);
       state = DashboardState(printers: data);
     } on AuthException {
+      if (!ref.mounted) return;
       if (generation != _generation) return;
       _timer?.cancel();
       state = DashboardState(printers: state.printers, authExpired: true);
     } on AppApiException catch (e) {
-      if (generation != _generation) return;
+      if (!ref.mounted) return;
+      if (generation != _generation || poll < _answered) return;
       ref.read(printerStatusesProvider.notifier).lostContact();
       state = DashboardState(printers: state.printers, error: e);
     }

@@ -151,12 +151,13 @@ class _DetectionPauseSheetState extends ConsumerState<_DetectionPauseSheet> {
   bool _closed = false;
 
   /// Once, and its own route: an action and the pause it ends would each close
-  /// one, and a dialog or a page may have come on top by then.
+  /// one, and a dialog or a page may have come on top by then. Removing a sheet
+  /// that is already sliding away does nothing.
   void _close() {
     if (_closed || !mounted) return;
     _closed = true;
     final route = ModalRoute.of(context);
-    if (route == null || !route.isActive) return;
+    if (route == null) return;
     if (route.isCurrent) {
       Navigator.of(context).pop();
     } else {

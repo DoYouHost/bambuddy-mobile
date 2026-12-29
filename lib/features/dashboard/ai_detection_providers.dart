@@ -77,8 +77,6 @@ class AiDetectionNotifier extends Notifier<AiDetectionStatus?> {
     }
     if (!ref.mounted || generation != _generation) return;
     final before = state;
-    state = status;
-    _arm(generation);
     // Which camera detection reads is a column of the roster, re-read once a
     // minute: a pause that came or went may be somebody changing it.
     if (before != null &&
@@ -86,6 +84,8 @@ class AiDetectionNotifier extends Notifier<AiDetectionStatus?> {
         ref.exists(dashboardProvider)) {
       unawaited(ref.read(dashboardProvider.notifier).reread());
     }
+    state = status;
+    _arm(generation);
   }
 
   Set<int> _pausedIn(AiDetectionStatus? status) => {

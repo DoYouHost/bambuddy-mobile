@@ -380,6 +380,24 @@ void main() {
     expect(find.text(pl.editPrinterSaved), findsOneWidget);
   });
 
+  testWidgets('the pause ending while the sheet slides away changes nothing', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final before = tester.getTopLeft(why).dy;
+    statuses.report({1: _status(active: _chamber)});
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(tester.getTopLeft(why).dy, greaterThan(before));
+    await tester.pumpAndSettle();
+    expect(why, findsNothing);
+    expect(find.byType(DetectionPausedLink), findsOneWidget);
+  });
+
   testWidgets('a dialog that came on top stays when the sheet closes', (
     tester,
   ) async {

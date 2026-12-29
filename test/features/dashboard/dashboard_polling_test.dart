@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/ws_client.dart';
+import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
@@ -17,9 +19,17 @@ class _CountingRepo extends PrintersRepository {
 
   int polls = 0;
 
+  /// Answers the test gives itself, in the order asked.
+  List<Completer<List<PrinterWithStatus>>>? held;
+
   @override
   Future<List<PrinterWithStatus>> fetchAll() async {
     polls++;
+    if (held case final held?) {
+      final answer = Completer<List<PrinterWithStatus>>();
+      held.add(answer);
+      return answer.future;
+    }
     return const [];
   }
 }
@@ -85,6 +95,76 @@ void main() {
       expect(repo.polls, before + 1);
     });
   });
+
+  test('a re-read asked for in the background waits for the return', () {
+    fakeAsync((async) {
+      final container = makeContainer();
+      addTearDown(container.dispose);
+      async.flushMicrotasks();
+      final notifier = container.read(dashboardProvider.notifier)
+        ..pausePolling();
+      final before = repo.polls;
+      notifier.reread();
+      async.flushMicrotasks();
+      expect(repo.polls, before);
+
+      notifier.resumePolling();
+      async.flushMicrotasks();
+      expect(repo.polls, before + 1);
+      notifier.reread();
+      async.flushMicrotasks();
+      expect(repo.polls, before + 2);
+    });
+  });
+
+  for (final (name, late) in [
+    ('answer', (Completer<List<PrinterWithStatus>> c) => c.complete(const [])),
+    (
+      'failure',
+      (Completer<List<PrinterWithStatus>> c) =>
+          c.completeError(const NetworkException(AppErrorCode.connectionError)),
+    ),
+  ]) {
+    test('a late $name to an older poll does not undo a newer roster', () {
+      fakeAsync((async) {
+        final container = makeContainer();
+        addTearDown(container.dispose);
+        async.flushMicrotasks();
+        final held = repo.held = [];
+        container.read(dashboardProvider.notifier)
+          ..reread()
+          ..reread();
+        async.flushMicrotasks();
+        held[1].complete(const [
+          PrinterWithStatus(printer: Printer(id: 1, name: 'new')),
+        ]);
+        async.flushMicrotasks();
+        late(held[0]);
+        async.flushMicrotasks();
+        final state = container.read(dashboardProvider);
+        expect(state.printers?.single.printer.name, 'new');
+        expect(state.error, isNull);
+      });
+    });
+  }
+
+  for (final error in const <AppApiException>[
+    NetworkException(AppErrorCode.connectionError),
+    AuthException(AppErrorCode.unauthorized),
+  ]) {
+    test('${error.runtimeType} after the dashboard is gone is dropped', () {
+      fakeAsync((async) {
+        final container = makeContainer();
+        async.flushMicrotasks();
+        final held = repo.held = [];
+        container.read(dashboardProvider.notifier).reread();
+        async.flushMicrotasks();
+        container.dispose();
+        held.single.completeError(error);
+        async.flushMicrotasks();
+      });
+    });
+  }
 
   test('a dropped socket switches the polling to the fallback rate', () {
     // The behaviour the pause must not break: without a socket, REST is the
