@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
+import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
+import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +27,25 @@ void main() {
     'camera, demo printer without a picture',
     home: () => const CameraView(printerId: 3, printerName: 'A1 mini'),
     shows: find.text(pl.cameraDemoUnavailable),
+  );
+
+  // The demo's H2D: two live-view cameras (#3870).
+  a11ySurface(
+    'camera, two cameras',
+    overrides: [
+      printerStatusesProvider.overrideWith(
+        () => FixedStatuses(const {
+          6: PrinterStatus(
+            id: 6,
+            connected: true,
+            cameras: LiveviewCamera.values,
+            activeCamera: LiveviewCamera.chamber,
+          ),
+        }),
+      ),
+    ],
+    home: () => const CameraView(printerId: 6, printerName: 'H2D'),
+    shows: byLogId('camera.switch').first,
   );
 
   a11ySurface(

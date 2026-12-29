@@ -26,7 +26,7 @@ void main() {
     ];
     final named = {
       for (final r in routes) ?picture(r),
-      for (var id = 1; id <= 5; id++) ...demo.cameraFrames(id),
+      for (var id = 1; id <= 9; id++) ...demo.cameraFrames(id),
     };
 
     expect(named.length, greaterThan(20));

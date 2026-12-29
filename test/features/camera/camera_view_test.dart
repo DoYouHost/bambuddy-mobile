@@ -21,6 +21,7 @@ void main() {
         const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
         ],
       );
@@ -37,6 +38,7 @@ void main() {
         const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
         ],
       );
@@ -110,6 +112,7 @@ void main() {
         const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) => completer.future),
         ],
       );
@@ -127,6 +130,7 @@ void main() {
         const CameraView(printerId: 1, printerName: 'Lab P1S'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith(
             (ref) => throw Exception('auth failure'),
           ),
@@ -147,6 +151,7 @@ void main() {
           const CameraView(printerId: 7, printerName: 'Farm A1'),
           overrides: [
             fakeServerProfileOverride(),
+            inertStatusesOverride,
             cameraTokenProvider.overrideWith(
               (ref) async => 'secret-stream-token',
             ),
@@ -175,6 +180,7 @@ void main() {
         const CameraView(printerId: 7, printerName: 'Farm A1'),
         overrides: [
           fakeServerProfileOverride(),
+          inertStatusesOverride,
           cameraTokenProvider.overrideWith((ref) async => 'tok'),
         ],
       );

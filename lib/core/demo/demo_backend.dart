@@ -457,6 +457,7 @@ class DemoBackend {
     2: 'photos/mop-station',
     4: 'photos/rack-plate-17',
     5: 'photos/rack-plate-21',
+    6: 'photos/controller-lid',
     // The Voron has a webcam set up; the OctoPrint and the U1 have none, which
     // is what the camera button then says.
     9: 'photos/mop-station',
@@ -476,7 +477,12 @@ class DemoBackend {
     if (printerId == 1 && statusData(1)['cover_url'] != null) {
       return _printingFrames;
     }
-    final still = _cameraPictures[printerId];
+    final still =
+        printerId == _twoCameraPrinterId && _activeCamera == 'birdseye'
+        // Another plate than the chamber camera's: the demo has no top view, and
+        // a switch has to be seen.
+        ? 'photos/samla-clips'
+        : _cameraPictures[printerId];
     return still == null ? const [] : [still];
   }
 

@@ -9,6 +9,7 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/discovery.dart';
 import '../../core/models/current_user.dart';
+import '../../core/models/liveview_camera.dart';
 import '../../core/models/printer.dart';
 import '../../core/models/printer_create.dart';
 import '../../core/models/printer_diagnostic.dart';
@@ -20,6 +21,8 @@ import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
+import '../camera/liveview_bar.dart' show liveviewCameraName;
+import '../camera/liveview_switch.dart' show detectionCameraPickerApplies;
 import '../common/dash_async.dart';
 import '../common/plate_changer.dart';
 import 'providers.dart';
@@ -27,6 +30,7 @@ import '../../core/models/printer_location.dart';
 import '../../core/printers/model_registry.dart';
 import '../locations/printer_locations_providers.dart';
 import 'dashboard_filters.dart';
+import 'ws_providers.dart';
 
 /// Bambu Lab model options for the (optional) model dropdown, grouped by series
 /// to mirror the web form. `value` is the code stored on the server; `label` is
@@ -98,6 +102,8 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   final _plateCapacity = TextEditingController();
   _PlateClearPolicy _plateClear = _PlateClearPolicy.follow;
   bool _showPlateCount = true;
+  LiveviewCamera _detectionCamera = LiveviewCamera.chamber;
+  bool _detectionAtStart = false;
   String _model = _modelNone;
   bool _obscureAccessCode = true;
   bool _autoArchive = true;
@@ -177,7 +183,13 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     _plateClear = _PlateClearPolicy.of(p.requirePlateClear);
     _plateCapacity.text = p.plateCapacity?.toString() ?? '';
     _showPlateCount = p.plateChangerShowCount;
+    _detectionCamera = _detectionCameraOf(p);
+    _detectionAtStart = p.detectionCameraAtPrintStart ?? false;
   }
+
+  /// Unset is the chamber camera, on the server and on the web.
+  static LiveviewCamera _detectionCameraOf(Printer p) =>
+      p.detectionCamera ?? LiveviewCamera.chamber;
 
   @override
   void dispose() {
@@ -475,6 +487,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
               served: _keysToSend(printer),
             ),
           );
+      await _saveDetection(printer);
       await ref.read(dashboardProvider.notifier).refresh();
       if (!mounted) return;
       messenger.snack(l10n.editPrinterSaved);
@@ -487,6 +500,22 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Only what changed, in a request of its own as on the web: both settings
+  /// have another editor there, and an untouched one must not undo it.
+  Future<void> _saveDetection(Printer printer) async {
+    final camera = _detectionCamera == _detectionCameraOf(printer)
+        ? null
+        : _detectionCamera;
+    final atStart =
+        _detectionAtStart == (printer.detectionCameraAtPrintStart ?? false)
+        ? null
+        : _detectionAtStart;
+    if (camera == null && atStart == null) return;
+    await ref
+        .read(printersRepositoryProvider)
+        .saveDetectionCamera(printer.id, camera: camera, atPrintStart: atStart);
   }
 
   /// The model as the server stores it: a Bambu's from the list, any other
@@ -970,6 +999,51 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       _plateClearSelect(t, l10n),
     ],
     if (widget.printer!.servesPlateChanger) ..._plateChangerFields(t, l10n),
+    if (widget.printer!.servesDetectionCamera &&
+        detectionCameraPickerApplies(
+          widget.printer!,
+          ref.watch(
+            printerStatusesProvider.select((m) => m[widget.printer!.id]),
+          ),
+        ))
+      ..._detectionFields(t, l10n),
+  ];
+
+  /// The camera failure detection reads on a printer with two (#3870). The web
+  /// keeps it in the detection services' settings, which the app has no screen
+  /// for.
+  List<Widget> _detectionFields(DashTokens t, AppLocalizations l10n) => [
+    const SizedBox(height: DashSpace.md),
+    dashCombo<LiveviewCamera>(
+      context,
+      id: 'add_printer.detection_camera',
+      label: Text(l10n.editPrinterDetectionCamera),
+      helperText: l10n.editPrinterDetectionCameraHelp,
+      textStyle: _fieldTextStyle(t),
+      initialSelection: _detectionCamera,
+      enabled: !_busy,
+      onSelected: (camera) {
+        if (camera != null) setState(() => _detectionCamera = camera);
+      },
+      entries: [
+        for (final camera in LiveviewCamera.values)
+          DropdownMenuEntry(
+            value: camera,
+            label: liveviewCameraName(l10n, camera),
+            labelWidget: logTag(
+              'add_printer.detection_camera.${camera.wire}',
+              Text(liveviewCameraName(l10n, camera)),
+            ),
+          ),
+      ],
+    ),
+    SettingsSwitchRow(
+      tag: 'add_printer.detection_at_start',
+      title: l10n.editPrinterDetectionAtStart,
+      subtitle: l10n.editPrinterDetectionAtStartHelp,
+      value: _detectionAtStart,
+      onChanged: _busy ? null : (v) => setState(() => _detectionAtStart = v),
+    ),
   ];
 
   /// A field comes after the wear rates (dispatch priority, the plate changer's).

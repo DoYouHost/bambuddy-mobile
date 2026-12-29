@@ -10,6 +10,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// The two live-view cameras (#3870): what the status says, the switch and its
 /// refusals, and the detection camera settings. A server before it sends no
@@ -113,10 +114,12 @@ void main() {
       late Future<void> switching;
       // The switch goes out under `camera`, not `print`.
       final sent = await firstMessage('device/$serial/request', () async {
-        switching = commands.setLiveviewCamera(
-          printerId,
-          LiveviewCamera.birdseye,
-        );
+        // What the screen's switch sends.
+        switching = replayWrites(
+          dio,
+          recordedWrites('liveview_switch'),
+          item: printerId,
+        ).then((answers) => expect(answers.single.statusCode, 200));
       }, where: (m) => m['camera'] != null);
       expect(
         sent['camera'],
@@ -168,11 +171,13 @@ void main() {
       expect(before.detectionCamera, isNull);
       expect(before.detectionCameraAtPrintStart, isFalse);
 
-      await printers.saveDetectionCamera(
-        printerId,
-        camera: LiveviewCamera.birdseye,
+      // What the edit form sends.
+      final [answer] = await replayWrites(
+        dio,
+        recordedWrites('detection_camera'),
+        item: printerId,
       );
-      await printers.saveDetectionCamera(printerId, atPrintStart: true);
+      expect(answer.statusCode, 200, reason: '${answer.data}');
       var after = await row();
       expect(after.detectionCamera, LiveviewCamera.birdseye);
       expect(after.detectionCameraAtPrintStart, isTrue);

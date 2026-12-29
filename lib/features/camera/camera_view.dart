@@ -10,6 +10,7 @@ import '../common/photo_pager.dart';
 import 'camera_access.dart';
 import 'mjpeg_view.dart';
 import 'demo_camera_feed.dart';
+import 'liveview_bar.dart';
 import 'zoomable.dart';
 
 /// Full-screen camera view (MJPEG). Stream lives only while screen is
@@ -67,35 +68,44 @@ class _CameraViewState extends ConsumerState<CameraView> {
             backgroundColor: Colors.black,
           ),
         ),
-        body: Center(
-          // The demo has no MJPEG source; it shows a frame it ships with, and
-          // explains when a printer has none (the offline one).
-          // No token is minted and no stream opened for a closed camera.
-          child: refusal != null
-              ? CameraRefused(refusal)
-              : profile?.isDemo == true
-              ? SizedBox.expand(
-                  child: Zoomable(
-                    builder: (_, _) => DemoCameraFeed(
-                      printerId: widget.printerId,
-                      empty: ResetsZoom(
-                        child: _DemoUnavailable(
-                          text: l10n.cameraDemoUnavailable,
+        bottomNavigationBar: refusal == null
+            ? LiveviewBar(printerId: widget.printerId)
+            : null,
+        body: Stack(
+          alignment: Alignment.center,
+          children: [
+            Center(
+              // The demo has no MJPEG source; it shows a frame it ships with, and
+              // explains when a printer has none (the offline one).
+              // No token is minted and no stream opened for a closed camera.
+              child: refusal != null
+                  ? CameraRefused(refusal)
+                  : profile?.isDemo == true
+                  ? SizedBox.expand(
+                      child: Zoomable(
+                        builder: (_, _) => DemoCameraFeed(
+                          printerId: widget.printerId,
+                          empty: ResetsZoom(
+                            child: _DemoUnavailable(
+                              text: l10n.cameraDemoUnavailable,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                )
-              : baseUrl == null
-              ? _Message(text: l10n.cameraError, onRetry: _retry)
-              : ref
-                    .watch(cameraTokenProvider)
-                    .when(
-                      loading: () => _Loading(text: l10n.cameraConnecting),
-                      error: (_, _) =>
-                          _Message(text: l10n.cameraError, onRetry: _retry),
-                      data: (token) => _stream(baseUrl, token, l10n),
-                    ),
+                    )
+                  : baseUrl == null
+                  ? _Message(text: l10n.cameraError, onRetry: _retry)
+                  : ref
+                        .watch(cameraTokenProvider)
+                        .when(
+                          loading: () => _Loading(text: l10n.cameraConnecting),
+                          error: (_, _) =>
+                              _Message(text: l10n.cameraError, onRetry: _retry),
+                          data: (token) => _stream(baseUrl, token, l10n),
+                        ),
+            ),
+            LiveviewSwitching(printerId: widget.printerId),
+          ],
         ),
       ),
     );
