@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/spoolbuddy_device.dart';
-import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/spoolbuddy_repository.dart';
 import 'package:bambuddy_mobile/features/settings/spoolbuddy_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -50,17 +49,6 @@ class _Repo extends SpoolBuddyRepository {
   }
 }
 
-class _Profile extends ServerProfileNotifier {
-  @override
-  ServerProfile? build() =>
-      const ServerProfile(baseUrl: 'http://a.lan', authMode: AuthMode.none);
-
-  void move() => state = const ServerProfile(
-    baseUrl: 'http://b.lan',
-    authMode: AuthMode.none,
-  );
-}
-
 const _debounce = ScanStartWeightNotifier.debounce;
 
 void main() {
@@ -93,7 +81,9 @@ void main() {
       final container = ProviderContainer(
         retry: neverRetry,
         overrides: [
-          serverProfileProvider.overrideWith(_Profile.new),
+          serverProfileProvider.overrideWith(
+            () => SwitchableProfile.at('http://a.lan'),
+          ),
           spoolbuddyRepositoryProvider.overrideWithValue(repo),
         ],
       );
@@ -277,7 +267,8 @@ void main() {
         final edits = container.listen(scanStartWeightProvider, (_, _) {});
         notifier(container).step(devices().first, up: true);
         if (!listening) edits.close();
-        (container.read(serverProfileProvider.notifier) as _Profile).move();
+        (container.read(serverProfileProvider.notifier) as SwitchableProfile)
+            .moveTo('http://b.lan');
         time.elapse(_debounce);
         expect(repo.writes, isEmpty);
         expect(edit(container)?.draft, isNull);
@@ -289,7 +280,8 @@ void main() {
     run((time, container, repo, devices) {
       notifier(container).step(devices().first, up: true);
       time.elapse(_debounce);
-      (container.read(serverProfileProvider.notifier) as _Profile).move();
+      (container.read(serverProfileProvider.notifier) as SwitchableProfile)
+          .moveTo('http://b.lan');
       time.flushMicrotasks();
       repo.answers.single.complete(25);
       time.flushMicrotasks();
@@ -340,7 +332,9 @@ void main() {
       final repo = _Repo();
       final container = ProviderContainer(
         overrides: [
-          serverProfileProvider.overrideWith(_Profile.new),
+          serverProfileProvider.overrideWith(
+            () => SwitchableProfile.at('http://a.lan'),
+          ),
           spoolbuddyRepositoryProvider.overrideWithValue(repo),
         ],
       );
@@ -358,7 +352,9 @@ void main() {
       final repo = _Repo();
       final container = ProviderContainer(
         overrides: [
-          serverProfileProvider.overrideWith(_Profile.new),
+          serverProfileProvider.overrideWith(
+            () => SwitchableProfile.at('http://a.lan'),
+          ),
           spoolbuddyRepositoryProvider.overrideWithValue(repo),
         ],
       );

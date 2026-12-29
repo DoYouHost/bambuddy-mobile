@@ -5,7 +5,6 @@ import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
-import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/ai_detection_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/camera/detection_pause.dart';
@@ -49,18 +48,6 @@ DashboardState _roster({LiveviewCamera? reads, bool external = false}) =>
         ),
       ],
     );
-
-/// A roster whose re-read brings [next].
-class _Profile extends ServerProfileNotifier {
-  @override
-  ServerProfile? build() =>
-      const ServerProfile(baseUrl: 'http://a.lan', authMode: AuthMode.none);
-
-  void move() => state = const ServerProfile(
-    baseUrl: 'http://b.lan',
-    authMode: AuthMode.none,
-  );
-}
 
 class _Dashboard extends FixedDashboard {
   _Dashboard(super.fixed);
@@ -234,7 +221,9 @@ void main() {
       ),
       builder: textScaled(scale),
       overrides: [
-        serverProfileProvider.overrideWith(_Profile.new),
+        serverProfileProvider.overrideWith(
+          () => SwitchableProfile.at('http://a.lan'),
+        ),
         aiDetectionOverride(_detects(AiDetectionClass.safe)),
         printerStatusesProvider.overrideWith(() => statuses),
         dashboardProvider.overrideWith(() => dashboard),
@@ -356,7 +345,8 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(why));
     await tester.tap(readLive);
     await tester.pump();
-    (container.read(serverProfileProvider.notifier) as _Profile).move();
+    (container.read(serverProfileProvider.notifier) as SwitchableProfile)
+        .moveTo('http://b.lan');
     held.complete();
     await tester.pumpAndSettle();
     expect(dashboard.rereads, 0);

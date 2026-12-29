@@ -13,20 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
 
-/// The one place a media credential reaches an image, so the two ways it can
-/// travel are asserted here rather than once per tile.
-/// A server profile a test can take away and give back under a running screen.
-class _SwitchableProfile extends ServerProfileNotifier {
-  _SwitchableProfile(this.original);
-
-  final ServerProfile original;
-
-  @override
-  ServerProfile? build() => original;
-
-  void set(ServerProfile? profile) => state = profile;
-}
-
 void main() {
   /// The `NetworkImage` the tile ended up with, unwrapped from the
   /// `ResizeImage` the decode cap puts around it.
@@ -441,15 +427,10 @@ void main() {
     // and the placeholder of its loading frame would stand in for the picture.
     late List<Override> overrides;
 
-    late _SwitchableProfile profile;
+    late SwitchableProfile profile;
 
     setUp(() {
-      profile = _SwitchableProfile(
-        ServerProfile(
-          baseUrl: 'http://127.0.0.1:${server.port}',
-          authMode: AuthMode.none,
-        ),
-      );
+      profile = SwitchableProfile.at('http://127.0.0.1:${server.port}');
       overrides = [
         serverProfileProvider.overrideWith(() => profile),
         mediaAuthOverride(),
@@ -641,7 +622,7 @@ void main() {
       await tester.pump();
       gates['/c'] = Completer<void>();
       await mount(tester, '/c');
-      profile.set(profile.original);
+      profile.moveTo('http://127.0.0.1:${server.port}');
       await tester.pump();
       await network(tester);
 

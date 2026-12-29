@@ -38,14 +38,6 @@ class _Plugs extends SmartPlugsNotifier {
   }
 }
 
-/// The socket's frames, pushed by hand.
-class _LiveStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-
-  void push(PrinterStatus status) => state = {status.id: status};
-}
-
 SmartPlugsState _plug({bool monitorOnly = false, bool reachable = true}) =>
     SmartPlugsState(
       plugs: [
@@ -120,7 +112,7 @@ void main() {
     WidgetTester tester,
     PrinterStatus status, {
     SmartPlugsState? plugState,
-    _LiveStatuses? statuses,
+    FixedStatuses? statuses,
   }) async {
     useLogicalWindow(tester, _phone);
     commands = RecordingCommands();
@@ -522,7 +514,7 @@ void main() {
     testWidgets(
       'a print that starts while the question is up keeps the power',
       (tester) async {
-        final statuses = _LiveStatuses();
+        final statuses = FixedStatuses();
         await pump(
           tester,
           _printing(state: 'IDLE'),
@@ -532,7 +524,7 @@ void main() {
         await tester.tap(byLogId('controller.smart_plug'));
         await settle(tester);
 
-        statuses.push(_printing());
+        statuses.put(_printing());
         await tester.pump();
         await tester.tap(byLogId('controller.smart_plug_confirm.confirm'));
         await settle(tester);

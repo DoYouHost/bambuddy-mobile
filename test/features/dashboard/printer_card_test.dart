@@ -3122,7 +3122,7 @@ void main() {
           item: item,
           extra: [
             printerStatusesProvider.overrideWith(
-              () => _SeededStatuses(item.status!),
+              () => FixedStatuses.of([item.status!]),
             ),
           ],
         );
@@ -3196,7 +3196,7 @@ void main() {
         testWidgets('a switch left on is not sent once a slot has been '
             'loaded', (tester) async {
           final item = freeItem();
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           final commands = await openSheet(
             tester,
             item: item,
@@ -3241,7 +3241,7 @@ void main() {
             item: item,
             extra: [
               printerStatusesProvider.overrideWith(
-                () => _SeededStatuses(item.status!),
+                () => FixedStatuses.of([item.status!]),
               ),
             ],
           );
@@ -3271,7 +3271,7 @@ void main() {
             trays: free,
             top: {'state': 'IDLE', 'tray_now': 255},
           );
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           final commands = await openSheet(
             tester,
             item: item,
@@ -3308,7 +3308,7 @@ void main() {
             trays: free,
             top: {'state': 'IDLE', 'tray_now': 255},
           );
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           final commands = await openSheet(
             tester,
             item: item,
@@ -3416,7 +3416,7 @@ void main() {
         tester,
       ) async {
         final item = realItem(top: {'state': 'IDLE'});
-        final live = _SeededStatuses(item.status!);
+        final live = FixedStatuses.of([item.status!]);
         final commands = await openSheet(
           tester,
           plan: mixed(),
@@ -3558,7 +3558,7 @@ void main() {
         testWidgets('Restart stops, waits for an idle AMS, then starts what '
             'the pickers say', (tester) async {
           final item = realItem(unit: running, top: {'state': 'IDLE'});
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           final commands = await openSheet(
             tester,
             plan: mixed(),
@@ -3596,7 +3596,7 @@ void main() {
         testWidgets('a restart still starts the new cycle when the sheet is '
             'closed under it', (tester) async {
           final item = realItem(unit: running, top: {'state': 'IDLE'});
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           final commands = await openSheet(
             tester,
             plan: mixed(),
@@ -3633,7 +3633,7 @@ void main() {
           tester,
         ) async {
           final item = realItem(unit: running, top: {'state': 'IDLE'});
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           await openSheet(
             tester,
             plan: mixed(),
@@ -3658,7 +3658,7 @@ void main() {
         testWidgets('a cycle that ends under the Change view turns it back '
             'into a start', (tester) async {
           final item = realItem(unit: running, top: {'state': 'IDLE'});
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           await openSheet(
             tester,
             plan: mixed(),
@@ -3685,7 +3685,7 @@ void main() {
           tester,
         ) async {
           final item = realItem(unit: running, top: {'state': 'IDLE'});
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           await openSheet(
             tester,
             plan: mixed(),
@@ -3719,7 +3719,7 @@ void main() {
           tester,
         ) async {
           final item = realItem(unit: running, top: {'state': 'IDLE'});
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           await openSheet(
             tester,
             plan: mixed(),
@@ -3762,7 +3762,7 @@ void main() {
               unit: {'dry_time': 0, 'dry_status': 0},
               top: {'state': 'IDLE'},
             );
-            final live = _SeededStatuses(idle.status!);
+            final live = FixedStatuses.of([idle.status!]);
             await openSheet(
               tester,
               plan: mixed(),
@@ -3785,7 +3785,7 @@ void main() {
             await tester.pump(const Duration(seconds: 20));
             expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
 
-            live.drop();
+            live.report(const {});
             await _settleCard(tester);
 
             expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
@@ -3814,7 +3814,7 @@ void main() {
         testWidgets('a cycle that starts again after one ended under Change '
             'is shown running, not as settings', (tester) async {
           final item = realItem(unit: running, top: {'state': 'IDLE'});
-          final live = _SeededStatuses(item.status!);
+          final live = FixedStatuses.of([item.status!]);
           await openSheet(
             tester,
             plan: mixed(),
@@ -11134,19 +11134,4 @@ class _SlotPresetRepo implements AmsSlotConfigRepository {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError(
     '${invocation.memberName} is not part of this test',
   );
-}
-
-/// Statuses the test seeds and then moves on, as the WebSocket would.
-class _SeededStatuses extends PrinterStatusesNotifier {
-  _SeededStatuses(this._first);
-
-  final PrinterStatus _first;
-
-  @override
-  Map<int, PrinterStatus> build() => {_first.id: _first};
-
-  void put(PrinterStatus status) => state = {status.id: status};
-
-  /// The printer drops out of the reports, as a rebuilt socket does for a moment.
-  void drop() => state = {};
 }

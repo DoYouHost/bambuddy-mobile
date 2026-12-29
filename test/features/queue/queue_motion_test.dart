@@ -26,26 +26,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers.dart';
 import 'queue_fakes.dart';
 
-/// The statuses of the printers, which a test can replace under the screen.
-class _Live extends PrinterStatusesNotifier {
-  _Live(this.initial, this.handle);
-
-  final Map<int, PrinterStatus> initial;
-  final _Handle handle;
-
-  @override
-  Map<int, PrinterStatus> build() {
-    handle.notifier = this;
-    return initial;
-  }
-}
-
-class _Handle {
-  _Live? notifier;
-
-  void put(PrinterStatus status) => notifier!.state = {status.id: status};
-}
-
 /// The history, empty: the Queue screen builds it when its tab is opened.
 class _EmptyHistory extends QueueHistoryNotifier {
   @override
@@ -120,8 +100,7 @@ void main() {
 
   Widget screen(
     FakeQueue queue, {
-    _Handle? live,
-    PrinterStatus? status,
+    FixedStatuses? live,
     bool reduceMotion = false,
     List<Override> extra = const [],
 
@@ -136,7 +115,7 @@ void main() {
       queueHistoryProvider.overrideWith(_EmptyHistory.new),
       printerListProvider.overrideWith((ref) async => const <Printer>[]),
       if (live != null)
-        printerStatusesProvider.overrideWith(() => _Live({1: ?status}, live))
+        printerStatusesProvider.overrideWith(() => live)
       else
         inertStatusesOverride,
     ], extra),
@@ -498,11 +477,8 @@ void main() {
     }
 
     testWidgets('moves only the digit of the bed that changed', (tester) async {
-      final live = _Handle();
-      await open(
-        tester,
-        screen(FakeQueue([item(1)]), live: live, status: _heating(45)),
-      );
+      final live = FixedStatuses({1: _heating(45)});
+      await open(tester, screen(FakeQueue([item(1)]), live: live));
       String line(int bed) =>
           '${pl.preheatBed('$bed', 90)} · ${pl.preheatChamber('30', 45)}';
       expect(rolling(lineShowing(tester, line(45))), 0);
@@ -517,15 +493,10 @@ void main() {
     });
 
     testWidgets('is one plain line where animations are off', (tester) async {
-      final live = _Handle();
+      final live = FixedStatuses({1: _heating(45)});
       await open(
         tester,
-        screen(
-          FakeQueue([item(1)]),
-          live: live,
-          status: _heating(45),
-          reduceMotion: true,
-        ),
+        screen(FakeQueue([item(1)]), live: live, reduceMotion: true),
       );
 
       live.put(_heating(46));

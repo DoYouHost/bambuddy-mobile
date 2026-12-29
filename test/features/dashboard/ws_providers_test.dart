@@ -13,23 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
 
-/// A connection that never finishes the handshake and never emits frames —
-/// the WS stays "silent", so only the polling lane ([ingestPoll]) is tested.
-class _HangConn implements WsConnection {
-  @override
-  Future<void> get ready => Completer<void>().future;
-  @override
-  Stream<dynamic> get stream => const Stream.empty();
-  @override
-  void send(String data) {}
-  @override
-  Future<void> close() async {}
-  @override
-  int? get closeCode => null;
-  @override
-  String? get closeReason => null;
-}
-
 /// A connection whose frames the test pushes.
 class _PushConn implements WsConnection {
   final _frames = StreamController<dynamic>();
@@ -59,7 +42,7 @@ ProviderContainer _container({WsConnection Function()? connect}) {
         final client = WsClient(
           url: Uri.parse('ws://s.local:8000/api/v1/ws'),
           authHeaders: () async => const {},
-          connect: (_, _) => connect?.call() ?? _HangConn(),
+          connect: (_, _) => connect?.call() ?? HangingConnection(),
         );
         ref.onDispose(client.dispose);
         return client;

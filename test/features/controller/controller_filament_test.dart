@@ -65,14 +65,6 @@ PrinterStatus _status({
   activeExtruder: extruder,
 );
 
-/// Live statuses the test can change, as the socket would.
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-
-  void put(PrinterStatus status) => state = {...state, status.id: status};
-}
-
 /// The slot cards. Their identifier carries the material (`logTagMaterial`), so
 /// they are found by prefix.
 Finder slots() => find.byWidgetPredicate((w) {
@@ -105,7 +97,7 @@ Finder slots() => find.byWidgetPredicate((w) {
 
 void main() {
   late RecordingCommands commands;
-  late _Statuses statuses;
+  late FixedStatuses statuses;
 
   // The printer the screen is shown for; a test moves it to meet the screen
   // with another printer's units while its state is still there.
@@ -132,7 +124,7 @@ void main() {
     shown = ValueNotifier(1);
     addTearDown(shown.dispose);
     commands = RecordingCommands();
-    statuses = _Statuses();
+    statuses = FixedStatuses();
     SharedPreferences.setMockInitialValues({});
     final sp = await SharedPreferences.getInstance();
     await pumpPhone(

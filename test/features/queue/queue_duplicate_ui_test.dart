@@ -69,7 +69,11 @@ void main() {
           fakeServerProfileOverride(),
           currentUserOverride(user),
           queueDuplicateProvider.overrideWithValue(AsyncData(served)),
-          printerStatusesProvider.overrideWith(_Statuses.new),
+          printerStatusesProvider.overrideWith(
+            () => FixedStatuses.of(const [
+              PrinterStatus(id: 1, connected: true, state: 'IDLE'),
+            ]),
+          ),
         ],
         child: plApp(
           ValueListenableBuilder(
@@ -262,7 +266,11 @@ void main() {
             fakeServerProfileOverride(),
             currentUserOverride(),
             queueDuplicateProvider.overrideWithValue(const AsyncData(true)),
-            printerStatusesProvider.overrideWith(_Statuses.new),
+            printerStatusesProvider.overrideWith(
+              () => FixedStatuses.of(const [
+                PrinterStatus(id: 1, connected: true, state: 'IDLE'),
+              ]),
+            ),
           ],
           child: plApp(const QueueScreen()),
         ),
@@ -356,11 +364,4 @@ void main() {
       expect(byLogId('queue.bulk_duplicate'), findsNothing);
     });
   });
-}
-
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: PrinterStatus(id: 1, connected: true, state: 'IDLE'),
-  };
 }

@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
+import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
@@ -677,6 +678,41 @@ class _FixedServerProfile extends ServerProfileNotifier {
   ServerProfile? build() => _profile;
 }
 
+/// A profile the test changes, through [set] or [moveTo]: another server.
+class SwitchableProfile extends ServerProfileNotifier {
+  SwitchableProfile([this._initial]);
+
+  SwitchableProfile.at(String baseUrl)
+    : this(ServerProfile(baseUrl: baseUrl, authMode: AuthMode.none));
+
+  final ServerProfile? _initial;
+
+  @override
+  ServerProfile? build() => _initial;
+
+  void set(ServerProfile? profile) => state = profile;
+
+  void moveTo(String baseUrl) =>
+      set(ServerProfile(baseUrl: baseUrl, authMode: AuthMode.none));
+}
+
+/// A socket that never connects and never emits a frame, so only the polling
+/// lane feeds the statuses.
+class HangingConnection implements WsConnection {
+  @override
+  Future<void> get ready => Completer<void>().future;
+  @override
+  Stream<dynamic> get stream => const Stream.empty();
+  @override
+  void send(String data) {}
+  @override
+  Future<void> close() async {}
+  @override
+  int? get closeCode => null;
+  @override
+  String? get closeReason => null;
+}
+
 /// The archive list a screen renders, with nothing behind it.
 Override archiveListOverride(List<Archive> archives) =>
     archiveProvider.overrideWith(() => _FixedArchiveList(archives));
@@ -952,17 +988,15 @@ class _FixedUsersList extends UsersListNotifier {
 /// Printer statuses that never arrive: the dashboard renders from the printer
 /// list alone and no WebSocket or poll is started.
 final inertStatusesOverride = printerStatusesProvider.overrideWith(
-  _InertStatuses.new,
+  FixedStatuses.new,
 );
-
-class _InertStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-}
 
 /// Printer statuses that only a test changes, through [report].
 class FixedStatuses extends PrinterStatusesNotifier {
-  FixedStatuses(this._initial);
+  FixedStatuses([this._initial = const {}]);
+
+  FixedStatuses.of(List<PrinterStatus> statuses)
+    : this({for (final s in statuses) s.id: s});
 
   final Map<int, PrinterStatus> _initial;
 
@@ -970,6 +1004,9 @@ class FixedStatuses extends PrinterStatusesNotifier {
   Map<int, PrinterStatus> build() => _initial;
 
   void report(Map<int, PrinterStatus> statuses) => state = statuses;
+
+  /// One printer's new status, the others' kept.
+  void put(PrinterStatus status) => state = {...state, status.id: status};
 }
 
 /// A background monitor that never runs: the dashboard touches it on its first

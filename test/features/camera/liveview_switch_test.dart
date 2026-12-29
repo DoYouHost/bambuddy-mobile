@@ -5,7 +5,6 @@ import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
-import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/camera/liveview_switch.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
@@ -21,22 +20,6 @@ import '../../helpers.dart';
 const _chamber = LiveviewCamera.chamber;
 const _birdseye = LiveviewCamera.birdseye;
 
-/// A socket that never connects, so only the poll lane feeds the statuses.
-class _HangConn implements WsConnection {
-  @override
-  Future<void> get ready => Completer<void>().future;
-  @override
-  Stream<dynamic> get stream => const Stream.empty();
-  @override
-  void send(String data) {}
-  @override
-  Future<void> close() async {}
-  @override
-  int? get closeCode => null;
-  @override
-  String? get closeReason => null;
-}
-
 PrinterStatus _status({
   LiveviewCamera? active = _chamber,
   bool connected = true,
@@ -50,17 +33,6 @@ PrinterStatus _status({
   state: state,
 );
 
-class _Profile extends ServerProfileNotifier {
-  @override
-  ServerProfile? build() =>
-      const ServerProfile(baseUrl: 'http://a.lan', authMode: AuthMode.none);
-
-  void move() => state = const ServerProfile(
-    baseUrl: 'http://b.lan',
-    authMode: AuthMode.none,
-  );
-}
-
 ({ProviderContainer c, RecordingCommands commands}) _setUp({
   bool watched = true,
 }) {
@@ -68,13 +40,15 @@ class _Profile extends ServerProfileNotifier {
   final c = ProviderContainer(
     retry: neverRetry,
     overrides: [
-      serverProfileProvider.overrideWith(_Profile.new),
+      serverProfileProvider.overrideWith(
+        () => SwitchableProfile.at('http://a.lan'),
+      ),
       printerCommandsRepositoryProvider.overrideWithValue(commands),
       wsClientProvider.overrideWith((ref) {
         final client = WsClient(
           url: Uri.parse('ws://s.local:8000/api/v1/ws'),
           authHeaders: () async => const {},
-          connect: (_, _) => _HangConn(),
+          connect: (_, _) => HangingConnection(),
         );
         ref.onDispose(client.dispose);
         return client;
@@ -198,7 +172,8 @@ void main() {
           notifier.switchTo(1, _birdseye).then((r) => failed = r);
           async.flushMicrotasks();
 
-          (t.c.read(serverProfileProvider.notifier) as _Profile).move();
+          (t.c.read(serverProfileProvider.notifier) as SwitchableProfile)
+              .moveTo('http://b.lan');
           LiveviewResult? again;
           notifier.retry(1, failed!).then((r) => again = r);
           async.flushMicrotasks();

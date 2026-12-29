@@ -326,7 +326,11 @@ void main() {
   // First layer still printing: the warning banner, and every tile locked.
   a11ySurface(
     'skip objects, first layer warning',
-    overrides: [printerStatusesProvider.overrideWith(_FirstLayerStatuses.new)],
+    overrides: [
+      printerStatusesProvider.overrideWith(
+        () => FixedStatuses.of(const [PrinterStatus(id: 1, layerNum: 1)]),
+      ),
+    ],
     home: _skipObjects,
     shows: find.text(pl.skipObjectsWaitForLayer(1)),
   );
@@ -599,14 +603,6 @@ class _WarmedDashboard extends ConsumerWidget {
 
 Widget _skipObjects() =>
     const SkipObjectsScreen(printerId: 1, printerName: 'X1 Carbon');
-
-/// The first layer: the screen holds every selection back until the second.
-class _FirstLayerStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: const PrinterStatus(id: 1, layerNum: 1),
-  };
-}
 
 class _FailingSkipObjects extends SkipObjectsRepository {
   _FailingSkipObjects(super.dio);

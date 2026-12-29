@@ -60,26 +60,6 @@ PrinterWithStatus _x2d({
   ),
 );
 
-/// The live map the fans sheet reads, which a test can replace.
-class _Live extends PrinterStatusesNotifier {
-  _Live(this.initial, this.handle);
-
-  final Map<int, PrinterStatus> initial;
-  final _LiveHandle handle;
-
-  @override
-  Map<int, PrinterStatus> build() {
-    handle.notifier = this;
-    return initial;
-  }
-}
-
-class _LiveHandle {
-  _Live? notifier;
-
-  void put(PrinterStatus status) => notifier!.state = {status.id: status};
-}
-
 class _UnreachablePlug extends SmartPlugsNotifier {
   @override
   SmartPlugsState build() => SmartPlugsState(
@@ -487,16 +467,12 @@ void main() {
 
     testWidgets('says there is nothing to show when the printer loses its '
         'AMS while it is open', (tester) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
         size: const Size(411, 900),
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(button());
       await settle(tester);
@@ -576,16 +552,12 @@ void main() {
     );
 
     testWidgets('follows the printer while it is open', (tester) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
         size: const Size(411, 900),
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(button());
       await settle(tester);
@@ -602,16 +574,12 @@ void main() {
     testWidgets('says so when the printer goes away while it is open', (
       tester,
     ) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
         size: const Size(411, 900),
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(button());
       await settle(tester);
@@ -1546,15 +1514,11 @@ void main() {
   group('what the review of the first version found', () {
     testWidgets('the fans sheet follows the live status, not the one it was '
         'opened with', (tester) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(byLogId('printer.fans'));
       await settle(tester);
@@ -1586,15 +1550,11 @@ void main() {
 
     testWidgets('the fans sheet of a printer that went away says so, not '
         'nothing', (tester) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(byLogId('printer.fans'));
       await settle(tester);
@@ -2668,30 +2628,26 @@ void main() {
   group('the fan cells moving', () {
     Future<void> openFans(
       WidgetTester tester,
-      _LiveHandle handle, {
+      FixedStatuses handle, {
       bool reduceMotion = false,
     }) async {
       await pump(
         tester,
         reduceMotion: reduceMotion,
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: _x2d().status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(byLogId('printer.fans'));
       await tester.pumpAndSettle();
     }
 
     // The fixture's aux fan runs at 40%.
-    void setAux(_LiveHandle handle, int speed) => handle.put(
+    void setAux(FixedStatuses handle, int speed) => handle.put(
       PrinterStatus.fromJson(_x2dData(patch: {'big_fan1_speed': speed})),
     );
 
     testWidgets('rolls the digit that changed, then settles to a plain '
         'text', (tester) async {
-      final handle = _LiveHandle();
+      final handle = FixedStatuses({1: _x2d().status!});
       await openFans(tester, handle);
       expect(tester.widget<Text>(find.text('40%')).textSpan, isNull);
 
@@ -2705,7 +2661,7 @@ void main() {
     });
 
     testWidgets('a fan that stops moves its ink over a tint', (tester) async {
-      final handle = _LiveHandle();
+      final handle = FixedStatuses({1: _x2d().status!});
       await openFans(tester, handle);
       Color ink() => tester
           .widget<Text>(
@@ -2741,7 +2697,7 @@ void main() {
           .style!
           .color!;
 
-      final handle = _LiveHandle();
+      final handle = FixedStatuses({1: _x2d().status!});
       await openFans(tester, handle, reduceMotion: true);
       final running = ink(tester);
 

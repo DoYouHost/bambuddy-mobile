@@ -24,19 +24,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../helpers.dart';
 import '../controller/controller_harness.dart' show rolling;
 
-/// Live statuses, fixed: what the socket would have delivered.
-class _FixedStatuses extends PrinterStatusesNotifier {
-  _FixedStatuses(this._fixed);
-
-  final Map<int, PrinterStatus> _fixed;
-
-  @override
-  Map<int, PrinterStatus> build() => _fixed;
-
-  /// What the socket delivers next.
-  void emit(Map<int, PrinterStatus> next) => state = next;
-}
-
 /// A fixed queue that counts how often the wall asked for it again.
 class _CountingQueue extends QueueNotifier {
   _CountingQueue(this._items);
@@ -144,7 +131,7 @@ void main() {
           if (live == null)
             inertStatusesOverride
           else
-            printerStatusesProvider.overrideWith(() => _FixedStatuses(live)),
+            printerStatusesProvider.overrideWith(() => FixedStatuses(live)),
         ],
         child: Consumer(
           builder: (context, ref, _) {
@@ -756,8 +743,8 @@ void main() {
     };
 
     void deliver(ProviderContainer container, Map<int, PrinterStatus> next) =>
-        (container.read(printerStatusesProvider.notifier) as _FixedStatuses)
-            .emit(next);
+        (container.read(printerStatusesProvider.notifier) as FixedStatuses)
+            .report(next);
 
     /// How much of a tile shows: a tile that has finished rising is no longer
     /// wrapped in an `Opacity` at all.

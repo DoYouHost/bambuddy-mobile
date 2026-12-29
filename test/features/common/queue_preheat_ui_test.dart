@@ -51,13 +51,6 @@ PrinterStatus _status(QueuePreheat? preheat) => PrinterStatus(
   queuePreheat: preheat,
 );
 
-class _Statuses extends PrinterStatusesNotifier {
-  _Statuses(this.status);
-  final PrinterStatus status;
-  @override
-  Map<int, PrinterStatus> build() => {status.id: status};
-}
-
 CurrentUser _user(List<String> permissions) => CurrentUser.fromJson({
   'id': 4,
   'username': 'tester',
@@ -105,7 +98,9 @@ Future<void> _pumpCard(
         ],
         [
           printerCardLayoutOverride(layout),
-          printerStatusesProvider.overrideWith(() => _Statuses(status)),
+          printerStatusesProvider.overrideWith(
+            () => FixedStatuses.of([status]),
+          ),
           currentUserOverride(me),
           ?server,
         ],
@@ -268,7 +263,7 @@ void main() {
         overrides: [
           noServerProfileOverride,
           printerStatusesProvider.overrideWith(
-            () => _Statuses(_status(preheat)),
+            () => FixedStatuses.of([_status(preheat)]),
           ),
           currentUserOverride(null),
           ?server,
