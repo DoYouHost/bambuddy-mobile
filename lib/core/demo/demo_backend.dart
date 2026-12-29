@@ -900,6 +900,9 @@ class DemoBackend {
       case 'inventory':
         return _inventoryRoute(m, s, q, body, rawBody);
 
+      case 'spoolbuddy':
+        return _spoolbuddyRoute(m, s, body);
+
       case 'threedfp':
         return _threeDfpRoute(m, s, q, body);
 
@@ -9243,6 +9246,53 @@ class DemoBackend {
       dpi: dpi,
     );
     return _file(file.bytes, file.contentType);
+  }
+
+  final List<Map<String, dynamic>> _spoolbuddies = [
+    {
+      'id': 1,
+      'device_id': 'sb-0001',
+      'hostname': 'spoolbuddy-bench',
+      'has_scale': true,
+      'scan_start_weight': 20,
+      'online': true,
+    },
+    {
+      'id': 2,
+      'device_id': 'sb-0002',
+      'hostname': 'spoolbuddy-shelf',
+      'has_scale': true,
+      'scan_start_weight': 150,
+      'online': false,
+    },
+  ];
+
+  /// `GET /spoolbuddy/devices` and `PUT /spoolbuddy/devices/{id}/scale`; the
+  /// body is validated before the device is looked up, as on the server.
+  DemoResult _spoolbuddyRoute(
+    String m,
+    List<String> s,
+    Map<String, dynamic> body,
+  ) {
+    if (s.length == 2 && s[1] == 'devices' && m == 'GET') {
+      return demoOk([
+        for (final d in _spoolbuddies)
+          {...d, 'last_seen': isoUtc(_daysAgo(d['online'] == true ? 0 : 2))},
+      ]);
+    }
+    if (s.length == 4 && s[1] == 'devices' && s[3] == 'scale' && m == 'PUT') {
+      final grams = body['scan_start_weight'];
+      if (grams is! int || grams < 5 || grams > 250 || grams % 5 != 0) {
+        return demoRefuse(422, 'scan_start_weight: 5 to 250, a multiple of 5');
+      }
+      final device = _spoolbuddies
+          .where((d) => d['device_id'] == s[2])
+          .firstOrNull;
+      if (device == null) return demoRefuse(404, 'Device not registered');
+      device['scan_start_weight'] = grams;
+      return demoOk({'status': 'ok', 'scan_start_weight': grams});
+    }
+    return demoNotFound();
   }
 
   DemoResult? _inventoryRoute(

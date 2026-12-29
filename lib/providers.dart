@@ -99,6 +99,7 @@ import 'data/server_settings_repository.dart';
 import 'data/skip_objects_repository.dart';
 import 'data/slicer_repository.dart';
 import 'data/smart_plugs_repository.dart';
+import 'data/spoolbuddy_repository.dart';
 import 'data/stats_repository.dart';
 import 'data/timelapse_repository.dart';
 import 'data/users_repository.dart';
@@ -1911,6 +1912,10 @@ final makerworldRecentImportsProvider =
 /// The server's AI failure detection as the printer cards read it.
 final aiDetectionRepositoryProvider = Provider<AiDetectionRepository>(
   (ref) => AiDetectionRepository(ref.watch(apiClientProvider).dio),
+);
+
+final spoolbuddyRepositoryProvider = Provider<SpoolBuddyRepository>(
+  (ref) => SpoolBuddyRepository(ref.watch(apiClientProvider).dio),
 );
 
 /// The server's sidebar links and their counts, read only.

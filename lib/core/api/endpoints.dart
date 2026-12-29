@@ -1717,6 +1717,15 @@ abstract final class Endpoints {
   static String externalLinkIcon(int id) =>
       '$apiPrefix/external-links/$id/icon';
 
+  // --- SpoolBuddy ---
+
+  /// `GET` → the registered kiosks (`DeviceResponse`), `inventory:read`.
+  static const spoolbuddyDevices = '$apiPrefix/spoolbuddy/devices';
+
+  /// `PUT {scan_start_weight}`, `inventory:update`; 404 for an unknown device.
+  static String spoolbuddyDeviceScale(String deviceId) =>
+      '$spoolbuddyDevices/${Uri.encodeComponent(deviceId)}/scale';
+
   // --- MakerWorld + Bambu Cloud ---
 
   /// MakerWorld integration status (`GET`): `{has_cloud_token, can_download}`.
