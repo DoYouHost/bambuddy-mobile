@@ -21457,6 +21457,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The slicer places the copies, so manual moves are ignored.'**
   String get sliceObjectCopiesLocked;
+
+  /// No description provided for @airPurifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Air purifier'**
+  String get airPurifier;
+
+  /// No description provided for @airPurifierFan.
+  ///
+  /// In en, this message translates to:
+  /// **'Fan'**
+  String get airPurifierFan;
+
+  /// No description provided for @airPurifierFanRpm.
+  ///
+  /// In en, this message translates to:
+  /// **'{rpm} rpm'**
+  String airPurifierFanRpm(String rpm);
+
+  /// No description provided for @airPurifierFilterUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter used'**
+  String get airPurifierFilterUsed;
+
+  /// No description provided for @airPurifierModeMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Max'**
+  String get airPurifierModeMax;
+
+  /// No description provided for @airPurifierModeStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get airPurifierModeStandard;
+
+  /// No description provided for @airPurifierModeSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent'**
+  String get airPurifierModeSilent;
+
+  /// No description provided for @airPurifierModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get airPurifierModeOff;
+
+  /// No description provided for @spoolbuddyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SpoolBuddy'**
+  String get spoolbuddyTitle;
+
+  /// No description provided for @serverSettingsSpoolbuddySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The weight the scale scans from'**
+  String get serverSettingsSpoolbuddySubtitle;
+
+  /// No description provided for @scanStartWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Start scanning from'**
+  String get scanStartWeight;
+
+  /// No description provided for @scanStartWeightDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything lighter is ignored, e.g. a dust cover.'**
+  String get scanStartWeightDesc;
+
+  /// No description provided for @scanStartWeightFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the weight'**
+  String get scanStartWeightFailed;
+
+  /// No description provided for @scanStartWeightLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less weight'**
+  String get scanStartWeightLess;
+
+  /// No description provided for @scanStartWeightMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More weight'**
+  String get scanStartWeightMore;
+
+  /// No description provided for @spoolbuddyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No SpoolBuddy with this setting'**
+  String get spoolbuddyNone;
+
+  /// No description provided for @liveviewChamber.
+  ///
+  /// In en, this message translates to:
+  /// **'Chamber'**
+  String get liveviewChamber;
+
+  /// No description provided for @liveviewNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Live view: {camera}'**
+  String liveviewNow(String camera);
+
+  /// No description provided for @liveviewSwitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching to {camera}…'**
+  String liveviewSwitching(String camera);
+
+  /// No description provided for @liveviewSwitched.
+  ///
+  /// In en, this message translates to:
+  /// **'Live view: {camera}. Bambu Studio and Handy switched too.'**
+  String liveviewSwitched(String camera);
+
+  /// No description provided for @liveviewNotConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer did not confirm the switch. It may be busy.'**
+  String get liveviewNotConfirmed;
+
+  /// No description provided for @liveviewChangedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'The live view was switched elsewhere: {camera}'**
+  String liveviewChangedElsewhere(String camera);
+
+  /// No description provided for @editPrinterDetectionCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Failure detection camera'**
+  String get editPrinterDetectionCamera;
+
+  /// No description provided for @editPrinterDetectionCameraHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Detection works while this camera is on the live view.'**
+  String get editPrinterDetectionCameraHelp;
+
+  /// No description provided for @editPrinterDetectionAtStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on for prints'**
+  String get editPrinterDetectionAtStart;
+
+  /// No description provided for @editPrinterDetectionAtStartHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Bambu Studio and Handy switch too.'**
+  String get editPrinterDetectionAtStartHelp;
 }
 
 class _AppLocalizationsDelegate

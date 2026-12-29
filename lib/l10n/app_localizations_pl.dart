@@ -13351,4 +13351,96 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get sliceObjectCopiesLocked =>
       'Slicer rozmieszcza kopie, więc ręczne przesunięcia są ignorowane.';
+
+  @override
+  String get airPurifier => 'Oczyszczacz powietrza';
+
+  @override
+  String get airPurifierFan => 'Wentylator';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm obr./min';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Zużycie filtra';
+
+  @override
+  String get airPurifierModeMax => 'Maks.';
+
+  @override
+  String get airPurifierModeStandard => 'Standardowy';
+
+  @override
+  String get airPurifierModeSilent => 'Cichy';
+
+  @override
+  String get airPurifierModeOff => 'Wyłączony';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'Waga, od której zaczyna się skanowanie';
+
+  @override
+  String get scanStartWeight => 'Skanuj od';
+
+  @override
+  String get scanStartWeightDesc => 'Lżejsze rzeczy, np. pokrywa, są pomijane.';
+
+  @override
+  String get scanStartWeightFailed => 'Nie udało się zapisać wagi';
+
+  @override
+  String get scanStartWeightLess => 'Mniejsza waga';
+
+  @override
+  String get scanStartWeightMore => 'Większa waga';
+
+  @override
+  String get spoolbuddyNone => 'Brak SpoolBuddy z tym ustawieniem';
+
+  @override
+  String get liveviewChamber => 'Komora';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Podgląd: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Przełączanie na: $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Podgląd: $camera. Bambu Studio i Handy też się przełączyły.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'Drukarka nie potwierdziła przełączenia. Może być zajęta.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'Podgląd przełączono gdzie indziej: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Kamera wykrywania awarii';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'Wykrywanie działa, gdy ta kamera jest na podglądzie.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Włączaj ją na czas wydruku';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'Bambu Studio i Handy też się przełączą.';
 }

@@ -1,0 +1,10 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/printers/2/air-purifier",
+    "body": null,
+    "query": {
+      "mode": "silent"
+    }
+  }
+]

@@ -13253,4 +13253,97 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get sliceObjectCopiesLocked =>
       'Der Slicer ordnet die Kopien an, manuelle Verschiebungen werden ignoriert.';
+
+  @override
+  String get airPurifier => 'Luftreiniger';
+
+  @override
+  String get airPurifierFan => 'Lüfter';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm U/min';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Filter verbraucht';
+
+  @override
+  String get airPurifierModeMax => 'Max.';
+
+  @override
+  String get airPurifierModeStandard => 'Standard';
+
+  @override
+  String get airPurifierModeSilent => 'Leise';
+
+  @override
+  String get airPurifierModeOff => 'Aus';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'Gewicht, ab dem gescannt wird';
+
+  @override
+  String get scanStartWeight => 'Scannen ab';
+
+  @override
+  String get scanStartWeightDesc =>
+      'Leichteres wird ignoriert, z. B. eine Staubabdeckung.';
+
+  @override
+  String get scanStartWeightFailed => 'Gewicht konnte nicht gespeichert werden';
+
+  @override
+  String get scanStartWeightLess => 'Weniger Gewicht';
+
+  @override
+  String get scanStartWeightMore => 'Mehr Gewicht';
+
+  @override
+  String get spoolbuddyNone => 'Kein SpoolBuddy mit dieser Einstellung';
+
+  @override
+  String get liveviewChamber => 'Kammer';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Live-Ansicht: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Wechsel zu $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Live-Ansicht: $camera. Bambu Studio und Handy haben auch gewechselt.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'Der Drucker hat den Wechsel nicht bestätigt. Vielleicht ist er beschäftigt.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'Live-Ansicht anderswo gewechselt: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Kamera für die Fehlererkennung';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'Die Erkennung läuft, solange diese Kamera in der Live-Ansicht ist.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Bei Drucken einschalten';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'Bambu Studio und Handy wechseln mit.';
 }

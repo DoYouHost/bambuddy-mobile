@@ -960,6 +960,18 @@ class _InertStatuses extends PrinterStatusesNotifier {
   Map<int, PrinterStatus> build() => const {};
 }
 
+/// Printer statuses that only a test changes, through [report].
+class FixedStatuses extends PrinterStatusesNotifier {
+  FixedStatuses(this._initial);
+
+  final Map<int, PrinterStatus> _initial;
+
+  @override
+  Map<int, PrinterStatus> build() => _initial;
+
+  void report(Map<int, PrinterStatus> statuses) => state = statuses;
+}
+
 /// A background monitor that never runs: the dashboard touches it on its first
 /// frame, and the real one reaches for a platform channel.
 final inertBackgroundMonitorOverride = backgroundMonitorProvider

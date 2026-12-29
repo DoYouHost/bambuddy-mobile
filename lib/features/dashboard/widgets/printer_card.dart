@@ -15,6 +15,7 @@ import '../../../core/api/action_outcome.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/format/datetime_format.dart';
 import '../../../core/format/duration_format.dart';
+import '../../../core/models/air_purifier.dart';
 import '../../../core/models/ams_filament_preset.dart';
 import '../../../core/models/drying_plan.dart';
 import '../../../core/models/external_slot.dart';
@@ -112,6 +113,7 @@ part 'printer_card_panels.dart';
 part 'printer_card_controls.dart';
 part 'printer_card_temps.dart';
 part 'printer_card_panda.dart';
+part 'printer_card_purifier.dart';
 part 'printer_card_target.dart';
 part 'printer_card_movement.dart';
 part 'printer_card_collapsed.dart';
@@ -436,6 +438,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             // Chamber-light switch row (design accent panel).
             if (traits.hasChamberLight)
               _LightSwitchRow(printerId: printerId, status: status),
+            if (status.airPurifier case final purifier?)
+              _PurifierRow(printerId: printerId, purifier: purifier),
           ],
           if (showDetailsToggle) ...[
             _DetailsToggle(

@@ -64,6 +64,24 @@ void main() {
     shows: byLogId('printer.start_now'),
   );
 
+  // The demo's P3C, with the E1 Air Purifier attached (#4064).
+  a11ySurface(
+    'dashboard, air purifier sheet',
+    alsoIn: const ['fr'],
+    overrides: _dashboard,
+    home: () => const DashboardScreen(),
+    arrange: (tester) async {
+      final entry = byLogId('printer.air_purifier');
+      await tester.scrollUntilVisible(
+        entry,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await a11yTap(tester, entry);
+    },
+    shows: byLogId('air_purifier.mode').first,
+  );
+
   a11ySurface(
     'dashboard, a section folded',
     overrides: _dashboard,

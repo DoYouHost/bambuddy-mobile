@@ -13253,4 +13253,97 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get sliceObjectCopiesLocked =>
       'Kopie rozmisťuje slicer, ruční posun se ignoruje.';
+
+  @override
+  String get airPurifier => 'Čistička vzduchu';
+
+  @override
+  String get airPurifierFan => 'Ventilátor';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm ot/min';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Opotřebení filtru';
+
+  @override
+  String get airPurifierModeMax => 'Max.';
+
+  @override
+  String get airPurifierModeStandard => 'Standardní';
+
+  @override
+  String get airPurifierModeSilent => 'Tichý';
+
+  @override
+  String get airPurifierModeOff => 'Vypnuto';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'Hmotnost, od které začne skenování';
+
+  @override
+  String get scanStartWeight => 'Skenovat od';
+
+  @override
+  String get scanStartWeightDesc =>
+      'Lehčí věci, např. kryt proti prachu, se ignorují.';
+
+  @override
+  String get scanStartWeightFailed => 'Hmotnost se nepodařilo uložit';
+
+  @override
+  String get scanStartWeightLess => 'Nižší hmotnost';
+
+  @override
+  String get scanStartWeightMore => 'Vyšší hmotnost';
+
+  @override
+  String get spoolbuddyNone => 'Žádný SpoolBuddy s tímto nastavením';
+
+  @override
+  String get liveviewChamber => 'Komora';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Živý náhled: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Přepínání na: $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Živý náhled: $camera. Přepnuly se i Bambu Studio a Handy.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'Tiskárna přepnutí nepotvrdila. Možná je zaneprázdněná.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'Živý náhled byl přepnut jinde: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Kamera pro detekci chyb';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'Detekce funguje, když je tato kamera v živém náhledu.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Zapínat ji při tisku';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'Přepnou se i Bambu Studio a Handy.';
 }

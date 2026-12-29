@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
+import 'sent_writes.dart';
 
 /// The E1 Air Purifier (#4064): its state on a printer's status and the mode
 /// route. A server before it sends no `air_purifier` key and has no route.
@@ -123,6 +124,27 @@ void main() {
         (s) => s.airPurifier != null,
       );
       expect(status.airPurifier!.knownMode, AirPurifierMode.off);
+    });
+
+    test('what the sheet sends reaches the printer', () async {
+      if (!served) return markTestSkipped('server before #4064');
+      await reported(
+        attached,
+        'the purifier on the status',
+        (s) => s.airPurifier != null,
+      );
+      late Response<dynamic> answer;
+      final command = await firstRequest(
+        serial,
+        () async => answer = (await replayWrites(
+          dio,
+          recordedWrites('air_purifier'),
+          item: printerId,
+        )).single,
+        where: (print) => print['command'] == 'part_control',
+      );
+      expect(answer.statusCode, 200, reason: '${answer.data}');
+      expect(command['action'], '1');
     });
 
     test('an unplugged one leaves the status', () async {

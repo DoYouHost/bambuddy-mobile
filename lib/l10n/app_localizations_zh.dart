@@ -12551,4 +12551,92 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sliceObjectCopiesLocked => '副本由切片软件排布，手动移动将被忽略。';
+
+  @override
+  String get airPurifier => '空气净化器';
+
+  @override
+  String get airPurifierFan => '风扇';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm 转/分';
+  }
+
+  @override
+  String get airPurifierFilterUsed => '滤芯已用';
+
+  @override
+  String get airPurifierModeMax => '最大';
+
+  @override
+  String get airPurifierModeStandard => '标准';
+
+  @override
+  String get airPurifierModeSilent => '静音';
+
+  @override
+  String get airPurifierModeOff => '关闭';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle => '开始扫描的重量';
+
+  @override
+  String get scanStartWeight => '开始扫描重量';
+
+  @override
+  String get scanStartWeightDesc => '更轻的物品会被忽略，例如防尘盖。';
+
+  @override
+  String get scanStartWeightFailed => '无法保存重量';
+
+  @override
+  String get scanStartWeightLess => '减少重量';
+
+  @override
+  String get scanStartWeightMore => '增加重量';
+
+  @override
+  String get spoolbuddyNone => '没有支持此设置的 SpoolBuddy';
+
+  @override
+  String get liveviewChamber => '腔体';
+
+  @override
+  String liveviewNow(String camera) {
+    return '实时画面：$camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return '正在切换到$camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return '实时画面：$camera。Bambu Studio 和 Handy 也已切换。';
+  }
+
+  @override
+  String get liveviewNotConfirmed => '打印机未确认切换，可能正忙。';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return '实时画面已在别处切换：$camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => '故障检测摄像头';
+
+  @override
+  String get editPrinterDetectionCameraHelp => '此摄像头处于实时画面时，检测才会运行。';
+
+  @override
+  String get editPrinterDetectionAtStart => '打印时启用该摄像头';
+
+  @override
+  String get editPrinterDetectionAtStartHelp => 'Bambu Studio 和 Handy 也会切换。';
 }

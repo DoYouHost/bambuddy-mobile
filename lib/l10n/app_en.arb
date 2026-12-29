@@ -10080,5 +10080,66 @@
   },
   "sliceCopies": "Copies of the plate",
   "sliceCopiesHint": "The slicer arranges them on one bed. It fails if they do not fit.",
-  "sliceObjectCopiesLocked": "The slicer places the copies, so manual moves are ignored."
+  "sliceObjectCopiesLocked": "The slicer places the copies, so manual moves are ignored.",
+  "airPurifier": "Air purifier",
+  "airPurifierFan": "Fan",
+  "airPurifierFanRpm": "{rpm} rpm",
+  "@airPurifierFanRpm": {
+    "placeholders": {
+      "rpm": {
+        "type": "String"
+      }
+    }
+  },
+  "airPurifierFilterUsed": "Filter used",
+  "airPurifierModeMax": "Max",
+  "airPurifierModeStandard": "Standard",
+  "airPurifierModeSilent": "Silent",
+  "airPurifierModeOff": "Off",
+  "spoolbuddyTitle": "SpoolBuddy",
+  "serverSettingsSpoolbuddySubtitle": "The weight the scale scans from",
+  "scanStartWeight": "Start scanning from",
+  "scanStartWeightDesc": "Anything lighter is ignored, e.g. a dust cover.",
+  "scanStartWeightFailed": "Could not save the weight",
+  "scanStartWeightLess": "Less weight",
+  "scanStartWeightMore": "More weight",
+  "spoolbuddyNone": "No SpoolBuddy with this setting",
+  "liveviewChamber": "Chamber",
+  "liveviewNow": "Live view: {camera}",
+  "@liveviewNow": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewSwitching": "Switching to {camera}…",
+  "@liveviewSwitching": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewSwitched": "Live view: {camera}. Bambu Studio and Handy switched too.",
+  "@liveviewSwitched": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewNotConfirmed": "The printer did not confirm the switch. It may be busy.",
+  "liveviewChangedElsewhere": "The live view was switched elsewhere: {camera}",
+  "@liveviewChangedElsewhere": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "editPrinterDetectionCamera": "Failure detection camera",
+  "editPrinterDetectionCameraHelp": "Detection works while this camera is on the live view.",
+  "editPrinterDetectionAtStart": "Turn it on for prints",
+  "editPrinterDetectionAtStartHelp": "Bambu Studio and Handy switch too."
 }

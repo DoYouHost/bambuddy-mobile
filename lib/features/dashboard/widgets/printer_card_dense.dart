@@ -519,12 +519,14 @@ class _AiBadge extends ConsumerWidget {
 ///
 /// - light: switches it (state in the icon);
 /// - fans: a sheet with the fan cells;
+/// - air purifier, where one is attached: its sheet;
 /// - move while idle, speed while printing (the card's own locks apply);
 /// - files and camera: their screens;
 /// - skip objects, while printing.
 ///
-/// At most six, which a 294 dp card (a 360 dp phone) holds at 48 dp each; a
-/// narrower card wraps the last onto a second row rather than shrinking a target.
+/// At most six without a purifier, which a 294 dp card (a 360 dp phone) holds at
+/// 48 dp each; one more, or a narrower card, wraps the last onto a second row
+/// rather than shrinking a target.
 class _DenseTools extends ConsumerWidget {
   const _DenseTools({
     required this.printerId,
@@ -594,6 +596,8 @@ class _DenseTools extends ConsumerWidget {
             ),
           ),
         ),
+      if (status.airPurifier case final purifier?)
+        _PurifierToolButton(printerId: printerId, purifier: purifier),
       if (connected && !refused && printing && traits.canSetSpeed)
         _SpeedToolButton(printerId: printerId, status: status)
       else if (canMove && !refused)
@@ -691,6 +695,7 @@ class _ToolButton extends StatelessWidget {
     required this.tooltip,
     required this.onPressed,
     this.active = false,
+    this.colours,
     this.busy = false,
     this.toggled,
   });
@@ -705,12 +710,17 @@ class _ToolButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final bool active;
+
+  /// The tint and ink of a tool whose state is more than on or off.
+  final (Color, Color)? colours;
   final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    final fg = active ? t.accentGreenInk : t.textPrimary;
+    final (tint, fg) =
+        colours ??
+        (active ? (t.accentGreen, t.accentGreenInk) : (null, t.textPrimary));
     return logTag(
       id,
       Semantics(
@@ -719,35 +729,28 @@ class _ToolButton extends StatelessWidget {
           tooltip: tooltip,
           onPressed: onPressed,
           icon: busy ? _btnSpinner : Icon(icon, size: DashIcon.md),
-          style: _toolStyle(t, fg: fg, active: active),
+          style: _toolStyle(t, fg: fg, tint: tint),
         ),
       ),
     );
   }
 }
 
-ButtonStyle _toolStyle(
-  DashTokens t, {
-  required Color fg,
-  bool active = false,
-}) => IconButton.styleFrom(
-  backgroundColor: active
-      ? t.accentGreen.withValues(alpha: DashAlpha.wash)
-      : t.subCard,
-  foregroundColor: fg,
-  disabledForegroundColor: t.textTertiary,
-  fixedSize: const Size.square(kMinInteractiveDimension),
-  minimumSize: const Size.square(kMinInteractiveDimension),
-  padding: EdgeInsets.zero,
-  shape: RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(DashRadius.lg),
-    side: BorderSide(
-      color: active
-          ? t.accentGreen.withValues(alpha: DashAlpha.scrim)
-          : t.subCardBorder,
-    ),
-  ),
-);
+ButtonStyle _toolStyle(DashTokens t, {required Color fg, Color? tint}) =>
+    IconButton.styleFrom(
+      backgroundColor: tint?.withValues(alpha: DashAlpha.wash) ?? t.subCard,
+      foregroundColor: fg,
+      disabledForegroundColor: t.textTertiary,
+      fixedSize: const Size.square(kMinInteractiveDimension),
+      minimumSize: const Size.square(kMinInteractiveDimension),
+      padding: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DashRadius.lg),
+        side: BorderSide(
+          color: tint?.withValues(alpha: DashAlpha.scrim) ?? t.subCardBorder,
+        ),
+      ),
+    );
 
 /// Speed, as the standard card's picker but as a tool: the same four-item menu.
 class _SpeedToolButton extends ConsumerWidget {

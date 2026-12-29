@@ -13123,4 +13123,97 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get sliceObjectCopiesLocked =>
       'The slicer places the copies, so manual moves are ignored.';
+
+  @override
+  String get airPurifier => 'Air purifier';
+
+  @override
+  String get airPurifierFan => 'Fan';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm rpm';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Filter used';
+
+  @override
+  String get airPurifierModeMax => 'Max';
+
+  @override
+  String get airPurifierModeStandard => 'Standard';
+
+  @override
+  String get airPurifierModeSilent => 'Silent';
+
+  @override
+  String get airPurifierModeOff => 'Off';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'The weight the scale scans from';
+
+  @override
+  String get scanStartWeight => 'Start scanning from';
+
+  @override
+  String get scanStartWeightDesc =>
+      'Anything lighter is ignored, e.g. a dust cover.';
+
+  @override
+  String get scanStartWeightFailed => 'Could not save the weight';
+
+  @override
+  String get scanStartWeightLess => 'Less weight';
+
+  @override
+  String get scanStartWeightMore => 'More weight';
+
+  @override
+  String get spoolbuddyNone => 'No SpoolBuddy with this setting';
+
+  @override
+  String get liveviewChamber => 'Chamber';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Live view: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Switching to $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Live view: $camera. Bambu Studio and Handy switched too.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'The printer did not confirm the switch. It may be busy.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'The live view was switched elsewhere: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Failure detection camera';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'Detection works while this camera is on the live view.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Turn it on for prints';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'Bambu Studio and Handy switch too.';
 }
