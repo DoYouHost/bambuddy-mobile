@@ -249,6 +249,28 @@ void main() {
     },
   );
 
+  testWidgets('"Try again" on a switch that came through says so', (
+    tester,
+  ) async {
+    commands.error = const ApiException(
+      AppErrorCode.badResponse,
+      statusCode: 504,
+    );
+    await pump(tester, pushed: true);
+    await tester.tap(segment('BirdsEye'));
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    statuses.report({6: _status(active: _birdseye)});
+    await settle(tester);
+
+    await tester.tap(find.text(pl.retry));
+    await settle(tester);
+    expect(find.text(pl.liveviewSwitched('BirdsEye')), findsOneWidget);
+    expect(commands.calls, hasLength(1));
+    await tester.pump(const Duration(seconds: 11));
+  });
+
   testWidgets('"Try again" with the camera reopened is answered once', (
     tester,
   ) async {

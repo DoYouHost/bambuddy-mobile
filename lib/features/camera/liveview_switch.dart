@@ -153,12 +153,21 @@ class LiveviewSwitchNotifier extends Notifier<Map<int, LiveviewSwitchState>> {
   bool _isLate(Object? error) =>
       error is ApiException && error.statusCode == 504;
 
-  /// [switchTo] again after [failed]. Its button outlives the screen, so it does
-  /// nothing once that is old news: another switch, or another server.
-  Future<LiveviewResult?> retry(int printerId, LiveviewResult failed) async =>
-      identical(state[printerId]?.last, failed)
-      ? switchTo(printerId, failed.camera)
-      : null;
+  /// [switchTo] again after [failed], or its success if the printer switched
+  /// after all. The button outlives the screen, so it does nothing once that
+  /// is old news: a switch to another camera, or another server.
+  Future<LiveviewResult?> retry(int printerId, LiveviewResult failed) async {
+    final camera = failed.camera;
+    final switching = state[printerId];
+    final last = switching?.last;
+    if (switching == null || last?.camera != camera) return null;
+    if (ref.read(printerStatusesProvider)[printerId]?.activeCamera == camera) {
+      return last!.outcome.isOk
+          ? last
+          : _settle(printerId, switching.attempt, camera, ActionOutcome.ok);
+    }
+    return switchTo(printerId, camera);
+  }
 
   LiveviewResult _settle(
     int printerId,
