@@ -41,10 +41,14 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
 
   int get _id => widget.printerId;
 
-  /// Asked only for a printer that names its cameras: this starts the roster
-  /// poll where no dashboard runs one.
-  bool _externalOf(DashboardState dashboard) => (dashboard.printers ?? const [])
-      .any((p) => p.printer.id == _id && p.printer.hasExternalCamera);
+  /// Asked only for a printer with two cameras: this starts the roster poll
+  /// where no dashboard runs one. An unread roster counts as external, so that
+  /// no switch is offered that may do nothing to the picture.
+  bool _externalOf(DashboardState dashboard) =>
+      dashboard.printers?.any(
+        (p) => p.printer.id == _id && p.printer.hasExternalCamera,
+      ) ??
+      true;
 
   LiveviewSwitchState _switchOf(Map<int, LiveviewSwitchState> all) =>
       all[_id] ?? const LiveviewSwitchState();
@@ -53,7 +57,7 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
       _changes.observe(
         status,
         externalCamera:
-            status?.activeCamera != null &&
+            (status?.cameras?.length ?? 0) > 1 &&
             _externalOf(ref.read(dashboardProvider)),
         own: _switchOf(ref.read(liveviewSwitchProvider)),
       );
@@ -67,9 +71,22 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
   void _switch(LiveviewCamera camera) =>
       ref.read(liveviewSwitchProvider.notifier).switchTo(_id, camera);
 
-  void _say(LiveviewResult result) {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+  void _say(LiveviewResult result) => _sayOn(
+    ScaffoldMessenger.of(context),
+    AppLocalizations.of(context),
+    ref.read(liveviewSwitchProvider.notifier),
+    _id,
+    result,
+  );
+
+  /// Touches neither `context` nor `ref`: "Try again" outlives this screen.
+  void _sayOn(
+    ScaffoldMessengerState messenger,
+    AppLocalizations l10n,
+    LiveviewSwitchNotifier switches,
+    int printerId,
+    LiveviewResult result,
+  ) {
     final camera = result.camera;
     switch (result.outcome) {
       case ActionOk():
@@ -85,7 +102,13 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
           persist: false,
           action: SnackBarAction(
             label: l10n.retry,
-            onPressed: () => _switch(camera),
+            onPressed: () async {
+              final again = await switches.switchTo(printerId, camera);
+              // While the screen is up, its listener says it.
+              if (again != null && !mounted && messenger.mounted) {
+                _sayOn(messenger, l10n, switches, printerId, again);
+              }
+            },
           ),
         );
       case final failed:
@@ -111,8 +134,15 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
     });
 
     final status = ref.watch(printerStatusesProvider.select((m) => m[_id]));
-    if (!liveviewSwitchApplies(status, externalCamera: false) ||
-        ref.watch(dashboardProvider.select(_externalOf))) {
+    if (!liveviewSwitchApplies(status, externalCamera: false)) {
+      return const SizedBox.shrink();
+    }
+    // The camera live when the external one goes is a first sighting.
+    ref.listen(
+      dashboardProvider.select(_externalOf),
+      (_, _) => _observe(ref.read(printerStatusesProvider)[_id]),
+    );
+    if (ref.watch(dashboardProvider.select(_externalOf))) {
       return const SizedBox.shrink();
     }
     final active = status!.activeCamera;

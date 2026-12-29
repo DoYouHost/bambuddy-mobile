@@ -35,11 +35,43 @@ PrinterStatus _status({
   activeCamera: active,
 );
 
+DashboardState _roster(bool external) => DashboardState(
+  printers: [
+    PrinterWithStatus(
+      printer: Printer(id: 6, name: 'H2D', hasExternalCamera: external),
+    ),
+  ],
+);
+
+class _Dashboard extends FixedDashboard {
+  _Dashboard(super.fixed);
+
+  void read(DashboardState next) => state = next;
+}
+
+class _Opener extends StatelessWidget {
+  const _Opener(this.screen);
+
+  final Widget screen;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    onPressed: () => Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => screen)),
+    child: const Text('open'),
+  );
+}
+
 /// The switch under the picture (#3870), through the screen that shows it.
 void main() {
   late RecordingCommands commands;
   late FixedStatuses statuses;
-  setUp(() => commands = RecordingCommands());
+  _Dashboard? dashboard;
+  setUp(() {
+    commands = RecordingCommands();
+    dashboard = null;
+  });
 
   Future<void> pump(
     WidgetTester tester, {
@@ -49,42 +81,44 @@ void main() {
     CameraAccess access = CameraAccess.allowed,
     double scale = 1,
     bool demo = false,
+    bool pushed = false,
+    bool roster = true,
     PrinterCommandsRepository? repo,
   }) async {
     usePhoneWindow(tester);
     statuses = FixedStatuses({6: status ?? _status()});
+    final overrides = [
+      demo
+          ? serverProfileOverride(a11yDemoProfile)
+          : fakeServerProfileOverride(),
+      cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
+      cameraAccessProvider(6).overrideWithValue(access),
+      if (!demo)
+        printerCommandsRepositoryProvider.overrideWithValue(repo ?? commands),
+      printerStatusesProvider.overrideWith(() => statuses),
+      dashboardProvider.overrideWith(
+        () => dashboard = _Dashboard(
+          roster ? _roster(external) : const DashboardState(),
+        ),
+      ),
+      if (refused)
+        controlRefusedProvider(
+          ControlPermission.control,
+        ).overrideWithValue(true),
+    ];
+    const screen = CameraView(printerId: 6, printerName: 'H2D');
     await pumpPhone(
       tester,
-      const CameraView(printerId: 6, printerName: 'H2D'),
+      // The page underneath has a Scaffold, as the shell does: a snack stays.
+      pushed ? const Scaffold(body: _Opener(screen)) : screen,
+      overrides: overrides,
       builder: textScaled(scale),
-      overrides: [
-        demo
-            ? serverProfileOverride(a11yDemoProfile)
-            : fakeServerProfileOverride(),
-        cameraTokenProvider.overrideWith((ref) => Completer<String>().future),
-        cameraAccessProvider(6).overrideWithValue(access),
-        if (!demo)
-          printerCommandsRepositoryProvider.overrideWithValue(repo ?? commands),
-        printerStatusesProvider.overrideWith(() => statuses),
-        fixedDashboardOverride(
-          DashboardState(
-            printers: [
-              PrinterWithStatus(
-                printer: Printer(
-                  id: 6,
-                  name: 'H2D',
-                  hasExternalCamera: external,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (refused)
-          controlRefusedProvider(
-            ControlPermission.control,
-          ).overrideWithValue(true),
-      ],
     );
+    if (pushed) {
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
     await tester.pump();
   }
 
@@ -164,6 +198,55 @@ void main() {
     expect(commands.calls, ['liveview:6:birdseye', 'liveview:6:birdseye']);
     expect(find.text(pl.liveviewSwitched('BirdsEye')), findsOneWidget);
     await tester.pump(const Duration(seconds: 11));
+  });
+
+  testWidgets(
+    '"Try again" still works, and answers, after leaving the camera',
+    (tester) async {
+      commands.error = const ApiException(
+        AppErrorCode.badResponse,
+        statusCode: 504,
+      );
+      await pump(tester, pushed: true);
+      await tester.tap(segment('BirdsEye'));
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.byType(CameraView), findsNothing);
+
+      commands.error = null;
+      await tester.tap(find.text(pl.retry));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(commands.calls, hasLength(2));
+      expect(find.text(pl.liveviewSwitched('BirdsEye')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 11));
+    },
+  );
+
+  testWidgets('an unread roster offers no switch: the camera may be external', (
+    tester,
+  ) async {
+    await pump(tester, roster: false);
+    expect(toggle, findsNothing);
+  });
+
+  testWidgets('one camera starts no roster poll', (tester) async {
+    await pump(tester, status: _status(cameras: const [_chamber]));
+    expect(dashboard, isNull);
+  });
+
+  testWidgets('a roster read later brings the switch and the news', (
+    tester,
+  ) async {
+    await pump(tester, roster: false);
+    dashboard!.read(_roster(false));
+    await tester.pump();
+    expect(toggle, findsWidgets);
+
+    statuses.report({6: _status(active: _birdseye)});
+    await settle(tester);
+    expect(find.text(pl.liveviewChangedElsewhere('BirdsEye')), findsOneWidget);
   });
 
   testWidgets('a late confirmation replaces the "not confirmed"', (

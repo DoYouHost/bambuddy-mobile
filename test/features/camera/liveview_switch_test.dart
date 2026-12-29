@@ -222,9 +222,13 @@ void main() {
           .read(liveviewSwitchProvider.notifier)
           .switchTo(1, _birdseye);
       _poll(t.c, _status(active: _birdseye));
+      final said = <bool>[];
+      t.c.listen(liveviewSwitchProvider.select((m) => m[1]?.last), (_, last) {
+        if (last != null) said.add(last.outcome.isOk);
+      });
       t.commands.gate!.complete();
-      await done;
-      expect(_state(t.c).last!.outcome.isOk, isTrue);
+      expect((await done)!.outcome.isOk, isTrue);
+      expect(said, [true], reason: 'never "not confirmed" first');
       expect(_state(t.c).unconfirmed, isNull);
     });
 

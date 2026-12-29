@@ -110,8 +110,8 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
 
   DateTime? get inTouchSince => _inTouchSince;
 
-  /// When each printer's live view was last switched from here, so a poll
-  /// asked before it cannot put the old camera back.
+  /// When each printer's live view was last seen to switch, here or in a frame,
+  /// so a poll asked before it cannot put the old camera back.
   final _cameraSwitchedAt = <int, DateTime>{};
 
   /// Anything that arrived from the server is contact. The first one after a
@@ -146,6 +146,9 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
       _sawServer();
       final prev = state[status.id];
       final merged = status.mergedWith(prev);
+      if (merged.activeCamera != prev?.activeCamera) {
+        _cameraSwitchedAt[status.id] = clock.now();
+      }
       state = {...state, status.id: merged};
       _publishWidget();
       // Fallback trigger: a print just ended (active → not active). Queue

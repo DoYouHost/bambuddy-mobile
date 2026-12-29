@@ -35,17 +35,17 @@ class SpoolBuddyDevicesNotifier extends AsyncNotifier<List<SpoolBuddyDevice>> {
       ref.watch(spoolbuddyRepositoryProvider).devices();
 
   /// Takes over the weight the server confirmed. A list still being read may
-  /// predate the write, so it is read again instead.
+  /// predate the write, so it is read again too.
   void adopt(String deviceId, int grams) {
     final devices = state.value;
-    if (state.isLoading || devices == null) {
-      ref.invalidateSelf();
-      return;
+    final reading = state.isLoading;
+    if (devices != null) {
+      state = AsyncData([
+        for (final d in devices)
+          d.deviceId == deviceId ? d.withScanStartWeight(grams) : d,
+      ]);
     }
-    state = AsyncData([
-      for (final d in devices)
-        d.deviceId == deviceId ? d.withScanStartWeight(grams) : d,
-    ]);
+    if (reading || devices == null) ref.invalidateSelf();
   }
 }
 
@@ -145,7 +145,10 @@ class ScanStartWeightNotifier extends Notifier<Map<String, ScanWeightEdit>> {
         recordActionFailure(
           e,
           action: 'spoolbuddy.weight',
-          shown: ref.mounted && ref.exists(spoolbuddyDevicesProvider),
+          shown:
+              ref.mounted &&
+              !superseded() &&
+              ref.exists(spoolbuddyDevicesProvider),
         );
       }
       if (ref.mounted && !superseded()) {

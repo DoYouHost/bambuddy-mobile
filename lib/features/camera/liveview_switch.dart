@@ -127,18 +127,25 @@ class LiveviewSwitchNotifier extends Notifier<Map<int, LiveviewSwitchState>> {
         _set(printerId, LiveviewSwitchState(attempt: attempt));
         rethrow;
       }
+      // The report may have arrived while the server was giving up.
+      if (_isLate(e) &&
+          ref.read(printerStatusesProvider)[printerId]?.activeCamera ==
+              camera) {
+        return _settle(printerId, attempt, camera, ActionOutcome.ok);
+      }
       final outcome = ActionOutcome.failed(e, action: 'printer.liveview');
       if (outcome.isForbidden) {
         ref
             .read(controlsProvider.notifier)
             .noteRefused(ControlPermission.control);
       }
-      final result = _settle(printerId, attempt, camera, outcome);
-      // The report may have arrived between the server giving up and here.
-      _confirmLate(ref.read(printerStatusesProvider));
-      return result;
+      return _settle(printerId, attempt, camera, outcome);
     }
   }
+
+  /// The printer has not confirmed in time, but may still switch.
+  bool _isLate(Object? error) =>
+      error is ApiException && error.statusCode == 504;
 
   LiveviewResult _settle(
     int printerId,
@@ -146,8 +153,7 @@ class LiveviewSwitchNotifier extends Notifier<Map<int, LiveviewSwitchState>> {
     LiveviewCamera camera,
     ActionOutcome outcome,
   ) {
-    final error = outcome is ActionFailed ? outcome.error : null;
-    final late = error is ApiException && error.statusCode == 504;
+    final late = outcome is ActionFailed && _isLate(outcome.error);
     final result = LiveviewResult(camera, outcome);
     _set(
       printerId,

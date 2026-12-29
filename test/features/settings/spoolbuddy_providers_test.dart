@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/spoolbuddy_device.dart';
@@ -10,6 +11,8 @@ import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers.dart';
 
 /// Records the writes and answers each only when the test says so.
 class _Repo extends SpoolBuddyRepository {
@@ -177,6 +180,31 @@ void main() {
     });
   });
 
+  test(
+    'an older save that fails under a newer tap is logged as not shown',
+    () async {
+      final recorder = testRecorder();
+      addTearDown(recorder.discard);
+      await recorder.start();
+      run((time, container, repo, devices) {
+        notifier(container).step(devices().first, up: true);
+        time.elapse(_debounce);
+        notifier(container).step(devices().first, up: true);
+        repo.answers.first.completeError(
+          const ApiException(AppErrorCode.badResponse, statusCode: 500),
+        );
+        time.flushMicrotasks();
+        expect(edit(container)?.draft, 30);
+      });
+      final failure = const LineSplitter()
+          .convert(await recorder.stop())
+          .map((line) => jsonDecode(line) as Map<String, dynamic>)
+          .singleWhere((row) => row['evt'] == 'action_failed');
+      expect(failure['action'], 'spoolbuddy.weight');
+      expect(failure['shown'], isFalse);
+    },
+  );
+
   test('a save waits for the one before it', () {
     run((time, container, repo, devices) {
       notifier(container).step(devices().first, up: true);
@@ -266,19 +294,26 @@ void main() {
     });
   });
 
-  test('a list being read again is not patched with a saved value', () {
-    run((time, container, repo, devices) {
-      notifier(container).step(devices().first, up: true);
-      time.elapse(_debounce);
-      repo.gate = Completer();
-      container.invalidate(spoolbuddyDevicesProvider);
-      time.flushMicrotasks();
-      repo.answers.single.complete(25);
-      time.elapse(Duration.zero);
-      // Asked again: the read under way may predate the write.
-      expect(repo.reads, 3);
-    });
-  });
+  test(
+    'a list being read again is read once more, showing the saved value',
+    () {
+      run((time, container, repo, devices) {
+        notifier(container).step(devices().first, up: true);
+        time.elapse(_debounce);
+        repo.gate = Completer();
+        container.invalidate(spoolbuddyDevicesProvider);
+        time.flushMicrotasks();
+        repo.answers.single.complete(25);
+        time.elapse(Duration.zero);
+        // Asked again: the read under way may predate the write.
+        expect(repo.reads, 3);
+        // Meanwhile the saved weight is the one shown and stepped from.
+        expect(edit(container)?.draft ?? devices().first.scanStartWeight, 25);
+        notifier(container).step(devices().first, up: true);
+        expect(edit(container)?.draft, 30);
+      });
+    },
+  );
 
   test('a list nobody shows is not read for a late answer', () {
     fakeAsync((time) {

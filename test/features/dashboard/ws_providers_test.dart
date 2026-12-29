@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:clock/clock.dart';
+import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
@@ -49,7 +50,7 @@ class _PushConn implements WsConnection {
   void push(String frame) => _frames.add(frame);
 }
 
-ProviderContainer _container() {
+ProviderContainer _container({WsConnection Function()? connect}) {
   final c = ProviderContainer(
     retry: neverRetry,
     overrides: [
@@ -58,7 +59,7 @@ ProviderContainer _container() {
         final client = WsClient(
           url: Uri.parse('ws://s.local:8000/api/v1/ws'),
           authHeaders: () async => const {},
-          connect: (_, _) => _HangConn(),
+          connect: (_, _) => connect?.call() ?? _HangConn(),
         );
         ref.onDispose(client.dispose);
         return client;
@@ -110,6 +111,41 @@ void main() {
       expect(map[2]!.state, 'IDLE');
     },
   );
+
+  test('a poll asked before a frame cannot put the old camera back', () async {
+    final conn = _PushConn();
+    final c = _container(connect: () => conn);
+    final store = c.read(printerStatusesProvider.notifier);
+    Future<void> frame(String camera) async {
+      conn.push(
+        '{"type":"printer_status","printer_id":1,"data":'
+        '{"connected":true,"active_camera":"$camera"}}',
+      );
+      await pumpEventQueue();
+    }
+
+    LiveviewCamera? live() => c.read(printerStatusesProvider)[1]?.activeCamera;
+    void poll(DateTime askedAt) => store.ingestPoll([
+      PrinterWithStatus(
+        printer: const Printer(id: 1, name: 'P1'),
+        status: const PrinterStatus(
+          id: 1,
+          activeCamera: LiveviewCamera.chamber,
+        ),
+      ),
+    ], askedAt: askedAt);
+
+    await pumpEventQueue();
+    await frame('chamber');
+    final askedAt = clock.now();
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await frame('birdseye');
+    expect(live(), LiveviewCamera.birdseye);
+    poll(askedAt);
+    expect(live(), LiveviewCamera.birdseye);
+    poll(clock.now().add(const Duration(seconds: 1)));
+    expect(live(), LiveviewCamera.chamber, reason: 'a later poll is news');
+  });
 
   test(
     'ingestPoll: a printer removed from the roster disappears from the map',
