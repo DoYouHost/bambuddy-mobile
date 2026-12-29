@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/action_outcome.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/keyed_timers.dart';
 import '../../core/models/smart_plug.dart';
 import '../../data/smart_plugs_repository.dart';
 import '../../providers.dart';
@@ -95,7 +96,7 @@ class SmartPlugsNotifier extends Notifier<SmartPlugsState> {
   /// How long to keep optimistic override after success before discarding
   /// (real status will have caught up — otherwise switch would flicker back).
   static const _optimisticHold = Duration(seconds: 8);
-  final Map<int, Timer> _clearTimers = {};
+  final _clearTimers = KeyedTimers<int>();
 
   /// The plug controls and the farm total are on the dashboard and nowhere
   /// else, so the loop runs only while it is watched.
@@ -117,10 +118,7 @@ class SmartPlugsNotifier extends Notifier<SmartPlugsState> {
     _arm(generation);
     ref.onDispose(() {
       _timer?.cancel();
-      for (final t in _clearTimers.values) {
-        t.cancel();
-      }
-      _clearTimers.clear();
+      _clearTimers.cancelAll();
     });
     if (_shouldPoll) Future.microtask(() => _poll(generation));
     return const SmartPlugsState();
@@ -231,9 +229,7 @@ class SmartPlugsNotifier extends Notifier<SmartPlugsState> {
   }
 
   void _scheduleClearOptimistic(int plugId) {
-    _clearTimers[plugId]?.cancel();
-    _clearTimers[plugId] = Timer(_optimisticHold, () {
-      _clearTimers.remove(plugId);
+    _clearTimers.start(plugId, _optimisticHold, () {
       if (!state.optimistic.containsKey(plugId)) return;
       state = state.copyWith(optimistic: {...state.optimistic}..remove(plugId));
     });

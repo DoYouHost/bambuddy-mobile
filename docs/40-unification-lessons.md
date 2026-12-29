@@ -57,6 +57,10 @@ is the map and the decisions.
 | `printerModels`, `printerModelOf`, `mapModelCode`: one row per printer model with its codes and traits (airduct, enclosure fan, two nozzles, bed slinger, rack AMS). A new model is a new row. The chamber heater is not one of them: the status says it (`supports_chamber_heater`), as the web reads it. A code matches as written, a name also without spaces and dashes. The add form's series list stays its own, held to the table by a test | [model_registry.dart](../lib/core/printers/model_registry.dart) |
 | `_idleReport(id)` in the demo: what every connected, idle printer reports; a machine spreads it and writes what is its own | [demo_backend.dart](../lib/core/demo/demo_backend.dart) |
 | `createBrokerPrinter`, `reportUntil`, `replayToPrinter`: a contract test's own printer on the stand-in broker, its report published until the status shows it, and a recorded write replayed with the command the printer got | [contract_harness.dart](../test/contract/contract_harness.dart) |
+| `KeyedTimers`: one pending timer per key, a new one replacing the last (the hold of an optimistic value, the debounce of a save); `SerialQueue`: writes one at a time. A failure reaches only a caller that awaits `run`, so a fire-and-forget one awaits it in an `async` callback or loses it | [keyed_timers.dart](../lib/core/keyed_timers.dart), [serial_queue.dart](../lib/core/serial_queue.dart) |
+| `_Override` in the printer controls: one optimistic value as a key, a read and a write, from which putting on, taking back and letting go follow | [controls_providers.dart](../lib/features/dashboard/controls_providers.dart) |
+| `closeOwnRoute`: a sheet or view that closes itself when what it shows is over, whatever came on top | [own_route.dart](../lib/features/common/own_route.dart) |
+| `FixedStatuses` (`report`, `put`), `SwitchableProfile` (`set`, `moveTo`), `HangingConnection`: statuses, a server and a socket that only the test moves | [test/helpers.dart](../test/helpers.dart) |
 | `TimerFactory`, the injectable timer | [offline_debounce.dart](../lib/core/printers/offline_debounce.dart) |
 | `startQueueItem`, `removeFromQueue`: a job's Start and Remove, from the queue screen and the controller alike | [queue_actions.dart](../lib/features/queue/queue_actions.dart) |
 | `QueueThumbnail`, `queueStatusLabel`, `queueStagedLabel`, `queueTargetLabel`; `pollQueue` (in `queue_providers.dart`) for a screen that shows the queue outside its tab | [queue_item_view.dart](../lib/features/queue/queue_item_view.dart) |
@@ -111,6 +115,15 @@ is the map and the decisions.
 
 ## Deliberately not unified
 
+- **The `_asked` / `_answered` pair of the roster and detection polls** (2026-12-29). Two
+  integers and one comparison each; what counts as answered differs (an API error does
+  not, an expired session does, a resume counts everything), and that is the logic.
+- **`saveDetectionCamera` and `saveWledConfig`.** Both PATCH a printer, but one keeps the
+  server's reason and proves the field was stored; what they share is the `_dio.patch` call.
+- **The saves that pop only while their sheet is on top** (external slots, edge access,
+  project form). They stay open under another route, where `closeOwnRoute` would remove them.
+- **Statuses fakes with a printer of their own** (`assign_sheet_test`,
+  `queue_filament_row_test`, the two camera access tests): the class is the fixture's name.
 - **The copies steppers of the slice screen and of a pipeline run** (2026-12-29). Both
   sit in a `ListTile` with an icon, not `CopiesRow`'s plain line, and the pipeline's
   ids are `pipeline_run.copies_less` / `_more`, wire values that do not change.

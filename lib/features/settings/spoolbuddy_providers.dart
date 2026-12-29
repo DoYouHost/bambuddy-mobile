@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/action_failure.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/keyed_timers.dart';
 import '../../core/models/spoolbuddy_device.dart';
+import '../../core/serial_queue.dart';
 import '../../providers.dart';
 
 const scanStartWeightMin = 5;
@@ -87,21 +89,18 @@ class ScanStartWeightNotifier extends Notifier<Map<String, ScanWeightEdit>> {
   static const failureShownFor = Duration(seconds: 5);
 
   /// One per device: the pending save, or the timer clearing its result.
-  final _timers = <String, Timer>{};
+  final _timers = KeyedTimers<String>();
   final _attempts = <String, int>{};
 
-  /// The last save per device, so that two writes never overtake each other.
-  final _sending = <String, Future<void>>{};
+  /// The saves of each device, so that two never overtake each other.
+  final _saves = <String, SerialQueue>{};
 
   @override
   Map<String, ScanWeightEdit> build() {
     ref.watch(serverProfileProvider.select((p) => (p?.baseUrl, p?.authMode)));
     ref.onDispose(() {
-      for (final timer in _timers.values) {
-        timer.cancel();
-      }
-      _timers.clear();
-      _sending.clear();
+      _timers.cancelAll();
+      _saves.clear();
       // Saves queued or in flight belong to the server being left. Run on the
       // change itself, so a notifier nobody listens to drops them too.
       _attempts.updateAll((_, n) => n + 1);
@@ -118,13 +117,10 @@ class ScanStartWeightNotifier extends Notifier<Map<String, ScanWeightEdit>> {
 
     final attempt = _attempts[id] = (_attempts[id] ?? 0) + 1;
     _set(id, ScanWeightEdit(draft: grams));
-    _timers[id]?.cancel();
-    _timers[id] = Timer(debounce, () {
-      final previous = _sending[id] ?? Future<void>.value();
-      _sending[id] = previous
-          // Its failure was rethrown to the zone already.
-          .catchError((Object _) {})
-          .then((_) => _save(id, grams, attempt));
+    // Awaited, or the queue would swallow a failure that is not the server's.
+    _timers.start(id, debounce, () async {
+      final saves = _saves[id] ??= SerialQueue();
+      await saves.run(() => _save(id, grams, attempt));
     });
   }
 
@@ -168,7 +164,8 @@ class ScanStartWeightNotifier extends Notifier<Map<String, ScanWeightEdit>> {
 
   void _finish(String id, ScanWeightEdit edit) {
     _set(id, edit);
-    _timers[id] = Timer(
+    _timers.start(
+      id,
       edit.result == ScanWeightResult.saved ? savedShownFor : failureShownFor,
       () => _set(id, const ScanWeightEdit()),
     );

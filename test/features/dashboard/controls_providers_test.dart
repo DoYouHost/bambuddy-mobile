@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/api/action_outcome.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/air_purifier.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
@@ -65,6 +66,92 @@ void main() {
     expect(st.pendingFor(1).speedLevel, isNull, reason: 'overwrite rollback');
     expect(st.pendingFor(1).isBusy(ControlAction.speed), false);
     expect(st.isRefused(ControlPermission.control), false);
+  });
+
+  group('one value of a control', () {
+    final values =
+        <
+          String,
+          ({
+            Future<ActionOutcome> Function(
+              ControlsNotifier n, {
+              required bool b,
+            })
+            send,
+            Object? Function(PendingControls p) read,
+            Object a,
+          })
+        >{
+          'light': (
+            send: (n, {required b}) => n.setLight(1, on: !b),
+            read: (p) => p.light,
+            a: true,
+          ),
+          'speed': (
+            send: (n, {required b}) => n.setSpeed(1, b ? 4 : 3),
+            read: (p) => p.speedLevel,
+            a: 3,
+          ),
+          'nozzle': (
+            send: (n, {required b}) =>
+                n.setNozzleTemp(1, 'nozzle_2', b ? 210 : 200, nozzle: 1),
+            read: (p) => p.tempTarget('nozzle_2'),
+            a: 200,
+          ),
+          'bed': (
+            send: (n, {required b}) => n.setBedTemp(1, b ? 70 : 60),
+            read: (p) => p.tempTarget('bed'),
+            a: 60,
+          ),
+          'chamber': (
+            send: (n, {required b}) => n.setChamberTemp(1, b ? 45 : 40),
+            read: (p) => p.tempTarget('chamber'),
+            a: 40,
+          ),
+          'airduct': (
+            send: (n, {required b}) => n.setAirduct(1, heating: !b),
+            read: (p) => p.airductHeating,
+            a: true,
+          ),
+          'air purifier': (
+            send: (n, {required b}) => n.setAirPurifierMode(
+              1,
+              b ? AirPurifierMode.off : AirPurifierMode.max,
+            ),
+            read: (p) => p.airPurifierMode,
+            a: AirPurifierMode.max,
+          ),
+          'fan': (
+            send: (n, {required b}) => n.setFanSpeed(1, 'aux', b ? 80 : 50),
+            read: (p) => p.fanSpeed('aux'),
+            a: 50,
+          ),
+        };
+    for (final MapEntry(key: name, :value) in values.entries) {
+      test('$name: a refused second command brings the first one back, which '
+          'then clears', () {
+        fakeAsync((async) {
+          final fake = RecordingCommands();
+          final c = _container(fake);
+          final notifier = c.read(controlsProvider.notifier);
+          Object? shown() => value.read(c.read(controlsProvider).pendingFor(1));
+
+          value.send(notifier, b: false);
+          async.flushMicrotasks();
+          expect(shown(), value.a);
+
+          fake.error = const ApiException(AppErrorCode.badResponse);
+          value.send(notifier, b: true);
+          expect(shown(), isNot(value.a));
+          async.flushMicrotasks();
+          expect(shown(), value.a);
+
+          async.elapse(ControlsNotifier.optimisticHold);
+          expect(shown(), isNull);
+          expect(c.read(controlsProvider).pending, isEmpty);
+        });
+      });
+    }
   });
 
   test('an unexpected failure still unlocks and rolls back', () async {

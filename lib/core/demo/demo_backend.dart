@@ -2619,8 +2619,7 @@ class DemoBackend {
     if (camera != 'chamber' && camera != 'birdseye') {
       return demoRefuse(422, "Input should be 'chamber' or 'birdseye'");
     }
-    if (row['external_camera_enabled'] == true &&
-        row['external_camera_url'] != null) {
+    if (Printer.fromJson(row).hasExternalCamera) {
       return demoRefuse(
         409,
         "This printer's live view uses an external camera",

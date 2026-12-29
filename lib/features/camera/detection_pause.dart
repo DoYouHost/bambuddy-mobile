@@ -9,6 +9,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/outcome_snack.dart';
+import '../common/own_route.dart';
 import '../dashboard/ai_detection_providers.dart';
 import '../dashboard/controls_providers.dart';
 import '../dashboard/providers.dart';
@@ -132,19 +133,11 @@ class _DetectionPauseSheetState extends ConsumerState<_DetectionPauseSheet> {
   bool _saving = false;
   bool _closed = false;
 
-  /// Once, and its own route: an action and the pause it ends would each close
-  /// one, and a dialog or a page may have come on top by then. Removing a sheet
-  /// that is already sliding away does nothing.
+  /// Once: an action and the pause it ends would each close a route.
   void _close() {
     if (_closed || !mounted) return;
     _closed = true;
-    final route = ModalRoute.of(context);
-    if (route == null) return;
-    if (route.isCurrent) {
-      Navigator.of(context).pop();
-    } else {
-      Navigator.of(context).removeRoute(route);
-    }
+    closeOwnRoute(context);
   }
 
   Future<void> _switchBack() async {

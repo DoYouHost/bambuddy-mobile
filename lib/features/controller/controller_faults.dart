@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/own_route.dart';
 import '../dashboard/controls_providers.dart';
 import '../dashboard/widgets/printer_card.dart';
 import 'controller_controls.dart';
@@ -133,15 +134,8 @@ class _ControllerFaultsState extends ConsumerState<ControllerFaults> {
               ?.connected ??
           false;
       if (!connected) return;
-      // Its own route, not the top one: a Stop confirmation opened from the
-      // view may sit above it, and a bare pop would close that instead.
-      final route = ModalRoute.of(context);
-      if (route == null) return;
-      if (route.isCurrent) {
-        Navigator.of(context).pop();
-      } else {
-        Navigator.of(context).removeRoute(route);
-      }
+      // A Stop confirmation opened from the view may sit above it.
+      closeOwnRoute(context);
     });
   }
 
