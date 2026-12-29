@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/ams/filament_naming.dart';
-import '../../common/own_route.dart';
 import '../../common/spool_colour_wheel.dart';
 import '../../../core/ams/filament_preset_catalog.dart';
 import '../../../core/ams/k_profile_match.dart';
@@ -1056,9 +1055,7 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     providers.invalidate(slotPresetProvider(target.key));
     providers.invalidate(slotPresetsProvider(target.printerId));
     if (mounted) closeOwnRoute(context);
-    if (messenger.mounted) {
-      messenger.snack(outcome.messageFor(l10n) ?? succeeded());
-    }
+    messenger.snack(outcome.messageFor(l10n) ?? succeeded());
   }
 
   String _tierLabel(AppLocalizations l10n, AmsPresetSource source) =>

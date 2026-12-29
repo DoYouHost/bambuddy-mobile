@@ -83,8 +83,7 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
     setState(() => _spin = button);
     try {
       final result = await action();
-      if (!mounted) return;
-      setState(() => _spin = null);
+      if (mounted) setState(() => _spin = null);
       snackOutcome(messenger, result, l10n, fallback: successMessage);
     } catch (_) {
       if (mounted) setState(() => _spin = null);
@@ -836,14 +835,11 @@ class _NozzleChoice extends ConsumerWidget {
   }
 
   Future<void> _select(BuildContext context, WidgetRef ref, int index) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setExtruder(printerId, index);
-    if (!context.mounted) return;
-    snackOutcome(
-      ScaffoldMessenger.of(context),
-      result,
-      AppLocalizations.of(context),
-    );
+    snackOutcome(messenger, result, l10n);
   }
 }

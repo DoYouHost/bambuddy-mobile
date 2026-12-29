@@ -13,7 +13,6 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../archive/archive_providers.dart';
-import '../common/own_route.dart';
 import '../files/file_manager_providers.dart';
 import '../files/library_thumbnail.dart';
 import '../stats/stats_common.dart';
@@ -90,7 +89,7 @@ class _FileDialogState extends ConsumerState<_FileDialog> {
       } on AppApiException catch (e) {
         if (mounted) setState(() => _deleting = false);
         showApiFailure(
-          mounted ? messenger : null,
+          messenger,
           e,
           l10n,
           action: 'controller.files.dialog.delete',

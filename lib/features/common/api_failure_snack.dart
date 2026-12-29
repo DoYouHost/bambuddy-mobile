@@ -12,9 +12,10 @@ export '../../core/api/action_failure.dart' show recordActionFailure;
 /// Tells the user an action failed, and records that they were told. The screen
 /// door of the funnel `docs/10-diagnostics-log.md` describes.
 ///
-/// Pass `mounted ? messenger : null`: a null one says the screen went away
-/// while the request was in flight, and the failure is recorded as reaching
-/// nobody rather than dropped. Only the call site knows that.
+/// Take [messenger] before the request and pass it whether or not the widget is
+/// still mounted: a refused save nobody is told about reads as a saved one.
+/// `null` is for a request whose answer only its own screen could use (a
+/// connection test, a list), and records the failure as reaching nobody.
 ///
 /// [message] is for the one status a feature words better than
 /// [AppApiExceptionL10n.localized] — "a tag with that name exists" beats

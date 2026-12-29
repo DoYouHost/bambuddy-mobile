@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,7 +11,6 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
-import '../common/own_route.dart';
 import 'pipelines_providers.dart';
 
 /// Name, description and — the reason this screen exists — the target a run
@@ -216,18 +216,11 @@ class _PipelineEditScreenState extends ConsumerState<PipelineEditScreen> {
             fanoutStrategy: _fanout,
           );
       providers.invalidate(pipelinesProvider);
-      if (messenger.mounted) {
-        messenger.snack(l10n.pipelineSaved);
-      }
+      messenger.snack(l10n.pipelineSaved);
       if (mounted) closeOwnRoute(context);
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'pipeline_edit.save',
-      );
+      showApiFailure(messenger, e, l10n, action: 'pipeline_edit.save');
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;

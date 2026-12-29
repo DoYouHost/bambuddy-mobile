@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -14,7 +15,6 @@ import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../common/copies_row.dart';
 import '../common/label_job_snacks.dart';
-import '../common/own_route.dart';
 import '../common/roll_fields.dart';
 import '../label_printer/label_printer_providers.dart';
 
@@ -102,7 +102,7 @@ class _ProjectLabelState extends ConsumerState<ProjectLabelSheet> {
       if (mounted) setState(() => _printing = false);
       final detail = serverSaid(e);
       showApiFailure(
-        messenger.mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'project_label.print',

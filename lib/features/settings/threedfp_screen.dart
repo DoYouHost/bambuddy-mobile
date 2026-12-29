@@ -261,7 +261,7 @@ class _ConnectedState extends ConsumerState<_Connected> {
       ref.invalidate(threedfpStatusProvider);
     } on AppApiException catch (e) {
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'threedfp.disconnect',

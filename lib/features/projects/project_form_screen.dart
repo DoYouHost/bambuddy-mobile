@@ -478,9 +478,7 @@ class _ProjectFormScreenState extends ConsumerState<ProjectFormScreen> {
     if (mounted) setState(() => _saving = false);
 
     // Said even after the form is left, or a refused save reads as a saved one.
-    if (messenger.mounted) {
-      messenger.snack(result.messageFor(l10n) ?? l10n.projectSaved);
-    }
+    messenger.snack(result.messageFor(l10n) ?? l10n.projectSaved);
     // A form already on its way out is still mounted: popping again would close
     // the screen under it.
     if (mounted && result.isOk && (route?.isCurrent ?? false)) navigator.pop();

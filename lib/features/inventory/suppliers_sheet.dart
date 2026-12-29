@@ -320,17 +320,24 @@ class _SupplierFormSheetState extends ConsumerState<_SupplierFormSheet> {
       }
       container.invalidate(supplierListProvider);
       if (mounted) closeOwnRoute(context, saved);
-      if (messenger.mounted) {
-        messenger.snack(l10n.inventorySupplierSaved);
-      }
+      messenger.snack(l10n.inventorySupplierSaved);
     } on AppApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _nameTaken = e.statusCode == 409;
-      });
-      if (!_nameTaken) {
-        showApiFailure(messenger, e, l10n, action: 'supplier_form.save');
+      final taken = e.statusCode == 409;
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _nameTaken = taken;
+        });
+      }
+      // A taken name is said under its field while there is one to look at.
+      if (!taken || !mounted || !ownRouteShown(context)) {
+        showApiFailure(
+          messenger,
+          e,
+          l10n,
+          action: 'supplier_form.save',
+          message: taken ? l10n.inventorySupplierNameTaken : null,
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _saving = false);

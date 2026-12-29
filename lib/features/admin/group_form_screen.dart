@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_context.dart';
-import '../common/own_route.dart';
 import '../common/section_label.dart';
 import '../../core/ams/filament_scope.dart';
 import '../../core/api/action_outcome.dart';
@@ -347,9 +346,7 @@ class _GroupFormScreenState extends ConsumerState<GroupFormScreen> {
       providers.invalidate(usersListProvider);
       if (mounted) setState(() => _saving = false);
 
-      if (messenger.mounted) {
-        messenger.snack(userWriteText(l10n, result, l10n.groupsSaved));
-      }
+      messenger.snack(userWriteText(l10n, result, l10n.groupsSaved));
       if (mounted && result.isOk) closeOwnRoute(context);
     } catch (_) {
       if (mounted) setState(() => _saving = false);

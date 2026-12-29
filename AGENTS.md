@@ -249,6 +249,10 @@ goes stale unnoticed.
   app bug lands in the report as `err/uncaught`. A busy flag (`_saving`, `_busy`) is
   lowered on that path too, via `catch (_) { …; rethrow; }`. `runAction` catches only
   `AppApiException`; a loop that tallies refusals catches only `ApiException`.
+- **How a write ended is said even after its screen was left**: take the messenger
+  before the request and pass it to `showApiFailure` / `snackOutcome` with no `mounted`
+  check (`silenced_refusals_test.dart`), and close with `closeOwnRoute(context)`, never a
+  bare `pop()` after an `await`. A new window gets a row in `dismissed_windows_test.dart`.
 
 ## Platform guidance first
 

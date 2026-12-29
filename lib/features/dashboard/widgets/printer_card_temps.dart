@@ -598,12 +598,9 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
     final result = await ref
         .read(controlsProvider.notifier)
         .setAirduct(widget.printerId, heating: heating);
-    if (!mounted) return;
-    final failure = result.messageFor(l10n);
-    if (failure != null) {
-      setState(() => _airductHeating = previous); // revert on failure
-      messenger.snack(failure, clearQueue: true);
-    }
+    // Reverted on failure.
+    if (mounted && !result.isOk) setState(() => _airductHeating = previous);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// Make this nozzle the active extruder (dual-head only). Keeps the sheet
@@ -615,11 +612,9 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
     final result = await ref
         .read(controlsProvider.notifier)
         .setExtruder(widget.printerId, widget.nozzleIndex);
-    if (!mounted) return;
-    final failure = result.messageFor(l10n);
-    if (failure == null) return; // keep locked until live confirms
-    setState(() => _switchingTo = null); // command failed — release the lock
-    messenger.snack(failure, clearQueue: true);
+    // A command that went out keeps the lock until live confirms it.
+    if (mounted && !result.isOk) setState(() => _switchingTo = null);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// Active-extruder control shown in the nozzle sheet on dual-head printers:

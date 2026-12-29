@@ -208,16 +208,9 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       );
       providers.invalidate(scheduledDryingsProvider);
       if (mounted) closeOwnRoute(context);
-      if (messenger.mounted) {
-        messenger.snack(l10n.ctrlDryScheduled, clearQueue: true);
-      }
+      messenger.snack(l10n.ctrlDryScheduled, clearQueue: true);
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'drying.schedule',
-      );
+      showApiFailure(messenger, e, l10n, action: 'drying.schedule');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -306,7 +299,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       }
       // The sheet says it itself, unless nobody is looking at it.
       final seen = mounted && ownRouteShown(context);
-      if (!seen && messenger.mounted) {
+      if (!seen) {
         messenger.snack(l10n.ctrlDryRestartNotIdle);
       }
       return;

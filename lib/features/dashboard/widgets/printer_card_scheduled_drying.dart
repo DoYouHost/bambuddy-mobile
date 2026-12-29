@@ -93,7 +93,7 @@ class _ScheduledDryingRowState extends ConsumerState<_ScheduledDryingRow> {
       providers.invalidate(scheduledDryingsProvider);
     } on AppApiException catch (e) {
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'printer.drying_schedule_cancel',

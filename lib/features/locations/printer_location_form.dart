@@ -9,7 +9,6 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
-import '../common/own_route.dart';
 import 'printer_location_icons.dart';
 import 'printer_locations_providers.dart';
 
@@ -80,21 +79,28 @@ class _PrinterLocationFormState extends ConsumerState<_PrinterLocationForm> {
       // An edit hands the re-read to the screen, which waits for it.
       if (existing == null) container.invalidate(printerLocationsProvider);
       if (mounted) closeOwnRoute(context, saved);
-      if (messenger.mounted) {
-        messenger.snack(
-          existing == null
-              ? l10n.printerLocationsCreated
-              : l10n.printerLocationsSaved,
-        );
-      }
+      messenger.snack(
+        existing == null
+            ? l10n.printerLocationsCreated
+            : l10n.printerLocationsSaved,
+      );
     } on AppApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _nameTaken = e.statusCode == 409;
-      });
-      if (!_nameTaken) {
-        showApiFailure(messenger, e, l10n, action: 'location_form.save');
+      final taken = e.statusCode == 409;
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _nameTaken = taken;
+        });
+      }
+      // A taken name is said under its field while there is one to look at.
+      if (!taken || !mounted || !ownRouteShown(context)) {
+        showApiFailure(
+          messenger,
+          e,
+          l10n,
+          action: 'location_form.save',
+          message: taken ? l10n.printerLocationsNameTaken : null,
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _saving = false);

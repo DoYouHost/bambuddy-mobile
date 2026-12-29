@@ -34,19 +34,19 @@ String manyfoldErrorText(Object error, AppLocalizations l10n) =>
     };
 
 /// Records a failed action and tells the user, for both kinds of failure a
-/// Manyfold call raises. Pass `mounted ? messenger : null`, as to
-/// [showApiFailure].
+/// Manyfold call raises. The
+/// counterpart of [showApiFailure].
 void showManyfoldFailure(
-  ScaffoldMessengerState? messenger,
+  ScaffoldMessengerState messenger,
   Object error,
   AppLocalizations l10n, {
   required String action,
 }) {
   final cause = manyfoldCause(error);
   if (cause != null) {
-    recordActionFailure(cause, action: action, shown: messenger != null);
+    recordActionFailure(cause, action: action, shown: messenger.mounted);
   }
-  messenger?.snack(manyfoldErrorText(error, l10n));
+  messenger.snack(manyfoldErrorText(error, l10n));
 }
 
 typedef ManyfoldImportItem = ({String modelId, String fileId, String name});
@@ -61,7 +61,6 @@ Future<void> importManyfoldFiles(
   required ScaffoldMessengerState messenger,
   required AppLocalizations l10n,
   required void Function(int current, int total) onProgress,
-  required bool Function() mounted,
 
   /// The control that started it, for the `action_failed` records.
   required String action,
@@ -89,10 +88,9 @@ Future<void> importManyfoldFiles(
       if (cause == null) rethrow;
       failed.add(item.name);
       firstError ??= e;
-      recordActionFailure(cause, action: action, shown: mounted());
+      recordActionFailure(cause, action: action, shown: messenger.mounted);
     }
   }
-  if (!mounted()) return;
   messenger.snack(l10n.mfBulkDone(imported, existing, failed.length));
   if (failed.isNotEmpty) {
     messenger.snack(

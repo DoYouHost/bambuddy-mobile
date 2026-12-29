@@ -121,6 +121,8 @@ class _MakerWorldTabState extends ConsumerState<MakerWorldTab> {
     }
 
     final key = _key(plate.profileId);
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = _l10n;
     setState(() => _importing.add(key));
     try {
       final res = await ref
@@ -137,12 +139,7 @@ class _MakerWorldTabState extends ConsumerState<MakerWorldTab> {
         ),
       );
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? ScaffoldMessenger.of(context) : null,
-        e,
-        _l10n,
-        action: 'makerworld.import_plate',
-      );
+      showApiFailure(messenger, e, l10n, action: 'makerworld.import_plate');
     } finally {
       if (mounted) setState(() => _importing.remove(key));
     }

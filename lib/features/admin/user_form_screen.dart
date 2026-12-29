@@ -10,7 +10,6 @@ import '../../core/models/user_write.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
-import '../common/own_route.dart';
 import 'user_messages.dart';
 import 'users_providers.dart';
 
@@ -310,9 +309,7 @@ class _UserFormScreenState extends ConsumerState<UserFormScreen> {
       }
       if (mounted) setState(() => _saving = false);
 
-      if (messenger.mounted) {
-        messenger.snack(userWriteText(l10n, result, l10n.usersSaved));
-      }
+      messenger.snack(userWriteText(l10n, result, l10n.usersSaved));
       if (mounted && result.isOk) closeOwnRoute(context);
     } catch (_) {
       if (mounted) setState(() => _saving = false);

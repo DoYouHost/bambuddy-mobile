@@ -25,7 +25,6 @@ import '../../providers.dart';
 import '../camera/liveview_bar.dart' show liveviewCameraName;
 import '../camera/liveview_switch.dart' show detectionCameraPickerApplies;
 import '../common/dash_async.dart';
-import '../common/own_route.dart';
 import '../common/plate_changer.dart';
 import 'providers.dart';
 import '../../core/models/printer_location.dart';
@@ -387,19 +386,14 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
             ),
           );
       await providers.read(dashboardProvider.notifier).refresh();
-      if (messenger.mounted) {
-        messenger.snack(l10n.addPrinterSuccess);
-      }
+      messenger.snack(l10n.addPrinterSuccess);
       if (mounted) closeOwnRoute(context);
     } on CreatePrinterException catch (e) {
-      if (!mounted) return;
-      setState(() => _error = _failureText(l10n, e));
+      _refused(_failureText(l10n, e), messenger);
     } on AuthException {
-      if (!mounted) return;
-      setState(() => _error = l10n.addPrinterErrForbidden);
+      _refused(l10n.addPrinterErrForbidden, messenger);
     } on AppApiException {
-      if (!mounted) return;
-      setState(() => _error = l10n.addPrinterErrGeneric);
+      _refused(l10n.addPrinterErrGeneric, messenger);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -489,17 +483,25 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       );
       await _saveDetection(repository, printer);
       await providers.read(dashboardProvider.notifier).refresh();
-      if (messenger.mounted) {
-        messenger.snack(l10n.editPrinterSaved);
-      }
+      messenger.snack(l10n.editPrinterSaved);
       if (mounted) closeOwnRoute(context);
     } on AppApiException catch (e) {
       // A 403 here can carry its own sentence (moving a printer between
       // locations that groups are tied to is admin-only), which `localized`
       // quotes.
-      if (mounted) setState(() => _error = e.localized(l10n));
+      _refused(e.localized(l10n), messenger);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Above the button while the form is on screen, else at the bottom of
+  /// whatever is.
+  void _refused(String text, ScaffoldMessengerState messenger) {
+    if (mounted) setState(() => _error = text);
+    final seen = mounted && ownRouteShown(context);
+    if (!seen) {
+      messenger.snack(text);
     }
   }
 

@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,7 +9,6 @@ import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
-import '../common/own_route.dart';
 import 'queue_form_parts.dart';
 import 'queue_providers.dart';
 import 'queue_removal.dart';
@@ -126,9 +126,7 @@ class _QueueBulkEditScreenState extends ConsumerState<QueueBulkEditScreen> {
       if (mounted) setState(() => _saving = false);
       snackQueueOutcome(messenger, outcome, l10n);
       if (!outcome.isOk || result == null) return;
-      if (messenger.mounted) {
-        messenger.snack(queueBulkSummary(l10n, result));
-      }
+      messenger.snack(queueBulkSummary(l10n, result));
       if (mounted) closeOwnRoute(context, true);
     } catch (_) {
       if (mounted) setState(() => _saving = false);

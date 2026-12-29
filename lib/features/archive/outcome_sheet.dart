@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -16,7 +17,6 @@ import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
 import '../../core/app_context.dart';
 import '../common/media_image.dart';
-import '../common/own_route.dart';
 import '../common/print_run_labels.dart';
 import '../common/print_thumbnail.dart';
 import '../queue/queue_drafts.dart';
@@ -361,7 +361,7 @@ class _OutcomeSheetState extends ConsumerState<OutcomeSheet> {
         unawaited(openQueueCreate(host, draft: archiveQueueDraft(archive)));
       }
     } on AppApiException catch (e) {
-      showApiFailure(mounted ? messenger : null, e, l10n, action: logId);
+      showApiFailure(messenger, e, l10n, action: logId);
       if (mounted) setState(() => _saving = false);
     } catch (_) {
       if (mounted) setState(() => _saving = false);

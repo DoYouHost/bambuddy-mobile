@@ -224,7 +224,6 @@ class _PandaPowerSwitch extends ConsumerWidget {
                   final result = await ref
                       .read(controlsProvider.notifier)
                       .setPandaBreathOn(printerId, on: !on);
-                  if (!context.mounted) return;
                   snackOutcome(
                     messenger,
                     result,

@@ -492,6 +492,8 @@ class _HeaterCard extends ConsumerWidget {
   }
 
   Future<void> _set(BuildContext context, WidgetRef ref, int next) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
     final notifier = ref.read(controlsProvider.notifier);
     final result = switch (reading.kind) {
       TempKind.nozzle => await notifier.setNozzleTemp(
@@ -504,12 +506,7 @@ class _HeaterCard extends ConsumerWidget {
       TempKind.chamber => await notifier.setChamberTemp(printerId, next),
       TempKind.unknown => ActionOutcome.ok,
     };
-    if (!context.mounted) return;
-    snackOutcome(
-      ScaffoldMessenger.of(context),
-      result,
-      AppLocalizations.of(context),
-    );
+    snackOutcome(messenger, result, l10n);
   }
 }
 
@@ -639,15 +636,12 @@ class _NozzleSwitch extends ConsumerWidget {
   }
 
   Future<void> _activate(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setExtruder(printerId, hardwareIndex);
-    if (!context.mounted) return;
-    snackOutcome(
-      ScaffoldMessenger.of(context),
-      result,
-      AppLocalizations.of(context),
-    );
+    snackOutcome(messenger, result, l10n);
   }
 }
 
@@ -735,15 +729,12 @@ class _AirductSwitch extends ConsumerWidget {
       );
       if (!confirmed || !context.mounted) return;
     }
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setAirduct(printerId, heating: heating);
-    if (!context.mounted) return;
-    snackOutcome(
-      ScaffoldMessenger.of(context),
-      result,
-      AppLocalizations.of(context),
-    );
+    snackOutcome(messenger, result, l10n);
   }
 }
 
@@ -1198,15 +1189,12 @@ class _FanCardState extends ConsumerState<_FanCard> {
   );
 
   Future<void> _send(double value) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
     setState(() => _drag = null);
     final result = await ref
         .read(controlsProvider.notifier)
         .setFanSpeed(widget.printerId, widget.fan, value.round());
-    if (!mounted) return;
-    snackOutcome(
-      ScaffoldMessenger.of(context),
-      result,
-      AppLocalizations.of(context),
-    );
+    snackOutcome(messenger, result, l10n);
   }
 }

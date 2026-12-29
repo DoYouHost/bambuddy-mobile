@@ -507,8 +507,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen>
     final res = await ref
         .read(archiveProvider.notifier)
         .deleteMany(ids, purgeStats: purge);
-    if (!mounted) return;
-    _clearSelection();
+    if (mounted) _clearSelection();
     messenger.snack(
       res.failed == 0
           ? l10n.archiveDeletedCount(res.ok)

@@ -11,7 +11,7 @@ import '../../core/models/library_folder.dart';
 import '../../core/models/project.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
+import '../common/outcome_snack.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
@@ -896,8 +896,7 @@ class ProjectBomSection extends ConsumerWidget {
     final result = item == null
         ? await notifier.add(input)
         : await notifier.edit(item.id, input);
-    if (!context.mounted) return;
-    messenger.snack(result.messageFor(l10n) ?? l10n.projectSaved);
+    snackOutcome(messenger, result, l10n, fallback: l10n.projectSaved);
   }
 }
 

@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/core/models/library_file.dart';
 import 'package:bambuddy_mobile/core/models/library_tag.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/core/models/trash_file.dart';
 import 'package:bambuddy_mobile/core/settings/appearance_prefs.dart';
 import 'package:bambuddy_mobile/data/pipelines_repository.dart';
 import 'package:bambuddy_mobile/features/admin/api_key_form_screen.dart';
@@ -18,8 +19,12 @@ import 'package:bambuddy_mobile/features/archive/outcome_sheet.dart';
 import 'package:bambuddy_mobile/features/controller/controller_file_dialog.dart';
 import 'package:bambuddy_mobile/features/controller/controller_print.dart';
 import 'package:bambuddy_mobile/features/dashboard/add_printer_screen.dart';
+import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
+import 'package:bambuddy_mobile/features/dashboard/print_lifecycle.dart';
 import 'package:bambuddy_mobile/features/files/file_manager_providers.dart';
+import 'package:bambuddy_mobile/features/files/file_manager_screen.dart';
 import 'package:bambuddy_mobile/features/files/tag_sheets.dart';
+import 'package:bambuddy_mobile/features/files/trash_screen.dart';
 import 'package:bambuddy_mobile/features/finance/finance_forms.dart';
 import 'package:bambuddy_mobile/features/finance/finance_screen.dart';
 import 'package:bambuddy_mobile/features/inventory/inventory_screen.dart';
@@ -35,6 +40,7 @@ import 'package:bambuddy_mobile/features/projects/project_detail_screen.dart';
 import 'package:bambuddy_mobile/features/queue/queue_bulk_edit_screen.dart';
 import 'package:bambuddy_mobile/features/queue/queue_edit_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,7 +63,6 @@ class _Window {
     this.overrides = const [],
     this.answer,
     this.savesQuietly = false,
-    this.refusalOnlyLogged = false,
     this.ownRefusalText = false,
   });
 
@@ -85,10 +90,6 @@ class _Window {
 
   /// Its closing is the only confirmation, dismissed or not.
   final bool savesQuietly;
-
-  /// A refusal that arrives after the window is gone is not shown, only logged:
-  /// `showApiFailure(mounted ? messenger : null, …)`.
-  final bool refusalOnlyLogged;
 
   /// It words a refusal itself instead of quoting the server.
   final bool ownRefusalText;
@@ -199,13 +200,11 @@ final _windows = <_Window>[
     'archive merge',
     open: showArchiveMergeSheet,
     save: ['archive.merge.confirm', 'archive.merge.confirm_dialog.confirm'],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'print outcome',
     open: (context) => showOutcomeSheet(context, 41),
     save: ['outcome.good'],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'controller file dialog, delete',
@@ -216,7 +215,6 @@ final _windows = <_Window>[
       'controller.files.dialog.delete',
       'controller.files.delete_confirm.confirm',
     ],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'controller print',
@@ -243,7 +241,7 @@ final _windows = <_Window>[
       }
     },
     save: ['add_printer.submit'],
-    refusalOnlyLogged: true,
+    ownRefusalText: true,
   ),
   _Window(
     'printer form, edit',
@@ -256,7 +254,6 @@ final _windows = <_Window>[
     },
     fill: (t) => t.enterText(find.byType(TextFormField).first, 'Bench X1'),
     save: ['add_printer.submit'],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'file tags',
@@ -265,7 +262,6 @@ final _windows = <_Window>[
     save: ['file_tags.save'],
     overrides: _withTags,
     savesQuietly: true,
-    refusalOnlyLogged: true,
   ),
   _Window(
     'bulk tags',
@@ -273,7 +269,6 @@ final _windows = <_Window>[
     fill: (t) => a11yTap(t, byLogId('bulk_tags.tag')),
     save: ['bulk_tags.add'],
     overrides: _withTags,
-    refusalOnlyLogged: true,
   ),
   _Window(
     'cost center form',
@@ -318,7 +313,6 @@ final _windows = <_Window>[
     open: (context) => unawaited(openPrinterLocationForm(context)),
     fill: (t) => _type(t, 'location_form.name', 'Attic'),
     save: ['location_form.save'],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'maintenance type form',
@@ -356,7 +350,6 @@ final _windows = <_Window>[
     },
     fill: (t) => _type(t, 'pipeline_edit.name', 'Gridfinity PETG 2'),
     save: ['pipeline_edit.save'],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'pipeline run',
@@ -372,7 +365,6 @@ final _windows = <_Window>[
       await a11yTap(t, find.text('Gridfinity PETG'));
     },
     save: ['pipeline_run.start'],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'print log classification',
@@ -454,7 +446,6 @@ final _windows = <_Window>[
       await _type(t, 'bulk_edit.note', 'Moved to the shelf');
     },
     save: ['bulk_edit.apply', 'bulk_edit.apply.confirm'],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'spool assignment',
@@ -464,7 +455,6 @@ final _windows = <_Window>[
       await a11yTap(t, byLogId('spool_actions.assign'));
     },
     save: ['spool_assign.save'],
-    refusalOnlyLogged: true,
   ),
   _Window(
     'supplier form',
@@ -475,7 +465,6 @@ final _windows = <_Window>[
       await _type(t, 'supplier_form.name', 'Corner shop');
     },
     save: ['supplier_form.save'],
-    refusalOnlyLogged: true,
     under: 'suppliers.add',
   ),
   _Window(
@@ -488,7 +477,50 @@ final _windows = <_Window>[
     ]),
     save: ['label_sheet.delete', 'label_sheet.delete_confirm.confirm'],
     under: 'labels.edit_template',
-    refusalOnlyLogged: true,
+  ),
+  // Not windows that close themselves, but writes that used to end unsaid once
+  // their screen was left.
+  _Window(
+    'trash, restore',
+    open: (context) => _push(context, const TrashScreen()),
+    save: ['trash.restore'],
+    overrides: [
+      libraryTrashProvider.overrideWith(
+        (ref) async => const [
+          TrashFile(id: 2, filename: 'Crimper 24 mm.3mf', fileSize: 634212),
+        ],
+      ),
+    ],
+    answer: const <String, dynamic>{},
+  ),
+  _Window(
+    'file manager, new folder',
+    open: (context) => _push(context, const FileManagerScreen()),
+    fill: (t) async {
+      await a11yTap(t, byLogId('files.create'));
+      await a11yTap(t, byLogId('files.new_folder'));
+      await t.enterText(find.byType(EditableText).last, 'Spare parts');
+      await a11ySettle(t, const Duration(milliseconds: 300));
+    },
+    save: ['name_prompt.save'],
+    savesQuietly: true,
+  ),
+  _Window(
+    'print, pause',
+    open: (context) => _push(
+      context,
+      Scaffold(
+        body: Consumer(
+          builder: (context, ref, _) => TextButton(
+            onPressed: () =>
+                runPrintAction(context, ref, 1, ControlAction.pause),
+            child: const Text('pause'),
+          ).tagged('test.pause'),
+        ),
+      ),
+    ),
+    save: ['test.pause'],
+    savesQuietly: true,
   ),
 ];
 
@@ -631,9 +663,7 @@ void main() {
 
             expect(tester.takeException(), isNull);
             _expectUnderStays(window);
-            final quiet = refused
-                ? window.refusalOnlyLogged
-                : window.savesQuietly;
+            final quiet = !refused && window.savesQuietly;
             expect(
               find.byType(SnackBar),
               quiet ? findsNothing : findsOneWidget,

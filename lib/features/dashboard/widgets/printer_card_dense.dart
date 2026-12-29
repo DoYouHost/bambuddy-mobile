@@ -789,11 +789,11 @@ class _SpeedToolButton extends ConsumerWidget {
       tooltip: l10n.ctrlSpeed,
       itemBuilder: (_) => _speedMenuItems(l10n, level),
       onSelected: (mode) async {
+        final messenger = ScaffoldMessenger.of(context);
         final result = await ref
             .read(controlsProvider.notifier)
             .setSpeed(printerId, mode);
-        if (!context.mounted) return;
-        snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+        snackOutcome(messenger, result, l10n);
       },
       style: _toolStyle(t, fg: t.textPrimary),
       icon: busy ? _btnSpinner : const Icon(Icons.speed, size: DashIcon.md),

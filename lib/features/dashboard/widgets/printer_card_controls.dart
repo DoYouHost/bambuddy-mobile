@@ -233,12 +233,12 @@ Future<void> _setChamberLight(
   int printerId, {
   required bool on,
 }) async {
+  final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final result = await ref
       .read(controlsProvider.notifier)
       .setLight(printerId, on: on);
-  if (!context.mounted) return;
-  snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+  snackOutcome(messenger, result, l10n);
 }
 
 /// Smart plug control (M7)—compact ghost icon button in the card header. Plug
@@ -582,12 +582,12 @@ class _SpeedControlTile extends ConsumerWidget {
   }
 
   Future<void> _setSpeed(BuildContext context, WidgetRef ref, int mode) async {
+    final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setSpeed(printerId, mode);
-    if (!context.mounted) return;
-    snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+    snackOutcome(messenger, result, l10n);
   }
 }
 

@@ -121,12 +121,7 @@ class _ManyfoldConnectionCardState
       widget.onDone?.call();
     } on Object catch (e) {
       if (manyfoldCause(e) == null) rethrow;
-      showManyfoldFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'manyfold.save',
-      );
+      showManyfoldFailure(messenger, e, l10n, action: 'manyfold.save');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -154,12 +149,7 @@ class _ManyfoldConnectionCardState
       if (mounted) _refresh();
     } on Object catch (e) {
       if (manyfoldCause(e) == null) rethrow;
-      showManyfoldFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'manyfold.disconnect',
-      );
+      showManyfoldFailure(messenger, e, l10n, action: 'manyfold.disconnect');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -10,7 +10,6 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
-import '../common/own_route.dart';
 import 'file_manager_providers.dart';
 
 /// Bottom sheets for library tags: the filter, per-file assignment, bulk
@@ -79,26 +78,29 @@ Future<void> showTagManageSheet(BuildContext context) =>
 
 /// Shared behaviour of the four sheets: snacks, and creating a tag from a prompt.
 mixin _TagSheetActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
-  AppLocalizations get l10n => AppLocalizations.of(context);
+  // Kept, not looked up when needed: a refusal is said after the sheet is gone.
+  late AppLocalizations l10n;
+  late ScaffoldMessengerState _messenger;
 
-  void snack(String message) => ScaffoldMessenger.of(context).snack(message);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    l10n = AppLocalizations.of(context);
+    _messenger = ScaffoldMessenger.of(context);
+  }
 
-  /// Both halves of a failed action: the sentence and the record that somebody
-  /// was stopped. Unmounted there is neither a messenger nor an `l10n` to
-  /// resolve, so only the record goes, marked as one that reached nobody.
-  ///
+  void snack(String message) => _messenger.snack(message);
+
   /// 409 is the catalog's duplicate-name answer, and the one status these
   /// sheets word better than the shared translator — everything else falls
   /// through to it, so a refusal still names the permission it was refused for.
-  void failed(AppApiException e, String action) => mounted
-      ? showApiFailure(
-          ScaffoldMessenger.of(context),
-          e,
-          l10n,
-          action: action,
-          message: e.statusCode == 409 ? l10n.fmTagExists : null,
-        )
-      : recordActionFailure(e, action: action, shown: false);
+  void failed(AppApiException e, String action) => showApiFailure(
+    _messenger,
+    e,
+    l10n,
+    action: action,
+    message: e.statusCode == 409 ? l10n.fmTagExists : null,
+  );
 
   /// Prompts for a name and creates the tag. Returns the new tag, or `null` when
   /// cancelled or refused.
@@ -430,7 +432,6 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
   /// then a control the log can name, and "replace" cannot be triggered by a
   /// mis-set radio the user forgot about.
   Future<void> _apply(TagAssignAction action) async {
-    final l10n = this.l10n;
     if (_selected.isEmpty && action != TagAssignAction.replace) {
       snack(l10n.fmTagsPickSome);
       return;
@@ -464,9 +465,7 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
           ? l10n.fmTagsPartial(result.filesUpdated, widget.fileIds.length)
           : l10n.fmTagsSaved;
       if (mounted) closeOwnRoute(context, true);
-      if (messenger.mounted) {
-        messenger.snack(message);
-      }
+      messenger.snack(message);
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       failed(e, 'bulk_tags.${action.name}');

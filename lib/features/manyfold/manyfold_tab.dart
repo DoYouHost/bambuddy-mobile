@@ -115,7 +115,6 @@ class _ManyfoldTabState extends ConsumerState<ManyfoldTab> {
         folderId: _folderId,
         messenger: messenger,
         l10n: l10n,
-        mounted: () => mounted,
         action: 'manyfold.import_models',
         onProgress: (current, total) {
           if (mounted) {

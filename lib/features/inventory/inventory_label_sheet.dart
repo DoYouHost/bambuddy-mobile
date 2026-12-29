@@ -157,12 +157,7 @@ class _CustomSheetFormState extends ConsumerState<_CustomSheetForm> {
         });
       }
       if (e.statusCode != 409) {
-        showApiFailure(
-          mounted ? messenger : null,
-          e,
-          l10n,
-          action: 'label_sheet.save',
-        );
+        showApiFailure(messenger, e, l10n, action: 'label_sheet.save');
       }
     } catch (_) {
       if (mounted) setState(() => _saving = false);
@@ -203,12 +198,7 @@ class _CustomSheetFormState extends ConsumerState<_CustomSheetForm> {
         if (mounted) closeOwnRoute(context);
         return;
       }
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'label_sheet.delete',
-      );
+      showApiFailure(messenger, e, l10n, action: 'label_sheet.delete');
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;

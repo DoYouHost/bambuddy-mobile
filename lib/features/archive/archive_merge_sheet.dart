@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -13,7 +14,6 @@ import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
 import '../common/dash_async.dart';
-import '../common/own_route.dart';
 import 'archive_providers.dart';
 
 /// Whether this session is offered "Merge duplicates" at all: a server with the
@@ -263,12 +263,7 @@ class _ArchiveMergeSheetState extends ConsumerState<ArchiveMergeSheet> {
         });
       }
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'archive.merge.confirm',
-      );
+      showApiFailure(messenger, e, l10n, action: 'archive.merge.confirm');
       if (mounted) setState(() => _merging = false);
     } catch (_) {
       if (mounted) setState(() => _merging = false);

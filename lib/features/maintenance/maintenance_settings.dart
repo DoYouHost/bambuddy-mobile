@@ -2,31 +2,16 @@ import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/models/maintenance.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
 import '../common/outcome_snack.dart';
-import '../common/own_route.dart';
 import 'maintenance_format.dart';
 import 'maintenance_icons.dart';
 import 'maintenance_providers.dart';
-
-/// Shows a SnackBar for a maintenance action: the shared reason when it
-/// failed, this screen's own confirmation when it did not.
-void showMaintenanceResult(
-  BuildContext context,
-  AppLocalizations l10n,
-  ActionOutcome result,
-) {
-  ScaffoldMessenger.of(
-    context,
-  ).snack(result.messageFor(l10n) ?? l10n.maintenanceSaved);
-}
 
 /// Maintenance settings screen (pushed from the Status screen's gear action).
 /// Everything configurable lives here: manage maintenance types (create / edit
@@ -142,11 +127,11 @@ class MaintenanceSettingsScreen extends ConsumerWidget {
       confirmLabel: l10n.maintenanceRestoreDefaults,
     );
     if (!ok || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final result = await ref
         .read(maintenanceTypesProvider.notifier)
         .restoreDefaults();
-    if (!context.mounted) return;
-    showMaintenanceResult(context, l10n, result);
+    snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceSaved);
   }
 }
 
@@ -262,11 +247,11 @@ class _TypeTile extends ConsumerWidget {
       destructive: true,
     );
     if (!ok || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final result = await ref
         .read(maintenanceTypesProvider.notifier)
         .delete(type.id);
-    if (!context.mounted) return;
-    showMaintenanceResult(context, l10n, result);
+    snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceSaved);
   }
 }
 
@@ -326,10 +311,11 @@ class _OverrideTile extends ConsumerWidget {
     final result = await ref
         .read(maintenanceOverviewProvider.notifier)
         .setEnabled(item.id, !item.enabled);
-    if (!context.mounted) return;
-    messenger.snack(
-      result.messageFor(l10n) ??
-          (item.enabled ? l10n.maintenanceMuted : l10n.maintenanceUnmuted),
+    snackOutcome(
+      messenger,
+      result,
+      l10n,
+      fallback: item.enabled ? l10n.maintenanceMuted : l10n.maintenanceUnmuted,
     );
   }
 
@@ -343,11 +329,11 @@ class _OverrideTile extends ConsumerWidget {
       builder: (_) => _IntervalEditDialog(item: item),
     );
     if (outcome == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     final result = await ref
         .read(maintenanceOverviewProvider.notifier)
         .setInterval(item.id, outcome.reset ? null : outcome.hours);
-    if (!context.mounted) return;
-    showMaintenanceResult(context, l10n, result);
+    snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceSaved);
   }
 }
 

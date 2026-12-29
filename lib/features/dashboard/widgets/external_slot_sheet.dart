@@ -123,7 +123,15 @@ class _EditorForm extends ConsumerStatefulWidget {
 
 /// What the last save said, worded the way the web words it: a 422 is the
 /// server refusing a link, anything else is not the links' fault.
-enum _SaveProblem { link, other }
+enum _SaveProblem {
+  link,
+  other;
+
+  String text(AppLocalizations l10n) => switch (this) {
+    link => l10n.externalSlotSaveFailed,
+    other => l10n.externalSlotSaveError,
+  };
+}
 
 class _EditorFormState extends ConsumerState<_EditorForm> {
   late final Map<
@@ -175,6 +183,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
     // Two taps in one frame both get here before the button is rebuilt as off.
     if (_busy || _anyInvalid) return;
     final handles = detachFrom(context);
+    final l10n = AppLocalizations.of(context);
     final repository = ref.read(printerCommandsRepositoryProvider);
     final route = ModalRoute.of(context);
     // What changed, read before the first await: the fields are gone with the
@@ -219,14 +228,26 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
       // dismissal would close the screen behind it.
       if (mounted && (route?.isCurrent ?? true)) Navigator.of(context).pop();
     } on AppApiException catch (e) {
-      recordActionFailure(e, action: 'external_slots.save', shown: mounted);
+      final problem = e is ApiException && e.statusCode == 422
+          ? _SaveProblem.link
+          : _SaveProblem.other;
       if (mounted) {
         setState(() {
           _busy = false;
-          _problem = e is ApiException && e.statusCode == 422
-              ? _SaveProblem.link
-              : _SaveProblem.other;
+          _problem = problem;
         });
+      }
+      // The sheet says it itself, unless nobody is looking at it.
+      if (mounted && (route?.isCurrent ?? true)) {
+        recordActionFailure(e, action: 'external_slots.save', shown: true);
+      } else {
+        showApiFailure(
+          handles.messenger,
+          e,
+          l10n,
+          action: 'external_slots.save',
+          message: problem.text(l10n),
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _busy = false);
@@ -316,9 +337,7 @@ class _EditorFormState extends ConsumerState<_EditorForm> {
               if (_problem != null) ...[
                 const SizedBox(height: DashSpace.md),
                 Text(
-                  _problem == _SaveProblem.link
-                      ? l10n.externalSlotSaveFailed
-                      : l10n.externalSlotSaveError,
+                  _problem!.text(l10n),
                   style: t.bodyPlain.copyWith(color: t.dangerInk),
                 ),
               ],

@@ -3209,9 +3209,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       await ref
           .read(inventoryProvider.notifier)
           .createSpoolFromSlot(slot.printerId, slot.amsId, slot.trayId);
-      if (messenger.mounted) {
-        messenger.snack(l10n.inventoryFromSlotDone);
-      }
+      messenger.snack(l10n.inventoryFromSlotDone);
     } on AppApiException catch (e) {
       showApiFailure(
         messenger,
@@ -3369,9 +3367,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
             ),
             from: from,
           );
-      if (messenger.mounted) {
-        messenger.snack(spoolAssignedMessage(l10n, outcome));
-      }
+      messenger.snack(spoolAssignedMessage(l10n, outcome));
     } on AppApiException catch (e) {
       showApiFailure(messenger, e, l10n, action: 'sheet.assign_spool');
     }
@@ -3388,9 +3384,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       await ref
           .read(inventoryProvider.notifier)
           .unassignSpool(slot.printerId, slot.amsId, slot.trayId);
-      if (messenger.mounted) {
-        messenger.snack(l10n.inventorySpoolUnassigned);
-      }
+      messenger.snack(l10n.inventorySpoolUnassigned);
     } on AppApiException catch (e) {
       showApiFailure(messenger, e, l10n, action: 'printer.ams_slot');
     }

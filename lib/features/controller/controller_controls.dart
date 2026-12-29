@@ -353,12 +353,12 @@ class ControllerSpeed extends ConsumerWidget {
   }
 
   Future<void> _setSpeed(BuildContext context, WidgetRef ref, int mode) async {
+    final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setSpeed(printerId, mode);
-    if (!context.mounted) return;
-    snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+    snackOutcome(messenger, result, l10n);
   }
 }
 
@@ -434,12 +434,12 @@ class ControllerSwitches extends ConsumerWidget {
   }
 
   Future<void> _setLight(BuildContext context, WidgetRef ref, bool on) async {
+    final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setLight(printerId, on: on);
-    if (!context.mounted) return;
-    snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// The printer card's plug rules: not while printing, not for a monitor-only

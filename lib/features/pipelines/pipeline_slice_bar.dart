@@ -164,12 +164,7 @@ class _PipelineSliceBarState extends ConsumerState<PipelineSliceBar> {
       if (!mounted) return;
       messenger.snack(l10n.pipelineSaved);
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'slice.pipeline_save',
-      );
+      showApiFailure(messenger, e, l10n, action: 'slice.pipeline_save');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

@@ -91,13 +91,7 @@ class _ControllerFilesState extends ConsumerState<ControllerFiles> {
       container.invalidate(libraryStatsProvider);
       if (mounted) messenger.snack(l10n.fmUploaded(file.name));
     } on AppApiException catch (e) {
-      // Unmounted, only the record is written: it reached nobody.
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'controller.files.upload',
-      );
+      showApiFailure(messenger, e, l10n, action: 'controller.files.upload');
     } finally {
       if (mounted) {
         setState(() {

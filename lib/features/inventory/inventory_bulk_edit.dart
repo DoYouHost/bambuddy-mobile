@@ -146,13 +146,11 @@ class _BulkEditSheetState extends ConsumerState<_BulkEditSheet> {
           .read(inventoryProvider.notifier)
           .bulkUpdateSpools(widget.spoolIds, patch, addSuppliers: links);
       if (mounted) closeOwnRoute(context, outcome);
-      if (messenger.mounted) {
-        messenger.snack(_InventoryScreenState._bulkTally(l10n, outcome));
-      }
+      messenger.snack(_InventoryScreenState._bulkTally(l10n, outcome));
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'bulk_edit.apply',

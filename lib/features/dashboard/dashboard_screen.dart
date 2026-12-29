@@ -22,7 +22,6 @@ import '../../core/notifications/battery_optimization.dart';
 import '../../core/settings/sign_in_reason.dart';
 import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
-import '../common/own_route.dart';
 import '../usage/usage_prompt.dart';
 import '../../l10n/error_messages.dart';
 import '../links/external_links_providers.dart';

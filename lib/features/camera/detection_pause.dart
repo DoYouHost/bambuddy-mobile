@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -9,7 +10,6 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/outcome_snack.dart';
-import '../common/own_route.dart';
 import '../dashboard/ai_detection_providers.dart';
 import '../dashboard/controls_providers.dart';
 import '../dashboard/providers.dart';

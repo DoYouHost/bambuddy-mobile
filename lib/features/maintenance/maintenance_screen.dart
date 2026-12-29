@@ -10,7 +10,7 @@ import '../../core/format/datetime_format.dart';
 import '../../core/models/maintenance.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
+import '../common/outcome_snack.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
 import 'maintenance_format.dart';
@@ -461,8 +461,7 @@ class _MaintenanceRow extends ConsumerWidget {
     final result = await ref
         .read(maintenanceOverviewProvider.notifier)
         .perform(item.id, notes: notes.isEmpty ? null : notes);
-    if (!context.mounted) return;
-    messenger.snack(result.messageFor(l10n) ?? l10n.maintenanceDone);
+    snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceDone);
   }
 
   Future<void> _showHistory(

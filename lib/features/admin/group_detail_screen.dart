@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_context.dart';
-import '../common/own_route.dart';
 import '../common/section_label.dart';
 import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -219,9 +218,7 @@ class _GroupMenu extends ConsumerWidget {
     providers.invalidate(groupsListProvider);
     providers.invalidate(usersListProvider);
     await providers.read(currentUserProvider.notifier).refresh();
-    if (messenger.mounted) {
-      messenger.snack(userWriteText(l10n, result, l10n.groupsDeleted));
-    }
+    messenger.snack(userWriteText(l10n, result, l10n.groupsDeleted));
     if (result.isOk && context.mounted && ownRouteShown(context)) {
       Navigator.of(context).pop();
     }

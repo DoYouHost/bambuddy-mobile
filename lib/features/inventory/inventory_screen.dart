@@ -18,7 +18,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../common/fact_row.dart';
-import '../common/own_route.dart';
 import '../dashboard/external_slot_providers.dart';
 import '../common/section_label.dart';
 import '../../core/ams/slot_addressing.dart';
@@ -640,11 +639,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
       res = await action(ref.read(inventoryProvider.notifier));
     } on AppApiException catch (e) {
       if (mounted) _clearSelection();
-      showApiFailure(mounted ? messenger : null, e, l10n, action: logId);
+      showApiFailure(messenger, e, l10n, action: logId);
       return;
     }
-    if (!mounted) return;
-    _clearSelection();
+    if (mounted) _clearSelection();
     messenger.snack(_bulkTally(l10n, res));
   }
 

@@ -184,14 +184,14 @@ class _FormState extends ConsumerState<_Form> {
       settings.adopt(await repository.updateSaying(changes));
       // Whether printing is offered anywhere comes from the flags.
       container.invalidate(serverLabelFlagsProvider);
-      if (mounted) messenger.snack(l10n.serverLabelPrinterSaved);
+      messenger.snack(l10n.serverLabelPrinterSaved);
     } on AppApiException catch (e) {
       // A 422 names what is wrong with the address.
       final detail = e.statusCode == 400 || e.statusCode == 422
           ? serverSaid(e)
           : null;
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'server_label_printer.save',

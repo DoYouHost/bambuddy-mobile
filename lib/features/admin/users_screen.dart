@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_context.dart';
-import '../common/own_route.dart';
 import '../common/section_label.dart';
 import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -368,9 +367,7 @@ class _SheetActions extends ConsumerWidget {
       logId: 'user_detail.delete',
     );
     await providers.read(usersListProvider.notifier).refresh();
-    if (messenger.mounted) {
-      messenger.snack(userWriteText(l10n, result, l10n.usersDeleted));
-    }
+    messenger.snack(userWriteText(l10n, result, l10n.usersDeleted));
     // The sheet describes an account that is gone; close it either way — on a
     // refusal the list underneath still shows the account and its reason.
     if (context.mounted) closeOwnRoute(context);

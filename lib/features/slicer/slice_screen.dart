@@ -1848,7 +1848,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     } on AppApiException catch (e) {
       if (mounted) setState(() => _submitting = false);
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'slice.submit',

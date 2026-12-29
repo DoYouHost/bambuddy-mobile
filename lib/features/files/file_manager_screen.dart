@@ -83,8 +83,16 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     super.dispose();
   }
 
-  AppLocalizations get _l10n => AppLocalizations.of(context);
-  ScaffoldMessengerState get _messenger => ScaffoldMessenger.of(context);
+  // Kept, not looked up when needed: a refusal is said after the screen is gone.
+  late AppLocalizations _l10n;
+  late ScaffoldMessengerState _messenger;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _l10n = AppLocalizations.of(context);
+    _messenger = ScaffoldMessenger.of(context);
+  }
 
   void _onSearchChanged(String q) {
     _debounce.run(q, (trimmed) {
@@ -94,13 +102,8 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
 
   void _snack(String msg) => _messenger.snack(msg);
 
-  /// Both halves of a failed action: the sentence, and the record that somebody
-  /// was stopped. Unmounted — the screen was left while the request was in
-  /// flight — there is neither a messenger nor an `l10n` to resolve, so only
-  /// the record is written, marked as one that reached nobody.
-  void _failed(AppApiException e, String action, {String? message}) => mounted
-      ? showApiFailure(_messenger, e, _l10n, action: action, message: message)
-      : recordActionFailure(e, action: action, shown: false);
+  void _failed(AppApiException e, String action, {String? message}) =>
+      showApiFailure(_messenger, e, _l10n, action: action, message: message);
 
   @override
   Widget build(BuildContext context) {
@@ -1044,7 +1047,7 @@ class _FileManagerScreenState extends ConsumerState<FileManagerScreen> {
     } on AppApiException catch (e) {
       // A billing server refuses the job for want of a cost center; the
       // queue's own wording says what to do about it.
-      _failed(e, action, message: mounted ? queueRefusal(_l10n, e) : null);
+      _failed(e, action, message: queueRefusal(_l10n, e));
       return false;
     }
   }

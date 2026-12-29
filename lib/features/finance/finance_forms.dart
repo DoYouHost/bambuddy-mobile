@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,6 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/server_refusal.dart';
 import '../../providers.dart';
 import '../common/api_failure_snack.dart';
-import '../common/own_route.dart';
 import '../stats/stats_providers.dart' show statsUsersProvider;
 import 'finance_providers.dart';
 

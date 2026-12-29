@@ -290,7 +290,7 @@ class _ArchiveOutcomeRowState extends ConsumerState<ArchiveOutcomeRow> {
       }
     } on AppApiException catch (e) {
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: next == null
