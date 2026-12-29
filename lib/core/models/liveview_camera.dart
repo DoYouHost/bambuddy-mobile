@@ -1,3 +1,5 @@
+import 'json_utils.dart';
+
 /// The two live-view cameras of a printer that has both (server #3870).
 enum LiveviewCamera {
   chamber('chamber'),
@@ -8,12 +10,8 @@ enum LiveviewCamera {
   final String wire;
 
   /// Null for a name this build does not know.
-  static LiveviewCamera? fromWire(Object? value) {
-    for (final camera in values) {
-      if (camera.wire == value) return camera;
-    }
-    return null;
-  }
+  static LiveviewCamera? fromWire(Object? value) =>
+      enumByWire(values, value, (c) => c.wire);
 
   /// The cameras of a `cameras` list, unknown names dropped. Null for no list,
   /// which is a server that does not send one.

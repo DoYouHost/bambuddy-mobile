@@ -144,22 +144,6 @@ class _PurifierSheet extends ConsumerWidget {
   /// What the sheet was opened with, for a purifier that goes away under it.
   final AirPurifierState purifier;
 
-  Future<void> _send(
-    BuildContext context,
-    WidgetRef ref,
-    AirPurifierMode mode,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final l10n = AppLocalizations.of(context);
-    final result = await ref
-        .read(controlsProvider.notifier)
-        .setAirPurifierMode(printerId, mode);
-    if (!context.mounted) return;
-    if (result.isOk) navigator.pop();
-    snackOutcome(messenger, result, l10n);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = DashTokens.of(context);
@@ -250,7 +234,13 @@ class _PurifierSheet extends ConsumerWidget {
                     id: 'air_purifier.mode',
                     mono: false,
                     selected: mode == m,
-                    onTap: enabled ? () => _send(context, ref, m) : null,
+                    onTap: enabled
+                        ? () => _sendAndClose(
+                            context,
+                            ref,
+                            (n) => n.setAirPurifierMode(printerId, m),
+                          )
+                        : null,
                   ),
               ],
             ),

@@ -273,18 +273,12 @@ class _PandaBreathSheetState extends ConsumerState<_PandaBreathSheet> {
 
   Future<void> _send(
     Future<ActionOutcome> Function(ControlsNotifier n, int id) command,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
-    final l10n = AppLocalizations.of(context);
-    final result = await command(
-      ref.read(controlsProvider.notifier),
-      widget.printerId,
-    );
-    if (!mounted) return;
-    if (result.isOk) navigator.pop();
-    snackOutcome(messenger, result, l10n, fallback: l10n.pandaBreathSent);
-  }
+  ) => _sendAndClose(
+    context,
+    ref,
+    (n) => command(n, widget.printerId),
+    done: AppLocalizations.of(context).pandaBreathSent,
+  );
 
   @override
   Widget build(BuildContext context) {

@@ -7,7 +7,7 @@ import '../../core/models/liveview_camera.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
+import '../common/outcome_snack.dart';
 import '../dashboard/controls_providers.dart';
 import '../dashboard/providers.dart';
 import '../dashboard/ws_providers.dart';
@@ -59,9 +59,7 @@ void sayLiveviewResult(
         ),
       );
     case final failed:
-      if (failed.messageFor(l10n) case final message?) {
-        messenger.snack(message, clearQueue: true);
-      }
+      snackOutcome(messenger, failed, l10n);
   }
 }
 

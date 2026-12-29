@@ -155,3 +155,20 @@ class _HeldWhen extends StatelessWidget {
     ),
   );
 }
+
+/// Sends a sheet's command. One that went through closes the sheet and says
+/// [done]; a refused one says why and keeps it open.
+Future<void> _sendAndClose(
+  BuildContext context,
+  WidgetRef ref,
+  Future<ActionOutcome> Function(ControlsNotifier controls) command, {
+  String? done,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context);
+  final result = await command(ref.read(controlsProvider.notifier));
+  if (!context.mounted) return;
+  // Dismissed meanwhile, the sheet is still mounted while it slides away.
+  if (result.isOk) closeOwnRoute(context);
+  snackOutcome(messenger, result, l10n, fallback: done);
+}

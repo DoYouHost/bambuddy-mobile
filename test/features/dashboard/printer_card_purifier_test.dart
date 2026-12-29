@@ -206,6 +206,23 @@ void main() {
     expect(find.text('Auto · $_pm12'), findsOneWidget);
   });
 
+  testWidgets('dismissed just before the answer, only the sheet goes', (
+    tester,
+  ) async {
+    final held = commands.gate = Completer<void>();
+    await pump(tester);
+    await open(tester);
+    await tester.tap(chip(pl.airPurifierModeMax));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(byLogId('air_purifier.mode'), findsNothing);
+    expect(find.byType(PrinterCard), findsOneWidget);
+  });
+
   testWidgets('a session that may not control reads but cannot switch', (
     tester,
   ) async {

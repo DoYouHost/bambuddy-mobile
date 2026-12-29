@@ -2951,8 +2951,8 @@ class DemoBackend {
   /// then a purifier on the printer.
   DemoResult _airPurifierCommand(int pid, String? wire) {
     if (wire == null) return demoRefuse(422, 'Field required: mode');
-    final mode = AirPurifierMode.values.where((m) => m.wire == wire);
-    if (mode.isEmpty) {
+    final mode = enumByWire(AirPurifierMode.values, wire, (m) => m.wire);
+    if (mode == null) {
       return demoRefuse(
         400,
         "Mode must be 'auto', 'max', 'standard', 'silent' or 'off'",
@@ -2961,7 +2961,7 @@ class DemoBackend {
     if (pid != _purifierPrinterId) {
       return demoRefuse(400, 'This printer does not report an air purifier');
     }
-    _purifierMode = mode.single;
+    _purifierMode = mode;
     return demoOk(const {'success': true});
   }
 
