@@ -40,15 +40,6 @@ class _Server extends PrintersRepository {
   }
 }
 
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-
-  void report(String state) => this.state = {
-    1: PrinterStatus(id: 1, connected: true, state: state, gcodeFile: 'a'),
-  };
-}
-
 CurrentUser _user(Set<String> permissions) => CurrentUser(
   id: 2,
   username: 'anna',
@@ -97,7 +88,7 @@ void main() {
             printerCardLayoutOverride(layout),
             currentUserOverride(user ?? _ownOnly),
             printersRepositoryProvider.overrideWithValue(server),
-            printerStatusesProvider.overrideWith(_Statuses.new),
+            printerStatusesProvider.overrideWith(FixedStatuses.new),
             cameraTokenProvider.overrideWith((ref) async {
               minted++;
               return 'tok';
@@ -124,8 +115,8 @@ void main() {
   }
 
   Future<void> report(WidgetTester tester, String state) async {
-    (container.read(printerStatusesProvider.notifier) as _Statuses).report(
-      state,
+    (container.read(printerStatusesProvider.notifier) as FixedStatuses).put(
+      PrinterStatus(id: 1, connected: true, state: state, gcodeFile: 'a'),
     );
     // The status, the question it raises, the answer.
     for (var i = 0; i < 4; i++) {

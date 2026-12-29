@@ -28,15 +28,6 @@ class _Server extends PrintersRepository {
   }
 }
 
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-
-  void report(String state, {String? file}) => this.state = {
-    1: PrinterStatus(id: 1, connected: true, state: state, gcodeFile: file),
-  };
-}
-
 CurrentUser _user(Set<String> permissions) => CurrentUser(
   id: 2,
   username: 'anna',
@@ -59,7 +50,7 @@ void main() {
         retry: neverRetry,
         overrides: [
           printersRepositoryProvider.overrideWithValue(server),
-          printerStatusesProvider.overrideWith(_Statuses.new),
+          printerStatusesProvider.overrideWith(FixedStatuses.new),
           currentUserOverride(user),
         ],
       );
@@ -71,9 +62,8 @@ void main() {
   );
 
   CameraAccess after(String state, {String? file}) {
-    (c.read(printerStatusesProvider.notifier) as _Statuses).report(
-      state,
-      file: file,
+    (c.read(printerStatusesProvider.notifier) as FixedStatuses).put(
+      PrinterStatus(id: 1, connected: true, state: state, gcodeFile: file),
     );
     time.elapse(Duration.zero);
     return c.read(cameraAccessProvider(1));
