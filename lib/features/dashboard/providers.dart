@@ -203,15 +203,19 @@ class DashboardNotifier extends Notifier<DashboardState> {
     _poll(_generation);
   }
 
+  /// Whether an answer comes too late to count: the dashboard is gone, another
+  /// server is in use, a newer poll was answered, or the app went to the
+  /// background, where the service has the feed ([resumePolling] asks again).
+  bool _outdated(int poll, int generation) =>
+      !ref.mounted || _paused || generation != _generation || poll < _answered;
+
   Future<void> _poll(int generation) async {
     final repo = ref.read(printersRepositoryProvider);
     final poll = ++_asked;
     try {
       final askedAt = clock.now();
       final data = await repo.fetchAll();
-      if (!ref.mounted) return;
-      if (generation != _generation) return; // result from previous life
-      if (poll < _answered) return; // overtaken by a newer roster
+      if (_outdated(poll, generation)) return;
       _answered = poll;
       // Hook into shared statuses map: polling feeds same provider as WS,
       // so PrintMonitor catches changes also on REST fallback (not just live
@@ -221,13 +225,14 @@ class DashboardNotifier extends Notifier<DashboardState> {
           .ingestPoll(data, askedAt: askedAt);
       state = DashboardState(printers: data);
     } on AuthException {
-      if (!ref.mounted) return;
-      if (generation != _generation) return;
+      if (_outdated(poll, generation)) return;
+      // An older roster still on its way must not undo this: the timer is off.
+      _answered = poll;
       _timer?.cancel();
       state = DashboardState(printers: state.printers, authExpired: true);
     } on AppApiException catch (e) {
-      if (!ref.mounted) return;
-      if (generation != _generation || poll < _answered) return;
+      // Not counted as answered: a roster that arrives after it is news.
+      if (_outdated(poll, generation)) return;
       ref.read(printerStatusesProvider.notifier).lostContact();
       state = DashboardState(printers: state.printers, error: e);
     }

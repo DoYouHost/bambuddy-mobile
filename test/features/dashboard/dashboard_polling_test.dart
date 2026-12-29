@@ -124,6 +124,11 @@ void main() {
       (Completer<List<PrinterWithStatus>> c) =>
           c.completeError(const NetworkException(AppErrorCode.connectionError)),
     ),
+    (
+      'expired session',
+      (Completer<List<PrinterWithStatus>> c) =>
+          c.completeError(const AuthException(AppErrorCode.unauthorized)),
+    ),
   ]) {
     test('a late $name to an older poll does not undo a newer roster', () {
       fakeAsync((async) {
@@ -144,9 +149,80 @@ void main() {
         final state = container.read(dashboardProvider);
         expect(state.printers?.single.printer.name, 'new');
         expect(state.error, isNull);
+        expect(state.authExpired, isFalse);
       });
     });
   }
+
+  test('an expired session is not undone by an older roster', () {
+    fakeAsync((async) {
+      final container = makeContainer();
+      addTearDown(container.dispose);
+      async.flushMicrotasks();
+      final held = repo.held = [];
+      container.read(dashboardProvider.notifier)
+        ..reread()
+        ..reread();
+      async.flushMicrotasks();
+      held[1].completeError(const AuthException(AppErrorCode.unauthorized));
+      async.flushMicrotasks();
+      held[0].complete(const []);
+      async.flushMicrotasks();
+      expect(container.read(dashboardProvider).authExpired, isTrue);
+    });
+  });
+
+  test('a roster that arrives after a newer failure is still shown', () {
+    fakeAsync((async) {
+      final container = makeContainer();
+      addTearDown(container.dispose);
+      async.flushMicrotasks();
+      final held = repo.held = [];
+      container.read(dashboardProvider.notifier)
+        ..reread()
+        ..reread();
+      async.flushMicrotasks();
+      held[1].completeError(
+        const NetworkException(AppErrorCode.connectionError),
+      );
+      async.flushMicrotasks();
+      expect(container.read(dashboardProvider).error, isNotNull);
+      held[0].complete(const [
+        PrinterWithStatus(printer: Printer(id: 1, name: 'late')),
+      ]);
+      async.flushMicrotasks();
+      expect(container.read(dashboardProvider).error, isNull);
+      expect(container.read(dashboardProvider).printers, hasLength(1));
+    });
+  });
+
+  test('an answer that comes in the background is left to the return', () {
+    fakeAsync((async) {
+      final container = makeContainer();
+      addTearDown(container.dispose);
+      async.flushMicrotasks();
+      final held = repo.held = [];
+      final notifier = container.read(dashboardProvider.notifier)..reread();
+      async.flushMicrotasks();
+      notifier.pausePolling();
+      held[0].complete(const [
+        PrinterWithStatus(printer: Printer(id: 1, name: 'late')),
+      ]);
+      async.flushMicrotasks();
+      expect(container.read(dashboardProvider).printers, isEmpty);
+
+      notifier.resumePolling();
+      async.flushMicrotasks();
+      held[1].complete(const [
+        PrinterWithStatus(printer: Printer(id: 1, name: 'fresh')),
+      ]);
+      async.flushMicrotasks();
+      expect(
+        container.read(dashboardProvider).printers?.single.printer.name,
+        'fresh',
+      );
+    });
+  });
 
   for (final error in const <AppApiException>[
     NetworkException(AppErrorCode.connectionError),
