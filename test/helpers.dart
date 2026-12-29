@@ -5,6 +5,7 @@ import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_test_kit/app_test_kit.dart';
 import 'package:app_report_ui/app_report_ui.dart';
+import 'package:bambuddy_mobile/core/models/air_purifier.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/announcement.dart';
 import 'package:bambuddy_mobile/core/models/drying_plan.dart';
@@ -1187,6 +1188,10 @@ class RecordingCommands implements PrinterCommandsRepository {
   @override
   Future<void> setChamberTemperature(int id, int target) =>
       _do('chamber:$id:$target');
+  @override
+  Future<void> setAirPurifierMode(int id, AirPurifierMode mode) =>
+      _do('airPurifier:$id:${mode.wire}');
+
   @override
   Future<void> setAirductMode(int id, {required bool heating}) =>
       _do('airduct:$id:$heating');

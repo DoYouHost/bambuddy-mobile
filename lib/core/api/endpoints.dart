@@ -323,6 +323,12 @@ abstract final class Endpoints {
   static String pandaBreath(int printerId) =>
       '$apiPrefix/printers/$printerId/panda-breath';
 
+  /// The attached E1 Air Purifier's mode (server #4064). Query:
+  /// `mode=auto|max|standard|silent|off`; 400 without a purifier or a
+  /// connected printer. Offer it only for a status that carries `air_purifier`.
+  static String airPurifier(int printerId) =>
+      '$apiPrefix/printers/$printerId/air-purifier';
+
   /// Airduct flap mode. Query: `mode=cooling|heating`. Supported on
   /// P2S/X2D/H2* — gate via `supportsAirduct` first.
   static String airductMode(int printerId) =>

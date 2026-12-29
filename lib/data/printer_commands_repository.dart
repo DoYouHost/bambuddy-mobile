@@ -11,6 +11,7 @@ import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
 import '../core/models/drying_plan.dart';
 import '../core/models/external_slot.dart';
+import '../core/models/air_purifier.dart';
 import '../core/models/panda_breath.dart';
 
 /// Printer control commands — pause/resume/stop, light, speed, temperatures,
@@ -186,6 +187,10 @@ class PrinterCommandsRepository {
 
   Future<void> _pandaBreath(int printerId, Map<String, dynamic> change) =>
       _post(Endpoints.pandaBreath(printerId), data: change);
+
+  /// Only for a printer whose status carries `air_purifier`.
+  Future<void> setAirPurifierMode(int printerId, AirPurifierMode mode) =>
+      _post(Endpoints.airPurifier(printerId), query: {'mode': mode.wire});
 
   /// Airduct flap mode. Only call for models with an airduct (P2S/X2D/H2*).
   Future<void> setAirductMode(int printerId, {required bool heating}) => _post(

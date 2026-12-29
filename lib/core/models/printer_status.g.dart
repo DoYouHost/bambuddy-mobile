@@ -53,6 +53,7 @@ PrinterStatus _$PrinterStatusFromJson(Map<String, dynamic> json) =>
       nextPause: nextPauseFromJson(json['next_pause']),
       queuePreheat: queuePreheatFromJson(json['queue_preheat']),
       pandaBreath: pandaBreathFromJson(json['panda_breath']),
+      airPurifier: airPurifierFromJson(json['air_purifier']),
       toolSlots: _toToolSlotsOrNull(json['tool_slots']),
       position: _toPositionOrNull(json['position']),
       zOffset: toDoubleOrNull(json['z_offset']),

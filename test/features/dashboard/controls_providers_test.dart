@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/models/air_purifier.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:fake_async/fake_async.dart';
@@ -78,6 +79,53 @@ void main() {
     final pending = c.read(controlsProvider).pendingFor(1);
     expect(pending.speedLevel, isNull);
     expect(pending.isBusy(ControlAction.speed), isFalse);
+  });
+
+  test('air purifier: the mode shows at once and clears later', () {
+    fakeAsync((async) {
+      final fake = RecordingCommands()..gate = Completer<void>();
+      final c = _container(fake);
+      final notifier = c.read(controlsProvider.notifier);
+      PendingControls pending() => c.read(controlsProvider).pendingFor(8);
+
+      notifier.setAirPurifierMode(8, AirPurifierMode.max);
+      async.flushMicrotasks();
+      expect(pending().airPurifierMode, AirPurifierMode.max);
+      expect(pending().isBusy(ControlAction.airPurifier), isTrue);
+      // A second tap while the first is in flight: the latest mode shows.
+      notifier.setAirPurifierMode(8, AirPurifierMode.off);
+      async.flushMicrotasks();
+      expect(pending().airPurifierMode, AirPurifierMode.off);
+      // Another control's override does not drop it.
+      notifier.setLight(8, on: true);
+      notifier.setSpeed(8, 3);
+      notifier.setAirduct(8, heating: true);
+      async.flushMicrotasks();
+      expect(pending().airPurifierMode, AirPurifierMode.off);
+
+      fake.gate!.complete();
+      async.flushMicrotasks();
+      expect(pending().isBusy(ControlAction.airPurifier), isFalse);
+      expect(pending().airPurifierMode, AirPurifierMode.off);
+      async.elapse(const Duration(minutes: 1));
+      expect(pending().airPurifierMode, isNull);
+      expect(fake.calls.take(2), ['airPurifier:8:max', 'airPurifier:8:off']);
+    });
+  });
+
+  test('air purifier: a refusal takes the mode back', () async {
+    final fake = RecordingCommands()
+      ..error = const ApiException(AppErrorCode.badResponse);
+    final c = _container(fake);
+
+    final result = await c
+        .read(controlsProvider.notifier)
+        .setAirPurifierMode(8, AirPurifierMode.max);
+
+    expect(result.isOk, isFalse);
+    final pending = c.read(controlsProvider).pendingFor(8);
+    expect(pending.airPurifierMode, isNull);
+    expect(pending.isBusy(ControlAction.airPurifier), isFalse);
   });
 
   test('403 → refusal and a sticky control block', () async {

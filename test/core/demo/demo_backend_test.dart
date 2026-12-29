@@ -1,3 +1,4 @@
+import 'package:bambuddy_mobile/core/models/air_purifier.dart';
 import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/mixed_filament.dart';
@@ -413,6 +414,43 @@ void main() {
         commands.setPandaBreathOn(1, on: true),
         throwsA(isA<ApiException>()),
       );
+    });
+
+    test('the P3C has an air purifier, and its mode can be set', () async {
+      final repo = PrintersRepository(dio);
+      final commands = PrinterCommandsRepository(dio);
+      Future<AirPurifierState?> purifier(int id) async =>
+          (await repo.fetchAll())
+              .firstWhere((p) => p.printer.id == id)
+              .status
+              ?.airPurifier;
+
+      expect(await purifier(1), isNull);
+      final before = (await purifier(8))!.knownMode!;
+      addTearDown(() => commands.setAirPurifierMode(8, before));
+
+      await commands.setAirPurifierMode(8, AirPurifierMode.off);
+      final off = (await purifier(8))!;
+      expect(off.knownMode, AirPurifierMode.off);
+      expect(off.fanRpm, 0);
+      expect(off.tone, AirPurifierTone.off);
+
+      // The route's refusals: no purifier, then a mode it does not know.
+      await expectLater(
+        commands.setAirPurifierMode(1, AirPurifierMode.max),
+        throwsA(isA<ApiException>()),
+      );
+      for (final (query, status) in [
+        ({'mode': 'turbo'}, 400),
+        (<String, String>{}, 422),
+      ]) {
+        final answer = await dio.post<dynamic>(
+          Endpoints.airPurifier(8),
+          queryParameters: query,
+          options: Options(validateStatus: (_) => true),
+        );
+        expect(answer.statusCode, status, reason: '$query');
+      }
     });
 
     test('list + statuses parse; simulated print is running', () async {

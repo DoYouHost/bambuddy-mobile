@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/ams/slot_configuration.dart';
 import '../../core/api/action_outcome.dart';
 import '../../core/api/api_exceptions.dart';
+import '../../core/models/air_purifier.dart';
 import '../../core/models/ams_filament_preset.dart';
 import '../../core/models/panda_breath.dart';
 import '../../core/settings/server_profile.dart';
@@ -31,6 +32,7 @@ enum ControlAction {
   hms,
   ams,
   pandaBreath,
+  airPurifier,
 }
 
 /// The server permission a control route is gated on.
@@ -100,6 +102,7 @@ class PendingControls {
     this.tempTargets = const {},
     this.fanSpeeds = const {},
     this.airductHeating,
+    this.airPurifierMode,
     this.inFlight = const {},
   });
 
@@ -120,6 +123,9 @@ class PendingControls {
   /// Optimistic airduct mode (true = heating, false = cooling; null = none).
   final bool? airductHeating;
 
+  /// Optimistic air purifier mode (null = none).
+  final AirPurifierMode? airPurifierMode;
+
   /// Actions currently in flight to server.
   final Set<ControlAction> inFlight;
 
@@ -135,6 +141,7 @@ class PendingControls {
       tempTargets.isEmpty &&
       fanSpeeds.isEmpty &&
       airductHeating == null &&
+      airPurifierMode == null &&
       inFlight.isEmpty;
 
   PendingControls _copyWith({
@@ -143,6 +150,7 @@ class PendingControls {
     Map<String, int>? tempTargets,
     Map<String, int>? fanSpeeds,
     bool? airductHeating,
+    AirPurifierMode? airPurifierMode,
     Set<ControlAction>? inFlight,
   }) => PendingControls(
     light: light ?? this.light,
@@ -150,6 +158,7 @@ class PendingControls {
     tempTargets: tempTargets ?? this.tempTargets,
     fanSpeeds: fanSpeeds ?? this.fanSpeeds,
     airductHeating: airductHeating ?? this.airductHeating,
+    airPurifierMode: airPurifierMode ?? this.airPurifierMode,
     inFlight: inFlight ?? this.inFlight,
   );
 
@@ -161,6 +170,7 @@ class PendingControls {
     tempTargets: tempTargets,
     fanSpeeds: fanSpeeds,
     airductHeating: airductHeating,
+    airPurifierMode: airPurifierMode,
     inFlight: inFlight,
   );
 
@@ -170,6 +180,7 @@ class PendingControls {
     tempTargets: tempTargets,
     fanSpeeds: fanSpeeds,
     airductHeating: airductHeating,
+    airPurifierMode: airPurifierMode,
     inFlight: inFlight,
   );
 
@@ -179,6 +190,17 @@ class PendingControls {
     tempTargets: tempTargets,
     fanSpeeds: fanSpeeds,
     airductHeating: v,
+    airPurifierMode: airPurifierMode,
+    inFlight: inFlight,
+  );
+
+  PendingControls setAirPurifier(AirPurifierMode? v) => PendingControls(
+    light: light,
+    speedLevel: speedLevel,
+    tempTargets: tempTargets,
+    fanSpeeds: fanSpeeds,
+    airductHeating: airductHeating,
+    airPurifierMode: v,
     inFlight: inFlight,
   );
 
@@ -376,6 +398,17 @@ class ControlsNotifier extends Notifier<ControlsState> {
     rollback: (before, rolled) => rolled.setAirduct(before.airductHeating),
     clearKey: 'airduct',
   );
+
+  Future<ActionOutcome> setAirPurifierMode(int id, AirPurifierMode mode) =>
+      _run(
+        id,
+        ControlAction.airPurifier,
+        () => _repo.setAirPurifierMode(id, mode),
+        apply: (p) => p.setAirPurifier(mode),
+        rollback: (before, rolled) =>
+            rolled.setAirPurifier(before.airPurifierMode),
+        clearKey: 'airPurifier',
+      );
 
   /// Fan speed (%). [fan] is 'part', 'aux', or 'chamber'.
   Future<ActionOutcome> setFanSpeed(int id, String fan, int speed) => _run(
@@ -649,6 +682,8 @@ class ControlsNotifier extends Notifier<ControlsState> {
         updated = cur.setSpeed(null);
       } else if (field == 'airduct') {
         updated = cur.setAirduct(null);
+      } else if (field == 'airPurifier') {
+        updated = cur.setAirPurifier(null);
       } else if (field.startsWith('temp:')) {
         updated = cur.withTempTarget(field.substring('temp:'.length), null);
       } else if (field.startsWith('fan:')) {

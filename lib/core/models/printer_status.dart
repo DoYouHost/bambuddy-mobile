@@ -6,6 +6,7 @@ import '../ams/fts_routing.dart';
 import '../ams/slot_addressing.dart';
 import '../printers/model_registry.dart';
 import '../printers/nozzle_rack.dart';
+import 'air_purifier.dart';
 import 'next_pause.dart';
 import 'panda_breath.dart';
 import 'queue_preheat.dart';
@@ -70,6 +71,7 @@ class PrinterStatus {
     this.nextPause,
     this.queuePreheat,
     this.pandaBreath,
+    this.airPurifier,
     this.toolSlots,
     this.position,
     this.zOffset,
@@ -340,6 +342,13 @@ class PrinterStatus {
   @JsonKey(fromJson: pandaBreathFromJson)
   final PandaBreathState? pandaBreath;
 
+  /// The E1 Air Purifier attached to the printer, null without one and on a
+  /// server before #4064. **Not inherited by [mergedWith]**, as [pandaBreath]
+  /// is not. Unlike it, dropped by [_clearedIfOffline]: the printer is its only
+  /// source, so what an offline one reports is the server's stale cache.
+  @JsonKey(fromJson: airPurifierFromJson)
+  final AirPurifierState? airPurifier;
+
   /// Which AMS slot each hotend is fed from, keyed by extruder id (0 = right /
   /// main, 1 = left / deputy). Null on servers and printers that do not report
   /// it; [trayNow] is printer-wide and cannot answer the same question, because
@@ -469,6 +478,7 @@ class PrinterStatus {
     trayChangeLog,
     nextPause,
     pandaBreath,
+    airPurifier,
     queuePreheat,
     toolSlots,
     position,
@@ -569,6 +579,7 @@ class PrinterStatus {
       trayChangeLog: trayChangeLog ?? previous.trayChangeLog,
       nextPause: nextPause,
       pandaBreath: pandaBreath,
+      airPurifier: airPurifier,
       queuePreheat: queuePreheat,
       toolSlots: toolSlots ?? previous.toolSlots,
       position: position ?? previous.position,
@@ -589,6 +600,7 @@ class PrinterStatus {
     awaitingPlateClear: false,
     nextPause: nextPause,
     pandaBreath: pandaBreath,
+    airPurifier: airPurifier,
     queuePreheat: queuePreheat,
   ).mergedWith(this);
 

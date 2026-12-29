@@ -28,6 +28,7 @@ import '../models/queue_item.dart'
 import '../api/capabilities/server_flavor.dart';
 import '../models/server_label_printer.dart';
 import '../models/label_template.dart';
+import '../models/air_purifier.dart';
 import '../models/panda_breath.dart';
 import '../models/spool_label.dart';
 import '../app_context.dart';
@@ -312,6 +313,8 @@ class DemoBackend {
   final Map<int, double> _nozzleTarget = {};
   final Map<int, double> _bedTarget = {};
   final Map<int, int> _airductMode = {};
+  // The E1 Air Purifier of the P3C (#4064).
+  AirPurifierMode _purifierMode = AirPurifierMode.auto;
   // Fan overrides for the primary demo printer, keyed by fan id.
   final Map<String, int> _fanSpeeds = {};
   // AMS drying: the length of the cycle in minutes, keyed by ams id; what is left
@@ -691,6 +694,7 @@ class DemoBackend {
           }
         }
         if (at(2, 'panda-breath')) return _pandaBreathCommand(pid, body);
+        if (at(2, 'air-purifier')) return _airPurifierCommand(pid, q['mode']);
         if (at(2, 'airduct-mode')) {
           _airductMode[pid] = q['mode'] == 'heating' ? 1 : 0;
           return demoOk(const {'ok': true});
@@ -2806,6 +2810,8 @@ class DemoBackend {
     },
     // Written for every printer, null where none is bound, as the server does.
     'panda_breath': printerId == 2 ? _pandaBreathJson() : null,
+    // Likewise (#4064).
+    'air_purifier': printerId == _purifierPrinterId ? _purifierJson() : null,
     // Likewise (#3839).
     'queue_preheat': null,
     if (printerId == _preheatPrinterId && _preheating) ..._preheatStatus(),
@@ -2870,6 +2876,41 @@ class DemoBackend {
       'drying_running': drying,
       'drying_remaining_min': drying ? 95.0 : null,
     };
+  }
+
+  static const _purifierPrinterId = 8;
+
+  Map<String, dynamic> _purifierJson() => {
+    'mode': _purifierMode.wire,
+    'pm25': 12 + _wiggle(3, phase: 35).round(),
+    'fan_rpm': switch (_purifierMode) {
+      AirPurifierMode.off => 0,
+      AirPurifierMode.silent => 900,
+      AirPurifierMode.standard => 1500,
+      AirPurifierMode.auto => 1800,
+      AirPurifierMode.max => 2600,
+    },
+    'filter_used': 180,
+    'filter_life': 720,
+    'filter_used_percent': 25,
+  };
+
+  /// The route's checks in its order: the mode (422 when missing, else 400),
+  /// then a purifier on the printer.
+  DemoResult _airPurifierCommand(int pid, String? wire) {
+    if (wire == null) return demoRefuse(422, 'Field required: mode');
+    final mode = AirPurifierMode.values.where((m) => m.wire == wire);
+    if (mode.isEmpty) {
+      return demoRefuse(
+        400,
+        "Mode must be 'auto', 'max', 'standard', 'silent' or 'off'",
+      );
+    }
+    if (pid != _purifierPrinterId) {
+      return demoRefuse(400, 'This printer does not report an air purifier');
+    }
+    _purifierMode = mode.single;
+    return demoOk(const {'success': true});
   }
 
   /// Mirrors the route's checks in its order: the body's validation (422),
