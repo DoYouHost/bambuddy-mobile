@@ -5,6 +5,7 @@ import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/camera/liveview_switch.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
@@ -49,12 +50,25 @@ PrinterStatus _status({
   state: state,
 );
 
-({ProviderContainer c, RecordingCommands commands}) _setUp() {
+class _Profile extends ServerProfileNotifier {
+  @override
+  ServerProfile? build() =>
+      const ServerProfile(baseUrl: 'http://a.lan', authMode: AuthMode.none);
+
+  void move() => state = const ServerProfile(
+    baseUrl: 'http://b.lan',
+    authMode: AuthMode.none,
+  );
+}
+
+({ProviderContainer c, RecordingCommands commands}) _setUp({
+  bool watched = true,
+}) {
   final commands = RecordingCommands();
   final c = ProviderContainer(
     retry: neverRetry,
     overrides: [
-      fakeServerProfileOverride(),
+      serverProfileProvider.overrideWith(_Profile.new),
       printerCommandsRepositoryProvider.overrideWithValue(commands),
       wsClientProvider.overrideWith((ref) {
         final client = WsClient(
@@ -69,7 +83,7 @@ PrinterStatus _status({
   );
   addTearDown(c.dispose);
   // Watched, as by a screen.
-  c.listen(liveviewSwitchProvider, (_, _) {});
+  if (watched) c.listen(liveviewSwitchProvider, (_, _) {});
   return (c: c, commands: commands);
 }
 
@@ -171,6 +185,49 @@ void main() {
           .switchTo(1, _chamber);
       expect(result, isNull);
       expect(t.commands.calls, isEmpty);
+    });
+
+    for (final watched in [true, false]) {
+      test('"try again" never reaches another server (watched: $watched)', () {
+        fakeAsync((async) {
+          final t = _setUp(watched: watched);
+          _poll(t.c, _status());
+          t.commands.error = _notConfirmed;
+          final notifier = t.c.read(liveviewSwitchProvider.notifier);
+          LiveviewResult? failed;
+          notifier.switchTo(1, _birdseye).then((r) => failed = r);
+          async.flushMicrotasks();
+
+          (t.c.read(serverProfileProvider.notifier) as _Profile).move();
+          LiveviewResult? again;
+          notifier.retry(1, failed!).then((r) => again = r);
+          async.flushMicrotasks();
+          expect(again, isNull);
+          expect(t.commands.calls, hasLength(1));
+        });
+      });
+    }
+
+    test('a 504 the status already answered outlives an older poll', () {
+      fakeAsync((async) {
+        final t = _setUp();
+        _poll(t.c, _status());
+        t.commands
+          ..gate = Completer<void>()
+          ..error = _notConfirmed;
+        t.c.read(liveviewSwitchProvider.notifier).switchTo(1, _birdseye);
+        async.elapse(const Duration(seconds: 1));
+        final askedAt = clock.now();
+        async.elapse(const Duration(seconds: 1));
+        _poll(t.c, _status(active: _birdseye), askedAt: clock.now());
+        async.elapse(const Duration(seconds: 1));
+        t.commands.gate!.complete();
+        async.flushMicrotasks();
+        expect(_state(t.c).last!.outcome.isOk, isTrue);
+
+        _poll(t.c, _status(), askedAt: askedAt);
+        expect(_live(t.c), _birdseye);
+      });
     });
 
     test('a poll asked before the switch cannot flip it back', () {

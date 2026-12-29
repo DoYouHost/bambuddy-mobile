@@ -49,6 +49,30 @@ class _Dashboard extends FixedDashboard {
   void read(DashboardState next) => state = next;
 }
 
+var _snacks = 0;
+
+/// Counts what is said: a snack repeated at once looks like one.
+class _CountingMessenger extends ScaffoldMessenger {
+  const _CountingMessenger({required super.child});
+
+  @override
+  ScaffoldMessengerState createState() => _CountingMessengerState();
+}
+
+class _CountingMessengerState extends ScaffoldMessengerState {
+  @override
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showSnackBar(
+    SnackBar snackBar, {
+    AnimationStyle? snackBarAnimationStyle,
+  }) {
+    _snacks++;
+    return super.showSnackBar(
+      snackBar,
+      snackBarAnimationStyle: snackBarAnimationStyle,
+    );
+  }
+}
+
 class _Opener extends StatelessWidget {
   const _Opener(this.screen);
 
@@ -112,7 +136,8 @@ void main() {
       // The page underneath has a Scaffold, as the shell does: a snack stays.
       pushed ? const Scaffold(body: _Opener(screen)) : screen,
       overrides: overrides,
-      builder: textScaled(scale),
+      builder: (context, child) =>
+          _CountingMessenger(child: textScaled(scale)(context, child)),
     );
     if (pushed) {
       await tester.tap(find.text('open'));
@@ -223,6 +248,31 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
     },
   );
+
+  testWidgets('"Try again" with the camera reopened is answered once', (
+    tester,
+  ) async {
+    commands.error = const ApiException(
+      AppErrorCode.badResponse,
+      statusCode: 504,
+    );
+    await pump(tester, pushed: true);
+    await tester.tap(segment('BirdsEye'));
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    expect(find.byType(CameraView), findsOneWidget);
+
+    commands.error = null;
+    _snacks = 0;
+    await tester.tap(find.text(pl.retry));
+    await settle(tester);
+    expect(_snacks, 1);
+    expect(find.text(pl.liveviewSwitched('BirdsEye')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 11));
+  });
 
   testWidgets('an unread roster offers no switch: the camera may be external', (
     tester,

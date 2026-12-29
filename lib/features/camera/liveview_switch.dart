@@ -42,6 +42,9 @@ class LiveviewResult {
 
   final LiveviewCamera camera;
   final ActionOutcome outcome;
+
+  /// Set by whoever tells the user, so that it is told once.
+  bool said = false;
 }
 
 /// The switching of one printer's live view from this app.
@@ -131,6 +134,9 @@ class LiveviewSwitchNotifier extends Notifier<Map<int, LiveviewSwitchState>> {
       if (_isLate(e) &&
           ref.read(printerStatusesProvider)[printerId]?.activeCamera ==
               camera) {
+        ref
+            .read(printerStatusesProvider.notifier)
+            .liveviewSwitched(printerId, camera);
         return _settle(printerId, attempt, camera, ActionOutcome.ok);
       }
       final outcome = ActionOutcome.failed(e, action: 'printer.liveview');
@@ -146,6 +152,13 @@ class LiveviewSwitchNotifier extends Notifier<Map<int, LiveviewSwitchState>> {
   /// The printer has not confirmed in time, but may still switch.
   bool _isLate(Object? error) =>
       error is ApiException && error.statusCode == 504;
+
+  /// [switchTo] again after [failed]. Its button outlives the screen, so it does
+  /// nothing once that is old news: another switch, or another server.
+  Future<LiveviewResult?> retry(int printerId, LiveviewResult failed) async =>
+      identical(state[printerId]?.last, failed)
+      ? switchTo(printerId, failed.camera)
+      : null;
 
   LiveviewResult _settle(
     int printerId,

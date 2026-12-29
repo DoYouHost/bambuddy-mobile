@@ -35,17 +35,17 @@ class SpoolBuddyDevicesNotifier extends AsyncNotifier<List<SpoolBuddyDevice>> {
       ref.watch(spoolbuddyRepositoryProvider).devices();
 
   /// Takes over the weight the server confirmed. A list still being read may
-  /// predate the write, so it is read again too.
+  /// predate the write, and one that failed to is old: both are read again.
   void adopt(String deviceId, int grams) {
     final devices = state.value;
-    final reading = state.isLoading;
+    final stale = state.isLoading || state.hasError;
     if (devices != null) {
       state = AsyncData([
         for (final d in devices)
           d.deviceId == deviceId ? d.withScanStartWeight(grams) : d,
       ]);
     }
-    if (reading || devices == null) ref.invalidateSelf();
+    if (stale || devices == null) ref.invalidateSelf();
   }
 }
 

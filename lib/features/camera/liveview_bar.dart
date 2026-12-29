@@ -87,6 +87,8 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
     int printerId,
     LiveviewResult result,
   ) {
+    if (result.said) return;
+    result.said = true;
     final camera = result.camera;
     switch (result.outcome) {
       case ActionOk():
@@ -103,9 +105,8 @@ class _LiveviewBarState extends ConsumerState<LiveviewBar> {
           action: SnackBarAction(
             label: l10n.retry,
             onPressed: () async {
-              final again = await switches.switchTo(printerId, camera);
-              // While the screen is up, its listener says it.
-              if (again != null && !mounted && messenger.mounted) {
+              final again = await switches.retry(printerId, result);
+              if (again != null && messenger.mounted) {
                 _sayOn(messenger, l10n, switches, printerId, again);
               }
             },

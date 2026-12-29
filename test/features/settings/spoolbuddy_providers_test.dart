@@ -29,11 +29,15 @@ class _Repo extends SpoolBuddyRepository {
 
   /// Holds every read open until completed.
   Completer<void>? gate;
+  var unreadable = false;
 
   @override
   Future<List<SpoolBuddyDevice>> devices() async {
     reads++;
     await gate?.future;
+    if (unreadable) {
+      throw const NetworkException(AppErrorCode.serverUnreachable);
+    }
     return list;
   }
 
@@ -291,6 +295,22 @@ void main() {
       time.flushMicrotasks();
       expect(edit(container), isNull);
       expect(devices().first.scanStartWeight, 20);
+    });
+  });
+
+  test('a list that could not be read again is retried after a save', () {
+    run((time, container, repo, devices) {
+      repo.unreadable = true;
+      container.invalidate(spoolbuddyDevicesProvider);
+      time.elapse(Duration.zero);
+      expect(container.read(spoolbuddyDevicesProvider).hasError, isTrue);
+
+      repo.unreadable = false;
+      notifier(container).step(devices().first, up: true);
+      time.elapse(_debounce);
+      repo.answers.single.complete(25);
+      time.elapse(Duration.zero);
+      expect(repo.reads, 3);
     });
   });
 
