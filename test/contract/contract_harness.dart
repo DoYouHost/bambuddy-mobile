@@ -533,6 +533,12 @@ Future<T> pollUntil<T extends Object>(
   }
 }
 
+/// Whether an answer is Printbuddy giving up on a slow Klipper: a bare 500
+/// after its 5 s Moonraker timeout, whether or not the command landed. A 500
+/// that comes sooner is another fault.
+bool moonrakerTimedOut(int? status, Duration elapsed) =>
+    status == 500 && elapsed >= const Duration(seconds: 4);
+
 /// Restarts the simulated Klipper when it is not ready. On a loaded machine it
 /// drops into `shutdown` (*Timer too close*), and only a new process gets it
 /// back: `FIRMWARE_RESTART` hangs its Moonraker. For the `setUp` of a group that
@@ -590,7 +596,8 @@ Future<void> recoverKlipper(Dio dio, int printerId) async {
       within: const Duration(seconds: 60),
     );
     // Printbuddy asks every 5 s, and until then repeats what the dead one said.
-    await Future<void>.delayed(const Duration(seconds: 6));
+    // Two polls long: on a loaded machine one can be late.
+    await Future<void>.delayed(const Duration(seconds: 11));
   }
   await pollUntil(
     'Printbuddy to see Klipper',

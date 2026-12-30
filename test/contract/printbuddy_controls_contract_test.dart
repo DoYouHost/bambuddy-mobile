@@ -1,9 +1,10 @@
-// A Klipper restart in `setUp` counts against each test's time.
-@Timeout(Duration(minutes: 3))
+// A Klipper restart in `setUp` and up to three slow answers a movement.
+@Timeout(Duration(minutes: 5))
 library;
 
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/printers/printer_traits.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +39,7 @@ void main() {
     // The server resets the keep-alive connection after one of its bare 500s
     // (an unhandled `AttributeError`), so the request that follows one is asked
     // again on a new connection.
-    Future<int?> call(int id, String method, String path) async {
+    Future<int?> send(int id, String method, String path) async {
       Future<int?> once() async => (await dio.request<Object>(
         '${Endpoints.printer(id)}/$path',
         options: Options(method: method, validateStatus: (_) => true),
@@ -48,6 +49,20 @@ void main() {
       } on DioException catch (e) {
         if (e.type != DioExceptionType.unknown) rethrow;
         return once();
+      }
+    }
+
+    /// Asks again while Klipper is too slow to answer: a repeated jog moves a
+    /// simulated axis twice, and only the status is asserted.
+    Future<int?> call(Printer printer, String method, String path) async {
+      for (var attempt = 1; ; attempt++) {
+        final sent = Stopwatch()..start();
+        final status = await send(printer.id, method, path);
+        if (attempt == 3 ||
+            printer.provider != PrinterProvider.klipper ||
+            !moonrakerTimedOut(status, sent.elapsed)) {
+          return status;
+        }
       }
     }
 
@@ -85,7 +100,7 @@ void main() {
           agrees(
             'print-speed',
             traits.canSetSpeed,
-            await call(printer.id, 'POST', 'print-speed?mode=2'),
+            await call(printer, 'POST', 'print-speed?mode=2'),
           );
         });
 
@@ -93,7 +108,7 @@ void main() {
           agrees(
             'print/objects',
             traits.canSkipObjects,
-            await call(printer.id, 'GET', 'print/objects'),
+            await call(printer, 'GET', 'print/objects'),
           );
         });
 
@@ -101,12 +116,12 @@ void main() {
           agrees(
             'temperature/nozzle',
             traits.canSetNozzleTemp,
-            await call(printer.id, 'POST', 'temperature/nozzle?target=0'),
+            await call(printer, 'POST', 'temperature/nozzle?target=0'),
           );
           agrees(
             'temperature/bed',
             traits.canSetBedTemp,
-            await call(printer.id, 'POST', 'temperature/bed?target=0'),
+            await call(printer, 'POST', 'temperature/bed?target=0'),
           );
         });
 
@@ -114,12 +129,12 @@ void main() {
           agrees(
             'fan part',
             traits.canSetFanOf('part'),
-            await call(printer.id, 'POST', 'fan-speed?fan=part&speed=0'),
+            await call(printer, 'POST', 'fan-speed?fan=part&speed=0'),
           );
           agrees(
             'fan aux2',
             traits.canSetFanOf('aux2'),
-            await call(printer.id, 'POST', 'fan-speed?fan=aux2&speed=0'),
+            await call(printer, 'POST', 'fan-speed?fan=aux2&speed=0'),
           );
         });
 
@@ -128,7 +143,7 @@ void main() {
           agrees(
             'home-axes',
             traits.canSendGcode,
-            await call(printer.id, 'POST', 'home-axes?axes=all'),
+            await call(printer, 'POST', 'home-axes?axes=all'),
           );
           for (final path in [
             'xy-jog?x=1&y=0',
@@ -142,7 +157,7 @@ void main() {
             agrees(
               path,
               traits.canSendGcode,
-              await call(printer.id, 'POST', path),
+              await call(printer, 'POST', path),
             );
           }
         });
