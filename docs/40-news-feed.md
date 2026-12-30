@@ -25,10 +25,10 @@ request to the host at all**: the notifier returns `null` before a client is eve
 
 ## How it is judged
 
-- **Keys**: `lib/core/news/news_keys.dart` holds the main key and a spare, both public
+- **Keys**: `newsTrustedKeys` in `app_news_ui` holds the main key and a spare, both public
   halves, each an Ed25519 and an ML-DSA-87 key that count only together. The spare is
   there from the first release on purpose: the app trusts only what it was built with,
-  so a key introduced after a leak would reach nobody. `news_keys_test.dart` pins their
+  so a key introduced after a leak would reach nobody. `open_news_client_test.dart` there pins their
   ids to the ones `keygen` printed.
 - **Targeting**: a post names an app version range and a window (`not_before`,
   `not_after`). `newsPostsProvider` applies them with the clock (`clock.now()`, never

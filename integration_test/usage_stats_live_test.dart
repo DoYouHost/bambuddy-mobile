@@ -1,7 +1,6 @@
 import 'package:app_usage/app_usage.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
-import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
-import 'package:bambuddy_mobile/core/usage/usage_stats.dart';
 import 'package:bambuddy_mobile/features/shell/root_scaffold.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:clock/clock.dart';

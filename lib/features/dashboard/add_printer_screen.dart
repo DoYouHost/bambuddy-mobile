@@ -83,7 +83,8 @@ class AddPrinterScreen extends ConsumerStatefulWidget {
   ConsumerState<AddPrinterScreen> createState() => _AddPrinterScreenState();
 }
 
-class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
+class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen>
+    with FormSubmission {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
   final _ip = TextEditingController();
@@ -123,8 +124,6 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   /// What this provider asks for; null for a Bambu and for a provider this
   /// build has no form for.
   ProviderFormSpec? get _spec => formSpecOf(_provider);
-  bool _busy = false;
-  String? _error;
 
   // Discovery (SSDP + subnet scan).
   DiscoveryInfo? _discovery;
@@ -355,8 +354,8 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     if (_editing) return _checkThenSave();
     final (:providers, :messenger) = detachFrom(context);
     setState(() {
-      _busy = true;
-      _error = null;
+      submitting = true;
+      error = null;
     });
     try {
       await ref
@@ -389,13 +388,13 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       messenger.snack(l10n.addPrinterSuccess);
       if (mounted) closeOwnRoute(context);
     } on CreatePrinterException catch (e) {
-      _refused(_failureText(l10n, e), messenger);
+      refuse(messenger, _failureText(l10n, e));
     } on AuthException {
-      _refused(l10n.addPrinterErrForbidden, messenger);
+      refuse(messenger, l10n.addPrinterErrForbidden);
     } on AppApiException {
-      _refused(l10n.addPrinterErrGeneric, messenger);
+      refuse(messenger, l10n.addPrinterErrGeneric);
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => submitting = false);
     }
   }
 
@@ -406,8 +405,8 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   Future<void> _checkThenSave() async {
     if (!_bambuChecks) return _saveEdit();
     setState(() {
-      _busy = true;
-      _error = null;
+      submitting = true;
+      error = null;
     });
     PrinterDiagnosticResult? failed;
     try {
@@ -423,13 +422,13 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       // Diagnostic infrastructure failed — save without it, as the web does.
     } catch (_) {
       // Anything else still propagates, but must not leave the form locked.
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => submitting = false);
       rethrow;
     }
     if (!mounted) return;
     if (failed != null) {
       setState(() {
-        _busy = false;
+        submitting = false;
         _saveWarning = failed;
       });
       return;
@@ -447,8 +446,8 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
     // The warning stays up until the save lands, so a refused save can be
     // retried without running the checks again — as on the web.
     setState(() {
-      _busy = true;
-      _error = null;
+      submitting = true;
+      error = null;
     });
     try {
       await repository.updatePrinter(
@@ -489,19 +488,9 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       // A 403 here can carry its own sentence (moving a printer between
       // locations that groups are tied to is admin-only), which `localized`
       // quotes.
-      _refused(e.localized(l10n), messenger);
+      refuse(messenger, e.localized(l10n));
     } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// Above the button while the form is on screen, else at the bottom of
-  /// whatever is.
-  void _refused(String text, ScaffoldMessengerState messenger) {
-    if (mounted) setState(() => _error = text);
-    final seen = mounted && ownRouteShown(context);
-    if (!seen) {
-      messenger.snack(text);
+      if (mounted) setState(() => submitting = false);
     }
   }
 
@@ -636,7 +625,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       value: _autoArchive,
-                      onChanged: _busy
+                      onChanged: submitting
                           ? null
                           : (v) => setState(() => _autoArchive = v ?? true),
                       activeColor: t.accentGreen,
@@ -666,11 +655,11 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                     const SizedBox(height: DashSpace.xs),
                     if (_bambuChecks) _diagnosticSection(t, l10n),
                     const SizedBox(height: DashSpace.lg),
-                    if (_error != null)
+                    if (error != null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: DashSpace.md),
                         child: Text(
-                          _error!,
+                          error!,
                           style: t.body.copyWith(color: t.dangerInk),
                         ),
                       ),
@@ -679,8 +668,8 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
                     else
                       FilledButton(
                         style: dashPrimaryButtonStyle(t),
-                        onPressed: _busy ? null : _submit,
-                        child: _busy
+                        onPressed: submitting ? null : _submit,
+                        child: submitting
                             ? const DashSpinner(size: DashSize.d20)
                             : Text(
                                 _editing
@@ -848,7 +837,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
         label: Text(l10n.addPrinterType),
         textStyle: _fieldTextStyle(t),
         initialSelection: _provider,
-        enabled: !_busy && !_scanning,
+        enabled: !submitting && !_scanning,
         onSelected: (p) {
           if (p == null || p == _provider) return;
           // What a scan found belongs to the kind it looked for.
@@ -904,7 +893,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           id: 'add_printer.location',
           controller: _location,
           filterable: true,
-          enabled: !_busy,
+          enabled: !submitting,
           label: Text(l10n.addPrinterLocation),
           helperText: l10n.addPrinterLocationOptional,
           textStyle: _fieldTextStyle(t),
@@ -921,7 +910,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: _busy ? null : () => context.push('/locations'),
+              onPressed: submitting ? null : () => context.push('/locations'),
               icon: const Icon(Icons.place_outlined),
               label: Text(l10n.printerLocationsManage),
             ).tagged('add_printer.manage_locations'),
@@ -938,7 +927,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       controlAffinity: ListTileControlAffinity.leading,
       // Ticked means "in maintenance", the inverse of the server's flag.
       value: !_isActive,
-      onChanged: _busy
+      onChanged: submitting
           ? null
           : (v) => setState(() => _isActive = !(v ?? false)),
       activeColor: t.accentGreen,
@@ -1029,7 +1018,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       helperText: l10n.editPrinterDetectionCameraHelp,
       textStyle: _fieldTextStyle(t),
       initialSelection: _detectionCamera,
-      enabled: !_busy,
+      enabled: !submitting,
       onSelected: (camera) {
         if (camera != null) setState(() => _detectionCamera = camera);
       },
@@ -1050,7 +1039,9 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       title: l10n.editPrinterDetectionAtStart,
       subtitle: l10n.editPrinterDetectionAtStartHelp,
       value: _detectionAtStart,
-      onChanged: _busy ? null : (v) => setState(() => _detectionAtStart = v),
+      onChanged: submitting
+          ? null
+          : (v) => setState(() => _detectionAtStart = v),
     ),
   ];
 
@@ -1092,7 +1083,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       helperText: l10n.editPrinterPlateClearHelp,
       textStyle: _fieldTextStyle(t),
       initialSelection: _plateClear,
-      enabled: !_busy,
+      enabled: !submitting,
       onSelected: (o) {
         if (o != null) setState(() => _plateClear = o);
       },
@@ -1133,7 +1124,9 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           title: l10n.editPrinterPlateShowCount,
           subtitle: l10n.editPrinterPlateShowCountHelp,
           value: _showPlateCount,
-          onChanged: _busy ? null : (v) => setState(() => _showPlateCount = v),
+          onChanged: submitting
+              ? null
+              : (v) => setState(() => _showPlateCount = v),
         ),
       // Only a saved capacity can be refilled: the route answers 400 for none.
       if (printer.platesLeft != null)
@@ -1141,7 +1134,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
           alignment: Alignment.centerLeft,
           child: TextButton.icon(
             onPressed:
-                _busy ||
+                submitting ||
                     !ref.watch(
                       permissionProvider(Permissions.printersClearPlate),
                     )
@@ -1179,12 +1172,14 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
         primaryStyle: OutlinedButtonTheme.of(context).style,
         secondaryStyle: dashPrimaryButtonStyle(t),
         primary: OutlinedButton(
-          onPressed: _busy ? null : () => setState(() => _saveWarning = null),
+          onPressed: submitting
+              ? null
+              : () => setState(() => _saveWarning = null),
           child: Text(l10n.back),
         ).tagged('add_printer.preflight_back'),
         secondary: FilledButton(
           style: dashPrimaryButtonStyle(t),
-          onPressed: _busy ? null : _saveEdit,
+          onPressed: submitting ? null : _saveEdit,
           child: Text(l10n.editPrinterSaveAnyway),
         ).tagged('add_printer.preflight_save_anyway'),
       ),
@@ -1463,7 +1458,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
       context,
       id: 'add_printer.model',
       initialSelection: _model,
-      enabled: !_busy,
+      enabled: !submitting,
       label: Text(l10n.addPrinterModel),
       helperText: l10n.addPrinterModelOptional,
       textStyle: _fieldTextStyle(t),
@@ -1522,7 +1517,7 @@ class _AddPrinterScreenState extends ConsumerState<AddPrinterScreen> {
   }) {
     return TextFormField(
       controller: controller,
-      enabled: !_busy && !readOnly,
+      enabled: !submitting && !readOnly,
       autocorrect: false,
       obscureText: obscureText,
       keyboardType: keyboardType,

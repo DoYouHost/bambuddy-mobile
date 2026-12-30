@@ -2,8 +2,8 @@
 
 Opt-in, anonymous counts of **which parts of the app are used**, sent to a
 self-hosted [Aptabase](https://github.com/aptabase/aptabase). The mechanism lives
-in `app_usage` (shared with lubelogger-mobile); this file is what only this app
-decides. Nothing is sent until the user agrees, and a build without a server
+in `app_usage` and its consent side in `app_usage_ui` (both shared with
+lubelogger-mobile); this file is what only this app decides. Nothing is sent until the user agrees, and a build without a server
 cannot send at all.
 
 ## What leaves the phone
@@ -39,10 +39,11 @@ Ids carry no user data by construction, three ways:
 
 | where | what |
 |---|---|
-| `main.dart` | `UsageStats.open(prefs)` reads the stored consent before the first frame and is the `usageReporterProvider` override |
+| `main.dart` | `UsageStats.open(PrefsUsageStorage(…))` reads the stored consent before the first frame and is the `usageReporterProvider` override |
 | `router.dart` | `UsageRouteTracker` beside the diagnostic `NavigationProbe` |
 | `createBareDio()` | `UsageActionTracker`, only where `UsageStats.reporter` is set |
-| `usage_providers.dart` | `usageControllerProvider`: consent, the tap probe and the server version while consent is granted, the flush at launch and on resume |
+| `usage_wiring.dart` | `usageBindingsOverride`: what counts as a demo, which server is counted, this app's lines of text and the example day. In `main` **and in `TourSandbox`**, whose container has no parent: without it App settings would throw during the tour |
+| `app_usage_ui` | `usageControllerProvider`: consent, the tap probe and the server version while consent is granted, the flush at launch and on resume |
 | `app.dart` | reads the controller once, like `backgroundHandoverProvider` |
 
 Traps:
@@ -110,7 +111,7 @@ settings switch must not be shown.
 
 Decided from a mock-up (variant A with C and D):
 
-- **The question** (`usage_prompt.dart`): one dialog, once, after the first-run
+- **The question** (`askForUsageStats` in `app_usage_ui`): one dialog, once, after the first-run
   prompts (the tour, then the notification permission) on the dashboard's first
   frame. Neither the barrier nor the back button answers it — a dismissal that
   counted as "no" would record a refusal nobody gave, one that counted as "later"
@@ -119,11 +120,12 @@ Decided from a mock-up (variant A with C and D):
   its content in an `IntrinsicWidth`, which `ButtonPair`'s measuring cannot answer.
 - **Not asked** where an answer would be wrong or in the way: a build with no
   server, a consent already given or refused, a demo (waits for the first real
-  server) and a rejected sign-in (its warning explains why nothing loads).
+  server) and a rejected sign-in (its warning explains why nothing loads; the
+  dashboard holds that one back itself).
 - **Settings** (`app_settings_screen.dart`): a section with the switch (off is
   "refused", so the question is not asked again) and a row opening the details,
   both only in a build that can send.
-- **What is sent** (`usage_details_screen.dart`): what is sent, what is not, and an
+- **What is sent** (`UsageDetailsScreen` in `app_usage_ui`): what is sent, what is not, and an
   example day *last*, so the list of what is not sent stays on the first screen at
   200 % text. The example is built from the trackers' own id builders. The screen
   says nothing about the IP: that is a decision about this screen, not about the

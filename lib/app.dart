@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:app_report_ui/app_report_ui.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 
 import 'core/format/system_clock_sync.dart';
 import 'core/notifications/background_api.dart';
@@ -18,7 +19,6 @@ import 'core/theme/appearance_providers.dart';
 import 'core/watch/watch_push.dart';
 import 'core/theme/dash_theme.dart';
 import 'core/widget/widget_publisher.dart';
-import 'core/usage/usage_providers.dart';
 import 'features/archive/outcome_sheet.dart';
 import 'features/controller/controller_picker.dart';
 import 'features/dashboard/background_handover.dart';
@@ -38,6 +38,7 @@ import 'router.dart';
 const appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
   AppLocalizations.delegate,
   ReportLocalizations.delegate,
+  UsageLocalizations.delegate,
   ...GlobalMaterialLocalizations.delegates,
 ];
 

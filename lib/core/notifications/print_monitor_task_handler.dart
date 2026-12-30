@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_news_ui/app_news_ui.dart' show openNewsClient;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
@@ -63,7 +64,7 @@ import '../widget/widget_publisher.dart';
 import 'notification_service.dart';
 import '../demo/demo_backend.dart';
 import '../news/news_background_refresh.dart';
-import '../news/news_client_factory.dart';
+import '../news/news_config.dart';
 import '../diagnostics/diagnostics_wiring.dart';
 import '../diagnostics/report_config.dart';
 
@@ -599,7 +600,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
       enabled: () async => (await SettingsRepository(
         await SharedPreferences.getInstance(),
       ).reloaded()).loadNewsEnabled(),
-      openClient: openNewsClient,
+      openClient: () => openNewsClient(newsAppId),
       onFailure: (error) => _recording?.store.add(
         LogSource.fgs,
         'news_refresh_failed',

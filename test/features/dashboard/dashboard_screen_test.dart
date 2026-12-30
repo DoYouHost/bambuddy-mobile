@@ -1,7 +1,7 @@
 import 'package:clock/clock.dart';
 import 'dart:convert';
 import 'package:app_usage/app_usage.dart';
-import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:app_util/app_util.dart';
 import 'dart:async';
 
@@ -27,6 +27,7 @@ import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/data/pipelines_repository.dart';
 import 'package:bambuddy_mobile/features/shell/root_scaffold.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:bambuddy_mobile/features/usage/usage_wiring.dart';
 import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1795,6 +1796,7 @@ void main() {
       extra: [
         usageReporterProvider.overrideWithValue(reporter),
         usageAvailableProvider.overrideWithValue(available),
+        usageBindingsOverride,
       ],
     );
 
@@ -1804,11 +1806,11 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsOneWidget);
-      await tester.tap(find.text(pl.usagePromptDecline));
+      expect(find.text(usagePl.usagePromptTitle), findsOneWidget);
+      await tester.tap(find.text(usagePl.usagePromptDecline));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
       expect(reporter.consent, UsageConsent.denied);
     });
 
@@ -1818,7 +1820,7 @@ void main() {
       await tester.pumpWidget(app(available: false));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
     });
 
     testWidgets('is not put again once it has been answered', (tester) async {
@@ -1827,7 +1829,7 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
     });
 
     testWidgets('does not stand in front of the sign-in warning', (
@@ -1839,7 +1841,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(pl.signInRequiredTitle), findsOneWidget);
-      expect(find.text(pl.usagePromptTitle), findsNothing);
+      expect(find.text(usagePl.usagePromptTitle), findsNothing);
     });
   });
   group('the drawer header settles in', () {

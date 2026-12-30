@@ -1,3 +1,4 @@
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
@@ -269,6 +270,42 @@ void main() {
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.text('home'), findsOneWidget);
+  });
+
+  // The tour has a container and a MaterialApp of its own, and its app settings
+  // lead here in a build that can send.
+  testWidgets('what the statistics send can be read during the tour', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      plApp(TourHost(child: Builder(builder: (_) => const Text('app')))),
+    );
+    unawaited(TourHost.open(tester.element(find.text('app'))));
+    await settle(tester);
+
+    final inTour = tester.element(
+      find
+          .descendant(
+            of: find.byType(TourScreen),
+            matching: find.byType(Scaffold),
+          )
+          .first,
+    );
+    expect(
+      ProviderScope.containerOf(inTour).read(
+        ProviderScope.containerOf(inTour).read(usageBindingsProvider).isDemo,
+      ),
+      isTrue,
+    );
+    unawaited(
+      Navigator.of(inTour).push(
+        MaterialPageRoute<void>(builder: (_) => const UsageDetailsScreen()),
+      ),
+    );
+    await settle(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(pl.usageNotSentNames), findsOneWidget);
   });
 
   testWidgets('the card scrolls on a phone on its side with large text', (

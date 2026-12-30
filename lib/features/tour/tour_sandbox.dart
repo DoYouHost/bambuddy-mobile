@@ -10,6 +10,7 @@ import '../../core/notifications/notification_prefs.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/settings/server_profile.dart';
 import '../../providers.dart';
+import '../usage/usage_wiring.dart';
 import 'tour_beacon.dart';
 
 /// The tour's own world: the demo server in a container with no parent.
@@ -42,6 +43,7 @@ class TourSandbox {
         credentialsStoreProvider.overrideWithValue(InMemoryCredentialsStore()),
         notificationServiceProvider.overrideWithValue(_SilentNotifications()),
         backgroundMonitorProvider.overrideWithValue(_IdleMonitor()),
+        usageBindingsOverride,
       ],
     );
   }
