@@ -90,8 +90,8 @@ class _BridgedPlayer extends VideoPlayerController {
   }
 }
 
-/// Asks about the video with the Dart HTTP client, when Cloudflare Access's
-/// credential is to ride with the player (#72).
+/// Asks about the video with the Dart HTTP client, when a credential is to ride
+/// with the player as a header: Cloudflare Access's (#72) or bambuddy's own.
 ///
 /// ExoPlayer follows a redirect with every header it holds, bambuddy's own
 /// credential among them. Cloudflare answers a request it refuses with a
@@ -112,7 +112,10 @@ class _BridgedPlayer extends VideoPlayerController {
 /// connection open until the next write finds it closed). Cloudflare answers a
 /// `HEAD` as it does the `GET`: Access decides before the server is asked.
 Future<void> checkEdgeAccess(Dio dio, TimelapseSource source) async {
-  if (edgeHeadersFor(Uri.parse(source.url)).isEmpty) return;
+  if (source.auth.headers.isEmpty &&
+      edgeHeadersFor(Uri.parse(source.url)).isEmpty) {
+    return;
+  }
   final Response<void> answer;
   try {
     answer = await dio.request<void>(

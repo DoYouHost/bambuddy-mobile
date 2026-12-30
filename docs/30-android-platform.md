@@ -487,6 +487,12 @@ started with.
   it is. The SDK's own follower copies headers it does not know cross-origin, which would
   hand the secret to the team domain or the identity provider. `EdgeAccessProbe` then reads
   that unfollowed 302 as the sign-in page it is.
+- **The same rule covers bambuddy's own `X-API-Key`**, with or without Access: the SDK
+  strips `Authorization` cross-origin but not that header. So `useTls` installs the wrapper
+  even with nothing to present, and an isolate that skips it sends the key wherever a
+  redirect points. One exception to the origin check: http to https on the same host is
+  followed, or a profile saved with an http address would stop working behind a proxy that
+  upgrades it. A request with neither credential follows to any host.
 - **Headers are stamped late, and idempotently.** A caller's own `Cookie` (the two-factor
   challenge sends one) is merged with the session cookie, not replaced by it.
 - **The sign-in page is not an API answer.** `EdgeAccessProbe` (last interceptor of

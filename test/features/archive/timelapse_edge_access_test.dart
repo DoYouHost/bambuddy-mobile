@@ -89,8 +89,10 @@ class _Server implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-TimelapseSource _source({String url = _video}) =>
-    (url: url, auth: const MediaAuth(headers: {'X-API-Key': 'bb_key'}));
+TimelapseSource _source({
+  String url = _video,
+  MediaAuth auth = const MediaAuth(headers: {'X-API-Key': 'bb_key'}),
+}) => (url: url, auth: auth);
 
 Dio _dio(_Server server) => createBareDio()..httpClientAdapter = server;
 
@@ -98,10 +100,20 @@ void main() {
   tearDown(() => useTls(null, null));
 
   group('checkEdgeAccess', () {
-    test('asks nothing while no credential is presented', () async {
+    test('asks nothing while the player carries no credential', () async {
       final server = _Server(_Answer.signIn);
-      await checkEdgeAccess(_dio(server), _source());
+      await checkEdgeAccess(
+        _dio(server),
+        _source(auth: const MediaAuth(queryToken: 't')),
+      );
       expect(server.requests, isEmpty);
+    });
+
+    test('refuses a redirect for an API key alone too', () async {
+      await expectLater(
+        checkEdgeAccess(_dio(_Server(_Answer.otherRedirect)), _source()),
+        throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 302)),
+      );
     });
 
     test('asks nothing for a video on another host', () async {
@@ -109,7 +121,7 @@ void main() {
       final server = _Server(_Answer.signIn);
       await checkEdgeAccess(
         _dio(server),
-        _source(url: 'https://cdn.example.net/v.mp4'),
+        _source(url: 'https://cdn.example.net/v.mp4', auth: const MediaAuth()),
       );
       expect(server.requests, isEmpty);
     });

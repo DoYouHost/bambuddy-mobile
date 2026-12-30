@@ -9,7 +9,10 @@ import 'edge_http_client.dart';
 
 /// Makes every `HttpClient` this isolate creates from now on trust [ca] on top
 /// of the system roots and present [cert] to a server that asks for one; both
-/// null takes that back. `HttpOverrides.global` is per isolate, so each isolate
+/// null takes that back. With nothing to present it still installs
+/// [EdgeHttpClient], which keeps the API key from following a redirect to
+/// another host; only an override that is not ours is left in place of it.
+/// `HttpOverrides.global` is per isolate, so each isolate
 /// that talks to the server calls this before its first request, with both
 /// halves, so one context is built per change.
 ///
@@ -21,14 +24,12 @@ import 'edge_http_client.dart';
 /// — `Image.network` shares one for the life of the isolate, so a change made
 /// while the app runs reaches images after a restart.
 void useTls(CustomCa? ca, ClientCert? cert, [EdgeAccess? edge]) {
-  final ours = HttpOverrides.current is _TlsOverrides;
-  if (ca != null || cert != null || edge != null) {
-    if (!ours) _before = HttpOverrides.current;
-    HttpOverrides.global = _TlsOverrides(ca, cert, edge);
-  } else if (ours) {
-    HttpOverrides.global = _before;
-    _before = null;
-  }
+  final current = HttpOverrides.current;
+  if (current is! _TlsOverrides) _before = current;
+  final nothing = ca == null && cert == null && edge == null;
+  HttpOverrides.global = nothing && _before != null
+      ? _before
+      : _TlsOverrides(ca, cert, edge);
 }
 
 /// The Cloudflare Access credential this isolate presents now, null when it
@@ -73,24 +74,26 @@ HttpOverrides? _before;
 class _TlsOverrides extends HttpOverrides {
   _TlsOverrides(CustomCa? ca, ClientCert? cert, this._edge)
     : _hasIdentity = ca != null || cert != null,
-      _context = SecurityContext(withTrustedRoots: true) {
-    if (ca != null) _context.setTrustedCertificatesBytes(utf8.encode(ca.pem));
+      _context = ca != null || cert != null
+          ? SecurityContext(withTrustedRoots: true)
+          : null {
+    final context = _context;
+    if (context == null) return;
+    if (ca != null) context.setTrustedCertificatesBytes(utf8.encode(ca.pem));
     try {
-      cert?.applyTo(_context);
+      cert?.applyTo(context);
     } on Object {
       // A stored certificate that no longer loads must not stop `main` before
       // the first frame: connect without it, and settings can remove it.
     }
   }
 
-  final SecurityContext _context;
+  final SecurityContext? _context;
   final EdgeAccess? _edge;
   final bool _hasIdentity;
 
   @override
   HttpClient createHttpClient(SecurityContext? context) {
-    final client = super.createHttpClient(context ?? _context);
-    final edge = _edge;
-    return edge == null ? client : EdgeHttpClient(client, edge);
+    return EdgeHttpClient(super.createHttpClient(context ?? _context), _edge);
   }
 }

@@ -3,20 +3,20 @@ import 'dart:io';
 import 'edge_access.dart';
 import 'edge_request.dart';
 
-/// An `HttpClient` that adds [EdgeAccess] to every request for its host and
-/// leaves every other one alone. Installed by `useTls` through
+/// An `HttpClient` that adds [EdgeAccess], when there is one, to every request
+/// for its host. Installed by `useTls` through
 /// `HttpOverrides`, so Dio, the WebSocket, the camera stream and
 /// `Image.network` all pass through it without knowing.
 ///
 /// Every verb funnels into [open] or [openUrl]. [open] takes no URL and
-/// `HttpClient` always makes it plain `http`, which never carries the secret.
-/// A request that does carry it is an [EdgeRequest], which keeps it from
-/// following a redirect to another origin.
+/// `HttpClient` always makes it plain `http`, which never carries [EdgeAccess].
+/// Every request is an [EdgeRequest], which keeps that credential and an
+/// `X-API-Key` from following a redirect to another origin.
 class EdgeHttpClient implements HttpClient {
   EdgeHttpClient(this._inner, this._access);
 
   final HttpClient _inner;
-  final EdgeAccess _access;
+  final EdgeAccess? _access;
 
   @override
   Future<HttpClientRequest> open(
@@ -24,12 +24,16 @@ class EdgeHttpClient implements HttpClient {
     String host,
     int port,
     String path,
-  ) => _inner.open(method, host, port, path);
+  ) async => EdgeRequest(await _inner.open(method, host, port, path), null);
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async {
     final request = await _inner.openUrl(method, url);
-    return _access.appliesTo(url) ? EdgeRequest(request, _access) : request;
+    final access = _access;
+    return EdgeRequest(
+      request,
+      access != null && access.appliesTo(url) ? access : null,
+    );
   }
 
   @override

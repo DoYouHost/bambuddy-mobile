@@ -4,8 +4,8 @@ import 'dart:io';
 
 import 'edge_access.dart';
 
-/// A request carrying a Cloudflare Access credential. Two jobs `dart:io` does
-/// not do for it.
+/// A request to the server, with the Cloudflare Access credential when there is
+/// one. Two jobs `dart:io` does not do for it.
 ///
 /// **The credential goes on late.** Dio, and anything else that builds a
 /// request, sets its own headers after `openUrl` returns, and `set` replaces: a
@@ -17,12 +17,14 @@ import 'edge_access.dart';
 /// **A redirect never takes it to another origin.** `dart:io` copies every
 /// header of a request to the target of a redirect and strips only the few it
 /// knows to be secret (`authorization`, `cookie`, ...), so
-/// `CF-Access-Client-Secret` would follow a redirect to any host. The inner
-/// request never follows. A redirect to the same origin (scheme, host and port)
-/// is followed through `HttpClientResponse.redirect`, as `dart:io` does, with
-/// its method rules, loop check and limit. A redirect to another origin is not
-/// followed: the caller gets the 3xx, as for a request that asked not to
-/// follow, and the credential stays behind.
+/// `CF-Access-Client-Secret`, and bambuddy's own `X-API-Key`, would follow a
+/// redirect to any host. The inner request never follows. A redirect to the same
+/// origin (scheme, host and port) is followed through
+/// `HttpClientResponse.redirect`, as `dart:io` does, with its method rules, loop
+/// check and limit, and so is one from http to https on the same host. A
+/// redirect to another origin is not followed: the caller gets the 3xx, as for a
+/// request that asked not to follow, and the credential stays behind. A request
+/// that carries neither credential follows to any host.
 class EdgeRequest implements HttpClientRequest {
   EdgeRequest(this._inner, this._access) {
     // Now, not in `close`: once a body has been written the inner request
@@ -33,7 +35,7 @@ class EdgeRequest implements HttpClientRequest {
   }
 
   final HttpClientRequest _inner;
-  final EdgeAccess _access;
+  final EdgeAccess? _access;
 
   /// Completes with the response the caller gets, or with why there is none.
   /// `close` returns it, as `dart:io` returns its own `done`.
@@ -41,6 +43,7 @@ class EdgeRequest implements HttpClientRequest {
 
   bool _sent = false;
   bool _aborted = false;
+  StreamSubscription<List<int>>? _draining;
 
   // What the caller asked for; the inner request is always told not to follow.
   bool _followRedirects = true;
@@ -62,7 +65,9 @@ class EdgeRequest implements HttpClientRequest {
   /// the headers are committed they cannot change, so a header that already
   /// has the right value is left alone rather than set again.
   void _stamp() {
-    for (final header in _access.headers.entries) {
+    final access = _access;
+    if (access == null) return;
+    for (final header in access.headers.entries) {
       final isCookie = header.key.toLowerCase() == HttpHeaders.cookieHeader;
       final String wanted;
       if (isCookie) {
@@ -108,25 +113,29 @@ class EdgeRequest implements HttpClientRequest {
   Future<void> _follow(Future<HttpClientResponse> first) async {
     try {
       var response = await first;
-      while (_followRedirects && response.isRedirect) {
-        if (_aborted) break;
-        if (await _anotherOrigin(response)) break;
+      // The hop that answered. `_inner.uri` stays at the first one, and
+      // `response.redirects` starts afresh when `dart:io` answers a login.
+      var hop = _inner.uri;
+      while (_followRedirects && response.isRedirect && !_aborted) {
+        final target = _target(hop, response);
+        if (_carriesSecret && _anotherOrigin(hop, target)) break;
         if (response.redirects.length >= _maxRedirects) {
-          await response.drain<void>();
+          await _drain(response);
           throw RedirectException(
             'Redirect limit exceeded',
             response.redirects,
           );
         }
-        await response.drain<void>();
+        await _drain(response);
         // The caller may have given up while the body was draining; the inner
         // request is done by now, so its own abort cannot stop the next hop.
         if (_aborted) throw _abortError();
+        hop = target;
         response = await response.redirect();
       }
       if (_aborted) {
         // A hop that was in flight when the caller gave up: nobody will read it.
-        unawaited(response.drain<void>().catchError((_) {}));
+        _discard(response);
         throw _abortError();
       }
       if (!_done.isCompleted) _done.complete(response);
@@ -135,23 +144,39 @@ class EdgeRequest implements HttpClientRequest {
     }
   }
 
-  /// Whether [response] redirects somewhere this credential must not go. A
-  /// response with no usable `Location` is not: `redirect` raises the error
-  /// `dart:io` gives for it. The response is drained before the error leaves,
-  /// as `dart:io` drains before it reads the header.
-  Future<bool> _anotherOrigin(HttpClientResponse response) async {
+  /// [_inner] is done once the 3xx has its headers, so its own `abort` does not
+  /// close a connection whose redirect body stalls; cancelling the read does.
+  Future<void> _drain(HttpClientResponse response) =>
+      (_draining = response.listen(null)).asFuture<void>();
+
+  /// Read once the request is sent: callers set their headers after `openUrl`.
+  bool get _carriesSecret =>
+      _access != null || _inner.headers['X-API-Key'] != null;
+
+  /// Where [response], the answer of [hop], redirects. [hop] itself when it does
+  /// not say: `redirect` raises the error `dart:io` gives for it.
+  Uri _target(Uri hop, HttpClientResponse response) {
     try {
-      final location = response.headers.value(HttpHeaders.locationHeader);
-      if (location == null) return false;
-      final target = _inner.uri.resolve(location);
-      return !(target.isScheme(_inner.uri.scheme) &&
-          target.host == _inner.uri.host &&
-          target.port == _inner.uri.port);
+      return hop.resolve(
+        response.headers.value(HttpHeaders.locationHeader) ?? '',
+      );
     } on Object {
-      unawaited(response.drain<void>().catchError((_) {}));
+      _discard(response);
       rethrow;
     }
   }
+
+  static bool _anotherOrigin(Uri from, Uri to) {
+    if (to.host != from.host) return true;
+    // A proxy that moves its own host to https: a key saved with an http
+    // address keeps working, and has only gone somewhere safer.
+    if (from.isScheme('http') && to.isScheme('https')) return false;
+    return !to.isScheme(from.scheme) || to.port != from.port;
+  }
+
+  /// Closes the connection of a response nobody reads, whose body may not end.
+  static void _discard(HttpClientResponse response) =>
+      unawaited(response.listen(null).cancel());
 
   HttpException _abortError() =>
       const HttpException('Request has been aborted');
@@ -169,6 +194,7 @@ class EdgeRequest implements HttpClientRequest {
       );
     }
     _inner.abort(exception, stackTrace);
+    unawaited(_draining?.cancel());
   }
 
   @override
