@@ -22,7 +22,7 @@ final _recoveries = StreamController<String>.broadcast();
 /// the app's banner listens to.
 Stream<String> get edgeSessionEndings => _endings.stream;
 
-/// The hosts whose credential Cloudflare accepts again, in this isolate or from
+/// The hosts whose credential the gateway accepts again, in this isolate or from
 /// the marks another one cleared: what takes the banner down.
 Stream<String> get edgeSessionRecoveries => _recoveries.stream;
 
@@ -30,7 +30,7 @@ Stream<String> get edgeSessionRecoveries => _recoveries.stream;
 /// read from disk, and every request that gets through reports it.
 const edgeAcceptedCheckEvery = Duration(minutes: 1);
 
-/// What happens when Cloudflare stops accepting the credential, a browser session
+/// What happens when the gateway stops accepting the credential, a browser session
 /// or a service token (#72): the ending is written down where every isolate and
 /// the next app open can read it, and the user is told once, because everything
 /// behind it (alerts, widgets, the watch) stops with it and nothing else says why.
@@ -68,7 +68,7 @@ class EdgeSessionAlert {
 
   DateTime? _acceptedCheckedAt;
 
-  /// Cloudflare let a request with the credential through: if an ending is
+  /// The gateway let a request with the credential through: if an ending is
   /// recorded for [host], it was not one, and both marks go. A refusal that was
   /// only for a while must not leave a banner up for a token that works, or tell
   /// the user to replace one. Looked at once a minute, not per request, and never

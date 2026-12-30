@@ -16,7 +16,7 @@ import 'client_cert.dart';
 /// halves, so one context is built per change.
 ///
 /// [edge] (#72) is not TLS but rides the same override, because one global
-/// decides what every client of the isolate is: it adds the Cloudflare Access
+/// decides what every client of the isolate is: it adds the login gateway's
 /// credential to the requests for its host.
 ///
 /// shortcut: a client created before the call keeps what it was created with
@@ -31,7 +31,7 @@ void useTls(CustomCa? ca, ClientCert? cert, [GatewayCredential? edge]) {
       : _TlsOverrides(ca, cert, edge);
 }
 
-/// The Cloudflare Access credential this isolate presents now, null when it
+/// The gateway credential this isolate presents now, null when it
 /// presents none. Read by what has to tell "no credential" from "one that was
 /// refused" after the fact.
 GatewayCredential? presentedEdgeAccess() => switch (HttpOverrides.current) {

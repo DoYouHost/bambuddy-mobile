@@ -356,6 +356,60 @@ void main() {
       expect(back.clientSecret, 's3cret');
     });
 
+    test('fixed headers round-trip', () {
+      final headers = buildGatewayCredential(
+        preset: GatewayPreset.authentik,
+        host: 'printers.example.com',
+        first: 'ann',
+        second: 'pw',
+      )!;
+      final config = WatchConfigCodec.decode(
+        WatchConfigCodec.encode(profile: profile, edge: headers),
+      );
+      expect(config!.edge, headers);
+    });
+
+    test('a header the connection needs, or a line break, is refused', () {
+      for (final headers in [
+        {'Host': 'elsewhere.example.com'},
+        {'X-API-Key': 'k'},
+        {'X-Token': 'a\r\nX-API-Key: k'},
+        {'X-Token\n': 'a'},
+      ]) {
+        final config = WatchConfigCodec.decode({
+          'baseUrl': profile.baseUrl,
+          'authMode': 'none',
+          'edge': jsonEncode({
+            'kind': 'headers',
+            'host': 'printers.example.com',
+            'preset': 'other',
+            'headers': headers,
+          }),
+        });
+        expect(config, isNotNull, reason: '$headers');
+        expect(config!.edge, isNull, reason: '$headers');
+      }
+    });
+
+    test('every cookie of a session reaches the watch', () {
+      final sessions = [
+        BrowserSession.fromHeader(
+          host: 'printers.example.com',
+          header: 'authentik_proxy=a; lang=pl',
+        )!,
+        BrowserSession.fromHeader(
+          host: 'printers.example.com',
+          header: '${session.cookies}; CF_Binding=b',
+        )!,
+      ];
+      for (final sent in sessions) {
+        final config = WatchConfigCodec.decode(
+          WatchConfigCodec.encode(profile: profile, edge: sent),
+        );
+        expect(config!.edge, sent);
+      }
+    });
+
     test('a browser session round-trips with the expiry of its cookie', () {
       final config = WatchConfigCodec.decode(
         WatchConfigCodec.encode(profile: profile, edge: session),

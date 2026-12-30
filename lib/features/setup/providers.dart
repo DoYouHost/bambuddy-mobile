@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app_gateway/app_gateway.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +8,7 @@ import '../../core/api/action_failure.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/api/tls_failure.dart';
 import '../../core/auth/auth_service.dart';
+import '../../core/auth/oidc.dart';
 import '../../core/auth/two_factor.dart';
 import '../../core/app_context.dart';
 import '../../core/diagnostics/auth_probe.dart';
@@ -22,6 +24,16 @@ enum SetupErrorCode {
   missingCredentials,
   missingTwoFactorCode,
   requiresServerSetup,
+
+  /// The identity provider let the person in, and the server knows no such
+  /// account.
+  oidcNoAccount,
+
+  /// Any other way a sign-in through the identity provider can fail.
+  oidcFailed,
+
+  /// The server would send the person back to `localhost`.
+  oidcNoExternalUrl,
 }
 
 class SetupState {
@@ -33,6 +45,8 @@ class SetupState {
     this.twoFactor,
     this.emailCodeSent = false,
     this.attempted,
+    this.oidcProviders = const [],
+    this.usedProvider,
   });
 
   final bool busy;
@@ -55,8 +69,14 @@ class SetupState {
   final bool emailCodeSent;
 
   /// The address a failed probe last tried, which is not the one typed when a
-  /// saved Cloudflare Access credential moved it to its own host.
+  /// saved gateway credential moved it to its own host.
   final String? attempted;
+
+  /// The identity providers the server offers to sign in with.
+  final List<OidcProvider> oidcProviders;
+
+  /// The one of them last signed in with, for the error that names it.
+  final OidcProvider? usedProvider;
 
   /// Probe passed and server requires authentication.
   bool get needsAuth => probe?.authEnabled == true;
@@ -68,9 +88,12 @@ class SetupState {
     String? baseUrl,
     TwoFactorChallenge? twoFactor,
     bool? emailCodeSent,
+    OidcProvider? usedProvider,
     bool clearTwoFactor = false,
   }) => SetupState(
     attempted: attempted,
+    oidcProviders: oidcProviders,
+    usedProvider: usedProvider ?? this.usedProvider,
     busy: busy ?? this.busy,
     error: error,
     probe: probe ?? this.probe,
@@ -177,7 +200,13 @@ class SetupController extends Notifier<SetupState> {
         await _saveProfile(effectiveUrl, AuthMode.none, probe);
         return;
       }
-      state = SetupState(probe: probe, baseUrl: effectiveUrl);
+      final providers = await _offeredProviders(effectiveUrl);
+      if (!ref.mounted) return;
+      state = SetupState(
+        probe: probe,
+        baseUrl: effectiveUrl,
+        oidcProviders: providers,
+      );
     } on AppApiException catch (e) {
       final secured = _underCredential(url, e);
       if (secured != null && ref.mounted) return probe(secured);
@@ -190,10 +219,140 @@ class SetupController extends Notifier<SetupState> {
       );
       if (!ref.mounted) return;
       state = SetupState(error: e, attempted: url);
+    } catch (_) {
+      _release();
+      rethrow;
     }
   }
 
-  /// [url] moved to `https` on the host Cloudflare Access guards, when the saved
+  /// None when the gateway in front takes the header the session would go in, and
+  /// none when they cannot be read: the other ways to sign in are still there.
+  Future<List<OidcProvider>> _offeredProviders(String url) async {
+    final gateway = ref.read(edgeAccessProvider);
+    if (gateway != null &&
+        gateway.takesAuthorization &&
+        gateway.appliesTo(Uri.parse(url))) {
+      return const [];
+    }
+    try {
+      return await ref.read(authServiceProvider).oidcProviders(url);
+    } on AppApiException {
+      return const [];
+    }
+  }
+
+  /// Where to sign in with [provider], or null when there is no such place; the
+  /// screen then shows why.
+  Future<Uri?> authorizeUrl(OidcProvider provider) async {
+    final url = state.baseUrl;
+    if (url == null || state.busy) return null;
+    state = state.copyWith(busy: true, error: null, usedProvider: provider);
+    try {
+      final authorize = await ref
+          .read(authServiceProvider)
+          .oidcAuthorizeUrl(url, provider.id);
+      if (!ref.mounted) return null;
+      final lost = _leadsToLocalhost(authorize, url);
+      state = state.copyWith(
+        busy: false,
+        error: lost ? SetupErrorCode.oidcNoExternalUrl : null,
+      );
+      return lost ? null : authorize;
+    } on AppApiException catch (e) {
+      _failed(e, action: 'setup.oidc_sign_in');
+      return null;
+    } catch (_) {
+      _release();
+      rethrow;
+    }
+  }
+
+  /// What the server falls back to when nobody told it its own address: a page
+  /// that is not on this phone.
+  static bool _leadsToLocalhost(Uri authorize, String url) =>
+      oidcReturnBase(authorize)?.host == 'localhost' &&
+      Uri.parse(url).host != 'localhost';
+
+  /// Where the window that passed the gateway in front of [rawUrl] goes on to
+  /// sign in to the server itself: to its identity provider, when there is one to
+  /// pick without asking. Null when that is left to the setup screen, a failure
+  /// included. The session has to be kept first ([keepSession]).
+  Future<Uri?> passedGateway(String rawUrl) async {
+    final url = ServerProfile.normalizeBaseUrl(rawUrl);
+    if (!ref.mounted) return null;
+    final auth = ref.read(authServiceProvider);
+    try {
+      final probe = await auth.probeAuthStatus(url);
+      if (!probe.authEnabled) return null;
+      final providers = await auth.oidcProviders(probe.baseUrl);
+      final provider =
+          providers.firstWhereOrNull((p) => p.isAutologin) ??
+          providers.singleOrNull;
+      if (provider == null) return null;
+      final authorize = await auth.oidcAuthorizeUrl(probe.baseUrl, provider.id);
+      return _leadsToLocalhost(authorize, probe.baseUrl) ? null : authorize;
+    } on AppApiException catch (e) {
+      recordActionFailure(e, action: 'setup.oidc_sign_in', shown: false);
+      return null;
+    }
+  }
+
+  Future<void> keepSession(BrowserSession session) async {
+    if (!ref.mounted) return;
+    await ref.read(tlsIdentityProvider.notifier).setEdge(session);
+  }
+
+  /// The end of a sign-in through the server's identity provider: what the
+  /// server sent the window back with.
+  Future<void> connectWithOidc(OidcReturn returned) async {
+    final url = state.baseUrl;
+    if (url == null || state.busy) return;
+    state = state.copyWith(
+      // The window that goes on by itself says not which provider it was.
+      usedProvider:
+          state.usedProvider ??
+          state.oidcProviders.firstWhereOrNull((p) => p.isAutologin) ??
+          state.oidcProviders.firstOrNull,
+      error: null,
+    );
+    switch (returned) {
+      case OidcReturnError(:final error):
+        AuthProbe.oidcReturned(error: error);
+        state = state.copyWith(
+          error: error == 'no_linked_account'
+              ? SetupErrorCode.oidcNoAccount
+              : SetupErrorCode.oidcFailed,
+        );
+      case OidcReturnCode(:final code):
+        AuthProbe.oidcReturned();
+        state = state.copyWith(busy: true, error: null);
+        try {
+          await _signedIn(
+            url,
+            await ref.read(authServiceProvider).exchangeOidcCode(url, code),
+          );
+        } on AppApiException catch (e) {
+          recordActionFailure(
+            e,
+            action: 'setup.oidc_sign_in',
+            shown: ref.mounted,
+          );
+          if (!ref.mounted) return;
+          state = state.copyWith(
+            busy: false,
+            // A code that was used or has run out, not a password.
+            error: e.code == AppErrorCode.unauthorized
+                ? SetupErrorCode.oidcFailed
+                : e,
+          );
+        } catch (_) {
+          _release();
+          rethrow;
+        }
+    }
+  }
+
+  /// [url] moved to `https` on the host the gateway guards, when the saved
   /// credential is for it and [url] did not carry it: a typed `http://` address
   /// (the default without a scheme) or an alias. Null otherwise, which includes
   /// the address this returned, so the probe is repeated once (#72).
@@ -239,6 +398,9 @@ class SetupController extends Notifier<SetupState> {
       await _saveProfile(url, AuthMode.apiKey);
     } on AppApiException catch (e) {
       _failed(e, action: 'setup.connect_api_key');
+    } catch (_) {
+      _release();
+      rethrow;
     }
   }
 
@@ -275,26 +437,35 @@ class SetupController extends Notifier<SetupState> {
             password: password,
             remember: remember,
           );
-      switch (result) {
-        case LoginCompleted(:final user):
-          if (!ref.mounted) return;
-          _adopt(user);
-          await _saveProfile(url, AuthMode.jwt);
-        case LoginNeedsTwoFactor(:final challenge):
-          if (!ref.mounted) return;
-          state = state.copyWith(busy: false, twoFactor: challenge);
-          _armTwoFactorExpiry();
-          // An account whose only factor is e-mail has nothing to type until a
-          // code has been mailed, so asking the user to press "send" first is a
-          // step that can only go one way. With more than one method the choice
-          // is theirs — mailing a code they weren't going to use would be spam
-          // against a 3-per-15-minutes server limit.
-          if (challenge.methods.singleOrNull == TwoFactorMethod.email) {
-            await sendTwoFactorEmailCode();
-          }
-      }
+      await _signedIn(url, result);
     } on AppApiException catch (e) {
       _failed(e, action: 'setup.connect_login');
+    } catch (_) {
+      _release();
+      rethrow;
+    }
+  }
+
+  /// A sign-in the server accepted, by password or through its identity
+  /// provider: done, or one more step.
+  Future<void> _signedIn(String url, LoginResult result) async {
+    switch (result) {
+      case LoginCompleted(:final user):
+        if (!ref.mounted) return;
+        _adopt(user);
+        await _saveProfile(url, AuthMode.jwt);
+      case LoginNeedsTwoFactor(:final challenge):
+        if (!ref.mounted) return;
+        state = state.copyWith(busy: false, twoFactor: challenge);
+        _armTwoFactorExpiry();
+        // An account whose only factor is e-mail has nothing to type until a
+        // code has been mailed, so asking the user to press "send" first is a
+        // step that can only go one way. With more than one method the choice
+        // is theirs — mailing a code they weren't going to use would be spam
+        // against a 3-per-15-minutes server limit.
+        if (challenge.methods.singleOrNull == TwoFactorMethod.email) {
+          await sendTwoFactorEmailCode();
+        }
     }
   }
 
@@ -319,6 +490,9 @@ class SetupController extends Notifier<SetupState> {
       _armTwoFactorExpiry();
     } on AppApiException catch (e) {
       _failed(e, action: 'setup.two_factor_send_email');
+    } catch (_) {
+      _release();
+      rethrow;
     }
   }
 
@@ -361,6 +535,9 @@ class SetupController extends Notifier<SetupState> {
       final expired = e.code == AppErrorCode.twoFactorChallengeExpired;
       if (expired) _cancelTwoFactorExpiry();
       state = state.copyWith(busy: false, error: e, clearTwoFactor: expired);
+    } catch (_) {
+      _release();
+      rethrow;
     }
   }
 
@@ -370,6 +547,12 @@ class SetupController extends Notifier<SetupState> {
     recordActionFailure(e, action: action, shown: ref.mounted);
     if (!ref.mounted) return;
     state = state.copyWith(busy: false, error: e);
+  }
+
+  /// Lets go of the form after a fault that is not the server's refusal; the
+  /// caller rethrows it into the report.
+  void _release() {
+    if (ref.mounted) state = state.copyWith(busy: false);
   }
 
   /// Back to the password form — "wrong account", or the authenticator is on

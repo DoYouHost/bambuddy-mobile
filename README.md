@@ -99,7 +99,9 @@ The app talks **only** to the bambuddy server you configure. There is no adverti
 
 ## Authentication
 
-Three modes, detected automatically (`GET /api/v1/auth/status`): disabled / username+password (JWT) / API key (`X-API-Key`). **API keys are recommended** — they don't expire and are scoped.
+Three modes, detected automatically (`GET /api/v1/auth/status`): disabled / username+password (JWT) / API key (`X-API-Key`). **API keys are recommended** — they don't expire and are scoped. Where bambuddy has an OIDC provider set up, the app signs in through it.
+
+A server behind a login gateway (Cloudflare Access, Authentik, Authelia, Tinyauth, oauth2-proxy, Pangolin and others) works too: see the [gateway guide](https://doyouhost.github.io/bambuddy-mobile/gateways.html).
 
 ## Server compatibility
 

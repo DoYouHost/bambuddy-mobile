@@ -2024,12 +2024,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get serverRequiresAuth => 'Le serveur requiert une authentification';
 
   @override
-  String get authModeApiKey => 'Clé API (recommandée)';
-
-  @override
-  String get authModeLogin => 'Nom d\'utilisateur et mot de passe';
-
-  @override
   String get apiKeyExplain =>
       'Une clé API n\'expire pas et dispose de permissions limitées — créez-en une sur le serveur : Paramètres → Clés API.';
 
@@ -10851,114 +10845,51 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get errEdgeAccessRequired =>
-      'Le serveur est protégé par Cloudflare Access';
+      'Le serveur est protégé par une passerelle de connexion';
 
   @override
   String get errEdgeAccessRejected =>
-      'Cloudflare Access n\'a pas accepté l\'identifiant enregistré';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+      'La passerelle a refusé la connexion ou les identifiants enregistrés';
 
   @override
   String get edgeAccessSetUp => 'Configurer';
-
-  @override
-  String get edgeAccessServiceToken => 'Jeton de service';
-
-  @override
-  String get edgeAccessServiceTokenHint =>
-      'Fonctionne en arrière-plan, donc les alertes et la montre continuent de marcher.';
-
-  @override
-  String get edgeAccessClientId => 'Identifiant client';
-
-  @override
-  String get edgeAccessClientSecret => 'Secret client';
-
-  @override
-  String edgeAccessFor(String host) {
-    return 'Pour $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return 'Jeton de service pour $host';
-  }
-
-  @override
-  String get edgeAccessSave => 'Enregistrer';
-
-  @override
-  String get edgeAccessRemove => 'Retirer';
-
-  @override
-  String get edgeAccessRemoveTitle => 'Retirer Cloudflare Access ?';
 
   @override
   String get edgeAccessRemoveMessage =>
       'L\'app ne pourra plus joindre ce serveur tant que vous ne l\'aurez pas reconfiguré.';
 
   @override
-  String get edgeAccessRecommended => 'Recommandé';
-
-  @override
-  String get edgeAccessBrowser => 'Connexion par le navigateur';
-
-  @override
-  String get edgeAccessBrowserHint =>
-      'Expire. Vous vous reconnectez à la main.';
-
-  @override
   String get edgeAccessSignIn => 'Se connecter';
-
-  @override
-  String get edgeAccessWarnTitle => 'La connexion par navigateur expire';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'Quand la session Cloudflare se termine, les alertes, la notification en cours, les widgets et la montre cessent de fonctionner jusqu\'à une nouvelle connexion. Un jeton de service n\'exige aucune connexion. Certains fournisseurs, dont Google, refusent la connexion dans un navigateur intégré ; utilisez alors un jeton de service.';
-
-  @override
-  String get edgeAccessWarnConfirm => 'Continuer quand même';
-
-  @override
-  String get edgeAccessWarnUseToken => 'Utiliser un jeton de service';
 
   @override
   String get edgeAccessSignInFailed => 'La page ne s\'est pas chargée.';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return 'Connexion par navigateur pour $host';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Session Cloudflare expirée';
+  String get notifEdgeSessionTitle => 'Connexion à la passerelle expirée';
 
   @override
   String get notifEdgeSessionBody =>
       'Les alertes sont coupées. Reconnectez-vous pour les réactiver.';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => 'Passerelle de connexion';
 
   @override
   String get notifEvtEdgeSessionDesc =>
-      'Quand Cloudflare n\'accepte plus la connexion ou le jeton de service de l\'app et que les alertes s\'arrêtent';
+      'Quand la passerelle n\'accepte plus la connexion ou les identifiants fixes de l\'app et que les alertes s\'arrêtent';
 
   @override
-  String get edgeSessionBanner => 'Session Cloudflare expirée';
+  String get edgeSessionBanner => 'Connexion à la passerelle expirée';
 
   @override
-  String get notifEdgeTokenTitle => 'Cloudflare a refusé le jeton de service';
+  String get notifEdgeTokenTitle => 'La passerelle a refusé les identifiants';
 
   @override
   String get notifEdgeTokenBody =>
-      'Les alertes sont coupées. Remplacez le jeton de service pour les réactiver.';
+      'Les alertes sont coupées. Remplacez les identifiants fixes pour les réactiver.';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare a refusé le jeton de service';
+  String get edgeTokenBanner => 'La passerelle a refusé les identifiants';
 
   @override
   String get amsUnloadAll => 'Tout décharger';
@@ -13601,4 +13532,79 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Enregistrer';
+
+  @override
+  String get gatewayTitle => 'Passerelle de connexion';
+
+  @override
+  String get gatewayBehindTitle =>
+      'Ce serveur est derrière une passerelle de connexion';
+
+  @override
+  String get gatewayRefusedTitle =>
+      'La passerelle a refusé les identifiants enregistrés';
+
+  @override
+  String get gatewaySignIn => 'Se connecter';
+
+  @override
+  String get gatewaySignInAgain => 'Se reconnecter';
+
+  @override
+  String get gatewayUseFixed => 'Utiliser des identifiants fixes';
+
+  @override
+  String get gatewayExpiryNote =>
+      'Quand la connexion expire, les alertes et les widgets s’arrêtent jusqu’à une nouvelle connexion. Les identifiants fixes n’en ont pas besoin.';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy demande aussi une clé API';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return 'Les identifiants fixes n’ouvrent que la passerelle. $explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return 'Identifiants fixes pour $host';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return 'Connecté via $host';
+  }
+
+  @override
+  String get gatewayRemove => 'Supprimer la connexion';
+
+  @override
+  String get gatewayRemoveTitle => 'Supprimer la connexion ?';
+
+  @override
+  String get gatewayWindowFailedCertificate =>
+      'La page ne s’est pas chargée. Cette fenêtre n’utilise pas vos certificats importés ; utilisez des identifiants fixes.';
+
+  @override
+  String oidcSignIn(String provider) {
+    return 'Se connecter avec $provider';
+  }
+
+  @override
+  String get setupOr => 'ou';
+
+  @override
+  String get oidcNoAccountTitle => 'Vous n’avez pas de compte bambuddy';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider vous a connecté, mais un administrateur bambuddy doit ajouter votre compte.';
+  }
+
+  @override
+  String get oidcFailed => 'La connexion a échoué. Réessayez.';
+
+  @override
+  String get oidcNoExternalUrl =>
+      'bambuddy ne connaît pas sa propre adresse. Un administrateur doit définir l’URL externe dans les paramètres.';
 }

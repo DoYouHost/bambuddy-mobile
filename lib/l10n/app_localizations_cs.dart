@@ -2022,12 +2022,6 @@ class AppLocalizationsCs extends AppLocalizations {
   String get serverRequiresAuth => 'Server vyžaduje ověření';
 
   @override
-  String get authModeApiKey => 'Klíč API (doporučeno)';
-
-  @override
-  String get authModeLogin => 'Uživatelské jméno a heslo';
-
-  @override
   String get apiKeyExplain =>
       'Klíč API nevyprší a má omezená oprávnění. Vytvořte ho na serveru: Nastavení → Klíče API.';
 
@@ -10741,114 +10735,51 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get errEdgeAccessRequired => 'Server je za Cloudflare Access';
+  String get errEdgeAccessRequired => 'Server je za přihlašovací bránou';
 
   @override
   String get errEdgeAccessRejected =>
-      'Cloudflare Access nepřijal uložený přihlašovací údaj';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+      'Přihlašovací brána odmítla uložené přihlášení nebo údaje';
 
   @override
   String get edgeAccessSetUp => 'Nastavit';
-
-  @override
-  String get edgeAccessServiceToken => 'Služební token';
-
-  @override
-  String get edgeAccessServiceTokenHint =>
-      'Funguje na pozadí, takže upozornění i hodinky zůstanou funkční.';
-
-  @override
-  String get edgeAccessClientId => 'ID klienta';
-
-  @override
-  String get edgeAccessClientSecret => 'Tajný klíč klienta';
-
-  @override
-  String edgeAccessFor(String host) {
-    return 'Pro $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return 'Služební token pro $host';
-  }
-
-  @override
-  String get edgeAccessSave => 'Uložit';
-
-  @override
-  String get edgeAccessRemove => 'Odstranit';
-
-  @override
-  String get edgeAccessRemoveTitle => 'Odstranit Cloudflare Access?';
 
   @override
   String get edgeAccessRemoveMessage =>
       'Aplikace se k tomuto serveru nepřipojí, dokud přístup znovu nenastavíte.';
 
   @override
-  String get edgeAccessRecommended => 'Doporučeno';
-
-  @override
-  String get edgeAccessBrowser => 'Přihlášení v prohlížeči';
-
-  @override
-  String get edgeAccessBrowserHint =>
-      'Vyprší. Musíte se znovu ručně přihlásit.';
-
-  @override
   String get edgeAccessSignIn => 'Přihlásit se';
-
-  @override
-  String get edgeAccessWarnTitle => 'Přihlášení v prohlížeči vyprší';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'Po skončení relace Cloudflare přestanou fungovat upozornění, průběžné oznámení, widgety a hodinky, dokud se znovu nepřihlásíte. Služební token přihlášení nevyžaduje. Někteří poskytovatelé včetně Googlu odmítají přihlášení ve vestavěném prohlížeči; v takovém případě použijte služební token.';
-
-  @override
-  String get edgeAccessWarnConfirm => 'Přesto pokračovat';
-
-  @override
-  String get edgeAccessWarnUseToken => 'Použít služební token';
 
   @override
   String get edgeAccessSignInFailed => 'Stránka se nenačetla.';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return 'Přihlášení v prohlížeči pro $host';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Relace Cloudflare vypršela';
+  String get notifEdgeSessionTitle => 'Přihlášení k bráně vypršelo';
 
   @override
   String get notifEdgeSessionBody =>
       'Upozornění jsou vypnutá. Pro jejich obnovení se znovu přihlaste.';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => 'Přihlašovací brána';
 
   @override
   String get notifEvtEdgeSessionDesc =>
-      'Když Cloudflare přestane přijímat přihlášení nebo služební token aplikace a přestanou fungovat upozornění';
+      'Když přihlašovací brána přestane přijímat přihlášení nebo pevné údaje aplikace a přestanou chodit upozornění';
 
   @override
-  String get edgeSessionBanner => 'Relace Cloudflare vypršela';
+  String get edgeSessionBanner => 'Přihlášení k bráně vypršelo';
 
   @override
-  String get notifEdgeTokenTitle => 'Cloudflare odmítl služební token';
+  String get notifEdgeTokenTitle => 'Brána odmítla pevné údaje';
 
   @override
   String get notifEdgeTokenBody =>
-      'Upozornění jsou vypnutá. Pro jejich obnovení nahraďte služební token.';
+      'Upozornění jsou vypnutá. Pro jejich obnovení nahraďte pevné údaje.';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare odmítl služební token';
+  String get edgeTokenBanner => 'Brána odmítla pevné údaje';
 
   @override
   String get amsUnloadAll => 'Vysunout vše';
@@ -13465,4 +13396,77 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Uložit';
+
+  @override
+  String get gatewayTitle => 'Přihlašovací brána';
+
+  @override
+  String get gatewayBehindTitle => 'Tento server je za přihlašovací bránou';
+
+  @override
+  String get gatewayRefusedTitle => 'Brána odmítla uložené údaje';
+
+  @override
+  String get gatewaySignIn => 'Přihlásit se';
+
+  @override
+  String get gatewaySignInAgain => 'Přihlásit se znovu';
+
+  @override
+  String get gatewayUseFixed => 'Použít stálé údaje';
+
+  @override
+  String get gatewayExpiryNote =>
+      'Po vypršení přihlášení se upozornění a widgety zastaví, dokud se nepřihlásíte znovu. Stálé údaje přihlášení nevyžadují.';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy ještě potřebuje API klíč';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return 'Stálé údaje otevírají jen bránu. $explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return 'Stálé údaje pro $host';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return 'Přihlášeno přes $host';
+  }
+
+  @override
+  String get gatewayRemove => 'Odebrat přihlášení';
+
+  @override
+  String get gatewayRemoveTitle => 'Odebrat přihlášení?';
+
+  @override
+  String get gatewayWindowFailedCertificate =>
+      'Stránka se nenačetla. Toto okno nepoužívá importované certifikáty, použijte pevné údaje.';
+
+  @override
+  String oidcSignIn(String provider) {
+    return 'Přihlásit se přes $provider';
+  }
+
+  @override
+  String get setupOr => 'nebo';
+
+  @override
+  String get oidcNoAccountTitle => 'Nemáte účet v bambuddy';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider vás přihlásil, ale správce bambuddy vám musí přidat účet.';
+  }
+
+  @override
+  String get oidcFailed => 'Přihlášení se nezdařilo. Zkuste to znovu.';
+
+  @override
+  String get oidcNoExternalUrl =>
+      'Bambuddy nezná svou adresu. Správce musí v nastavení zadat externí URL.';
 }

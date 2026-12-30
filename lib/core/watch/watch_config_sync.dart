@@ -54,7 +54,7 @@ class WatchConfig {
   /// passes a proxy that asks for one; null clears the watch's.
   final ClientCert? clientCert;
 
-  /// The Cloudflare Access credential the phone presents to this server (#72),
+  /// The gateway credential the phone presents to this server (#72),
   /// so the watch's direct fallback passes the same sign-in. The watch has no
   /// screen to set one up or to sign in with: it only ever holds what the phone
   /// pushed, and null clears its own.
@@ -203,10 +203,7 @@ class WatchConfigCodec {
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
       final edge = json['kind'] == BrowserSession.kind
-          ? BrowserSession.fromCookie(
-              host: json['host'] as String,
-              cookie: json['cookie'] as String,
-            )
+          ? _cloudflareSession(json)
           : GatewayCredential.fromJson(json);
       // Bound to the host it was issued for, and to https: one that is not for
       // this server is none, whatever the wire says.
@@ -214,6 +211,18 @@ class WatchConfigCodec {
     } catch (_) {
       return null;
     }
+  }
+
+  /// A session with Cloudflare's token; `cookies` is there only when more came
+  /// with it. One of another gateway has a kind of its own.
+  static BrowserSession? _cloudflareSession(Map<String, dynamic> json) {
+    final session = BrowserSession.fromHeader(
+      host: json['host'] as String,
+      header:
+          json['cookies'] as String? ??
+          '${BrowserSession.cookieName}=${json['cookie'] as String}',
+    );
+    return session?.expiresAt == null ? null : session;
   }
 
   /// Parsed again rather than trusted, as the CA is.

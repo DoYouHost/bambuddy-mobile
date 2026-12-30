@@ -13,6 +13,7 @@
       <a class="brand" href="index.html">Bam<span class="accent">buddy</span> <span class="sub">mobile</span></a>
       <div class="links">
         <a href="index.html">Home</a>
+        <a href="gateways.html">Gateways</a>
         <a href="privacy.html" class="active">Privacy</a>
         <a href="https://github.com/DoYouHost/bambuddy-mobile">Source</a>
       </div>
@@ -23,7 +24,7 @@
     <div class="container">
       <h1 class="page-title">Privacy Policy</h1>
       <div class="card">
-        <p class="updated">Last updated: 10 December 2026</p>
+        <p class="updated">Last updated: 30 December 2026</p>
 
         <p>Bambuddy mobile is an unofficial, open-source Android companion app for a <strong>self-hosted bambuddy server</strong> that manages Bambu Lab 3D printers. It is <strong>not affiliated with, endorsed by, or connected to Bambu Lab.</strong></p>
         <p>This policy explains what data the app handles. In short: the app has <strong>no advertising and no account you create with the developer</strong>, and everything it does while you use it stays between your device and the bambuddy server address <strong>you</strong> configure, with three exceptions.</p>
@@ -34,7 +35,7 @@
 
         <h2 id="who-the-app-talks-to">Who the app talks to</h2>
         <ul>
-          <li><strong>Your bambuddy server</strong> — the self-hosted address you enter during setup. While you use the app, this is the only server it talks to, apart from the update check, the DoYouHost news and, if you have agreed to them, the usage statistics below. There is no cloud backend and no advertising SDK, and the only statistics are the ones you opt in to.</li>
+          <li><strong>Your bambuddy server</strong> — the self-hosted address you enter during setup. While you use the app, this is the only server it talks to, apart from the update check, the DoYouHost news and, if you have agreed to them, the usage statistics below. There is no cloud backend and no advertising SDK, and the only statistics are the ones you opt in to. If a login gateway stands in front of your server and you sign in through the app, or if you sign in through your server's own identity provider, the sign-in window also loads the pages of that gateway and provider; those are handled under their own terms, and the app does not read what you type there.</li>
           <li><strong>DoYouHost news (<code>news.doyouhost.dev</code>)</strong> — a storage bucket and cache on Cloudflare operated by the developer, from which the app reads announcements about itself. The app makes ordinary HTTPS requests for files, naming itself only as <code>bambuddy-mobile</code> (no version, no device, no identifier), when you open or return to the app, when you pull the announcements list down, and about once an hour while the background monitor for print alerts is running. The server necessarily sees your <strong>IP address</strong>, the time and which file was asked for, as any server does; Cloudflare processes that connection metadata in delivering and protecting the request. The developer keeps no list of who reads what, and there are no accounts. What comes back is checked against the developer's signing keys before it is shown, is displayed as a page that cannot run a script or load anything from the network, and a link in it opens in your browser only for <code>github.com</code>, <code>bambuddy.cool</code>, <code>play.google.com</code> and <code>doyouhost.dev</code>. Switch it off in App settings → Announcements, or from the menu of the announcements screen, and the app does not contact this server at all. The watch app never contacts it.</li>
           <li><strong>Usage statistics server</strong> — contacted <strong>only if you have agreed</strong> to usage statistics, and then at most about once a day (and when the app goes to the background with something waiting). It is an instance of the open-source analytics software <a href="https://github.com/aptabase/aptabase">Aptabase</a> run by the developer on a virtual server of Oracle Cloud Infrastructure in Frankfurt (EU). The connection passes through Cloudflare, which relays it and, like any such service, sees the IP address of the connection. What the server receives is not passed on to anyone else. What is sent, and what the server does with it, is described under <a href="#anonymous-usage-statistics">Anonymous usage statistics</a>. The watch app never contacts it.</li>
           <li><strong>Google Play, for app updates</strong> — a phone app installed from Google Play asks the Play Store on your device whether a newer version of the app exists, when it opens and when you return to it, using Google's Play In-App Updates library. If you tap Update, Google Play downloads and installs it. For this Google processes device metadata, the app version and the list of installed app modules, under the Google Play Terms of Service. The developer receives none of it. A build installed from GitHub never asks, and neither does the watch app.</li>
@@ -45,7 +46,8 @@
         <ul>
           <li><strong>Server address and login credentials</strong> (API key or username/password/token for your bambuddy server). Credentials are stored in the Android <strong>Keystore-backed encrypted storage</strong> on your device and are never sent anywhere except to your own server, over the connection you configure.</li>
           <li><strong>Certificates you import</strong> for your server. A CA certificate is public and is kept in local app storage. A client certificate, with its private key and password, is kept in the same Keystore-backed encrypted storage as your credentials and is shown only to a server that asks for one when the app connects.</li>
-          <li><strong>A Cloudflare Access credential</strong>, if your server sits behind Cloudflare Access: a service token you enter, or the sign-in cookie that Cloudflare sets when you sign in through the app. Either is kept in the same Keystore-backed encrypted storage and is sent only to your own server's host.</li>
+          <li><strong>A login gateway credential</strong>, if your server sits behind a login gateway (such as Cloudflare Access, Authentik, Authelia, Tinyauth, oauth2-proxy or Pangolin): either fixed credentials you enter (a user name and password, a token, or a header name and value) or the sign-in cookies the gateway set when you signed in through the app. It is kept in the same Keystore-backed encrypted storage and is sent only to your own server's host, over HTTPS. Signing out of bambuddy keeps it, because it belongs to the gateway: remove it in the app's settings.</li>
+          <li><strong>Cookies of the sign-in window</strong>, set by the gateway and the identity provider you signed in with, so that signing in again needs no typing. They stay in the app's private storage and are cleared when you sign out, when you remove the gateway sign-in or replace it with fixed credentials, and before you sign in at a different server.</li>
           <li><strong>App settings and notification preferences</strong>, stored in local app storage.</li>
           <li><strong>Your answer about usage statistics</strong>, and, once you have agreed, the days whose lists have not been sent yet (described below). The statistics library keeps a list it is about to send in the same local storage until the server has it.</li>
           <li><strong>DoYouHost news</strong>, in local app storage: the last announcements file the app accepted, the list of posts you have opened, and the videos you played, which sit in the app's cache until the system or you clear it.</li>
@@ -145,7 +147,7 @@
         </ul>
 
         <h2 id="wear-os-companion">Wear OS companion</h2>
-        <p>If you use Bambuddy mobile on a paired Wear OS watch, your server configuration can be sent from the phone to the watch over Google's encrypted <strong>Wear Data Layer</strong> between your own paired devices. This transfer happens directly between your phone and your watch; the developer has no access to it.</p>
+        <p>If you use Bambuddy mobile on a paired Wear OS watch, your server configuration, with your sign-in details, certificates and any login gateway credential, can be sent from the phone to the watch over Google's encrypted <strong>Wear Data Layer</strong> between your own paired devices. This transfer happens directly between your phone and your watch; the developer has no access to it.</p>
 
         <h2 id="children">Children</h2>
         <p>Bambuddy mobile is a utility app for 3D-printer owners and is not directed at children.</p>

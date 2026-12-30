@@ -62,6 +62,19 @@ class AuthProbe {
         },
       );
 
+  /// The server's identity provider sent the sign-in window back. [error] is the
+  /// server's code; only its shape is logged when it is not one, as the provider
+  /// can put its own words there.
+  static void oidcReturned({String? error}) => DiagnosticRecorder.active?.add(
+    LogSource.app,
+    'oidc_returned',
+    fields: {
+      'ok': error == null,
+      if (error != null)
+        'error': RegExp(r'^[a-z_]{1,40}$').hasMatch(error) ? error : 'other',
+    },
+  );
+
   /// The challenge ran out its five minutes with no code submitted. Distinct
   /// from [TwoFactorFailure.challenge] — nothing went out to the server here.
   static void twoFactorLapsed() =>

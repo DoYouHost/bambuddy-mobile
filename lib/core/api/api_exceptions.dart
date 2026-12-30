@@ -23,12 +23,12 @@ enum AppErrorCode {
   /// does not accept (#65). The remedy is the certificate, not the address.
   clientCertRefused,
 
-  /// A request ended on a Cloudflare Access sign-in page (#72): the server sits
-  /// behind Cloudflare Access and the app has no credential it accepts. The
+  /// A request ended on a login gateway's sign-in page (#72): the server sits
+  /// behind a login gateway and the app has no credential it accepts. The
   /// remedy is the credential, not the address.
   edgeAccessRequired,
 
-  /// As [edgeAccessRequired], with a credential saved: Cloudflare did not
+  /// As [edgeAccessRequired], with a credential saved: the gateway did not
   /// accept it. A service token revoked or outside its policy, or a browser
   /// session that has ended.
   edgeAccessRejected,
@@ -120,10 +120,10 @@ sealed class AppApiException implements Exception {
       '${detail == null ? '' : ', detail=$detail'})';
 }
 
-/// A request that was sent on to Cloudflare Access (#72): [AppErrorCode.edgeAccessRequired]
+/// A request that was sent on to a login gateway (#72): [AppErrorCode.edgeAccessRequired]
 /// or [AppErrorCode.edgeAccessRejected].
 ///
-/// [host] is the one Cloudflare is in front of: the host that redirected the
+/// [host] is the one the gateway is in front of: the host that redirected the
 /// request to its sign-in page, which is not always the one the address named
 /// (an alias, or an address that moved to its canonical host first). It is what
 /// a credential has to be bound to, and why it is a field of its own and not in
@@ -133,15 +133,20 @@ class EdgeAccessException extends AppApiException {
     super.code, {
     required this.host,
     this.httpsPort = 443,
+    this.cloudflare = false,
     super.method,
     super.path,
   });
 
   final String host;
 
-  /// The `https` port of [host]: the one of the hop that went to Cloudflare when
+  /// The `https` port of [host]: the one of the hop that went to the gateway when
   /// that hop was `https`, 443 when it was plain http.
   final int httpsPort;
+
+  /// Whether the gateway is known to be Cloudflare Access, whose kind the
+  /// form then starts on.
+  final bool cloudflare;
 }
 
 /// What the gateway probe found, as the exception the app shows.
@@ -152,6 +157,7 @@ EdgeAccessException edgeAccessError(GatewayRefusal refusal) =>
           : AppErrorCode.edgeAccessRequired,
       host: refusal.host,
       httpsPort: refusal.httpsPort,
+      cloudflare: refusal.cloudflare,
       method: refusal.request.method,
       path: loggablePath(refusal.request.uri.path),
     );

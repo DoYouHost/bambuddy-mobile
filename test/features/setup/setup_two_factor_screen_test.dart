@@ -93,7 +93,7 @@ void main() {
     await tester.tap(find.text(pl.testConnection));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(pl.authModeLogin));
+    await tester.tap(find.text(pl.passwordLabel));
     await tester.pumpAndSettle();
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(1), 'tester');

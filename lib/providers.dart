@@ -294,7 +294,7 @@ final reportSenderProvider = Provider<ReportSender>((ref) {
 });
 
 /// What this app shows a server's TLS on top of the system: the CA it trusts
-/// (#62) and the certificate it presents (#65), and with them the Cloudflare
+/// (#62) and the certificate it presents (#65), and with them the gateway
 /// Access credential it presents to the server's host (#72). One state for all
 /// three because one `HttpOverrides` carries them: a change to several at once
 /// — "Remove all", a watch adopting its config — is one rebuild of every
@@ -309,7 +309,7 @@ typedef TlsIdentity = ({
 /// null in tests and on an install without one.
 final initialClientCertProvider = Provider<ClientCert?>((_) => null);
 
-/// The Cloudflare Access credential `main` read from secure storage, as
+/// The gateway credential `main` read from secure storage, as
 /// [initialClientCertProvider].
 final initialEdgeAccessProvider = Provider<GatewayCredential?>((_) => null);
 
@@ -327,7 +327,7 @@ final clientCertProvider = Provider<ClientCert?>(
   (ref) => ref.watch(tlsIdentityProvider).cert,
 );
 
-/// The Cloudflare Access credential alone, as [customCaProvider].
+/// The gateway credential alone, as [customCaProvider].
 final edgeAccessProvider = Provider<GatewayCredential?>(
   (ref) => ref.watch(tlsIdentityProvider).edge,
 );
@@ -389,7 +389,7 @@ class TlsIdentityNotifier extends Notifier<TlsIdentity> {
     if (ref.mounted) ref.read(edgeSessionEndedProvider.notifier).clear();
   }
 
-  /// The certificates together, for "Remove all"; the Cloudflare credential
+  /// The certificates together, for "Remove all"; the gateway credential
   /// stays, as it is not a certificate.
   Future<void> setBoth(CustomCa? ca, ClientCert? cert) =>
       _change((now) => (ca: ca, cert: cert, edge: now.edge));
@@ -653,12 +653,17 @@ class ServerProfileNotifier extends Notifier<ServerProfile?> {
     // provider is gone by the time its turn comes.
     final settings = ref.read(settingsRepositoryProvider);
     final credentials = ref.read(credentialsStoreProvider);
+    final cookies = ref.read(edgeCookieJarProvider);
     return _writes.run(() async {
       await settings.clearProfile();
       await credentials.clearAll();
-      if (!ref.mounted) return;
-      ServerReachability.instance.forget();
-      state = null;
+      if (ref.mounted) {
+        ServerReachability.instance.forget();
+        state = null;
+      }
+      // The sign-in window keeps its cookies, so that signing in again needs no
+      // typing; after a logout it must not be that easy.
+      await cookies.clear();
     });
   }
 }
@@ -1077,7 +1082,7 @@ serverVersionServiceProvider = Provider<ServerVersionService>((ref) {
 });
 
 /// The cached manifest store and the repository that fills it. The client is the
-/// app's own, so a server behind a private CA, mutual TLS or Cloudflare Access is
+/// app's own, so a server behind a private CA, mutual TLS or a login gateway is
 /// asked the way every other request is.
 final serverManifestRepositoryProvider = Provider<ServerManifestRepository>((
   ref,

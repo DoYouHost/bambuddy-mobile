@@ -1315,8 +1315,6 @@
   "serverAddressHelper": "Remote access: use HTTPS via a reverse proxy",
   "testConnection": "Test connection",
   "serverRequiresAuth": "The server requires authentication",
-  "authModeApiKey": "API key (recommended)",
-  "authModeLogin": "Username & password",
   "apiKeyExplain": "An API key does not expire and has limited permissions — create one on the server: Settings → API Keys.",
   "apiKeyLabel": "API key",
   "saveAndConnect": "Save and connect",
@@ -7908,59 +7906,20 @@
       }
     }
   },
-  "errEdgeAccessRequired": "The server is behind Cloudflare Access",
-  "errEdgeAccessRejected": "Cloudflare Access did not accept the saved credential",
-  "edgeAccessTitle": "Cloudflare Access",
+  "errEdgeAccessRequired": "The server is behind a login gateway",
+  "errEdgeAccessRejected": "The login gateway refused the saved sign-in or credentials",
   "edgeAccessSetUp": "Set up",
-  "edgeAccessServiceToken": "Service token",
-  "edgeAccessServiceTokenHint": "Works in the background, so alerts and the watch keep working.",
-  "edgeAccessClientId": "Client ID",
-  "edgeAccessClientSecret": "Client secret",
-  "edgeAccessFor": "For {host}",
-  "@edgeAccessFor": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "edgeAccessConfigured": "Service token for {host}",
-  "@edgeAccessConfigured": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "edgeAccessSave": "Save",
-  "edgeAccessRemove": "Remove",
-  "edgeAccessRemoveTitle": "Remove Cloudflare Access?",
   "edgeAccessRemoveMessage": "The app cannot reach this server until you set it up again.",
-  "edgeAccessRecommended": "Recommended",
-  "edgeAccessBrowser": "Browser sign-in",
-  "edgeAccessBrowserHint": "Expires. You sign in again by hand.",
   "edgeAccessSignIn": "Sign in",
-  "edgeAccessWarnTitle": "Browser sign-in expires",
-  "edgeAccessWarnMessage": "When the Cloudflare session ends, alerts, the ongoing notification, widgets and the watch stop working until you sign in again. A service token needs no sign-in. Some providers, Google among them, refuse sign-in in an embedded browser; use a service token then.",
-  "edgeAccessWarnConfirm": "Continue anyway",
-  "edgeAccessWarnUseToken": "Use service token",
   "edgeAccessSignInFailed": "The page did not load.",
-  "edgeAccessConfiguredBrowser": "Browser sign-in for {host}",
-  "@edgeAccessConfiguredBrowser": {
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "notifEdgeSessionTitle": "Cloudflare session expired",
+  "notifEdgeSessionTitle": "Gateway sign-in expired",
   "notifEdgeSessionBody": "Alerts are off. Sign in again to turn them back on.",
-  "notifEvtEdgeSession": "Cloudflare Access",
-  "notifEvtEdgeSessionDesc": "When Cloudflare stops accepting the app's sign-in or service token and alerts stop",
-  "edgeSessionBanner": "Cloudflare session expired",
-  "notifEdgeTokenTitle": "Cloudflare refused the service token",
-  "notifEdgeTokenBody": "Alerts are off. Replace the service token to turn them back on.",
-  "edgeTokenBanner": "Cloudflare refused the service token",
+  "notifEvtEdgeSession": "Login gateway",
+  "notifEvtEdgeSessionDesc": "When the login gateway stops accepting the app's sign-in or fixed credentials and alerts stop",
+  "edgeSessionBanner": "Gateway sign-in expired",
+  "notifEdgeTokenTitle": "Gateway refused the credentials",
+  "notifEdgeTokenBody": "Alerts are off. Replace the fixed credentials to turn them back on.",
+  "edgeTokenBanner": "Gateway refused the credentials",
   "amsUnloadAll": "Unload all",
   "amsUnloadAllTitle": "Unload all slots?",
   "amsUnloadAllMessage": "The printer unloads every loaded slot of the {unit}, one after another. When it asks, pull the filament back out of the {unit} by hand, so stay at the printer.",
@@ -10277,5 +10236,79 @@
   "widgetSettingsTitle": "Widget",
   "widgetSettingsAuto": "The one printing",
   "widgetSettingsPrinter": "Printer",
-  "widgetSettingsSave": "Save"
+  "widgetSettingsSave": "Save",
+  "gatewayTitle": "Login gateway",
+  "gatewayBehindTitle": "This server is behind a login gateway",
+  "gatewayRefusedTitle": "The gateway refused the saved credentials",
+  "gatewaySignIn": "Sign in",
+  "gatewaySignInAgain": "Sign in again",
+  "gatewayUseFixed": "Use fixed credentials",
+  "gatewayExpiryNote": "When the sign-in expires, alerts and widgets stop until you sign in again. Fixed credentials need no sign-in.",
+  "gatewayKeyTitle": "Bambuddy also needs an API key",
+  "gatewayKeyExplain": "Fixed credentials only open the gateway. {explain}",
+  "@gatewayKeyExplain": {
+    "placeholders": {
+      "explain": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewayFixedFor": "Fixed credentials for {host}",
+  "@gatewayFixedFor": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewaySignedInBy": "Signed in through {host}",
+  "@gatewaySignedInBy": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "gatewayRemove": "Remove sign-in",
+  "gatewayRemoveTitle": "Remove sign-in?",
+  "gatewayWindowFailedCertificate": "The page did not load. This window does not use your imported certificates; use fixed credentials instead.",
+  "@gatewayWindowFailedCertificate": {
+    "description": "In the sign-in window, when the page did not load and the app has an imported certificate."
+  },
+  "oidcSignIn": "Sign in with {provider}",
+  "@oidcSignIn": {
+    "description": "Button that signs in through the server's own identity provider.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Authentik"
+      }
+    }
+  },
+  "setupOr": "or",
+  "@setupOr": {
+    "description": "Between the provider button and the API key form on the sign-in screen."
+  },
+  "oidcNoAccountTitle": "You have no bambuddy account",
+  "@oidcNoAccountTitle": {
+    "description": "The identity provider let the person in, bambuddy knows no such account."
+  },
+  "oidcNoAccountBody": "{provider} signed you in, but a bambuddy administrator has to add your account.",
+  "@oidcNoAccountBody": {
+    "description": "Under oidcNoAccountTitle: who can help.",
+    "placeholders": {
+      "provider": {
+        "type": "String",
+        "example": "Authentik"
+      }
+    }
+  },
+  "oidcFailed": "The sign-in did not go through. Try again.",
+  "@oidcFailed": {
+    "description": "The sign-in through the identity provider ended with an error or its code was no longer good."
+  },
+  "oidcNoExternalUrl": "bambuddy does not know its own address. An administrator has to set the external URL in its settings.",
+  "@oidcNoExternalUrl": {
+    "description": "The server would send the person back to localhost, because its external address is not set."
+  }
 }

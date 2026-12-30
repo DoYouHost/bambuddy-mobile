@@ -21,65 +21,46 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, handler);
 
-    test(
-      'asks the CookieManager for the URL and reads the cookie out',
-      () async {
-        MethodCall? seen;
-        answer((call) async {
-          seen = call;
-          return 'a=1; CF_Authorization=tok';
-        });
-        final values = await const WebViewEdgeCookieJar().cookies(
-          Uri.parse('https://printers.example.com'),
-          'CF_Authorization',
-        );
-        expect(values, ['tok']);
-        expect(seen!.method, 'cookies');
-        expect(seen!.arguments, {'url': 'https://printers.example.com'});
-      },
+    Future<String?> header() => const WebViewEdgeCookieJar().header(
+      Uri.parse('https://printers.example.com/'),
     );
+
+    test('asks the CookieManager for the URL', () async {
+      MethodCall? seen;
+      answer((call) async {
+        seen = call;
+        return 'a=1; b=2';
+      });
+      expect(await header(), 'a=1; b=2');
+      expect(seen!.method, 'cookies');
+      expect(seen!.arguments, {'url': 'https://printers.example.com/'});
+    });
 
     test('is nothing when the store holds none', () async {
       answer((_) async => null);
-      expect(
-        await const WebViewEdgeCookieJar().cookies(
-          Uri.parse('https://h.example.com'),
-          'k',
-        ),
-        isEmpty,
-      );
+      expect(await header(), isNull);
     });
 
     test('is nothing where there is no such channel', () async {
-      expect(
-        await const WebViewEdgeCookieJar().cookies(
-          Uri.parse('https://h.example.com'),
-          'k',
-        ),
-        isEmpty,
-      );
+      expect(await header(), isNull);
+      await const WebViewEdgeCookieJar().flush();
       await const WebViewEdgeCookieJar().clear();
     });
 
     test('is nothing when the host refuses', () async {
       answer((_) async => throw PlatformException(code: 'refused'));
-      expect(
-        await const WebViewEdgeCookieJar().cookies(
-          Uri.parse('https://h.example.com'),
-          'k',
-        ),
-        isEmpty,
-      );
+      expect(await header(), isNull);
     });
 
-    test('clear tells the CookieManager', () async {
-      String? method;
+    test('flush and clear reach the CookieManager', () async {
+      final methods = <String>[];
       answer((call) async {
-        method = call.method;
+        methods.add(call.method);
         return null;
       });
+      await const WebViewEdgeCookieJar().flush();
       await const WebViewEdgeCookieJar().clear();
-      expect(method, 'clear');
+      expect(methods, ['flush', 'clear']);
     });
   });
 }

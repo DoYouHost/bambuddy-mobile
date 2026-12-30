@@ -197,7 +197,7 @@ class SettingsRepository {
       ? _prefs.setBool(_hasClientCertKey, true)
       : _prefs.remove(_hasClientCertKey);
 
-  /// Whether `EdgeAccessStore` holds a Cloudflare Access credential; the
+  /// Whether `EdgeAccessStore` holds a gateway credential; the
   /// credential itself is a secret and is not here, as with the certificate.
   bool loadHasEdgeAccess() => _prefs.getBool(_hasEdgeAccessKey) ?? false;
 
@@ -205,7 +205,7 @@ class SettingsRepository {
       ? _prefs.setBool(_hasEdgeAccessKey, true)
       : _prefs.remove(_hasEdgeAccessKey);
 
-  /// The host whose Cloudflare Access browser session Cloudflare stopped
+  /// The host whose gateway sign-in the gateway stopped
   /// accepting, or null while none has (#72). Written from whichever isolate
   /// noticed, so it lives here and is read through [reloaded]. Cleared by the
   /// next change of the credential: signing in again, or removing it.

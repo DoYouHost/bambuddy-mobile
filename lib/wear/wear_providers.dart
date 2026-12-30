@@ -43,7 +43,7 @@ class PendingWatchConfig extends Notifier<WatchConfig?> {
   /// skip the change it carried.
   Future<void> adopt(WatchConfig config) => _adopts.run(() async {
     // Before the profile, so a failed write never leaves a stored server whose CA,
-    // client certificate or Cloudflare credential is missing. Each part skips
+    // client certificate or gateway credential is missing. Each part skips
     // what is unchanged. The watch has no way to set the last one up itself, so
     // the phone's is the only truth: none pushed clears it.
     await ref

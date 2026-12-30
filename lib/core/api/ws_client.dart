@@ -66,7 +66,7 @@ class _IoWsConnection implements WsConnection {
 
 /// A client of its own for every connection. `WebSocket.connect` otherwise uses
 /// one static `HttpClient` the SDK makes at the first socket of the isolate,
-/// so the CA, certificate or Cloudflare Access credential in force then would
+/// so the CA, certificate or gateway credential in force then would
 /// outlive any change made while the app runs. The upgrade detaches the socket,
 /// so closing the client once the handshake is over leaves the socket alone.
 /// Pinned, because the URL carries the socket's token: a gateway's redirect comes

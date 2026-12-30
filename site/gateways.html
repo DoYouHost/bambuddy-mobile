@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bambuddy mobile — Behind a login gateway</title>
+  <meta name="description" content="Using Bambuddy mobile with a bambuddy server behind Authentik, Authelia, Cloudflare Access, Pangolin, Tinyauth or oauth2-proxy.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <div class="container">
+      <a class="brand" href="index.html">Bam<span class="accent">buddy</span> <span class="sub">mobile</span></a>
+      <div class="links">
+        <a href="index.html">Home</a>
+        <a href="gateways.html" class="active">Gateways</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/DoYouHost/bambuddy-mobile">Source</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <div class="container">
+      <h1 class="page-title">Behind a login gateway</h1>
+      <div class="card">
+        <p>How to use Bambuddy mobile when a login gateway, such as Authentik or Cloudflare Access, stands in front of your bambuddy server.</p>
+
+        <h2>One sign-in for the gateway and bambuddy</h2>
+        <p>The best setup when bambuddy's own login is on: the gateway and bambuddy ask the same identity provider, and you sign in once.</p>
+        <ol>
+          <li>In your identity provider (Authentik, Authelia, or the one your gateway uses) create an OIDC client for bambuddy with the redirect URI <code>&lt;external URL&gt;/api/v1/auth/oidc/callback</code>.</li>
+          <li>In bambuddy set <strong>External URL</strong> (Settings &gt; Network) to the address you type into the app. Without it the sign-in is sent to <code>localhost</code> and the app tells you so.</li>
+          <li>In bambuddy add the provider under <strong>SSO / OIDC Providers</strong>. Link existing users or turn on auto-create, otherwise the app says you have no bambuddy account.</li>
+        </ol>
+        <p>In the app: enter the server address, tap <strong>Sign in</strong> and sign in once. Fixed credentials open only the gateway, never bambuddy.</p>
+
+        <h2>Before you start</h2>
+        <ul>
+          <li>Use an <code>https://</code> address. The app never sends gateway credentials over plain HTTP.</li>
+          <li><strong>Sign in</strong> opens the gateway's own page in a window of the app. It expires; alerts and widgets stop until you sign in again.</li>
+          <li><strong>Use fixed credentials</strong> needs no sign-in and works with every gateway below. A token or app password can still have an expiry date you set in the gateway.</li>
+          <li>Authentik, Authelia, Tinyauth and oauth2-proxy take the <code>Authorization</code> header. If bambuddy's login is on, sign in to bambuddy with an <strong>API key</strong>, not a password.</li>
+          <li>In the app: enter the server address. When the app says the server is behind a login gateway, tap <strong>Use fixed credentials</strong>, pick the gateway type, fill in the fields, tap <strong>Save and connect</strong>.</li>
+        </ul>
+
+        <h2>Cloudflare Access</h2>
+        <p><strong>In Cloudflare:</strong> Zero Trust &gt; Access controls &gt; Service credentials &gt; Service Tokens &gt; Create Service Token. Copy the Client Secret at once (shown only once). On the application, add a policy with action <strong>Service Auth</strong> that includes the token; with another action Access asks for a login instead. <a href="https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/">[docs]</a></p>
+        <p><strong>In the app:</strong> type <em>Cloudflare Access</em>; <strong>Client ID</strong>, <strong>Client secret</strong>.</p>
+        <p><strong>Limits:</strong> the token lasts as long as the duration chosen when you made it <a href="https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/">[docs]</a>. A browser sign-in lasts 24 hours by default, adjustable up to a month <a href="https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/">[docs]</a>.</p>
+
+        <h2>Authentik</h2>
+        <p><strong>In Authentik:</strong> with a proxy provider (proxy or forward auth) leave <strong>Intercept header authentication</strong> on (default). With forward auth your reverse proxy must pass <code>Authorization</code> to the outpost. Access follows the application's policies. <a href="https://docs.goauthentik.io/add-secure-apps/providers/proxy/header_authentication/">[docs]</a> Create an app password: user settings &gt; Credentials &gt; Tokens and App passwords &gt; New App Password, and set its expiry. <a href="https://docs.goauthentik.io/users-sources/user/user-interface/">[docs]</a></p>
+        <p><strong>In the app:</strong> type <em>Authentik</em>; <strong>User name</strong> (your Authentik user name), <strong>App password</strong>.</p>
+        <p><strong>Limits:</strong> your normal password is not an app password <a href="https://docs.goauthentik.io/add-secure-apps/providers/proxy/header_authentication/">[docs]</a> <a href="https://docs.goauthentik.io/users-sources/user/user-interface/">[docs]</a>.</p>
+
+        <h2>Authelia</h2>
+        <p><strong>In Authelia:</strong> the default authorization endpoints accept Basic in <code>Authorization</code> <a href="https://github.com/authelia/authelia/blob/master/internal/configuration/schema/server.go">[docs]</a>. If you set <code>server.endpoints.authz</code> yourself, keep a <code>HeaderAuthorization</code> strategy with scheme <code>Basic</code> <a href="https://www.authelia.com/configuration/miscellaneous/server-endpoints-authz/">[docs]</a>. The user needs a <code>one_factor</code> rule for this domain, placed above any <code>two_factor</code> rule; the Authelia guide suggests a separate service account with a long random password. Your proxy must forward <code>Authorization</code>. <a href="https://www.authelia.com/integration/guides/securing-apps-with-basic-auth/">[docs]</a></p>
+        <p><strong>In the app:</strong> type <em>Authelia</em>; <strong>User name</strong>, <strong>Password</strong>.</p>
+        <p><strong>Limits:</strong> Basic cannot answer a second factor, so a <code>two_factor</code> rule refuses it <a href="https://www.authelia.com/integration/guides/securing-apps-with-basic-auth/">[docs]</a>.</p>
+
+        <h2>Tinyauth</h2>
+        <p><strong>In Tinyauth:</strong> a local user (<code>username:bcrypt-hash</code>, for example in <code>TINYAUTH_AUTH_USERS</code>) without TOTP. <a href="https://tinyauth.app/docs/reference/authentication/">[docs]</a> <a href="https://tinyauth.app/docs/reference/configuration/">[docs]</a></p>
+        <p><strong>In the app:</strong> type <em>Tinyauth</em>; <strong>User name</strong>, <strong>Password</strong>.</p>
+        <p><strong>Limits:</strong> accounts with TOTP cannot use Basic <a href="https://tinyauth.app/docs/reference/authentication/">[docs]</a>. For an account that signs in through Google or GitHub, make a local user.</p>
+
+        <h2>oauth2-proxy</h2>
+        <p><strong>In oauth2-proxy:</strong> create a bcrypt htpasswd file (<code>htpasswd -B</code>) and set <code>--htpasswd-file</code> <a href="https://oauth2-proxy.github.io/oauth2-proxy/configuration/overview">[docs]</a>; a matching Basic header then signs the request in <a href="https://github.com/oauth2-proxy/oauth2-proxy/blob/master/oauthproxy.go">[docs]</a>. Your reverse proxy must pass <code>Authorization</code> to oauth2-proxy.</p>
+        <p><strong>In the app:</strong> type <em>oauth2-proxy</em>; <strong>User name</strong>, <strong>Password</strong>.</p>
+        <p><strong>Limits:</strong> only htpasswd users; accounts at your identity provider do not work with this <a href="https://oauth2-proxy.github.io/oauth2-proxy/configuration/overview">[docs]</a> <a href="https://github.com/oauth2-proxy/oauth2-proxy/blob/master/oauthproxy.go">[docs]</a>.</p>
+
+        <h2>Pangolin</h2>
+        <p><strong>In Pangolin:</strong> on the resource create a shareable link, choose an expiry or <strong>Never expire</strong>, and copy the access token ID and token at once. <a href="https://docs.pangolin.net/manage/access-control/links">[docs]</a></p>
+        <p><strong>In the app:</strong> type <em>Pangolin</em>; <strong>Access token ID</strong>, <strong>Access token</strong>.</p>
+        <p><strong>Limits:</strong> anyone holding the token gets in <a href="https://docs.pangolin.net/manage/access-control/links">[docs]</a>. The app sends the default headers <code>P-Access-Token-Id</code> and <code>P-Access-Token</code>; if your server renamed them (<code>resource_access_token_headers</code> <a href="https://docs.pangolin.net/self-host/advanced/config-file">[docs]</a>), this will not work, and <em>Other</em> holds only one header.</p>
+
+        <h2>Other</h2>
+        <p><strong>In the app:</strong> type <em>Other</em>; <strong>Header name</strong> and <strong>Value</strong>, exactly as your gateway expects. One header only. Some names are reserved (for example <code>Cookie</code>, <code>Host</code>, <code>X-API-Key</code>).</p>
+
+        <h2>What will not work in the sign-in window</h2>
+        <ul>
+          <li><strong>Google:</strong> refuses sign-in in embedded windows <a href="https://developers.google.com/identity/protocols/oauth2/policies">[docs]</a>. Use fixed credentials.</li>
+          <li><strong>Passkeys:</strong> Android WebView has WebAuthn off unless the app turns it on <a href="https://developer.android.com/identity/sign-in/credential-manager-webview">[docs]</a>, and this app does not.</li>
+          <li>Certificates you imported into the app: the window does not use them. Use fixed credentials.</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="container">
+      &ldquo;Bambu Lab&rdquo; and &ldquo;Bambu&rdquo; are trademarks of their respective owner.
+      Bambuddy mobile is an independent, community-built companion app and is not affiliated with Bambu Lab.
+    </div>
+  </footer>
+</body>
+</html>

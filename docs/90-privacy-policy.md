@@ -1,6 +1,6 @@
 # Bambuddy mobile — Privacy Policy
 
-_Last updated: 10 December 2026_
+_Last updated: 30 December 2026_
 
 Bambuddy mobile is an unofficial, open-source Android companion app for a **self-hosted
 bambuddy server** that manages Bambu Lab 3D printers. It is **not affiliated with,
@@ -38,7 +38,11 @@ whole path is described under [Sending a report](#sending-a-report).
 - **Your bambuddy server** — the self-hosted address you enter during setup. While you
   use the app, this is the only server it talks to, apart from the update check, the
   DoYouHost news and, if you have agreed to them, the usage statistics below. There is no
-  cloud backend and no advertising SDK, and the only statistics are the ones you opt in to.
+  cloud backend and no advertising SDK, and the only statistics are the ones you opt in to. If a login gateway stands
+  in front of your server and you sign in through the app, or if you sign in through your
+  server's own identity provider, the sign-in window also loads the pages of that gateway and
+  provider; those are handled under their own terms, and the app does not read what you type
+  there.
 - **DoYouHost news (`news.doyouhost.dev`)** — a storage bucket and cache on Cloudflare
   operated by the developer, from which the app reads announcements about itself. The app
   makes ordinary HTTPS requests for files, naming itself only as `bambuddy-mobile` (no
@@ -78,10 +82,17 @@ whole path is described under [Sending a report](#sending-a-report).
   local app storage. A client certificate, with its private key and password, is kept in
   the same Keystore-backed encrypted storage as your credentials and is shown only to a
   server that asks for one when the app connects.
-- **A Cloudflare Access credential**, if your server sits behind Cloudflare Access: a
-  service token you enter, or the sign-in cookie that Cloudflare sets when you sign in
-  through the app. Either is kept in the same Keystore-backed encrypted storage and is
-  sent only to your own server's host.
+- **A login gateway credential**, if your server sits behind a login gateway (such as
+  Cloudflare Access, Authentik, Authelia, Tinyauth, oauth2-proxy or Pangolin): either fixed
+  credentials you enter (a user name and password, a token, or a header name and value) or the
+  sign-in cookies the gateway set when you signed in through the app. It is kept in the same
+  Keystore-backed encrypted storage and is sent only to your own server's host, over HTTPS.
+  Signing out of bambuddy keeps it, because it belongs to the gateway: remove it in the app's
+  settings.
+- **Cookies of the sign-in window**, set by the gateway and the identity provider you signed
+  in with, so that signing in again needs no typing. They stay in the app's private storage and
+  are cleared when you sign out, when you remove the gateway sign-in or replace it with fixed
+  credentials, and before you sign in at a different server.
 - **App settings and notification preferences**, stored in local app storage.
 - **Your answer about usage statistics**, and, once you have agreed, the days whose lists
   have not been sent yet (described below). The statistics library keeps a list it is about
@@ -299,9 +310,9 @@ can to do that:
 
 ## Wear OS companion
 
-If you use Bambuddy mobile on a paired Wear OS watch, your server configuration can be sent
-from the phone to the watch over Google's encrypted **Wear Data Layer** between your
-own paired devices. This transfer happens directly between your phone and your watch;
+If you use Bambuddy mobile on a paired Wear OS watch, your server configuration, with your
+sign-in details, certificates and any login gateway credential, can be sent from the phone to
+the watch over Google's encrypted **Wear Data Layer** between your own paired devices. This transfer happens directly between your phone and your watch;
 the developer has no access to it.
 
 ## Children

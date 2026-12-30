@@ -19,7 +19,7 @@ abstract interface class ManifestStore {
 }
 
 /// Reads a server's OpenAPI document **through the app's own client** (private
-/// CA, mutual TLS, Cloudflare Access cookies — a bare client would be refused by
+/// CA, mutual TLS, the gateway credential — a bare client would be refused by
 /// a server the rest of the app reaches), reduces it in an isolate to a
 /// `ServerManifest` and keeps the answers.
 ///

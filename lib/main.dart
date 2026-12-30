@@ -53,7 +53,7 @@ Future<void> main() async {
   );
   final notifications = LocalNotificationService();
   await notifications.init();
-  // Told when Cloudflare stops accepting the browser session; the foreground
+  // Told when the gateway stops accepting the browser session; the foreground
   // service and the isolates behind a notification button set their own.
   EdgeSessionAlert(
     settings: SettingsRepository.opened,

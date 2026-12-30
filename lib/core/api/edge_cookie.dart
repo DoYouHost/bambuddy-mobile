@@ -13,14 +13,14 @@ class WebViewEdgeCookieJar implements GatewayCookieJar {
   final PlatformQuery _query;
 
   @override
-  Future<List<String>> cookies(Uri url, String name) async {
-    final header = await _query.ask<String>(
-      'cookies',
-      fallback: '',
-      arguments: {'url': url.toString()},
-    );
-    return cookieValues(header, name);
-  }
+  Future<String?> header(Uri url) => _query.ask<String?>(
+    'cookies',
+    fallback: null,
+    arguments: {'url': url.toString()},
+  );
+
+  @override
+  Future<void> flush() => _query.tell('flush');
 
   @override
   Future<void> clear() => _query.tell('clear');

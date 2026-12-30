@@ -519,7 +519,7 @@ needs:
   versioned gate answers *unknown* and takes its own `whenUnknown`; a control with no probe
   and `whenUnknown: false` stays hidden.
 - **The manifest** is the server's `/openapi.json`, read through the app's own client
-  (private CA, mutual TLS, Cloudflare Access cookies work as for every request), decoded in an
+  (private CA, mutual TLS and a gateway credential work as for every request), decoded in an
   isolate and reduced to the answers to `capability_specs.dart` — a `CapabilitySpec` per
   `ServerFeature`. A spec answers `true`, `false` (the document was read and the route or
   field is not there) or `null` (cannot read this document: a dangling `$ref`), and `null` is

@@ -2016,12 +2016,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Server erfordert eine Authentifizierung';
 
   @override
-  String get authModeApiKey => 'API-Schlüssel (empfohlen)';
-
-  @override
-  String get authModeLogin => 'Benutzername & Passwort';
-
-  @override
   String get apiKeyExplain =>
       'Ein API-Schlüssel läuft nicht ab und hat begrenzte Berechtigungen – erstelle einen auf dem Server: Einstellungen → API-Schlüssel.';
 
@@ -10743,115 +10737,51 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get errEdgeAccessRequired =>
-      'Der Server liegt hinter Cloudflare Access';
+      'Der Server liegt hinter einem Anmelde-Gateway';
 
   @override
   String get errEdgeAccessRejected =>
-      'Cloudflare Access hat die gespeicherten Zugangsdaten nicht akzeptiert';
-
-  @override
-  String get edgeAccessTitle => 'Cloudflare Access';
+      'Das Anmelde-Gateway hat die gespeicherte Anmeldung oder die Zugangsdaten abgelehnt';
 
   @override
   String get edgeAccessSetUp => 'Einrichten';
-
-  @override
-  String get edgeAccessServiceToken => 'Service-Token';
-
-  @override
-  String get edgeAccessServiceTokenHint =>
-      'Funktioniert im Hintergrund, sodass Hinweise und die Uhr weiter laufen.';
-
-  @override
-  String get edgeAccessClientId => 'Client-ID';
-
-  @override
-  String get edgeAccessClientSecret => 'Client-Secret';
-
-  @override
-  String edgeAccessFor(String host) {
-    return 'Für $host';
-  }
-
-  @override
-  String edgeAccessConfigured(String host) {
-    return 'Service-Token für $host';
-  }
-
-  @override
-  String get edgeAccessSave => 'Speichern';
-
-  @override
-  String get edgeAccessRemove => 'Entfernen';
-
-  @override
-  String get edgeAccessRemoveTitle => 'Cloudflare Access entfernen?';
 
   @override
   String get edgeAccessRemoveMessage =>
       'Die App erreicht diesen Server erst wieder, wenn du es neu einrichtest.';
 
   @override
-  String get edgeAccessRecommended => 'Empfohlen';
-
-  @override
-  String get edgeAccessBrowser => 'Anmeldung im Browser';
-
-  @override
-  String get edgeAccessBrowserHint =>
-      'Läuft ab. Du meldest dich von Hand neu an.';
-
-  @override
   String get edgeAccessSignIn => 'Anmelden';
-
-  @override
-  String get edgeAccessWarnTitle => 'Die Browser-Anmeldung läuft ab';
-
-  @override
-  String get edgeAccessWarnMessage =>
-      'Endet die Cloudflare-Sitzung, funktionieren Hinweise, die laufende Benachrichtigung, Widgets und die Uhr nicht mehr, bis du dich neu anmeldest. Ein Service-Token braucht keine Anmeldung. Manche Anbieter, darunter Google, lehnen die Anmeldung in einem eingebetteten Browser ab; nimm dann ein Service-Token.';
-
-  @override
-  String get edgeAccessWarnConfirm => 'Trotzdem fortfahren';
-
-  @override
-  String get edgeAccessWarnUseToken => 'Service-Token verwenden';
 
   @override
   String get edgeAccessSignInFailed => 'Die Seite wurde nicht geladen.';
 
   @override
-  String edgeAccessConfiguredBrowser(String host) {
-    return 'Browser-Anmeldung für $host';
-  }
-
-  @override
-  String get notifEdgeSessionTitle => 'Cloudflare-Sitzung abgelaufen';
+  String get notifEdgeSessionTitle => 'Gateway-Anmeldung abgelaufen';
 
   @override
   String get notifEdgeSessionBody =>
       'Hinweise sind aus. Melde dich neu an, um sie wieder zu aktivieren.';
 
   @override
-  String get notifEvtEdgeSession => 'Cloudflare Access';
+  String get notifEvtEdgeSession => 'Anmelde-Gateway';
 
   @override
   String get notifEvtEdgeSessionDesc =>
-      'Wenn Cloudflare die Anmeldung oder das Service-Token der App nicht mehr annimmt und Hinweise ausbleiben';
+      'Wenn das Anmelde-Gateway die Anmeldung oder die festen Zugangsdaten der App nicht mehr annimmt und Hinweise ausbleiben';
 
   @override
-  String get edgeSessionBanner => 'Cloudflare-Sitzung abgelaufen';
+  String get edgeSessionBanner => 'Gateway-Anmeldung abgelaufen';
 
   @override
-  String get notifEdgeTokenTitle =>
-      'Cloudflare hat das Service-Token abgelehnt';
+  String get notifEdgeTokenTitle => 'Gateway hat die Zugangsdaten abgelehnt';
 
   @override
   String get notifEdgeTokenBody =>
-      'Hinweise sind aus. Tausche das Service-Token aus, um sie wieder zu aktivieren.';
+      'Hinweise sind aus. Ersetze die festen Zugangsdaten, um sie wieder zu aktivieren.';
 
   @override
-  String get edgeTokenBanner => 'Cloudflare hat das Service-Token abgelehnt';
+  String get edgeTokenBanner => 'Gateway hat die Zugangsdaten abgelehnt';
 
   @override
   String get amsUnloadAll => 'Alle entladen';
@@ -13468,4 +13398,80 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Speichern';
+
+  @override
+  String get gatewayTitle => 'Login-Gateway';
+
+  @override
+  String get gatewayBehindTitle =>
+      'Dieser Server ist hinter einem Login-Gateway';
+
+  @override
+  String get gatewayRefusedTitle =>
+      'Das Gateway hat die gespeicherten Zugangsdaten abgelehnt';
+
+  @override
+  String get gatewaySignIn => 'Anmelden';
+
+  @override
+  String get gatewaySignInAgain => 'Erneut anmelden';
+
+  @override
+  String get gatewayUseFixed => 'Feste Zugangsdaten nutzen';
+
+  @override
+  String get gatewayExpiryNote =>
+      'Wenn die Anmeldung abläuft, pausieren Benachrichtigungen und Widgets bis zur erneuten Anmeldung. Feste Zugangsdaten brauchen keine Anmeldung.';
+
+  @override
+  String get gatewayKeyTitle => 'Bambuddy braucht noch einen API-Schlüssel';
+
+  @override
+  String gatewayKeyExplain(String explain) {
+    return 'Feste Zugangsdaten öffnen nur das Gateway. $explain';
+  }
+
+  @override
+  String gatewayFixedFor(String host) {
+    return 'Feste Zugangsdaten für $host';
+  }
+
+  @override
+  String gatewaySignedInBy(String host) {
+    return 'Angemeldet über $host';
+  }
+
+  @override
+  String get gatewayRemove => 'Anmeldung entfernen';
+
+  @override
+  String get gatewayRemoveTitle => 'Anmeldung entfernen?';
+
+  @override
+  String get gatewayWindowFailedCertificate =>
+      'Die Seite wurde nicht geladen. Dieses Fenster nutzt deine importierten Zertifikate nicht; verwende feste Zugangsdaten.';
+
+  @override
+  String oidcSignIn(String provider) {
+    return 'Mit $provider anmelden';
+  }
+
+  @override
+  String get setupOr => 'oder';
+
+  @override
+  String get oidcNoAccountTitle => 'Du hast kein bambuddy-Konto';
+
+  @override
+  String oidcNoAccountBody(String provider) {
+    return '$provider hat dich angemeldet, aber ein bambuddy-Administrator muss dein Konto anlegen.';
+  }
+
+  @override
+  String get oidcFailed =>
+      'Die Anmeldung hat nicht geklappt. Versuche es erneut.';
+
+  @override
+  String get oidcNoExternalUrl =>
+      'bambuddy kennt seine eigene Adresse nicht. Ein Administrator muss die externe URL in den Einstellungen festlegen.';
 }

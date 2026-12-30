@@ -8,7 +8,7 @@ import '../theme/appearance_providers.dart';
 /// What [pushConfigToWatch] reads providers with: `ref.read`, or a container's.
 typedef ProviderReader = T Function<T>(ProviderListenable<T> provider);
 
-/// Hands the phone's server, theme and TLS identity, the Cloudflare Access
+/// Hands the phone's server, theme and TLS identity, the login gateway's
 /// credential included, to a paired watch. Best-effort, and a no-op without a
 /// server profile. A function of its own so a test can see what it sends: the
 /// watch has no way to set any of it up, and goes without whatever is left out.

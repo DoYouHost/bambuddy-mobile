@@ -90,7 +90,7 @@ void main() {
     overrides: [noServerProfileOverride, _fixed(_authRequired)],
     home: () => const SetupScreen(),
     arrange: (tester) async {
-      await tester.tap(find.text(pl.authModeLogin));
+      await tester.tap(find.text(pl.passwordLabel));
       await settle(tester);
     },
     shows: find.text(pl.signInAndConnect),
@@ -111,7 +111,7 @@ void main() {
     ],
     home: () => const SetupScreen(),
     arrange: (tester) async {
-      await tester.tap(find.text(pl.authModeLogin));
+      await tester.tap(find.text(pl.passwordLabel));
       await settle(tester);
     },
     shows: find.text(pl.errMissingCredentials),

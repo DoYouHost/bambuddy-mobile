@@ -14,6 +14,9 @@ String setupErrorText(AppLocalizations l10n, Object error) {
       SetupErrorCode.missingCredentials => l10n.errMissingCredentials,
       SetupErrorCode.missingTwoFactorCode => l10n.errMissingTwoFactorCode,
       SetupErrorCode.requiresServerSetup => l10n.errRequiresServerSetup,
+      SetupErrorCode.oidcNoAccount => l10n.oidcNoAccountTitle,
+      SetupErrorCode.oidcFailed => l10n.oidcFailed,
+      SetupErrorCode.oidcNoExternalUrl => l10n.oidcNoExternalUrl,
     };
   }
   return error.toString();

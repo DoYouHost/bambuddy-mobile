@@ -152,7 +152,7 @@ record, which is why `postError` logs the exception's *class*: the only strings 
 scope there are the two we may not keep.
 
 - **`withdrawn`** is an alert the app took back off the screen because it was no
-  longer true (`nid` only): a Cloudflare ending that recovered. Written before the
+  longer true (`nid` only): a gateway ending that recovered. Written before the
   call, like `posted`, so a vanished alert is not mistaken for a swipe.
 - **`finishPhoto`** says what became of the finish photo attached to an archive.
   It is its own record, not a `NotifSkip`: the alert is already on screen, so this

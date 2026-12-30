@@ -121,7 +121,7 @@ is the map and the decisions.
   not, an expired session does, a resume counts everything), and that is the logic.
 - **`saveDetectionCamera` and `saveWledConfig`.** Both PATCH a printer, but one keeps the
   server's reason and proves the field was stored; what they share is the `_dio.patch` call.
-- **The saves that pop only while their sheet is on top** (external slots, edge access,
+- **The saves that pop only while their sheet is on top** (external slots, gateway sheet,
   project form). They stay open under another route, where `closeOwnRoute` would remove them.
 - **The copies steppers of the slice screen and of a pipeline run** (2026-12-29). Both
   sit in a `ListTile` with an icon and a subtitle, not `CopiesRow`'s plain line.

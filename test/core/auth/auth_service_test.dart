@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/server_flavor.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
+import 'package:bambuddy_mobile/core/auth/oidc.dart';
 import 'package:bambuddy_mobile/core/auth/two_factor.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/settings/sign_in_reason.dart';
@@ -1027,6 +1029,268 @@ void main() {
         throwsA(isA<NetworkException>()),
       );
       expect(store.apiKey, isNull);
+    });
+  });
+
+  group('OIDC', () {
+    const providers = '$baseUrl$oidcProvidersPath';
+    const authorize = '$baseUrl/api/v1/auth/oidc/authorize/2';
+    const exchange = '$baseUrl$oidcExchangePath';
+
+    void onExchange(void Function(dynamic server) reply) =>
+        adapter.onPost(exchange, reply, data: {'oidc_token': 'code-1'});
+
+    Object apiError(AppErrorCode code) =>
+        throwsA(isA<AppApiException>().having((e) => e.code, 'code', code));
+
+    const session = {
+      'access_token': 'jwt-oidc',
+      'token_type': 'bearer',
+      'requires_2fa': false,
+      'user': {'id': 7, 'username': 'sso'},
+    };
+
+    test('the provider list, without the entries it cannot read', () async {
+      adapter.onGet(
+        providers,
+        (s) => s.reply(200, [
+          {'id': 2, 'name': 'Keycloak', 'has_icon': false},
+          {'name': 'no id'},
+          'junk',
+        ]),
+      );
+
+      final list = await service.oidcProviders(baseUrl);
+
+      expect(list.map((p) => (p.id, p.name)), [(2, 'Keycloak')]);
+    });
+
+    test('a server without OIDC or an odd answer → no providers', () async {
+      for (final (status, body) in <(int, Object)>[
+        (404, {'detail': 'Not Found'}),
+        (401, {'detail': 'Authentication required'}),
+        (200, {'providers': <Object>[]}),
+        (200, 'text'),
+      ]) {
+        adapter.onGet(providers, (s) => s.reply(status, body));
+        expect(
+          await service.oidcProviders(baseUrl),
+          isEmpty,
+          reason: '$status $body',
+        );
+      }
+    });
+
+    test('a 401 that is not bambuddy\'s is not an empty list', () async {
+      adapter.onGet(providers, (s) => s.reply(401, 'Basic auth'));
+      await expectLater(
+        service.oidcProviders(baseUrl),
+        apiError(AppErrorCode.unauthorized),
+      );
+    });
+
+    test('a gateway refusal and no network go through', () async {
+      const refusal = EdgeAccessException(
+        AppErrorCode.edgeAccessRequired,
+        host: 'server.local',
+      );
+      for (final (error, code) in [
+        (refusal, AppErrorCode.edgeAccessRequired),
+        (null, AppErrorCode.serverUnreachable),
+      ]) {
+        final options = RequestOptions(path: providers);
+        final thrown = error == null
+            ? DioException.connectionTimeout(
+                timeout: const Duration(seconds: 1),
+                requestOptions: options,
+              )
+            // The gateway's answer keeps the status it was judged on.
+            : DioException(
+                requestOptions: options,
+                error: error,
+                response: Response<Object?>(
+                  requestOptions: options,
+                  statusCode: 404,
+                ),
+              );
+        adapter.onGet(providers, (s) => s.throws(0, thrown));
+        await expectLater(service.oidcProviders(baseUrl), apiError(code));
+      }
+    });
+
+    test('the authorize URL', () async {
+      adapter.onGet(
+        authorize,
+        (s) => s.reply(200, {'auth_url': 'https://idp.example/a?state=s'}),
+      );
+
+      expect(
+        await service.oidcAuthorizeUrl(baseUrl, 2),
+        Uri.parse('https://idp.example/a?state=s'),
+      );
+    });
+
+    test('an authorize answer with nowhere to go is malformed', () async {
+      for (final body in <Object>[
+        <String, Object?>{},
+        {'auth_url': 3},
+        {'auth_url': ''},
+        {'auth_url': '/relative'},
+        {'auth_url': 'javascript:alert(1)'},
+        {'auth_url': 'intent://idp.example/a'},
+        {'auth_url': 'https:///no-host'},
+        {'auth_url': 'http://['},
+        'text',
+      ]) {
+        adapter.onGet(authorize, (s) => s.reply(200, body));
+        await expectLater(
+          service.oidcAuthorizeUrl(baseUrl, 2),
+          apiError(AppErrorCode.malformedResponse),
+          reason: '$body',
+        );
+      }
+    });
+
+    test('an unknown provider or a dead identity provider', () async {
+      for (final status in [404, 502]) {
+        adapter.onGet(authorize, (s) => s.reply(status, {'detail': 'no'}));
+        await expectLater(
+          service.oidcAuthorizeUrl(baseUrl, 2),
+          apiError(AppErrorCode.badResponse),
+        );
+      }
+    });
+
+    test('the exchange signs in and drops the earlier password', () async {
+      await store.writeRememberedLogin('old', 'old-password');
+      onExchange((s) => s.reply(200, session));
+
+      final result = await service.exchangeOidcCode(baseUrl, 'code-1');
+
+      expect((result as LoginCompleted).user?.username, 'sso');
+      expect(store.jwt, 'jwt-oidc');
+      expect(await store.readRememberedLogin(), isNull);
+      // Nothing to renew itself with once it expires, so the 401 stands and
+      // the app asks for a sign-in; no password is replayed.
+      expect(await service.silentReLogin(baseUrl), isNull);
+      expect(store.jwt, 'jwt-oidc');
+    });
+
+    test('a used or expired code is unauthorized, not a password', () async {
+      await store.writeRememberedLogin('old', 'old-password');
+      onExchange(
+        (s) =>
+            s.reply(401, {'detail': 'Invalid or expired OIDC exchange token'}),
+      );
+
+      await expectLater(
+        service.exchangeOidcCode(baseUrl, 'code-1'),
+        apiError(AppErrorCode.unauthorized),
+      );
+      expect(store.jwt, isNull);
+      expect(await store.readRememberedLogin(), isNotNull);
+    });
+
+    test('a malformed exchange answer stores nothing', () async {
+      for (final body in <Map<String, Object?>>[
+        {},
+        {'access_token': ''},
+        {'requires_2fa': true},
+      ]) {
+        onExchange((s) => s.reply(200, body));
+        await expectLater(
+          service.exchangeOidcCode(baseUrl, 'code-1'),
+          apiError(AppErrorCode.malformedResponse),
+          reason: '$body',
+        );
+      }
+      expect(store.jwt, isNull);
+    });
+
+    test('2FA: the challenge cookie goes back with the code', () async {
+      final counting = _CountingAdapter(
+        (options, _) async => ResponseBody.fromString(
+          jsonEncode(
+            options.path.endsWith('/oidc/exchange')
+                ? {
+                    'requires_2fa': true,
+                    'pre_auth_token': 'pre-1',
+                    'two_fa_methods': ['totp'],
+                  }
+                : session,
+          ),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+            if (options.path.endsWith('/oidc/exchange'))
+              'set-cookie': ['2fa_challenge=bind-1; HttpOnly'],
+          },
+        ),
+      );
+      await store.writeRememberedLogin('old', 'old-password');
+      final local = AuthService(
+        bareDio: Dio()..httpClientAdapter = counting,
+        credentials: store,
+      );
+
+      final first = await local.exchangeOidcCode(baseUrl, 'code-1');
+
+      final challenge = (first as LoginNeedsTwoFactor).challenge;
+      expect(store.jwt, isNull);
+      await local.verifyTwoFactor(
+        baseUrl: baseUrl,
+        challenge: challenge,
+        method: TwoFactorMethod.totp,
+        code: '123456',
+      );
+      expect(counting.calls.last.headers['Cookie'], '2fa_challenge=bind-1');
+      expect(store.jwt, 'jwt-oidc');
+      expect(await store.readRememberedLogin(), isNull);
+    });
+
+    test('neither the code nor a token reaches the diagnostic log', () async {
+      const code = 'SECRETcode_0123456789abcdefghijklmnopqrstu';
+      var status = 200;
+      final logged = createBareDio()
+        ..httpClientAdapter = _CountingAdapter(
+          (options, _) async => ResponseBody.fromString(
+            jsonEncode(switch (status) {
+              200 => {
+                'requires_2fa': true,
+                'pre_auth_token': 'SECRETpre',
+                'two_fa_methods': ['totp'],
+              },
+              // FastAPI's 422 echoes what it was sent.
+              422 => {
+                'detail': [
+                  {'type': 'string_too_long', 'input': code},
+                ],
+              },
+              _ => {'detail': 'Invalid or expired OIDC exchange token'},
+            }),
+            status,
+            headers: {
+              Headers.contentTypeHeader: [Headers.jsonContentType],
+              'set-cookie': ['2fa_challenge=SECRETcookie'],
+            },
+          ),
+        );
+      final local = AuthService(bareDio: logged, credentials: store);
+      final recorder = testRecorder();
+      addTearDown(recorder.discard);
+      await recorder.start();
+
+      await local.exchangeOidcCode(baseUrl, code);
+      for (status in [401, 422]) {
+        await expectLater(
+          local.exchangeOidcCode(baseUrl, code),
+          throwsA(isA<AppApiException>()),
+        );
+      }
+      final log = await recorder.stop();
+
+      expect(log, contains(oidcExchangePath));
+      expect(log, isNot(contains('SECRET')));
     });
   });
 

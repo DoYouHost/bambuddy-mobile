@@ -301,7 +301,7 @@ client-side ceiling of 65 °C** (decision 6): raising it is a reviewed code chan
 server's say-so.
 
 **ServerManifest — one read per server build.** The document is fetched once through the
-app's own authenticated client (private CA, mutual TLS, Cloudflare Access cookies — never
+app's own authenticated client (private CA, mutual TLS, the gateway credential — never
 a bare client), decoded in an isolate and **reduced to the results of the specs** (about 45
 entries, safety-class values excluded), persisted under `(address, flavor id, build id,
 spec-set hash)` and believed for 24 h. A cache of another build is never served, even

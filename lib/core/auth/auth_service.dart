@@ -10,6 +10,7 @@ import '../diagnostics/auth_probe.dart';
 import '../models/current_user.dart';
 import '../settings/sign_in_reason.dart';
 import 'credentials_store.dart';
+import 'oidc.dart';
 import 'two_factor.dart';
 
 /// [baseUrl] is the URL actually *reached*, which differs from what the user
@@ -220,6 +221,21 @@ class AuthService {
       throw mapDioException(e);
     }
 
+    return _completeLogin(
+      res,
+      remember: remember,
+      username: username,
+      password: password,
+    );
+  }
+
+  /// What `POST /auth/login` and `/auth/oidc/exchange` answer alike.
+  Future<LoginResult> _completeLogin(
+    Response<Map<String, dynamic>> res, {
+    required bool? remember,
+    String? username,
+    String? password,
+  }) async {
     final body = res.data ?? const {};
     if (body['requires_2fa'] == true) {
       // Checked before `access_token`: a server that sent both has not
@@ -243,7 +259,7 @@ class AuthService {
     await _credentials.writeJwt(token);
     switch (remember) {
       case true:
-        await _credentials.writeRememberedLogin(username, password);
+        await _credentials.writeRememberedLogin(username!, password!);
       case false:
         await _credentials.clearRememberedLogin();
       case null:
@@ -414,6 +430,68 @@ class AuthService {
     }
     await _credentials.writeApiKey(apiKey);
     await _credentials.clearRememberedLogin();
+  }
+
+  /// The providers to offer. Empty for a server without OIDC: the route is
+  /// public, so there a 404, or bambuddy's own 401 from the auth middleware,
+  /// means it does not exist.
+  Future<List<OidcProvider>> oidcProviders(String baseUrl) async {
+    final Object? body;
+    try {
+      body = (await _dio.get<Object?>('$baseUrl$oidcProvidersPath')).data;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (e.error is! AppApiException &&
+          (status == 404 ||
+              status == 401 && isServerAnswer(e.response?.data))) {
+        return const [];
+      }
+      throw mapDioException(e);
+    }
+    return [
+      if (body is List)
+        for (final entry in body) ?OidcProvider.tryParse(entry),
+    ];
+  }
+
+  /// Where to send the browser to sign in with [providerId].
+  Future<Uri> oidcAuthorizeUrl(String baseUrl, int providerId) async {
+    final path = oidcAuthorizePath(providerId);
+    final Object? body;
+    try {
+      body = (await _dio.get<Object?>('$baseUrl$path')).data;
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+    final raw = body is Map ? body['auth_url'] : null;
+    final url = raw is String ? Uri.tryParse(raw) : null;
+    if (url == null ||
+        !(url.isScheme('http') || url.isScheme('https')) ||
+        url.host.isEmpty) {
+      throw ApiException(
+        AppErrorCode.malformedResponse,
+        method: 'GET',
+        path: path,
+      );
+    }
+    return url;
+  }
+
+  /// Trades the code of an [OidcReturnCode] for a session, as [login] does but
+  /// with no password to keep: a saved one belongs to an earlier sign-in, and
+  /// silent re-login would replay it under this identity. A 401 (code used or
+  /// expired) is [AppErrorCode.unauthorized].
+  Future<LoginResult> exchangeOidcCode(String baseUrl, String code) async {
+    final Response<Map<String, dynamic>> res;
+    try {
+      res = await _dio.post<Map<String, dynamic>>(
+        '$baseUrl$oidcExchangePath',
+        data: {'oidc_token': code},
+      );
+    } on DioException catch (e) {
+      throw mapDioException(e);
+    }
+    return _completeLogin(res, remember: false);
   }
 
   Future<String?>? _pendingSilentReLogin;

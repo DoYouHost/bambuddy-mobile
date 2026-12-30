@@ -5,12 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
-import '../setup/edge_access_sheet.dart';
+import '../setup/gateway_access.dart';
 
-/// The Cloudflare Access credential outside the setup screen (#72), where a
-/// token that was revoked or reissued is replaced or removed. Only there when
-/// one is saved: a person whose server is not behind Access never sees it, and
-/// one whose is gets it offered by the setup screen the moment it matters.
+/// The login gateway's credential outside the setup screen (#72, #92), where one
+/// that was revoked or reissued is replaced or removed. Only there when one is
+/// saved: a person whose server has no gateway never sees it.
 class EdgeAccessTile extends ConsumerWidget {
   const EdgeAccessTile({super.key});
 
@@ -22,17 +21,14 @@ class EdgeAccessTile extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.sm),
       child: SettingsEntryTile(
-        icon: Icons.cloud_outlined,
-        title: l10n.edgeAccessTitle,
+        icon: Icons.shield_outlined,
+        title: l10n.gatewayTitle,
         subtitle: switch (access) {
-          ServiceToken() => l10n.edgeAccessConfigured(access.host),
-          BrowserSession() => l10n.edgeAccessConfiguredBrowser(access.host),
+          ServiceToken() ||
+          HeaderCredential() => l10n.gatewayFixedFor(access.host),
+          BrowserSession() => l10n.gatewaySignedInBy(access.host),
         },
-        onTap: () => showEdgeAccessSheet(
-          context,
-          host: access.host,
-          area: 'app_settings',
-        ),
+        onTap: () => showGatewaySheet(context, area: 'app_settings'),
         id: 'app_settings.edge_access',
       ),
     );

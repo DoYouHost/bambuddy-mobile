@@ -424,7 +424,7 @@ app and the native stack is pointed at the app (`lib/core/api/loopback_proxy.dar
   from it, and that `HttpURLConnection` reaches the loopback over cleartext, which the manifest
   allows.)
 - The same way for a login gateway's credential, and for the timelapse of an API-key
-  session ([why](#a-server-behind-cloudflare-access-72)). With none of these the player and
+  session ([why](#a-server-behind-a-login-gateway-72-92)). With none of these the player and
   the page talk to the server directly.
 
 **What the bridge is, and why it is narrow.** A listener on the loopback carries the app's
@@ -434,7 +434,7 @@ last, and a later one gets a new port); it binds `127.0.0.1` only; it serves onl
 given, each under its own 128-bit random path, and answers anything else with 404; it refuses a
 `Host` that is not `127.0.0.1:<its port>` (DNS rebinding); GET and HEAD only; it forwards
 `Range` and nothing else the caller sent, and sends the headers it was registered with. It
-fetches through `dart:io`, so the CA, the client certificate and Cloudflare Access's wrapper
+fetches through `dart:io`, so the CA, the client certificate and the gateway's wrapper
 apply; it follows a redirect on the same address and hands back one to another, with no
 `Location`. A fetch that cannot be made is a 502. The response body follows the caller's pace, and a caller that goes
 away stops the download.
@@ -448,27 +448,43 @@ away stops the download.
   cancel of a streamed download works by cancelling the read, which leaves the connection open
   until the next write finds it closed.
 
-## A server behind Cloudflare Access (#72)
+## A server behind a login gateway (#72, #92)
 
-Cloudflare Access sits in front of a reverse proxy and answers a request it does not
-accept with a **302 to `<team>.cloudflareaccess.com`**, a sign-in page of HTML. To the app
-that is a 200 (or the identity provider's page) that is not bambuddy's. Two credentials
-get a request through, and the user picks one in a sheet (`edge_access_sheet.dart`): a
-**service token** (two headers, `CF-Access-Client-Id` and `CF-Access-Client-Secret`) or a
-**browser sign-in** (the `CF_Authorization` cookie a WebView collects).
+A login gateway in front of the server answers a request it does not accept with a refusal of
+its own instead of bambuddy's. Two credentials get a request through:
 
-**Recommend the token.** It does not expire on a schedule, so alerts, the ongoing
-notification, widgets and the watch keep working unattended. A browser session ends (24 h
-is Cloudflare's default), and everything behind it stops until the user signs in again. The
-sheet says so before the browser sign-in, and says that some providers (Google among
-them) refuse an embedded browser. The user agent is left alone: posing as another
-browser would be a lie to those providers.
+- a **browser sign-in**: the cookies the gateway sets in a WebView (`GatewaySignInScreen`),
+  taken whole, because which of them it needs is its own business;
+- **fixed credentials** in headers (`GatewayPreset` in app-shared): a service token for
+  Cloudflare, Basic in `Authorization` for Authentik, Authelia, Tinyauth and oauth2-proxy, an
+  access token for Pangolin, one named header otherwise.
+
+**Basic takes the header bambuddy's JWT goes in** (`takesAuthorization`), so behind such a
+gateway a server with its login on is signed in to with an API key only: the setup screen
+offers nothing else, and asks for no identity providers.
+
+**One sign-in for both.** bambuddy has OIDC of its own. When the gateway and bambuddy ask the
+same provider, the person types a password once: the window passes the gateway, asks bambuddy
+for its providers (`SetupController.passedGateway`: the autologin one, or the only one) and goes
+on to that provider, which still remembers them. The server sends its answer to
+`/login#oidc_token=<code>` or `/?oidc_error=<code>`. The window takes it from the address and
+never loads that page, which would spend the single-use code. It is read only from the main
+frame, at the server's own address or at that of the `redirect_uri` the server named, so an
+address that only looks like it gives nothing. Which page sent the person there is not
+checked, and cannot be: the server does not tie the code to whoever started the sign-in, in a
+browser either. A code without a session the gateway accepts is dropped and the window starts
+over. A `redirect_uri` on `localhost` means bambuddy's external URL is not set, and the app says so before opening it.
+
+**A browser session ends**, and alerts, the ongoing notification, widgets and the watch stop
+until the person signs in again (24 h is Cloudflare's default); the setup screen says so. Fixed
+credentials need no sign-in, though the gateway may give them an end too. Some providers (Google
+among them) refuse an embedded browser. The user agent is left alone: posing as another browser
+would be a lie to those providers.
 
 **Where it is offered.** The setup screen probes the server; only when the probe raises
-`EdgeAccessException` (it went through a Cloudflare sign-in and did not return to the
-server) does it show a banner and a "Set up" button. Once a credential is saved
-it has a row in app settings (`edge_access_tile.dart`); a person whose server is not behind
-Access never sees either.
+`EdgeAccessException` (somebody other than the server answered) does it show the way in
+(`_gatewaySection`). Once a credential is saved it has a row in app settings
+(`edge_access_tile.dart`); a person whose server has no gateway never sees either.
 
 **One wrapper, in `dart:io`.** The credential is stamped onto every request by an
 `HttpClient` wrapper installed through `HttpOverrides` (`GatewayHttpClient` and
@@ -503,16 +519,19 @@ started with.
   a private CA, and so does a timelapse of an API-key session: that key is a header too.
   Neither stack is ever handed a credential. `Image.network` has one client per isolate: a
   credential changed while the app runs reaches images after a restart.
-- **The cookie is HttpOnly.** `document.cookie` cannot see it; Android's `CookieManager`
-  can, so the `edge_cookie` channel (`EdgeCookies.kt`, `edge_cookie.dart`) reads and clears
-  it. `GatewaySignIn.check` takes, of the cookies that parse and have not ended, the one that ends
-  last: the store lists an older one from a previous sign-in first, and order is not
-  what says which is current. Its expiry is read from the token (`jwtExpiry`),
-  never taken on faith. `clear` flushes before it answers; the store writes to disk in
-  batches, and a process killed in between would bring the cookie back. Everything a
-  WebView holds is cleared when a session is removed or replaced, and before signing in
-  again, so the WebView cannot hand back the session that was just refused.
-  `EdgeCookiesTest` runs the channel's native half against a real WebView on the emulator
+- **The cookies are HttpOnly.** `document.cookie` cannot see them; Android's `CookieManager`
+  can, so the `edge_cookie` channel (`EdgeCookies.kt`, `edge_cookie.dart`) reads them.
+- **A cookie being there proves nothing**: a gateway sets some before the sign-in too, and the
+  same value may be let in later. So `GatewaySignIn.check` asks the server after every page, with
+  the cookies of that moment, and the window is done when bambuddy answers. Of several
+  `CF_Authorization` the one that ends last is kept: the store lists an older one first. Its
+  expiry is read from the token (`jwtExpiry`), never taken on faith.
+- **The window's cookies are kept**, so signing in again needs no typing while the provider
+  remembers the person. They are cleared on sign-out (`ServerProfileNotifier.clear`), when the
+  session is removed or replaced by fixed credentials, and before the first sign-in at another
+  host than the saved server's. The store writes to disk in batches, so a sign-in and a clear
+  both flush: a process killed in between would lose the one or undo the other.
+  `EdgeCookiesTest` runs the native half against a real WebView on the emulator
   (`just test-device`).
 
 **Whose answer was it (#92).** Any login gateway may stand in front of the server
@@ -564,8 +583,8 @@ none. It is part of `TlsIdentity`, so `setEdge`, `setAll` and the others share t
 undoable `_change`: writes before deletes, a secret before its flag, undo in reverse.
 
 **A credential that stops working.** `GatewayProbe` tells `GatewaySessionSignal` when it
-presented a credential and Cloudflare still sent the request to sign-in: a browser
-session that ended or was revoked, or a service token that expired or was. Each isolate
+presented a credential and the gateway still refused: a browser session that ended or was
+revoked, or fixed credentials that expired or were. Each isolate
 that can say so sets a listener: the UI isolate and the foreground service post, the
 isolates a notification button wakes only record (`EdgeSessionAlert`). Two marks in
 preferences, because "recorded" is not "told": `edge_session_ended` (what the dashboard
@@ -574,8 +593,8 @@ and given back if it fails, so two isolates that find out together ring once and
 post is retried). The event is `NotifEvent.edgeSessionEnded`, alert id band 19, on by
 default, with a switch in the notification settings. Banner and notification are the
 same for both kinds and differ in words and in the way out: a session says "expired" and
-signs in again (`signInAgain`, which empties the WebView first); a token says "refused"
-and opens the sheet to replace it. Any change of the credential made on the phone
+signs in again in the window; fixed credentials say "refused" and open the form to replace
+them. Any change of the credential made on the phone
 (`setEdge`) clears both marks, the same one saved again included; the watch, which keeps
 no marks, does not. Nothing is raised before a server is set up: the setup screen probes
 with the credential it was just given, and a wrong one is shown there. (With "Change
@@ -597,8 +616,8 @@ left (`options.extra`) and signals only if that is still the one in force.
 **There is no notification ahead of the expiry:** signing in while the
 cookie is still valid does not renew it. The banner lives on the dashboard only.
 
-**Re-login behind Access.** `AuthService.silentReLogin` lets `EdgeAccessException` out
-instead of swallowing it: a re-login that met Cloudflare says nothing about the password,
+**Re-login behind a gateway.** `AuthService.silentReLogin` lets `EdgeAccessException` out
+instead of swallowing it: a re-login that met the gateway says nothing about the password,
 and the interceptor used to turn it into `serverUnreachable`.
 
 **The watch** has no screen for any of this. It gets the credential with the rest of its

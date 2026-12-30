@@ -68,7 +68,7 @@ enum _Failure {
   /// The server hands the bytes over on demand, yet the player never started.
   stalled,
 
-  /// Cloudflare Access refused the request (#72), and the player was not
+  /// The login gateway refused the request (#72), and the player was not
   /// started: it would have followed the redirect with the credential.
   access,
 }

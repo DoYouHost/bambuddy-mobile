@@ -70,8 +70,8 @@ to five lines. `tone` is error, warning or info; `announce` reads it out when it
 a control of its own at the end (a dismiss X, the plate-clear check) that sits outside the
 row's target and outside its merged semantics, so a tap on it never opens the banner.
 
-Every banner in the app is a `DashBanner`: the setup screen's certificate and Cloudflare
-Access banners (#90), `ConnectionBanner` (a wrapper that puts the margin around one), the
+Every banner in the app is a `DashBanner`: the setup screen's certificate banner
+(#90), `ConnectionBanner` (a wrapper that puts the margin around one), the
 queue's resume banner, archive merge, no-3MF, MakerWorld login, notifications blocked, the
 plate-changer refill row and the plate-clear and scheduled-drying badges in a printer card.
 A new banner starts as a `DashBanner`, never as a copy of the old tinted bar. A banner with

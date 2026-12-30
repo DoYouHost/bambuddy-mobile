@@ -114,7 +114,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       // dialog closing is a resume too, and [_onFirstFrame] asks for the
       // warning itself once they are done.
       onResume: () {
-        // The background isolate may have found the Cloudflare session ended.
+        // The background isolate may have found the gateway session ended.
         unawaited(ref.read(edgeSessionEndedProvider.notifier).refresh());
         if (_firstRunPromptsDone) unawaited(_maybeWarnSignInRequired());
       },

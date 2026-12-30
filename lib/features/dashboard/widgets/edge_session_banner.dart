@@ -4,13 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
-import '../../setup/edge_access_sheet.dart';
-import '../../setup/edge_sign_in_screen.dart';
+import '../../setup/gateway_access.dart';
 import 'connection_banner.dart';
 
-/// Says Cloudflare Access stopped accepting the credential (#72) and offers the
-/// way out from the banner: signing in again for a browser session, the sheet for
-/// a service token. Only while the saved credential is for the host that was
+/// Says the gateway stopped accepting the credential (#72) and offers the way out
+/// from the banner: signing in again for a browser session, the form for fixed
+/// credentials. Only while the saved credential is for the host that was
 /// refused: a banner for one the person has since replaced or removed would be
 /// stale news.
 class EdgeSessionBanner extends ConsumerStatefulWidget {
@@ -30,16 +29,15 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
   Future<void> _fix(GatewayCredential saved) async {
     if (_busy) return;
     setState(() => _busy = true);
+    final server = gatewayServerFor(
+      ref.read(serverProfileProvider),
+      saved.host,
+    );
     try {
-      switch (saved) {
-        case BrowserSession():
-          await signInAgain(context, ref, host: saved.host);
-        case ServiceToken():
-          await showEdgeAccessSheet(
-            context,
-            host: saved.host,
-            area: 'dashboard',
-          );
+      if (saved.isFixed) {
+        await openGatewayForm(context, server: server, area: 'dashboard');
+      } else {
+        await signInAgain(context, server: server);
       }
     } catch (_) {
       if (mounted) setState(() => _busy = false);
@@ -62,7 +60,7 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
         l10n.edgeAccessSignIn,
         'dashboard.edge_session_sign_in',
       ),
-      ServiceToken() => (
+      ServiceToken() || HeaderCredential() => (
         l10n.edgeTokenBanner,
         l10n.edgeAccessSetUp,
         'dashboard.edge_token_replace',

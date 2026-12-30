@@ -92,7 +92,7 @@ abstract class NotificationService {
   });
 
   /// Takes the notification [id] off the screen, when what it said is no longer
-  /// true (the Cloudflare session it reported ended has recovered). A no-op for
+  /// true (the gateway session it reported ended has recovered). A no-op for
   /// one that is not there, or already swiped away.
   Future<void> cancelAlert(int id);
 

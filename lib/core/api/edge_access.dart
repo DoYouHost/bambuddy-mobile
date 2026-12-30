@@ -47,7 +47,7 @@ class EdgeAccessStore {
 
 /// The stored credential, read from secure storage only when preferences say
 /// there is one: opening the namespace creates its Keystore key, which every
-/// install without Cloudflare Access would otherwise pay for before its first
+/// install without a gateway would otherwise pay for before its first
 /// frame.
 Future<GatewayCredential?> loadEdgeAccess(
   SettingsRepository settings, [

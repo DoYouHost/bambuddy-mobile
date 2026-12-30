@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:app_gateway_ui/app_gateway_ui.dart';
 import 'package:app_report_ui/app_report_ui.dart';
 import 'package:app_usage_ui/app_usage_ui.dart';
 
@@ -39,6 +40,7 @@ const appLocalizationsDelegates = <LocalizationsDelegate<dynamic>>[
   AppLocalizations.delegate,
   ReportLocalizations.delegate,
   UsageLocalizations.delegate,
+  GatewayLocalizations.delegate,
   ...GlobalMaterialLocalizations.delegates,
 ];
 

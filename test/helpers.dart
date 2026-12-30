@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
+import 'package:app_gateway_ui/app_gateway_ui.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_gateway/app_gateway.dart';
 import 'package:app_test_kit/app_test_kit.dart';
@@ -202,6 +203,9 @@ final inertHistorySupportOverrides = [
 /// never from a literal, so a copy change does not touch the tests.
 final pl = lookupAppLocalizations(const Locale('pl'));
 
+/// The login gateway form's words, as [pl] is the app's.
+final gatewayPl = lookupGatewayLocalizations(const Locale('pl'));
+
 /// The same for the consent texts, which `app_usage_ui` carries.
 final usagePl = lookupUsageLocalizations(const Locale('pl'));
 
@@ -237,6 +241,7 @@ final _plDelegates = [
   AppLocalizations.delegate,
   ReportLocalizations.delegate,
   UsageLocalizations.delegate,
+  GatewayLocalizations.delegate,
   ...GlobalMaterialLocalizations.delegates,
 ];
 
