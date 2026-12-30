@@ -75,6 +75,18 @@ void main() {
     expect(p, containsPair('pauseAt', null));
   });
 
+  test('nor has one that a fault has paused', () {
+    final p = _one(
+      _printing(state: 'PAUSE', faults: [_fault]),
+      describe: _describeAll,
+    );
+    expect(p, containsPair('state', 'error'));
+    expect(p, containsPair('end', pl.widgetStatusError));
+    for (final text in ['time', 'label']) {
+      expect(p[text], isNot(contains(pl.widgetUntil('+72'))), reason: text);
+    }
+  });
+
   test('a paused print has no finish time in the small sizes', () {
     final p = _one(_printing(state: 'PAUSE'));
     expect(p, containsPair('state', 'paused'));

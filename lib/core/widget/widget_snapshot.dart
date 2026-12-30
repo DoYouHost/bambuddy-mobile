@@ -121,8 +121,9 @@ Map<String, Object?> _printer(
       : '';
   final minutes = s.minutesLeft;
   final left = minutes == null ? null : formatMinutes(l10n, minutes);
-  // A paused print has minutes left, but nobody knows until when.
-  final until = minutes == null || shown == WidgetStatus.paused
+  // A paused print has minutes left, but nobody knows until when. Asked of the
+  // print: one that a fault has paused is shown as the fault.
+  final until = minutes == null || s.isPaused
       ? null
       : l10n.widgetUntil(finishTime(minutes));
   final pause = stage == null ? s.nextPause : null;

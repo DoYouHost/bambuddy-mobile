@@ -224,13 +224,14 @@ own) nor `nozzle_2`, half of what a dual-head X2D/H2D is doing.
 ### The service's lifecycle is one lane, written from two isolates
 
 `LogSource` names the **subsystem, not the writer**, so everything about the
-foreground service files under `fgs` — including the three moments only the UI
+foreground service files under `fgs` — including the moments only the UI
 can report, because they happen before the service exists or after it is gone.
 The verbs say who acted:
 
 | event | written by | means |
 |---|---|---|
 | `ui_start` | UI | the app went to the background and asked for the service |
+| `ui_start_refused` | UI | it asked and Android said no, so nothing runs; `why` is the exception's name |
 | `ui_stop` | UI | a running service was stopped because the app resumed |
 | `ui_stop_survivor` | UI | a service that outlived the app it was started from was found running and stopped |
 | `ui_stop_disabled` | UI | a running service was stopped because the user switched background monitoring off |
@@ -241,8 +242,8 @@ The verbs say who acted:
 `BackgroundMonitor.start`: `true` = this pause actually started the service,
 `false` = one was **already running**, which is the normal state after the user
 has swiped the app away once and means the service never re-ran its start-up
-and so knows nothing the app has decided since. A platform call that threw
-would produce no record at all, not `started: false`.
+and so knows nothing the app has decided since. A refusal is `ui_start_refused`;
+before 2026-12-30 it was written as `started: true`.
 
 The three `ui_stop*` verbs are written only when a service was really stopped,
 never for having asked: with background monitoring switched off the app asks on
@@ -250,8 +251,8 @@ every resume, and recording the asking filled the lane with stops for a service
 that had never run. That the app was paused or resumed is already in the log as
 `lifecycle` in the `app` lane, so nothing is lost by staying quiet here.
 
-`ui_start` without a following `start` is the report worth opening: the UI asked
-and the service never came up.
+`ui_start_refused`, or `ui_start` without a following `start`, is the report worth
+opening: the UI asked and the service never came up.
 
 A bug report filed before 2026-09-10 spells these `app` / `bg_service` with the
 verb in an `action` field (`start`, `stop`, `stop_survivor`); search `bg_service`

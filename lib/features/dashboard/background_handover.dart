@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -78,22 +79,34 @@ class BackgroundHandover {
   }
 
   void _onPause() {
-    _epoch++;
+    final epoch = ++_epoch;
     // Nothing to watch without a server, and the service would only stop
     // itself (`PrintMonitorTaskHandler.onStart`).
     if (_ref.read(serverProfileProvider) == null) return;
     if (_ref.read(bgMonitoringEnabledProvider)) {
       final monitor = _ref.read(backgroundMonitorProvider);
       unawaited(
-        _serviceTurn(monitor.start).then((started) {
-          // Recorded from here, the one isolate that is certainly able to
-          // write: the service's own stream gives up silently in several cases
-          // and each looks like an app that was never backgrounded.
-          _logBgService('ui_start', started: started);
-          // Already running, so its start-up never ran for this recording and
-          // it has no idea one exists: the normal state after one swipe-away.
-          if (!started) monitor.sync(BackgroundSync.diagnostics);
-        }),
+        _serviceTurn(monitor.start).then(
+          (started) {
+            // Recorded from here, the one isolate that is certainly able to
+            // write: the service's own stream gives up silently in several cases
+            // and each looks like an app that was never backgrounded.
+            _logBgService('ui_start', {'started': started});
+            // Already running, so its start-up never ran for this recording and
+            // it has no idea one exists: the normal state after one swipe-away.
+            if (!started) monitor.sync(BackgroundSync.diagnostics);
+            // The service draws the widgets from here: a write of this side's
+            // still waiting for a cover would land over its newer one. Not
+            // before it runs, as with no service that write is the last there is.
+            if (epoch == _epoch) WidgetPublisher.forget();
+          },
+          // Android may refuse at any pause, so it is a record, not a bug.
+          onError: (Object error) => _logBgService('ui_start_refused', {
+            'why': error is PlatformException
+                ? error.code
+                : error.runtimeType.toString(),
+          }),
+        ),
       );
       // Exactly one responder may listen at a time — a request answered twice
       // is a command executed twice (e.g. double startNext).
@@ -191,6 +204,6 @@ class BackgroundHandover {
   /// "the UI asked" and "the service's start-up ran" are different moments, and
   /// a report carrying the first without the second is exactly the interesting
   /// one.
-  void _logBgService(String event, {bool? started}) => DiagnosticRecorder.active
-      ?.add(LogSource.fgs, event, fields: {'started': started});
+  void _logBgService(String event, [Map<String, Object?> fields = const {}]) =>
+      DiagnosticRecorder.active?.add(LogSource.fgs, event, fields: fields);
 }

@@ -156,10 +156,9 @@ void main() {
     // A stop that threw says nothing about whether the service is still up.
     // Taking the relay and the hunt anyway risks two of each; leaving them
     // costs this foreground session its photos, which is the cheaper mistake.
-    testWidgets('the widgets are written anew over the service', (
-      tester,
-    ) async {
+    testWidgets('the widgets change hands with the service', (tester) async {
       var writes = 0;
+      Completer<void>? slow;
       const channel = MethodChannel('home_widget');
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
         call,
@@ -167,7 +166,9 @@ void main() {
         final args = call.arguments;
         if (args is Map && args['id'] == 'fleet') writes++;
         return switch (call.method) {
-          'getInstalledWidgets' => <Object?>[],
+          'getInstalledWidgets' => await (slow?.future ?? Future.value()).then(
+            (_) => <Object?>[],
+          ),
           'getWidgetData' => null,
           _ => true,
         };
@@ -178,15 +179,22 @@ void main() {
           null,
         ),
       );
-      Future<void> publish() => WidgetPublisher.publish(
-        const {},
-        pl,
-        server: 'http://a',
-        describeHms: null,
-        fetchCover: (_) async => null,
-      );
+      Future<void> publish({String server = 'http://a'}) =>
+          WidgetPublisher.publish(
+            const {},
+            pl,
+            server: server,
+            describeHms: null,
+            fetchCover: (_) async => null,
+          );
       await launch(tester, app(tester));
+      slow = Completer<void>();
+      final late = publish();
       await background(tester);
+      slow.complete();
+      await late;
+      expect(writes, 0, reason: 'the service draws them once it runs');
+
       await publish();
       await publish();
       expect(writes, 1);
@@ -195,6 +203,27 @@ void main() {
       await publish();
 
       expect(writes, 2);
+
+      service.startGate = Completer<void>();
+      slow = Completer<void>();
+      final last = publish(server: 'http://b');
+      await background(tester);
+      slow.complete();
+      await last;
+      expect(writes, 3, reason: 'no service yet, so nothing else would');
+      service.startGate!.complete();
+      await tester.pump();
+
+      await foreground(tester);
+      service
+        ..startGate = null
+        ..startRefused = true;
+      slow = Completer<void>();
+      final only = publish(server: 'http://c');
+      await background(tester);
+      slow.complete();
+      await only;
+      expect(writes, 4, reason: 'Android refused the service');
     });
 
     testWidgets('a stop that fails takes nothing back', (tester) async {
@@ -373,6 +402,18 @@ void main() {
       expect(log, contains('"evt":"ui_start"'));
     });
 
+    testWidgets('a start Android refused is no start', (tester) async {
+      service.startRefused = true;
+      final log = await record(tester, (container) async {
+        await launch(tester, container);
+        await background(tester);
+      });
+
+      expect(log, contains('"evt":"ui_start_refused"'));
+      expect(log, contains('NotAllowed'));
+      expect(log, isNot(contains('"evt":"ui_start"')));
+    });
+
     testWidgets('a survivor stopped at launch has a verb of its own', (
       tester,
     ) async {
@@ -414,10 +455,14 @@ class _Service implements BackgroundMonitor {
   Completer<void>? stopGate;
   bool stopFails = false;
 
+  /// Android said no.
+  bool startRefused = false;
+
   @override
   Future<bool> start() async {
     if (running) return false;
     await startGate?.future;
+    if (startRefused) throw PlatformException(code: 'NotAllowed');
     running = true;
     _order.add('service started');
     return true;
