@@ -1947,14 +1947,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '+$count mais';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => 'a imprimir';
-
-  @override
   String widgetMultiIdleCount(int count) {
     return '$count inativas';
   }
@@ -13501,6 +13493,33 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get plateCheckListChanged =>
       'A lista de fotos acabou de ser atualizada. Tente novamente.';
+
+  @override
+  String widgetUntil(String time) {
+    return 'até às $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return 'Dados de há $hours h';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return 'Último estado: $state. Toque para atualizar.';
+  }
+
+  @override
+  String get widgetSettingsTitle => 'Widget';
+
+  @override
+  String get widgetSettingsAuto => 'A que está a imprimir';
+
+  @override
+  String get widgetSettingsPrinter => 'Impressora';
+
+  @override
+  String get widgetSettingsSave => 'Guardar';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -15444,14 +15463,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String widgetMultiActive(int active, int total) {
     return '$active/$total ativas';
   }
-
-  @override
-  String widgetMultiMore(int count) {
-    return '+$count mais';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => 'imprimindo';
 
   @override
   String widgetMultiIdleCount(int count) {
@@ -27009,4 +27020,31 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get plateCheckListChanged =>
       'A lista de fotos acabou de ser atualizada. Tente novamente.';
+
+  @override
+  String widgetUntil(String time) {
+    return 'até $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return 'Dados de $hours h atrás';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return 'Último estado: $state. Toque para atualizar.';
+  }
+
+  @override
+  String get widgetSettingsTitle => 'Widget';
+
+  @override
+  String get widgetSettingsAuto => 'A que estiver imprimindo';
+
+  @override
+  String get widgetSettingsPrinter => 'Impressora';
+
+  @override
+  String get widgetSettingsSave => 'Salvar';
 }

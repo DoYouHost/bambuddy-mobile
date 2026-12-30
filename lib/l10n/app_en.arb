@@ -1242,15 +1242,6 @@
       }
     }
   },
-  "widgetMultiMore": "+{count} more",
-  "@widgetMultiMore": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "widgetMultiGaugeLabel": "printing",
   "widgetMultiIdleCount": "{count} idle",
   "@widgetMultiIdleCount": {
     "placeholders": {
@@ -10276,5 +10267,33 @@
   "plateCheckNoPhoto": "there is no photo of the empty plate",
   "plateCheckNoCameraPhoto": "there is no photo from the live camera yet",
   "plateCheckError": "an unexpected error",
-  "plateCheckListChanged": "The photo list was just refreshed. Try again."
+  "plateCheckListChanged": "The photo list was just refreshed. Try again.",
+  "widgetUntil": "until {time}",
+  "@widgetUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetStale": "Data from {hours} h ago",
+  "@widgetStale": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetLastState": "Last seen: {state}. Tap to refresh.",
+  "@widgetLastState": {
+    "placeholders": {
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "widgetSettingsTitle": "Widget",
+  "widgetSettingsAuto": "The one printing",
+  "widgetSettingsPrinter": "Printer",
+  "widgetSettingsSave": "Save"
 }

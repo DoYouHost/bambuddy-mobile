@@ -5,9 +5,11 @@ import 'package:clock/clock.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/widget/widget_publisher.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -58,6 +60,27 @@ PrinterWithStatus _pws(int id, {String? state}) => PrinterWithStatus(
   status: state == null ? null : PrinterStatus(id: id, state: state),
 );
 
+/// Counts how often the fleet is handed to the home-screen widgets.
+int Function() _countFleetWrites() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  WidgetPublisher.forget();
+  var writes = 0;
+  const channel = MethodChannel('home_widget');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    final args = call.arguments;
+    if (args is Map && args['id'] == 'fleet') writes++;
+    return switch (call.method) {
+      'getInstalledWidgets' => <Object?>[],
+      'getWidgetData' => null,
+      _ => true,
+    };
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  return () => writes;
+}
+
 void main() {
   test('ingestPoll: polling feeds the same status map as WS', () {
     final c = _container();
@@ -94,6 +117,70 @@ void main() {
       expect(map[2]!.state, 'IDLE');
     },
   );
+
+  test('back in the app, old statuses wait for the server to answer', () async {
+    final writes = _countFleetWrites();
+    final store = _container().read(printerStatusesProvider.notifier);
+    store.ingestPoll([_pws(1, state: 'RUNNING')]);
+    await pumpEventQueue();
+    expect(writes(), 1);
+
+    store
+      ..suspend()
+      ..resume()
+      ..retakeWidgets();
+    await pumpEventQueue();
+    expect(writes(), 1, reason: "the service's is newer");
+
+    store.ingestPoll([_pws(1)]);
+    await pumpEventQueue();
+    store.retakeWidgets();
+    await pumpEventQueue();
+    expect(writes(), 1, reason: 'a roster brings no status');
+
+    store.ingestPoll([_pws(1, state: 'RUNNING')]);
+    await pumpEventQueue();
+    store.retakeWidgets();
+    await pumpEventQueue();
+    expect(writes(), 3, reason: 'over what the service left');
+  });
+
+  test('the last printer deleted meanwhile is taken off the widgets', () async {
+    final writes = _countFleetWrites();
+    final store = _container().read(printerStatusesProvider.notifier)
+      ..ingestPoll([_pws(1, state: 'IDLE')]);
+    await pumpEventQueue();
+    store
+      ..suspend()
+      ..resume()
+      ..ingestPoll([]);
+    await pumpEventQueue();
+    expect(writes(), 2);
+
+    store.retakeWidgets();
+    await pumpEventQueue();
+    expect(writes(), 3, reason: 'over what the service left');
+  });
+
+  test('a roster with no status at all leaves the widgets alone', () async {
+    final writes = _countFleetWrites();
+    final store = _container().read(printerStatusesProvider.notifier);
+    store.ingestPoll([_pws(1), _pws(2)]);
+    await pumpEventQueue();
+    expect(writes(), 0);
+
+    store.ingestPoll([_pws(1, state: 'IDLE'), _pws(2)]);
+    await pumpEventQueue();
+    expect(writes(), 1);
+    store.ingestPoll([_pws(2)]);
+    await pumpEventQueue();
+    expect(writes(), 2, reason: 'the printer they show was deleted');
+
+    WidgetPublisher.forget();
+    store.ingestPoll([]);
+    await pumpEventQueue();
+    expect(writes(), 3, reason: 'a server with no printers says so');
+  });
 
   test('a poll asked before a frame cannot put the old camera back', () async {
     final conn = _PushConn();

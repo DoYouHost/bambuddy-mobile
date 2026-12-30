@@ -9,6 +9,8 @@ import 'package:bambuddy_mobile/core/watch/wear_relay_handler.dart';
 import 'package:bambuddy_mobile/features/dashboard/background_handover.dart';
 import 'package:bambuddy_mobile/features/notifications/finish_photo_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:bambuddy_mobile/core/widget/widget_publisher.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
@@ -154,6 +156,76 @@ void main() {
     // A stop that threw says nothing about whether the service is still up.
     // Taking the relay and the hunt anyway risks two of each; leaving them
     // costs this foreground session its photos, which is the cheaper mistake.
+    testWidgets('the widgets change hands with the service', (tester) async {
+      var writes = 0;
+      Completer<void>? slow;
+      const channel = MethodChannel('home_widget');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        final args = call.arguments;
+        if (args is Map && args['id'] == 'fleet') writes++;
+        return switch (call.method) {
+          'getInstalledWidgets' => await (slow?.future ?? Future.value()).then(
+            (_) => <Object?>[],
+          ),
+          'getWidgetData' => null,
+          _ => true,
+        };
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      Future<void> publish({String server = 'http://a'}) =>
+          WidgetPublisher.publish(
+            const {},
+            pl,
+            server: server,
+            describeHms: null,
+            fetchCover: (_) async => null,
+          );
+      await launch(tester, app(tester));
+      slow = Completer<void>();
+      final late = publish();
+      await background(tester);
+      slow.complete();
+      await late;
+      expect(writes, 0, reason: 'the service draws them once it runs');
+
+      await publish();
+      await publish();
+      expect(writes, 1);
+
+      await foreground(tester);
+      await publish();
+
+      expect(writes, 2);
+
+      service.startGate = Completer<void>();
+      slow = Completer<void>();
+      final last = publish(server: 'http://b');
+      await background(tester);
+      slow.complete();
+      await last;
+      expect(writes, 3, reason: 'no service yet, so nothing else would');
+      service.startGate!.complete();
+      await tester.pump();
+
+      await foreground(tester);
+      service
+        ..startGate = null
+        ..startRefused = true;
+      slow = Completer<void>();
+      final only = publish(server: 'http://c');
+      await background(tester);
+      slow.complete();
+      await only;
+      expect(writes, 4, reason: 'Android refused the service');
+    });
+
     testWidgets('a stop that fails takes nothing back', (tester) async {
       await launch(tester, app(tester));
       await background(tester);
@@ -276,6 +348,60 @@ void main() {
       expect(service.running, isTrue, reason: 'the service has to watch');
     });
 
+    testWidgets('out, back and out again keeps the service that is starting', (
+      tester,
+    ) async {
+      await launch(tester, app(tester));
+      service.startGate = Completer<void>();
+      await background(tester);
+      await foreground(tester);
+      await background(tester);
+      service.startGate!.complete();
+      await tester.pump();
+
+      expect(service.running, isTrue);
+      expect(order, isNot(contains('service stopped')));
+      expect(order.where((e) => e == 'service started'), hasLength(1));
+      expect(order, isNot(contains('relay started')));
+
+      await foreground(tester);
+      expect(service.running, isFalse);
+      expect(order.last, 'hunt started');
+    });
+
+    testWidgets('back, out and back again starts nothing', (tester) async {
+      await launch(tester, app(tester));
+      await background(tester);
+      order.clear();
+      service.stopGate = Completer<void>();
+      await foreground(tester);
+      await background(tester);
+      await foreground(tester);
+      service.stopGate!.complete();
+      await tester.pump();
+
+      expect(service.running, isFalse);
+      expect(order, isNot(contains('service started')));
+      expect(order.last, 'hunt started');
+    });
+
+    testWidgets('out again with monitoring off, the late stop still runs', (
+      tester,
+    ) async {
+      final container = app(tester);
+      await launch(tester, container);
+      service.startGate = Completer<void>();
+      await background(tester);
+      await foreground(tester);
+      await prefs.setBool('bg_monitoring_enabled', false);
+      container.invalidate(bgMonitoringEnabledProvider);
+      await background(tester);
+      service.startGate!.complete();
+      await tester.pump();
+
+      expect(service.running, isFalse);
+    });
+
     testWidgets('resumed while the start is in the air', (tester) async {
       await launch(tester, app(tester));
 
@@ -330,6 +456,18 @@ void main() {
       expect(log, contains('"evt":"ui_start"'));
     });
 
+    testWidgets('a start Android refused is no start', (tester) async {
+      service.startRefused = true;
+      final log = await record(tester, (container) async {
+        await launch(tester, container);
+        await background(tester);
+      });
+
+      expect(log, contains('"evt":"ui_start_refused"'));
+      expect(log, contains('NotAllowed'));
+      expect(log, isNot(contains('"evt":"ui_start"')));
+    });
+
     testWidgets('a survivor stopped at launch has a verb of its own', (
       tester,
     ) async {
@@ -371,10 +509,14 @@ class _Service implements BackgroundMonitor {
   Completer<void>? stopGate;
   bool stopFails = false;
 
+  /// Android said no.
+  bool startRefused = false;
+
   @override
   Future<bool> start() async {
     if (running) return false;
     await startGate?.future;
+    if (startRefused) throw PlatformException(code: 'NotAllowed');
     running = true;
     _order.add('service started');
     return true;

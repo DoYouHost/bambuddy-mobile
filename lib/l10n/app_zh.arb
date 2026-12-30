@@ -522,8 +522,6 @@
   "widgetStatusError": "出错",
   "widgetMultiTitle": "打印机",
   "widgetMultiActive": "{active}/{total} 台运行中",
-  "widgetMultiMore": "还有 {count} 台",
-  "widgetMultiGaugeLabel": "打印中",
   "widgetMultiIdleCount": "{count} 台空闲",
   "widgetMultiOfflineCount": "{count} 台离线",
   "remaining": "剩余 {time}",
@@ -3669,5 +3667,12 @@
   "plateCheckNoPhoto": "没有空打印板的照片",
   "plateCheckNoCameraPhoto": "当前实时摄像头还没有照片",
   "plateCheckError": "意外错误",
-  "plateCheckListChanged": "照片列表刚刚刷新。请重试。"
+  "plateCheckListChanged": "照片列表刚刚刷新。请重试。",
+  "widgetUntil": "至 {time}",
+  "widgetStale": "{hours} 小时前的数据",
+  "widgetLastState": "上次状态：{state}。点按刷新。",
+  "widgetSettingsTitle": "小组件",
+  "widgetSettingsAuto": "正在打印的",
+  "widgetSettingsPrinter": "打印机",
+  "widgetSettingsSave": "保存"
 }

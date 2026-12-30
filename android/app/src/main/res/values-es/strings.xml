@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Bambuddy</string>
+    <string name="widget_description">Estado de la impresora con acceso directo para escanear filamento</string>
+    <string name="widget_scan">Escanear filamento</string>
+    <string name="widget_multi_name">Bambuddy · Impresoras</string>
+    <string name="widget_multi_description">Todas las impresoras de un vistazo</string>
+    <string name="widget_open_app">Abre Bambuddy para ver aquí tus impresoras.</string>
+
+    <!-- A set of its own, not a translation: lines Spanish speakers know from films,
+         television and books. Keep PEGI 16. -->
+    <string-array name="widget_idle_quips">
+        <item>En una cama de cuyo nivel no quiero acordarme...</item>
+        <item>Un poquito de filamento, por favor.</item>
+        <item>¡Hasta luego, capas!</item>
+        <item>No imprimí nada. Fue sin querer queriendo.</item>
+        <item>¿La primera capa? Se me chispoteó.</item>
+        <item>¡No contaban con mi astucia! La cama está vacía.</item>
+        <item>¡Síganme los buenos! Los demás, a nivelar la cama.</item>
+        <item>¿Qué es la vida? Un sueño. ¿Y la impresora? En reposo.</item>
+        <item>Hasta el infinito y más allá. Pero mañana.</item>
+    </string-array>
+</resources>

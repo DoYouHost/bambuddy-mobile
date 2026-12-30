@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/app_context.dart';
+
 /// [address] when it is a MakerWorld model page, null for any other page and for
 /// anything that is not a web address. It comes from a browser, so it is checked
 /// here. Hosts and path as the server accepts them
@@ -32,8 +34,7 @@ String? makerWorldModelUrlIn(String text) => _link
 /// restarted the app has to open it.
 void showModelSources(GoRouter router) {
   const path = '/model-sources';
-  final matches = router.routerDelegate.currentConfiguration;
-  if (matches.isNotEmpty && matches.last.matchedLocation == path) return;
+  if (isSigningIn(router) || openPath(router) == path) return;
   router.push(path);
 }
 

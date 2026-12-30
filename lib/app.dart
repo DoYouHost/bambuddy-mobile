@@ -12,12 +12,15 @@ import 'core/notifications/background_api.dart';
 import 'core/notifications/hms_actions.dart';
 import 'core/notifications/hms_stop_request.dart';
 import 'core/notifications/launch_relay.dart';
+import 'core/app_context.dart';
 import 'core/models/current_user.dart';
 import 'core/theme/appearance_providers.dart';
 import 'core/watch/watch_push.dart';
 import 'core/theme/dash_theme.dart';
+import 'core/widget/widget_publisher.dart';
 import 'core/usage/usage_providers.dart';
 import 'features/archive/outcome_sheet.dart';
+import 'features/controller/controller_picker.dart';
 import 'features/dashboard/background_handover.dart';
 import 'features/dashboard/controls_providers.dart';
 import 'features/dashboard/providers.dart';
@@ -66,6 +69,21 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
     // (stream). Both carry deep-link `bambuddy://widget?...`.
     _widgetClickSub = HomeWidget.widgetClicked.listen(_onWidgetUri);
     unawaited(HomeWidget.initiallyLaunchedFromHomeWidget().then(_onWidgetUri));
+    ref.listenManual(
+      appBrandProvider,
+      (_, brand) =>
+          unawaited(WidgetPublisher.publishPalette(brand).catchError((_) {})),
+      fireImmediately: true,
+    );
+    // The widgets must not go on showing a server the app has left.
+    ref.listenManual(serverProfileProvider.select((p) => p?.baseUrl), (
+      left,
+      _,
+    ) {
+      if (left != null) {
+        unawaited(WidgetPublisher.clear().catchError((_) {}));
+      }
+    });
     // "Stop printing" tapped on an HMS notification. Same two entrances as the
     // widget above: the stream while the app runs, the launch intent when the
     // tap is what started it.
@@ -234,10 +252,22 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
     if (uri.queryParameters['action'] == 'scan') {
       _triggerSpoolScan();
     }
+    final printer = int.tryParse(uri.queryParameters['printer'] ?? '');
+    if (printer != null) _showPrinter(printer);
   }
 
-  /// Open spool scanner triggered from widget. Requires configured profile
-  /// (without it router keeps /setup anyway). Wait for ready navigator — on cold
+  /// Opens the printer tapped on a widget.
+  void _showPrinter(int id) {
+    if (ref.read(serverProfileProvider) == null) return;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted) return;
+        showController(ref.read(routerProvider), id);
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// Open spool scanner triggered from widget. Requires a signed-in user. Wait for ready navigator — on cold
   /// start first frame may not exist yet.
   void _triggerSpoolScan() {
     if (_scanInFlight) return;
@@ -245,7 +275,7 @@ class _BambuddyAppState extends ConsumerState<BambuddyApp> {
     _scanInFlight = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final context = rootNavigatorKey.currentContext;
-      if (context == null) {
+      if (context == null || isSigningIn(ref.read(routerProvider))) {
         _scanInFlight = false;
         return;
       }

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../app_context.dart';
@@ -20,6 +21,8 @@ abstract class BackgroundMonitor {
   /// Returns whether it actually started something. False means a service was
   /// already running — and one left over from before never runs its start-up
   /// code again, so anything the app decided since has not reached it.
+  ///
+  /// Throws when the platform refused, with nothing running then.
   Future<bool> start();
 
   /// Stops monitoring in the background (idempotent).
@@ -45,7 +48,7 @@ class ForegroundServiceMonitor implements BackgroundMonitor {
   Future<bool> start() async {
     if (await FlutterForegroundTask.isRunningService) return false;
     final l10n = systemAppLocalizations();
-    await FlutterForegroundTask.startService(
+    final result = await FlutterForegroundTask.startService(
       serviceId: foregroundServiceNotificationId,
       // Must name the same type the manifest declares, or `startForeground`
       // throws on Android 14+. Why this one rather than `dataSync` is in the
@@ -61,6 +64,18 @@ class ForegroundServiceMonitor implements BackgroundMonitor {
       ),
       callback: startCallback,
     );
+    // The plugin catches everything and hands it back as a value.
+    if (result is ServiceRequestFailure) {
+      // Android restarted an old one since the question above. Its own side
+      // reports that under the same name.
+      final error = result.error;
+      if (error is ServiceAlreadyStartedException ||
+          error is PlatformException &&
+              error.code == 'ServiceAlreadyStartedException') {
+        return false;
+      }
+      throw error;
+    }
     return true;
   }
 

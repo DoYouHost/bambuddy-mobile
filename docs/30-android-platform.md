@@ -107,83 +107,91 @@ do not zoom.
 
 ## Home-screen widgets
 
-Two App Widgets on `home_widget` and `RemoteViews` (not Glance; the Glance
-components that `home_widget` pulls in are removed from the watch APK): the single
-printer `BambuddyWidgetProvider` and `BambuddyMultiWidgetProvider` (up to three
-rows plus a "+N more" line). Kotlin is in `android/app/src/main/kotlin/…`, the
-publishers in `lib/core/widget/`. `updatePeriodMillis` is 0 because the app pushes
-the data; the receivers are declared in the manifest, which is also what keeps R8
-from removing them.
+Two App Widgets on `home_widget` and `RemoteViews` (not Glance, which needs the
+WorkManager start-up this app removes; the Glance components `home_widget` pulls in
+are removed from the watch APK): one printer (`BambuddyWidgetProvider`) and the list
+of all (`BambuddyMultiWidgetProvider`). **The class names stay**: the launcher keeps
+them for every widget already placed.
+
+| Part | Where |
+|---|---|
+| What is shown, all texts localized | `widgetSnapshot` in `lib/core/widget/widget_snapshot.dart` |
+| When it is written | `widget_publisher.dart`, storage keys in `widget_store.dart` |
+| Reading it | `WidgetData.kt` |
+| Drawing it | `WidgetPainter.kt` and `res/layout/widget_*.xml` |
+| Settings of one widget | `lib/features/widget_settings/`, in `WidgetSettingsActivity`'s own engine |
+
+`widget_native_contract_test.dart` holds the keys, colour roles and names equal on
+both sides.
 
 ### RemoteViews traps
 
-Each of these cost a render from scratch; the launcher's only symptom is a generic
-"could not load widget".
+The launcher's only symptom is a generic "could not load widget".
 
-- **`<Space>` and `<View>` are not supported.** A filler is an empty `<TextView>`
-  with `layout_weight` (or an `ImageView`, where the layout comments say so).
-- **A shape as an `ImageView`'s `src` does not render** (no intrinsic size). A
-  chip, outline or pill is the *background* of a view, with the colour set through
-  `setBackgroundResource` per status (`widget_chip_*`).
-- **Do not derive sizes from `OPTION_APPWIDGET_*` in Kotlin.** `MIN_HEIGHT` is the
-  landscape variant and understates; upright the real height is closer to
-  `MAX_HEIGHT`. Sizes come from weights in the layout instead: the meta line and
-  the progress bar (`wrap_content`) claim their room first and the thumbnail
-  (`0dp` with weight) takes what is left, on any density and launcher.
-- **Responsiveness is gated on width, not height.** Both providers read
-  `OPTION_APPWIDGET_MIN_WIDTH` and swap to the compact layout below
-  `COMPACT_MAX_WIDTH_DP = 190` (a 2x2 reports roughly 110-150 dp, a 3x2 roughly 210
-  dp and up); `onAppWidgetOptionsChanged` re-renders after a resize. The compact
-  ring (`WidgetGauge.kt`) is a Canvas bitmap; the percent and the label are
-  `TextView`s on top of it, so they stay sharp and localizable.
-- **A fixed-width element pushes its neighbour off the edge.** The name and status
-  sit in an inner `LinearLayout` with `weight=1` and the scan button outside it
-  (`wrap_content`), or the icon is clipped.
+- **`<Space>` and `<View>` are not supported.** A filler is an empty `FrameLayout`.
+- **A shape as an `ImageView`'s `src` needs a `<size>`**, and one that is only a
+  stroke needs a transparent `<solid>`: under a colour filter Android fills a shape
+  that names no solid colour, so an outline painted over the whole card.
+- **Colours are laid over white shapes with `setColorFilter`, so they must be
+  opaque**; `widgetPalette` blends every translucent token over its ground.
+- **A place along the bar** (the planned pause) is a weight: the filler has weight 1
+  and `setWeightSum` gets 1 / share, as the width is not known.
+- **`AppWidgetManagerCompat` throws for a widget that was just removed**, so
+  `BambuddyWidget.draw` asks for its info first.
+- `paddingHorizontal` and `paddingVertical` are ignored below API 26.
+
+### Size, text and theme
+
+- `updateAppWidget(id, sizes)` gets one layout per size and the launcher picks the
+  closest that fits, in both orientations. The heights in `WidgetPainter.singleSizes`
+  are what each layout needs **at the phone's font size**: a layout that grows a line
+  changes its number there. `BambuddyApplication` redraws when the font size changes.
+- Above 150 % text the lesser texts go (file, status word, cover; the pause minutes outside
+  the card); the screen reader still gets all of it from `label`.
+- The theme is the widget's own setting and follows the **phone**, not the app's mode.
+  From Android 12 both colours are sent (`setColorInt`) and the launcher switches; below,
+  the widgets are redrawn on a configuration change and at the half-hour update.
+- The accent is the app's, Material You included. Until the app has written its palette
+  the brand's colours in `values/colors.xml` and `values-night/` stand in.
 
 ### Publishing
 
-- **Two publishers write the same widget.** The foreground
-  `PrinterStatusesNotifier` publishes after every change (`_publishWidget` in
-  `ws_providers.dart`) and the foreground service's isolate publishes from its
-  `ws.statuses` listener (`print_monitor_task_handler.dart`). With the app closed
-  the isolate is the only live source, so everything the widget needs (the HMS
-  description, the cover) has a variant that works without Riverpod and is handed
-  in as a callback (`describeHms`, `fetchCover`).
-- **The cover** is fetched with the media credential, retried on 401
-  (`widget_cover_cache.dart`), cached per isolate by URL, written to one fixed file
-  by write-then-rename (two isolates write it with no lock between them), and
-  decoded natively with a downsample to about 512 px to stay inside the
-  `RemoteViews` transaction limit.
-- **Language follows the system** (`systemAppLocalizations()`), not the app's own
-  setting.
-- **Which printer:** the first one actively printing, otherwise the first by `id`.
-- **Offline never carries an HMS error.** The publisher drops the top HMS error
-  when the status is offline: an error carried forward by `mergedWith` across a
-  disconnect would show ERROR where the printer is simply gone, the same rule as
-  the notifications ([20-notification-rules.md](20-notification-rules.md)).
-- **A long error does not fit the chip.** The chip gets a short "Error" label and
-  the full sentence goes to its own `error_text` in a `weight=1` strip, with the
-  file row and the quip hidden. The "no printer" branch must clear `error_text`.
-- **The tour's demo is never published**: the foreground path returns early while
-  `tourBeaconProvider` is set.
+- **Two isolates write the same widgets**: `PrinterStatusesNotifier` in the app and
+  `PrintMonitorTaskHandler` in the foreground service, each with its own idea of what it
+  last wrote. The app calls `WidgetPublisher.forget()` on resume for that reason. What the
+  widgets need (fault words, the cover) is handed in as a callback, as the service has no
+  Riverpod.
+- **One write at a time, the newest waiting**: a slow cover must neither overwrite a later
+  state nor lose the last one.
+- **Old data says so.** Contact with the server is written down even when nothing
+  changed, every ten minutes by the app and every half hour by the service; an hour without it and the widget turns grey with "Data from 3 h
+  ago". `updatePeriodMillis` (30 min, the shortest Android allows) exists for that alone.
+- **Leaving a server clears the widgets.** A printer picked in a widget's settings is
+  stored with its server, as another one numbers its printers from one again.
+- **The cover** is fetched with the media credential, retried on 401, one file per
+  printer by write-then-rename (two isolates write it with no lock between them), and
+  only for printers a placed widget shows.
+- **Language follows the system** (`systemAppLocalizations()`), not the app's own setting.
+- **Which printer:** the one picked in the widget's settings, otherwise the first one
+  printing, otherwise the first by `id`.
+- **Offline never carries an HMS error** ([20-notification-rules.md](20-notification-rules.md)).
+- **The tour's demo is never published.**
 
-### The scan button
+### Taps
 
-The button fires `HomeWidgetLaunchIntent` with `bambuddy://widget?action=scan`;
-`app.dart` listens to `HomeWidget.widgetClicked` **and** reads
-`initiallyLaunchedFromHomeWidget` (cold start), then goes to `/inventory` and runs
-`scanSpoolFlow`. **`_scanInFlight` is required**: a cold start delivers the URI
-twice, once from each.
+Every tap is a `HomeWidgetLaunchIntent` with `bambuddy://widget`: `?action=scan` runs
+`scanSpoolFlow` on `/inventory`, `?printer=<id>` opens that printer. `app.dart` listens to
+`HomeWidget.widgetClicked` **and** reads `initiallyLaunchedFromHomeWidget`, so **a cold
+start delivers the URI twice**: `_scanInFlight` and `showController` drop the second.
+The list's rows share one mutable `PendingIntent` template with the activity and the action
+fixed; a row fills in only the data.
 
 ### Idle and offline quips
 
-In place of the preview the widget shows a line from the `widget_idle_quips`
-string array, chosen by a 15-minute time bucket (stable across refreshes, rotates
-over time). The two sets (`values/` and `values-pl/`) are written independently,
-not translated: humour does not carry over. The tone rule is the PEGI 16 one in
-`AGENTS.md`. The offline path cannot be forced from outside
-(`am broadcast APPWIDGET_UPDATE` is a protected broadcast), so it is exercised only
-by a real outage.
+An idle or offline printer's card (not a finished one, whose plate is not empty) shows
+a line from `widget_idle_quips`, another every 15
+minutes. The sets are written per language, not translated, from lines its speakers know;
+the tone rule is the PEGI 16 one in `AGENTS.md`.
 
 ## Overscroll stutter on Impeller
 

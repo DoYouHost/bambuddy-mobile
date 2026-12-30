@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="12dp">
+    <ImageView
+        android:id="@+id/widget_track"
+        android:layout_width="match_parent"
+        android:layout_height="8dp"
+        android:layout_gravity="center_vertical"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_track"
+        android:tint="@color/widget_track" />
+    <ImageView
+        android:id="@+id/widget_fill"
+        android:layout_width="match_parent"
+        android:layout_height="8dp"
+        android:layout_gravity="center_vertical"
+        android:scaleType="fitXY"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_fill_sample"
+        android:tint="@color/widget_accent" />
+    <!-- The next planned pause. The filler takes 1 / weightSum of the bar, which is
+         how RemoteViews places something at a share of a width it does not know. -->
+    <LinearLayout
+        android:id="@+id/widget_tick_row"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:baselineAligned="false"
+        android:orientation="horizontal"
+        android:weightSum="1.6">
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+        <ImageView
+            android:id="@+id/widget_tick"
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:scaleType="fitXY"
+            android:importantForAccessibility="no"
+            android:src="@drawable/widget_tick"
+            android:tint="@color/widget_pause" />
+    </LinearLayout>
+</FrameLayout>

@@ -1,8 +1,8 @@
 # Appearance: accent colour, Material You, light and dark
 
 What the phone app and the watch let a user change about their look, and the
-reasons behind each piece. The home-screen widgets do not follow the choice yet
-(see the end).
+reasons behind each piece. The home-screen widgets follow the accent;
+light or dark is a setting of each widget ([30-android-platform.md](30-android-platform.md)).
 
 ## The three accent sources
 
@@ -100,9 +100,3 @@ theming with.
   guidelines on rendered pixels under three accents × light/dark. The two nodes the
   contrast guideline misreads are excluded with the measurements in the test. The
   rest of the app is covered step by step ([40-a11y-guideline-tests.md](40-a11y-guideline-tests.md)).
-
-## Later stages
-
-- **Widgets:** the Dart publisher writes the resolved palette through `home_widget`
-  and Kotlin reads it, with `R.color.*` as the fallback. The FGS isolate publishes
-  too, so it must read `appearance_prefs` in its own `onStart`.

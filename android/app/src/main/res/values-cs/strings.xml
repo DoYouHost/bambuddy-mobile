@@ -5,6 +5,7 @@
     <string name="widget_scan">Naskenovat filament</string>
     <string name="widget_multi_name">Bambuddy · Tiskárny</string>
     <string name="widget_multi_description">Všechny tiskárny na první pohled</string>
+    <string name="widget_open_app">Otevřete Bambuddy, aby se tu zobrazily vaše tiskárny.</string>
 
     <!-- Original Czech idle quips, independent of the other locales. Keep PEGI 16. -->
     <string-array name="widget_idle_quips">

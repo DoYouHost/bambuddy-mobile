@@ -5,6 +5,7 @@
     <string name="widget_scan">Skanuj filament</string>
     <string name="widget_multi_name">Bambuddy · Drukarki</string>
     <string name="widget_multi_description">Wszystkie drukarki na raz</string>
+    <string name="widget_open_app">Otwórz Bambuddy, aby zobaczyć tu swoje drukarki.</string>
 
     <!-- Żartobliwe teksty (Walaszek - Kapitan Bomba / polskie komedie) 
          OSOBNY zestaw niż angielski — nie tłumaczyć! -->

@@ -1956,14 +1956,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '+$count weitere';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => 'druckt';
-
-  @override
   String widgetMultiIdleCount(int count) {
     return '$count bereit';
   }
@@ -13505,4 +13497,31 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get plateCheckListChanged =>
       'Die Fotoliste wurde gerade aktualisiert. Versuche es erneut.';
+
+  @override
+  String widgetUntil(String time) {
+    return 'bis $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return 'Daten von vor $hours Std.';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return 'Zuletzt: $state. Zum Aktualisieren tippen.';
+  }
+
+  @override
+  String get widgetSettingsTitle => 'Widget';
+
+  @override
+  String get widgetSettingsAuto => 'Der gerade druckt';
+
+  @override
+  String get widgetSettingsPrinter => 'Drucker';
+
+  @override
+  String get widgetSettingsSave => 'Speichern';
 }

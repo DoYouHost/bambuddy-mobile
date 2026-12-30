@@ -78,6 +78,7 @@
              the one that asks, and it is on screen while it waits.) -->
         <receiver android:name=".BambuddyWidgetProvider" tools:node="remove" />
         <receiver android:name=".BambuddyMultiWidgetProvider" tools:node="remove" />
+        <activity android:name=".WidgetSettingsActivity" tools:node="remove" />
         <service android:name=".wear.WearRelayListenerService" tools:node="remove" />
         <activity android:name=".AlarmActivity" tools:node="remove" />
         <receiver android:name=".AlarmStopReceiver" tools:node="remove" />

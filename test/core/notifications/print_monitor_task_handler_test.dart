@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -13,6 +14,8 @@ import 'package:bambuddy_mobile/core/notifications/background_sync.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/notifications/print_monitor_task_handler.dart';
+import 'package:bambuddy_mobile/core/widget/widget_publisher.dart';
+import 'package:bambuddy_mobile/core/widget/widget_store.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 // Not re-exported by the library above, and the only seam the plugin offers:
 // swapping this out is what keeps `stopService` off a channel no test has.
@@ -218,6 +221,94 @@ void main() {
         );
       },
     );
+
+    group('the widgets', () {
+      const widgets = MethodChannel('home_widget');
+      late int writes, asked;
+      late bool refuse;
+      Future<void>? held;
+
+      setUp(() {
+        writes = asked = 0;
+        refuse = false;
+        held = null;
+        WidgetPublisher.forget();
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(widgets, (call) async {
+              final args = call.arguments;
+              if (args is Map && args['id'] == 'fleet') {
+                asked++;
+                if (refuse) throw PlatformException(code: 'x');
+                writes++;
+              }
+              if (call.method == 'getInstalledWidgets') {
+                if (held case final h?) await h;
+                return [
+                  {
+                    'widgetId': 5,
+                    'androidClassName': 'a.${WidgetStore.singleProvider}',
+                    'label': '',
+                  },
+                ];
+              }
+              return call.method == 'getWidgetData' ? null : true;
+            });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(widgets, null);
+          WidgetPublisher.coverRetryEvery = const Duration(minutes: 1);
+        });
+      });
+
+      test(
+        'what was being written when the service ended is dropped',
+        () async {
+          final slow = Completer<void>();
+          held = slow.future;
+          await handler!.onStart(DateTime.now(), TaskStarter.developer);
+          await until(showsTwoPrinting, what: 'two printers printing');
+          await handler!.onDestroy(DateTime.now(), false);
+          slow.complete();
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+          expect(writes, 0);
+        },
+      );
+
+      // The refresh tick is 150 ms here, the demo's frames 3 s apart.
+      test('a refused write is made good without a new frame', () async {
+        refuse = true;
+        await handler!.onStart(DateTime.now(), TaskStarter.developer);
+        await until(() => asked > 0, what: 'the refused write');
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        refuse = false;
+        await Future<void>.delayed(const Duration(seconds: 1));
+        expect(writes, greaterThan(0));
+      });
+
+      // No path provider here, so every cover fails.
+      test('a missing cover is asked for again with no new frame', () async {
+        WidgetPublisher.coverRetryEvery = const Duration(milliseconds: 100);
+        await handler!.onStart(DateTime.now(), TaskStarter.developer);
+        await until(() => writes > 0, what: 'the first write');
+        // The demo's first frames, one per printer, are over by then.
+        await Future<void>.delayed(const Duration(seconds: 1));
+        final before = writes;
+        await Future<void>.delayed(const Duration(seconds: 1));
+        expect(writes - before, greaterThanOrEqualTo(5));
+
+        refuse = true;
+        asked = 0;
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect(asked, lessThan(30), reason: 'a refused write is no busy loop');
+        refuse = false;
+
+        await handler!.onDestroy(DateTime.now(), false);
+        await pumpEventQueue();
+        final after = writes;
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        expect(writes, after, reason: 'none once the service has ended');
+      });
+    });
 
     // No frame follows when every printer is gone, so nothing but the roster
     // check can end the notification.

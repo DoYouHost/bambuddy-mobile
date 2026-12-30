@@ -912,15 +912,6 @@
       }
     }
   },
-  "widgetMultiMore": "+{count} weitere",
-  "@widgetMultiMore": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "widgetMultiGaugeLabel": "druckt",
   "widgetMultiIdleCount": "{count} bereit",
   "@widgetMultiIdleCount": {
     "placeholders": {
@@ -5687,5 +5678,12 @@
   "plateCheckNoPhoto": "es gibt kein Foto der leeren Platte",
   "plateCheckNoCameraPhoto": "von der Live-Kamera gibt es noch kein Foto",
   "plateCheckError": "ein unerwarteter Fehler",
-  "plateCheckListChanged": "Die Fotoliste wurde gerade aktualisiert. Versuche es erneut."
+  "plateCheckListChanged": "Die Fotoliste wurde gerade aktualisiert. Versuche es erneut.",
+  "widgetUntil": "bis {time}",
+  "widgetStale": "Daten von vor {hours} Std.",
+  "widgetLastState": "Zuletzt: {state}. Zum Aktualisieren tippen.",
+  "widgetSettingsTitle": "Widget",
+  "widgetSettingsAuto": "Der gerade druckt",
+  "widgetSettingsPrinter": "Drucker",
+  "widgetSettingsSave": "Speichern"
 }

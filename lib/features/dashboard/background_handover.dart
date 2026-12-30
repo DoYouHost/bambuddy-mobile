@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/notifications/background_sync.dart';
+import '../../core/widget/widget_publisher.dart';
 import '../../providers.dart';
 import '../notifications/finish_photo_providers.dart';
 import 'providers.dart';
@@ -39,6 +41,12 @@ class BackgroundHandover {
   /// The tail of [_serviceTurn]'s queue.
   Future<void> _serviceChanges = Future.value();
 
+  /// What the last transition asked for. A start or stop that waited its turn in
+  /// [_serviceTurn] while the user came and went may be the opposite of it by
+  /// then: a stop that ran anyway would leave the start after it to be made from
+  /// the background, where Android 12 may refuse it.
+  bool _serviceWanted = false;
+
   /// Counts pauses and resumes, so a callback that outlived the transition it
   /// was started for can tell and stand down.
   int _epoch = 0;
@@ -69,6 +77,7 @@ class BackgroundHandover {
   /// Background monitoring was switched off: a running service ends now
   /// rather than at the next resume.
   Future<void> stopDisabledService() async {
+    _serviceWanted = false;
     final stopped = await _serviceTurn(
       _ref.read(backgroundMonitorProvider).stop,
     );
@@ -77,22 +86,39 @@ class BackgroundHandover {
   }
 
   void _onPause() {
-    _epoch++;
+    final epoch = ++_epoch;
+    _serviceWanted = false;
     // Nothing to watch without a server, and the service would only stop
     // itself (`PrintMonitorTaskHandler.onStart`).
     if (_ref.read(serverProfileProvider) == null) return;
     if (_ref.read(bgMonitoringEnabledProvider)) {
       final monitor = _ref.read(backgroundMonitorProvider);
+      _serviceWanted = true;
       unawaited(
-        _serviceTurn(monitor.start).then((started) {
-          // Recorded from here, the one isolate that is certainly able to
-          // write: the service's own stream gives up silently in several cases
-          // and each looks like an app that was never backgrounded.
-          _logBgService('ui_start', started: started);
-          // Already running, so its start-up never ran for this recording and
-          // it has no idea one exists: the normal state after one swipe-away.
-          if (!started) monitor.sync(BackgroundSync.diagnostics);
-        }),
+        _serviceTurn(
+          () async => _serviceWanted ? await monitor.start() : null,
+        ).then(
+          (started) {
+            if (started == null) return;
+            // Recorded from here, the one isolate that is certainly able to
+            // write: the service's own stream gives up silently in several cases
+            // and each looks like an app that was never backgrounded.
+            _logBgService('ui_start', {'started': started});
+            // Already running, so its start-up never ran for this recording and
+            // it has no idea one exists: the normal state after one swipe-away.
+            if (!started) monitor.sync(BackgroundSync.diagnostics);
+            // The service draws the widgets from here: a write of this side's
+            // still waiting for a cover would land over its newer one. Not
+            // before it runs, as with no service that write is the last there is.
+            if (epoch == _epoch) WidgetPublisher.forget();
+          },
+          // Android may refuse at any pause, so it is a record, not a bug.
+          onError: (Object error) => _logBgService('ui_start_refused', {
+            'why': error is PlatformException
+                ? error.code
+                : error.runtimeType.toString(),
+          }),
+        ),
       );
       // Exactly one responder may listen at a time — a request answered twice
       // is a command executed twice (e.g. double startNext).
@@ -117,8 +143,12 @@ class BackgroundHandover {
 
   void _onResume() {
     final epoch = ++_epoch;
+    _serviceWanted = false;
+    final monitor = _ref.read(backgroundMonitorProvider);
     unawaited(
-      _serviceTurn(_ref.read(backgroundMonitorProvider).stop).then((stopped) {
+      _serviceTurn(() async => !_serviceWanted && await monitor.stop()).then((
+        stopped,
+      ) {
         // Only when there was something to stop: with monitoring off the app
         // still asks on every resume.
         if (stopped) _logBgService('ui_stop');
@@ -145,6 +175,12 @@ class BackgroundHandover {
   /// landed: both went back to the service by then.
   void _takeBack(int epoch) {
     if (_disposed || epoch != _epoch) return;
+    // The service may have drawn the widgets until it ended.
+    if (_ref.exists(printerStatusesProvider)) {
+      _ref.read(printerStatusesProvider.notifier).retakeWidgets();
+    } else {
+      WidgetPublisher.forget();
+    }
     unawaited(_ref.read(wearRelayHandlerProvider).start());
     _serviceDown = true;
     _ref.read(finishPhotoNotifierProvider)?.start();
@@ -184,6 +220,6 @@ class BackgroundHandover {
   /// "the UI asked" and "the service's start-up ran" are different moments, and
   /// a report carrying the first without the second is exactly the interesting
   /// one.
-  void _logBgService(String event, {bool? started}) => DiagnosticRecorder.active
-      ?.add(LogSource.fgs, event, fields: {'started': started});
+  void _logBgService(String event, [Map<String, Object?> fields = const {}]) =>
+      DiagnosticRecorder.active?.add(LogSource.fgs, event, fields: fields);
 }

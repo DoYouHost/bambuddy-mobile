@@ -5,4 +5,5 @@
     <string name="widget_scan">Ler bobina</string>
     <string name="widget_multi_name">Bambuddy · Impressoras</string>
     <string name="widget_multi_description">Todas as impressoras num relance</string>
+    <string name="widget_open_app">Abra o Bambuddy para ver aqui as suas impressoras.</string>
 </resources>
