@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's text roles (dash_text.dart) the widgets use. -->
+    <style name="WidgetText" parent="android:Widget.TextView">
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+    </style>
+    <!-- A launcher below Android 8 cannot load a font of ours; values-v26 has them. -->
+    <style name="WidgetFont.Title" parent="WidgetText">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetFont.Body" parent="WidgetText">
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="WidgetFont.Micro" parent="WidgetText">
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+    <style name="WidgetFont.Value" parent="WidgetText">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetFont.Headline" parent="WidgetText">
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="WidgetText.Title" parent="WidgetFont.Title">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+    <style name="WidgetText.Body" parent="WidgetFont.Body">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+    <style name="WidgetText.Micro" parent="WidgetFont.Micro">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/widget_muted</item>
+    </style>
+    <style name="WidgetText.Value" parent="WidgetFont.Value">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+    <style name="WidgetText.Headline" parent="WidgetFont.Headline">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+</resources>

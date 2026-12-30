@@ -1862,14 +1862,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '还有 $count 台';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => '打印中';
-
-  @override
   String widgetMultiIdleCount(int count) {
     return '$count 台空闲';
   }
@@ -12789,4 +12781,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get plateCheckListChanged => '照片列表刚刚刷新。请重试。';
+
+  @override
+  String widgetUntil(String time) {
+    return '至 $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return '$hours 小时前的数据';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return '上次状态：$state。点按刷新。';
+  }
+
+  @override
+  String get widgetSettingsTitle => '小组件';
+
+  @override
+  String get widgetSettingsAuto => '正在打印的';
+
+  @override
+  String get widgetSettingsPrinter => '打印机';
+
+  @override
+  String get widgetSettingsSave => '保存';
 }

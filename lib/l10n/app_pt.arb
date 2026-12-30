@@ -522,8 +522,6 @@
   "widgetStatusError": "Erro",
   "widgetMultiTitle": "Impressoras",
   "widgetMultiActive": "{active}/{total} ativas",
-  "widgetMultiMore": "+{count} mais",
-  "widgetMultiGaugeLabel": "a imprimir",
   "widgetMultiIdleCount": "{count} inativas",
   "widgetMultiOfflineCount": "{count} offline",
   "remaining": "faltam {time}",
@@ -3620,5 +3618,12 @@
   "plateCheckNoPhoto": "não há foto da placa vazia",
   "plateCheckNoCameraPhoto": "ainda não há foto da câmara em direto",
   "plateCheckError": "um erro inesperado",
-  "plateCheckListChanged": "A lista de fotos acabou de ser atualizada. Tente novamente."
+  "plateCheckListChanged": "A lista de fotos acabou de ser atualizada. Tente novamente.",
+  "widgetUntil": "até às {time}",
+  "widgetStale": "Dados de há {hours} h",
+  "widgetLastState": "Último estado: {state}. Toque para atualizar.",
+  "widgetSettingsTitle": "Widget",
+  "widgetSettingsAuto": "A que está a imprimir",
+  "widgetSettingsPrinter": "Impressora",
+  "widgetSettingsSave": "Guardar"
 }

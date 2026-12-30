@@ -24,6 +24,7 @@ import 'core/notifications/edge_session_alert.dart';
 import 'providers.dart';
 import 'features/alarm/alarm_screen.dart';
 import 'features/bug_report/report_wiring.dart';
+import 'features/widget_settings/widget_settings_screen.dart';
 
 Future<void> main() async {
   AppStart.at = clock.now();
@@ -125,3 +126,8 @@ void wearRelayMain() => serveWearRelay();
 /// screen (#61). Here for the same reason as [wearRelayMain].
 @pragma('vm:entry-point')
 void alarmMain() => runAlarmScreen();
+
+/// Entry point of `WidgetSettingsActivity`'s engine: the settings of one
+/// home-screen widget. Here for the same reason as [wearRelayMain].
+@pragma('vm:entry-point')
+void widgetSettingsMain() => runWidgetSettings();

@@ -1991,21 +1991,13 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '+$count więcej';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => 'drukuje';
-
-  @override
   String widgetMultiIdleCount(int count) {
-    return '$count bezczynna';
+    return 'Bezczynne: $count';
   }
 
   @override
   String widgetMultiOfflineCount(int count) {
-    return '$count offline';
+    return 'Offline: $count';
   }
 
   @override
@@ -13599,4 +13591,31 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get plateCheckListChanged =>
       'Lista zdjęć właśnie się odświeżyła. Spróbuj ponownie.';
+
+  @override
+  String widgetUntil(String time) {
+    return 'do $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return 'Dane sprzed $hours h';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return 'Ostatnio: $state. Dotknij, aby odświeżyć.';
+  }
+
+  @override
+  String get widgetSettingsTitle => 'Widget';
+
+  @override
+  String get widgetSettingsAuto => 'Ta, która drukuje';
+
+  @override
+  String get widgetSettingsPrinter => 'Drukarka';
+
+  @override
+  String get widgetSettingsSave => 'Zapisz';
 }

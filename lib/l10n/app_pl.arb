@@ -770,16 +770,7 @@
       }
     }
   },
-  "widgetMultiMore": "+{count} więcej",
-  "@widgetMultiMore": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "widgetMultiGaugeLabel": "drukuje",
-  "widgetMultiIdleCount": "{count} bezczynna",
+  "widgetMultiIdleCount": "Bezczynne: {count}",
   "@widgetMultiIdleCount": {
     "placeholders": {
       "count": {
@@ -787,7 +778,7 @@
       }
     }
   },
-  "widgetMultiOfflineCount": "{count} offline",
+  "widgetMultiOfflineCount": "Offline: {count}",
   "@widgetMultiOfflineCount": {
     "placeholders": {
       "count": {
@@ -4998,5 +4989,12 @@
   "plateCheckNoPhoto": "brak zdjęcia pustej płyty",
   "plateCheckNoCameraPhoto": "nie ma jeszcze zdjęcia z kamery na żywo",
   "plateCheckError": "nieoczekiwany błąd",
-  "plateCheckListChanged": "Lista zdjęć właśnie się odświeżyła. Spróbuj ponownie."
+  "plateCheckListChanged": "Lista zdjęć właśnie się odświeżyła. Spróbuj ponownie.",
+  "widgetUntil": "do {time}",
+  "widgetStale": "Dane sprzed {hours} h",
+  "widgetLastState": "Ostatnio: {state}. Dotknij, aby odświeżyć.",
+  "widgetSettingsTitle": "Widget",
+  "widgetSettingsAuto": "Ta, która drukuje",
+  "widgetSettingsPrinter": "Drukarka",
+  "widgetSettingsSave": "Zapisz"
 }

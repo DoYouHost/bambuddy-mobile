@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
@@ -8,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../api/endpoints.dart';
 import '../api/media_auth.dart';
 import '../api/media_fetch.dart';
+import '../replace_file.dart';
 import 'notification_service.dart';
 
 /// Pulls a print's finish photo down to files a notification can be built from.
@@ -64,11 +64,6 @@ class FinishPhotoImage {
 
   /// Scales [bytes] down to [width] and writes them to [path], returning it.
   /// A photo already narrower than [width] is written as it came.
-  ///
-  /// Two isolates can reach the same fixed path, so the bytes go to a per-call
-  /// temp file and are renamed into place — a rename inside one directory is
-  /// atomic, and the decoder never sees a half-written file (same reason as
-  /// `WidgetCoverCache`).
   static Future<String?> _write(Uint8List bytes, String path, int width) async {
     Uint8List data;
     try {
@@ -80,11 +75,7 @@ class FinishPhotoImage {
       data = bytes;
     }
     try {
-      // Real time: a fixed test clock would repeat the name.
-      final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
-      await tmp.writeAsBytes(data, flush: true);
-      final file = await tmp.rename(path);
-      return file.path;
+      return await replaceFile(path, data);
     } on Object {
       return null;
     }

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/notifications/background_sync.dart';
+import '../../core/widget/widget_publisher.dart';
 import '../../providers.dart';
 import '../notifications/finish_photo_providers.dart';
 import 'providers.dart';
@@ -145,6 +146,12 @@ class BackgroundHandover {
   /// landed: both went back to the service by then.
   void _takeBack(int epoch) {
     if (_disposed || epoch != _epoch) return;
+    // The service may have drawn the widgets until it ended.
+    if (_ref.exists(printerStatusesProvider)) {
+      _ref.read(printerStatusesProvider.notifier).retakeWidgets();
+    } else {
+      WidgetPublisher.forget();
+    }
     unawaited(_ref.read(wearRelayHandlerProvider).start());
     _serviceDown = true;
     _ref.read(finishPhotoNotifierProvider)?.start();

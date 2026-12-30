@@ -522,8 +522,6 @@
   "widgetStatusError": "Chyba",
   "widgetMultiTitle": "Tiskárny",
   "widgetMultiActive": "Aktivní: {active}/{total}",
-  "widgetMultiMore": "+{count} dalších",
-  "widgetMultiGaugeLabel": "tiskne",
   "widgetMultiIdleCount": "Nečinné: {count}",
   "widgetMultiOfflineCount": "Odpojené: {count}",
   "remaining": "Zbývá {time}",
@@ -3707,5 +3705,12 @@
   "plateCheckNoPhoto": "chybí fotka prázdné podložky",
   "plateCheckNoCameraPhoto": "z živé kamery zatím není žádná fotka",
   "plateCheckError": "neočekávaná chyba",
-  "plateCheckListChanged": "Seznam fotek se právě obnovil. Zkuste to znovu."
+  "plateCheckListChanged": "Seznam fotek se právě obnovil. Zkuste to znovu.",
+  "widgetUntil": "do {time}",
+  "widgetStale": "Data stará {hours} h",
+  "widgetLastState": "Naposledy: {state}. Klepnutím obnovíte.",
+  "widgetSettingsTitle": "Widget",
+  "widgetSettingsAuto": "Ta, která tiskne",
+  "widgetSettingsPrinter": "Tiskárna",
+  "widgetSettingsSave": "Uložit"
 }

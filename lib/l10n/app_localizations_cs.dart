@@ -1963,14 +1963,6 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '+$count dalších';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => 'tiskne';
-
-  @override
   String widgetMultiIdleCount(int count) {
     return 'Nečinné: $count';
   }
@@ -13502,4 +13494,31 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get plateCheckListChanged =>
       'Seznam fotek se právě obnovil. Zkuste to znovu.';
+
+  @override
+  String widgetUntil(String time) {
+    return 'do $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return 'Data stará $hours h';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return 'Naposledy: $state. Klepnutím obnovíte.';
+  }
+
+  @override
+  String get widgetSettingsTitle => 'Widget';
+
+  @override
+  String get widgetSettingsAuto => 'Ta, která tiskne';
+
+  @override
+  String get widgetSettingsPrinter => 'Tiskárna';
+
+  @override
+  String get widgetSettingsSave => 'Uložit';
 }

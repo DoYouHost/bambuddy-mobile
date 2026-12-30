@@ -912,15 +912,6 @@
       }
     }
   },
-  "widgetMultiMore": "+{count} más",
-  "@widgetMultiMore": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "widgetMultiGaugeLabel": "imprimiendo",
   "widgetMultiIdleCount": "{count} inactivas",
   "@widgetMultiIdleCount": {
     "placeholders": {
@@ -5687,5 +5678,12 @@
   "plateCheckNoPhoto": "no hay ninguna foto de la placa vacía",
   "plateCheckNoCameraPhoto": "aún no hay ninguna foto de la cámara en directo",
   "plateCheckError": "un error inesperado",
-  "plateCheckListChanged": "La lista de fotos se acaba de actualizar. Inténtalo de nuevo."
+  "plateCheckListChanged": "La lista de fotos se acaba de actualizar. Inténtalo de nuevo.",
+  "widgetUntil": "hasta las {time}",
+  "widgetStale": "Datos de hace {hours} h",
+  "widgetLastState": "Último estado: {state}. Toca para actualizar.",
+  "widgetSettingsTitle": "Widget",
+  "widgetSettingsAuto": "La que esté imprimiendo",
+  "widgetSettingsPrinter": "Impresora",
+  "widgetSettingsSave": "Guardar"
 }

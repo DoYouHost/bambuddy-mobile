@@ -10,7 +10,7 @@ import 'package:bambuddy_mobile/core/models/value_equality.dart';
 import 'package:bambuddy_mobile/core/settings/appearance_prefs.dart';
 import 'package:bambuddy_mobile/core/settings/print_options.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
-import 'package:bambuddy_mobile/core/widget/home_widget_publisher.dart';
+import 'package:bambuddy_mobile/core/widget/widget_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 
@@ -229,21 +229,11 @@ void main() {
     gcodeInjection: gcode,
   );
 
-  WidgetPublishKey key({
+  WidgetConfig widget({
     int? printer = 1,
-    String status = 'RUNNING',
-    int pct = 10,
-    int? eta = 5,
-    String layers = '1/10',
-    String? cover = 'c',
-  }) => WidgetPublishKey(
-    printerId: printer,
-    statusKey: status,
-    progressPct: pct,
-    etaMinutes: eta,
-    layers: layers,
-    coverUrl: cover,
-  );
+    String? server = 'http://a.local',
+    ThemeMode theme = ThemeMode.system,
+  }) => WidgetConfig(printerId: printer, server: server, theme: theme);
 
   ServerProfile profile({
     String url = 'http://a.local',
@@ -528,13 +518,10 @@ void main() {
       'label': () => profile(label: null),
       'effectiveFlavor': () => profile(flavor: ServerFlavor.printbuddy),
     }),
-    _Case('WidgetPublishKey', key, {
-      'printerId': () => key(printer: 2),
-      'statusKey': () => key(status: 'PAUSE'),
-      'progressPct': () => key(pct: 11),
-      'etaMinutes': () => key(eta: 6),
-      'layers': () => key(layers: '2/10'),
-      'coverUrl': () => key(cover: null),
+    _Case('WidgetConfig', widget, {
+      'printerId': () => widget(printer: 2),
+      'server': () => widget(server: 'http://b.local'),
+      'theme': () => widget(theme: ThemeMode.dark),
     }),
   ];
 

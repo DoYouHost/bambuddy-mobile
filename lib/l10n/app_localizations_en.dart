@@ -1934,14 +1934,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String widgetMultiMore(int count) {
-    return '+$count more';
-  }
-
-  @override
-  String get widgetMultiGaugeLabel => 'printing';
-
-  @override
   String widgetMultiIdleCount(int count) {
     return '$count idle';
   }
@@ -13373,4 +13365,31 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get plateCheckListChanged =>
       'The photo list was just refreshed. Try again.';
+
+  @override
+  String widgetUntil(String time) {
+    return 'until $time';
+  }
+
+  @override
+  String widgetStale(String hours) {
+    return 'Data from $hours h ago';
+  }
+
+  @override
+  String widgetLastState(String state) {
+    return 'Last seen: $state. Tap to refresh.';
+  }
+
+  @override
+  String get widgetSettingsTitle => 'Widget';
+
+  @override
+  String get widgetSettingsAuto => 'The one printing';
+
+  @override
+  String get widgetSettingsPrinter => 'Printer';
+
+  @override
+  String get widgetSettingsSave => 'Save';
 }

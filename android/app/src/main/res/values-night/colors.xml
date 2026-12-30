@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The widgets before the app has written its palette (widget_native_contract_test.dart
+         holds these equal to it), and in the launcher's list of widgets. -->
+    <color name="widget_card">#0B0D0E</color>
+    <color name="widget_card_lit">#141616</color>
+    <color name="widget_card_border">#1C1E1F</color>
+    <color name="widget_row">#131415</color>
+    <color name="widget_row_border">#17191A</color>
+    <color name="widget_text">#FBFCF9</color>
+    <color name="widget_muted">#868886</color>
+    <color name="widget_track">#1A1C1D</color>
+    <color name="widget_accent">#5FE08A</color>
+    <color name="widget_accent_wash">#172A1F</color>
+    <color name="widget_warning">#E0A800</color>
+    <color name="widget_warning_wash">#29230C</color>
+    <color name="widget_danger">#FF6B6B</color>
+    <color name="widget_danger_wash">#2D1A1B</color>
+    <color name="widget_offline_wash">#2B2D2D</color>
+    <color name="widget_pause">#4FA6F7</color>
+    <color name="widget_pause_ink">#4FA6F7</color>
+</resources>

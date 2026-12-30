@@ -9,6 +9,8 @@ import 'package:bambuddy_mobile/core/watch/wear_relay_handler.dart';
 import 'package:bambuddy_mobile/features/dashboard/background_handover.dart';
 import 'package:bambuddy_mobile/features/notifications/finish_photo_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:bambuddy_mobile/core/widget/widget_publisher.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
@@ -154,6 +156,47 @@ void main() {
     // A stop that threw says nothing about whether the service is still up.
     // Taking the relay and the hunt anyway risks two of each; leaving them
     // costs this foreground session its photos, which is the cheaper mistake.
+    testWidgets('the widgets are written anew over the service', (
+      tester,
+    ) async {
+      var writes = 0;
+      const channel = MethodChannel('home_widget');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        final args = call.arguments;
+        if (args is Map && args['id'] == 'fleet') writes++;
+        return switch (call.method) {
+          'getInstalledWidgets' => <Object?>[],
+          'getWidgetData' => null,
+          _ => true,
+        };
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      Future<void> publish() => WidgetPublisher.publish(
+        const {},
+        pl,
+        server: 'http://a',
+        describeHms: null,
+        fetchCover: (_) async => null,
+      );
+      await launch(tester, app(tester));
+      await background(tester);
+      await publish();
+      await publish();
+      expect(writes, 1);
+
+      await foreground(tester);
+      await publish();
+
+      expect(writes, 2);
+    });
+
     testWidgets('a stop that fails takes nothing back', (tester) async {
       await launch(tester, app(tester));
       await background(tester);

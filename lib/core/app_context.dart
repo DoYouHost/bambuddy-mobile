@@ -1,5 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -96,3 +97,14 @@ DetachedHandles detachFrom(BuildContext context) => (
   providers: ProviderScope.containerOf(context, listen: false),
   messenger: ScaffoldMessenger.of(context),
 );
+
+/// The path of the screen on top, null before the router has its first.
+String? openPath(GoRouter router) {
+  final matches = router.routerDelegate.currentConfiguration;
+  return matches.isEmpty ? null : matches.last.matchedLocation;
+}
+
+/// The user is signing in. An expired session keeps its server profile, so a tap
+/// from outside the app must ask this too, or it opens a screen over the sign-in
+/// that nothing can load.
+bool isSigningIn(GoRouter router) => openPath(router) == '/setup';

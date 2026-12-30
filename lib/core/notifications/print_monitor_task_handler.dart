@@ -51,13 +51,15 @@ import '../format/datetime_format.dart';
 import '../models/printer_status.dart';
 import '../models/queue_settings.dart';
 import '../settings/server_profile.dart';
+import '../settings/appearance_prefs.dart';
 import '../settings/settings_repository.dart';
+import '../theme/app_brand.dart';
+import '../theme/appearance_providers.dart' show readSystemSchemes;
 import 'edge_session_alert.dart';
 import '../watch/wear_relay_claim.dart';
 import '../watch/wear_relay_handler.dart';
-import '../widget/home_widget_publisher.dart';
-import '../widget/multi_widget_publisher.dart';
 import '../widget/widget_cover_cache.dart';
+import '../widget/widget_publisher.dart';
 import 'notification_service.dart';
 import '../demo/demo_backend.dart';
 import '../news/news_background_refresh.dart';
@@ -150,6 +152,10 @@ class PrintMonitorTaskHandler extends TaskHandler {
   /// wired and cleared in [onDestroy], which is also what tells a roster check
   /// still waiting on the server that the service is gone.
   void Function()? _publishWidgets;
+  Timer? _coverRetryTimer;
+
+  /// Set once the service is winding down.
+  bool _ended = false;
   ProactiveTokenRefresher? _tokenRefresher;
   final Map<int, PrinterStatus> _statuses = {};
 
@@ -403,23 +409,28 @@ class PrintMonitorTaskHandler extends TaskHandler {
           );
     _ws = ws;
     void publishWidgets() {
+      // Frames still come while the service winds down, and the app has the
+      // widgets by then.
+      if (_ended) return;
       // Also feed the native home screen widget — background isolate may be the only
       // live source of status when the app is closed. Errors don't break the stream.
       unawaited(
-        HomeWidgetPublisher.publish(
+        WidgetPublisher.publish(
           Map.of(_statuses),
           l10n,
+          server: profile.baseUrl,
           describeHms: _hmsCatalog?.describe,
           fetchCover: (picked) => _fetchCover(profile.baseUrl, picked),
-          resetCover: WidgetCoverCache.reset,
-        ).catchError((_) {}),
-      );
-      unawaited(
-        MultiWidgetPublisher.publish(
-          Map.of(_statuses),
-          l10n,
-          describeHms: _hmsCatalog?.describe,
-        ).catchError((_) {}),
+        ).catchError((_) {}).then((_) {
+          // A paused print sends no frame that would ask for its cover again.
+          _coverRetryTimer?.cancel();
+          if (WidgetPublisher.coverMissing && !_ended) {
+            _coverRetryTimer = Timer(
+              WidgetPublisher.coverRetryEvery,
+              publishWidgets,
+            );
+          }
+        }),
       );
     }
 
@@ -667,8 +678,27 @@ class PrintMonitorTaskHandler extends TaskHandler {
     unawaited(_loadProviders(printers));
     _pauseLeadTimer = Timer.periodic(serverRefreshEvery, (_) {
       unawaited(refresh());
+      // Says that the server is still there, and draws what failed to land. The
+      // statuses are current only while the socket that brings them is up.
+      if (_wsUp && _statuses.isNotEmpty) _publishWidgets?.call();
       unawaited(dropRemovedPrinters());
+      unawaited(_publishWidgetPalette());
     });
+  }
+
+  /// The accent for the widgets, for a phone whose wallpaper changed while the
+  /// app was closed. Without the system's palette the app would fall back to
+  /// green; here the widgets keep the colours they have.
+  Future<void> _publishWidgetPalette() async {
+    try {
+      final settings = await SettingsRepository.opened();
+      final accent = settings.loadAppearancePrefs().accent;
+      final system = await readSystemSchemes();
+      if (accent == AccentSource.system && system == null) return;
+      await WidgetPublisher.publishPalette(resolveBrand(accent, system));
+    } on Object {
+      // Colours are not worth the monitoring.
+    }
   }
 
   void _rememberProviders(List<Printer> printers) {
@@ -775,6 +805,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
       return Future.value(null);
     }
     return WidgetCoverCache.fetch(
+      printerId: picked.id,
       baseUrl: baseUrl,
       coverPath: cover,
       dio: dio,
@@ -904,7 +935,11 @@ class PrintMonitorTaskHandler extends TaskHandler {
 
   @override
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {
+    _ended = true;
     _publishWidgets = null;
+    _coverRetryTimer?.cancel();
+    // What is still being written must not land over the app's.
+    WidgetPublisher.forget();
     _maintenanceTimer?.cancel();
     _filamentWaitTimer?.cancel();
     _filamentWait?.stop();

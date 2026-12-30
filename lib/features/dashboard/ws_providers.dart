@@ -13,9 +13,8 @@ import '../../core/models/printer_status.dart';
 import '../../core/notifications/hms_catalog.dart';
 import '../../core/notifications/launch_relay.dart';
 import '../../core/settings/server_profile.dart';
-import '../../core/widget/home_widget_publisher.dart';
-import '../../core/widget/multi_widget_publisher.dart';
 import '../../core/widget/widget_cover_cache.dart';
+import '../../core/widget/widget_publisher.dart';
 import '../../data/printers_repository.dart';
 import '../../core/app_context.dart';
 import '../../providers.dart';
@@ -215,27 +214,20 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     });
   }
 
-  /// Refresh native home screen widget with state of selected printer. Called
-  /// after each [state] change (WS and poll). Localization from system — app
-  /// follows system setting anyway. Publish error can't break stream.
+  /// Hands the fleet to the home-screen widgets after each [state] change (WS
+  /// and poll). A failed publish cannot break the stream.
   void _publishWidget() {
     // The home-screen widget shows the user's printers, never the tour's demo.
     if (ref.read(tourBeaconProvider) != null) return;
-    final l10n = systemAppLocalizations();
+    final profile = ref.read(serverProfileProvider);
+    if (profile == null) return;
     unawaited(
-      HomeWidgetPublisher.publish(
+      WidgetPublisher.publish(
         state,
-        l10n,
+        systemAppLocalizations(),
+        server: profile.baseUrl,
         describeHms: HmsCatalog.instance.describe,
         fetchCover: _fetchCover,
-        resetCover: WidgetCoverCache.reset,
-      ).catchError((_) {}),
-    );
-    unawaited(
-      MultiWidgetPublisher.publish(
-        state,
-        l10n,
-        describeHms: HmsCatalog.instance.describe,
       ).catchError((_) {}),
     );
   }
@@ -249,6 +241,7 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     if (profile == null || cover == null) return Future.value(null);
     final media = ref.read(mediaAuthServiceProvider);
     return WidgetCoverCache.fetch(
+      printerId: picked.id,
       baseUrl: profile.baseUrl,
       coverPath: cover,
       dio: ref.read(bareDioProvider),
@@ -292,10 +285,9 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
       next[p.printer.id] = merged;
       changed = true;
     }
-    if (changed) {
-      state = next;
-      _publishWidget();
-    }
+    if (changed) state = next;
+    // Also when nothing changed: the widgets count how old their data is.
+    _publishWidget();
   }
 
   /// Drop the plate-clear gate for [printerId] once the server has accepted the
@@ -324,6 +316,14 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     state = {...state, printerId: prev.withActiveCamera(camera)};
   }
 
+  /// Draws the widgets over whatever the background service left on them.
+  void retakeWidgets() {
+    WidgetPublisher.forget();
+    // Until the server answers, what this side has is from before the pause and
+    // the service's is newer.
+    if (_inTouchSince != null && state.isNotEmpty) _publishWidget();
+  }
+
   /// Called by lifecycle: background → close socket.
   void suspend() {
     lostContact();
@@ -336,6 +336,8 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
   void resume() {
     final profile = ref.read(serverProfileProvider);
     if (profile == null) return;
+    // The service has drawn the widgets since.
+    WidgetPublisher.forget();
     ref.read(wsClientProvider).resume();
   }
 }

@@ -3243,18 +3243,6 @@ abstract class AppLocalizations {
   /// **'{active}/{total} active'**
   String widgetMultiActive(int active, int total);
 
-  /// No description provided for @widgetMultiMore.
-  ///
-  /// In en, this message translates to:
-  /// **'+{count} more'**
-  String widgetMultiMore(int count);
-
-  /// No description provided for @widgetMultiGaugeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'printing'**
-  String get widgetMultiGaugeLabel;
-
   /// No description provided for @widgetMultiIdleCount.
   ///
   /// In en, this message translates to:
@@ -21865,6 +21853,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The photo list was just refreshed. Try again.'**
   String get plateCheckListChanged;
+
+  /// No description provided for @widgetUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'until {time}'**
+  String widgetUntil(String time);
+
+  /// No description provided for @widgetStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Data from {hours} h ago'**
+  String widgetStale(String hours);
+
+  /// No description provided for @widgetLastState.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen: {state}. Tap to refresh.'**
+  String widgetLastState(String state);
+
+  /// No description provided for @widgetSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Widget'**
+  String get widgetSettingsTitle;
+
+  /// No description provided for @widgetSettingsAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'The one printing'**
+  String get widgetSettingsAuto;
+
+  /// No description provided for @widgetSettingsPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Printer'**
+  String get widgetSettingsPrinter;
+
+  /// No description provided for @widgetSettingsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get widgetSettingsSave;
 }
 
 class _AppLocalizationsDelegate
