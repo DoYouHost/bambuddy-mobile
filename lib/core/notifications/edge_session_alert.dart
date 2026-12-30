@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:app_gateway/app_gateway.dart';
 import 'package:clock/clock.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../api/edge_access_probe.dart';
 import '../app_context.dart';
 import '../diagnostics/notif_probe.dart';
 import '../serial_queue.dart';
@@ -61,9 +61,9 @@ class EdgeSessionAlert {
 
   /// Makes this the listener of the probe in this isolate.
   void listen() {
-    EdgeSessionSignal.listener = (host, token) =>
+    GatewaySessionSignal.listener = (host, token) =>
         unawaited(ended(host, token: token));
-    EdgeSessionSignal.acceptedListener = (host) => unawaited(accepted(host));
+    GatewaySessionSignal.acceptedListener = (host) => unawaited(accepted(host));
   }
 
   DateTime? _acceptedCheckedAt;

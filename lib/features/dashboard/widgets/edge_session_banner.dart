@@ -1,7 +1,7 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/api/edge_access.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers.dart';
 import '../../setup/edge_access_sheet.dart';
@@ -27,7 +27,7 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
   /// cannot push a second screen. Lowered on the error path too, which is
   /// rethrown: a bug in the app belongs in the report, and the banner must not
   /// stay dead behind it.
-  Future<void> _fix(EdgeAccess saved) async {
+  Future<void> _fix(GatewayCredential saved) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {

@@ -1,7 +1,7 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/api/edge_access.dart';
-import 'package:bambuddy_mobile/core/api/edge_cookie.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/notifications/edge_session_alert.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
@@ -31,7 +31,7 @@ String _jwt(int exp) {
 final _valid = _jwt(DateTime.utc(2100).millisecondsSinceEpoch ~/ 1000);
 final _newer = _jwt(DateTime.utc(2101).millisecondsSinceEpoch ~/ 1000);
 
-class _Jar implements EdgeCookieJar {
+class _Jar implements GatewayCookieJar {
   List<String> values = const [];
   var cleared = 0;
 
@@ -67,7 +67,7 @@ void main() {
 
   Future<void> pump(
     WidgetTester tester, {
-    EdgeAccess? saved,
+    GatewayCredential? saved,
     String? ended,
     double scale = 1.0,
   }) async {

@@ -1,3 +1,4 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -441,7 +442,7 @@ void main() {
 /// ready does; a delete still goes through.
 class _FailingStore extends EdgeAccessStore {
   @override
-  Future<void> write(EdgeAccess? access) async {
+  Future<void> write(GatewayCredential? access) async {
     if (access != null) throw PlatformException(code: 'keystore');
     await super.write(access);
   }
@@ -506,7 +507,7 @@ class _GatedStore extends EdgeAccessStore {
   }
 
   @override
-  Future<void> write(EdgeAccess? access) async {
+  Future<void> write(GatewayCredential? access) async {
     if (access != null) await _gate.future;
     await super.write(access);
   }

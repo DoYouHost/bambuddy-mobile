@@ -1,4 +1,4 @@
-import 'package:bambuddy_mobile/core/api/edge_access_probe.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
 import 'package:bambuddy_mobile/core/notifications/background_api.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
@@ -57,7 +57,7 @@ void main() {
   );
 
   group('the session signal', () {
-    tearDown(() => EdgeSessionSignal.listener = null);
+    tearDown(() => GatewaySessionSignal.listener = null);
 
     Future<SharedPreferences> prepared() async {
       SharedPreferences.setMockInitialValues({});
@@ -75,7 +75,7 @@ void main() {
       final prefs = await prepared();
       await buildBackgroundApiClient(prefs);
 
-      EdgeSessionSignal.ended('printers.example.com');
+      GatewaySessionSignal.ended('printers.example.com');
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
 
@@ -88,10 +88,10 @@ void main() {
     test('one that has its own is not taken over', () async {
       final prefs = await prepared();
       final heard = <String>[];
-      EdgeSessionSignal.listener = (host, token) => heard.add(host);
+      GatewaySessionSignal.listener = (host, token) => heard.add(host);
 
       await buildBackgroundApiClient(prefs);
-      EdgeSessionSignal.ended('printers.example.com');
+      GatewaySessionSignal.ended('printers.example.com');
 
       expect(heard, ['printers.example.com']);
     });

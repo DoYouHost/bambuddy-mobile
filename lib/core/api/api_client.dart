@@ -1,4 +1,5 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_usage/app_usage.dart' show UsageActionTracker, UsageStats;
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
@@ -11,7 +12,7 @@ import '../diagnostics/report_config.dart';
 import '../settings/server_profile.dart';
 import '../usage/usage_stats.dart';
 import 'api_exceptions.dart';
-import 'edge_access_probe.dart';
+import 'tls_overrides.dart';
 
 /// Bare Dio for calls without auth (login, auth/status probe) and as the base
 /// for [ApiClient]. Single place for timeouts.
@@ -38,7 +39,12 @@ Dio createBareDio() {
         ..interceptors.add(ReachabilityProbe(ServerReachability.instance))
         // After the probes, so an answer that is a Cloudflare sign-in page is still
         // logged and still counts as the server being reachable.
-        ..interceptors.add(EdgeAccessProbe());
+        ..interceptors.add(
+          GatewayProbe(
+            presented: presentedEdgeAccess,
+            errorFor: edgeAccessError,
+          ),
+        );
   // Only where `main` ran: another isolate has no reporter and counts nothing.
   final usage = UsageStats.reporter;
   if (usage != null) {

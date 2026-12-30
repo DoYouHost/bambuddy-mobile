@@ -1,6 +1,6 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:async';
 
-import 'package:bambuddy_mobile/core/api/edge_access_probe.dart';
 import 'package:bambuddy_mobile/core/notifications/edge_session_alert.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_service.dart';
@@ -33,8 +33,8 @@ void main() {
   });
 
   tearDown(() {
-    EdgeSessionSignal.listener = null;
-    EdgeSessionSignal.acceptedListener = null;
+    GatewaySessionSignal.listener = null;
+    GatewaySessionSignal.acceptedListener = null;
   });
 
   EdgeSessionAlert alert({bool canPost = true}) => EdgeSessionAlert(
@@ -72,7 +72,7 @@ void main() {
 
   test('the probe tells which kind it was', () async {
     alert().listen();
-    EdgeSessionSignal.ended('printers.example.com', token: true);
+    GatewaySessionSignal.ended('printers.example.com', token: true);
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
     expect(notifications.alerts.single['title'], en.notifEdgeTokenTitle);
@@ -166,7 +166,7 @@ void main() {
 
   test('is what the probe reaches once the isolate listens', () async {
     alert().listen();
-    EdgeSessionSignal.ended('printers.example.com');
+    GatewaySessionSignal.ended('printers.example.com');
     await Future<void>.delayed(Duration.zero);
     await Future<void>.delayed(Duration.zero);
     expect(notifications.alerts, hasLength(1));
@@ -408,7 +408,7 @@ void main() {
       await timed((advance) async {
         alert().listen();
         await SettingsRepository(prefs).saveEdgeSessionEnded(host);
-        EdgeSessionSignal.accepted(host);
+        GatewaySessionSignal.accepted(host);
         await Future<void>.delayed(Duration.zero);
         await Future<void>.delayed(Duration.zero);
         expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);

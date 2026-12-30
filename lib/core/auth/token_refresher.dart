@@ -1,12 +1,12 @@
 import 'dart:async';
 
+import 'package:app_util/app_util.dart' show jwtExpiry;
 import 'package:clock/clock.dart';
 
 import '../diagnostics/auth_probe.dart';
 import '../printers/offline_debounce.dart';
 import 'auth_service.dart';
 import 'credentials_store.dart';
-import 'jwt.dart';
 
 /// Re-mints a token just *before* it expires, rather than waiting for a 401 —
 /// which kills the request or WS handshake that hit it and shows as a brief

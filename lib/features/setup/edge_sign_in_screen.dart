@@ -1,11 +1,10 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-import '../../core/api/edge_access.dart';
-import '../../core/api/edge_cookie.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
@@ -65,7 +64,7 @@ class _EdgeSignInScreenState extends ConsumerState<EdgeSignInScreen> {
     try {
       do {
         _again = false;
-        final session = await EdgeSignIn(
+        final session = await GatewaySignIn(
           host: widget.host,
           jar: ref.read(edgeCookieJarProvider),
           now: clock.now,

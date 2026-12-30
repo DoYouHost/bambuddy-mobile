@@ -471,8 +471,9 @@ it has a row in app settings (`edge_access_tile.dart`); a person whose server is
 Access never sees either.
 
 **One wrapper, in `dart:io`.** The credential is stamped onto every request by an
-`HttpClient` wrapper installed through `HttpOverrides` (`edge_http_client.dart`,
-`edge_request.dart`), which `useTls(ca, cert, edge)` sets per isolate like the CA. REST,
+`HttpClient` wrapper installed through `HttpOverrides` (`GatewayHttpClient` and
+`GatewayRequest` in app-shared's `app_gateway`, with the credential, the probe and the
+cookie rules; storage, screens and the native channel stay here), which `useTls(ca, cert, edge)` sets per isolate like the CA. REST,
 the WebSocket, the MJPEG stream, `Image.network` and the background isolates all pass
 through it. The WebSocket makes a fresh `HttpClient` per connection (`ws_client.dart`):
 `WebSocket.connect`'s own static client is created once and would keep the credential it
@@ -480,12 +481,12 @@ started with.
 
 **Traps.**
 
-- **A credential is bound to one host and to https.** `EdgeAccess.appliesTo` compares the
+- **A credential is bound to one host and to https.** `GatewayCredential.appliesTo` compares the
   host lower-cased and the scheme; the port is not compared. Plain http never carries it.
-- **Never follow a redirect to another origin with it.** `EdgeRequest` follows redirects
+- **Never follow a redirect to another origin with it.** `GatewayRequest` follows redirects
   itself: same-origin ones through `response.redirect()`, a cross-origin 3xx it returns as
   it is. The SDK's own follower copies headers it does not know cross-origin, which would
-  hand the secret to the team domain or the identity provider. `EdgeAccessProbe` then reads
+  hand the secret to the team domain or the identity provider. `GatewayProbe` then reads
   that unfollowed 302 as the sign-in page it is.
 - **The same rule covers bambuddy's own `X-API-Key`**, with or without Access: the SDK
   strips `Authorization` cross-origin but not that header. So `useTls` installs the wrapper
@@ -495,7 +496,7 @@ started with.
   upgrades it. A request with neither credential follows to any host.
 - **Headers are stamped late, and idempotently.** A caller's own `Cookie` (the two-factor
   challenge sends one) is merged with the session cookie, not replaced by it.
-- **The sign-in page is not an API answer.** `EdgeAccessProbe` (last interceptor of
+- **The sign-in page is not an API answer.** `GatewayProbe` (last interceptor of
   `createBareDio`) turns a journey that went through the team domain, or was
   told to go there, and did not come back to the host that sent it, into
   `EdgeAccessException(host)`: `edgeAccessRequired` when the app presented nothing for
@@ -516,7 +517,7 @@ started with.
   a restart.
 - **The cookie is HttpOnly.** `document.cookie` cannot see it; Android's `CookieManager`
   can, so the `edge_cookie` channel (`EdgeCookies.kt`, `edge_cookie.dart`) reads and clears
-  it. `EdgeSignIn.check` takes, of the cookies that parse and have not ended, the one that ends
+  it. `GatewaySignIn.check` takes, of the cookies that parse and have not ended, the one that ends
   last: the store lists an older one from a previous sign-in first, and order is not
   what says which is current. Its expiry is read from the token (`jwtExpiry`),
   never taken on faith. `clear` flushes before it answers; the store writes to disk in
@@ -533,7 +534,7 @@ because the credential belongs to the proxy and not to the account. The flag
 none. It is part of `TlsIdentity`, so `setEdge`, `setAll` and the others share the queued,
 undoable `_change`: writes before deletes, a secret before its flag, undo in reverse.
 
-**A credential that stops working.** `EdgeAccessProbe` tells `EdgeSessionSignal` when it
+**A credential that stops working.** `GatewayProbe` tells `GatewaySessionSignal` when it
 presented a credential and Cloudflare still sent the request to sign-in: a browser
 session that ended or was revoked, or a service token that expired or was. Each isolate
 that can say so sets a listener: the UI isolate and the foreground service post, the
@@ -552,7 +553,7 @@ with the credential it was just given, and a wrong one is shown there. (With "Ch
 server" the old profile is still saved, so a wrong credential typed for the new server
 does raise it.) **It clears itself.** A request that carried the credential in force and came back as
 anything but the sign-in page (an error status of the server's own included) was accepted
-by Cloudflare, and the probe says so (`EdgeSessionSignal.accepted`). An isolate looks at
+by Cloudflare, and the probe says so (`GatewaySessionSignal.accepted`). An isolate looks at
 the marks at most once a minute, and never within a minute of the ending, which is
 kept with the mark (`edge_session_ended_at`), so whichever isolate asks is held off by the
 ending's own time and a request that was already on its way when the refusal came cannot

@@ -4,12 +4,12 @@
 
 import 'dart:convert';
 
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:material_ui/material_ui.dart';
 import 'package:watch_connectivity/watch_connectivity.dart';
 
 import '../api/client_cert.dart';
-import '../api/edge_access.dart';
 import '../auth/credentials_store.dart';
 import '../settings/server_profile.dart';
 import '../settings/settings_repository.dart';
@@ -58,7 +58,7 @@ class WatchConfig {
   /// so the watch's direct fallback passes the same sign-in. The watch has no
   /// screen to set one up or to sign in with: it only ever holds what the phone
   /// pushed, and null clears its own.
-  final EdgeAccess? edge;
+  final GatewayCredential? edge;
 
   /// Whether [current] already points at this server in this auth mode.
   ///
@@ -111,7 +111,7 @@ class WatchConfigCodec {
     WatchTheme? theme,
     CustomCa? ca,
     ClientCert? clientCert,
-    EdgeAccess? edge,
+    GatewayCredential? edge,
   }) => <String, dynamic>{
     _kVersion: version,
     _kBaseUrl: profile.baseUrl,
@@ -189,7 +189,7 @@ class WatchConfigCodec {
     );
   }
 
-  static bool _forServer(EdgeAccess edge, String baseUrl) {
+  static bool _forServer(GatewayCredential edge, String baseUrl) {
     final url = Uri.tryParse(baseUrl);
     return url != null && edge.appliesTo(url);
   }
@@ -198,7 +198,7 @@ class WatchConfigCodec {
   /// cookie, as when it is signed in, and not from what the wire says. Null for
   /// anything this build cannot read, so a newer phone's credential kind reads
   /// as none rather than breaking the whole config.
-  static EdgeAccess? _edge(Object? raw, String baseUrl) {
+  static GatewayCredential? _edge(Object? raw, String baseUrl) {
     if (raw is! String) return null;
     try {
       final json = jsonDecode(raw) as Map<String, dynamic>;
@@ -207,7 +207,7 @@ class WatchConfigCodec {
               host: json['host'] as String,
               cookie: json['cookie'] as String,
             )
-          : EdgeAccess.fromJson(json);
+          : GatewayCredential.fromJson(json);
       // Bound to the host it was issued for, and to https: one that is not for
       // this server is none, whatever the wire says.
       return edge != null && _forServer(edge, baseUrl) ? edge : null;
@@ -252,7 +252,7 @@ class WatchConfigSync {
     WatchTheme? theme,
     CustomCa? ca,
     ClientCert? clientCert,
-    EdgeAccess? edge,
+    GatewayCredential? edge,
   }) async {
     try {
       final map = WatchConfigCodec.encode(

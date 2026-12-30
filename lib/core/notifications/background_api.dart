@@ -1,4 +1,5 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_util/app_util.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,7 +9,6 @@ import '../../data/printer_commands_repository.dart';
 import '../api/api_client.dart';
 import '../api/client_cert.dart';
 import '../api/edge_access.dart';
-import '../api/edge_access_probe.dart';
 import '../api/tls_overrides.dart';
 import '../api/api_exceptions.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -162,7 +162,7 @@ Future<ApiClient?> buildBackgroundApiClient(
   );
   // An isolate that cannot post still leaves the mark the banner reads; one
   // that can has set its own listener already.
-  if (EdgeSessionSignal.listener == null) {
+  if (GatewaySessionSignal.listener == null) {
     EdgeSessionAlert(settings: SettingsRepository.opened).listen();
   }
   final profile = settings.loadProfile();

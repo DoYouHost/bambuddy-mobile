@@ -1,6 +1,6 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:convert';
 
-import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/watch/watch_config_sync.dart';
 import 'package:bambuddy_mobile/core/watch/watch_push.dart';
@@ -26,7 +26,7 @@ void main() {
     clientSecret: 's3cret',
   );
 
-  Future<Map<String, dynamic>?> pushed({EdgeAccess? edge}) async {
+  Future<Map<String, dynamic>?> pushed({GatewayCredential? edge}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final watch = FakeWatchConnectivity();

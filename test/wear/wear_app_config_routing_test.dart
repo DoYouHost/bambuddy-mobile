@@ -1,3 +1,4 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -297,7 +298,7 @@ void main() {
       clientId: 'abc.access',
       clientSecret: 's3cret',
     );
-    WatchConfig withEdge(EdgeAccess? edge) =>
+    WatchConfig withEdge(GatewayCredential? edge) =>
         WatchConfig(profile: _workshop, apiKey: 'bb_secret', edge: edge);
 
     testWidgets('rides along on a silent adopt, stored and presented', (

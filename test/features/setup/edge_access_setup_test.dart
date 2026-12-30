@@ -1,9 +1,9 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/core/api/api_client.dart';
-import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/features/setup/providers.dart';
 import 'package:bambuddy_mobile/features/setup/setup_screen.dart';
@@ -64,7 +64,7 @@ class _Server implements HttpClientAdapter {
         reason: 'no route',
       );
     }
-    // As `EdgeHttpClient` does it: the URL a request starts on decides whether it
+    // As `GatewayHttpClient` does it: the URL a request starts on decides whether it
     // carries the credential, and a redirect that follows never adds it.
     final carried = presentedEdgeAccess()?.appliesTo(options.uri) ?? false;
     if (carried && refuseCertificate) {

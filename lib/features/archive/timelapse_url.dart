@@ -97,7 +97,7 @@ class _BridgedPlayer extends VideoPlayerController {
 /// credential among them. Cloudflare answers a request it refuses with a
 /// redirect to its team domain, and on to an identity provider when there is
 /// one, so a refused request would carry that credential to a third party. The
-/// Dart client stops at that redirect and `EdgeAccessProbe` names it, so the
+/// Dart client stops at that redirect and `GatewayProbe` names it, so the
 /// player is only started for a request Cloudflare lets through.
 ///
 /// Throws what it must not let the player meet: the [EdgeAccessException] the

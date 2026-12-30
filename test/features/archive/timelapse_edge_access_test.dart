@@ -1,10 +1,10 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
-import 'package:bambuddy_mobile/core/api/edge_access.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
@@ -57,7 +57,7 @@ class _Server implements HttpClientAdapter {
       case _Answer.video:
         return ResponseBody.fromBytes(const [], 200);
       case _Answer.otherRedirect:
-        // Some other proxy's sign-in, which EdgeRequest does not follow either.
+        // Some other proxy's sign-in, which GatewayRequest does not follow either.
         return ResponseBody.fromString(
           '',
           302,

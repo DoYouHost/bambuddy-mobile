@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_util/app_util.dart';
 
 import 'package:dio/dio.dart';
@@ -298,7 +299,11 @@ final reportSenderProvider = Provider<ReportSender>((ref) {
 /// three because one `HttpOverrides` carries them: a change to several at once
 /// — "Remove all", a watch adopting its config — is one rebuild of every
 /// client, not one per field.
-typedef TlsIdentity = ({CustomCa? ca, ClientCert? cert, EdgeAccess? edge});
+typedef TlsIdentity = ({
+  CustomCa? ca,
+  ClientCert? cert,
+  GatewayCredential? edge,
+});
 
 /// The client certificate `main` read from secure storage and already presents;
 /// null in tests and on an install without one.
@@ -306,7 +311,7 @@ final initialClientCertProvider = Provider<ClientCert?>((_) => null);
 
 /// The Cloudflare Access credential `main` read from secure storage, as
 /// [initialClientCertProvider].
-final initialEdgeAccessProvider = Provider<EdgeAccess?>((_) => null);
+final initialEdgeAccessProvider = Provider<GatewayCredential?>((_) => null);
 
 final tlsIdentityProvider = NotifierProvider<TlsIdentityNotifier, TlsIdentity>(
   TlsIdentityNotifier.new,
@@ -323,7 +328,7 @@ final clientCertProvider = Provider<ClientCert?>(
 );
 
 /// The Cloudflare Access credential alone, as [customCaProvider].
-final edgeAccessProvider = Provider<EdgeAccess?>(
+final edgeAccessProvider = Provider<GatewayCredential?>(
   (ref) => ref.watch(tlsIdentityProvider).edge,
 );
 
@@ -377,7 +382,7 @@ class TlsIdentityNotifier extends Notifier<TlsIdentity> {
   /// Also forgets that a session ended: any change of the credential is the
   /// answer to that, and an unchanged one (the same session saved again) is
   /// skipped by [_change], so the mark is cleared here and not there.
-  Future<void> setEdge(EdgeAccess? edge) async {
+  Future<void> setEdge(GatewayCredential? edge) async {
     await _change((now) => (ca: now.ca, cert: now.cert, edge: edge));
     if (!ref.mounted) return;
     await ref.read(settingsRepositoryProvider).saveEdgeSessionEnded(null);
@@ -390,8 +395,11 @@ class TlsIdentityNotifier extends Notifier<TlsIdentity> {
       _change((now) => (ca: ca, cert: cert, edge: now.edge));
 
   /// Everything at once: a watch adopting the whole config the phone sent.
-  Future<void> setAll(CustomCa? ca, ClientCert? cert, EdgeAccess? edge) =>
-      _change((_) => (ca: ca, cert: cert, edge: edge));
+  Future<void> setAll(
+    CustomCa? ca,
+    ClientCert? cert,
+    GatewayCredential? edge,
+  ) => _change((_) => (ca: ca, cert: cert, edge: edge));
 
   /// Queued, so two calls cannot finish out of order, and [next] is computed
   /// from the state as it is when its turn comes. Unchanged is skipped: the
@@ -501,7 +509,7 @@ final edgeAccessStoreProvider = Provider<EdgeAccessStore>(
 
 /// The sign-in WebView's cookie store; replaced in tests, which have no
 /// `CookieManager` to ask.
-final edgeCookieJarProvider = Provider<EdgeCookieJar>(
+final edgeCookieJarProvider = Provider<GatewayCookieJar>(
   (_) => const WebViewEdgeCookieJar(),
 );
 

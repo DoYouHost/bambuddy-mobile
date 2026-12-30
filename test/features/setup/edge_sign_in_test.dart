@@ -1,8 +1,8 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/api/edge_access.dart';
-import 'package:bambuddy_mobile/core/api/edge_cookie.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/settings/settings_repository.dart';
 import 'package:bambuddy_mobile/features/setup/edge_access_sheet.dart';
@@ -34,7 +34,7 @@ String _jwt(int exp) {
 final _valid = _jwt(DateTime.utc(2100).millisecondsSinceEpoch ~/ 1000);
 final _ended = _jwt(1);
 
-class _Jar implements EdgeCookieJar {
+class _Jar implements GatewayCookieJar {
   _Jar();
 
   List<String> values = const [];
@@ -104,7 +104,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester,
     Widget home, {
-    EdgeAccess? saved,
+    GatewayCredential? saved,
     double scale = 1.0,
     EdgeAccessStore? store,
   }) async {
@@ -313,7 +313,7 @@ void main() {
 
     Future<void> openSheet(
       WidgetTester tester, {
-      EdgeAccess? saved,
+      GatewayCredential? saved,
       double scale = 1.0,
       EdgeAccessStore? store,
     }) async {
@@ -659,7 +659,7 @@ class _GatedStore extends EdgeAccessStore {
   }
 
   @override
-  Future<void> write(EdgeAccess? access) async {
+  Future<void> write(GatewayCredential? access) async {
     if (access != null) await _gate.future;
     await super.write(access);
   }

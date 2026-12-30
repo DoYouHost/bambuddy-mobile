@@ -1,6 +1,7 @@
 import 'dart:io' show HandshakeException;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
 import 'tls_failure.dart';
@@ -142,6 +143,18 @@ class EdgeAccessException extends AppApiException {
   /// that hop was `https`, 443 when it was plain http.
   final int httpsPort;
 }
+
+/// What the gateway probe found, as the exception the app shows.
+EdgeAccessException edgeAccessError(GatewayRefusal refusal) =>
+    EdgeAccessException(
+      refusal.rejected
+          ? AppErrorCode.edgeAccessRejected
+          : AppErrorCode.edgeAccessRequired,
+      host: refusal.host,
+      httpsPort: refusal.httpsPort,
+      method: refusal.request.method,
+      path: loggablePath(refusal.request.uri.path),
+    );
 
 /// 4xx/5xx other than 401/403, or a response of unexpected shape.
 class ApiException extends AppApiException {

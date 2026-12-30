@@ -1,12 +1,12 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/api/edge_access.dart';
-import 'edge_sign_in_screen.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import 'edge_sign_in_screen.dart';
 
 /// Sets up, replaces or removes the Cloudflare Access credential of [host]
 /// (#72). True when the sheet saved or removed one, so the setup screen knows
@@ -89,7 +89,7 @@ class _EdgeAccessSheetState extends ConsumerState<EdgeAccessSheet> {
   late _Method _method;
 
   /// What is saved for this host, shown so it can be replaced or removed.
-  late final EdgeAccess? _current;
+  late final GatewayCredential? _current;
 
   @override
   void initState() {
@@ -122,7 +122,7 @@ class _EdgeAccessSheetState extends ConsumerState<EdgeAccessSheet> {
   /// A change in the frame of another: both taps reach their handlers before the
   /// buttons are rebuilt disabled, and a second write of a change that failed
   /// would fail the same way and be reported twice.
-  Future<void> _change(EdgeAccess? access) async {
+  Future<void> _change(GatewayCredential? access) async {
     if (_saving) return;
     setState(() => _saving = true);
     await _write(access);
@@ -136,7 +136,7 @@ class _EdgeAccessSheetState extends ConsumerState<EdgeAccessSheet> {
   /// Closing the sheet is its own step, after and outside that: a sheet that was
   /// dismissed while this was writing is already gone, and popping again would
   /// take the screen behind it.
-  Future<void> _write(EdgeAccess? access) async {
+  Future<void> _write(GatewayCredential? access) async {
     final route = ModalRoute.of(context);
     final write = ref.read(tlsIdentityProvider.notifier).setEdge(access);
     widget.onWrite(write);

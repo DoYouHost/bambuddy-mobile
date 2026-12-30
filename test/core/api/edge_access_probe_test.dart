@@ -1,10 +1,9 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:bambuddy_mobile/core/api/api_client.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
-import 'package:bambuddy_mobile/core/api/edge_access.dart';
-import 'package:bambuddy_mobile/core/api/edge_access_probe.dart';
 import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/auth/auth_service.dart';
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
@@ -180,8 +179,8 @@ Dio _dio(HttpClientAdapter adapter) =>
 void main() {
   tearDown(() {
     useTls(null, null);
-    EdgeSessionSignal.listener = null;
-    EdgeSessionSignal.acceptedListener = null;
+    GatewaySessionSignal.listener = null;
+    GatewaySessionSignal.acceptedListener = null;
   });
 
   group('the session signal', () {
@@ -192,7 +191,7 @@ void main() {
 
     Future<List<String>> ended(Dio dio) async {
       final heard = <String>[];
-      EdgeSessionSignal.listener = (host, token) =>
+      GatewaySessionSignal.listener = (host, token) =>
           heard.add(token ? 'token:$host' : host);
       try {
         await dio.get<Object?>('https://printers.example.com/api/v1/x');
@@ -261,7 +260,7 @@ void main() {
         String url = 'https://printers.example.com/api/v1/x',
       }) async {
         final heard = <String>[];
-        EdgeSessionSignal.acceptedListener = heard.add;
+        GatewaySessionSignal.acceptedListener = heard.add;
         try {
           await dio.get<Object?>(url);
         } on DioException {
@@ -348,7 +347,7 @@ void main() {
     test('is not told for a host the session is not for', () async {
       useTls(null, null, session);
       final heard = <String>[];
-      EdgeSessionSignal.listener = (host, token) => heard.add(host);
+      GatewaySessionSignal.listener = (host, token) => heard.add(host);
       try {
         await _dio(_Answer()).get<Object?>('https://other.example.com/x');
       } on DioException {
@@ -664,7 +663,7 @@ void main() {
         // `dart:io` followed the redirect, so the credential never left.
         useTls(null, null, _token);
         final heard = <String>[];
-        EdgeSessionSignal.listener = (host, _) => heard.add(host);
+        GatewaySessionSignal.listener = (host, _) => heard.add(host);
         final code = await codeOf(
           _dio(_Answer(hops: ['https://printers.example.com/x', _login])),
           url: 'https://example.com/api/v1/x',

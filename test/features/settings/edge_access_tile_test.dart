@@ -1,3 +1,4 @@
+import 'package:app_gateway/app_gateway.dart';
 import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/edge_access.dart';
@@ -37,7 +38,7 @@ void main() {
   /// Stored as the app would have stored it, so removing has something to remove.
   Future<void> pump(
     WidgetTester tester, {
-    EdgeAccess? saved,
+    GatewayCredential? saved,
     double scale = 1.0,
     List<Override> extra = const [],
   }) async {
@@ -473,7 +474,7 @@ class _FailingStore extends EdgeAccessStore {
   var attempts = 0;
 
   @override
-  Future<void> write(EdgeAccess? access) async {
+  Future<void> write(GatewayCredential? access) async {
     if (access == null) return super.write(access);
     attempts++;
     throw PlatformException(code: 'keystore');
@@ -490,7 +491,7 @@ class _GatedStore extends EdgeAccessStore {
   }
 
   @override
-  Future<void> write(EdgeAccess? access) async {
+  Future<void> write(GatewayCredential? access) async {
     if (access != null) {
       writes++;
       await _gate.future;
