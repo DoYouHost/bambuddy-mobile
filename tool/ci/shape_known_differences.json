@@ -548,5 +548,73 @@
    "*.external_camera_use_wallclock_timestamps"
   ],
   "why": "Printbuddy's per-printer switch for an external camera's timestamps; the app reads only external_camera_enabled and external_camera_url"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/printers/",
+   "/printers/{printer_id}",
+   "/printers/{printer_id}/status",
+   "/printers/{printer_id}/camera/check-plate",
+   "/printers/{printer_id}/camera/plate-detection/status"
+  ],
+  "paths": [
+   "*.detection_camera",
+   "*.detection_camera_at_print_start",
+   "*.plate_detection_roi_birdseye",
+   "*.camera",
+   "*.active_camera",
+   "*.cameras",
+   "*.air_purifier"
+  ],
+  "why": "Bambuddy dailies: second camera and air purifier, absent from Printbuddy; the app reads each as optional"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/queue/",
+   "/queue/{item_id}"
+  ],
+  "paths": [
+   "*.cost_center_name",
+   "*.extra_target_models"
+  ],
+  "why": "Bambuddy dailies: queue fields absent from Printbuddy; the app offers neither without them"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/settings",
+   "/settings/"
+  ],
+  "paths": [
+   "*.delete_timelapse_from_printer",
+   "*.queue_wake_awaiting_plate_clear"
+  ],
+  "why": "Bambuddy dailies: settings absent from Printbuddy; the app hides what they drive"
+ },
+ {
+  "kind": "a-only",
+  "route": [
+   "/auth/advanced-auth/status",
+   "/notifications/",
+   "/notifications/{provider_id}"
+  ],
+  "paths": [
+   "*.autologin_remember",
+   "*.on_print_paused"
+  ],
+  "why": "Bambuddy dailies: auth and notification fields the app does not read"
+ },
+ {
+  "kind": "b-only",
+  "route": [
+   "/printers/",
+   "/printers/{printer_id}"
+  ],
+  "paths": [
+   "*.bambu_monitor_only"
+  ],
+  "why": "Printbuddy's monitor-only switch; the app does not read it"
  }
 ]

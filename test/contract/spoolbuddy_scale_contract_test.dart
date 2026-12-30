@@ -13,7 +13,8 @@ import 'sent_writes.dart';
 /// The SpoolBuddy list and the scan start weight (#4078). A server without the
 /// setting sends no field and has no write route; there the app offers nothing.
 void main() {
-  group('spoolbuddy scale', skip: contractSkipReason, () {
+  // Printbuddy has no SpoolBuddy routes at all.
+  group('spoolbuddy scale', skip: flavorSkipReason('bambuddy'), () {
     late Dio dio;
     late SpoolBuddyRepository repo;
     // A slash-free id with characters the path has to encode.

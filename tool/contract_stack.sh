@@ -63,6 +63,27 @@ ip_of() {
   docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$1"
 }
 
+# On a loaded machine the simulated Klipper can start in `shutdown` (*Timer too
+# close*) and never leaves it: only a new process does.
+wait_for_klippy() {
+  for attempt in 1 2 3; do
+    for _ in $(seq 1 45); do
+      # `--rm`: a container that exited by itself is gone, logs and all.
+      docker inspect "$klipper" >/dev/null 2>&1 || { echo "the Klipper container exited" >&2; exit 1; }
+      curl -fsS --max-time 3 "http://$(ip_of "$klipper"):7125/server/info" 2>/dev/null |
+        grep -q '"klippy_state":"ready"' && return 0
+      sleep 2
+    done
+    # Not after the last try: the logs below must be those of the failed boot.
+    [ "$attempt" = 3 ] && break
+    echo "Klipper is not ready, restarting it" >&2
+    docker restart -t 2 "$klipper" >/dev/null || break
+  done
+  echo "Klipper never became ready" >&2
+  docker logs "$klipper" 2>&1 | tail -30 >&2
+  exit 1
+}
+
 up() {
   down
   local gateway certs
@@ -177,6 +198,7 @@ up() {
 
   local klipper_url="" octoprint_url=""
   if [[ "$flavor" == printbuddy ]]; then
+    wait_for_klippy
     klipper_url="http://$(ip_of "$klipper"):7125"
     octoprint_url="http://$(ip_of "$octoprint"):5000"
     bash "$repo/tool/ci/seed_providers.sh" --base-url "$base" \

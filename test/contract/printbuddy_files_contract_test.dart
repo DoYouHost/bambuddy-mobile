@@ -11,6 +11,7 @@ import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_file.dart';
 import 'package:bambuddy_mobile/core/printers/printer_traits.dart';
 import 'package:bambuddy_mobile/data/printer_files_repository.dart';
+import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,6 +31,9 @@ void main() {
 
     setUpAll(() async {
       dio = await authenticatedDio();
+      // The server drops a connection after a bare 500, and the next request on
+      // it is never read.
+      dio.options.persistentConnection = false;
       final res = await dio.get<List<dynamic>>(Endpoints.printers);
       printers = [
         for (final row in res.data!.cast<Map<String, dynamic>>())
@@ -121,6 +125,7 @@ void main() {
 
         test('a print is started as the recorded button sent it', () async {
           final writes = recordedWrites('start_print_from_storage');
+          final sent = Stopwatch()..start();
           final answers = await replayWrites(dio, [
             (
               method: writes.single.method,
@@ -129,12 +134,23 @@ void main() {
               query: {'path': '/$name'},
             ),
           ]);
-          expect(
-            answers.single.statusCode,
-            traits.canStartFromStorage ? 200 : 400,
-            reason: '${answers.single.data}',
-          );
-          expect(answers.single.data, containsPair('status', 'started'));
+          if (provider == 'klipper' &&
+              moonrakerTimedOut(answers.single.statusCode, sent.elapsed)) {
+            // No answer to read: the job showing up is what proves the start.
+            await pollUntil('the job to start', () async {
+              final status = await PrintersRepository(
+                dio,
+              ).fetchStatus(printer.id);
+              return (status?.gcodeFile ?? '').endsWith(name) ? true : null;
+            }, within: const Duration(seconds: 40));
+          } else {
+            expect(
+              answers.single.statusCode,
+              traits.canStartFromStorage ? 200 : 400,
+              reason: '${answers.single.data}',
+            );
+            expect(answers.single.data, containsPair('status', 'started'));
+          }
           // Best effort: sent before the server's poll sees the job, the stop
           // does nothing, so the print file frees the printer itself.
           addTearDown(

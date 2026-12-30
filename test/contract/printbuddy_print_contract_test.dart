@@ -17,8 +17,8 @@ import 'contract_harness.dart';
 /// what pause, resume and stop do. The stand-ins report no layers and no time
 /// left, so the app must not draw `0/0`; and a state lags a command by one poll.
 /// A stand-in can take a minute to finish the job an earlier file left on it.
-/// Longer than the waits of the longest test added up (a restart, then 100 + 60 s and three of 40 s).
-const _slowStandIn = Timeout(Duration(minutes: 9));
+/// Longer than the waits of the longest test added up (a restart, then 100 + 60 s and seven of 40 s).
+const _slowStandIn = Timeout(Duration(minutes: 12));
 
 void main() {
   group('printbuddy print in progress', skip: flavorSkipReason('printbuddy'), () {
@@ -36,14 +36,15 @@ void main() {
         for (final row in res.data!.cast<Map<String, dynamic>>())
           Printer.fromJson(row),
       ];
-      // Dwell commands, so the stand-in has something that takes a while.
+      // Dwell commands, 600 s of them: a job that runs out by itself while a
+      // stop that did nothing is being watched would read as stopped.
       final dir = Directory.systemTemp.createTempSync('contract-print');
       addTearDown(() => dir.deleteSync(recursive: true));
       longJob =
           File(
             '${dir.path}/contract-print-${DateTime.now().millisecondsSinceEpoch}.gcode',
           )..writeAsStringSync(
-            '${['; long print', for (var i = 0; i < 400; i++) 'G4 P500'].join('\n')}\n',
+            '${['; long print', for (var i = 0; i < 1200; i++) 'G4 P500'].join('\n')}\n',
           );
     });
 
@@ -79,12 +80,31 @@ void main() {
           return last;
         }
 
-        Future<void> command(String path) async {
-          final res = await dio.post<Object>(
-            '${Endpoints.printer(printer.id)}/print/$path',
-            options: Options(validateStatus: (_) => true),
-          );
-          expect(res.statusCode, 200, reason: path);
+        /// Sends a print command and returns the status once [done] holds, or the
+        /// last one polled after a 200 (the caller asserts it). After a
+        /// [moonrakerTimedOut] it watches for the effect, then asks again.
+        Future<PrinterStatus> command(
+          String path,
+          bool Function(PrinterStatus s) done,
+        ) async {
+          for (var attempt = 1; ; attempt++) {
+            final sent = Stopwatch()..start();
+            final res = await dio.post<Object>(
+              '${Endpoints.printer(printer.id)}/print/$path',
+              options: Options(validateStatus: (_) => true),
+            );
+            if (provider != 'klipper' ||
+                !moonrakerTimedOut(res.statusCode, sent.elapsed)) {
+              expect(res.statusCode, 200, reason: path);
+            }
+            final last = await until(done);
+            if (res.statusCode == 200 || done(last)) return last;
+            if (attempt == 3) {
+              fail(
+                '$path: three 500s and no effect, ${res.data}, state ${last.state}',
+              );
+            }
+          }
         }
 
         /// Waits until the printer has read as free for longer than one poll,
@@ -135,6 +155,9 @@ void main() {
               ).startPrint(printer.id, '/$name');
               break;
             } on AppApiException {
+              // Started all the same: a slow Klipper, see [moonrakerTimedOut].
+              final s = await status();
+              if (s.isPrinting && (s.gcodeFile ?? '').endsWith(name)) break;
               if (DateTime.now().isAfter(deadline)) rethrow;
               await Future<void>.delayed(const Duration(seconds: 1));
             }
@@ -174,16 +197,20 @@ void main() {
 
         test('pause and resume show in the state', () async {
           await ensureJob();
-          await command('pause');
-          expect((await until((s) => s.state == 'PAUSE')).state, 'PAUSE');
-          await command('resume');
-          expect((await until((s) => s.state == 'RUNNING')).state, 'RUNNING');
+          final paused = await command('pause', (s) => s.state == 'PAUSE');
+          expect(paused.state, 'PAUSE');
+          final resumed = await command('resume', (s) => s.state == 'RUNNING');
+          expect(resumed.state, 'RUNNING');
         }, timeout: _slowStandIn);
 
         test('stop ends it', () async {
           await ensureJob();
-          await command('stop');
-          final s = await until((s) => !s.isPrinting);
+          // An offline printer reads as not printing too.
+          final s = await command(
+            'stop',
+            (s) => (s.connected ?? false) && !s.isPrinting,
+          );
+          expect(s.connected, isTrue);
           expect(s.isPrinting, isFalse);
         }, timeout: _slowStandIn);
       });
