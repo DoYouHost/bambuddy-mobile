@@ -348,6 +348,60 @@ void main() {
       expect(service.running, isTrue, reason: 'the service has to watch');
     });
 
+    testWidgets('out, back and out again keeps the service that is starting', (
+      tester,
+    ) async {
+      await launch(tester, app(tester));
+      service.startGate = Completer<void>();
+      await background(tester);
+      await foreground(tester);
+      await background(tester);
+      service.startGate!.complete();
+      await tester.pump();
+
+      expect(service.running, isTrue);
+      expect(order, isNot(contains('service stopped')));
+      expect(order.where((e) => e == 'service started'), hasLength(1));
+      expect(order, isNot(contains('relay started')));
+
+      await foreground(tester);
+      expect(service.running, isFalse);
+      expect(order.last, 'hunt started');
+    });
+
+    testWidgets('back, out and back again starts nothing', (tester) async {
+      await launch(tester, app(tester));
+      await background(tester);
+      order.clear();
+      service.stopGate = Completer<void>();
+      await foreground(tester);
+      await background(tester);
+      await foreground(tester);
+      service.stopGate!.complete();
+      await tester.pump();
+
+      expect(service.running, isFalse);
+      expect(order, isNot(contains('service started')));
+      expect(order.last, 'hunt started');
+    });
+
+    testWidgets('out again with monitoring off, the late stop still runs', (
+      tester,
+    ) async {
+      final container = app(tester);
+      await launch(tester, container);
+      service.startGate = Completer<void>();
+      await background(tester);
+      await foreground(tester);
+      await prefs.setBool('bg_monitoring_enabled', false);
+      container.invalidate(bgMonitoringEnabledProvider);
+      await background(tester);
+      service.startGate!.complete();
+      await tester.pump();
+
+      expect(service.running, isFalse);
+    });
+
     testWidgets('resumed while the start is in the air', (tester) async {
       await launch(tester, app(tester));
 

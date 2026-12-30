@@ -41,6 +41,12 @@ class BackgroundHandover {
   /// The tail of [_serviceTurn]'s queue.
   Future<void> _serviceChanges = Future.value();
 
+  /// What the last transition asked for. A start or stop that waited its turn in
+  /// [_serviceTurn] while the user came and went may be the opposite of it by
+  /// then: a stop that ran anyway would leave the start after it to be made from
+  /// the background, where Android 12 may refuse it.
+  bool _serviceWanted = false;
+
   /// Counts pauses and resumes, so a callback that outlived the transition it
   /// was started for can tell and stand down.
   int _epoch = 0;
@@ -71,6 +77,7 @@ class BackgroundHandover {
   /// Background monitoring was switched off: a running service ends now
   /// rather than at the next resume.
   Future<void> stopDisabledService() async {
+    _serviceWanted = false;
     final stopped = await _serviceTurn(
       _ref.read(backgroundMonitorProvider).stop,
     );
@@ -80,14 +87,19 @@ class BackgroundHandover {
 
   void _onPause() {
     final epoch = ++_epoch;
+    _serviceWanted = false;
     // Nothing to watch without a server, and the service would only stop
     // itself (`PrintMonitorTaskHandler.onStart`).
     if (_ref.read(serverProfileProvider) == null) return;
     if (_ref.read(bgMonitoringEnabledProvider)) {
       final monitor = _ref.read(backgroundMonitorProvider);
+      _serviceWanted = true;
       unawaited(
-        _serviceTurn(monitor.start).then(
+        _serviceTurn(
+          () async => _serviceWanted ? await monitor.start() : null,
+        ).then(
           (started) {
+            if (started == null) return;
             // Recorded from here, the one isolate that is certainly able to
             // write: the service's own stream gives up silently in several cases
             // and each looks like an app that was never backgrounded.
@@ -131,8 +143,12 @@ class BackgroundHandover {
 
   void _onResume() {
     final epoch = ++_epoch;
+    _serviceWanted = false;
+    final monitor = _ref.read(backgroundMonitorProvider);
     unawaited(
-      _serviceTurn(_ref.read(backgroundMonitorProvider).stop).then((stopped) {
+      _serviceTurn(() async => !_serviceWanted && await monitor.stop()).then((
+        stopped,
+      ) {
         // Only when there was something to stop: with monitoring off the app
         // still asks on every resume.
         if (stopped) _logBgService('ui_stop');
