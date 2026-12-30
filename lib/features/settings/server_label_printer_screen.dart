@@ -181,17 +181,17 @@ class _FormState extends ConsumerState<_Form> {
       _note = null;
     });
     try {
-      settings.adopt(await repository.updateSaying(changes));
+      settings.adopt(await repository.updateSaying(changes), from: repository);
       // Whether printing is offered anywhere comes from the flags.
       container.invalidate(serverLabelFlagsProvider);
-      if (mounted) messenger.snack(l10n.serverLabelPrinterSaved);
+      messenger.snack(l10n.serverLabelPrinterSaved);
     } on AppApiException catch (e) {
       // A 422 names what is wrong with the address.
       final detail = e.statusCode == 400 || e.statusCode == 422
           ? serverSaid(e)
           : null;
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'server_label_printer.save',
@@ -243,6 +243,8 @@ class _FormState extends ConsumerState<_Form> {
       ],
     );
 
+    final newStock = ref.watch(labelStock141Provider).orFalse;
+
     return ListView(
       // Pulls even when the form fits the screen.
       physics: const AlwaysScrollableScrollPhysics(),
@@ -282,7 +284,11 @@ class _FormState extends ConsumerState<_Form> {
           'server_label_printer.model',
           l10n.serverLabelPrinterModel,
           _draft.model,
-          {for (final m in serverLabelPrinterModels) m: m},
+          {
+            for (final m in serverLabelPrinterModels)
+              if (m != labelModelSince141 || m == _draft.model || newStock)
+                m: m,
+          },
           enabled: on,
           onPick: (v) => _change(_draft.copyWith(model: v)),
         ),
@@ -291,7 +297,13 @@ class _FormState extends ConsumerState<_Form> {
           'server_label_printer.tape',
           l10n.serverLabelPrinterTape,
           _draft.tape,
-          {for (final tape in labelTapes) tape.id: tape.label},
+          {
+            for (final tape in labelTapes)
+              if (tape.id != labelTapeSince141 ||
+                  tape.id == _draft.tape ||
+                  newStock)
+                tape.id: tape.label,
+          },
           enabled: on,
           onPick: (v) => _change(_draft.copyWith(tape: v)),
         ),

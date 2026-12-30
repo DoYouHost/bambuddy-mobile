@@ -1,12 +1,22 @@
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
+import 'package:bambuddy_mobile/core/models/current_user.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
 import 'package:bambuddy_mobile/features/settings/queue_settings_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../helpers.dart';
+
+/// The switch belonging to the row titled [title].
+Switch switchFor(WidgetTester tester, String title) => tester.widget<Switch>(
+  find.descendant(
+    of: find.ancestor(of: find.text(title), matching: find.byType(Row)),
+    matching: find.byType(Switch),
+  ),
+);
 
 /// The queue settings screen over the real repository and a mock server that
 /// answers [served], so that the requests are the app's own. [routes] adds the
@@ -17,6 +27,8 @@ Future<RequestLog> pumpQueueSettings(
   AuthMode authMode = AuthMode.none,
   double textScale = 1,
   void Function(DioAdapter server)? routes,
+  Widget screen = const QueueSettingsScreen(),
+  CurrentUser? user,
 }) async {
   usePhoneWindow(tester, dp: 2400);
   final dio = testDio();
@@ -26,11 +38,11 @@ Future<RequestLog> pumpQueueSettings(
   final log = captureRequests(dio);
   await pumpPhone(
     tester,
-    const QueueSettingsScreen(),
+    screen,
     builder: textScaled(textScale),
     overrides: [
       fakeServerProfileOverride(authMode: authMode),
-      currentUserOverride(null),
+      currentUserOverride(user),
       serverSettingsRepositoryProvider.overrideWithValue(
         ServerSettingsRepository(dio),
       ),

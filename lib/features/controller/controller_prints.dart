@@ -40,7 +40,7 @@ enum ControllerPrintsView {
 const _railWidth = 96.0;
 
 /// The Prints tab: what this printer can print, what waits for it and what it
-/// printed ([docs/single-printer-controller.md] §8). The screen keeps [view], so
+/// printed ([docs/30-single-printer-controller.md] §8). The screen keeps [view], so
 /// a visit to another tab comes back to the same one.
 class ControllerPrints extends StatelessWidget {
   const ControllerPrints({

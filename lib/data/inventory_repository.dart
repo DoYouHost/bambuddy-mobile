@@ -73,6 +73,12 @@ class InventoryRepository {
     _serverVersion,
   );
 
+  /// Whether the newer label stocks (DYMO, `62x29`, QL-600, 4 x 6) are taken.
+  late final labelStockCapability = ObservedCapability(
+    ServerFeature.labelStock141,
+    _serverVersion,
+  );
+
   /// Whether an assignment may carry `move` (server #1574). Never observed:
   /// an older server takes the field and ignores it, and the reply is the
   /// same assignment either way.

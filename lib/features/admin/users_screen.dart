@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_context.dart';
 import '../common/section_label.dart';
 import '../../core/api/action_outcome.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -355,22 +356,21 @@ class _SheetActions extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final sheet = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
     final choice = await confirmUserDelete(context, user);
     if (choice == null) return;
 
     final result = await runAction(
-      () => ref
+      () => providers
           .read(usersRepositoryProvider)
           .delete(user.id, deleteItems: choice.deleteItems),
       logId: 'user_detail.delete',
     );
-    await ref.read(usersListProvider.notifier).refresh();
+    await providers.read(usersListProvider.notifier).refresh();
     messenger.snack(userWriteText(l10n, result, l10n.usersDeleted));
     // The sheet describes an account that is gone; close it either way — on a
     // refusal the list underneath still shows the account and its reason.
-    if (sheet.canPop()) sheet.pop();
+    if (context.mounted) closeOwnRoute(context);
   }
 }
 

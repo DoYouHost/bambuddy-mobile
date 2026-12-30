@@ -5,7 +5,7 @@ import '../models/value_equality.dart';
 ///
 /// Paired with the release that introduced it in [ServerVersion.introducedIn].
 /// Why each row exists, what an older server does without it and what being
-/// early costs are in `docs/server-gates.md` — read that before adding a gate.
+/// early costs are in `docs/20-server-gates.md` — read that before adding a gate.
 enum ServerFeature {
   /// `bed_levelling` / `flow_cali` / `nozzle_offset_cali` as `off`/`on`/`auto`
   /// instead of booleans; `auto` is a 422 below it.
@@ -27,7 +27,7 @@ enum ServerFeature {
   printerSensorHistory,
 
   /// `GET /users/slim`. **`StatsRepository` probes for this and must keep
-  /// doing so** — see `docs/server-gates.md`.
+  /// doing so** — see `docs/20-server-gates.md`.
   usersSlimListing,
 
   /// `cost` / `energy_kwh` / `energy_cost` on a print-log entry, plus
@@ -39,6 +39,11 @@ enum ServerFeature {
 
   /// `fields`, `format` and `dpi` on the two label routes, taken and ignored below it.
   labelFields,
+
+  /// The `62x29` die-cut tape and the QL-600 on the server's label printer, the
+  /// two DYMO label templates and the 4 x 6 inch sheet page. An older server
+  /// refuses each of them.
+  labelStock141,
 
   /// `POST /printers/{id}/files/download-job` and the two routes with it.
   printerFilesDownloadJob,
@@ -175,6 +180,22 @@ enum ServerFeature {
   /// dropped without a word by an older server.
   sliceFilamentSettings,
 
+  /// `one_file_per_plate` on a slice request: every plate of a 3MF saved as its
+  /// own file. An older server drops it and writes one multi-plate file.
+  sliceOnePerPlate,
+
+  /// `copies` on a slice request: the plate repeated on one bed. An older server
+  /// drops it and slices one.
+  sliceCopies,
+
+  /// `extra_target_models` on a queue job: more models of the same G-code
+  /// family it may run on. An older server drops it from a write without a word.
+  queueExtraModels,
+
+  /// `object_rotations` on a slice request: each object turned and moved on
+  /// the plate. An older server drops it and slices the file as it is.
+  sliceObjectRotations,
+
   /// `provider` on `POST /printers/`: a printer that is not a Bambu (Printbuddy).
   /// No Bambuddy release has it, so the row is a threshold none reaches; a
   /// server that has it says so (`provider` on its printer rows, or its schema).
@@ -285,45 +306,46 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
   ///
   /// Thresholds, not observations — the server revealing a capability outranks
   /// this table. Each row's server issue, and what being early costs, are in
-  /// `docs/server-gates.md`.
+  /// `docs/20-server-gates.md`.
   static const introducedIn = <ServerFeature, (int, int, int, int)>{
     ServerFeature.triStateCalibration: (1, 2, 5, 0),
-    ServerFeature.chamberTemp65: (1, 2, 6, 0),
-    ServerFeature.crossModelVariants: (1, 2, 6, 0),
-    ServerFeature.sliceLayoutOptions: (1, 2, 6, 0),
-    ServerFeature.processOverrides: (1, 2, 6, 0),
-    ServerFeature.usersSlimListing: (1, 2, 6, 0),
-    ServerFeature.printLogCostEnergy: (1, 2, 6, 0),
+    ServerFeature.chamberTemp65: (1, 2, 5, 7),
+    ServerFeature.crossModelVariants: (1, 2, 5, 7),
+    ServerFeature.sliceLayoutOptions: (1, 2, 5, 7),
+    ServerFeature.processOverrides: (1, 2, 5, 7),
+    ServerFeature.usersSlimListing: (1, 2, 5, 7),
+    ServerFeature.printLogCostEnergy: (1, 2, 5, 7),
     // Not a typo: the route shipped in v0.2.4.8, before the scheme changed to
     // 1.2.5, and every 1.x outranks that. `(1, 2, 4, 8)` would hide the chart
     // on the 0.2.4.x servers that serve it.
     ServerFeature.printerSensorHistory: (0, 2, 4, 8),
-    ServerFeature.labelStartingPosition: (1, 2, 6, 0),
+    ServerFeature.labelStartingPosition: (1, 2, 5, 7),
     // Measured against the images, not read off the changelog: 1.2.5.6 answers
     // a PDF to `format: png`, 1.2.5.7 answers the PNG.
     ServerFeature.labelFields: (1, 2, 5, 7),
-    ServerFeature.printerFilesDownloadJob: (1, 2, 6, 0),
-    ServerFeature.scheduledDryings: (1, 2, 6, 0),
-    ServerFeature.archivePrinterMedia: (1, 2, 6, 0),
-    ServerFeature.locationHaSensors: (1, 2, 6, 0),
+    ServerFeature.labelStock141: (1, 4, 1, 0),
+    ServerFeature.printerFilesDownloadJob: (1, 2, 5, 7),
+    ServerFeature.scheduledDryings: (1, 2, 5, 7),
+    ServerFeature.archivePrinterMedia: (1, 2, 5, 7),
+    ServerFeature.locationHaSensors: (1, 2, 5, 7),
     ServerFeature.printerLocations: (1, 2, 6, 0),
-    ServerFeature.spoolModelPresets: (1, 2, 6, 0),
+    ServerFeature.spoolModelPresets: (1, 2, 5, 7),
     // Measured against the images: 1.2.5.7 answers 400 to tray_id 128, 1.3.0
     // loads it.
     ServerFeature.amsHtLoad: (1, 3, 0, 0),
     ServerFeature.libraryQueueTarget: (1, 2, 5, 6),
-    ServerFeature.libraryFileExtras: (1, 2, 6, 0),
+    ServerFeature.libraryFileExtras: (1, 2, 5, 7),
     // Old numbering, as for the heater history: every 1.x outranks it.
     ServerFeature.batchListing: (0, 2, 3, 0),
     ServerFeature.batchGrouping: (0, 2, 4, 8),
     ServerFeature.batchOrders: (1, 2, 5, 3),
-    ServerFeature.printOutcome: (1, 2, 6, 0),
-    ServerFeature.apiKeyNotificationScope: (1, 2, 6, 0),
-    ServerFeature.spoolSuppliers: (1, 2, 6, 0),
+    ServerFeature.printOutcome: (1, 2, 5, 7),
+    ServerFeature.apiKeyNotificationScope: (1, 2, 5, 7),
+    ServerFeature.spoolSuppliers: (1, 2, 5, 7),
     ServerFeature.spoolMaterialNumber: (1, 2, 5, 7),
     ServerFeature.spoolLastDried: (1, 2, 6, 0),
     ServerFeature.profileDefaults: (1, 2, 6, 0),
-    ServerFeature.assignmentMove: (1, 3, 1, 0),
+    ServerFeature.assignmentMove: (1, 3, 0, 0),
     ServerFeature.archiveRuns: (1, 3, 0, 0),
     ServerFeature.archiveMerge: (1, 3, 0, 0),
     ServerFeature.archiveCalendar: (1, 3, 0, 0),
@@ -345,6 +367,10 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
     ServerFeature.projectFileStatus: (1, 3, 3, 0),
     ServerFeature.maintenanceLog: (1, 3, 2, 0),
     ServerFeature.maintenanceCountedIntervals: (1, 3, 3, 0),
+    ServerFeature.sliceOnePerPlate: (1, 4, 1, 0),
+    ServerFeature.sliceCopies: (1, 4, 1, 0),
+    ServerFeature.queueExtraModels: (1, 4, 2, 0),
+    ServerFeature.sliceObjectRotations: (1, 4, 1, 0),
   };
 
   /// Whether this server is at or past the release that introduced [feature].
@@ -370,16 +396,16 @@ class ServerVersion with ValueEquality implements Comparable<ServerVersion> {
 
   /// Highest chamber target the server will accept, in °C — the one gate no
   /// observation can settle, since the only probe would be a real command
-  /// heating somebody's chamber. See `docs/server-gates.md`.
+  /// heating somebody's chamber. See `docs/20-server-gates.md`.
   int get chamberMaxTargetC => supports(ServerFeature.chamberTemp65)
       ? chamberMaxTargetRaisedC
       : chamberMaxTargetLegacyC;
 
-  /// The ceiling before the server raised it (1.2.6), and what an unknown
+  /// The ceiling the app keeps below 1.2.5.7, and what an unknown
   /// version is assumed to take.
   static const chamberMaxTargetLegacyC = 60;
 
-  /// The ceiling from 1.2.6.
+  /// The ceiling offered from 1.2.5.7; the server itself raised it in 1.2.5.3.
   static const chamberMaxTargetRaisedC = 65;
 
   List<int> get _base => [major, minor, patch, micro];

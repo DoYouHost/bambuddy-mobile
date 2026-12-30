@@ -33,54 +33,6 @@ extension StatMetricValue on StatMetric {
   };
 }
 
-/// Section card with fixed header — common wrapper for all widgets.
-class SectionCard extends StatelessWidget {
-  const SectionCard({
-    super.key,
-    required this.title,
-    required this.child,
-    this.trailing,
-    this.stackTrailing = false,
-  });
-
-  final String title;
-  final Widget child;
-  final Widget? trailing;
-
-  /// For a [trailing] control that fills the width it is given (a
-  /// `SegmentedButton`): at large text it goes under the title, spanning the
-  /// card, instead of squeezing the title to nothing beside it.
-  final bool stackTrailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.all(DashSpace.lg),
-      decoration: t.cardBox,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (stackTrailing && trailing != null)
-            BesideOrBelow(
-              label: Text(title, style: t.titleSm),
-              control: trailing!,
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: Text(title, style: t.titleSm)),
-                ?trailing,
-              ],
-            ),
-          const SizedBox(height: DashSpace.lg),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
 /// Metric toggle (Weight / Prints / Time) as compact SegmentedButton.
 class MetricToggle extends StatelessWidget {
   const MetricToggle({super.key, required this.value, required this.onChanged});
@@ -107,6 +59,9 @@ class MetricToggle extends StatelessWidget {
 }
 
 /// Ring gauge (0–100 percent) with label in center.
+///
+/// The first time it is built it stands at its value; a new value or colour
+/// (another range) moves the arc there, and the label rolls its digits.
 class RingGauge extends StatelessWidget {
   const RingGauge({
     super.key,
@@ -127,14 +82,25 @@ class RingGauge extends StatelessWidget {
     return SizedBox(
       width: DashSize.d112,
       height: DashSize.d112,
-      child: CustomPaint(
-        painter: ProgressRingPainter(
-          value: percent.clamp(0, 100) / 100,
-          color: color,
-          track: t.gaugeTrack,
-          stroke: _ringStroke,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: percent.clamp(0, 100) / 100),
+        duration: DashMotion.of(context, DashMotion.value),
+        curve: DashMotion.curve,
+        child: Center(child: DashRollingText(label, style: t.display)),
+        builder: (context, shown, text) => TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: color),
+          duration: DashMotion.of(context, DashMotion.tint),
+          child: text,
+          builder: (context, tint, text) => CustomPaint(
+            painter: ProgressRingPainter(
+              value: shown,
+              color: tint ?? color,
+              track: t.gaugeTrack,
+              stroke: _ringStroke,
+            ),
+            child: text,
+          ),
         ),
-        child: Center(child: Text(label, style: t.display)),
       ),
     );
   }
@@ -142,10 +108,19 @@ class RingGauge extends StatelessWidget {
 
 /// Horizontal color-text legend (dot + label).
 class LegendDot extends StatelessWidget {
-  const LegendDot({super.key, required this.color, required this.text});
+  const LegendDot({
+    super.key,
+    required this.color,
+    required this.text,
+    this.rolling = false,
+  });
 
   final Color color;
   final String text;
+
+  /// For a count that changes with the range: its changed digits roll. A name
+  /// stays plain, or two materials swapping places would roll their letters.
+  final bool rolling;
 
   @override
   Widget build(BuildContext context) {
@@ -160,11 +135,17 @@ class LegendDot extends StatelessWidget {
         ),
         const SizedBox(width: DashSpace.sm),
         Flexible(
-          child: Text(
-            text,
-            overflow: TextOverflow.ellipsis,
-            style: t.label.copyWith(color: t.textSecondary),
-          ),
+          child: rolling
+              ? DashRollingText(
+                  text,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.label.copyWith(color: t.textSecondary),
+                )
+              : Text(
+                  text,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.label.copyWith(color: t.textSecondary),
+                ),
         ),
       ],
     );

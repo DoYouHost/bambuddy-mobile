@@ -21,7 +21,7 @@ import 'server_version.dart';
 /// answers *unknown* rather than a guess from a foreign numbering.
 class ServerVersionService {
   /// [onFlavor] hears every flavor the server *identified* itself as, once per
-  /// change; it is how the profile learns it (docs/printbuddy-support.md §4.1).
+  /// change; it is how the profile learns it (docs/20-printbuddy-support.md §4.1).
   ServerVersionService(this._dio, {this.onFlavor, this.manifest});
 
   final Dio _dio;

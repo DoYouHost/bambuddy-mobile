@@ -41,9 +41,9 @@ Future<void> confirmAndSwitchPlug(
     return;
   }
 
+  final messenger = ScaffoldMessenger.of(context);
   final result = await ref
       .read(smartPlugsProvider.notifier)
       .control(plug.id, want ? SmartPlugAction.on : SmartPlugAction.off);
-  if (!context.mounted) return;
-  snackOutcome(ScaffoldMessenger.of(context), result, l10n);
+  snackOutcome(messenger, result, l10n);
 }

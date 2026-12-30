@@ -385,6 +385,7 @@ class _Frames extends StatelessWidget {
                 frame,
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
         ],

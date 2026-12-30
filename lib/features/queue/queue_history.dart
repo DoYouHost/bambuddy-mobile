@@ -131,6 +131,7 @@ class QueueHistoryNotifier extends AsyncNotifier<QueueHistoryState> {
 
   /// Keeps the rows on screen while the new answer is out.
   Future<void> refresh() async {
+    final ref = this.ref;
     final generation = ++_generation;
     state = const AsyncLoading<QueueHistoryState>();
     final next = await AsyncValue.guard(_load);

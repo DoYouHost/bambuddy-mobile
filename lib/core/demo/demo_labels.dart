@@ -207,6 +207,8 @@ class _Geometry {
       SpoolLabelTemplate.amsHolderSmall => (74.0, 33.0),
       SpoolLabelTemplate.amsHolderLarge => (75.0, 55.0),
       SpoolLabelTemplate.box40x30 => (40.0, 30.0),
+      SpoolLabelTemplate.dymo11352 => (54.0, 25.0),
+      SpoolLabelTemplate.dymo99012 => (89.0, 36.0),
       _ => (62.0, 29.0),
     };
     return _Geometry(pageW: w, pageH: h, labelW: w, labelH: h);

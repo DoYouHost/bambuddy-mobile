@@ -1,10 +1,10 @@
 /// Every [ServerFeature], written once as a question about a server's own
-/// OpenAPI document (docs/printbuddy-support.md §4.2).
+/// OpenAPI document (docs/20-printbuddy-support.md §4.2).
 ///
 /// Each predicate names the route or field the app's gate guards, and is checked
 /// against the documents of five servers in `test/contract/` (Bambuddy 1.2.5,
 /// 1.2.5.7, 1.3.0, daily, Printbuddy). A field in a schema is the right oracle for
-/// the *silent drop* behind most rows (docs/server-gates.md): an old server drops
+/// the *silent drop* behind most rows (docs/20-server-gates.md): an old server drops
 /// an unknown key exactly because its model has no such field.
 ///
 /// Not every row is a predicate. A feature that is a behaviour no document
@@ -69,6 +69,13 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     RequestFieldSpec('POST', _labels, 'format'),
     RequestFieldSpec('POST', _labels, 'dpi'),
   ]),
+  // The stocks are enum values, and `dymo_11352` stands for all of them.
+  ServerFeature.labelStock141: EnumValueSpec(
+    'POST',
+    _labels,
+    'template',
+    'dymo_11352',
+  ),
   // Both arrive together; offering an upload with no way to print it, or the
   // reverse, would be half a feature.
   ServerFeature.printerFileUpload: AllSpec([
@@ -183,6 +190,22 @@ const Map<ServerFeature, CapabilitySpec> capabilitySpecs = {
     RequestFieldSpec('POST', _slice, 'design_filament_setting_keys'),
     RequestFieldSpec('POST', _slice, 'filament_setting_overrides'),
   ]),
+  ServerFeature.sliceOnePerPlate: RequestFieldSpec(
+    'POST',
+    _slice,
+    'one_file_per_plate',
+  ),
+  ServerFeature.sliceCopies: RequestFieldSpec('POST', _slice, 'copies'),
+  ServerFeature.queueExtraModels: RequestFieldSpec(
+    'POST',
+    _queue,
+    'extra_target_models',
+  ),
+  ServerFeature.sliceObjectRotations: RequestFieldSpec(
+    'POST',
+    _slice,
+    'object_rotations',
+  ),
   ServerFeature.queueTodo: RouteSpec('GET', '/queue/todo'),
   ServerFeature.maintenanceLog: RouteSpec(
     'GET',

@@ -8,7 +8,7 @@ class ExternalLink {
     required this.id,
     required this.name,
     required this.url,
-    this.hasCustomIcon = false,
+    this.customIcon,
     this.badgeCount,
   });
 
@@ -16,7 +16,7 @@ class ExternalLink {
     id: toInt(json['id']),
     name: toStringOrNull(json['name']) ?? '',
     url: toStringOrNull(json['url']) ?? '',
-    hasCustomIcon: toStringOrNull(json['custom_icon']) != null,
+    customIcon: toStringOrNull(json['custom_icon']),
     badgeCount: toIntOrNull(json['badge_count']),
   );
 
@@ -27,9 +27,10 @@ class ExternalLink {
   /// so it is opened but never shown or logged — [address] is what to show.
   final String url;
 
-  /// An uploaded picture, served by `GET /external-links/{id}/icon`. Without
-  /// one the web draws a Lucide glyph by name, which has no counterpart here.
-  final bool hasCustomIcon;
+  /// The file of an uploaded picture, served by `GET /external-links/{id}/icon`
+  /// and named anew on every upload. Without one the web draws a Lucide glyph by
+  /// name, which has no counterpart here.
+  final String? customIcon;
 
   /// What the app behind the link last reported. `null` from an older server,
   /// and for an app that has not reported for ten minutes

@@ -29,7 +29,7 @@ enum ApiKeyScope {
   /// (`core/auth.py::resolve_apikey_owner`).
   updateEnergyCost('can_update_energy_cost'),
 
-  /// `POST /notifications/app-message` only (server 1.2.6). The key's owner
+  /// `POST /notifications/app-message` only (server 1.2.5.7). The key's owner
   /// also needs `notifications:update`, which this form cannot see.
   sendNotifications('can_send_notifications');
 

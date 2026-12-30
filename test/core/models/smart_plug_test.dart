@@ -126,4 +126,29 @@ void main() {
       expect(const SmartPlug(id: 2, plugType: 'rest').reportsPower, isFalse);
     });
   });
+
+  group('SmartPlugStatus.powerW', () {
+    SmartPlugStatus status(double? power, {bool? reachable}) => SmartPlugStatus(
+      state: 'ON',
+      reachable: reachable,
+      energy: SmartPlugEnergy(power: power),
+    );
+
+    test('is the reading of a plug that answers', () {
+      expect(status(42.5).powerW, 42.5);
+      expect(status(0).powerW, 0);
+    });
+
+    test('is nothing for a plug that does not answer or measures nothing', () {
+      expect(status(42, reachable: false).powerW, isNull);
+      expect(status(null).powerW, isNull);
+    });
+
+    test('is nothing for a reading that is not a number', () {
+      // The server's JSON can carry NaN or Infinity; the figures round it.
+      expect(status(double.nan).powerW, isNull);
+      expect(status(double.infinity).powerW, isNull);
+      expect(status(double.negativeInfinity).powerW, isNull);
+    });
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -44,7 +45,6 @@ class ArchiveMergeBanner extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         DashSpace.gutter,
@@ -54,44 +54,20 @@ class ArchiveMergeBanner extends ConsumerWidget {
       ),
       child: logTag(
         'archive.merge_banner',
-        Container(
-          padding: const EdgeInsets.fromLTRB(
-            DashSpace.md,
-            DashSpace.xs,
-            DashSpace.xs,
-            DashSpace.xs,
-          ),
-          decoration: t.tintBox(t.accentBlue),
-          child: Row(
-            children: [
-              Icon(Icons.merge_type, size: DashIcon.md, color: t.accentBlueInk),
-              const SizedBox(width: DashSpace.sm),
-              Expanded(
-                child: Text(l10n.archiveMergeBanner(groups), style: t.bodySoft),
-              ),
-              // Capped so a long translation wraps inside the button.
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.4,
-                ),
-                child: TextButton(
-                  onPressed: () => showArchiveMergeSheet(context),
-                  style: TextButton.styleFrom(foregroundColor: t.accentBlueInk),
-                  child: Text(
-                    l10n.archiveMergeButton,
-                    textAlign: TextAlign.center,
-                  ),
-                ).tagged('archive.merge_banner.open'),
-              ),
-              IconButton(
-                icon: const Icon(Icons.close),
-                tooltip: l10n.archiveMergeDismiss,
-                onPressed: () => ref
-                    .read(archiveMergeDismissedAtProvider.notifier)
-                    .dismiss(groups),
-              ).tagged('archive.merge_banner.dismiss'),
-            ],
-          ),
+        DashBanner(
+          id: 'archive.merge_banner.open',
+          title: l10n.archiveMergeBanner(groups),
+          actionLabel: l10n.archiveMergeButton,
+          tone: DashBannerTone.info,
+          icon: Icons.merge_type,
+          onTap: () => showArchiveMergeSheet(context),
+          trailing: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: l10n.archiveMergeDismiss,
+            onPressed: () => ref
+                .read(archiveMergeDismissedAtProvider.notifier)
+                .dismiss(groups),
+          ).tagged('archive.merge_banner.dismiss'),
         ),
       ),
     );
@@ -262,7 +238,6 @@ class _ArchiveMergeSheetState extends ConsumerState<ArchiveMergeSheet> {
     if (!ok || !mounted) return;
     setState(() => _merging = true);
     final (:providers, :messenger) = detachFrom(context);
-    final navigator = Navigator.of(context);
     try {
       final result = await providers
           .read(archiveRepositoryProvider)
@@ -275,7 +250,7 @@ class _ArchiveMergeSheetState extends ConsumerState<ArchiveMergeSheet> {
       }
       if (result.skipped.isEmpty) {
         messenger.snack(l10n.archiveMergeDone(result.merged.length));
-        if (mounted) navigator.pop();
+        if (mounted) closeOwnRoute(context);
         return;
       }
       messenger.snack(
@@ -288,12 +263,7 @@ class _ArchiveMergeSheetState extends ConsumerState<ArchiveMergeSheet> {
         });
       }
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'archive.merge.confirm',
-      );
+      showApiFailure(messenger, e, l10n, action: 'archive.merge.confirm');
       if (mounted) setState(() => _merging = false);
     } catch (_) {
       if (mounted) setState(() => _merging = false);

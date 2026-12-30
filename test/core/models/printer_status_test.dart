@@ -511,6 +511,37 @@ void main() {
       },
     );
 
+    test('coverPath tells one print from the next, without its name', () {
+      PrinterStatus of(String? print, {String? file, String? url = '/cover'}) =>
+          PrinterStatus(
+            id: 1,
+            coverUrl: url,
+            currentPrint: print,
+            gcodeFile: file,
+          );
+      final benchy = of('Benchy').coverPath();
+      expect(benchy, startsWith('/cover?v='));
+      expect(benchy, isNot(contains('Benchy')));
+      expect(of('Benchy').coverPath(), benchy);
+      expect(of('Vase').coverPath(), isNot(benchy));
+      expect(
+        of('Benchy', file: 'plate_2.gcode').coverPath(),
+        isNot(of('Benchy', file: 'plate_1.gcode').coverPath()),
+      );
+      expect(
+        of('Benchy').coverPath(view: 'top'),
+        startsWith('/cover?view=top&v='),
+      );
+      expect(
+        of('Benchy', url: '/cover?a=1').coverPath(),
+        startsWith('/cover?a=1&v='),
+      );
+      expect(of(null).coverPath(), '/cover');
+      expect(of(null).coverPath(view: 'top'), '/cover?view=top');
+      expect(of('Benchy', url: null).coverPath(), isNull);
+      expect(of('Benchy', url: '').coverPath(), isNull);
+    });
+
     test(
       'a poll (without WS fields) inherits model/cover/spool from the last WS frame',
       () {

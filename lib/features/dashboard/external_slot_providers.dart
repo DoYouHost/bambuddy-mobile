@@ -19,7 +19,7 @@ final externalSlotsProvider = FutureProvider.autoDispose
       // this a new read, and so is the gate: loading while it is unanswered,
       // never an empty answer from "unknown". A form opened over that would save
       // its untouched half as "empty" and clear a link the user never saw
-      // (docs/server-gates.md, "Reading a gate").
+      // (docs/20-server-gates.md, "Reading a gate").
       final repository = ref.watch(printerCommandsRepositoryProvider);
       final supported = ref.watch(externalSlotsSupportedProvider);
       if (supported.hasError) {

@@ -626,13 +626,13 @@ void main() {
             ref.watch(serverProfileProvider);
             return bambuddyIdentity(reported);
           }),
-          serverProfileProvider.overrideWith(_SwitchableProfile.new),
+          serverProfileProvider.overrideWith(SwitchableProfile.new),
         ],
       );
       addTearDown(container.dispose);
       final profile =
-          container.read(serverProfileProvider.notifier) as _SwitchableProfile;
-      profile.swap(
+          container.read(serverProfileProvider.notifier) as SwitchableProfile;
+      profile.set(
         ServerProfile(baseUrl: DemoConfig.baseUrl, authMode: AuthMode.none),
       );
       container.read(usageControllerProvider);
@@ -644,7 +644,7 @@ void main() {
       });
 
       reported = null;
-      profile.swap(
+      profile.set(
         ServerProfile(baseUrl: fakeServerBaseUrl, authMode: AuthMode.none),
       );
       await tester.pump(const Duration(milliseconds: 10));
@@ -673,13 +673,13 @@ void main() {
             if (!answers) throw StateError('no answer');
             return bambuddyIdentity(reported);
           }),
-          serverProfileProvider.overrideWith(_SwitchableProfile.new),
+          serverProfileProvider.overrideWith(SwitchableProfile.new),
         ],
       );
       addTearDown(container.dispose);
       final profile =
-          container.read(serverProfileProvider.notifier) as _SwitchableProfile;
-      profile.swap(
+          container.read(serverProfileProvider.notifier) as SwitchableProfile;
+      profile.set(
         ServerProfile(baseUrl: fakeServerBaseUrl, authMode: AuthMode.none),
       );
       container.read(usageControllerProvider);
@@ -691,7 +691,7 @@ void main() {
       });
 
       answers = false;
-      profile.swap(
+      profile.set(
         ServerProfile(baseUrl: 'http://other.test', authMode: AuthMode.none),
       );
       await tester.pump(const Duration(milliseconds: 10));
@@ -742,12 +742,4 @@ void main() {
       close();
     });
   });
-}
-
-/// A server profile a test can swap while the controller is listening.
-class _SwitchableProfile extends ServerProfileNotifier {
-  @override
-  ServerProfile? build() => null;
-
-  void swap(ServerProfile? profile) => state = profile;
 }

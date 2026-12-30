@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/media_auth.dart';
 import '../../providers.dart';
+import 'picture_token.dart';
 
 /// Reactive recovery for widgets rendering a media-authenticated
 /// [Image.network] (URL carries `?token=`). On a 401/403 the token has expired
@@ -26,14 +29,9 @@ mixin MediaAuthImageRecovery<T extends ConsumerStatefulWidget>
     // the key itself was refused, and retrying only spins.
     final token = auth.queryToken;
     if (token == null) return;
-    if (error is! NetworkImageLoadException) return;
-    if (error.statusCode != 401 && error.statusCode != 403) return;
+    if (!refusedToken(error, token, statuses: const {401, 403})) return;
     if (_remintedFor == token) return;
     _remintedFor = token;
-    Future.microtask(() {
-      if (!mounted) return;
-      ref.read(mediaAuthServiceProvider).invalidate();
-      ref.invalidate(mediaAuthProvider);
-    });
+    unawaited(remintMediaAuth(ref, auth));
   }
 }

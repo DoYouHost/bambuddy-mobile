@@ -10,8 +10,8 @@ import '../../l10n/error_messages.dart';
 ///
 /// The counterpart of `showApiFailure` for an outcome: that one was already
 /// recorded when the notifier built it, so never pass it to `showApiFailure`.
-/// The caller keeps its own `mounted` check and takes the messenger before the
-/// await, as everywhere else.
+/// The caller takes the messenger before the await and calls this whether or not
+/// its widget is still mounted.
 void snackOutcome(
   ScaffoldMessengerState messenger,
   ActionOutcome outcome,
@@ -19,5 +19,8 @@ void snackOutcome(
   String? fallback,
 }) {
   final message = outcome.messageFor(l10n) ?? fallback;
-  if (message != null) messenger.snack(message, clearQueue: true);
+  // The whole app can be gone by the time a command is answered.
+  if (message != null) {
+    messenger.snack(message, clearQueue: true);
+  }
 }

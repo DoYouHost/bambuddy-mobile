@@ -188,18 +188,32 @@ class ProjectStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
-    final color = projectStatusColor(t, status);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DashSpace.sm,
-        vertical: DashSpace.xs,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: DashAlpha.wash),
-        borderRadius: BorderRadius.circular(DashRadius.xl),
-        border: Border.all(color: color.withValues(alpha: DashAlpha.outline)),
-      ),
-      child: Text(projectStatusLabel(l10n, status), style: t.pillText(color)),
+    // The colour follows a status change over a tint; the label is the new one
+    // from the first frame.
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: projectStatusColor(t, status)),
+      duration: DashMotion.of(context, DashMotion.tint),
+      curve: DashMotion.curve,
+      builder: (context, shown, _) {
+        final color = shown!;
+        return Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: DashSpace.sm,
+            vertical: DashSpace.xs,
+          ),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: DashAlpha.wash),
+            borderRadius: BorderRadius.circular(DashRadius.xl),
+            border: Border.all(
+              color: color.withValues(alpha: DashAlpha.outline),
+            ),
+          ),
+          child: Text(
+            projectStatusLabel(l10n, status),
+            style: t.pillText(color),
+          ),
+        );
+      },
     );
   }
 }
@@ -226,7 +240,8 @@ Future<PickedFile?> pickProjectFile(
 
 /// A bar with what is done in [color] and, past it, what is on its way in a
 /// paler [plannedColor]. The numbers it draws are written beside it, so it says
-/// nothing to a screen reader.
+/// nothing to a screen reader. Both segments glide to a new value on
+/// [DashMotion.value], like [DashProgressBar]; the first one is shown as it is.
 class ProjectProgressBar extends StatelessWidget {
   const ProjectProgressBar({
     super.key,
@@ -247,10 +262,16 @@ class ProjectProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    Widget fill(double fraction, Color colour) => FractionallySizedBox(
-      alignment: Alignment.centerLeft,
-      widthFactor: fraction.clamp(0, 1),
-      child: ColoredBox(color: colour),
+    final duration = DashMotion.of(context, DashMotion.value);
+    Widget fill(double fraction, Color colour) => TweenAnimationBuilder<double>(
+      tween: Tween(end: fraction.clamp(0, 1).toDouble()),
+      duration: duration,
+      curve: DashMotion.curve,
+      builder: (context, shown, _) => FractionallySizedBox(
+        alignment: Alignment.centerLeft,
+        widthFactor: shown,
+        child: ColoredBox(color: colour),
+      ),
     );
     return ExcludeSemantics(
       child: ClipRRect(

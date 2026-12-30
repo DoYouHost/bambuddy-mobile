@@ -1,6 +1,7 @@
 import 'package:bambuddy_mobile/core/settings/controller_prefs.dart';
 import 'package:bambuddy_mobile/features/controller/controller_providers.dart';
 import 'package:bambuddy_mobile/features/controller/controller_saver.dart';
+import 'package:bambuddy_mobile/features/controller/controller_screen.dart';
 import 'package:bambuddy_mobile/features/controller/controller_settings.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -190,6 +191,36 @@ void main() {
       ) async {
         await pump(tester, size: size);
 
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('at a large text size', () {
+    for (final scale in testTextScales) {
+      testWidgets('both cards are on one page at $scale x, the display\'s '
+          'first', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pumpControllerScreen(tester);
+        await tester.ensureVisible(byLogId(ControllerTab.settings.logId));
+        await settle(tester);
+        await tester.tap(byLogId(ControllerTab.settings.logId));
+        await settle(tester);
+
+        double top(String id) => tester.getTopLeft(byLogId(id)).dy;
+        // Under it, not beside it as at the normal size.
+        expect(
+          tester.getBottomLeft(byLogId('controller.live_camera')).dy,
+          lessThan(top('controller.saver_after')),
+        );
+        // The saver's last control is reached by scrolling, not by a switch.
+        await tester.ensureVisible(byLogId('controller.saver_preview'));
+        await settle(tester);
+        await tester.tap(byLogId('controller.saver_preview'));
+        await tester.pump();
+
+        expect(find.byType(ControllerSaver), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

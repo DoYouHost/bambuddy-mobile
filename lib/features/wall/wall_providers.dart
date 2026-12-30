@@ -92,8 +92,11 @@ final wallHiddenPrintersProvider =
 
 class WallHiddenPrintersNotifier extends Notifier<Set<int>> {
   @override
-  Set<int> build() =>
-      ref.watch(settingsRepositoryProvider).loadWallHiddenPrinters();
+  Set<int> build() {
+    // Read again on another server: saving its profile drops the list.
+    ref.watch(serverProfileProvider.select((p) => p?.baseUrl));
+    return ref.watch(settingsRepositoryProvider).loadWallHiddenPrinters();
+  }
 
   Future<void> setShown(int printerId, bool shown) async {
     final next = {...state};

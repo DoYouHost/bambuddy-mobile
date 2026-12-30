@@ -300,9 +300,6 @@ void main() {
     });
 
     test('a 400 arrives with the rule the server named', () async {
-      // The difference from `guard`, and the whole reason this exists: the
-      // plain mapper drops a 400's detail, so a screen could say no more than
-      // "server returned error 400" about a refusal that explained itself.
       await expectLater(
         guardKeepingDetail<int>(
           () async => throw _badResponseWithDetail(
@@ -318,14 +315,26 @@ void main() {
           ),
         ),
       );
+    });
+
+    test('a 422 is what the plain guard still drops', () async {
+      // The difference from `guard`: since a 400's rule is kept for everyone,
+      // this variant is the opt-in for a schema violation (422).
+      expect(
+        (await _thrownBy(
+          () => guardKeepingDetail<int>(
+            () async => throw _badResponseWithDetail(422, 'the rule it broke'),
+          ),
+        )).detail,
+        'the rule it broke',
+      );
       expect(
         (await _thrownBy(
           () => guard<int>(
-            () async => throw _badResponseWithDetail(400, 'the rule it broke'),
+            () async => throw _badResponseWithDetail(422, 'the rule it broke'),
           ),
         )).detail,
         isNull,
-        reason: 'plain guard is what drops it',
       );
     });
 
@@ -454,6 +463,46 @@ void main() {
         guardOrNullAllowingForbidden<int>(() async => throw _badResponse(401)),
         throwsA(isA<AuthException>()),
       );
+    });
+  });
+
+  group('a 400 keeps what the server wrote', () {
+    test('for every caller, with no opt-in', () {
+      final mapped = mapDioException(
+        _badResponseWithDetail(400, 'Cannot delete the last admin user'),
+      );
+
+      expect(mapped.code, AppErrorCode.badResponse);
+      expect(mapped.detail, 'Cannot delete the last admin user');
+    });
+
+    test('and nothing for the statuses that have a better sentence', () {
+      for (final status in [404, 409, 422, 500]) {
+        expect(
+          mapDioException(
+            _badResponseWithDetail(status, 'Something in English'),
+          ).detail,
+          isNull,
+          reason: 'status $status',
+        );
+      }
+    });
+
+    test('unless the body is not a FastAPI error', () {
+      final options = RequestOptions(path: '/api/v1/printers/');
+      final mapped = mapDioException(
+        DioException(
+          requestOptions: options,
+          type: DioExceptionType.badResponse,
+          response: Response<dynamic>(
+            requestOptions: options,
+            statusCode: 400,
+            data: '<html>Bad Request</html>',
+          ),
+        ),
+      );
+
+      expect(mapped.detail, isNull);
     });
   });
 

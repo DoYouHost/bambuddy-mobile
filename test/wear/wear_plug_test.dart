@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/server_version_service.dart';
-import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/smart_plug.dart';
@@ -296,7 +295,7 @@ void main() {
 
   testWidgets('a 403 that arrives after leaving the screen and the server '
       'does not lock the new one', (tester) async {
-    final profile = _SwitchableProfile();
+    final profile = SwitchableProfile();
     final transport = _HeldTransport();
     final shown = ValueNotifier(true);
     addTearDown(shown.dispose);
@@ -327,7 +326,7 @@ void main() {
   group('an answer that arrives late', () {
     Future<(ProviderContainer, _HeldTransport)> start(
       WidgetTester tester, [
-      _SwitchableProfile? profile,
+      SwitchableProfile? profile,
     ]) async {
       final transport = _HeldTransport();
       await _pump(
@@ -362,7 +361,7 @@ void main() {
     for (final refused in [false, true]) {
       testWidgets('a ${refused ? '403' : 'success'} for the previous server '
           'leaves the new one alone', (tester) async {
-        final profile = _SwitchableProfile();
+        final profile = SwitchableProfile();
         final (container, transport) = await start(tester, profile);
         final command = transport.holdSwitch = Completer<void>();
         final done = container
@@ -473,14 +472,6 @@ class _HeldTransport extends FakeWearTransport {
     await super.setPlug(printerId, plugId, on: on);
     await holdSwitch?.future;
   }
-}
-
-class _SwitchableProfile extends ServerProfileNotifier {
-  @override
-  ServerProfile? build() => null;
-
-  void moveTo(String url) =>
-      state = ServerProfile(baseUrl: url, authMode: AuthMode.none);
 }
 
 class _OnePrinter extends PrintersRepository {

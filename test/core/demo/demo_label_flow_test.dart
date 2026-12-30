@@ -63,6 +63,14 @@ void main() {
   testWidgets('the options a new server has are there', (tester) async {
     await openOptions(tester);
 
+    await tester.scrollUntilVisible(
+      byLogId('label_options.more').hitTestable(),
+      120,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(byLogId('label_options.more'));
+    await settle(tester);
+
     // Offered only to a server that has them: the demo's version says it does.
     expect(find.text(pl.labelFieldsTitle), findsOneWidget);
     // Below the fold in a list that builds rows lazily.
@@ -84,7 +92,13 @@ void main() {
       stored: {'label_printer_url': demoLabelPrinterUrl},
     );
 
-    // `/info` of the demo printer says 62 x 29, so it is the default here.
+    // The demo server has a printer of its own, so the LAN one is not the default.
+    await tester.ensureVisible(find.text(pl.labelSendToTitle));
+    await settle(tester);
+    await tester.tap(find.text(pl.labelSendToTitle), warnIfMissed: false);
+    await settle(tester);
+    await tester.tap(find.text(pl.labelSendPrinter).last);
+    await settle(tester);
     await tester.tap(find.text(pl.inventoryLabelsPrint));
     await pumpFor(tester, const Duration(seconds: 3));
 

@@ -53,7 +53,8 @@ class ArchiveScreen extends ConsumerStatefulWidget {
   ConsumerState<ArchiveScreen> createState() => _ArchiveScreenState();
 }
 
-class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
+class _ArchiveScreenState extends ConsumerState<ArchiveScreen>
+    with DashEntrance<ArchiveScreen> {
   final _debounce = SearchDebouncer(const Duration(milliseconds: 200));
 
   /// Purge-stats choice from the delete dialog, carried from `confirmDismiss`
@@ -68,14 +69,6 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
   /// The month calendar instead of the list (the web's calendar view). Not
   /// kept across visits: the list is what the tab is for.
   bool _calendar = false;
-
-  /// Whether a card built now is part of the first screenful, which rises in.
-  /// It closes a second after the list first has rows (the dashboard's rule), so
-  /// a card that scrolls into view or a print that arrives on a refresh appears
-  /// as it is.
-  bool _entranceOpen = true;
-  Timer? _entranceClosing;
-  static const _entranceWindow = Duration(seconds: 1);
 
   /// Cards past this place arrive with the last staggered one, so a long list
   /// does not make the bottom of the screen wait.
@@ -107,7 +100,6 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
 
   @override
   void dispose() {
-    _entranceClosing?.cancel();
     _debounce.dispose();
     super.dispose();
   }
@@ -242,17 +234,10 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
               final indexOfRow = {
                 for (var i = 0; i < items.length; i++) _rowKey(items[i].id): i,
               };
-              // The window opens when the tab is the one on screen: the shell
-              // keeps every tab mounted, and the cards of a list that fills in
-              // the background rise when it is first shown.
-              if (items.isNotEmpty &&
-                  !_calendar &&
-                  TickerMode.valuesOf(context).enabled) {
-                _entranceClosing ??= Timer(
-                  _entranceWindow,
-                  () => _entranceOpen = false,
-                );
-              }
+              // The window opens when the tab is the one on screen (the shell
+              // keeps every tab mounted) and again when it comes back after a
+              // while.
+              if (items.isNotEmpty && !_calendar) armEntrance();
               return RefreshIndicator(
                 onRefresh: () => ref.read(archiveProvider.notifier).refresh(),
                 child: CustomScrollView(
@@ -335,7 +320,8 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
   /// delete dialog it is waiting on, down with it.
   Widget _row(Archive archive, int place) {
     final card = DashRiseIn(
-      play: _entranceOpen,
+      play: entranceOpen,
+      replay: entranceEpoch,
       delay: DashMotion.stagger * math.min(place, _entranceStaggered),
       child: _ArchiveCard(
         archive: archive,
@@ -521,8 +507,7 @@ class _ArchiveScreenState extends ConsumerState<ArchiveScreen> {
     final res = await ref
         .read(archiveProvider.notifier)
         .deleteMany(ids, purgeStats: purge);
-    if (!mounted) return;
-    _clearSelection();
+    if (mounted) _clearSelection();
     messenger.snack(
       res.failed == 0
           ? l10n.archiveDeletedCount(res.ok)
@@ -749,7 +734,6 @@ class _No3mfBanner extends ConsumerWidget {
     if (warning == null || !warning.hasFallback) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
     final reason = warning.reason;
     final (title, body) = switch (reason) {
       No3mfReason.internalStorage => (
@@ -774,67 +758,22 @@ class _No3mfBanner extends ConsumerWidget {
         DashSpace.gutter,
         DashSpace.xs,
       ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          DashSpace.lg,
-          DashSpace.md,
-          DashSpace.sm,
-          DashSpace.md,
-        ),
-        decoration: t.tintBox(t.accentOrange),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              size: DashIcon.md,
-              color: t.accentOrangeInk,
-            ),
-            const SizedBox(width: DashSpace.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: t.bodyStrong),
-                  const SizedBox(height: DashSpace.xs),
-                  Text(body, style: t.labelSoft),
-                  if (docs != null) ...[
-                    const SizedBox(height: DashSpace.sm),
-                    logTag(
-                      'archive.no3mf_docs',
-                      TextButton.icon(
-                        onPressed: () => openWebLink(context, docs),
-                        icon: const Icon(Icons.open_in_new, size: DashIcon.sm),
-                        label: Text(
-                          reason == No3mfReason.internalStorage
-                              ? l10n.archiveNo3mfDocsWhy
-                              : l10n.archiveNo3mfDocs,
-                        ),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: DashSpace.sm,
-                          ),
-                          minimumSize: const Size(0, kMinInteractiveDimension),
-                          foregroundColor: t.accentOrangeInk,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            logTag(
-              'archive.no3mf_dismiss',
-              IconButton(
-                icon: const Icon(Icons.close, size: DashIcon.md),
-                tooltip: l10n.archiveNo3mfDismiss,
-                color: t.textTertiary,
-                onPressed: () =>
-                    ref.read(no3mfDismissedProvider.notifier).dismiss(),
-              ),
-            ),
-          ],
-        ),
+      child: DashBanner(
+        id: 'archive.no3mf_docs',
+        title: title,
+        subtitle: body,
+        actionLabel: docs == null
+            ? null
+            : reason == No3mfReason.internalStorage
+            ? l10n.archiveNo3mfDocsWhy
+            : l10n.archiveNo3mfDocs,
+        tone: DashBannerTone.warning,
+        onTap: docs == null ? null : () => openWebLink(context, docs),
+        trailing: IconButton(
+          icon: const Icon(Icons.close, size: DashIcon.md),
+          tooltip: l10n.archiveNo3mfDismiss,
+          onPressed: () => ref.read(no3mfDismissedProvider.notifier).dismiss(),
+        ).tagged('archive.no3mf_dismiss'),
       ),
     );
   }

@@ -42,7 +42,7 @@ final _writeGate = capabilityGate(
 /// Whether this session may create / edit / delete a pipeline, or clear run
 /// history. **An API-key session never may:** `PIPELINES_WRITE` is outside the
 /// allowlist in `core/auth.py`, which is allowlist-only, so it is a 403 on every
-/// version — and `/auth/me` claimed the opposite up to 1.2.5.x. Decided on the
+/// version — and `/auth/me` claimed the opposite up to 1.2.5.2. Decided on the
 /// auth mode for the same reason [identifiedPermissionProvider] is.
 final canWritePipelinesProvider = Provider<AsyncValue<bool>>((ref) {
   if (ref.watch(serverProfileProvider)?.authMode == AuthMode.apiKey) {
@@ -174,6 +174,7 @@ class PipelineRunsNotifier extends AsyncNotifier<PipelineRunsView> {
   /// Append the next page. A no-op while one is in flight or everything is
   /// loaded, so a scroll notification firing twice cannot ask twice.
   Future<void> loadMore() async {
+    final ref = this.ref;
     final view = state.value;
     if (view == null || view.loadingMore || !view.hasMore) return;
     state = AsyncData(view.copyWith(loadingMore: true));
@@ -208,6 +209,7 @@ class PipelineRunsNotifier extends AsyncNotifier<PipelineRunsView> {
   /// unhandled async error with nothing waiting to show it. Answers `false`
   /// instead, leaves the rows alone, and the next tick tries again.
   Future<bool> refreshLoaded() async {
+    final ref = this.ref;
     final loaded = state.value?.runs.length ?? 0;
     try {
       final page = await ref

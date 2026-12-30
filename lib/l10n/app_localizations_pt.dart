@@ -2278,9 +2278,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => 'em breve';
-
-  @override
   String get demoSettingsSection => 'Demo';
 
   @override
@@ -3644,8 +3641,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inventoryLabelsShare => 'Partilhar PDF em vez de imprimir';
 
   @override
-  String get inventoryLabelsPickTemplate =>
-      'Escolha um tamanho de etiqueta para imprimir:';
+  String get inventoryLabelsPickTemplate => 'Em que vai imprimir?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -12166,10 +12162,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Impresso a preto e branco na impressora de etiquetas.';
 
   @override
-  String get labelServerPrintMono =>
-      'Na impressora de etiquetas é sempre a preto e branco.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'A impressora de etiquetas tem fita de $media.';
   }
@@ -12922,6 +12914,593 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed =>
       'Velocidade volumétrica máxima';
+
+  @override
+  String get certProblemTitle => 'Problema com o certificado';
+
+  @override
+  String get certCauseWrongAddress => 'O certificado é para outro endereço';
+
+  @override
+  String get certCauseExpired => 'O certificado expirou';
+
+  @override
+  String get certCauseNotYetValid => 'O certificado ainda não está em vigor';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'O servidor não envia a cadeia de certificados completa';
+
+  @override
+  String get certCauseUnknownIssuer => 'Este telemóvel não confia no emissor';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'O servidor enviou um certificado emitido para $name. Ligou-se a $host. Use antes esse nome.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'O certificado foi emitido para um nome diferente daquele a que se ligou. Use o nome do certificado.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'O servidor só envia o seu próprio certificado. Devia enviar também a cadeia completa: use fullchain.pem em vez de cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'Se for a sua própria autoridade de certificação, importe o respetivo certificado. Uma autoridade pública também pode falhar quando o servidor omite o certificado intermédio.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'Expirou em $date. Verifique o servidor e o relógio deste telemóvel.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'Passa a ser válido em $date. Verifique o relógio deste telemóvel.';
+  }
+
+  @override
+  String get certHintOther =>
+      'Este telemóvel não conseguiu verificar o certificado. Compare-o com o que espera.';
+
+  @override
+  String get certSheetSent => 'O que o servidor enviou';
+
+  @override
+  String get certIssuedTo => 'Emitido para';
+
+  @override
+  String get certIssuedBy => 'Emitido por';
+
+  @override
+  String get certValid => 'Validade';
+
+  @override
+  String get certFingerprint => 'Impressão digital (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Copiar impressão digital';
+
+  @override
+  String get certFingerprintCopied => 'Impressão digital copiada';
+
+  @override
+  String get certViewNote => 'Ver um certificado não é confiar nele.';
+
+  @override
+  String get certUnavailable =>
+      'Não foi possível ler o certificado do servidor.';
+
+  @override
+  String get certHintClock =>
+      'Verifique o servidor e o relógio deste telemóvel.';
+
+  @override
+  String get queueSettingsWakeTitle => 'Ligar uma impressora à espera da placa';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Para um trabalho em fila numa só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: liga-se na mesma, por exemplo para verificar a placa na câmara.';
+
+  @override
+  String get archiveSettingsTitle => 'Arquivo';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses na impressora';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Apagar os timelapses da impressora';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o seu tamanho foi verificado. Desativado mantém os vídeos na impressora.';
+
+  @override
+  String get sliceOnePerPlate => 'Um ficheiro por placa';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Cada placa guardada num ficheiro próprio numerado.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Os filamentos cobrem todos os slots do projeto.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Fatiar $count placas em ficheiros separados';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Guardado em $count ficheiros';
+  }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Imprimir também em';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Alterações: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Nenhuma fonte não fatiada está guardada neste ficheiro. Os controlos de geometria estão indisponíveis.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objeto $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'Nenhum objeto que possa ser girado foi encontrado neste ficheiro.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Rotação em torno do eixo $axis em graus';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Girar −$degrees graus em torno do eixo $axis';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Girar +$degrees graus em torno do eixo $axis';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Posição $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Repor objeto';
+
+  @override
+  String get sliceObjectResetAll => 'Repor todas as alterações';
+
+  @override
+  String get sliceObjectRotate => 'Girar';
+
+  @override
+  String get sliceObjectMove => 'Mover';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Os ângulos são somados à orientação guardada no ficheiro e aplicados na ordem X, Y e, por fim, Z.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'A orientação automática controla as rotações na pré-visualização e no fatiamento. As rotações manuais são temporariamente ignoradas.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'A organização automática controla o posicionamento na pré-visualização e no fatiamento. As movimentações manuais são temporariamente ignoradas.';
+
+  @override
+  String get sliceObjects => 'Rodar e mover objetos';
+
+  @override
+  String get sliceObjectsDone => 'Concluído';
+
+  @override
+  String get sliceModelError => 'Não foi possível carregar o modelo';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'O servidor não entregou o ficheiro do modelo ($status).';
+  }
+
+  @override
+  String get labelGroupPrinter => 'Impressora de etiquetas';
+
+  @override
+  String get labelGroupSheet => 'Folha de autocolantes, impressora comum';
+
+  @override
+  String get labelGroupAms => 'Suporte AMS';
+
+  @override
+  String get labelMoreOptions => 'Mais opções';
+
+  @override
+  String get labelServerPrinterSetUp => 'Configurar a impressora do servidor';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'Uma por página; imprima com o controlador da DYMO.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 pol.';
+
+  @override
+  String stepLower(String step) {
+    return 'Baixar $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Subir $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Reduzir $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Aumentar $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperatura: baixar 1°C';
+
+  @override
+  String get dryTempMore => 'Temperatura: subir 1°C';
+
+  @override
+  String get dryTimeLess => 'Tempo: encurtar uma hora';
+
+  @override
+  String get dryTimeMore => 'Tempo: prolongar uma hora';
+
+  @override
+  String get colorNameTeal => 'Verde-azulado';
+
+  @override
+  String get colorWheelHint =>
+      'Roda de cores. Também pode escrever a cor como código HEX';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Gota',
+      'flame': 'Chama',
+      'ruler': 'Régua',
+      'sparkles': 'Brilhos',
+      'square': 'Quadrado',
+      'cable': 'Cabo',
+      'wrench': 'Chave inglesa',
+      'calendar': 'Calendário',
+      'timer': 'Temporizador',
+      'cog': 'Roda dentada',
+      'fan': 'Ventoinha',
+      'zap': 'Raio',
+      'wind': 'Vento',
+      'thermometer': 'Termómetro',
+      'layers': 'Camadas',
+      'box': 'Caixa',
+      'target': 'Alvo',
+      'refreshcw': 'Atualizar',
+      'settings': 'Definições',
+      'filter': 'Filtro',
+      'circledot': 'Ponto num círculo',
+      'globe': 'Globo',
+      'link': 'Ligação',
+      'externallink': 'Ligação externa',
+      'book': 'Livro',
+      'filetext': 'Documento',
+      'home': 'Casa',
+      'star': 'Estrela',
+      'heart': 'Coração',
+      'bookmark': 'Marcador',
+      'shoppingcart': 'Carrinho de compras',
+      'music': 'Nota musical',
+      'video': 'Vídeo',
+      'image': 'Imagem',
+      'camera': 'Câmara',
+      'map': 'Mapa',
+      'compass': 'Bússola',
+      'coffee': 'Café',
+      'gift': 'Presente',
+      'cloud': 'Nuvem',
+      'database': 'Base de dados',
+      'folder': 'Pasta',
+      'mail': 'Envelope',
+      'phone': 'Telefone',
+      'user': 'Pessoa',
+      'users': 'Pessoas',
+      'server': 'Servidor',
+      'terminal': 'Terminal',
+      'code': 'Código',
+      'other': 'Ícone',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sliceCopies => 'Cópias da placa';
+
+  @override
+  String get sliceCopiesHint =>
+      'O slicer coloca-as numa única base. Falha se não couberem.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'O slicer posiciona as cópias, por isso o movimento manual é ignorado.';
+
+  @override
+  String get airPurifier => 'Purificador de ar';
+
+  @override
+  String get airPurifierFan => 'Ventoinha';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm rpm';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Filtro usado';
+
+  @override
+  String get airPurifierModeMax => 'Máx.';
+
+  @override
+  String get airPurifierModeStandard => 'Normal';
+
+  @override
+  String get airPurifierModeSilent => 'Silencioso';
+
+  @override
+  String get airPurifierModeOff => 'Desligado';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'Peso a partir do qual lê as etiquetas';
+
+  @override
+  String get scanStartWeight => 'Ler a partir de';
+
+  @override
+  String get scanStartWeightDesc =>
+      'O que for mais leve é ignorado, p. ex. uma tampa.';
+
+  @override
+  String get scanStartWeightFailed => 'Não foi possível guardar o peso';
+
+  @override
+  String get scanStartWeightLess => 'Menos peso';
+
+  @override
+  String get scanStartWeightMore => 'Mais peso';
+
+  @override
+  String get spoolbuddyNone => 'Nenhum SpoolBuddy com esta definição';
+
+  @override
+  String get liveviewChamber => 'Câmara';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Vista em direto: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'A mudar para: $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Vista em direto: $camera. O Bambu Studio e o Handy também mudaram.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'A impressora não confirmou a mudança. Pode estar ocupada.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'A vista em direto foi mudada noutro lado: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Câmara de deteção de falhas';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'A deteção funciona enquanto esta câmara está na vista em direto.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Ligá-la durante as impressões';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'O Bambu Studio e o Handy também mudam.';
+
+  @override
+  String get aiDetectionPaused => 'Deteção em pausa';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'A deteção de falhas usa a câmara «$wanted», mas em direto está «$live».';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Mudar para: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detetar com: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'A vista em direto não muda.';
+
+  @override
+  String get plateCheckTitle => 'Verificação da placa';
+
+  @override
+  String get plateCheckSwitch => 'Verificar antes de imprimir';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'Se houver algo na placa, o servidor pausa a impressão.';
+
+  @override
+  String get plateCheckEmpty => 'A placa parece vazia';
+
+  @override
+  String get plateCheckNotEmpty => 'Há algo na placa';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Diferença: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Certeza: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Verificar agora';
+
+  @override
+  String get plateCheckRunning => 'A verificar a placa';
+
+  @override
+  String get plateCheckEditArea => 'Alterar área';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Fotos da placa vazia ($count de $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Sem nome';
+
+  @override
+  String get plateCheckAddPhoto => 'Adicionar foto';
+
+  @override
+  String get plateCheckFirstTitle => 'Tire uma foto da placa vazia';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Tire tudo o que está em cima. O servidor compara a placa com esta foto antes de cada impressão.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Ainda não há nenhuma foto desta câmara: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Tirar foto';
+
+  @override
+  String get plateCheckPhotoSaved => 'Foto guardada';
+
+  @override
+  String get plateCheckPhotoFailed => 'Não foi possível guardar a foto';
+
+  @override
+  String get plateCheckDeleteTitle => 'Eliminar esta foto?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'O servidor deixará de comparar a placa com ela.';
+
+  @override
+  String get plateCheckArea => 'Área da placa';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Arraste a moldura ou os cantos para abranger apenas a placa.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'A partir da esquerda: $percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'A partir de cima: $percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Largura: $percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Altura: $percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => 'Não foi possível verificar a placa';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer continua a imprimir. Motivo: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'a câmara não enviou imagem';
+
+  @override
+  String get plateCheckBadFrame => 'não foi possível ler a imagem da câmara';
+
+  @override
+  String get plateCheckAnalysisFailed => 'não foi possível analisar a imagem';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'o servidor não tem a análise de imagem instalada';
+
+  @override
+  String get plateCheckNoPhoto => 'não há foto da placa vazia';
+
+  @override
+  String get plateCheckNoCameraPhoto => 'ainda não há foto da câmara em direto';
+
+  @override
+  String get plateCheckError => 'um erro inesperado';
+
+  @override
+  String get plateCheckListChanged =>
+      'A lista de fotos acabou de ser atualizada. Tente novamente.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -15193,9 +15772,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get notifEtaSoon => 'em breve';
-
-  @override
   String get demoSettingsSection => 'Demo';
 
   @override
@@ -16570,8 +17146,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get inventoryLabelsShare => 'Compartilhar PDF em vez de imprimir';
 
   @override
-  String get inventoryLabelsPickTemplate =>
-      'Escolha um tamanho de etiqueta para imprimir:';
+  String get inventoryLabelsPickTemplate => 'Em que você vai imprimir?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -25097,10 +25672,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Impresso em preto e branco na impressora de etiquetas.';
 
   @override
-  String get labelServerPrintMono =>
-      'Na impressora de etiquetas é sempre em preto e branco.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'A impressora de etiquetas tem fita de $media.';
   }
@@ -25851,4 +26422,591 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed =>
       'Velocidade volumétrica máxima';
+
+  @override
+  String get certProblemTitle => 'Problema com o certificado';
+
+  @override
+  String get certCauseWrongAddress => 'O certificado é de outro endereço';
+
+  @override
+  String get certCauseExpired => 'O certificado expirou';
+
+  @override
+  String get certCauseNotYetValid => 'O certificado ainda não está em vigor';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'O servidor não envia a cadeia de certificados completa';
+
+  @override
+  String get certCauseUnknownIssuer => 'Este celular não confia no emissor';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'O servidor enviou um certificado emitido para $name. Você se conectou a $host. Use esse nome no lugar.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'O certificado foi emitido para um nome diferente daquele em que você se conectou. Use o nome do certificado.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'O servidor envia só o próprio certificado. Deveria enviar também a cadeia completa: use fullchain.pem em vez de cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'Se for a sua própria autoridade certificadora, importe o certificado dela. Uma autoridade pública também pode falhar quando o servidor omite o certificado intermediário.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'Expirou em $date. Verifique o servidor e o relógio deste celular.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'Passa a valer em $date. Verifique o relógio deste celular.';
+  }
+
+  @override
+  String get certHintOther =>
+      'Este celular não conseguiu verificar o certificado. Compare com o que você espera.';
+
+  @override
+  String get certSheetSent => 'O que o servidor enviou';
+
+  @override
+  String get certIssuedTo => 'Emitido para';
+
+  @override
+  String get certIssuedBy => 'Emitido por';
+
+  @override
+  String get certValid => 'Validade';
+
+  @override
+  String get certFingerprint => 'Impressão digital (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Copiar impressão digital';
+
+  @override
+  String get certFingerprintCopied => 'Impressão digital copiada';
+
+  @override
+  String get certViewNote => 'Ver um certificado não é confiar nele.';
+
+  @override
+  String get certUnavailable =>
+      'Não foi possível ler o certificado do servidor.';
+
+  @override
+  String get certHintClock => 'Verifique o servidor e o relógio deste celular.';
+
+  @override
+  String get queueSettingsWakeTitle =>
+      'Ligar uma impressora que aguarda a placa';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Para um trabalho na fila de uma só impressora. Desativado: uma impressora desligada continua desligada até a placa ser confirmada. Ativado: ela liga mesmo assim, por exemplo para verificar a placa pela câmera.';
+
+  @override
+  String get archiveSettingsTitle => 'Arquivo';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses na impressora';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Apagar os timelapses da impressora';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Um timelapse é apagado do armazenamento da impressora quando já está no arquivo e o tamanho foi verificado. Desativado mantém os vídeos na impressora.';
+
+  @override
+  String get sliceOnePerPlate => 'Um arquivo por placa';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Cada placa salva em um arquivo próprio numerado.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Os filamentos cobrem todos os slots do projeto.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Fatiar $count placas em arquivos separados';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Salvo em $count arquivos';
+  }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Imprimir também em';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Alterações: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Nenhuma fonte não fatiada está salva neste arquivo. Os controles de geometria estão indisponíveis.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objeto $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'Nenhum objeto que possa ser girado foi encontrado neste arquivo.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Rotação em torno do eixo $axis em graus';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Girar −$degrees graus em torno do eixo $axis';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Girar +$degrees graus em torno do eixo $axis';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Posição $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Redefinir objeto';
+
+  @override
+  String get sliceObjectResetAll => 'Redefinir todas as alterações';
+
+  @override
+  String get sliceObjectRotate => 'Girar';
+
+  @override
+  String get sliceObjectMove => 'Mover';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Os ângulos são somados à orientação salva no arquivo e aplicados na ordem X, Y e, por fim, Z.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'A orientação automática controla as rotações na pré-visualização e no fatiamento. As rotações manuais são temporariamente ignoradas.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'A organização automática controla o posicionamento na pré-visualização e no fatiamento. As movimentações manuais são temporariamente ignoradas.';
+
+  @override
+  String get sliceObjects => 'Girar e mover objetos';
+
+  @override
+  String get sliceObjectsDone => 'Concluído';
+
+  @override
+  String get sliceModelError => 'Não foi possível carregar o modelo';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'O servidor não entregou o arquivo do modelo ($status).';
+  }
+
+  @override
+  String get labelGroupPrinter => 'Impressora de etiquetas';
+
+  @override
+  String get labelGroupSheet => 'Folha de adesivos, impressora comum';
+
+  @override
+  String get labelGroupAms => 'Suporte AMS';
+
+  @override
+  String get labelMoreOptions => 'Mais opções';
+
+  @override
+  String get labelServerPrinterSetUp => 'Configurar a impressora do servidor';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'Uma por página; imprima com o driver da DYMO.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 pol.';
+
+  @override
+  String stepLower(String step) {
+    return 'Diminuir $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Aumentar $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Reduzir $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Aumentar $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperatura: diminuir 1°C';
+
+  @override
+  String get dryTempMore => 'Temperatura: aumentar 1°C';
+
+  @override
+  String get dryTimeLess => 'Tempo: diminuir uma hora';
+
+  @override
+  String get dryTimeMore => 'Tempo: aumentar uma hora';
+
+  @override
+  String get colorNameTeal => 'Verde-azulado';
+
+  @override
+  String get colorWheelHint =>
+      'Disco de cores. Você também pode digitar a cor como código HEX';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Gota',
+      'flame': 'Chama',
+      'ruler': 'Régua',
+      'sparkles': 'Brilhos',
+      'square': 'Quadrado',
+      'cable': 'Cabo',
+      'wrench': 'Chave inglesa',
+      'calendar': 'Calendário',
+      'timer': 'Temporizador',
+      'cog': 'Engrenagem',
+      'fan': 'Ventilador',
+      'zap': 'Raio',
+      'wind': 'Vento',
+      'thermometer': 'Termômetro',
+      'layers': 'Camadas',
+      'box': 'Caixa',
+      'target': 'Alvo',
+      'refreshcw': 'Atualizar',
+      'settings': 'Configurações',
+      'filter': 'Filtro',
+      'circledot': 'Ponto em um círculo',
+      'globe': 'Globo',
+      'link': 'Link',
+      'externallink': 'Link externo',
+      'book': 'Livro',
+      'filetext': 'Documento',
+      'home': 'Casa',
+      'star': 'Estrela',
+      'heart': 'Coração',
+      'bookmark': 'Marcador',
+      'shoppingcart': 'Carrinho de compras',
+      'music': 'Nota musical',
+      'video': 'Vídeo',
+      'image': 'Imagem',
+      'camera': 'Câmera',
+      'map': 'Mapa',
+      'compass': 'Bússola',
+      'coffee': 'Café',
+      'gift': 'Presente',
+      'cloud': 'Nuvem',
+      'database': 'Banco de dados',
+      'folder': 'Pasta',
+      'mail': 'Envelope',
+      'phone': 'Telefone',
+      'user': 'Pessoa',
+      'users': 'Pessoas',
+      'server': 'Servidor',
+      'terminal': 'Terminal',
+      'code': 'Código',
+      'other': 'Ícone',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sliceCopies => 'Cópias da bandeja';
+
+  @override
+  String get sliceCopiesHint =>
+      'O fatiador as organiza em uma única mesa. Falha se não couberem.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'O fatiador posiciona as cópias, então o movimento manual é ignorado.';
+
+  @override
+  String get airPurifier => 'Purificador de ar';
+
+  @override
+  String get airPurifierFan => 'Ventilador';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm rpm';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Filtro usado';
+
+  @override
+  String get airPurifierModeMax => 'Máx.';
+
+  @override
+  String get airPurifierModeStandard => 'Padrão';
+
+  @override
+  String get airPurifierModeSilent => 'Silencioso';
+
+  @override
+  String get airPurifierModeOff => 'Desligado';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'Peso a partir do qual lê as etiquetas';
+
+  @override
+  String get scanStartWeight => 'Ler a partir de';
+
+  @override
+  String get scanStartWeightDesc =>
+      'O que for mais leve é ignorado, p. ex. uma tampa.';
+
+  @override
+  String get scanStartWeightFailed => 'Não foi possível salvar o peso';
+
+  @override
+  String get scanStartWeightLess => 'Menos peso';
+
+  @override
+  String get scanStartWeightMore => 'Mais peso';
+
+  @override
+  String get spoolbuddyNone => 'Nenhum SpoolBuddy com esta configuração';
+
+  @override
+  String get liveviewChamber => 'Câmara';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Ao vivo: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Mudando para: $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Ao vivo: $camera. O Bambu Studio e o Handy também mudaram.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'A impressora não confirmou a mudança. Pode estar ocupada.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'A imagem ao vivo foi mudada em outro lugar: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Câmera de detecção de falhas';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'A detecção funciona enquanto esta câmera está ao vivo.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Ligá-la durante as impressões';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'O Bambu Studio e o Handy também mudam.';
+
+  @override
+  String get aiDetectionPaused => 'Detecção em pausa';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'A detecção de falhas usa a câmera “$wanted”, mas ao vivo está “$live”.';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Mudar para: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detectar com: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'A visualização ao vivo não muda.';
+
+  @override
+  String get plateCheckTitle => 'Verificação da placa';
+
+  @override
+  String get plateCheckSwitch => 'Verificar antes de imprimir';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'Se houver algo na placa, o servidor pausa a impressão.';
+
+  @override
+  String get plateCheckEmpty => 'A placa parece vazia';
+
+  @override
+  String get plateCheckNotEmpty => 'Há algo na placa';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Diferença: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Certeza: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Verificar agora';
+
+  @override
+  String get plateCheckRunning => 'Verificando a placa';
+
+  @override
+  String get plateCheckEditArea => 'Alterar área';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Fotos da placa vazia ($count de $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Sem nome';
+
+  @override
+  String get plateCheckAddPhoto => 'Adicionar foto';
+
+  @override
+  String get plateCheckFirstTitle => 'Tire uma foto da placa vazia';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Retire tudo de cima dela. O servidor compara a placa com esta foto antes de cada impressão.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Ainda não há nenhuma foto desta câmera: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Tirar foto';
+
+  @override
+  String get plateCheckPhotoSaved => 'Foto salva';
+
+  @override
+  String get plateCheckPhotoFailed => 'Não foi possível salvar a foto';
+
+  @override
+  String get plateCheckDeleteTitle => 'Excluir esta foto?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'O servidor não vai mais comparar a placa com ela.';
+
+  @override
+  String get plateCheckArea => 'Área da placa';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Arraste a moldura ou os cantos para cobrir apenas a placa.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'A partir da esquerda: $percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'A partir de cima: $percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Largura: $percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Altura: $percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => 'Não foi possível verificar a placa';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer continua imprimindo. Motivo: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'a câmera não enviou imagem';
+
+  @override
+  String get plateCheckBadFrame => 'não foi possível ler a imagem da câmera';
+
+  @override
+  String get plateCheckAnalysisFailed => 'não foi possível analisar a imagem';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'o servidor não tem a análise de imagem instalada';
+
+  @override
+  String get plateCheckNoPhoto => 'não há foto da placa vazia';
+
+  @override
+  String get plateCheckNoCameraPhoto => 'ainda não há foto da câmera ao vivo';
+
+  @override
+  String get plateCheckError => 'um erro inesperado';
+
+  @override
+  String get plateCheckListChanged =>
+      'A lista de fotos acabou de ser atualizada. Tente novamente.';
 }

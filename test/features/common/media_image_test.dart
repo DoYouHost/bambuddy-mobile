@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -12,19 +13,31 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
+import 'picture_server.dart';
 
-/// The one place a media credential reaches an image, so the two ways it can
-/// travel are asserted here rather than once per tile.
-/// A server profile a test can take away and give back under a running screen.
-class _SwitchableProfile extends ServerProfileNotifier {
-  _SwitchableProfile(this.original);
-
-  final ServerProfile original;
+class _LostOnce extends Fake implements MediaAuthService {
+  int asked = 0;
 
   @override
-  ServerProfile? build() => original;
+  Future<MediaAuth> auth({bool forceRefresh = false}) async => ++asked == 1
+      ? throw const NetworkException(AppErrorCode.serverUnreachable)
+      : const MediaAuth(queryToken: 'tok');
+}
 
-  void set(ServerProfile? profile) => state = profile;
+/// Mints tok1, tok2… and keeps the last until it is told to drop it.
+class _Counting extends Fake implements MediaAuthService {
+  int minted = 0;
+  bool _kept = false;
+
+  @override
+  Future<MediaAuth> auth({bool forceRefresh = false}) async {
+    if (!_kept) minted++;
+    _kept = true;
+    return MediaAuth(queryToken: 'tok$minted');
+  }
+
+  @override
+  void invalidate() => _kept = false;
 }
 
 void main() {
@@ -58,6 +71,92 @@ void main() {
       ),
     );
     await tester.pump();
+  }
+
+  testWidgets('a credential lost to the connection is asked for again', (
+    tester,
+  ) async {
+    final auth = _LostOnce();
+    await pump(tester, auth: mediaAuthServiceProvider.overrideWithValue(auth));
+    expect(find.text('placeholder:unauthenticated'), findsOneWidget);
+
+    await tester.pump(pictureTokenRetryAfter);
+    await tester.pump();
+    expect(auth.asked, 2);
+    expect(source(tester).url, endsWith('?token=tok'));
+  });
+
+  testWidgets('pictures refused together ask for one new token', (
+    tester,
+  ) async {
+    final server = PictureServer()
+      ..status = (token) => token == 'tok1' ? 401 : 404;
+    debugNetworkImageHttpClientProvider = () => server;
+    addTearDown(() => debugNetworkImageHttpClientProvider = null);
+    final auth = _Counting();
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: neverRetry,
+        overrides: [
+          fakeServerProfileOverride(),
+          mediaAuthServiceProvider.overrideWithValue(auth),
+        ],
+        child: plApp(
+          Column(
+            children: [
+              for (var i = 0; i < 3; i++)
+                MediaImage(
+                  path: '/api/v1/archives/$i/thumbnail',
+                  placeholder: (status) => Text(status.name),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(server.tokens, [
+      for (final token in ['tok1', 'tok2'])
+        for (var i = 0; i < 3; i++) token,
+    ]);
+    expect(auth.minted, 2);
+    debugNetworkImageHttpClientProvider = null;
+  });
+
+  for (final lost in [false, true]) {
+    testWidgets('a new server never gets the credential of the last, its own '
+        '${lost ? 'lost' : 'on its way'}', (tester) async {
+      final profile = SwitchableProfile.at('http://a.lan');
+      final next = Completer<MediaAuth>();
+      await pump(
+        tester,
+        profile: serverProfileProvider.overrideWith(() => profile),
+        auth: mediaAuthProvider.overrideWith(
+          (ref) => ref.watch(serverProfileProvider)!.baseUrl == 'http://a.lan'
+              ? Future.value(const MediaAuth(headers: {'X-API-Key': 'a'}))
+              : next.future,
+        ),
+      );
+      expect(source(tester).url, startsWith('http://a.lan'));
+
+      profile.moveTo('http://b.lan');
+      await tester.pump();
+      expect(find.byType(Image), findsNothing);
+      if (!lost) return;
+
+      next.completeError(
+        const NetworkException(AppErrorCode.serverUnreachable),
+      );
+      await tester.pump();
+      expect(find.byType(Image), findsNothing);
+      // Asked for again, as the retry of a lost one does.
+      ProviderScope.containerOf(
+        tester.element(find.byType(MediaImage)),
+      ).invalidate(mediaAuthProvider);
+      await tester.pump();
+      expect(find.byType(Image), findsNothing);
+    });
   }
 
   testWidgets('a token session signs the URL and sends no headers', (
@@ -441,15 +540,10 @@ void main() {
     // and the placeholder of its loading frame would stand in for the picture.
     late List<Override> overrides;
 
-    late _SwitchableProfile profile;
+    late SwitchableProfile profile;
 
     setUp(() {
-      profile = _SwitchableProfile(
-        ServerProfile(
-          baseUrl: 'http://127.0.0.1:${server.port}',
-          authMode: AuthMode.none,
-        ),
-      );
+      profile = SwitchableProfile.at('http://127.0.0.1:${server.port}');
       overrides = [
         serverProfileProvider.overrideWith(() => profile),
         mediaAuthOverride(),
@@ -641,7 +735,7 @@ void main() {
       await tester.pump();
       gates['/c'] = Completer<void>();
       await mount(tester, '/c');
-      profile.set(profile.original);
+      profile.moveTo('http://127.0.0.1:${server.port}');
       await tester.pump();
       await network(tester);
 

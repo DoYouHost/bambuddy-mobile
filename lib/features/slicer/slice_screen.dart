@@ -37,6 +37,9 @@ import '../../core/slicer/slice_nozzles.dart';
 import '../pipelines/pipeline_presets.dart';
 import '../pipelines/pipeline_slice_bar.dart';
 import 'process_settings_screen.dart';
+import '../../core/api/endpoints.dart';
+import '../../core/slicer/object_transform.dart';
+import 'object_editor_screen.dart';
 import 'slice_chip.dart';
 import 'slice_filament_colours.dart';
 import 'slice_filament_settings_sheet.dart';
@@ -66,8 +69,9 @@ class SliceTarget {
   final int? printerId;
 }
 
-/// Opens the slice form for [target]. Returns true if a slice completed
-/// successfully (so callers can refresh their lists). Caller is responsible for
+/// Opens the slice form for [target]. Returns true if a slice job was started,
+/// so callers refresh their lists: a job that failed on a later plate still
+/// saved the earlier ones. Caller is responsible for
 /// gating on [slicerEnabledProvider] / capabilities before showing.
 ///
 /// A pushed route rather than a bottom sheet. The form is nine rows before a
@@ -101,6 +105,9 @@ const _bedTypes = <String>[
   'Supertack Plate',
 ];
 
+/// `copies` on `SliceRequest` is capped at this.
+const _maxCopies = 100;
+
 class _SliceScreenState extends ConsumerState<_SliceScreen> {
   SlicerPreset? _printer;
   SlicerPreset? _process;
@@ -119,6 +126,21 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// default for the same reason — it discards a deliberate layout.
   bool _autoArrange = false;
 
+  /// Copies of the plate on one bed (#3865). Read through [_copiesActive].
+  int _copies = 1;
+
+  /// The web's rule, by the name the form shows: the server repeats objects
+  /// only in a 3MF.
+  bool get _canCopy => widget.target.name.toLowerCase().endsWith('.3mf');
+
+  /// Whether copies go out. The server refuses them with every plate, and
+  /// arranges them itself, so arrange counts as on while this holds.
+  bool get _copiesActive =>
+      _copies > 1 &&
+      !_allPlates &&
+      _canCopy &&
+      ref.read(sliceCopiesProvider).orFalse;
+
   /// What the user asked for; whether it applies needs the gate too, so read it
   /// through [_asDesigned].
   bool _useEmbedded = false;
@@ -133,6 +155,13 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
   /// Every plate into one multi-plate output (`plate: 0`, the sidecar's
   /// sentinel). The rows then cover every project slot, all of them in use.
   bool _allPlates = false;
+
+  /// With [_allPlates]: each plate as its own file (#2818).
+  bool _onePerPlate = false;
+
+  /// Objects turned or moved, by their place in the file (#3971). Kept across
+  /// plate changes, as the web does.
+  Map<int, ObjectTransform> _objectEdits = const {};
 
   /// Nozzle picks (#3136, #3814): the flow per extruder, null while the form
   /// follows the printer, and the side per filament row, absent for Auto.
@@ -204,6 +233,9 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     final layoutOptions = ref.watch(sliceLayoutOptionsProvider).orFalse;
     final nozzleChoice = ref.watch(sliceNozzlesProvider).orFalse;
     final filamentSettings = ref.watch(sliceFilamentSettingsProvider).orFalse;
+    final onePerPlateChoice = ref.watch(sliceOnePerPlateProvider).orFalse;
+    final copiesChoice = ref.watch(sliceCopiesProvider).orFalse;
+    final objectEditing = ref.watch(sliceObjectRotationsProvider).orFalse;
     final loadedAsync = ref.watch(loadedSpoolsProvider);
     final loadedPrinters = loadedAsync.value;
     final facets =
@@ -436,7 +468,11 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                       // Shown only once the server said what is loaded: on
                       // an older one, or without printers:read, it has nothing
                       // to narrow by.
-                      if (plates.isMultiPlate) _platesCard(plates),
+                      if (plates.isMultiPlate)
+                        _platesCard(
+                          plates,
+                          onePerPlateChoice: onePerPlateChoice,
+                        ),
                       if (loadedPrinters != null)
                         _filtersCard(
                           noneOnline:
@@ -476,18 +512,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           margin: const EdgeInsets.symmetric(
                             vertical: DashSpace.xs,
                           ),
-                          child: SwitchListTile(
+                          child: _optionSwitch(
+                            icon: Icons.auto_awesome_outlined,
+                            title: l10n.sliceAsDesigned,
+                            hint: l10n.sliceAsDesignedHint,
                             value: _useEmbedded,
                             onChanged: (v) => setState(() => _useEmbedded = v),
-                            secondary: const Icon(Icons.auto_awesome_outlined),
-                            title: Text(
-                              l10n.sliceAsDesigned,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                            subtitle: Text(
-                              l10n.sliceAsDesignedHint,
-                              style: theme.textTheme.bodySmall,
-                            ),
                           ).tagged('slice.as_designed'),
                         ),
                       if (_nozzles case final nozzles?)
@@ -597,7 +627,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                             ).tagged('slice.process_settings'),
                           ),
                         ),
-                      // Hidden entirely before server 1.2.6: the fields are dropped
+                      if (objectEditing) _objectsCard(plates),
+                      // Hidden entirely before server 1.2.5.3: the fields are dropped
                       // without a word there, and a switch that does nothing is worse
                       // than no switch. See [sliceLayoutOptionsProvider].
                       if (layoutOptions)
@@ -607,36 +638,24 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                           ),
                           child: Column(
                             children: [
-                              SwitchListTile(
+                              _optionSwitch(
+                                icon: Icons.screen_rotation_alt_outlined,
+                                title: l10n.sliceAutoOrient,
+                                hint: l10n.sliceAutoOrientHint,
                                 value: _autoOrient,
                                 onChanged: (v) =>
                                     setState(() => _autoOrient = v),
-                                secondary: const Icon(
-                                  Icons.screen_rotation_alt_outlined,
-                                ),
-                                title: Text(
-                                  l10n.sliceAutoOrient,
-                                  style: theme.textTheme.labelMedium,
-                                ),
-                                subtitle: Text(
-                                  l10n.sliceAutoOrientHint,
-                                  style: theme.textTheme.bodySmall,
-                                ),
                               ).tagged('slice.auto_orient'),
-                              SwitchListTile(
-                                value: _autoArrange,
-                                onChanged: (v) =>
-                                    setState(() => _autoArrange = v),
-                                secondary: const Icon(Icons.grid_view_outlined),
-                                title: Text(
-                                  l10n.sliceAutoArrange,
-                                  style: theme.textTheme.labelMedium,
-                                ),
-                                subtitle: Text(
-                                  l10n.sliceAutoArrangeHint,
-                                  style: theme.textTheme.bodySmall,
-                                ),
+                              _optionSwitch(
+                                icon: Icons.grid_view_outlined,
+                                title: l10n.sliceAutoArrange,
+                                hint: l10n.sliceAutoArrangeHint,
+                                value: _autoArrange || _copiesActive,
+                                onChanged: _copiesActive
+                                    ? null
+                                    : (v) => setState(() => _autoArrange = v),
                               ).tagged('slice.auto_arrange'),
+                              if (copiesChoice && _canCopy) _copiesRow(),
                             ],
                           ),
                         ),
@@ -789,6 +808,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                   allPlates: plates.isMultiPlate && _allPlates
                       ? plates.plates.length
                       : null,
+                  separateFiles: onePerPlateChoice && _onePerPlate,
                 ),
               ],
             );
@@ -800,7 +820,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
 
   /// The submit button, pinned outside the scroll area so it is never something
   /// the user has to scroll a nine-row form to find.
-  Widget _submitBar(AppLocalizations l10n, bool ready, {int? allPlates}) {
+  Widget _submitBar(
+    AppLocalizations l10n,
+    bool ready, {
+    int? allPlates,
+    bool separateFiles = false,
+  }) {
     return SafeArea(
       top: false,
       child: Padding(
@@ -814,6 +839,8 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
             label: Text(
               allPlates == null
                   ? l10n.sliceStart
+                  : separateFiles
+                  ? l10n.sliceAllPlatesSeparate(allPlates)
                   : l10n.sliceAllPlates(allPlates),
             ),
             onPressed: ready ? _submit : null,
@@ -1038,9 +1065,144 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     return _pickDefaultFilament(filaments, owned, req);
   }
 
+  /// One on/off option of the form. The caller names it (`.tagged`).
+  Widget _optionSwitch({
+    required IconData icon,
+    required String title,
+    required String hint,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+  }) {
+    final text = Theme.of(context).textTheme;
+    return SwitchListTile(
+      value: value,
+      onChanged: onChanged,
+      secondary: Icon(icon),
+      title: Text(title, style: text.labelMedium),
+      subtitle: Text(hint, style: text.bodySmall),
+    );
+  }
+
+  /// How many of the plate to print on one bed. The stepper sits under the
+  /// text so large text keeps the full width.
+  Widget _copiesRow() {
+    final l10n = _l10n;
+    final text = Theme.of(context).textTheme;
+    return ListTile(
+      leading: const Icon(Icons.copy_all_outlined),
+      enabled: !_allPlates,
+      title: Text(l10n.sliceCopies, style: text.labelMedium),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.sliceCopiesHint, style: text.bodySmall),
+          DashStepper(
+            value: _copies,
+            min: 1,
+            max: _maxCopies,
+            onChanged: _allPlates || _submitting
+                ? null
+                : (v) => setState(() => _copies = v),
+            lessTooltip: l10n.copiesLess,
+            moreTooltip: l10n.copiesMore,
+            lessId: 'slice.copies_down',
+            moreId: 'slice.copies_up',
+          ),
+        ],
+      ),
+    ).tagged('slice.copies');
+  }
+
+  /// The model the object editor draws; null where there is none to turn: a
+  /// STEP, or an archive that kept no un-sliced project.
+  String? get _modelPath {
+    final target = widget.target;
+    if (target.isArchive) {
+      final capabilities = ref.watch(archiveCapabilitiesProvider(target.id));
+      return (capabilities.value?.hasSource ?? false)
+          ? Endpoints.archiveSourceFile(target.id)
+          : null;
+    }
+    final name = target.name.toLowerCase();
+    return name.endsWith('.stl') || name.endsWith('.3mf')
+        ? Endpoints.libraryFileDownload(target.id)
+        : null;
+  }
+
+  Widget _objectsCard(PlateList plates) {
+    final l10n = _l10n;
+    final theme = Theme.of(context);
+    final path = _modelPath;
+    final noSource =
+        widget.target.isArchive &&
+        ref
+                .watch(archiveCapabilitiesProvider(widget.target.id))
+                .value
+                ?.hasSource ==
+            false;
+    if (path == null && !noSource) return const SizedBox.shrink();
+    final subtitle = noSource
+        ? l10n.sliceObjectNoSource
+        : _objectEdits.isEmpty
+        ? null
+        : l10n.sliceObjectCount(_objectEdits.length);
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      child: ListTile(
+        leading: const Icon(Icons.threed_rotation),
+        enabled: path != null && !_submitting,
+        title: Text(l10n.sliceObjects, style: theme.textTheme.labelMedium),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle, style: theme.textTheme.bodySmall),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: path == null
+            ? null
+            : () => openObjectEditor(
+                context,
+                source: (
+                  path: path,
+                  isStl:
+                      !widget.target.isArchive &&
+                      widget.target.name.toLowerCase().endsWith('.stl'),
+                  colours: [
+                    for (final r
+                        in ref
+                                .read(
+                                  filamentRequirementsProvider(_filamentKey),
+                                )
+                                .value ??
+                            const <FilamentRequirement>[])
+                      r.color ?? '#00ae42',
+                  ],
+                ),
+                plate: plates.isMultiPlate && !_allPlates ? _plate : null,
+                edits: _objectEdits,
+                onChanged: (edits) {
+                  if (mounted) setState(() => _objectEdits = edits);
+                },
+                lockRotate: _autoOrient,
+                lockMove: _autoArrange || _copiesActive,
+                copiesPlacement: _copiesActive && !_autoArrange,
+              ),
+      ).tagged('slice.objects'),
+    );
+  }
+
+  /// `object_rotations`, by place in the file. Auto-arrange and copies own the
+  /// places, so no move goes out with them, as the web sends it.
+  List<Map<String, Object>> _objectRotations() => [
+    for (final index in _objectEdits.keys.toList()..sort())
+      if ((_autoArrange || _copiesActive
+              ? _objectEdits[index]!.copyWith(moveX: 0, moveY: 0)
+              : _objectEdits[index]!)
+          case final edit when !edit.isIdentity)
+        edit.toJson(index),
+  ];
+
   /// Which plate to slice, and the switch that slices them all — shown only
   /// for a 3MF with more than one plate.
-  Widget _platesCard(PlateList plates) {
+  Widget _platesCard(PlateList plates, {required bool onePerPlateChoice}) {
     final l10n = _l10n;
     final theme = Theme.of(context);
     final current = plates.byIndex(_plate);
@@ -1067,7 +1229,12 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
               onTap: () => _pickPlate(plates),
             ).tagged('slice.plate'),
           ),
-          SwitchListTile(
+          _optionSwitch(
+            icon: Icons.layers_clear_outlined,
+            title: l10n.sliceAllPlates(plates.plates.length),
+            hint: _allPlates && onePerPlateChoice && _onePerPlate
+                ? l10n.sliceAllPlatesSeparateHint
+                : l10n.sliceAllPlatesHint,
             value: _allPlates,
             onChanged: _submitting
                 ? null
@@ -1076,16 +1243,17 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
                     // The rows become another set of filaments.
                     _sides.clear();
                   }),
-            secondary: const Icon(Icons.layers_clear_outlined),
-            title: Text(
-              l10n.sliceAllPlates(plates.plates.length),
-              style: theme.textTheme.labelMedium,
-            ),
-            subtitle: Text(
-              l10n.sliceAllPlatesHint,
-              style: theme.textTheme.bodySmall,
-            ),
           ).tagged('slice.all_plates'),
+          if (_allPlates && onePerPlateChoice)
+            _optionSwitch(
+              icon: Icons.file_copy_outlined,
+              title: l10n.sliceOnePerPlate,
+              hint: l10n.sliceOnePerPlateHint,
+              value: _onePerPlate,
+              onChanged: _submitting
+                  ? null
+                  : (v) => setState(() => _onePerPlate = v),
+            ).tagged('slice.one_per_plate'),
         ],
       ),
     );
@@ -1632,6 +1800,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // 0 for every plate, another plate by number; plate 1 is what the sidecar
       // slices with none named, so it is left out as on a single-plate file.
       if (_allPlates) 'plate': 0 else if (_plate != 1) 'plate': _plate,
+      if (_allPlates &&
+          _onePerPlate &&
+          ref.read(sliceOnePerPlateProvider).orFalse)
+        'one_file_per_plate': true,
       // Override the plate only when the user picked one; null inherits.
       if (_bedType != null && !asDesigned) 'bed_type': _bedType,
       // Only when on: both default to false server-side, and an older server
@@ -1639,6 +1811,10 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       // that also hides which servers actually honoured it.
       if (_autoOrient) 'auto_orient': true,
       if (_autoArrange) 'auto_arrange': true,
+      if (_copiesActive) 'copies': _copies,
+      if (ref.read(sliceObjectRotationsProvider).orFalse)
+        if (_objectRotations() case final edits when edits.isNotEmpty)
+          'object_rotations': edits,
       if (_nozzles?.requestFlows case final flows? when !asDesigned)
         'nozzle_volume_type': flows,
       if (_nozzles?.requestMap(refs.length) case final map? when !asDesigned)
@@ -1672,7 +1848,7 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
     } on AppApiException catch (e) {
       if (mounted) setState(() => _submitting = false);
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: 'slice.submit',
@@ -1684,15 +1860,13 @@ class _SliceScreenState extends ConsumerState<_SliceScreen> {
       rethrow;
     }
     if (!mounted) return;
-    final ok =
-        await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _SliceProgressDialog(jobId: jobId),
-        ) ??
-        false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _SliceProgressDialog(jobId: jobId),
+    );
     if (!mounted) return;
-    Navigator.pop(context, ok); // close the sheet, report success upward
+    Navigator.pop(context, true);
   }
 
   // --- filtering / auto-pick ---
@@ -1875,21 +2049,26 @@ class _SliceProgressDialogState extends ConsumerState<_SliceProgressDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (r?.name != null)
-            Text(
-              r!.name!,
-              style: theme.textTheme.bodyMedium,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          if (r?.printTimeSeconds != null)
-            Text(
-              l10n.sliceResultTime(formatSeconds(l10n, r!.printTimeSeconds!)),
-            ),
-          if (r?.filamentUsedG != null)
-            Text(
-              l10n.sliceResultFilament(r!.filamentUsedG!.toStringAsFixed(1)),
-            ),
+          // Name, time and filament describe the first plate alone then.
+          if (r != null && r.fileCount > 1)
+            Text(l10n.sliceDoneFiles(r.fileCount))
+          else ...[
+            if (r?.name != null)
+              Text(
+                r!.name!,
+                style: theme.textTheme.bodyMedium,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            if (r?.printTimeSeconds != null)
+              Text(
+                l10n.sliceResultTime(formatSeconds(l10n, r!.printTimeSeconds!)),
+              ),
+            if (r?.filamentUsedG != null)
+              Text(
+                l10n.sliceResultFilament(r!.filamentUsedG!.toStringAsFixed(1)),
+              ),
+          ],
           if (r?.externalWriteFallback != null) ...[
             const SizedBox(height: DashSpace.sm),
             Text(
@@ -1936,7 +2115,7 @@ class _SliceProgressDialogState extends ConsumerState<_SliceProgressDialog> {
               logTag(
                 'slice_progress.close',
                 FilledButton(
-                  onPressed: () => Navigator.pop(context, success),
+                  onPressed: () => Navigator.pop(context),
                   child: Text(l10n.sliceClose),
                 ),
               ),

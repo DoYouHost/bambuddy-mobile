@@ -77,7 +77,6 @@ class _FileDialogState extends ConsumerState<_FileDialog> {
     if (!ok || !mounted) return;
     setState(() => _deleting = true);
     try {
-      final nav = Navigator.of(context);
       // The listing is the screen's, not the dialog's: it is refreshed through the
       // container, which outlives this dialog if it is closed mid-request.
       final container = ProviderScope.containerOf(context);
@@ -86,11 +85,11 @@ class _FileDialogState extends ConsumerState<_FileDialog> {
         container.invalidate(libraryStatsProvider);
         await container.read(fileManagerProvider.notifier).refresh();
         messenger.snack(l10n.fmDeleted);
-        if (mounted) nav.pop();
+        if (mounted) closeOwnRoute(context);
       } on AppApiException catch (e) {
         if (mounted) setState(() => _deleting = false);
         showApiFailure(
-          mounted ? messenger : null,
+          messenger,
           e,
           l10n,
           action: 'controller.files.dialog.delete',

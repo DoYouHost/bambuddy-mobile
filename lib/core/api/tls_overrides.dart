@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app_util/app_util.dart' show CustomCa;
+
 import 'client_cert.dart';
-import 'custom_ca.dart';
 import 'edge_access.dart';
 import 'edge_http_client.dart';
 

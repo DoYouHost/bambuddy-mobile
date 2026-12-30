@@ -474,12 +474,7 @@ class _RunDetailsState extends ConsumerState<_RunDetails> {
       providers.invalidate(archiveRunsProvider(widget.archive.id));
       messenger.snack(l10n.archiveRunNoteSaved);
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'archive.run.edit_note',
-      );
+      showApiFailure(messenger, e, l10n, action: 'archive.run.edit_note');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

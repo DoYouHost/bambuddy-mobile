@@ -1,5 +1,6 @@
 import '../core/api/action_outcome.dart';
 import '../core/api/api_exceptions.dart';
+import '../core/api/tls_failure.dart';
 import 'app_localizations.dart';
 
 /// Turns an API-layer error code into a message in the UI language. Keeps the
@@ -9,8 +10,11 @@ extension AppApiExceptionL10n on AppApiException {
     AppErrorCode.serverUnreachable => l10n.errServerUnreachable,
     AppErrorCode.unauthorized => l10n.errUnauthorized,
     AppErrorCode.forbidden => _forbidden(l10n),
-    AppErrorCode.badResponse => l10n.errBadResponse(statusCode ?? 0),
-    AppErrorCode.badCertificate => l10n.errBadCertificate,
+    AppErrorCode.badResponse => _badResponse(l10n),
+    AppErrorCode.badCertificate => switch (this) {
+      NetworkException(:final tlsFailure) => certFailureText(l10n, tlsFailure),
+      _ => l10n.errBadCertificate,
+    },
     AppErrorCode.clientCertRefused => l10n.errClientCertRefused,
     AppErrorCode.edgeAccessRequired => l10n.errEdgeAccessRequired,
     AppErrorCode.edgeAccessRejected => l10n.errEdgeAccessRejected,
@@ -27,6 +31,17 @@ extension AppApiExceptionL10n on AppApiException {
     AppErrorCode.apiKeyRejected => l10n.errApiKeyRejected,
     AppErrorCode.tooManyAttempts => l10n.errTooManyAttempts,
   };
+
+  /// A 400 is a rule the server enforces ("Cannot delete the last admin user"),
+  /// and what it wrote is the only thing that names it, so it is quoted bare, in
+  /// the server's own English (a 403's reason gets a localized frame). Any other status, or a 400 that
+  /// said nothing, is the bare code.
+  String _badResponse(AppLocalizations l10n) {
+    final reason = detail?.trim();
+    return statusCode == 400 && reason != null && reason.isNotEmpty
+        ? reason
+        : l10n.errBadResponse(statusCode ?? 0);
+  }
 
   /// A refusal is the one error a code alone cannot explain: which permission
   /// is missing exists only in what the server wrote. So the frame is
@@ -59,3 +74,15 @@ extension ActionOutcomeL10n on ActionOutcome {
     ActionFailed(:final error) => error.localized(l10n),
   };
 }
+
+/// One line on why a certificate was refused; the untrusted issuer and the
+/// unreadable reason keep the original wording, which names no cause.
+String certFailureText(AppLocalizations l10n, TlsFailure? failure) =>
+    switch (failure) {
+      TlsFailure.wrongAddress => l10n.certCauseWrongAddress,
+      TlsFailure.expired => l10n.certCauseExpired,
+      TlsFailure.notYetValid => l10n.certCauseNotYetValid,
+      TlsFailure.untrustedIssuer ||
+      TlsFailure.other ||
+      null => l10n.errBadCertificate,
+    };

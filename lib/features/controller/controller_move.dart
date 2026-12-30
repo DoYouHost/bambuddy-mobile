@@ -18,7 +18,7 @@ import 'controller_controls.dart';
 import 'controller_providers.dart';
 
 /// The Move tab: the X/Y pad, Z, extrude and retract, the step and home
-/// ([docs/single-printer-controller.md] §2). The rules are the printer card's
+/// ([docs/30-single-printer-controller.md] §2). The rules are the printer card's
 /// movement sheet's — the same steps, the same Z direction logic, the same
 /// `G28` for home — in a layout that shares the height between its cards and
 /// never scrolls. Locked while a print is running, and says so.
@@ -83,8 +83,7 @@ class _ControllerMoveState extends ConsumerState<ControllerMove> {
     setState(() => _spin = button);
     try {
       final result = await action();
-      if (!mounted) return;
-      setState(() => _spin = null);
+      if (mounted) setState(() => _spin = null);
       snackOutcome(messenger, result, l10n, fallback: successMessage);
     } catch (_) {
       if (mounted) setState(() => _spin = null);
@@ -836,14 +835,11 @@ class _NozzleChoice extends ConsumerWidget {
   }
 
   Future<void> _select(BuildContext context, WidgetRef ref, int index) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
     final result = await ref
         .read(controlsProvider.notifier)
         .setExtruder(printerId, index);
-    if (!context.mounted) return;
-    snackOutcome(
-      ScaffoldMessenger.of(context),
-      result,
-      AppLocalizations.of(context),
-    );
+    snackOutcome(messenger, result, l10n);
   }
 }

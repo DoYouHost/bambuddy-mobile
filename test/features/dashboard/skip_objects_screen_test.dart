@@ -18,18 +18,6 @@ import 'dart:typed_data';
 
 import '../../helpers.dart';
 
-/// Status with an externally-set layer — drives the layer>1 gate on the screen.
-class _FixedLayerStatuses extends PrinterStatusesNotifier {
-  _FixedLayerStatuses(this.layerNum);
-
-  final int layerNum;
-
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: PrinterStatus(id: 1, layerNum: layerNum),
-  };
-}
-
 /// No-network repository: hands back a fixed object list and records every
 /// skip (batch) call, so a test can assert ONE request carries every selected
 /// id, not one request per object.
@@ -133,7 +121,7 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         skipObjectsRepositoryProvider.overrideWithValue(repo),
         printerStatusesProvider.overrideWith(
-          () => _FixedLayerStatuses(layerNum),
+          () => FixedStatuses.of([PrinterStatus(id: 1, layerNum: layerNum)]),
         ),
         objectPickMaskProvider(1).overrideWith((ref) async => mask),
       ],

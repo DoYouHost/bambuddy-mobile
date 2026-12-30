@@ -15,7 +15,7 @@ import 'controller_harness.dart';
 /// The controller screen's panels for a printer that is not a Bambu. They used
 /// to read the printer's free-text model and offer every Bambu control; the
 /// server answers a bare 500 to a speed change and a skip-objects list on any
-/// other provider, so those are not offered (docs/server-contract-traps.md).
+/// other provider, so those are not offered (docs/10-server-contract-traps.md).
 const _phone = Size(844, 390);
 
 PrinterStatus _printing({bool? light}) => PrinterStatus(

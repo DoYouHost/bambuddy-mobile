@@ -683,9 +683,9 @@ class _ControlsShelfState extends State<_ControlsShelf> {
             ),
             SettingsSlider(
               tag: 'common.slider',
-              label: pl.projectBudget,
+              label: (_) => pl.projectBudget,
               subtitle: pl.projectTargetSetsHint,
-              bubble: '$_level %',
+              bubble: (v) => '$v %',
               value: _level,
               min: 0,
               max: 100,
@@ -695,7 +695,7 @@ class _ControlsShelfState extends State<_ControlsShelf> {
             ),
             SettingsSlider(
               tag: 'common.slider_off',
-              label: pl.projectBudget,
+              label: (_) => pl.projectBudget,
               value: 20,
               min: 0,
               max: 100,

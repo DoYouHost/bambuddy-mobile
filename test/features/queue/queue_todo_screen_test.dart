@@ -575,6 +575,123 @@ void main() {
     });
   });
 
+  group('the rack hotend of a filament', () {
+    QueueTodo sliced(
+      String flow, {
+      String diameter = '0.6',
+      bool noStock = false,
+      int? nozzle,
+    }) => _todo([
+      _printer('H3C', [
+        {
+          'kind': 'load_filament',
+          'jobs': [_job(1, 'A')],
+          'filaments': [
+            {
+              'type': 'PETG',
+              'color': '#000000',
+              'color_name': 'Black',
+              'nozzle': nozzle,
+              'hotend_diameter': diameter,
+              'hotend_volume_type': flow,
+              'no_stock': noStock,
+            },
+          ],
+        },
+      ]),
+    ]);
+
+    Future<void> show(
+      WidgetTester tester,
+      QueueTodo todo, {
+      Widget Function(Widget)? app,
+    }) async {
+      await open(tester, screen(todo: todo, app: app));
+      await openTab(tester);
+    }
+
+    testWidgets('follows the nozzle side and precedes the stock note', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await show(tester, sliced('High Flow', nozzle: 1, noStock: true));
+
+      final line =
+          'PETG Black (${pl.extruderLeft}) '
+          '(0.6 ${pl.nozzleFlowHigh}) (${pl.queueTodoNoStock})';
+      expect(find.text(line, findRichText: true), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(line))),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('is left out where the file names none', (tester) async {
+      await show(tester, sliced('High Flow', diameter: ''));
+
+      expect(find.text('PETG Black', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('reads each flow as the web does', (tester) async {
+      for (final (wire, shown) in [
+        ('Standard', pl.nozzleFlowStandard),
+        ('TPU High Flow', pl.nozzleFlowTpuHigh),
+        ('TPU285', pl.nozzleFlowTpu285),
+        ('E3D High Flow', pl.nozzleFlowE3dHigh),
+        ('Ultra Flow', 'Ultra Flow'),
+        ('', ''),
+      ]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await show(tester, sliced(wire));
+
+        final label = ['0.6', shown].where((s) => s.isNotEmpty).join(' ');
+        expect(
+          find.text('PETG Black ($label)', findRichText: true),
+          findsOneWidget,
+          reason: wire,
+        );
+      }
+    });
+
+    for (final scale in testTextScales) {
+      testWidgets('wraps without overflow in German at text $scale', (
+        tester,
+      ) async {
+        final de = lookupAppLocalizations(const Locale('de'));
+        await open(
+          tester,
+          screen(
+            todo: sliced('TPU High Flow', nozzle: 0, noStock: true),
+            // The delegates of `plApp`, which carry every locale's Material
+            // strings; only the language differs.
+            app: (child) {
+              final base = plApp(child) as MaterialApp;
+              return MaterialApp(
+                theme: base.theme,
+                locale: const Locale('de'),
+                localizationsDelegates: base.localizationsDelegates,
+                supportedLocales: base.supportedLocales,
+                builder: textScaled(scale),
+                home: child,
+              );
+            },
+          ),
+        );
+        // At 200% the tab bar scrolls and this tab starts off screen.
+        await tester.ensureVisible(byLogId('queue.tab_todo'));
+        await tester.pumpAndSettle();
+        await openTab(tester);
+
+        expect(
+          find.textContaining(de.nozzleFlowTpuHigh, findRichText: true),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   group('the buttons', () {
     FilledButton button(WidgetTester tester, String id) => tester.widget(
       find.descendant(of: byLogId(id), matching: find.byType(FilledButton)),

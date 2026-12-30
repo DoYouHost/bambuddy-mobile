@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'dart:convert';
 import 'package:app_usage/app_usage.dart';
 import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
@@ -164,11 +165,20 @@ Widget _app(
   List<Override> extra = const [],
   TextScaler textScaler = TextScaler.noScaling,
   bool reduceMotion = false,
+
+  /// Puts the screen in a tab's `TickerMode`, on screen or not as this says.
+  ValueNotifier<bool>? shown,
 }) => ProviderScope(
   retry: neverRetry,
   overrides: layerOverrides([..._overrides(state)], extra),
   child: plApp(
-    const DashboardScreen(),
+    shown == null
+        ? const DashboardScreen()
+        : ValueListenableBuilder<bool>(
+            valueListenable: shown,
+            builder: (_, on, _) =>
+                TickerMode(enabled: on, child: const DashboardScreen()),
+          ),
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(
         context,
@@ -540,7 +550,8 @@ void main() {
       final server = _SettingsServer();
       final router = GoRouter(
         routes: [
-          StatefulShellRoute.indexedStack(
+          StatefulShellRoute(
+            navigatorContainerBuilder: shellTabContainer,
             builder: (_, _, shell) => RootScaffold(navigationShell: shell),
             branches: [
               StatefulShellBranch(
@@ -791,8 +802,14 @@ void main() {
       _app(
         const DashboardState(
           printers: [
-            PrinterWithStatus(printer: Printer(id: 1, name: 'X1C Warsztat')),
-            PrinterWithStatus(printer: Printer(id: 2, name: 'A1 mini')),
+            PrinterWithStatus(
+              printer: Printer(id: 1, name: 'X1C Warsztat'),
+              status: PrinterStatus(id: 1, connected: true, state: 'IDLE'),
+            ),
+            PrinterWithStatus(
+              printer: Printer(id: 2, name: 'A1 mini'),
+              status: PrinterStatus(id: 2, connected: true, state: 'IDLE'),
+            ),
           ],
         ),
       ),
@@ -842,6 +859,41 @@ void main() {
       expect(find.text('Printer 1'), findsOneWidget);
     });
 
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        var now = DateTime(2026, 12, 21, 12);
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+        Future<void> switchTo(bool on) => withClock(Clock(() => now), () async {
+          shown.value = on;
+          await tester.pump();
+        });
+
+        await withClock(
+          Clock(() => now),
+          () => tester.pumpWidget(_app(farm, shown: shown)),
+        );
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(tester), 0);
+
+        await switchTo(false);
+        now = now.add(away);
+        await switchTo(true);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(tester), replays ? greaterThan(0) : 0);
+        await tester.pumpAndSettle();
+        expect(fading(tester), 0);
+      });
+    }
+
     testWidgets('staggers: a later row has not started when the first has', (
       tester,
     ) async {
@@ -878,7 +930,20 @@ void main() {
     testWidgets('does not fade again when a card is folded and opened', (
       tester,
     ) async {
-      await tester.pumpWidget(_app(farm));
+      final online = DashboardState(
+        printers: [
+          for (final item in farm.printers!)
+            PrinterWithStatus(
+              printer: item.printer,
+              status: PrinterStatus(
+                id: item.printer.id,
+                connected: true,
+                state: 'IDLE',
+              ),
+            ),
+        ],
+      );
+      await tester.pumpWidget(_app(online));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip(pl.printerCardCollapse).first);
@@ -1775,6 +1840,165 @@ void main() {
 
       expect(find.text(pl.signInRequiredTitle), findsOneWidget);
       expect(find.text(pl.usagePromptTitle), findsNothing);
+    });
+  });
+  group('the drawer header settles in', () {
+    // The header icon's width on screen: its layout size times the scale the
+    // settle puts on it, which is what `getTopRight - getTopLeft` measures.
+    Finder icon() =>
+        find.descendant(of: find.byType(Drawer), matching: find.byType(Image));
+    double iconWidth(WidgetTester tester) =>
+        (tester.getTopRight(icon()) - tester.getTopLeft(icon())).dx;
+    // How far the glow has come, from 0 to 1: its circle's alpha over the
+    // alpha it rests at.
+    double glow(WidgetTester tester) {
+      final circle = tester.widget<DecoratedBox>(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+                (w.decoration as BoxDecoration).color != null,
+          ),
+        ),
+      );
+      return (circle.decoration as BoxDecoration).color!.a / DashAlpha.wash;
+    }
+
+    Future<void> open(WidgetTester tester, {bool reduceMotion = false}) async {
+      await tester.pumpWidget(
+        _app(const DashboardState(), reduceMotion: reduceMotion),
+      );
+      tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+      await tester.pump();
+    }
+
+    testWidgets('the icon grows and the glow lights up, then both rest', (
+      tester,
+    ) async {
+      await open(tester);
+      // Inside the head start: nothing has moved yet.
+      await tester.pump(DashMotion.enter * 0.2);
+      final full = (tester.widget<Image>(icon()).width)!;
+      expect(iconWidth(tester), closeTo(full * 0.8, 0.01));
+      expect(glow(tester), 0);
+
+      await tester.pump(DashMotion.enter * 0.2);
+      expect(iconWidth(tester), inExclusiveRange(full * 0.8, full));
+      expect(glow(tester), inExclusiveRange(0, 1));
+
+      await settle(tester);
+      expect(iconWidth(tester), closeTo(full, 0.01));
+      expect(glow(tester), 1);
+    });
+
+    testWidgets('it plays again at every opening', (tester) async {
+      await open(tester);
+      await settle(tester);
+      final scaffold = tester.state<ScaffoldState>(find.byType(Scaffold).first);
+      scaffold.closeDrawer();
+      await settle(tester);
+      expect(find.byType(Drawer), findsNothing);
+
+      scaffold.openDrawer();
+      await tester.pump();
+      await tester.pump(DashMotion.enter * 0.2);
+      final full = (tester.widget<Image>(icon()).width)!;
+      expect(iconWidth(tester), lessThan(full));
+      expect(glow(tester), 0);
+    });
+
+    testWidgets('with animations off it is there at once', (tester) async {
+      await open(tester, reduceMotion: true);
+      final full = (tester.widget<Image>(icon()).width)!;
+      expect(iconWidth(tester), closeTo(full, 0.01));
+      expect(glow(tester), 1);
+      // Lets the dashboard's own timers run out before the test ends.
+      await settle(tester);
+    });
+  });
+
+  group('a sheet and a dialog open with the app\'s own motion', () {
+    Future<void> pumpApp(WidgetTester tester, {bool reduceMotion = false}) {
+      // Tall, so the drawer builds the tile this group taps.
+      useLogicalWindow(tester, const Size(360, 3000));
+      return tester.pumpWidget(
+        _app(const DashboardState(), reduceMotion: reduceMotion),
+      );
+    }
+
+    Finder question() => find.byType(AlertDialog);
+    double width(WidgetTester tester, Finder f) =>
+        (tester.getTopRight(f) - tester.getTopLeft(f)).dx;
+
+    testWidgets('"Change server" asks in a dialog that grows in', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+      await settle(tester);
+      await tester.tap(byLogId('drawer.change_server'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(DashMotion.dialog ~/ 2);
+      final halfway = width(tester, question());
+
+      await settle(tester);
+      expect(find.text(pl.changeServerQuestion), findsOneWidget);
+      expect(halfway, lessThan(width(tester, question())));
+    });
+
+    testWidgets('with animations off the question is full size at once', (
+      tester,
+    ) async {
+      await pumpApp(tester, reduceMotion: true);
+      tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+      await settle(tester);
+      await tester.tap(byLogId('drawer.change_server'));
+      await tester.pump();
+      await tester.pump();
+      final first = width(tester, question());
+
+      await settle(tester);
+      expect(first, closeTo(width(tester, question()), 0.01));
+    });
+
+    group('a sheet', () {
+      final content = GlobalKey();
+
+      Future<void> open(
+        WidgetTester tester, {
+        bool reduceMotion = false,
+      }) async {
+        await pumpApp(tester, reduceMotion: reduceMotion);
+        dashSheet<void>(
+          tester.element(find.byType(Scaffold).first),
+          builder: (_) => SizedBox(key: content, height: 200),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      double bottom(WidgetTester tester) =>
+          tester.getRect(find.byKey(content)).bottom;
+      double screen(WidgetTester tester) =>
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+
+      testWidgets('rises over the screen duration', (tester) async {
+        await open(tester);
+        await tester.pump(DashMotion.screen ~/ 2);
+        expect(bottom(tester), greaterThan(screen(tester)));
+
+        await tester.pump(DashMotion.screen);
+        expect(bottom(tester), lessThanOrEqualTo(screen(tester)));
+      });
+
+      testWidgets('is in place at once with animations off', (tester) async {
+        await open(tester, reduceMotion: true);
+        expect(bottom(tester), lessThanOrEqualTo(screen(tester)));
+      });
     });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:app_util/app_util.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,7 +54,6 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final original = widget.entry.failureReason ?? '';
 
     setState(() => _saving = true);
@@ -70,8 +70,7 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
             clearFailureReason: _reason != original && _reason.isEmpty,
             status: _status == widget.entry.status ? null : _status,
           );
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
       if (error != null) {
         showApiFailure(
           messenger,
@@ -82,7 +81,7 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
         );
         return;
       }
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;
@@ -92,7 +91,6 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final confirmed = await confirmDialog(
       context,
       title: l10n.printLogDeleteTitle,
@@ -107,7 +105,6 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
     final error = await ref
         .read(printLogProvider.notifier)
         .deleteEntry(widget.entry.id);
-    if (!mounted) return;
     if (error != null) {
       showApiFailure(
         messenger,
@@ -118,7 +115,7 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
       );
       return;
     }
-    navigator.pop();
+    if (mounted) closeOwnRoute(context);
   }
 
   @override
@@ -127,7 +124,7 @@ class _PrintLogClassifySheetState extends ConsumerState<PrintLogClassifySheet> {
     final t = DashTokens.of(context);
     final entry = widget.entry;
 
-    // Cost and energy are absent from every row below 1.2.6, so their lines
+    // Cost and energy are absent from every row below 1.2.5.3, so their lines
     // would read as "this run drew nothing" rather than "this server does not
     // say" — the same gate the list columns are behind.
     final showMoney = ref.watch(printLogCostEnergyProvider).orFalse;

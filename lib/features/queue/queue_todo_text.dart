@@ -2,6 +2,7 @@ import '../../core/ams/slot_addressing.dart';
 import '../../core/models/inventory.dart';
 import '../../core/models/queue_todo.dart';
 import '../../l10n/app_localizations.dart';
+import '../common/nozzle_labels.dart';
 import '../inventory/inventory_screen.dart' show assignmentSlotLabel;
 
 /// What a to-do entry asks for, in one line (the web's `KIND_TEXT_KEY`, and its
@@ -68,6 +69,17 @@ String todoFilamentText(
           required.round(),
         );
 }
+
+/// The rack hotend a filament was sliced for, "0.6 High flow", or empty when
+/// its size is not known (the web's `formatRackHotend`).
+String todoHotendLabel(AppLocalizations l10n, TodoFilament f) =>
+    f.hotendDiameter.isEmpty
+    ? ''
+    : slicedNozzleLabel(
+        l10n,
+        diameter: f.hotendDiameter,
+        volumeType: f.hotendVolumeType,
+      );
 
 /// A tray as the mapping dialog names it ("A2", "HT-A", "3H-7"), where the
 /// external holder is named as the printer card names it (the side, or "Ext-n"

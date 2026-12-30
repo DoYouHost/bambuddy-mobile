@@ -5,7 +5,7 @@ A matching status code proves nothing, and neither does a schema that two server
 declare alike. This walks every GET route both servers publish, with the ids it
 finds in their own lists, and compares the **nested key paths and value types** of
 the 200 answers. It is "the API is compatible", turned into a check that can be run
-again after the next release of either server (docs/printbuddy-support.md, §3.1).
+again after the next release of either server (docs/20-printbuddy-support.md, §3.1).
 
     contract_shape_diff.py --a bambuddy=http://172.17.0.1:18091 \\
                            --b printbuddy=http://172.17.0.1:18090 \\

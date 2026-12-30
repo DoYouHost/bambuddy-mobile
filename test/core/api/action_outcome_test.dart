@@ -160,6 +160,37 @@ void main() {
       },
     );
 
+    test('a 400\'s sentence is not logged, only its status', () async {
+      // It echoes what the user sent: `/makerworld/*` bodies stay out of the
+      // log, and a reason here would put the host back in.
+      ActionOutcome.failed(
+        const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 400,
+          detail:
+              "Refusing to download from non-MakerWorld host: 'lan.example'",
+        ),
+        action: 'makerworld.import_plate',
+      );
+
+      final row = (await failures()).single;
+      expect(row['status'], 400);
+      expect(row['reason'], isNull);
+    });
+
+    test('another status keeps its sentence', () async {
+      ActionOutcome.failed(
+        const ApiException(
+          AppErrorCode.badResponse,
+          statusCode: 409,
+          detail: 'Printer is busy',
+        ),
+        action: 'queue.start',
+      );
+
+      expect((await failures()).single['reason'], 'Printer is busy');
+    });
+
     test('a success writes nothing', () async {
       expect(ActionOutcome.ok.isOk, isTrue);
       expect(await failures(), isEmpty);

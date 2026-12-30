@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_util/app_util.dart' show CustomCa;
 import 'package:material_ui/material_ui.dart' show Color, DynamicSchemeVariant;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/capabilities/server_manifest_repository.dart' show ManifestStore;
-import '../api/custom_ca.dart';
 import '../demo/demo_backend.dart';
 import '../models/swatch_code.dart';
 import '../notifications/notification_prefs.dart';
@@ -66,6 +66,9 @@ class SettingsRepository {
   static const _dashboardViewKey = 'dashboard_view';
   static const _labelPrinterNameKey = 'label_printer_name';
   static const _wallHiddenPrintersKey = 'wall_hidden_printer_ids';
+
+  /// The address signed out of, so the next save can tell a new server.
+  static const _signedOutUrlKey = 'signed_out_server_url';
   static const _controllerPrefsKey = 'controller_prefs';
   static const _appearancePrefsKey = 'appearance_prefs';
   static const _watchAppearanceKey = 'watch_appearance';
@@ -135,25 +138,39 @@ class SettingsRepository {
   /// Saving the server already saved (a sign-in after the session lapsed)
   /// keeps what is remembered about it; any other server starts clean.
   Future<void> saveProfile(ServerProfile profile) async {
-    if (loadProfile()?.baseUrl != profile.baseUrl) await _forgetServerState();
+    final current = loadProfile()?.baseUrl;
+    if (current != profile.baseUrl) await _forgetServerState();
+    // The wall's hidden printers outlive a sign-out, but not a move to another
+    // server, where their ids name other printers.
+    final previous = current ?? _prefs.getString(_signedOutUrlKey);
+    if (previous != null && previous != profile.baseUrl) {
+      await _prefs.remove(_wallHiddenPrintersKey);
+      // Counts the duplicate groups of that server's archive.
+      await _prefs.remove(_mergeDismissedAtKey);
+    }
+    await _prefs.remove(_signedOutUrlKey);
     await _prefs.setString(_profileKey, jsonEncode(profile.toJson()));
   }
 
   Future<void> clearProfile() async {
+    final url = loadProfile()?.baseUrl;
+    if (url != null) await _prefs.setString(_signedOutUrlKey, url);
     await _forgetServerState();
     await _prefs.remove(_profileKey);
   }
 
-  /// Drops the notification state that names rows by id: an item or printer id
-  /// means something only on the server that issued it, and the next server
-  /// reuses the numbers. Not the user's own choices keyed the same way (the
-  /// wall's hidden printers), which a sign-out must not cost them.
+  /// Drops what was cached from the server, and the notification state that names
+  /// rows by id: an item or printer id means something only on the server that
+  /// issued it, and the next server reuses the numbers. Not the user's own choices keyed the same way (the
+  /// wall's hidden printers), which a sign-out must not cost them; see
+  /// [saveProfile].
   Future<void> _forgetServerState() async {
     await _prefs.remove(_manifestKey);
     await _prefs.remove(_maintNotifiedKey);
     await _prefs.remove(_filamentWaitNotifiedKey);
     await _prefs.remove(finishAlertKey);
     await _prefs.remove(_maintLogPrinterKey);
+    await _prefs.remove(_wearFleetCacheKey);
   }
 
   static const _manifestKey = 'server_manifest_v1';

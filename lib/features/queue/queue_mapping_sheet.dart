@@ -21,14 +21,13 @@ import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/color_catalog.dart';
+import '../common/nozzle_labels.dart';
 import '../controller/scale_to_fit.dart';
 import '../dashboard/external_slot_providers.dart';
 import '../inventory/inventory_providers.dart';
 import '../slicer/slice_providers.dart';
 import 'queue_form_parts.dart';
 import 'mapping_slot_options.dart';
-
-export 'mapping_slot_options.dart' show rackNozzleLabel;
 
 /// The printer's live status — the only source of slots the web's mapping
 /// reads (`useFilamentMapping.ts::buildLoadedFilaments`): it is what the
@@ -770,10 +769,10 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
     final l10n = _l10n;
     final theme = Theme.of(context);
     final current = rack.positions[groupId];
-    final needs = rackNozzleLabel(
+    final needs = slicedNozzleLabel(
       l10n,
       diameter: group.nozzleDiameter,
-      highFlow: highFlowFromName(group.volumeType),
+      volumeType: group.volumeType,
     );
     final hint =
         '${l10n.mappingRackNeeds(needs)} ${l10n.mappingRackPositionHint}';
@@ -824,14 +823,7 @@ class _MappingSheetState extends ConsumerState<_MappingSheet> {
         ? null
         : empty
         ? l10n.mappingRackEmptyPosition
-        : l10n.mappingRackWrongNozzle(
-            rackNozzleLabel(
-              l10n,
-              diameter: slot.nozzleDiameter,
-              highFlow: highFlowFromCode(slot.nozzleType),
-            ),
-            needs,
-          );
+        : l10n.mappingRackWrongNozzle(fittedNozzleLabel(l10n, slot), needs);
     return ListTile(
       enabled: eligible,
       title: Text(

@@ -99,7 +99,6 @@ class _ResumeBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         DashSpace.gutter,
@@ -109,32 +108,12 @@ class _ResumeBanner extends StatelessWidget {
       ),
       child: logTag(
         'queue.resume_banner',
-        Container(
-          padding: const EdgeInsets.fromLTRB(
-            DashSpace.md,
-            DashSpace.xs,
-            DashSpace.xs,
-            DashSpace.xs,
-          ),
-          decoration: t.tintBox(t.accentOrange),
-          // One line and one word on the button: what happened and what to do
-          // about it. The confirmation says the rest.
-          child: Row(
-            children: [
-              Icon(
-                Icons.warning_amber_rounded,
-                size: DashIcon.md,
-                color: t.accentOrangeInk,
-              ),
-              const SizedBox(width: DashSpace.sm),
-              Expanded(child: Text(message, style: t.bodySoft)),
-              TextButton(
-                onPressed: () => _resume(context),
-                style: TextButton.styleFrom(foregroundColor: t.accentOrangeInk),
-                child: Text(l10n.queueResumeButton),
-              ).tagged('queue.resume'),
-            ],
-          ),
+        DashBanner(
+          id: 'queue.resume',
+          title: message,
+          actionLabel: l10n.queueResumeButton,
+          tone: DashBannerTone.warning,
+          onTap: () => _resume(context),
         ),
       ),
     );

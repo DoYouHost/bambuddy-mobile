@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/models/printer.dart';
+import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/models/printer_provider.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
@@ -138,4 +139,59 @@ Future<void> openPrintsView(
   await settle(tester);
   await tester.tap(byLogId(view.logId));
   await settle(tester);
+}
+
+/// Whether any figure is mid-roll: [DashRollingText] paints the moving
+/// characters with a painter of its own only while it runs.
+bool rolling(WidgetTester tester, {Finder? within}) {
+  final painter = find.byWidgetPredicate(
+    (w) =>
+        w is CustomPaint &&
+        w.foregroundPainter.runtimeType.toString() == '_RollPainter',
+  );
+  return (within == null
+          ? painter
+          : find.descendant(of: within, matching: painter))
+      .evaluate()
+      .isNotEmpty;
+}
+
+/// Every figure that is mid-roll, as its text and the characters rolling in it
+/// (the ones [DashRollingText] hides from its own text, a transparent span, to
+/// draw them moving). Two figures with the same text are two entries; a figure
+/// that stands still is not listed.
+List<(String, String)> rollingFigures(WidgetTester tester) {
+  final out = <(String, String)>[];
+  for (final e in find.byType(DashRollingText).evaluate()) {
+    final figure = find.byWidget(e.widget);
+    if (!rolling(tester, within: figure)) continue;
+    final text =
+        find
+                .descendant(of: figure, matching: find.byType(RichText))
+                .evaluate()
+                .first
+                .widget
+            as RichText;
+    out.add(((e.widget as DashRollingText).data, _hiddenChars(text.text)));
+  }
+  return out;
+}
+
+/// [rollingFigures] by text, for a test that has one figure of each.
+Map<String, String> rollingChars(WidgetTester tester) => {
+  for (final (data, chars) in rollingFigures(tester)) data: chars,
+};
+
+/// The characters of [span] drawn in a transparent colour.
+String _hiddenChars(InlineSpan span) {
+  final hidden = StringBuffer();
+  span.visitChildren((child) {
+    if (child is TextSpan &&
+        child.style?.color == const Color(0x00000000) &&
+        child.text != null) {
+      hidden.write(child.text);
+    }
+    return true;
+  });
+  return hidden.toString();
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:app_util/app_util.dart';
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../../core/ams/filament_mapping.dart';
 import '../../core/ams/filament_scope.dart';
 import '../../core/ams/inventory_override.dart';
 import '../../core/ams/job_cost.dart';
+import '../../core/app_context.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/format/filament_colour.dart';
 import '../../core/models/available_filament.dart';
@@ -29,6 +31,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../data/queue_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/copies_row.dart';
 import '../slicer/slice_providers.dart';
 import '../common/color_catalog.dart';
 import '../common/color_dot.dart';
@@ -93,6 +96,17 @@ class QueueEditScreen extends ConsumerStatefulWidget {
 /// What Save does: update an existing item, or create one from the form.
 enum QueueEditMode { edit, create }
 
+/// One row of a slot's filament list.
+typedef _FilamentOption = ({
+  String? value,
+  String label,
+  Color? swatch,
+  String? group,
+  String? meta,
+  bool warns,
+  String? blocked,
+});
+
 /// When the job should print. Only [QueueScheduleType.queue] can be staged with
 /// `manual_start`; the other two dispatch on their own terms.
 enum QueueScheduleType { asap, queue, scheduled }
@@ -103,6 +117,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   late int? _printerId;
   late String? _targetModel;
   late String? _targetLocation;
+
+  /// More models the job may run on (#2590), as the chips or the job name them.
+  late final Set<String> _extraModels;
+
+  /// Narrows the printer list only; nothing of it is sent.
+  String? _printerLocation;
 
   // Filament mapping (printer mode). Null = auto/unchanged.
   late List<int>? _amsMapping;
@@ -168,7 +188,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
   late bool _requireManualStart;
 
   /// The cost center the user picked; null until they do, and then the form
-  /// follows [_selectedCostCenter]'s fallback. Starts at the item's own.
+  /// follows [_shownCostCenterId]'s fallback. Starts at the item's own.
   late int? _costCenterId = widget.item.costCenterId;
 
   /// [awaitingReviewProvider] as [_submit] found it, for the payload builders
@@ -200,6 +220,11 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         ? it.targetModel
         : it.slicedForModel;
     _targetLocation = it.targetLocation;
+    // They were picked for the stored target, not for a replaced one.
+    _extraModels = {
+      if (_targetModel == it.targetModel)
+        for (final m in it.extraTargetModels) m.toLowerCase(),
+    };
     _amsMapping = it.amsMapping;
     _plateId = it.plateId;
     // Editing shows the item's own toggles. A new job has none, so it starts
@@ -527,6 +552,14 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
               (value: true, label: anyLabel, icon: Icons.groups_outlined),
             ],
             onChanged: (v) => setState(() {
+              // Only the ticks on screen. A model with no chip (its printers
+              // off, the gate not settled) is kept while nothing else
+              // changes; a changed list drops it, as the server refuses it.
+              if (!v) {
+                _extraModels.removeAll(
+                  _extraCandidates(watch: false).map((m) => m.toLowerCase()),
+                );
+              }
               _modelMode = v;
               if (v) {
                 _targetModel ??= modelFixed
@@ -570,13 +603,28 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     }
     final sliced = widget.item.slicedForModel;
     final wrong = _wrongPrinterModel(watch: true);
+    final locations = _printerLocations(printers);
+    final location = locations.contains(_printerLocation)
+        ? _printerLocation
+        : null;
+    // The picked printer stays listed, so a pick is never hidden (web
+    // `displayPrinters`).
+    final listed = [
+      for (final p in printers)
+        if (location == null || p.location == location || p.id == _printerId) p,
+    ];
     // A select, not a tile per printer: a farm of twenty would be twenty tiles
     // between the toggle and the rest of the form. Typing narrows it by name.
-    return dashCombo<int>(
+    final picker = dashCombo<int>(
       context,
       id: 'queue_edit.printer_select',
       label: Text(l10n.queueEditPrinter),
       filterable: true,
+      // Name, model or IP, as the web's search (`PrinterSelector.tsx`).
+      searchText: (id) => [
+        for (final p in listed)
+          if (p.id == id) ...[p.name, ?p.model, ?p.ipAddress],
+      ].join('\n'),
       initialSelection: _printerId,
       errorText: wrong == null
           ? null
@@ -591,7 +639,103 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         _pickedSlots.clear();
         _printerId = id;
       }),
-      entries: [for (final p in printers) _printerEntry(l10n, t, p, sliced)],
+      entries: [for (final p in listed) _printerEntry(l10n, t, p, sliced)],
+    );
+    if (locations.length < 2) return picker;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        dashAnyOrOne<String>(
+          context,
+          id: 'queue_edit.printer_location',
+          label: Text(l10n.queueEditTargetLocation),
+          anyLabel: l10n.queueEditAnyLocation,
+          selected: location,
+          options: [for (final loc in locations) (loc, loc)],
+          onPick: (v) => setState(() => _printerLocation = v),
+        ),
+        const SizedBox(height: DashSpace.md),
+        picker,
+      ],
+    );
+  }
+
+  List<String> _printerLocations(List<Printer> printers) => <String>{
+    for (final p in printers)
+      if (p.location != null && p.location!.isNotEmpty) p.location!,
+  }.toList()..sort();
+
+  /// The models the job may also run on, offered only where the server takes
+  /// them: not to a job with versions, which names a model for each.
+  List<String> _extraCandidates({required bool watch}) {
+    final offered = watch
+        ? ref.watch(queueExtraModelsProvider)
+        : ref.read(queueExtraModelsProvider);
+    if (!offered.orFalse || !_modelMode || widget.item.isCrossModel) {
+      return const [];
+    }
+    final printers = watch
+        ? ref.watch(printerListProvider)
+        : ref.read(printerListProvider);
+    return extraTargetCandidates(
+      target: _targetModel,
+      slicedFor: widget.item.slicedForModel,
+      // The server refuses a model with no active printer.
+      models: distinctPrinterModels(
+        (printers.value ?? const <Printer>[]).where((p) => p.isActive != false),
+      ),
+    );
+  }
+
+  List<String> _pickedExtras() => [
+    for (final m in _extraCandidates(watch: false))
+      if (_extraModels.contains(m.toLowerCase())) m,
+  ];
+
+  /// Only a change is sent, so saving something else keeps a model whose
+  /// printers are off for now.
+  Object? get _extraModelsUpdate {
+    if (!ref.read(queueExtraModelsProvider).orFalse || !_modelMode) {
+      return kQueueUpdateUnset;
+    }
+    final stored = _targetModel == widget.item.targetModel
+        ? {for (final m in widget.item.extraTargetModels) m.toLowerCase()}
+        : const <String>{};
+    return setEquals(stored, _extraModels)
+        ? kQueueUpdateUnset
+        : _pickedExtras();
+  }
+
+  Widget _extraModelsPicker(AppLocalizations l10n, DashTokens t) {
+    final candidates = _extraCandidates(watch: true);
+    if (candidates.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DashSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.queueEditAlsoPrintOn,
+            style: t.bodyPlain.copyWith(color: t.textSecondary),
+          ),
+          Wrap(
+            spacing: DashSpace.sm,
+            runSpacing: DashSpace.sm,
+            children: [
+              for (final m in candidates)
+                FilterChip(
+                  label: Text(m),
+                  selected: _extraModels.contains(m.toLowerCase()),
+                  onSelected: (on) => setState(
+                    () => on
+                        ? _extraModels.add(m.toLowerCase())
+                        : _extraModels.remove(m.toLowerCase()),
+                  ),
+                ).tagged('queue_edit.extra_model'),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -638,6 +782,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     bool modelFixed,
   ) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!modelFixed && models.isNotEmpty)
           Padding(
@@ -650,6 +795,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
                   ? _targetModel
                   : null,
               onSelected: (v) => setState(() {
+                if (v != _targetModel) _extraModels.clear();
                 _targetModel = v;
                 _dropOverridesOnRetarget(plateChanged: false);
               }),
@@ -666,6 +812,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
               ],
             ),
           ),
+        _extraModelsPicker(l10n, t),
         dashAnyOrOne<String>(
           context,
           id: 'queue_edit.target_location',
@@ -733,16 +880,26 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       costCenterAllowsCreate(_costCenterState(watch: true).step) ||
       !_costCenterRequired;
 
-  /// The center Save sends: what the user picked if it is still on offer, else
-  /// the web's default. Null when there is nothing to choose from.
-  CostCenter? _selectedCostCenter(List<CostCenter> centers) =>
-      selectedCostCenter(centers, _costCenterId);
+  /// The center an edit keeps until another is picked.
+  int? get _storedCostCenterId =>
+      widget._isCreate ? null : widget.item.costCenterId;
 
-  /// `cost_center_id` for the write, or null to leave the key out: on a server
-  /// without billing, where the field is not read, and wherever there is no
-  /// center to offer — an item that already has one keeps it server-side.
-  int? get _costCenterPayload =>
-      _selectedCostCenter(_costCenterState(watch: false).centers)?.id;
+  /// The center the form shows: the pick while it is on offer, else the item's
+  /// own, else the web's default. The item's own may be missing from [centers]:
+  /// the editor need not be allowed to bill it.
+  int? _shownCostCenterId(List<CostCenter> centers) =>
+      centers.any((c) => c.id == _costCenterId)
+      ? _costCenterId
+      : _storedCostCenterId ?? selectedCostCenter(centers, null)?.id;
+
+  /// `cost_center_id` for the write, or null to leave the key out: where there
+  /// is no center to offer, and on an edit that keeps the item's own. No server
+  /// moves the job then; one before 1.4.1 refuses the edit if the editor may not
+  /// bill that center.
+  int? get _costCenterPayload {
+    final id = _shownCostCenterId(_costCenterState(watch: false).centers);
+    return id == _storedCostCenterId ? null : id;
+  }
 
   /// Why the job cannot be saved, said before the form is filled in. Only for
   /// a job that needs a center: an item that has one is not blocked by this.
@@ -785,6 +942,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         ],
       ),
       CostCenterStep.pick => _costCenterPicker(l10n, t, state.centers),
+      // As the web: the job's center is shown to an editor with none to offer.
+      CostCenterStep.none || CostCenterStep.refused
+          when _storedCostCenterId != null =>
+        _costCenterPicker(l10n, t, const []),
       _ => null,
     };
     return body == null
@@ -801,29 +962,35 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     DashTokens t,
     List<CostCenter> centers,
   ) {
-    final selected = _selectedCostCenter(centers);
+    final shown = _shownCostCenterId(centers);
+    // Null for a kept center that is not listed: nothing is known of its budget.
+    final selected = centers.where((c) => c.id == shown).firstOrNull;
+    final stored = _storedCostCenterId;
+    final storedListed = centers.any((c) => c.id == stored);
     String label(CostCenter c) =>
         c.isPrivate ? l10n.queueCostCenterPersonal(c.name) : c.name;
+    DropdownMenuEntry<int> entry(int id, String text) => DropdownMenuEntry(
+      value: id,
+      label: text,
+      // A center's name is the user's own words, so every row is one id — see
+      // `dashAnyOrOne`.
+      labelWidget: logTag('queue_edit.cost_center.option', Text(text)),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         dashCombo<int>(
           context,
           id: 'queue_edit.cost_center',
-          initialSelection: selected?.id,
+          // The menu keeps its text while the selection stands, but a refresh
+          // that lists the stored center renames its row.
+          fieldKey: ValueKey(storedListed),
+          initialSelection: shown,
           onSelected: (v) => setState(() => _costCenterId = v),
           entries: [
-            for (final c in centers)
-              DropdownMenuEntry(
-                value: c.id,
-                label: label(c),
-                // A center's name is the user's own words, so every row is one
-                // id — see `dashAnyOrOne`.
-                labelWidget: logTag(
-                  'queue_edit.cost_center.option',
-                  Text(label(c)),
-                ),
-              ),
+            if (stored != null && !storedListed)
+              entry(stored, widget.item.costCenterName ?? '#$stored'),
+            for (final c in centers) entry(c.id, label(c)),
           ],
         ),
         if (selected?.budget == CostCenterBudget.none)
@@ -920,20 +1087,13 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text(l10n.queueEditCopies, style: t.body)),
-                  DashStepper(
-                    value: _copies,
-                    min: 1,
-                    max: _maxCopies,
-                    onChanged: (v) => setState(() => _copies = v),
-                    lessTooltip: l10n.copiesLess,
-                    moreTooltip: l10n.copiesMore,
-                    lessId: 'queue_edit.copies_down',
-                    moreId: 'queue_edit.copies_up',
-                  ),
-                ],
+              CopiesRow(
+                lessId: 'queue_edit.copies_down',
+                moreId: 'queue_edit.copies_up',
+                label: l10n.queueEditCopies,
+                value: _copies,
+                max: _maxCopies,
+                onChanged: (v) => setState(() => _copies = v),
               ),
               // What more than one copy turns into — said only once it does,
               // and across the card rather than squeezed beside the stepper.
@@ -1372,10 +1532,10 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Dropdown<String?>(
+          _FilamentCombo(
+            key: ValueKey(req.slotId),
             label: l10n.queueEditSlotLabel('${req.slotId}', typeLabel),
             value: choices.selected,
-            placeholder: l10n.queueEditOriginal,
             items: [
               (
                 value: null,
@@ -1972,8 +2132,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
     // The button is disabled only from the next frame on.
     if (_saving) return;
     final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
 
     // A job with versions has no target to be missing.
     final pickedTarget = !widget.item.isCrossModel;
@@ -2010,11 +2169,12 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       // Editing an existing item is about THAT item — treating it as "what I print
       // with" would let a one-off tweak follow the user into every later job.
       if (widget._isCreate && result.isOk) {
-        await ref.read(settingsRepositoryProvider).savePrintOptions(_options);
+        await providers
+            .read(settingsRepositoryProvider)
+            .savePrintOptions(_options);
       }
 
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
       final ok = !widget._isCreate
           ? l10n.queueEditSaved
           : (_orderRefused
@@ -2023,7 +2183,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       snackQueueOutcome(messenger, result, l10n, ok: ok);
       // Create pops `true` — its caller (a list of archives or files) refreshes
       // what it shows only when something was really added.
-      if (result.isOk) navigator.pop(widget._isCreate);
+      if (mounted && result.isOk) {
+        closeOwnRoute(context, widget._isCreate);
+      }
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;
@@ -2254,6 +2416,9 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
         : _modelMode
         ? _targetModel
         : null,
+    extraTargetModels: widget.item.isCrossModel
+        ? kQueueUpdateUnset
+        : _extraModelsUpdate,
     targetLocation: widget.item.isCrossModel
         ? kQueueUpdateUnset
         : _modelMode
@@ -2334,6 +2499,7 @@ class _QueueEditScreenState extends ConsumerState<QueueEditScreen> {
       confirmOutcomeSticky: _confirmOutcomeSticky,
       buildOptions: () => QueueCreateOptions(
         targetModel: _modelMode ? _targetModel : null,
+        extraTargetModels: _pickedExtras(),
         targetLocation: _modelMode ? _targetLocation : null,
         filamentOverrides: _modelMode
             ? _buildFilamentOverrides()
@@ -2461,201 +2627,139 @@ class _CheckRow extends StatelessWidget {
   }
 }
 
-/// Anchored dropdown built on [MenuAnchor] — a real popup below the field, with
-/// full control over shape/background/width so it matches the app instead of
-/// the default squared grey Material menu. `T` may be nullable (a null-valued
-/// item is a valid choice, unlike [PopupMenuButton] which treats null as
-/// cancel).
-class _Dropdown<T> extends StatelessWidget {
-  const _Dropdown({
+/// The row that keeps the file's own filament. Not null: the menu also answers
+/// null to an Enter with no row highlighted, which must change nothing.
+const _originalRow = '';
+
+/// The filament a slot prints with. A heading is a row that cannot be picked; a
+/// refused filament is listed with the reason in the place of its stock line.
+class _FilamentCombo extends StatefulWidget {
+  const _FilamentCombo({
+    super.key,
     required this.label,
     required this.value,
     required this.items,
     required this.onChanged,
-    this.placeholder = '—',
   });
 
   final String label;
-  final T value;
-  final String placeholder;
-  final List<
-    ({
-      T value,
-      String label,
-      Color? swatch,
-      String? group,
-      String? meta,
-      bool warns,
-      String? blocked,
-    })
-  >
-  items;
-  final ValueChanged<T> onChanged;
+  final String? value;
+  final List<_FilamentOption> items;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  State<_FilamentCombo> createState() => _FilamentComboState();
+}
+
+class _FilamentComboState extends State<_FilamentCombo> {
+  final _text = TextEditingController();
+
+  _FilamentOption? _picked(_FilamentCombo of) =>
+      of.items.where((it) => it.value == of.value).firstOrNull;
+
+  /// The menu writes the field only when the picked value changes, and a row can
+  /// be renamed under the same value: colour names arrive, headings appear,
+  /// another plate has another filament in this slot.
+  @override
+  void didUpdateWidget(_FilamentCombo old) {
+    super.didUpdateWidget(old);
+    final label = _picked(widget)?.label ?? '';
+    if (label != (_picked(old)?.label ?? '')) _text.text = label;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
-    final current = items.where((it) => it.value == value).firstOrNull;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return MenuAnchor(
-          crossAxisUnconstrained: false,
-          style: MenuStyle(
-            backgroundColor: WidgetStatePropertyAll(t.overlaySurface),
-            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            elevation: const WidgetStatePropertyAll(DashElevation.raised),
-            padding: const WidgetStatePropertyAll(
-              EdgeInsets.symmetric(vertical: DashSpace.sm),
+    final items = widget.items;
+    final swatch = _picked(widget)?.swatch;
+    return dashCombo<String>(
+      context,
+      id: 'queue_edit.picker',
+      label: Text(widget.label),
+      controller: _text,
+      initialSelection: widget.value ?? _originalRow,
+      maxLines: null,
+      // "PLA" is part of "Original: PLA", which the search would highlight.
+      enableSearch: false,
+      leadingIcon: swatch == null
+          ? null
+          : Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: ColorDot(color: swatch, size: DashSize.d20),
             ),
-            shape: WidgetStatePropertyAll(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(DashRadius.lg),
-                side: BorderSide(color: t.overlayBorder),
-              ),
-            ),
-            minimumSize: WidgetStatePropertyAll(Size(constraints.maxWidth, 0)),
-            maximumSize: WidgetStatePropertyAll(
-              Size(constraints.maxWidth, double.infinity),
-            ),
-          ),
-          menuChildren: [
-            for (final (i, it) in items.indexed) ...[
-              if (it.group != null && it.group != items[i - 1].group)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    DashSpace.md,
-                    DashSpace.md,
-                    DashSpace.md,
-                    DashSpace.xs,
-                  ),
-                  child: SectionLabel(it.group!),
-                ),
-              _menuItem(
-                t,
-                it.label,
-                it.swatch,
-                it.value == value,
-                () => onChanged(it.value),
-                meta: it.meta,
-                warns: it.warns,
-                blocked: it.blocked,
-              ),
-            ],
-          ],
-          builder: (context, controller, _) => _field(
-            t,
-            current?.label ?? placeholder,
-            current?.swatch,
-            isOpen: controller.isOpen,
-            onTap: () =>
-                controller.isOpen ? controller.close() : controller.open(),
-          ),
-        );
+      onSelected: (v) {
+        if (v != null) widget.onChanged(v == _originalRow ? null : v);
       },
+      entries: [
+        for (final (i, it) in items.indexed) ...[
+          if (it.group != null && it.group != items[i - 1].group)
+            DropdownMenuEntry(
+              // No row has this value, so a heading is never read as the pick.
+              value: 'heading:${it.group}',
+              label: it.group!,
+              enabled: false,
+              labelWidget: SectionLabel(it.group!),
+            ),
+          DropdownMenuEntry(
+            value: it.value ?? _originalRow,
+            label: it.label,
+            enabled: it.blocked == null,
+            leadingIcon: _mark(t, it),
+            labelWidget: _row(t, it).tagged(
+              'queue_edit.menu_item',
+              selected: it.value == widget.value,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
-  Widget _menuItem(
-    DashTokens t,
-    String label,
-    Color? swatch,
-    bool selected,
-    VoidCallback onTap, {
-    String? meta,
-    bool warns = false,
-    String? blocked,
-  }) {
-    // Listed, not selectable, with the reason in the place of the stock line.
-    final detail = blocked ?? meta;
-    return MenuItemButton(
-      onPressed: blocked == null ? onTap : null,
-      leadingIcon: swatch != null
-          ? ColorDot(
-              color: swatch,
-              size: DashSize.d20,
-              ring: selected ? t.accentGreenInk : null,
-            )
-          : Icon(
-              selected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-              size: DashIcon.md,
-              color: selected ? t.accentGreenInk : t.textTertiary,
-            ),
-      style: MenuItemButton.styleFrom(
-        foregroundColor: t.textPrimary,
-        textStyle: const TextStyle(
-          fontFamily: DashTokens.fontUi,
-          fontSize: DashFontSize.title,
-          fontWeight: DashWeight.semibold,
-        ),
-      ),
-      child: detail == null
-          ? Text(label)
-          : Padding(
-              padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(label),
-                  Text(
-                    detail,
-                    style: blocked != null
-                        ? t.labelSoft.copyWith(color: t.dangerInk)
-                        : warns
-                        ? t.labelSoft.copyWith(color: t.accentOrangeInk)
-                        : t.labelSoft,
-                  ),
-                ],
-              ),
-            ),
-    ).tagged('queue_edit.menu_item', selected: selected);
+  /// Which row is picked, by shape and not by a highlight alone.
+  Widget _mark(DashTokens t, _FilamentOption it) {
+    final selected = it.value == widget.value;
+    return it.swatch != null
+        ? ColorDot(
+            color: it.swatch!,
+            size: DashSize.d20,
+            ring: selected ? t.accentGreenInk : null,
+          )
+        : Icon(
+            selected
+                ? Icons.radio_button_checked
+                : Icons.radio_button_unchecked,
+            size: DashIcon.md,
+            color: selected ? t.accentGreenInk : t.textTertiary,
+          );
   }
 
-  Widget _field(
-    DashTokens t,
-    String text,
-    Color? swatch, {
-    required bool isOpen,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: t.groupCard,
-      borderRadius: BorderRadius.circular(DashRadius.md),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(DashRadius.md),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: DashSpace.lg,
-            vertical: DashSpace.md,
+  Widget _row(DashTokens t, _FilamentOption it) {
+    final detail = it.blocked ?? it.meta;
+    if (detail == null) return Text(it.label);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: DashSpace.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(it.label),
+          Text(
+            detail,
+            style: it.blocked != null
+                ? t.labelSoft.copyWith(color: t.dangerInk)
+                : it.warns
+                ? t.labelSoft.copyWith(color: t.accentOrangeInk)
+                : t.labelSoft,
           ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(DashRadius.md),
-            border: Border.all(color: t.groupCardBorder),
-          ),
-          child: Row(
-            children: [
-              if (swatch != null) ...[
-                ColorDot(color: swatch, size: DashSize.d20),
-                const SizedBox(width: DashSpace.md),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: t.micro),
-                    const SizedBox(height: DashSpace.xs),
-                    Text(text, style: t.titleSm),
-                  ],
-                ),
-              ),
-              Icon(Icons.expand_more, color: t.textSecondary),
-            ],
-          ),
-        ),
-      ).tagged('queue_edit.picker', expanded: isOpen),
+        ],
+      ),
     );
   }
 }

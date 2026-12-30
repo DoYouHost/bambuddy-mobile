@@ -388,4 +388,12 @@ void main() {
     expect(highFlowFromCode('X9'), isFalse);
     expect(highFlowFromCode(' hh00 '), isTrue);
   });
+
+  test('a volume type names a flow only by its exact name', () {
+    expect(nozzleFlowOfVolumeType(' high flow '), NozzleFlow.highFlow);
+    expect(nozzleFlowOfVolumeType('TPU High Flow'), NozzleFlow.tpuHighFlow);
+    for (final other in [null, '', 'High', 'High Flow 2', 'HH01']) {
+      expect(nozzleFlowOfVolumeType(other), isNull, reason: '$other');
+    }
+  });
 }

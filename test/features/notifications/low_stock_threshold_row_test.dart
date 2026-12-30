@@ -288,7 +288,12 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byType(NotificationSettingsScreen)),
       );
-      container.read(serverSettingsProvider.notifier).adopt(const {});
+      container
+          .read(serverSettingsProvider.notifier)
+          .adopt(
+            const {},
+            from: container.read(serverSettingsRepositoryProvider),
+          );
       await tester.pumpAndSettle();
       await tester.tap(
         find.text(

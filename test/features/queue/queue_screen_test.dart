@@ -803,7 +803,10 @@ void main() {
             ),
           ),
           requirePlateClearProvider.overrideWithValue(const AsyncData(false)),
-          printerStatusesProvider.overrideWith(_CleanPlateStatuses.new),
+          printerStatusesProvider.overrideWith(
+            () =>
+                FixedStatuses.of(const [PrinterStatus(id: 1, connected: true)]),
+          ),
         ],
         child: plApp(const QueueScreen()),
       ),
@@ -919,7 +922,14 @@ void main() {
           // the branch that sends a request before the start does.
           requirePlateClearProvider.overrideWithValue(gate),
           printerStatusesProvider.overrideWith(
-            statuses ?? _DirtyPlateStatuses.new,
+            statuses ??
+                () => FixedStatuses.of(const [
+                  PrinterStatus(
+                    id: 1,
+                    connected: false,
+                    awaitingPlateClear: true,
+                  ),
+                ]),
           ),
           if (printersRepository != null)
             printersRepositoryProvider.overrideWithValue(printersRepository),
@@ -1035,7 +1045,7 @@ void main() {
         screen(
           gate: const AsyncValue.data(true),
           printers: () => held.future,
-          statuses: _NoStatuses.new,
+          statuses: FixedStatuses.new,
           printersRepository: repo,
         ),
       );
@@ -1056,7 +1066,7 @@ void main() {
       await tester.pumpWidget(
         screen(
           policy: false,
-          statuses: _NoStatuses.new,
+          statuses: FixedStatuses.new,
           printersRepository: repo,
         ),
       );
@@ -1171,19 +1181,6 @@ void main() {
   });
 }
 
-/// A plate the scheduler is waiting on, on a printer that is not reachable.
-class _CleanPlateStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {
-    1: PrinterStatus(id: 1, connected: true),
-  };
-}
-
-class _NoStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-}
-
 /// Answers each status fetch with the next flag of the script, then the last.
 class _ScriptedStatuses extends PrintersRepository {
   _ScriptedStatuses(this._script) : super(Dio());
@@ -1202,13 +1199,6 @@ class _ScriptedStatuses extends PrintersRepository {
       awaitingPlateClear: awaiting,
     );
   }
-}
-
-class _DirtyPlateStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {
-    1: PrinterStatus(id: 1, connected: false, awaitingPlateClear: true),
-  };
 }
 
 /// Holds the plate-clear acknowledgement open until a test answers it.

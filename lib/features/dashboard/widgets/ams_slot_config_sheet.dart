@@ -11,6 +11,7 @@ import '../../../core/ams/preset_colours.dart';
 import '../../../core/ams/printer_model_match.dart';
 import '../../../core/ams/slot_configuration.dart';
 import '../../../core/api/action_outcome.dart';
+import '../../../core/app_context.dart';
 import '../../../core/diagnostics/filament_material.dart';
 import '../../../core/format/filament_colour.dart';
 import '../../../core/models/ams_filament_preset.dart';
@@ -1037,9 +1038,8 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
 
   /// Runs a command, closes the sheet and reports the outcome.
   ///
-  /// Closing first, like the load/unload actions: the printer takes seconds to
-  /// act and its answer arrives over the socket, so there is nothing here left
-  /// to watch. The saved mapping is invalidated either way — a failed write may
+  /// It closes on the server's answer, not the printer's: that one takes
+  /// seconds and arrives over the socket. The saved mapping is invalidated either way — a failed write may
   /// still have cleared it.
   ///
   /// [succeeded] is a callback, not a string, because what "it worked" should
@@ -1049,13 +1049,12 @@ class _AmsSlotConfigSheetState extends ConsumerState<AmsSlotConfigSheet> {
     Future<ActionOutcome> Function() send,
     String Function() succeeded,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    final (:providers, :messenger) = detachFrom(context);
+    final target = widget.target;
     final outcome = await send();
-    ref.invalidate(slotPresetProvider(widget.target.key));
-    ref.invalidate(slotPresetsProvider(widget.target.printerId));
-    if (!mounted) return;
-    navigator.pop();
+    providers.invalidate(slotPresetProvider(target.key));
+    providers.invalidate(slotPresetsProvider(target.printerId));
+    if (mounted) closeOwnRoute(context);
     messenger.snack(outcome.messageFor(l10n) ?? succeeded());
   }
 

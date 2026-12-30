@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
+import '../../core/app_context.dart';
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/trash_file.dart';
 import '../../core/theme/dash_theme.dart';
@@ -78,18 +79,14 @@ class TrashScreen extends ConsumerWidget {
     AppLocalizations l10n,
     TrashFile file,
   ) async {
+    final (:providers, :messenger) = detachFrom(context);
     try {
       await ref.read(libraryRepositoryProvider).restoreFromTrash(file.id);
-      ref.invalidate(libraryTrashProvider);
-      ref.invalidate(fileManagerProvider);
-      if (context.mounted) ScaffoldMessenger.of(context).snack(l10n.fmRestored);
+      providers.invalidate(libraryTrashProvider);
+      providers.invalidate(fileManagerProvider);
+      messenger.snack(l10n.fmRestored);
     } on AppApiException catch (e) {
-      showApiFailure(
-        context.mounted ? ScaffoldMessenger.of(context) : null,
-        e,
-        l10n,
-        action: 'trash.restore',
-      );
+      showApiFailure(messenger, e, l10n, action: 'trash.restore');
     }
   }
 
@@ -143,20 +140,14 @@ class TrashScreen extends ConsumerWidget {
       confirmLabel: l10n.fmHardDelete,
       destructive: true,
     );
-    if (!ok) return;
+    if (!ok || !context.mounted) return;
+    final (:providers, :messenger) = detachFrom(context);
     try {
       await write(ref.read(libraryRepositoryProvider));
-      ref.invalidate(libraryTrashProvider);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).snack(l10n.fmDeletedForever);
-      }
+      providers.invalidate(libraryTrashProvider);
+      messenger.snack(l10n.fmDeletedForever);
     } on AppApiException catch (e) {
-      showApiFailure(
-        context.mounted ? ScaffoldMessenger.of(context) : null,
-        e,
-        l10n,
-        action: action,
-      );
+      showApiFailure(messenger, e, l10n, action: action);
     }
   }
 }

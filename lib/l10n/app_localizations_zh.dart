@@ -2166,9 +2166,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => '即将完成';
-
-  @override
   String get demoSettingsSection => '演示';
 
   @override
@@ -3463,7 +3460,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inventoryLabelsShare => '分享 PDF 而不打印';
 
   @override
-  String get inventoryLabelsPickTemplate => '选择要打印的标签尺寸：';
+  String get inventoryLabelsPickTemplate => '打印到什么上面？';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -11517,9 +11514,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get labelServerPrintNote => '将在标签打印机上以黑白打印。';
 
   @override
-  String get labelServerPrintMono => '标签打印机始终以黑白打印。';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return '标签打印机装的是 $media 标签带。';
   }
@@ -12236,4 +12230,563 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed => '最大体积速度';
+
+  @override
+  String get certProblemTitle => '证书问题';
+
+  @override
+  String get certCauseWrongAddress => '证书对应的是另一个地址';
+
+  @override
+  String get certCauseExpired => '证书已过期';
+
+  @override
+  String get certCauseNotYetValid => '证书尚未生效';
+
+  @override
+  String get certCauseIncompleteChain => '服务器没有发送完整的证书链';
+
+  @override
+  String get certCauseUnknownIssuer => '此手机不信任该签发机构';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return '服务器发送的证书签发给 $name，而你连接的是 $host。请改用该名称。';
+  }
+
+  @override
+  String get certHintWrongAddressNoName => '证书签发给的名称与你连接时使用的不同。请使用证书中的名称。';
+
+  @override
+  String get certHintIncompleteChain =>
+      '服务器只发送了自己的证书，还应发送完整证书链：请使用 fullchain.pem 而不是 cert.pem。';
+
+  @override
+  String get certHintUnknownIssuer =>
+      '如果这是你自己的证书颁发机构，请导入它的证书。服务器遗漏中间证书时，公共机构的证书也会出同样的问题。';
+
+  @override
+  String certHintExpired(String date) {
+    return '已于 $date 过期。请检查服务器和这部手机的时钟。';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return '将于 $date 生效。请检查这部手机的时钟。';
+  }
+
+  @override
+  String get certHintOther => '此手机无法验证该证书。请与你期望的证书对比。';
+
+  @override
+  String get certSheetSent => '服务器发送的内容';
+
+  @override
+  String get certIssuedTo => '签发给';
+
+  @override
+  String get certIssuedBy => '签发者';
+
+  @override
+  String get certValid => '有效期';
+
+  @override
+  String get certFingerprint => '指纹 (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => '复制指纹';
+
+  @override
+  String get certFingerprintCopied => '已复制指纹';
+
+  @override
+  String get certViewNote => '查看证书并不代表信任它。';
+
+  @override
+  String get certUnavailable => '无法从服务器读取证书。';
+
+  @override
+  String get certHintClock => '请检查服务器和这部手机的时钟。';
+
+  @override
+  String get queueSettingsWakeTitle => '为等待确认打印板的打印机开机';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      '针对排在某一台打印机上的任务。关闭：已关机的打印机会一直保持关机，直到确认打印板。开启：仍会开机，例如通过摄像头检查打印板。';
+
+  @override
+  String get archiveSettingsTitle => '归档';
+
+  @override
+  String get serverSettingsArchiveSubtitle => '保存在打印机上的延时摄影';
+
+  @override
+  String get archiveDeleteTimelapseTitle => '从打印机删除延时摄影';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      '延时摄影存入归档并核对大小后，会从打印机存储中删除。关闭则把视频保留在打印机上。';
+
+  @override
+  String get sliceOnePerPlate => '每块打印板一个文件';
+
+  @override
+  String get sliceOnePerPlateHint => '每块打印板单独保存为带编号的文件。';
+
+  @override
+  String get sliceAllPlatesSeparateHint => '耗材覆盖项目的全部槽位。';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return '将 $count 块打印板切分为单独的文件';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return '已保存为 $count 个文件';
+  }
+
+  @override
+  String get queueEditAlsoPrintOn => '同时可在以下机型打印';
+
+  @override
+  String sliceObjectCount(int count) {
+    return '编辑数：$count';
+  }
+
+  @override
+  String get sliceObjectNoSource => '此归档未保存切片前的源模型，几何控制不可用。';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return '模型 $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty => '未在此文件中找到可旋转的模型。';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return '$axis 轴旋转角度（度）';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return '绕 $axis 轴旋转 −$degrees 度';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return '绕 $axis 轴旋转 +$degrees 度';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return '$axis 轴位置（mm）';
+  }
+
+  @override
+  String get sliceObjectReset => '重置模型';
+
+  @override
+  String get sliceObjectResetAll => '重置所有更改';
+
+  @override
+  String get sliceObjectRotate => '旋转';
+
+  @override
+  String get sliceObjectMove => '移动';
+
+  @override
+  String get sliceObjectDegreesHint => '角度会在文件保存的朝向基础上叠加，并按 X、Y、Z 的顺序应用。';
+
+  @override
+  String get sliceObjectOrientLocked => '预览和切片期间的旋转由自动摆正控制。手动旋转将暂时被忽略。';
+
+  @override
+  String get sliceObjectArrangeLocked => '预览和切片期间的摆放由自动排布控制。手动移动将暂时被忽略。';
+
+  @override
+  String get sliceObjects => '旋转和移动模型';
+
+  @override
+  String get sliceObjectsDone => '完成';
+
+  @override
+  String get sliceModelError => '无法加载模型';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return '服务器未提供模型文件（$status）。';
+  }
+
+  @override
+  String get labelGroupPrinter => '标签打印机';
+
+  @override
+  String get labelGroupSheet => '不干胶纸张，普通打印机';
+
+  @override
+  String get labelGroupAms => 'AMS 支架';
+
+  @override
+  String get labelMoreOptions => '更多选项';
+
+  @override
+  String get labelServerPrinterSetUp => '设置服务器打印机';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint => '每页一张；请用 DYMO 驱动打印。';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 英寸';
+
+  @override
+  String stepLower(String step) {
+    return '降低 $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return '升高 $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return '减少 $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return '增加 $step';
+  }
+
+  @override
+  String get dryTempLess => '温度：降低 1°C';
+
+  @override
+  String get dryTempMore => '温度：升高 1°C';
+
+  @override
+  String get dryTimeLess => '时间：缩短一小时';
+
+  @override
+  String get dryTimeMore => '时间：延长一小时';
+
+  @override
+  String get colorNameTeal => '蓝绿色';
+
+  @override
+  String get colorWheelHint => '色轮。也可以直接输入 HEX 颜色代码';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': '水滴',
+      'flame': '火焰',
+      'ruler': '直尺',
+      'sparkles': '闪光',
+      'square': '方形',
+      'cable': '线缆',
+      'wrench': '扳手',
+      'calendar': '日历',
+      'timer': '计时器',
+      'cog': '齿轮',
+      'fan': '风扇',
+      'zap': '闪电',
+      'wind': '风',
+      'thermometer': '温度计',
+      'layers': '图层',
+      'box': '盒子',
+      'target': '靶心',
+      'refreshcw': '刷新',
+      'settings': '设置',
+      'filter': '过滤器',
+      'circledot': '圆圈中的点',
+      'globe': '地球',
+      'link': '链接',
+      'externallink': '外部链接',
+      'book': '书',
+      'filetext': '文档',
+      'home': '房屋',
+      'star': '星形',
+      'heart': '心形',
+      'bookmark': '书签',
+      'shoppingcart': '购物车',
+      'music': '音符',
+      'video': '视频',
+      'image': '图片',
+      'camera': '相机',
+      'map': '地图',
+      'compass': '指南针',
+      'coffee': '咖啡',
+      'gift': '礼物',
+      'cloud': '云',
+      'database': '数据库',
+      'folder': '文件夹',
+      'mail': '信封',
+      'phone': '电话',
+      'user': '人物',
+      'users': '多人',
+      'server': '服务器',
+      'terminal': '终端',
+      'code': '代码',
+      'other': '图标',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sliceCopies => '盘面份数';
+
+  @override
+  String get sliceCopiesHint => '切片器在同一热床上排布。放不下时切片失败。';
+
+  @override
+  String get sliceObjectCopiesLocked => '副本由切片软件排布，手动移动将被忽略。';
+
+  @override
+  String get airPurifier => '空气净化器';
+
+  @override
+  String get airPurifierFan => '风扇';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm 转/分';
+  }
+
+  @override
+  String get airPurifierFilterUsed => '滤芯已用';
+
+  @override
+  String get airPurifierModeMax => '最大';
+
+  @override
+  String get airPurifierModeStandard => '标准';
+
+  @override
+  String get airPurifierModeSilent => '静音';
+
+  @override
+  String get airPurifierModeOff => '关闭';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle => '开始扫描的重量';
+
+  @override
+  String get scanStartWeight => '开始扫描重量';
+
+  @override
+  String get scanStartWeightDesc => '更轻的物品会被忽略，例如防尘盖。';
+
+  @override
+  String get scanStartWeightFailed => '无法保存重量';
+
+  @override
+  String get scanStartWeightLess => '减少重量';
+
+  @override
+  String get scanStartWeightMore => '增加重量';
+
+  @override
+  String get spoolbuddyNone => '没有支持此设置的 SpoolBuddy';
+
+  @override
+  String get liveviewChamber => '腔体';
+
+  @override
+  String liveviewNow(String camera) {
+    return '实时画面：$camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return '正在切换到$camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return '实时画面：$camera。Bambu Studio 和 Handy 也已切换。';
+  }
+
+  @override
+  String get liveviewNotConfirmed => '打印机未确认切换，可能正忙。';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return '实时画面已在别处切换：$camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => '故障检测摄像头';
+
+  @override
+  String get editPrinterDetectionCameraHelp => '此摄像头处于实时画面时，检测才会运行。';
+
+  @override
+  String get editPrinterDetectionAtStart => '打印时启用该摄像头';
+
+  @override
+  String get editPrinterDetectionAtStartHelp => 'Bambu Studio 和 Handy 也会切换。';
+
+  @override
+  String get aiDetectionPaused => '检测已暂停';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return '故障检测使用“$wanted”摄像头，但当前实时画面是“$live”。';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return '切换到：$camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return '改用检测摄像头：$camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => '实时画面保持不变。';
+
+  @override
+  String get plateCheckTitle => '打印板检查';
+
+  @override
+  String get plateCheckSwitch => '打印前检查';
+
+  @override
+  String get plateCheckSwitchHint => '打印板上有物体时，服务器会暂停打印。';
+
+  @override
+  String get plateCheckEmpty => '打印板看起来是空的';
+
+  @override
+  String get plateCheckNotEmpty => '打印板上有物体';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return '差异：$difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return '可信度：$confidence';
+  }
+
+  @override
+  String get plateCheckNow => '立即检查';
+
+  @override
+  String get plateCheckRunning => '正在检查打印板';
+
+  @override
+  String get plateCheckEditArea => '更改区域';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return '空打印板照片（$count/$max）';
+  }
+
+  @override
+  String get plateCheckUnnamed => '未命名';
+
+  @override
+  String get plateCheckAddPhoto => '添加照片';
+
+  @override
+  String get plateCheckFirstTitle => '拍一张空打印板的照片';
+
+  @override
+  String get plateCheckFirstBody => '请先清空打印板。服务器会在每次打印前将打印板与这张照片比较。';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return '此摄像头还没有照片：$camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => '拍照';
+
+  @override
+  String get plateCheckPhotoSaved => '照片已保存';
+
+  @override
+  String get plateCheckPhotoFailed => '照片未能保存';
+
+  @override
+  String get plateCheckDeleteTitle => '删除这张照片？';
+
+  @override
+  String get plateCheckDeleteBody => '服务器将不再用它与打印板比较。';
+
+  @override
+  String get plateCheckArea => '打印板区域';
+
+  @override
+  String get plateCheckAreaHint => '拖动边框或其四角，使其只包含打印板。';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return '距左侧：$percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return '距顶部：$percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return '宽度：$percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return '高度：$percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => '无法检查打印板';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer 继续打印。原因：$reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => '摄像头没有画面';
+
+  @override
+  String get plateCheckBadFrame => '无法读取摄像头画面';
+
+  @override
+  String get plateCheckAnalysisFailed => '无法分析画面';
+
+  @override
+  String get plateCheckNoAnalysis => '服务器未安装图像分析';
+
+  @override
+  String get plateCheckNoPhoto => '没有空打印板的照片';
+
+  @override
+  String get plateCheckNoCameraPhoto => '当前实时摄像头还没有照片';
+
+  @override
+  String get plateCheckError => '意外错误';
+
+  @override
+  String get plateCheckListChanged => '照片列表刚刚刷新。请重试。';
 }

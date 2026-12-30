@@ -54,45 +54,26 @@ class _PlateClearBannerState extends ConsumerState<_PlateClearBanner> {
     final may = ref.watch(permissionProvider(Permissions.printersClearPlate));
     return Padding(
       padding: const EdgeInsets.only(top: DashSpace.md),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          DashSpace.lg,
-          DashSpace.md,
-          DashSpace.md,
-          DashSpace.md,
-        ),
-        decoration: t.tintBox(t.accentBlue),
-        child: Row(
-          children: [
-            Icon(
-              Icons.layers_clear_outlined,
-              size: DashIcon.md,
-              color: t.accentBlue,
-            ),
-            const SizedBox(width: DashSpace.sm),
-            Expanded(
-              child: Text(
-                l10n.plateClearBadge,
-                style: t.bodyPlain.copyWith(color: t.textPrimary),
-              ),
-            ),
-            // A checkmark rather than the full "mark plate as cleared": the
-            // sentence spelled the badge next to it out twice and left the badge
-            // itself two words wide on a 360 dp screen. The wording survives as
-            // the tooltip, which is also what a screen reader announces. Being
-            // disabled is how the card's other network buttons say "in flight"
-            // (see `_SmartPlugButton`), so no spinner of its own.
-            _HeaderIconButton(
-              id: 'printer.plate_clear',
-              icon: Icons.check_rounded,
-              tooltip: l10n.plateClearAction,
-              color: t.accentBlue,
-              borderColor: t.accentBlue.withValues(alpha: DashAlpha.scrim),
-              onPressed: _busy || !may || offer == ControlOffer.pending
-                  ? null
-                  : _clear,
-            ),
-          ],
+      child: DashBanner(
+        id: 'printer.plate_clear_banner',
+        title: l10n.plateClearBadge,
+        tone: DashBannerTone.info,
+        icon: Icons.layers_clear_outlined,
+        // A checkmark rather than the full "mark plate as cleared": the
+        // sentence spelled the badge next to it out twice and left the badge
+        // itself two words wide on a 360 dp screen. The wording survives as
+        // the tooltip, which is also what a screen reader announces. Being
+        // disabled is how the card's other network buttons say "in flight"
+        // (see `_SmartPlugButton`), so no spinner of its own.
+        trailing: _HeaderIconButton(
+          id: 'printer.plate_clear',
+          icon: Icons.check_rounded,
+          tooltip: l10n.plateClearAction,
+          color: t.accentBlue,
+          borderColor: t.accentBlue.withValues(alpha: DashAlpha.scrim),
+          onPressed: _busy || !may || offer == ControlOffer.pending
+              ? null
+              : _clear,
         ),
       ),
     );
@@ -2598,7 +2579,7 @@ class _SlotActions extends ConsumerWidget {
               controls,
               slot,
               loadTrayId,
-              beforeSend: () => Navigator.of(context).pop(),
+              beforeSend: () => closeOwnRoute(context),
             )
           : null,
       icon: const Icon(Icons.login, size: DashIcon.md),
@@ -2766,6 +2747,7 @@ Future<void> _runSlotAction(
   final messenger = ScaffoldMessenger.of(context);
   beforeSend?.call();
   final outcome = await action();
+  if (!messenger.mounted) return;
   final failure = switch (outcome) {
     ActionFailed(error: final ApiException e) => wordFailure?.call(e),
     _ => null,
@@ -3318,7 +3300,8 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       // Added on the server since this list was loaded — worth one refresh
       // before telling the user their label is unknown.
       await ref.read(inventoryProvider.notifier).refresh();
-      if (!mounted) return;
+      // Dismissed meanwhile: the user no longer wants the spool assigned.
+      if (!mounted || !ownRouteShown(context)) return;
       spool = scanned();
     }
     if (spool == null) {
@@ -3335,7 +3318,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
         from.trayId == slot.trayId) {
       // Already where it is being put. Nothing to send, and asking to move it
       // off itself would be nonsense.
-      Navigator.of(context).pop();
+      closeOwnRoute(context);
       messenger.snack(l10n.inventorySpoolAssigned);
       return;
     }
@@ -3356,7 +3339,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       final names = from.isExternalSpool
           ? await readExternalSlots(ref, from.printerId)
           : const ExternalSlotSettings();
-      if (!context.mounted) return;
+      if (!context.mounted || !ownRouteShown(context)) return;
       final fromLabel = [
         ?from.printerName,
         assignmentSlotLabel(l10n, from, names: names),
@@ -3371,7 +3354,7 @@ class _AssignSlotSheetState extends ConsumerState<_AssignSlotSheet> {
       if (!ok || !context.mounted) return;
     }
 
-    Navigator.of(context).pop();
+    closeOwnRoute(context);
     try {
       final outcome = await ref
           .read(inventoryProvider.notifier)

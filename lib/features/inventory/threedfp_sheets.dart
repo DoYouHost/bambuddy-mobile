@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -138,7 +139,7 @@ class _SearchState extends ConsumerState<_Search> {
     final full = filament.isSummary
         ? await ref.read(threedfpRepositoryProvider).filament(filament.id)
         : filament;
-    if (mounted) Navigator.of(context).pop(full);
+    if (mounted) closeOwnRoute(context, full);
   }
 
   Future<void> _asking(Future<void> Function() request) async {

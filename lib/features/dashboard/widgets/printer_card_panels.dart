@@ -253,7 +253,15 @@ class _PrintPanel extends ConsumerWidget {
     final progress = status.progress;
     final name = status.currentPrint ?? status.gcodeFile;
 
-    final meta = _printMeta(context, ref, l10n, status, printerId);
+    final paused = ref.watch(detectionPauseProvider(printerId)) != null;
+    final meta = _printMeta(
+      context,
+      ref,
+      l10n,
+      status,
+      printerId,
+      withAi: !paused,
+    );
 
     final stage = status.preparingStage;
     final showStage = stage != null;
@@ -298,7 +306,7 @@ class _PrintPanel extends ConsumerWidget {
           Row(
             children: [
               _CoverThumbnail(
-                coverUrl: status.isCalibration ? null : status.coverUrl,
+                coverUrl: status.isCalibration ? null : status.coverPath(),
               ),
               const SizedBox(width: DashSpace.md),
               Expanded(child: nameBlock),
@@ -326,6 +334,10 @@ class _PrintPanel extends ConsumerWidget {
           if (meta.isNotEmpty) ...[
             const SizedBox(height: DashSpace.md),
             PrintMetaRow(items: meta),
+          ],
+          if (paused) ...[
+            const SizedBox(height: DashSpace.sm),
+            DetectionPausedLink(printerId: printerId),
           ],
         ],
       ),
@@ -844,11 +856,18 @@ class _FanCell extends ConsumerWidget {
             style: tokens.micro,
           ),
           const SizedBox(height: DashSpace.xs),
-          Text(
-            '$shown%',
-            style: tokens.monoTitle.copyWith(
-              color: valueColor,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          // The speed rolls its changed digits, and the ink moves between
+          // neutral and blue over a tint when a fan starts or stops.
+          TweenAnimationBuilder<Color?>(
+            tween: ColorTween(end: valueColor),
+            duration: DashMotion.of(context, DashMotion.tint),
+            curve: DashMotion.curve,
+            builder: (context, ink, _) => DashRollingText(
+              '$shown%',
+              style: tokens.monoTitle.copyWith(
+                color: ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
@@ -911,15 +930,13 @@ class _FanControlSheetState extends ConsumerState<_FanControlSheet> {
 
   Future<void> _apply(int speed) async {
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
       final result = await ref
           .read(controlsProvider.notifier)
           .setFanSpeed(widget.printerId, widget.fan, speed);
-      if (!mounted) return;
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
       snackOutcome(messenger, result, l10n);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
@@ -962,8 +979,8 @@ class _FanControlSheetState extends ConsumerState<_FanControlSheet> {
                 presets: _presets,
                 presetLabel: (p) => '$p%',
                 idFor: (part) => 'fan.$part',
-                lessLabel: '−1%',
-                moreLabel: '+1%',
+                lessLabel: l10n.stepDecrease('1%'),
+                moreLabel: l10n.stepIncrease('1%'),
               ),
               const SizedBox(height: DashSpace.xl),
               Row(

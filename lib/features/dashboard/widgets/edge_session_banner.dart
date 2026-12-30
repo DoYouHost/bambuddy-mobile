@@ -1,4 +1,3 @@
-import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +9,7 @@ import '../../setup/edge_sign_in_screen.dart';
 import 'connection_banner.dart';
 
 /// Says Cloudflare Access stopped accepting the credential (#72) and offers the
-/// way out from the button: signing in again for a browser session, the sheet for
+/// way out from the banner: signing in again for a browser session, the sheet for
 /// a service token. Only while the saved credential is for the host that was
 /// refused: a banner for one the person has since replaced or removed would be
 /// stale news.
@@ -26,7 +25,7 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
 
   /// Held until the way out is over, so a second tap in the frame of the first
   /// cannot push a second screen. Lowered on the error path too, which is
-  /// rethrown: a bug in the app belongs in the report, and the button must not
+  /// rethrown: a bug in the app belongs in the report, and the banner must not
   /// stay dead behind it.
   Future<void> _fix(EdgeAccess saved) async {
     if (_busy) return;
@@ -70,11 +69,10 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
       ),
     };
     return ConnectionBanner(
+      id: id,
       message: message,
-      action: TextButton(
-        onPressed: _busy ? null : () => _fix(saved),
-        child: Text(label),
-      ).tagged(id),
+      actionLabel: label,
+      onAction: _busy ? null : () => _fix(saved),
     );
   }
 }

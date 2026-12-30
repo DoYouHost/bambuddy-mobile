@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +16,8 @@ import '../common/dash_async.dart';
 import '../common/device_files.dart';
 import 'project_common.dart';
 import 'project_cover_image.dart';
+import '../common/section_card.dart';
+import '../common/stat_row.dart';
 import 'project_detail_sections.dart';
 import 'project_form_screen.dart';
 import 'project_label_sheet.dart';
@@ -289,6 +289,7 @@ class _ProgressCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return SectionCard(
+      margin: projectCardMargin,
       icon: Icons.track_changes_outlined,
       title: l10n.projectStatProgress,
       child: Column(
@@ -387,11 +388,12 @@ class _ProgressRow extends StatelessWidget {
             runSpacing: DashSpace.xs,
             children: [
               Text(label, style: t.body),
-              Text(
+              DashRollingText(
                 trailing == null
                     ? '${percent.toStringAsFixed(0)}%'
                     : '${percent.toStringAsFixed(0)}% · $trailing',
                 style: t.monoLabel,
+                maxLines: null,
               ),
             ],
           ),
@@ -415,7 +417,7 @@ class _ProgressRow extends StatelessWidget {
   }
 }
 
-/// Three headline stat cards: print jobs, print time, filament used (+ extras).
+/// The project's figures: print jobs, print time, filament used (+ extras).
 @visibleForTesting
 class ProjectStatCards extends StatelessWidget {
   const ProjectStatCards({super.key, required this.stats});
@@ -425,7 +427,7 @@ class ProjectStatCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final tiles = <(IconData, String, String)>[
+    final rows = <(IconData, String, String)>[
       (
         Icons.view_in_ar_outlined,
         l10n.projectStatPrints,
@@ -463,64 +465,14 @@ class ProjectStatCards extends StatelessWidget {
         '${stats.bomCompletedItems}/${stats.bomTotalItems}',
       ),
     ];
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DashSpace.gutter,
-        vertical: DashSpace.sm,
-      ),
-      // Rows take their height from the tiles: a fixed aspect ratio overflowed
-      // at 150 % text. A tile needs about 150 dp at 100 %, more as the text grows,
-      // and the grid drops to one column when two no longer fit.
-      child: ContentGrid(
-        minTileWidth: 150 * max(1, MediaQuery.textScalerOf(context).scale(1)),
+    return SectionCard(
+      margin: projectCardMargin,
+      icon: Icons.insights_outlined,
+      title: l10n.statsOverview,
+      child: Column(
         children: [
-          for (final (icon, label, value) in tiles)
-            _StatTile(icon: icon, label: label, value: value),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DashTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DashSpace.md,
-        vertical: DashSpace.sm,
-      ),
-      decoration: t.subCardBox(DashRadius.lg),
-      child: Row(
-        children: [
-          Icon(icon, size: DashIcon.md, color: t.accentGreenInk),
-          const SizedBox(width: DashSpace.md),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(value, style: t.titleMd),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.micro,
-                ),
-              ],
-            ),
-          ),
+          for (final (icon, label, value) in rows)
+            StatRow(icon: icon, label: label, value: value),
         ],
       ),
     );
@@ -540,6 +492,7 @@ class _NotesSection extends ConsumerWidget {
     final notes = project.notes;
     final hasNotes = notes != null && notes.isNotEmpty;
     return SectionCard(
+      margin: projectCardMargin,
       icon: Icons.notes_outlined,
       title: l10n.projectNotes,
       action: sectionCardAction(
@@ -788,7 +741,6 @@ class _OverflowMenu extends ConsumerWidget {
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final confirmed = await confirmDialog(
       context,
       title: l10n.projectDeleteTitle,
@@ -802,6 +754,8 @@ class _OverflowMenu extends ConsumerWidget {
         .read(projectsListProvider.notifier)
         .delete(project.id);
     messenger.snack(result.messageFor(l10n) ?? l10n.projectDeleted);
-    if (result.isOk) navigator.pop();
+    if (result.isOk && context.mounted && ownRouteShown(context)) {
+      Navigator.of(context).pop();
+    }
   }
 }

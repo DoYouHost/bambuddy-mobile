@@ -584,7 +584,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
           if (refused != null) {
             threedfpFailed = true;
             showApiFailure(
-              mounted ? messenger : null,
+              messenger,
               refused,
               l10n,
               action: 'spool_form.save_threedfp',
@@ -644,7 +644,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
           // restock would create the spools again. The web warns and closes too.
           defaultFailed = true;
           showApiFailure(
-            mounted ? messenger : null,
+            messenger,
             e,
             l10n,
             action: 'spool_form.default',
@@ -653,7 +653,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
         }
       }
       if (mounted) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
         if (!defaultFailed && !threedfpFailed) messenger.snack(message);
       }
       // Runs on after the sheet: the spools are saved either way.
@@ -662,12 +662,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       }
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'spool_form.save',
-      );
+      showApiFailure(messenger, e, l10n, action: 'spool_form.save');
     } catch (_) {
       // A bug, not a refusal: lower the flag and let it reach the bug report.
       if (mounted) setState(() => _saving = false);
@@ -765,13 +760,7 @@ class _SpoolFormSheetState extends ConsumerState<_SpoolFormSheet> {
       return true;
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: logId,
-        message: message,
-      );
+      showApiFailure(messenger, e, l10n, action: logId, message: message);
       return false;
     }
   }

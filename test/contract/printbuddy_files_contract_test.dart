@@ -1,3 +1,7 @@
+// A Klipper restart in `setUp` counts against each test's time.
+@Timeout(Duration(minutes: 3))
+library;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -42,6 +46,10 @@ void main() {
         setUpAll(() {
           printer = printers.singleWhere((p) => p.provider.id == provider);
           traits = traitsOf(printer, null);
+        });
+
+        setUp(() async {
+          if (provider == 'klipper') await recoverKlipper(dio, printer.id);
         });
 
         Future<PrinterFileListing> list(String path) async {

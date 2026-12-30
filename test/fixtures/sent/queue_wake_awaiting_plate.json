@@ -1,0 +1,9 @@
+[
+  {
+    "method": "PUT",
+    "path": "/api/v1/settings/",
+    "body": {
+      "queue_wake_awaiting_plate_clear": true
+    }
+  }
+]

@@ -53,9 +53,14 @@ class FailureCacheEntry {
 /// Allows instant data display on screen entry and fetches only missing periods in the
 /// background. Small JSON per entry — aggregates, not raw records.
 class FailureAnalysisCache {
-  FailureAnalysisCache(this._prefs);
+  FailureAnalysisCache(this._prefs, {required this.server});
 
   final SharedPreferences _prefs;
+
+  /// Stored with every entry: another server's is a miss, or the "all time"
+  /// range would add this server's days to that one's total. An entry from
+  /// before this was stored may hold such a sum, so it is a miss too.
+  final String server;
 
   static const _prefix = 'failure_analysis_cache_';
 
@@ -76,16 +81,18 @@ class FailureAnalysisCache {
     final raw = _prefs.getString('$_prefix${signature(filter)}');
     if (raw == null) return null;
     try {
-      return FailureCacheEntry.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>,
-      );
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return json['server'] == server ? FailureCacheEntry.fromJson(json) : null;
     } on Object {
       return null;
     }
   }
 
-  Future<void> save(StatsFilter filter, FailureCacheEntry entry) => _prefs
-      .setString('$_prefix${signature(filter)}', jsonEncode(entry.toJson()));
+  Future<void> save(StatsFilter filter, FailureCacheEntry entry) =>
+      _prefs.setString(
+        '$_prefix${signature(filter)}',
+        jsonEncode({...entry.toJson(), 'server': server}),
+      );
 
   /// Drop every bucket, for when a run's classification changed underneath
   /// them (the print-log editor).

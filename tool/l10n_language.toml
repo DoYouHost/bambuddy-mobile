@@ -158,6 +158,9 @@ known_words = [
   "X1C", "X1E", "P1S", "P1P", "P2S", "H2C", "H2D", "H2S", "X2D",
   "AMS", "HMS", "FTP", "FTPS", "API", "QR", "JWT", "LDAP", "MQTT", "OIDC",
   "REST", "CIDR", "PDF", "BOM", "°C", "Wi-Fi", "G-code", "Orca", "Avery",
+  # The two file names the incomplete-chain advice quotes: what a web server's
+  # certificate configuration calls them, kept as written in every language.
+  "fullchain", "pem", "cert",
   # The statistics software the usage screen names outright.
   "Aptabase",
   # Units and file extensions as they appear mid-sentence: "6 h", ".gcode.3mf".

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,10 +8,12 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/endpoints.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/picture_token.dart';
 import '../common/photo_pager.dart';
 import 'camera_access.dart';
 import 'mjpeg_view.dart';
 import 'demo_camera_feed.dart';
+import 'liveview_bar.dart';
 import 'zoomable.dart';
 
 /// Full-screen camera view (MJPEG). Stream lives only while screen is
@@ -67,35 +71,44 @@ class _CameraViewState extends ConsumerState<CameraView> {
             backgroundColor: Colors.black,
           ),
         ),
-        body: Center(
-          // The demo has no MJPEG source; it shows a frame it ships with, and
-          // explains when a printer has none (the offline one).
-          // No token is minted and no stream opened for a closed camera.
-          child: refusal != null
-              ? CameraRefused(refusal)
-              : profile?.isDemo == true
-              ? SizedBox.expand(
-                  child: Zoomable(
-                    builder: (_, _) => DemoCameraFeed(
-                      printerId: widget.printerId,
-                      empty: ResetsZoom(
-                        child: _DemoUnavailable(
-                          text: l10n.cameraDemoUnavailable,
+        bottomNavigationBar: refusal == null
+            ? LiveviewBar(printerId: widget.printerId)
+            : null,
+        body: Stack(
+          alignment: Alignment.center,
+          children: [
+            Center(
+              // The demo has no MJPEG source; it shows a frame it ships with, and
+              // explains when a printer has none (the offline one).
+              // No token is minted and no stream opened for a closed camera.
+              child: refusal != null
+                  ? CameraRefused(refusal)
+                  : profile?.isDemo == true
+                  ? SizedBox.expand(
+                      child: Zoomable(
+                        builder: (_, _) => DemoCameraFeed(
+                          printerId: widget.printerId,
+                          empty: ResetsZoom(
+                            child: _DemoUnavailable(
+                              text: l10n.cameraDemoUnavailable,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                )
-              : baseUrl == null
-              ? _Message(text: l10n.cameraError, onRetry: _retry)
-              : ref
-                    .watch(cameraTokenProvider)
-                    .when(
-                      loading: () => _Loading(text: l10n.cameraConnecting),
-                      error: (_, _) =>
-                          _Message(text: l10n.cameraError, onRetry: _retry),
-                      data: (token) => _stream(baseUrl, token, l10n),
-                    ),
+                    )
+                  : baseUrl == null
+                  ? _Message(text: l10n.cameraError, onRetry: _retry)
+                  : ref
+                        .watch(cameraTokenProvider)
+                        .when(
+                          loading: () => _Loading(text: l10n.cameraConnecting),
+                          error: (_, _) =>
+                              _Message(text: l10n.cameraError, onRetry: _retry),
+                          data: (token) => _stream(baseUrl, token, l10n),
+                        ),
+            ),
+            LiveviewSwitching(printerId: widget.printerId),
+          ],
         ),
       ),
     );
@@ -127,13 +140,14 @@ class _CameraViewState extends ConsumerState<CameraView> {
             retrying: (_) => const CameraRetryingBadge(),
             error: (context, error) {
               // 401 = token expired -> once force re-mint and restart stream.
-              if (_isTokenExpired(error) && _remintedFor != token) {
-                _remintedFor = token;
-                Future.microtask(() {
-                  if (!mounted) return;
-                  ref.read(cameraTokenServiceProvider).invalidate();
-                  ref.invalidate(cameraTokenProvider);
-                });
+              // Until the new one comes the old one is still here, refused.
+              if (_isTokenExpired(error) &&
+                  (_remintedFor != token ||
+                      ref.read(cameraTokenProvider).isLoading)) {
+                if (_remintedFor != token) {
+                  _remintedFor = token;
+                  unawaited(remintCameraToken(ref, token));
+                }
                 return Center(
                   child: ResetsZoom(
                     child: _Loading(text: l10n.cameraConnecting),
@@ -248,6 +262,9 @@ class _Loading extends StatelessWidget {
 /// outlive — this is what says so.
 class CameraRetryingBadge extends StatelessWidget {
   const CameraRetryingBadge({super.key});
+
+  /// How far it reaches in from the picture's edge.
+  static const double extent = DashSpace.md + DashSpace.sm * 2 + DashSize.d16;
 
   @override
   Widget build(BuildContext context) {

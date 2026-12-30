@@ -1,0 +1,9 @@
+# Dependencies of the repo's Python scripts, for `uv run <script>`.
+[project]
+name = "bambuddy-mobile-tools"
+version = "0"
+requires-python = ">=3.12"
+dependencies = ["pillow"]
+
+[tool.uv]
+package = false

@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:math' as math;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -112,7 +113,6 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final providers = ProviderScope.containerOf(context, listen: false);
     final notes = _notes.text.trim();
     final projectChanged = _projectId != _b.projectId;
@@ -148,7 +148,7 @@ class _OrderFormState extends ConsumerState<_OrderForm> {
       providers.invalidate(batchesProvider);
       providers.invalidate(batchDetailProvider(_b.id));
       messenger.snack(l10n.orderEditSaved);
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
     } on AppApiException catch (e) {
       showApiFailure(
         messenger,

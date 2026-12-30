@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:app_news_core/app_news_core.dart';
+import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart' as crypto;
 
 import '../news/news_config.dart';
@@ -79,7 +80,8 @@ NewsClient demoNewsClient() => NewsClient(
   bases: [Uri.parse('https://demo.invalid')],
   transport: _serve,
   store: MemoryNewsStateStore(),
-  now: DateTime.now,
+  // A closure: `clock.now` torn off would keep the clock of this moment.
+  now: () => clock.now(),
 );
 
 /// `/<app>/posts/<id>/<path>` -> the file, whichever post it is asked under: the

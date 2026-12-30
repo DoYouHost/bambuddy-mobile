@@ -50,12 +50,14 @@ import '../../data/server_label_printer_repository.dart' show serverSaid;
 import '../../providers.dart';
 import '../../router.dart';
 import '../common/api_failure_snack.dart';
+import '../common/copies_row.dart';
 import '../common/dash_async.dart';
 import '../common/filter_fade.dart';
 import '../common/device_files.dart' show DeviceFileOutcome;
 import '../common/file_export.dart';
 import '../common/label_job_snacks.dart';
 import '../common/roll_fields.dart';
+import '../settings/server_settings_lock.dart';
 import '../common/spool_colour_wheel.dart';
 import '../common/trimmed_or_null.dart';
 import '../label_printer/label_printer_providers.dart';
@@ -176,7 +178,8 @@ class InventoryScreen extends ConsumerStatefulWidget {
   ConsumerState<InventoryScreen> createState() => _InventoryScreenState();
 }
 
-class _InventoryScreenState extends ConsumerState<InventoryScreen> {
+class _InventoryScreenState extends ConsumerState<InventoryScreen>
+    with DashEntrance<InventoryScreen> {
   /// Spool ids picked in multi-select mode. Non-empty → selection mode.
   final Set<int> _selected = {};
 
@@ -185,14 +188,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   /// Held here so the field follows [inventoryQueryProvider] when something
   /// other than typing clears it — a supplier's spool count does.
   final _search = TextEditingController();
-
-  /// Whether a tile built now is part of the first screenful, which rises in.
-  /// It closes a second after the shelf first has rows (the dashboard's rule), so
-  /// a tile that scrolls into view or a spool that arrives on a refresh appears
-  /// as it is.
-  bool _entranceOpen = true;
-  Timer? _entranceClosing;
-  static const _entranceWindow = Duration(seconds: 1);
 
   /// Tiles past this place arrive with the last staggered one, so a long shelf
   /// does not make the bottom of the screen wait.
@@ -204,7 +199,6 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
 
   @override
   void dispose() {
-    _entranceClosing?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -368,15 +362,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                 ref.read(inventoryProvider.notifier).refresh(askBackend: true),
             data: (inv) {
               final spools = visible;
-              // The window opens when the tab is the one on screen: the shell
-              // keeps every tab mounted, and the tiles of a shelf that fills in
-              // the background rise when it is first shown.
-              if (spools.isNotEmpty && TickerMode.valuesOf(context).enabled) {
-                _entranceClosing ??= Timer(
-                  _entranceWindow,
-                  () => _entranceOpen = false,
-                );
-              }
+              // The window opens when the tab is the one on screen (the shell
+              // keeps every tab mounted) and again when it comes back after a
+              // while.
+              if (spools.isNotEmpty) armEntrance();
               final indexOfRow = {
                 // Past the header, which takes the first place.
                 for (var i = 0; i < spools.length; i++)
@@ -429,7 +418,8 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
                                   final spool = spools[i - 1];
                                   return DashRiseIn(
                                     key: _rowKey(spool.id),
-                                    play: _entranceOpen,
+                                    play: entranceOpen,
+                                    replay: entranceEpoch,
                                     delay:
                                         DashMotion.stagger *
                                         math.min(i - 1, _entranceStaggered),
@@ -566,19 +556,16 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
     );
   }
 
-  /// Opens the mass-edit sheet. It reports its own refusals — the sheet stays
-  /// open so the typed values survive one — and pops with the tally only when
-  /// the edit actually went through.
+  /// Opens the mass-edit sheet. It says how the edit ended itself, so that is
+  /// said to someone who dismissed it before the answer too, and pops with the
+  /// tally only when the edit actually went through.
   Future<void> _bulkEdit(Set<int> ids) async {
-    final l10n = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     final outcome = await dashSurfaceSheet<BulkOutcome>(
       context,
       builder: (_) => _BulkEditSheet(spoolIds: ids),
     );
     if (outcome == null || !mounted) return;
     _clearSelection();
-    messenger.snack(_bulkTally(l10n, outcome));
   }
 
   Future<void> _bulkResetUsage(Set<int> ids) => _runBulk(
@@ -652,11 +639,10 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
       res = await action(ref.read(inventoryProvider.notifier));
     } on AppApiException catch (e) {
       if (mounted) _clearSelection();
-      showApiFailure(mounted ? messenger : null, e, l10n, action: logId);
+      showApiFailure(messenger, e, l10n, action: logId);
       return;
     }
-    if (!mounted) return;
-    _clearSelection();
+    if (mounted) _clearSelection();
     messenger.snack(_bulkTally(l10n, res));
   }
 
@@ -667,7 +653,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen> {
   ///
   /// All three counts can be non-zero at once on a chunked selection, so they
   /// are reported together rather than one winning over the others.
-  String _bulkTally(AppLocalizations l10n, BulkOutcome outcome) {
+  static String _bulkTally(AppLocalizations l10n, BulkOutcome outcome) {
     if (outcome.failed > 0 && outcome.skipped > 0) {
       return l10n.inventoryBulkPartialSkipped(
         outcome.ok,

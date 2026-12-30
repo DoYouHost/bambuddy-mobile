@@ -1,0 +1,9 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/printers/1",
+    "body": {
+      "plate_detection_enabled": true
+    }
+  }
+]

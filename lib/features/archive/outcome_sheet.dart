@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:async';
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -341,7 +342,6 @@ class _OutcomeSheetState extends ConsumerState<OutcomeSheet> {
     // The sheet can be dismissed while the PATCH is out, and the server
     // stores the verdict anyway.
     final (:providers, :messenger) = detachFrom(context);
-    final navigator = Navigator.of(context);
     // The reprint form opens on whatever pushed this sheet, which outlives it.
     final host = Navigator.of(context).context;
     setState(() => _saving = true);
@@ -356,14 +356,12 @@ class _OutcomeSheetState extends ConsumerState<OutcomeSheet> {
       messenger.snack(
         verdictSavedMessage(l10n, verdict, applied: result.applied),
       );
-      // Only while this sheet is still the route: dismissed during the
-      // request, the navigator's top is somebody else's screen.
-      if (mounted) navigator.pop();
+      if (mounted) closeOwnRoute(context);
       if (reprint && result.applied && host.mounted) {
         unawaited(openQueueCreate(host, draft: archiveQueueDraft(archive)));
       }
     } on AppApiException catch (e) {
-      showApiFailure(mounted ? messenger : null, e, l10n, action: logId);
+      showApiFailure(messenger, e, l10n, action: logId);
       if (mounted) setState(() => _saving = false);
     } catch (_) {
       if (mounted) setState(() => _saving = false);

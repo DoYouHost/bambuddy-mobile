@@ -11,6 +11,8 @@ import '../core/api/server_version.dart';
 import '../core/api/server_version_service.dart';
 import '../core/models/drying_plan.dart';
 import '../core/models/external_slot.dart';
+import '../core/models/air_purifier.dart';
+import '../core/models/liveview_camera.dart';
 import '../core/models/panda_breath.dart';
 
 /// Printer control commands — pause/resume/stop, light, speed, temperatures,
@@ -128,6 +130,14 @@ class PrinterCommandsRepository {
   Future<void> setChamberLight(int printerId, {required bool on}) =>
       _post(Endpoints.chamberLight(printerId), query: {'on': on});
 
+  /// Switches the printer's live view (#3870), for every viewer of it. Answers
+  /// once the printer confirmed, within the server's 5 s; 504 = it did not.
+  Future<void> setLiveviewCamera(int printerId, LiveviewCamera camera) => _post(
+    Endpoints.cameraLiveview(printerId),
+    query: {'camera': camera.wire},
+    keepDetail: true,
+  );
+
   /// Print speed: `mode` 1–4 (1 Silent … 4 Ludicrous).
   Future<void> setPrintSpeed(int printerId, int mode) {
     assert(mode >= 1 && mode <= 4, 'speed mode out of range 1..4: $mode');
@@ -160,8 +170,8 @@ class PrinterCommandsRepository {
   /// Chamber target temperature (°C, 0 turns heating off). Only call for models
   /// with an active chamber heater — the server 400s otherwise.
   ///
-  /// The ceiling is the server's (`MAX_CHAMBER_TEMP_C`: 60 up to 1.2.5.x, 65
-  /// from 1.2.6), and the assert takes the higher one because it guards a caller
+  /// The ceiling is the server's (`MAX_CHAMBER_TEMP_C`: 60 up to 1.2.5.2, 65
+  /// from 1.2.5.3), and the assert takes the higher one because it guards a caller
   /// bug rather than an old server — that one answers 422, which is an answer
   /// and not an assertion.
   Future<void> setChamberTemperature(int printerId, int target) {
@@ -186,6 +196,10 @@ class PrinterCommandsRepository {
 
   Future<void> _pandaBreath(int printerId, Map<String, dynamic> change) =>
       _post(Endpoints.pandaBreath(printerId), data: change);
+
+  /// Only for a printer whose status carries `air_purifier`.
+  Future<void> setAirPurifierMode(int printerId, AirPurifierMode mode) =>
+      _post(Endpoints.airPurifier(printerId), query: {'mode': mode.wire});
 
   /// Airduct flap mode. Only call for models with an airduct (P2S/X2D/H2*).
   Future<void> setAirductMode(int printerId, {required bool heating}) => _post(

@@ -1,4 +1,4 @@
-/// What the add and edit form asks for, per provider (docs/printbuddy-support.md
+/// What the add and edit form asks for, per provider (docs/20-printbuddy-support.md
 /// §7 stage 4). Read off the server's own create path
 /// (`printbuddy/schemas/printer.py::_fill_http_provider_defaults`, `printer_manager.test_connection`,
 /// each provider's `create_*_client`), not guessed from the name: the providers

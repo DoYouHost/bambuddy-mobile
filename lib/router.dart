@@ -33,6 +33,7 @@ import 'features/maintenance/maintenance_settings.dart';
 import 'features/alarm/alarm_settings_screen.dart';
 import 'features/notifications/notification_settings_screen.dart';
 import 'features/inventory/profile_defaults_screen.dart';
+import 'features/settings/archive_settings_screen.dart';
 import 'features/settings/pause_warning_screen.dart';
 import 'features/settings/queue_settings_screen.dart';
 import 'features/settings/server_label_printer_screen.dart';
@@ -48,6 +49,7 @@ import 'features/print_log/print_log_screen.dart';
 import 'features/projects/projects_screen.dart';
 import 'features/projects/project_detail_screen.dart';
 import 'features/settings/cloud_account_screen.dart';
+import 'features/settings/spoolbuddy_screen.dart';
 import 'features/settings/threedfp_screen.dart';
 import 'features/queue/queue_screen.dart';
 import 'features/setup/setup_screen.dart';
@@ -190,6 +192,10 @@ GoRouter buildAppRouter({
       GoRoute(
         path: '/settings/pause-warning',
         builder: (_, _) => const PauseWarningScreen(),
+      ),
+      GoRoute(
+        path: '/settings/archive',
+        builder: (_, _) => const ArchiveSettingsScreen(),
       ),
       GoRoute(
         path: '/settings/profile-defaults',
@@ -377,6 +383,11 @@ GoRouter buildAppRouter({
         builder: (_, _) => const ThreeDfpScreen(),
       ),
 
+      GoRoute(
+        path: '/settings/spoolbuddy',
+        builder: (_, _) => const SpoolBuddyScreen(),
+      ),
+
       // Administration hub — full screen outside shell (pushed from the
       // drawer, shown there only to an identity holding one of the three read
       // permissions). Each screen below is reachable on its own, so a deep
@@ -475,7 +486,8 @@ GoRouter buildAppRouter({
       ),
 
       // Shell with bottom navigation bar — five tabs as branches.
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
+        navigatorContainerBuilder: shellTabContainer,
         builder: (context, state, navigationShell) =>
             RootScaffold(navigationShell: navigationShell),
         branches: [

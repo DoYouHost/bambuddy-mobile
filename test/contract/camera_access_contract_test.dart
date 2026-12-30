@@ -2,6 +2,7 @@ import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/models/api_key.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
+import 'package:bambuddy_mobile/core/models/print_log_entry.dart';
 import 'package:bambuddy_mobile/data/groups_repository.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
@@ -187,6 +188,20 @@ void main() {
         );
         await Future<void>.delayed(const Duration(seconds: 5));
         expect(await mayWatch(anna.dio), isFalse);
+
+        // The one print here that a queue job started: its run names the job.
+        final job = (await queue.fetch(printerId: printer)).single;
+        final log = await admin.get<Map<String, dynamic>>(
+          Endpoints.printLog,
+          queryParameters: {'printer_id': printer},
+        );
+        final row = (log.data!['items'] as List)
+            .cast<Map<String, dynamic>>()
+            .single;
+        expect(
+          PrintLogEntry.fromJson(row).queueItemId,
+          row.containsKey('queue_item_id') ? job.id : isNull,
+        );
       },
     );
   });

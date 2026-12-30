@@ -29,8 +29,13 @@ class _FakeNotifier extends FileManagerNotifier {
   _FakeNotifier(this._state);
   final FileManagerState _state;
 
+  int refreshes = 0;
+
   @override
   Future<FileManagerState> build() async => _state;
+
+  @override
+  Future<void> refresh() async => refreshes++;
 }
 
 LibraryFile _file({
@@ -174,6 +179,71 @@ void main() {
         expect(find.byIcon(Icons.account_tree_outlined), findsOneWidget);
       },
     );
+  });
+
+  group('a refresh', () {
+    late ScriptedAdapter server;
+    late ProviderContainer container;
+
+    setUp(() async {
+      // Every listing holds as many files as requests made so far, so a list
+      // read again is told from one carried over.
+      var asked = 0;
+      server = ScriptedAdapter((o) {
+        if (!o.path.endsWith('/files')) return jsonReply(const <Object>[]);
+        asked++;
+        return jsonReply([
+          for (var i = 1; i <= asked; i++)
+            {
+              'id': i,
+              'filename': 'benchy $i.3mf',
+              'file_type': '3mf',
+              'file_size': 1,
+              'print_count': 0,
+            },
+        ]);
+      });
+      container = ProviderContainer(
+        overrides: [
+          noServerProfileOverride,
+          libraryRepositoryProvider.overrideWithValue(
+            LibraryRepository(testDio()..httpClientAdapter = server),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(fileManagerProvider, (_, _) {});
+      await container.read(fileManagerProvider.future);
+    });
+
+    FileManagerNotifier notifier() =>
+        container.read(fileManagerProvider.notifier);
+    FileManagerState state() =>
+        container.read(fileManagerProvider).requireValue;
+
+    test('keeps the search and the type filter, and reads again', () async {
+      await notifier().setQuery('benchy');
+      notifier().setType('3mf');
+      final before = state().allFiles!.length;
+
+      await notifier().refresh();
+
+      expect(state().query, 'benchy');
+      expect(state().typeFilter, '3mf');
+      expect(state().allFiles!.length, greaterThan(before));
+    });
+
+    test('keeps what was typed and picked while it was loading', () async {
+      final reload = notifier().refresh();
+      final search = notifier().setQuery('benchy');
+      notifier().setType('3mf');
+      await Future.wait([reload, search]);
+
+      expect(state().query, 'benchy');
+      expect(state().typeFilter, '3mf');
+      expect(state().allFiles, isNotNull);
+      expect(state().searching, isFalse);
+    });
   });
 
   group('selection mode', () {
@@ -965,6 +1035,44 @@ void main() {
       await pump(tester, file: file, slicerEnabled: false);
       await openFileSheet(tester, file);
       expect(find.text(pl.sliceAction), findsNothing);
+    });
+
+    testWidgets('backing out of the slice form reloads nothing', (
+      tester,
+    ) async {
+      final file = _file();
+      await pump(tester, file: file);
+      final notifier =
+          ProviderScope.containerOf(
+                tester.element(find.byType(FileManagerScreen)),
+              ).read(fileManagerProvider.notifier)
+              as _FakeNotifier;
+      await openFileSheet(tester, file);
+      await tester.tap(byLogId('file_actions.slice'));
+      await tester.pump(const Duration(seconds: 1));
+
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+
+      expect(notifier.refreshes, 0);
+    });
+
+    testWidgets('a started slice reloads the listing', (tester) async {
+      final file = _file();
+      await pump(tester, file: file);
+      final notifier =
+          ProviderScope.containerOf(
+                tester.element(find.byType(FileManagerScreen)),
+              ).read(fileManagerProvider.notifier)
+              as _FakeNotifier;
+      await openFileSheet(tester, file);
+      await tester.tap(byLogId('file_actions.slice'));
+      await tester.pump(const Duration(seconds: 1));
+
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop(true);
+      await tester.pumpAndSettle();
+
+      expect(notifier.refreshes, 1);
     });
 
     testWidgets('a gcode file offers printing, not slicing', (tester) async {

@@ -4,7 +4,7 @@ screen reads, through the REST API only, so that no list the app shows is empty.
 
 `seed_bambuddy.sh` leaves one printer, one library file and one queue item. That is
 enough for the contract files, and not enough to compare two servers: an empty
-list says nothing about the shape of its items (docs/printbuddy-support.md, §3.1,
+list says nothing about the shape of its items (docs/20-printbuddy-support.md, §3.1,
 method 3). This adds spools, a library folder and tag, a project, an archive, a
 notification provider, a maintenance type with one history entry, a group, a user
 and an API key, in the same order and with the same bodies on every server, and

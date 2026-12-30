@@ -161,34 +161,40 @@ void main() {
     test(
       'supports() reads the threshold from the map, not a separate compare',
       () {
-        final v125 = parse('1.2.5.2');
-        final v126 = parse('1.2.6');
-
-        // Tri-state arrived in 1.2.5 and everything else in 1.2.6 — the only
-        // difference between these two versions in the whole table.
-        expect(v125.supports(ServerFeature.triStateCalibration), isTrue);
-        expect(v126.supports(ServerFeature.triStateCalibration), isTrue);
-
-        for (final f in const [
-          ServerFeature.chamberTemp65,
-          ServerFeature.crossModelVariants,
-          ServerFeature.sliceLayoutOptions,
-          ServerFeature.processOverrides,
-          ServerFeature.usersSlimListing,
-          ServerFeature.printLogCostEnergy,
-          ServerFeature.labelStartingPosition,
-          ServerFeature.printerFilesDownloadJob,
-          ServerFeature.scheduledDryings,
-          ServerFeature.archivePrinterMedia,
-          ServerFeature.locationHaSensors,
-          ServerFeature.printerLocations,
-          ServerFeature.spoolModelPresets,
-          ServerFeature.profileDefaults,
-          ServerFeature.libraryFileExtras,
-          ServerFeature.printOutcome,
+        // The rows of each release, checked on both sides of it.
+        for (final (below, from, features) in const [
+          (
+            '1.2.5.6',
+            '1.2.5.7',
+            [
+              ServerFeature.chamberTemp65,
+              ServerFeature.crossModelVariants,
+              ServerFeature.sliceLayoutOptions,
+              ServerFeature.processOverrides,
+              ServerFeature.usersSlimListing,
+              ServerFeature.printLogCostEnergy,
+              ServerFeature.labelStartingPosition,
+              ServerFeature.printerFilesDownloadJob,
+              ServerFeature.scheduledDryings,
+              ServerFeature.archivePrinterMedia,
+              ServerFeature.locationHaSensors,
+              ServerFeature.spoolModelPresets,
+              ServerFeature.libraryFileExtras,
+              ServerFeature.printOutcome,
+              ServerFeature.apiKeyNotificationScope,
+              ServerFeature.spoolSuppliers,
+            ],
+          ),
+          (
+            '1.2.5.7',
+            '1.2.6',
+            [ServerFeature.printerLocations, ServerFeature.profileDefaults],
+          ),
         ]) {
-          expect(v125.supports(f), isFalse, reason: '$f absent in 1.2.5');
-          expect(v126.supports(f), isTrue, reason: '$f present in 1.2.6');
+          for (final f in features) {
+            expect(parse(below).supports(f), isFalse, reason: '$f at $below');
+            expect(parse(from).supports(f), isTrue, reason: '$f at $from');
+          }
         }
       },
     );
@@ -251,12 +257,12 @@ void main() {
     expect(parse('1.4.0').supports(ServerFeature.dryingPlan), isTrue);
   });
 
-  test('an assignment takes `move` from 1.3.1, not before', () {
-    expect(parse('1.3.0').supports(ServerFeature.assignmentMove), isFalse);
-    expect(parse('1.3.0b1').supports(ServerFeature.assignmentMove), isFalse);
-    expect(parse('1.3.1b1').supports(ServerFeature.assignmentMove), isTrue);
-    expect(parse('1.3.1').supports(ServerFeature.assignmentMove), isTrue);
+  // The release has `move`; a 1.3.0 beta without it is told yes too.
+  test('an assignment takes `move` from 1.3.0, not before', () {
     expect(parse('1.2.6').supports(ServerFeature.assignmentMove), isFalse);
+    expect(parse('1.2.5.7').supports(ServerFeature.assignmentMove), isFalse);
+    expect(parse('1.3.0b1').supports(ServerFeature.assignmentMove), isTrue);
+    expect(parse('1.3.0').supports(ServerFeature.assignmentMove), isTrue);
   });
 
   // The archive redesign landed on 1.3.1b1 dailies and shipped in the 1.3.0

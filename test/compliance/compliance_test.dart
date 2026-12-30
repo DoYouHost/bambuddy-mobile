@@ -5,9 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The Google Play requirements a source file can answer, so a change that
 /// breaks one fails here instead of in a Play review. The whole list, and the
-/// rows only a person can check, is docs/play-compliance.md.
+/// rows only a person can check, is docs/10-play-compliance.md.
 void main() {
-  const doc = 'docs/play-compliance.md';
+  const doc = 'docs/10-play-compliance.md';
   const phoneManifest = 'android/app/src/main/AndroidManifest.xml';
   const wearManifest = 'android/app/src/wear/AndroidManifest.xml';
   const mobileManifest = 'android/app/src/mobile/AndroidManifest.xml';
@@ -167,7 +167,7 @@ void main() {
   });
 
   group('the Play listing (WO-G2)', () {
-    final listing = read('docs/play-store-listing.md');
+    final listing = read('docs/90-play-store-listing.md');
 
     test('never says Android Wear', () {
       expect(listing.toLowerCase(), isNot(contains('android wear')));

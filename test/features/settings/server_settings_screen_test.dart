@@ -1,6 +1,8 @@
 import 'package:bambuddy_mobile/core/models/current_user.dart';
+import 'package:bambuddy_mobile/core/models/spoolbuddy_device.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/data/server_settings_repository.dart';
+import 'package:bambuddy_mobile/data/spoolbuddy_repository.dart';
 import 'package:bambuddy_mobile/features/settings/server_settings_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:dio/dio.dart';
@@ -22,6 +24,7 @@ void main() {
     AsyncValue<bool> profileDefaults = const AsyncData(false),
     AsyncValue<bool> wled = const AsyncData(false),
     Map<String, dynamic> serverSettings = const {},
+    List<SpoolBuddyDevice> spoolbuddies = const [],
   }) async {
     await pumpPhone(
       tester,
@@ -34,6 +37,7 @@ void main() {
         serverSettingsRepositoryProvider.overrideWithValue(
           _SettingsRepo(serverSettings),
         ),
+        spoolbuddyRepositoryProvider.overrideWithValue(_Kiosks(spoolbuddies)),
       ],
     );
     await tester.pumpAndSettle();
@@ -67,6 +71,18 @@ void main() {
     expect(find.text(pl.pauseWarningTitle), findsNothing);
   });
 
+  testWidgets('the archive entry is offered only to a server that answers '
+      'its key', (tester) async {
+    await pumpHub(
+      tester,
+      serverSettings: {'delete_timelapse_from_printer': false},
+    );
+    expect(find.text(pl.archiveSettingsTitle), findsOneWidget);
+
+    await pumpHub(tester, serverSettings: {'queue_shortest_first': true});
+    expect(find.text(pl.archiveSettingsTitle), findsNothing);
+  });
+
   testWidgets('WLED is offered on a server that keeps the mapping', (
     tester,
   ) async {
@@ -91,6 +107,41 @@ void main() {
       wled: const AsyncData(true),
     );
     expect(byLogId('server_settings.wled'), findsNothing);
+  });
+
+  testWidgets('SpoolBuddy is offered for a device that has the scale setting '
+      'only', (tester) async {
+    final entry = byLogId('server_settings.spoolbuddy');
+    await pumpHub(tester);
+    expect(entry, findsNothing);
+
+    await pumpHub(
+      tester,
+      spoolbuddies: const [SpoolBuddyDevice(deviceId: 'old')],
+    );
+    expect(entry, findsNothing);
+
+    await pumpHub(
+      tester,
+      spoolbuddies: const [
+        SpoolBuddyDevice(deviceId: 'a', scanStartWeight: 20),
+      ],
+    );
+    expect(entry, findsOneWidget);
+  });
+
+  testWidgets('SpoolBuddy is not offered without the inventory permission', (
+    tester,
+  ) async {
+    await pumpHub(
+      tester,
+      authMode: AuthMode.jwt,
+      user: const CurrentUser(id: 1, username: 'jan', isAdmin: false),
+      spoolbuddies: const [
+        SpoolBuddyDevice(deviceId: 'a', scanStartWeight: 20),
+      ],
+    );
+    expect(byLogId('server_settings.spoolbuddy'), findsNothing);
   });
 
   testWidgets('an anonymous session gets the settings entries', (tester) async {
@@ -137,4 +188,13 @@ class _SettingsRepo extends ServerSettingsRepository {
 
   @override
   Future<Map<String, dynamic>> fetch() async => _settings;
+}
+
+class _Kiosks extends SpoolBuddyRepository {
+  _Kiosks(this.list) : super(Dio());
+
+  final List<SpoolBuddyDevice> list;
+
+  @override
+  Future<List<SpoolBuddyDevice>> devices() async => list;
 }

@@ -65,7 +65,7 @@ Map<LowStockKey, LowStockSlot> lowStockSlots({
 /// `_notified_filament_low` with one difference of the app's own: the first
 /// look only records. A service is built on every entry into the background, so
 /// a spool that was low when it started has been low for a while, and saying
-/// so each time the app is left would be noise (docs/notification-rules.md,
+/// so each time the app is left would be noise (docs/20-notification-rules.md,
 /// "Baseline: the first frame fires nothing").
 class LowStockLatch {
   final Set<LowStockKey> _said = {};

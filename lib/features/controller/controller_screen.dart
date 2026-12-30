@@ -66,7 +66,7 @@ enum ControllerTab {
 }
 
 /// The single-printer touch screen for a phone on a stand
-/// ([docs/single-printer-controller.md]): landscape, no system bars, the screen
+/// ([docs/30-single-printer-controller.md]): landscape, no system bars, the screen
 /// held on while the setting says so. It is opened for one printer and reads
 /// that printer through [controllerPrinterProvider] only.
 ///
@@ -192,22 +192,34 @@ class _ControllerScreenState extends ConsumerState<ControllerScreen> {
           )
         : ScaleToFit(
             reflows: true,
-            child: switch (_tab) {
-              ControllerTab.overview => ControllerOverview(
-                printerId: widget.printerId,
+            // One tab is mounted at a time (a camera view and the polling tabs
+            // must not run behind another), so the change is a fade through of
+            // the one going out and the one coming in, not of a stack.
+            child: DashFadeThroughSwitcher(
+              child: KeyedSubtree(
+                key: ValueKey(_tab),
+                child: switch (_tab) {
+                  ControllerTab.overview => ControllerOverview(
+                    printerId: widget.printerId,
+                  ),
+                  ControllerTab.heat => ControllerHeat(
+                    printerId: widget.printerId,
+                  ),
+                  ControllerTab.move => ControllerMove(
+                    printerId: widget.printerId,
+                  ),
+                  ControllerTab.filament => ControllerFilament(
+                    printerId: widget.printerId,
+                  ),
+                  ControllerTab.prints => ControllerPrints(
+                    printerId: widget.printerId,
+                    view: _printsView,
+                    onView: _selectPrintsView,
+                  ),
+                  ControllerTab.settings => const ControllerSettings(),
+                },
               ),
-              ControllerTab.heat => ControllerHeat(printerId: widget.printerId),
-              ControllerTab.move => ControllerMove(printerId: widget.printerId),
-              ControllerTab.filament => ControllerFilament(
-                printerId: widget.printerId,
-              ),
-              ControllerTab.prints => ControllerPrints(
-                printerId: widget.printerId,
-                view: _printsView,
-                onView: _selectPrintsView,
-              ),
-              ControllerTab.settings => const ControllerSettings(),
-            },
+            ),
           );
     // `pop`, not `maybePop`: the panel's Exit is tapped while it is open, when
     // the PopScope below would take a `maybePop` for a request to close it.
@@ -299,6 +311,7 @@ class _ControllerScreenState extends ConsumerState<ControllerScreen> {
                             ),
                             Positioned(
                               left: DashSpace.sm,
+                              right: DashSpace.gutter,
                               top: DashSpace.sm,
                               bottom: DashSpace.sm,
                               child: ControllerRailPanel(

@@ -383,7 +383,7 @@ class _PrinterFileManagerScreenState
   /// **The server's own message is deliberately not recorded.** It is worth
   /// showing on screen, but it can name the file it stopped on, and a file name
   /// is the user's own text — the one thing this log refuses to carry
-  /// (`docs/diagnostics-log.md`).
+  /// (`docs/10-diagnostics-log.md`).
   void _recordPreparedDownload(String state) {
     final job = _job;
     DiagnosticRecorder.active?.add(
@@ -488,6 +488,7 @@ class _PrinterFileManagerScreenState
       _snack(l10n.pfmUploadUnsupported);
       return;
     }
+    final messenger = ScaffoldMessenger.of(context);
     final repo = ref.read(printerFilesRepositoryProvider);
     // The folder the user chose it for, kept for every attempt: browsing on while
     // the upload runs must not send the retry after a 409 somewhere else.
@@ -530,8 +531,7 @@ class _PrinterFileManagerScreenState
         }
       }
     } on AppApiException catch (e) {
-      recordActionFailure(e, action: 'printer_files.upload', shown: mounted);
-      if (mounted) _snack(e.localized(l10n));
+      showApiFailure(messenger, e, l10n, action: 'printer_files.upload');
     } finally {
       if (mounted) {
         setState(() {
@@ -604,6 +604,7 @@ class _PrinterFileManagerScreenState
       id: 'printer_files_print',
     );
     if (!confirmed || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
       await ref
@@ -612,8 +613,7 @@ class _PrinterFileManagerScreenState
       if (!mounted) return;
       _snack(l10n.pfmPrintStarted(file.name));
     } on AppApiException catch (e) {
-      recordActionFailure(e, action: 'printer_files.print', shown: mounted);
-      if (mounted) _snack(e.localized(l10n));
+      showApiFailure(messenger, e, l10n, action: 'printer_files.print');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

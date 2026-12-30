@@ -143,7 +143,7 @@ class ControllerArchiveNotifier extends AsyncNotifier<ControllerArchivePage> {
 }
 
 /// The Archive view of the Prints tab: what this printer printed, newest
-/// first, and a print of it again ([docs/single-printer-controller.md] §8).
+/// first, and a print of it again ([docs/30-single-printer-controller.md] §8).
 class ControllerArchive extends ConsumerWidget {
   const ControllerArchive({super.key, required this.printerId});
 

@@ -752,6 +752,11 @@ void main() {
         (c) => c.plateAlerts,
       ),
       (
+        'plate_check_failed',
+        '{"type":"plate_check_failed","printer_id":1,"reason":"error"}',
+        (c) => c.plateCheckFailures,
+      ),
+      (
         'print_start',
         '{"type":"print_start","printer_id":1}',
         (c) => c.printEvents,

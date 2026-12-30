@@ -302,6 +302,20 @@ void main() {
       );
     });
 
+    test('reads when it was made, in UTC, from either inventory', () {
+      const wire = '2026-12-28T10:00:00';
+      final at = DateTime.utc(2026, 12, 28, 10);
+
+      for (final (assignment, expected) in [
+        (SpoolAssignment.fromNative({'created_at': wire}), at),
+        (SpoolAssignment.fromSpoolman({'assigned_at': wire}), at),
+        (SpoolAssignment.fromSpoolman({'assigned_at': 'soon'}), null),
+        (SpoolAssignment.fromSpoolman(const {}), null),
+      ]) {
+        expect(assignment.assignedAt?.toUtc(), expected);
+      }
+    });
+
     test('ams_label from the server names the unit, the slot stays', () {
       const a = SpoolAssignment(
         spoolId: 1,

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui' as ui;
 import 'dart:ui' show Tristate;
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
@@ -15,6 +16,7 @@ import 'package:bambuddy_mobile/core/settings/ams_view.dart';
 import 'package:bambuddy_mobile/core/settings/printer_card_layout.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/firmware_providers.dart';
+import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/widgets/ai_detection_item.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
@@ -58,26 +60,6 @@ PrinterWithStatus _x2d({
   ),
 );
 
-/// The live map the fans sheet reads, which a test can replace.
-class _Live extends PrinterStatusesNotifier {
-  _Live(this.initial, this.handle);
-
-  final Map<int, PrinterStatus> initial;
-  final _LiveHandle handle;
-
-  @override
-  Map<int, PrinterStatus> build() {
-    handle.notifier = this;
-    return initial;
-  }
-}
-
-class _LiveHandle {
-  _Live? notifier;
-
-  void put(PrinterStatus status) => notifier!.state = {status.id: status};
-}
-
 class _UnreachablePlug extends SmartPlugsNotifier {
   @override
   SmartPlugsState build() => SmartPlugsState(
@@ -98,6 +80,17 @@ class _UnreachablePlug extends SmartPlugsNotifier {
 PrinterWithStatus _demoX1c() => PrinterWithStatus(
   printer: const Printer(id: 1, name: 'X1 Carbon', model: 'X1C'),
   status: PrinterStatus.fromJson(DemoBackend.instance.statusJson(1)),
+);
+
+/// The same print on a machine with two cameras, the live view on the one
+/// detection does not read.
+PrinterWithStatus _pausedDetection() => PrinterWithStatus(
+  printer: const Printer(id: 1, name: 'H2D', model: 'H2D'),
+  status: PrinterStatus.fromJson({
+    ...DemoBackend.instance.statusJson(1),
+    'cameras': ['chamber', 'birdseye'],
+    'active_camera': 'birdseye',
+  }),
 );
 
 /// A plug the key may not switch (a 403 on an earlier command).
@@ -164,14 +157,54 @@ class _FixedPlug extends SmartPlugsNotifier {
   );
 }
 
+/// A plug whose reading a test moves, as the five-second poll does.
+class _MovingPlug extends SmartPlugsNotifier {
+  static _MovingPlug? current;
+
+  /// Starts with the plug off, for the first frame of a card.
+  bool startOff = false;
+
+  @override
+  SmartPlugsState build() {
+    current = this;
+    return startOff ? _reading(0, on: false) : _reading(42);
+  }
+
+  void put(double watts) => state = _reading(watts);
+
+  /// The plug going off (no reading, the state the server reports) or on again.
+  void switchTo({required bool on, double watts = 42}) =>
+      state = on ? _reading(watts) : _reading(0, on: false);
+
+  static SmartPlugsState _reading(double watts, {bool on = true}) =>
+      SmartPlugsState(
+        plugs: const [
+          SmartPlug(
+            id: 10,
+            name: 'Szafa',
+            printerId: 1,
+            enabled: true,
+            showOnPrinterCard: true,
+          ),
+        ],
+        statuses: {
+          10: SmartPlugStatus(
+            state: on ? 'ON' : 'OFF',
+            reachable: true,
+            energy: on ? SmartPlugEnergy(power: watts) : null,
+          ),
+        },
+      );
+}
+
 Finder _named(String type) =>
     find.byWidgetPredicate((w) => w.runtimeType.toString() == type);
 
 const _tools = [
   'controls.light',
   'printer.fans',
-  'printer.files',
   'printer.camera',
+  'printer.menu',
 ];
 
 void main() {
@@ -434,16 +467,12 @@ void main() {
 
     testWidgets('says there is nothing to show when the printer loses its '
         'AMS while it is open', (tester) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
         size: const Size(411, 900),
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(button());
       await settle(tester);
@@ -523,16 +552,12 @@ void main() {
     );
 
     testWidgets('follows the printer while it is open', (tester) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
         size: const Size(411, 900),
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(button());
       await settle(tester);
@@ -549,16 +574,12 @@ void main() {
     testWidgets('says so when the printer goes away while it is open', (
       tester,
     ) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
         size: const Size(411, 900),
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(button());
       await settle(tester);
@@ -839,7 +860,7 @@ void main() {
     testWidgets('an offline printer keeps the offline card', (tester) async {
       await pump(tester, connected: false);
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(byLogId('printer.fans'), findsNothing);
       expect(_named('_DenseTools'), findsNothing);
     });
@@ -964,7 +985,7 @@ void main() {
   });
 
   group('the tools', () {
-    testWidgets('idle: light, fans, move, files and camera, in one row', (
+    testWidgets('idle: light, fans, move, camera and the menu, in one row', (
       tester,
     ) async {
       await pump(tester);
@@ -1094,24 +1115,25 @@ void main() {
       expect(byLogId('printer.fan_part'), findsOneWidget);
     });
 
-    testWidgets('a session that may not control keeps fans, files and camera', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        extra: [
-          controlRefusedProvider(
-            ControlPermission.control,
-          ).overrideWithValue(true),
-        ],
-      );
+    testWidgets(
+      'a session that may not control keeps fans, camera and the menu',
+      (tester) async {
+        await pump(
+          tester,
+          extra: [
+            controlRefusedProvider(
+              ControlPermission.control,
+            ).overrideWithValue(true),
+          ],
+        );
 
-      expect(byLogId('controls.light'), findsNothing);
-      expect(byLogId('printer.move'), findsNothing);
-      expect(byLogId('printer.fans'), findsOneWidget);
-      expect(byLogId('printer.files'), findsOneWidget);
-      expect(byLogId('printer.camera'), findsOneWidget);
-    });
+        expect(byLogId('controls.light'), findsNothing);
+        expect(byLogId('printer.move'), findsNothing);
+        expect(byLogId('printer.fans'), findsOneWidget);
+        expect(byLogId('printer.menu'), findsOneWidget);
+        expect(byLogId('printer.camera'), findsOneWidget);
+      },
+    );
   });
 
   group('the print strip', () {
@@ -1258,6 +1280,31 @@ void main() {
         expect(icons.values.toSet(), hasLength(4));
       },
     );
+
+    for (final layout in PrinterCardLayout.values) {
+      testWidgets('a pause for the camera opens the way out of it, '
+          '${layout.name}', (tester) async {
+        final item = _pausedDetection();
+        await pump(
+          tester,
+          item: item,
+          layout: layout,
+          extra: [
+            verdict(AiDetectionClass.paused),
+            fixedDashboardOverride(DashboardState(printers: [item])),
+            printerStatusesProvider.overrideWith(
+              () => FixedStatuses({1: item.status!}),
+            ),
+          ],
+        );
+        expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+        expect(find.text(pl.aiDetectionStarting), findsNothing);
+        await tester.tap(byLogId('detection.paused'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(byLogId('detection.switch_back'), findsOneWidget);
+      });
+    }
 
     testWidgets('sits inside the bounds of its own stack, so every edge of it '
         'can be tapped', (tester) async {
@@ -1468,15 +1515,11 @@ void main() {
   group('what the review of the first version found', () {
     testWidgets('the fans sheet follows the live status, not the one it was '
         'opened with', (tester) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(byLogId('printer.fans'));
       await settle(tester);
@@ -1508,15 +1551,11 @@ void main() {
 
     testWidgets('the fans sheet of a printer that went away says so, not '
         'nothing', (tester) async {
-      final handle = _LiveHandle();
       final opened = _x2d();
+      final handle = FixedStatuses({1: opened.status!});
       await pump(
         tester,
-        extra: [
-          printerStatusesProvider.overrideWith(
-            () => _Live({1: opened.status!}, handle),
-          ),
-        ],
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
       );
       await tester.tap(byLogId('printer.fans'));
       await settle(tester);
@@ -1697,7 +1736,7 @@ void main() {
       );
 
       final lefts = [
-        for (final id in ['printer.fans', 'printer.files', 'printer.camera'])
+        for (final id in ['printer.fans', 'printer.camera', 'printer.menu'])
           tester.getRect(byLogId(id)).left,
       ]..sort();
       expect(lefts[1] - lefts[0], closeTo(48 + 8, 0.5));
@@ -1717,6 +1756,60 @@ void main() {
       // The card's padding, its border and the shell's margin, and nothing of a
       // gap: with the footer's gap it would be 12 dp more.
       expect(card.bottom - filament.bottom, lessThan(27));
+    });
+  });
+
+  group('the plug button\'s power draw', () {
+    // The reading inside the pill, whichever widget draws it.
+    Text reading(WidgetTester tester, int watts) => tester.widget<Text>(
+      find.descendant(
+        of: _named('_PlugPill'),
+        matching: find.text(pl.powerWatts(watts)),
+      ),
+    );
+
+    Future<void> pumpMoving(WidgetTester tester, {bool reduceMotion = false}) =>
+        pump(
+          tester,
+          reduceMotion: reduceMotion,
+          extra: [smartPlugsProvider.overrideWith(_MovingPlug.new)],
+        );
+
+    testWidgets('rolls the digits that changed and settles to a plain text', (
+      tester,
+    ) async {
+      await pumpMoving(tester);
+      expect(reading(tester, 42).textSpan, isNull);
+
+      _MovingPlug.current!.put(47);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(reading(tester, 47).textSpan, isA<TextSpan>());
+      await tester.pumpAndSettle();
+      expect(reading(tester, 47).data, isNotNull);
+    });
+
+    testWidgets('is a plain text where animations are off', (tester) async {
+      await pumpMoving(tester, reduceMotion: true);
+
+      _MovingPlug.current!.put(47);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(reading(tester, 47).data, isNotNull);
+    });
+
+    testWidgets('is not rolled by a poll that brings the same reading', (
+      tester,
+    ) async {
+      await pumpMoving(tester);
+
+      _MovingPlug.current!.put(42);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(reading(tester, 42).data, isNotNull);
     });
   });
 
@@ -1851,7 +1944,7 @@ void main() {
       );
       // Not among the tools: that row stays the same on every printer.
       final plug = tester.getRect(byLogId('printer.smart_plug'));
-      final files = tester.getRect(byLogId('printer.files'));
+      final files = tester.getRect(byLogId('printer.menu'));
       expect(plug.top, greaterThan(files.bottom));
     });
   });
@@ -1909,7 +2002,7 @@ void main() {
       await tester.pump();
 
       // Still the dense card (the debounce has not run out) ...
-      expect(find.text(pl.statusOffline), findsNothing);
+      expect(offlineGlyph, findsNothing);
       final square = _named('_IconSquare').evaluate().first.widget as dynamic;
       // ... but its glyph is the only status it has, and it says offline.
       expect(square.offline, isTrue);
@@ -1925,9 +2018,9 @@ void main() {
         'controls.light',
         'printer.fans',
         'controls.speed',
-        'printer.files',
         'printer.camera',
         'printer.skip_objects',
+        'printer.menu',
       ];
       final rects = [for (final id in ids) tester.getRect(byLogId(id))];
       final rows = <double, List<Rect>>{};
@@ -1997,7 +2090,7 @@ void main() {
 
   group('how much of the screen it takes', () {
     // Measured at 411 dp wide and 100 % text. A 411 x 900 dp phone leaves about
-    // 650 dp for a card (docs/screens.md, "The dense card").
+    // 650 dp for a card (docs/30-screens.md, "The dense card").
     testWidgets('an idle X2D with its AMS stays under 490 dp', (tester) async {
       await pump(tester);
 
@@ -2027,5 +2120,880 @@ void main() {
       expect(tiles, findsNWidgets(4));
       expect(tester.getSize(tiles.first).height, lessThan(100));
     });
+  });
+
+  group('the plug button switching', () {
+    Future<void> pumpMoving(WidgetTester tester, {bool reduceMotion = false}) =>
+        pump(
+          tester,
+          reduceMotion: reduceMotion,
+          extra: [smartPlugsProvider.overrideWith(_MovingPlug.new)],
+        );
+
+    Finder reading() => find.descendant(
+      of: _named('_PlugPill'),
+      matching: find.text(pl.powerWatts(42)),
+    );
+
+    double pillWidth(WidgetTester tester) =>
+        tester.getSize(_named('_PlugPill')).width;
+
+    /// The opacity of the reading's wrapper, which carries the growth.
+    double labelOpacity(WidgetTester tester) => tester
+        .widget<Opacity>(
+          find.ancestor(of: reading(), matching: find.byType(Opacity)).first,
+        )
+        .opacity;
+
+    testWidgets('keeps the reading on screen while it shrinks away, then '
+        'drops it', (tester) async {
+      await pumpMoving(tester);
+      final full = pillWidth(tester);
+
+      _MovingPlug.current!.switchTo(on: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(reading(), findsOneWidget, reason: 'still showing the last draw');
+      expect(pillWidth(tester), inExclusiveRange(48, full));
+      expect(labelOpacity(tester), inExclusiveRange(0, 1));
+      // The icon cross-fades: both are there until the fade ends.
+      expect(find.byIcon(Icons.power), findsOneWidget);
+      expect(find.byIcon(Icons.power_off), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(reading(), findsNothing);
+      expect(find.byIcon(Icons.power_off), findsOneWidget);
+      expect(find.byIcon(Icons.power), findsNothing);
+    });
+
+    testWidgets('grows the reading out of the button when the plug comes on', (
+      tester,
+    ) async {
+      await pumpMoving(tester);
+      _MovingPlug.current!.switchTo(on: false);
+      await tester.pumpAndSettle();
+      final off = pillWidth(tester);
+
+      _MovingPlug.current!.switchTo(on: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = pillWidth(tester);
+      await tester.pumpAndSettle();
+      final on = pillWidth(tester);
+
+      expect(between, greaterThan(off));
+      expect(between, lessThan(on));
+      expect(reading(), findsOneWidget);
+    });
+
+    testWidgets('fades the reading in while it grows', (tester) async {
+      await pumpMoving(tester);
+      _MovingPlug.current!.switchTo(on: false);
+      await tester.pumpAndSettle();
+
+      _MovingPlug.current!.switchTo(on: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(labelOpacity(tester), inExclusiveRange(0, 1));
+      await tester.pumpAndSettle();
+      expect(labelOpacity(tester), 1);
+    });
+
+    Color border(WidgetTester tester) =>
+        ((tester.widget<Material>(
+                  find
+                      .descendant(
+                        of: _named('_PlugPill'),
+                        matching: find.byType(Material),
+                      )
+                      .first,
+                )).shape!
+                as RoundedRectangleBorder)
+            .side
+            .color;
+
+    /// The ink of the icon, which the label shares. While the icon cross-fades
+    /// there are two: the outgoing one keeps the colour it left with, so the
+    /// incoming one (built last) is the one that follows the tint.
+    Color ink(WidgetTester tester) => tester
+        .widget<Icon>(
+          find
+              .descendant(of: _named('_PlugPill'), matching: find.byType(Icon))
+              .last,
+        )
+        .color!;
+
+    testWidgets('moves the ink and the border over a tint, not in one frame', (
+      tester,
+    ) async {
+      await pumpMoving(tester);
+      final onBorder = border(tester);
+      final onInk = ink(tester);
+      _MovingPlug.current!.switchTo(on: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final betweenBorder = border(tester);
+      final betweenInk = ink(tester);
+      await tester.pumpAndSettle();
+      final offBorder = border(tester);
+      final offInk = ink(tester);
+
+      expect(offBorder, isNot(onBorder));
+      expect(betweenBorder, isNot(onBorder));
+      expect(betweenBorder, isNot(offBorder));
+      expect(offInk, isNot(onInk));
+      expect(betweenInk, isNot(onInk));
+      expect(betweenInk, isNot(offInk));
+    });
+
+    testWidgets('locking the button dims the icon over the same tint as the '
+        'border, not in one frame', (tester) async {
+      double iconAlpha() => tester
+          .widget<Icon>(
+            find.descendant(
+              of: _named('_PlugPill'),
+              matching: find.byType(Icon),
+            ),
+          )
+          .color!
+          .a;
+
+      await pump(
+        tester,
+        extra: [smartPlugsProvider.overrideWith(_MovingPlug.new)],
+      );
+      expect(iconAlpha(), 1);
+
+      // A print starts: the plug cannot be switched any more.
+      await pump(
+        tester,
+        state: 'RUNNING',
+        settled: false,
+        extra: [smartPlugsProvider.overrideWith(_MovingPlug.new)],
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = iconAlpha();
+      // A running print has a bar that never settles: wait out the tint.
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(iconAlpha(), lessThan(1));
+      expect(between, lessThan(1));
+      expect(between, greaterThan(iconAlpha()));
+    });
+
+    testWidgets('a reading that arrives while the label grows in keeps '
+        'rolling when the growth ends', (tester) async {
+      await pumpMoving(tester);
+      _MovingPlug.current!.switchTo(on: false);
+      await tester.pumpAndSettle();
+
+      _MovingPlug.current!.switchTo(on: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      _MovingPlug.current!.put(47);
+      await tester.pump();
+      // The growth ends at 450 ms, the roll at 550: in between, the roll
+      // must still be the one that began.
+      await tester.pump(const Duration(milliseconds: 380));
+
+      expect(
+        tester.widget<Text>(find.text(pl.powerWatts(47))).textSpan,
+        isA<TextSpan>(),
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('is instant where animations are off', (tester) async {
+      await pumpMoving(tester, reduceMotion: true);
+
+      _MovingPlug.current!.switchTo(on: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+      final oneFrameBorder = border(tester);
+      final oneFrameInk = ink(tester);
+
+      expect(reading(), findsNothing);
+      expect(find.byIcon(Icons.power), findsNothing);
+      expect(find.byIcon(Icons.power_off), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(oneFrameBorder, border(tester), reason: 'no step on the way');
+      expect(oneFrameInk, ink(tester), reason: 'no step on the way');
+    });
+
+    testWidgets('a plug that was off when the card appeared grows its first '
+        'reading in, not snaps', (tester) async {
+      await pump(
+        tester,
+        extra: [
+          smartPlugsProvider.overrideWith(() => _MovingPlug()..startOff = true),
+        ],
+      );
+      final off = pillWidth(tester);
+
+      _MovingPlug.current!.switchTo(on: true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = pillWidth(tester);
+      await tester.pumpAndSettle();
+      final on = pillWidth(tester);
+
+      expect(between, greaterThan(off));
+      expect(between, lessThan(on));
+    });
+
+    testWidgets('a plug that is off from the first frame has no reading', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        extra: [
+          smartPlugsProvider.overrideWith(() => _MovingPlug()..startOff = true),
+        ],
+      );
+
+      expect(
+        find.descendant(of: _named('_PlugPill'), matching: find.byType(Text)),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.power_off), findsOneWidget);
+    });
+  });
+
+  group('the AMS tile moving', () {
+    /// The demo's tray list with slot 0 at [remain] per cent, [trayNow] feeding.
+    Map<String, dynamic> ams(int remain, {int trayNow = 2}) {
+      final list = jsonDecode(jsonEncode(_x2dData()['ams'])) as List<dynamic>;
+      ((list.first as Map)['tray'] as List).first['remain'] = remain;
+      return {'ams': list, 'tray_now': trayNow};
+    }
+
+    PrinterWithStatus at(int remain, {int trayNow = 2}) =>
+        _x2d(patch: ams(remain, trayNow: trayNow));
+
+    Finder firstTile() => _named('_CompactSlotTile').first;
+
+    double barNow(WidgetTester tester) => tester
+        .widget<LinearProgressIndicator>(
+          find
+              .descendant(
+                of: firstTile(),
+                matching: find.byType(LinearProgressIndicator),
+              )
+              .first,
+        )
+        .value!;
+
+    Color edgeNow(WidgetTester tester) {
+      for (final e
+          in find
+              .descendant(of: firstTile(), matching: find.byType(CustomPaint))
+              .evaluate()) {
+        final painter = (e.widget as CustomPaint).painter;
+        if (painter.runtimeType.toString() == '_SwatchPainter') {
+          return (painter! as dynamic).edge as Color;
+        }
+      }
+      throw StateError('no swatch painter');
+    }
+
+    testWidgets('rolls only the digit that changed, and the bar glides', (
+      tester,
+    ) async {
+      await pump(tester, item: at(80));
+      expect(barNow(tester), closeTo(0.8, 1e-9));
+
+      await pump(tester, item: at(40), settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      final text = tester.widget<Text>(find.text('40%'));
+      expect(text.textSpan, isA<TextSpan>(), reason: 'rolling');
+      expect(barNow(tester), inExclusiveRange(0.4, 0.8));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text('40%')).data, '40%');
+      expect(barNow(tester), closeTo(0.4, 1e-9));
+    });
+
+    testWidgets('the edge moves to the slot that takes over over a tint', (
+      tester,
+    ) async {
+      await pump(tester, item: at(80, trayNow: 0));
+      final active = edgeNow(tester);
+      await pump(tester, item: at(80, trayNow: 2), settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = edgeNow(tester);
+      await tester.pumpAndSettle();
+      final idle = edgeNow(tester);
+
+      expect(idle, isNot(active));
+      expect(between, isNot(active));
+      expect(between, isNot(idle));
+    });
+
+    testWidgets('the outline thickens and thins over the same tint as its '
+        'colour, not in one frame', (tester) async {
+      double strokeNow() {
+        for (final e
+            in find
+                .descendant(of: firstTile(), matching: find.byType(CustomPaint))
+                .evaluate()) {
+          final painter = (e.widget as CustomPaint).painter;
+          if (painter.runtimeType.toString() == '_SwatchPainter') {
+            return (painter! as dynamic).stroke as double;
+          }
+        }
+        throw StateError('no swatch painter');
+      }
+
+      await pump(tester, item: at(80, trayNow: 2));
+      final thin = strokeNow();
+      await pump(tester, item: at(80, trayNow: 0), settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = strokeNow();
+      await tester.pumpAndSettle();
+      final thick = strokeNow();
+
+      expect(thick, greaterThan(thin));
+      expect(between, inExclusiveRange(thin, thick));
+
+      await pump(tester, item: at(80, trayNow: 2), settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(strokeNow(), inExclusiveRange(thin, thick), reason: 'and back');
+      await tester.pumpAndSettle();
+      expect(strokeNow(), thin);
+    });
+
+    testWidgets('is instant where animations are off', (tester) async {
+      // What the slot looks like once it is not the active one, settled.
+      await pump(tester, item: at(40, trayNow: 2), reduceMotion: true);
+      final idle = edgeNow(tester);
+
+      await pump(tester, item: at(80, trayNow: 0), reduceMotion: true);
+      final active = edgeNow(tester);
+      expect(active, isNot(idle));
+      await pump(
+        tester,
+        item: at(40, trayNow: 2),
+        settled: false,
+        reduceMotion: true,
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+
+      expect(tester.widget<Text>(find.text('40%')).data, '40%');
+      expect(barNow(tester), closeTo(0.4, 1e-9));
+      expect(edgeNow(tester), idle, reason: 'not a step on the way there');
+    });
+
+    test('a look is compared by value, so a frame that changes none of its '
+        'colours hands the tween an end it already has', () {
+      const black = Color(0xFF000000);
+      const white = Color(0xFFFFFFFF);
+      SlotTileLook look({
+        Color? fill = const Color(0xFF112233),
+        Color edge = const Color(0xFF00FF00),
+        Color swatchInk = const Color(0xFFFFFFFF),
+        Color ink = const Color(0xFFEEEEEE),
+        Color caption = const Color(0xFFDDDDDD),
+        Color bar = const Color(0xFF00FF00),
+        double stroke = 1,
+      }) => SlotTileLook(
+        fill: fill,
+        edge: edge,
+        swatchInk: swatchInk,
+        ink: ink,
+        caption: caption,
+        bar: bar,
+        stroke: stroke,
+      );
+
+      expect(look(), look());
+      expect(look().hashCode, look().hashCode);
+      // Each of the seven fields is part of what a look is.
+      final others = <SlotTileLook>[
+        look(fill: const Color(0xFF999999)),
+        look(fill: null),
+        look(edge: const Color(0xFF999999)),
+        look(swatchInk: const Color(0xFF999999)),
+        look(ink: const Color(0xFF999999)),
+        look(caption: const Color(0xFF999999)),
+        look(bar: const Color(0xFF999999)),
+        look(stroke: 2),
+      ];
+      for (final other in others) {
+        expect(look(), isNot(other));
+        expect(look().hashCode, isNot(other.hashCode));
+      }
+
+      // And each one moves between two looks, and nothing else does.
+      final to = SlotTileLook(
+        fill: null,
+        edge: black,
+        swatchInk: black,
+        ink: black,
+        caption: black,
+        bar: black,
+        stroke: 3,
+      );
+      final from = SlotTileLook(
+        fill: white,
+        edge: white,
+        swatchInk: white,
+        ink: white,
+        caption: white,
+        bar: white,
+        stroke: 1,
+      );
+      expect(SlotTileLook.lerp(from, to, 0), from);
+      final end = SlotTileLook.lerp(from, to, 1);
+      expect([
+        end.edge,
+        end.swatchInk,
+        end.ink,
+        end.caption,
+        end.bar,
+      ], everyElement(black));
+      // A colour fading to none ends fully transparent (the tween itself hands
+      // over its end value at 1, which is null).
+      expect(end.fill!.a, 0);
+      expect(end.stroke, 3);
+      final half = SlotTileLook.lerp(from, to, 0.5);
+      for (final colour in [
+        half.fill,
+        half.edge,
+        half.swatchInk,
+        half.ink,
+        half.caption,
+        half.bar,
+      ]) {
+        expect(colour, isNot(white));
+        expect(colour, isNot(black));
+      }
+      expect(half.stroke, 2);
+    });
+
+    testWidgets('the caption of a slot that goes empty fades to the dimmed '
+        'colour, not snaps', (tester) async {
+      PrinterWithStatus emptied() {
+        final patch = ams(80);
+        final tray =
+            (((patch['ams']! as List).first as Map)['tray'] as List).first
+                as Map;
+        // No material and the printer's "nothing in the slot" state.
+        tray['tray_type'] = '';
+        tray['state'] = 10;
+        tray.remove('exists');
+        return _x2d(patch: patch);
+      }
+
+      // An emptied tray reads as one of the two empty captions.
+      Color caption() => tester
+          .widget<Text>(
+            find.descendant(
+              of: firstTile(),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is Text &&
+                    (w.data == pl.traySlotEmpty ||
+                        w.data == pl.traySlotUnconfigured),
+              ),
+            ),
+          )
+          .style!
+          .color!;
+
+      await pump(tester, item: emptied(), view: AmsView.tiles);
+      final dimmed = caption();
+      await pump(tester, item: at(80), view: AmsView.tiles);
+      // The percent shares the caption's ink while the slot is loaded.
+      final bright = tester.widget<Text>(find.text('80%')).style!.color!;
+      await pump(tester, item: emptied(), settled: false, view: AmsView.tiles);
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = caption();
+      await tester.pumpAndSettle();
+
+      expect(between, isNot(dimmed));
+      expect(between, isNot(bright), reason: 'already on its way');
+      expect(caption(), dimmed);
+    });
+
+    testWidgets('does not play on the first build', (tester) async {
+      await pump(tester, item: at(80), settled: false);
+
+      expect(tester.widget<Text>(find.text('80%')).data, '80%');
+      expect(barNow(tester), closeTo(0.8, 1e-9));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('the fan cells moving', () {
+    Future<void> openFans(
+      WidgetTester tester,
+      FixedStatuses handle, {
+      bool reduceMotion = false,
+    }) async {
+      await pump(
+        tester,
+        reduceMotion: reduceMotion,
+        extra: [printerStatusesProvider.overrideWith(() => handle)],
+      );
+      await tester.tap(byLogId('printer.fans'));
+      await tester.pumpAndSettle();
+    }
+
+    // The fixture's aux fan runs at 40%.
+    void setAux(FixedStatuses handle, int speed) => handle.put(
+      PrinterStatus.fromJson(_x2dData(patch: {'big_fan1_speed': speed})),
+    );
+
+    testWidgets('rolls the digit that changed, then settles to a plain '
+        'text', (tester) async {
+      final handle = FixedStatuses({1: _x2d().status!});
+      await openFans(tester, handle);
+      expect(tester.widget<Text>(find.text('40%')).textSpan, isNull);
+
+      setAux(handle, 45);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(tester.widget<Text>(find.text('45%')).textSpan, isA<TextSpan>());
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text('45%')).data, '45%');
+    });
+
+    testWidgets('a fan that stops moves its ink over a tint', (tester) async {
+      final handle = FixedStatuses({1: _x2d().status!});
+      await openFans(tester, handle);
+      Color ink() => tester
+          .widget<Text>(
+            find.descendant(
+              of: byLogId('printer.fan_aux'),
+              matching: find.textContaining('%'),
+            ),
+          )
+          .style!
+          .color!;
+      final running = ink();
+
+      setAux(handle, 0);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = ink();
+      await tester.pumpAndSettle();
+      final stopped = ink();
+
+      expect(stopped, isNot(running));
+      expect(between, isNot(running));
+      expect(between, isNot(stopped));
+    });
+
+    testWidgets('is instant where animations are off', (tester) async {
+      Color ink(WidgetTester tester) => tester
+          .widget<Text>(
+            find.descendant(
+              of: byLogId('printer.fan_aux'),
+              matching: find.textContaining('%'),
+            ),
+          )
+          .style!
+          .color!;
+
+      final handle = FixedStatuses({1: _x2d().status!});
+      await openFans(tester, handle, reduceMotion: true);
+      final running = ink(tester);
+
+      setAux(handle, 0);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+      final oneFrame = ink(tester);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(
+                of: byLogId('printer.fan_aux'),
+                matching: find.text('0%'),
+              ),
+            )
+            .data,
+        '0%',
+      );
+      expect(oneFrame, isNot(running));
+      expect(oneFrame, ink(tester), reason: 'not a step on the way there');
+    });
+  });
+
+  group('the sections that come and go', () {
+    PrinterWithStatus printing() => _x2d(
+      state: 'RUNNING',
+      patch: {'progress': 34.0, 'total_layers': 183, 'layer_num': 16},
+    );
+
+    Finder strip() => _named('_DensePrintStrip');
+
+    testWidgets('a print strip grows in with the card below it moving down', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(strip(), findsNothing);
+      final idleHeight = tester.getSize(find.byType(PrinterCard)).height;
+
+      await pump(tester, item: printing(), settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+      final between = tester.getSize(find.byType(PrinterCard)).height;
+      await tester.pumpAndSettle();
+      final full = tester.getSize(find.byType(PrinterCard)).height;
+
+      expect(strip(), findsOneWidget);
+      expect(between, greaterThan(idleHeight));
+      expect(between, lessThan(full));
+    });
+
+    testWidgets('a print that ends fades and shrinks with its last name on '
+        'screen, then is gone', (tester) async {
+      await pump(tester, item: printing());
+      final full = tester.getSize(find.byType(PrinterCard)).height;
+      final name = tester
+          .widget<Text>(
+            find.descendant(of: strip(), matching: find.byType(Text)).first,
+          )
+          .data!;
+
+      await pump(tester, settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(strip(), findsOneWidget, reason: 'still leaving');
+      expect(
+        find.descendant(of: strip(), matching: find.text(name)),
+        findsOneWidget,
+        reason: 'with the name it had',
+      );
+      expect(
+        tester
+            .widget<FadeTransition>(
+              find
+                  .ancestor(of: strip(), matching: find.byType(FadeTransition))
+                  .first,
+            )
+            .opacity
+            .value,
+        inExclusiveRange(0, 1),
+      );
+      expect(tester.getSize(find.byType(PrinterCard)).height, lessThan(full));
+      await tester.pumpAndSettle();
+      expect(strip(), findsNothing);
+    });
+
+    testWidgets('hiding a section half-way in does not snap it in place', (
+      tester,
+    ) async {
+      double lift() => tester
+          .widget<Transform>(
+            find.ancestor(of: strip(), matching: find.byType(Transform)).first,
+          )
+          .transform
+          .getTranslation()
+          .y;
+
+      await pump(tester);
+      await pump(tester, item: printing(), settled: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final arriving = lift();
+      expect(arriving, greaterThan(0));
+
+      await pump(tester, settled: false);
+      await tester.pump();
+
+      expect(lift(), closeTo(arriving, 1.0));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a section that is leaving takes no taps and says nothing to '
+        'a reader', (tester) async {
+      await pump(tester, item: printing());
+      await pump(tester, settled: false);
+      await tester.pump(const Duration(milliseconds: 150));
+
+      expect(
+        tester
+            .widget<IgnorePointer>(
+              find
+                  .ancestor(of: strip(), matching: find.byType(IgnorePointer))
+                  .first,
+            )
+            .ignoring,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<ExcludeSemantics>(
+              find
+                  .ancestor(
+                    of: strip(),
+                    matching: find.byType(ExcludeSemantics),
+                  )
+                  .first,
+            )
+            .excluding,
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('is instant where animations are off', (tester) async {
+      await pump(tester, item: printing(), reduceMotion: true);
+      final full = tester.getSize(find.byType(PrinterCard)).height;
+      await pump(tester, reduceMotion: true);
+
+      await pump(tester, item: printing(), settled: false, reduceMotion: true);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(strip(), findsOneWidget);
+      expect(tester.getSize(find.byType(PrinterCard)).height, full);
+      expect(
+        tester
+            .widget<FadeTransition>(
+              find
+                  .ancestor(of: strip(), matching: find.byType(FadeTransition))
+                  .first,
+            )
+            .opacity
+            .value,
+        1,
+      );
+
+      await pump(tester, settled: false, reduceMotion: true);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(strip(), findsNothing);
+    });
+
+    testWidgets('animations turned off while a section is on its way let it '
+        'arrive at once', (tester) async {
+      await pump(tester, item: printing());
+      final full = tester.getSize(find.byType(PrinterCard)).height;
+      await pump(tester);
+
+      await pump(tester, item: printing(), settled: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getSize(find.byType(PrinterCard)).height, lessThan(full));
+
+      await pump(tester, item: printing(), settled: false, reduceMotion: true);
+      await tester.pump();
+
+      expect(tester.getSize(find.byType(PrinterCard)).height, full);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+      'animations turned off while a section is on its way out let it '
+      'go at once',
+      (tester) async {
+        await pump(tester);
+        final idle = tester.getSize(find.byType(PrinterCard)).height;
+        await pump(tester, item: printing());
+
+        await pump(tester, settled: false);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(strip(), findsOneWidget, reason: 'still leaving');
+
+        await pump(tester, settled: false, reduceMotion: true);
+        await tester.pump();
+
+        expect(strip(), findsNothing);
+        expect(tester.getSize(find.byType(PrinterCard)).height, idle);
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets('a section keeps its animation when the status goes missing '
+        'under it and the widgets around it come and go', (tester) async {
+      await pump(tester, item: printing());
+      final full = tester.getSize(find.byType(PrinterCard)).height;
+
+      // A frame with no status at all, inside the offline debounce: the card
+      // still shows what it had, minus what needs a status, and the sections
+      // between those widgets must be the same ones.
+      await pump(
+        tester,
+        item: const PrinterWithStatus(
+          printer: Printer(id: 1, name: 'X2D Workshop', model: 'X2D'),
+        ),
+        settled: false,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(strip(), findsOneWidget, reason: 'on its way out, not gone');
+      expect(tester.getSize(find.byType(PrinterCard)).height, lessThan(full));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a card that is built printing shows the strip at once', (
+      tester,
+    ) async {
+      await pump(tester, item: printing(), settled: false);
+
+      expect(strip(), findsOneWidget);
+      expect(
+        tester
+            .widget<SizeTransition>(
+              find
+                  .ancestor(of: strip(), matching: find.byType(SizeTransition))
+                  .first,
+            )
+            .sizeFactor
+            .value,
+        1,
+      );
+      expect(
+        tester
+            .widget<FadeTransition>(
+              find
+                  .ancestor(of: strip(), matching: find.byType(FadeTransition))
+                  .first,
+            )
+            .opacity
+            .value,
+        1,
+      );
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('moving at a large text size', () {
+    for (final scale in testTextScales) {
+      testWidgets('the plug, a section and the AMS tiles lay out all through '
+          'the change at $scale', (tester) async {
+        Future<void> frame(PrinterWithStatus item) async {
+          await pump(
+            tester,
+            item: item,
+            scale: scale,
+            size: const Size(360, 3200),
+            settled: false,
+            extra: [smartPlugsProvider.overrideWith(_MovingPlug.new)],
+          );
+          for (var ms = 0; ms <= 450; ms += 75) {
+            await tester.pump(const Duration(milliseconds: 75));
+            expect(tester.takeException(), isNull, reason: '$ms ms in');
+          }
+        }
+
+        await frame(_x2d());
+        _MovingPlug.current!.switchTo(on: false);
+        await frame(
+          _x2d(
+            state: 'RUNNING',
+            patch: {'progress': 34.0, 'total_layers': 183, 'layer_num': 16},
+          ),
+        );
+        _MovingPlug.current!.switchTo(on: true, watts: 218);
+        await frame(_x2d());
+        await tester.pumpAndSettle();
+      });
+    }
   });
 }

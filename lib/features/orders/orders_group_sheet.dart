@@ -64,7 +64,6 @@ class _GroupSheetState extends ConsumerState<_GroupSheet> {
   Future<void> _group() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final providers = ProviderScope.containerOf(context, listen: false);
     setState(() => _saving = true);
     try {
@@ -91,7 +90,7 @@ class _GroupSheetState extends ConsumerState<_GroupSheet> {
             ? l10n.ordersGroupedNone
             : l10n.ordersGrouped(grouped, batch.name),
       );
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
     } on AppApiException catch (e) {
       showApiFailure(
         messenger,

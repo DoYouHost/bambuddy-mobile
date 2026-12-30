@@ -15,24 +15,21 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers.dart';
 import 'queue_fakes.dart';
 
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: const PrinterStatus(
-      id: 1,
-      connected: true,
-      ams: [
-        AmsUnit(
-          id: 0,
-          trays: [
-            AmsTray(id: 0, state: 11, trayType: 'PETG', trayColor: '0000FFFF'),
-            AmsTray(id: 1, state: 9),
-          ],
-        ),
-      ],
-    ),
-  };
-}
+final _statuses = {
+  1: const PrinterStatus(
+    id: 1,
+    connected: true,
+    ams: [
+      AmsUnit(
+        id: 0,
+        trays: [
+          AmsTray(id: 0, state: 11, trayType: 'PETG', trayColor: '0000FFFF'),
+          AmsTray(id: 1, state: 9),
+        ],
+      ),
+    ],
+  ),
+};
 
 /// Slot 1 mapped to A1 (PETG), slot 2 to A2, which the printer reports empty.
 final _item = QueueItem.fromJson({
@@ -85,7 +82,9 @@ void main() {
             inertQueueOrder,
             queueProvider.overrideWith(() => FakeQueue([_item])),
             noServerProfileOverride,
-            printerStatusesProvider.overrideWith(_Statuses.new),
+            printerStatusesProvider.overrideWith(
+              () => FixedStatuses(_statuses),
+            ),
             plateListProvider.overrideWith((ref, key) async => _plates),
           ],
           child: plApp(const QueueScreen()),

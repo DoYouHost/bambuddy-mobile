@@ -120,6 +120,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
   WsClient? _ws;
   StreamSubscription<WsPrinterStatus>? _sub;
   StreamSubscription<WsPlateNotEmpty>? _plateSub;
+  StreamSubscription<WsPlateCheckFailed>? _plateFailedSub;
   StreamSubscription<WsPrintConfirmRequest>? _outcomeSub;
   StreamSubscription<WsBillingAlert>? _billingSub;
   PrintMonitor? _monitor;
@@ -454,6 +455,9 @@ class PrintMonitorTaskHandler extends TaskHandler {
     _plateSub = ws.plateAlerts.listen((e) {
       _monitor?.onPlateNotEmpty(e.printerId, e.printerName);
     });
+    _plateFailedSub = ws.plateCheckFailures.listen((e) {
+      _monitor?.onPlateCheckFailed(e.printerId, e.printerName, e.reason);
+    });
     _outcomeSub = listenForOutcomeRequests(
       ws.confirmRequests,
       notifications: notify,
@@ -761,10 +765,10 @@ class PrintMonitorTaskHandler extends TaskHandler {
   }
 
   /// Fetches the current print cover image to a file for the widget
-  /// (authenticated with the media credential, cached by `cover_url` in
+  /// (authenticated with the media credential, cached by its address in
   /// [WidgetCoverCache]). Returns null if unavailable.
   Future<String?> _fetchCover(String baseUrl, PrinterStatus picked) {
-    final cover = picked.coverUrl;
+    final cover = picked.coverPath();
     final media = _mediaAuth;
     final dio = _coverDio;
     if (cover == null || media == null || dio == null) {
@@ -919,6 +923,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
     await _lowStockConnSub?.cancel();
     await _sub?.cancel();
     await _plateSub?.cancel();
+    await _plateFailedSub?.cancel();
     await _outcomeSub?.cancel();
     await _billingSub?.cancel();
     // Before the socket goes: a photo update already in flight still gets to

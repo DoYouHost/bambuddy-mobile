@@ -242,7 +242,7 @@ class _QueueBodyState extends ConsumerState<_QueueBody> with WearAction {
             onLongPressCancel: _abandon,
             child: _list(context, l10n, value),
           ),
-          if (busy) wearBusyVeil,
+          WearBusyVeil(busy: busy),
         ],
       ),
       AsyncValue(hasError: true, :final error?) => WearCenterMessage(

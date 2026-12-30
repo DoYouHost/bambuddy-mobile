@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// `ServerFlavor`, `ServerIdentity` and the bed-jog resolver stay behind the
-/// capability layer (docs/printbuddy-support.md §4.5). Screens and repositories
+/// capability layer (docs/20-printbuddy-support.md §4.5). Screens and repositories
 /// ask a capability or a trait, never a flavor: the first
 /// `if (flavor == printbuddy)` in a widget turns the open registry back into an
 /// enum every `switch` has to learn.
@@ -48,7 +48,7 @@ void main() {
       offenders,
       isEmpty,
       reason:
-          'Ask a capability (docs/server-gates.md) or add the question to '
+          'Ask a capability (docs/20-server-gates.md) or add the question to '
           'lib/core/api/capabilities/; a screen does not branch on the server.',
     );
   });

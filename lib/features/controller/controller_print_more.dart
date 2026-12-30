@@ -315,9 +315,8 @@ class _MoreDialogState extends ConsumerState<_MoreDialog> {
         PrintStepper(
           id: 'controller.print.more.chamber',
           label: l10n.controllerPrintChamber,
-          // The step and a sign, as the heat tab names its steppers.
-          lessTooltip: '−$chamberStep°',
-          moreTooltip: '+$chamberStep°',
+          lessTooltip: l10n.stepLower('$chamberStep°C'),
+          moreTooltip: l10n.stepRaise('$chamberStep°C'),
           value: target == null ? '—' : '$target°',
           // Back to the filament's own below the first step.
           onLess: target == null

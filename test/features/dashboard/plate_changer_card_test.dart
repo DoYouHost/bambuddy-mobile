@@ -299,20 +299,27 @@ void main() {
       expect(commands.calls, isEmpty);
     });
 
-    testWidgets('and the banner\'s button is shut', (tester) async {
-      await pumpAs(tester, _item(left: 0));
+    testWidgets('and the banner is a statement, with nothing to tap', (
+      tester,
+    ) async {
+      final commands = await pumpAs(tester, _item(left: 0));
 
+      expect(find.text(pl.plateChangerEmpty(0, 10)), findsOneWidget);
       expect(
-        tester
-            .widget<FilledButton>(
-              find.descendant(
-                of: _banner(),
-                matching: find.byType(FilledButton),
-              ),
-            )
-            .onPressed,
-        isNull,
+        find.text(pl.plateRefillAction),
+        findsNothing,
+        reason: 'an action the user may not take is not offered',
       );
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
+      expect(
+        _banner(),
+        findsNothing,
+        reason: 'no target without the permission',
+      );
+      await tester.tap(find.text(pl.plateChangerEmpty(0, 10)));
+      await tester.pumpAndSettle();
+      expect(find.text(pl.plateRefillTitle), findsNothing);
+      expect(commands.calls, isEmpty);
     });
   });
 

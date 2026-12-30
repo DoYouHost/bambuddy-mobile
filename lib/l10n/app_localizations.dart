@@ -3789,12 +3789,6 @@ abstract class AppLocalizations {
   /// **'{percent}% · ETA {eta}'**
   String notifOngoingBody(int percent, String eta);
 
-  /// No description provided for @notifEtaSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'soon'**
-  String get notifEtaSoon;
-
   /// No description provided for @demoSettingsSection.
   ///
   /// In en, this message translates to:
@@ -5934,7 +5928,7 @@ abstract class AppLocalizations {
   /// No description provided for @inventoryLabelsPickTemplate.
   ///
   /// In en, this message translates to:
-  /// **'Pick a label size to print:'**
+  /// **'What will you print on?'**
   String get inventoryLabelsPickTemplate;
 
   /// No description provided for @inventoryLabelsTooMany.
@@ -19828,12 +19822,6 @@ abstract class AppLocalizations {
   /// **'Printed in black and white on the label printer.'**
   String get labelServerPrintNote;
 
-  /// No description provided for @labelServerPrintMono.
-  ///
-  /// In en, this message translates to:
-  /// **'Always black and white on the label printer.'**
-  String get labelServerPrintMono;
-
   /// No description provided for @labelServerPrintWrongTape.
   ///
   /// In en, this message translates to:
@@ -21007,6 +20995,876 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Max volumetric speed'**
   String get sliceFilamentSettingMaxVolumetricSpeed;
+
+  /// No description provided for @certProblemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate problem'**
+  String get certProblemTitle;
+
+  /// No description provided for @certCauseWrongAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate is for another address'**
+  String get certCauseWrongAddress;
+
+  /// No description provided for @certCauseExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate has expired'**
+  String get certCauseExpired;
+
+  /// No description provided for @certCauseNotYetValid.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate is not valid yet'**
+  String get certCauseNotYetValid;
+
+  /// No description provided for @certCauseIncompleteChain.
+  ///
+  /// In en, this message translates to:
+  /// **'The server does not send its full certificate chain'**
+  String get certCauseIncompleteChain;
+
+  /// No description provided for @certCauseUnknownIssuer.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone does not trust the issuer'**
+  String get certCauseUnknownIssuer;
+
+  /// No description provided for @certHintWrongAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent a certificate issued to {name}. You connected to {host}. Use that name instead.'**
+  String certHintWrongAddress(String name, String host);
+
+  /// No description provided for @certHintWrongAddressNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate was issued to a different name than the one you connected to. Use the name it was issued to.'**
+  String get certHintWrongAddressNoName;
+
+  /// No description provided for @certHintIncompleteChain.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sends only its own certificate. It should send the full chain as well: use fullchain.pem instead of cert.pem.'**
+  String get certHintIncompleteChain;
+
+  /// No description provided for @certHintUnknownIssuer.
+  ///
+  /// In en, this message translates to:
+  /// **'If this is your own certificate authority, import its certificate. A public authority can fail the same way when the server leaves out its intermediate certificate.'**
+  String get certHintUnknownIssuer;
+
+  /// No description provided for @certHintExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'It expired on {date}. Check the server, and this phone\'s clock.'**
+  String certHintExpired(String date);
+
+  /// No description provided for @certHintNotYetValid.
+  ///
+  /// In en, this message translates to:
+  /// **'It becomes valid on {date}. Check this phone\'s clock.'**
+  String certHintNotYetValid(String date);
+
+  /// No description provided for @certHintOther.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone could not verify the certificate. Compare it with the one you expect.'**
+  String get certHintOther;
+
+  /// No description provided for @certSheetSent.
+  ///
+  /// In en, this message translates to:
+  /// **'What the server sent'**
+  String get certSheetSent;
+
+  /// No description provided for @certIssuedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued to'**
+  String get certIssuedTo;
+
+  /// No description provided for @certIssuedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued by'**
+  String get certIssuedBy;
+
+  /// No description provided for @certValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid'**
+  String get certValid;
+
+  /// No description provided for @certFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint (SHA-256)'**
+  String get certFingerprint;
+
+  /// No description provided for @certCopyFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy fingerprint'**
+  String get certCopyFingerprint;
+
+  /// No description provided for @certFingerprintCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprint copied'**
+  String get certFingerprintCopied;
+
+  /// No description provided for @certViewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking at a certificate does not trust it.'**
+  String get certViewNote;
+
+  /// No description provided for @certUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate could not be read from the server.'**
+  String get certUnavailable;
+
+  /// No description provided for @certHintClock.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the server, and this phone\'s clock.'**
+  String get certHintClock;
+
+  /// No description provided for @queueSettingsWakeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch on a printer waiting for its plate'**
+  String get queueSettingsWakeTitle;
+
+  /// No description provided for @queueSettingsWakeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.'**
+  String get queueSettingsWakeDesc;
+
+  /// Title of the archive settings screen and of its entry in the server settings hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Archive'**
+  String get archiveSettingsTitle;
+
+  /// Subtitle of the Archive entry in the server settings hub.
+  ///
+  /// In en, this message translates to:
+  /// **'Timelapses kept on the printer'**
+  String get serverSettingsArchiveSubtitle;
+
+  /// Title of the switch that makes the server delete a timelapse from the printer once it is archived.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete timelapses from the printer'**
+  String get archiveDeleteTimelapseTitle;
+
+  /// Explains the delete-timelapses switch, including that off keeps them.
+  ///
+  /// In en, this message translates to:
+  /// **'A timelapse is removed from the printer\'s storage once it is in the archive and its size is checked. Off keeps the videos on the printer.'**
+  String get archiveDeleteTimelapseDesc;
+
+  /// Slice form switch under slice-all-plates (web: slice.onePerPlateToggle)
+  ///
+  /// In en, this message translates to:
+  /// **'One file per plate'**
+  String get sliceOnePerPlate;
+
+  /// Line under the one-file-per-plate switch
+  ///
+  /// In en, this message translates to:
+  /// **'Each plate saved as its own file, numbered.'**
+  String get sliceOnePerPlateHint;
+
+  /// Line under the slice-all-plates switch while one file per plate is on
+  ///
+  /// In en, this message translates to:
+  /// **'The filaments cover every slot of the project.'**
+  String get sliceAllPlatesSeparateHint;
+
+  /// Submit label with one file per plate (web: slice.actionAllSeparate)
+  ///
+  /// In en, this message translates to:
+  /// **'Slice {count} plates as separate files'**
+  String sliceAllPlatesSeparate(int count);
+
+  /// Slice result when the job made one file per plate
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as {count} files'**
+  String sliceDoneFiles(int count);
+
+  /// Queue form, over the chips of more models an 'Any X1C' job may run on (web: printModal.printerSelector.alsoModels)
+  ///
+  /// In en, this message translates to:
+  /// **'Also print on'**
+  String get queueEditAlsoPrintOn;
+
+  /// Object editor, web: slice.orientation.editCount
+  ///
+  /// In en, this message translates to:
+  /// **'Edits: {count}'**
+  String sliceObjectCount(int count);
+
+  /// Object editor, web: slice.orientation.archiveSourceUnavailable
+  ///
+  /// In en, this message translates to:
+  /// **'No un-sliced source is stored for this archive. Geometry controls are unavailable.'**
+  String get sliceObjectNoSource;
+
+  /// Object editor, web: slice.orientation.objectFallback
+  ///
+  /// In en, this message translates to:
+  /// **'Object {index}'**
+  String sliceObjectFallback(int index);
+
+  /// Object editor, web: slice.orientation.empty
+  ///
+  /// In en, this message translates to:
+  /// **'No rotatable objects found in this file.'**
+  String get sliceObjectsEmpty;
+
+  /// Object editor, web: slice.orientation.axisLabel
+  ///
+  /// In en, this message translates to:
+  /// **'{axis} rotation in degrees'**
+  String sliceObjectRotationAxis(String axis);
+
+  /// Object editor, web: slice.orientation.rotateMinus
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate {axis} by −{degrees} degrees'**
+  String sliceObjectRotateMinus(String axis, int degrees);
+
+  /// Object editor, web: slice.orientation.rotatePlus
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate {axis} by +{degrees} degrees'**
+  String sliceObjectRotatePlus(String axis, int degrees);
+
+  /// Object editor, web: slice.orientation.positionAxisLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Position {axis} (mm)'**
+  String sliceObjectPositionAxis(String axis);
+
+  /// Object editor, web: slice.orientation.resetObject
+  ///
+  /// In en, this message translates to:
+  /// **'Reset object'**
+  String get sliceObjectReset;
+
+  /// Object editor, web: slice.orientation.resetAll
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all changes'**
+  String get sliceObjectResetAll;
+
+  /// Object editor, web: slice.orientation.modeRotate
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
+  String get sliceObjectRotate;
+
+  /// Object editor, web: slice.orientation.modeMove
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get sliceObjectMove;
+
+  /// Object editor, web: slice.orientation.degreesHint
+  ///
+  /// In en, this message translates to:
+  /// **'Rotations use printer coordinates in X, Y, then Z order. Position offsets are millimeters relative to the source.'**
+  String get sliceObjectDegreesHint;
+
+  /// Object editor, web: slice.orientation.autoOrientLocked
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-orient is controlling rotations during preview and slicing. Manual rotations are temporarily ignored.'**
+  String get sliceObjectOrientLocked;
+
+  /// Object editor, web: slice.orientation.autoArrangeLocked
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-arrange is controlling placement during preview and slicing. Manual movement is temporarily ignored.'**
+  String get sliceObjectArrangeLocked;
+
+  /// Slice form row and object editor title
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate and move objects'**
+  String get sliceObjects;
+
+  /// Closes the object editor
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sliceObjectsDone;
+
+  /// Object editor preview failed
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the model'**
+  String get sliceModelError;
+
+  /// Object editor preview refused
+  ///
+  /// In en, this message translates to:
+  /// **'The server would not hand over the model file ({status}).'**
+  String sliceModelHttpError(int status);
+
+  /// No description provided for @labelGroupPrinter.
+  ///
+  /// In en, this message translates to:
+  /// **'Label printer'**
+  String get labelGroupPrinter;
+
+  /// No description provided for @labelGroupSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticker sheet, any printer'**
+  String get labelGroupSheet;
+
+  /// No description provided for @labelGroupAms.
+  ///
+  /// In en, this message translates to:
+  /// **'AMS holder'**
+  String get labelGroupAms;
+
+  /// No description provided for @labelMoreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get labelMoreOptions;
+
+  /// No description provided for @labelServerPrinterSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up the server’s printer'**
+  String get labelServerPrinterSetUp;
+
+  /// No description provided for @inventoryLabelsDymo99012.
+  ///
+  /// In en, this message translates to:
+  /// **'DYMO 99012 / 99013 (89 × 36 mm)'**
+  String get inventoryLabelsDymo99012;
+
+  /// No description provided for @inventoryLabelsDymo11352.
+  ///
+  /// In en, this message translates to:
+  /// **'DYMO 11352 (54 × 25 mm)'**
+  String get inventoryLabelsDymo11352;
+
+  /// No description provided for @inventoryLabelsDymoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One per page; print it with the DYMO driver.'**
+  String get inventoryLabelsDymoHint;
+
+  /// No description provided for @labelSheetPage4x6.
+  ///
+  /// In en, this message translates to:
+  /// **'4 × 6 in'**
+  String get labelSheetPage4x6;
+
+  /// No description provided for @stepLower.
+  ///
+  /// In en, this message translates to:
+  /// **'Lower by {step}'**
+  String stepLower(String step);
+
+  /// No description provided for @stepRaise.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise by {step}'**
+  String stepRaise(String step);
+
+  /// No description provided for @stepDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease by {step}'**
+  String stepDecrease(String step);
+
+  /// No description provided for @stepIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase by {step}'**
+  String stepIncrease(String step);
+
+  /// No description provided for @dryTempLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature: lower by 1°C'**
+  String get dryTempLess;
+
+  /// No description provided for @dryTempMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Temperature: raise by 1°C'**
+  String get dryTempMore;
+
+  /// No description provided for @dryTimeLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Time: shorten by one hour'**
+  String get dryTimeLess;
+
+  /// No description provided for @dryTimeMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Time: extend by one hour'**
+  String get dryTimeMore;
+
+  /// No description provided for @colorNameTeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get colorNameTeal;
+
+  /// No description provided for @colorWheelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour wheel. You can also type the colour as a HEX code'**
+  String get colorWheelHint;
+
+  /// No description provided for @pickerIconName.
+  ///
+  /// In en, this message translates to:
+  /// **'{icon, select, droplet{Droplet} flame{Flame} ruler{Ruler} sparkles{Sparkles} square{Square} cable{Cable} wrench{Wrench} calendar{Calendar} timer{Timer} cog{Cog} fan{Fan} zap{Lightning} wind{Wind} thermometer{Thermometer} layers{Layers} box{Box} target{Target} refreshcw{Refresh} settings{Settings} filter{Filter} circledot{Circle with dot} globe{Globe} link{Link} externallink{External link} book{Book} filetext{Document} home{Home} star{Star} heart{Heart} bookmark{Bookmark} shoppingcart{Shopping cart} music{Music note} video{Video} image{Picture} camera{Camera} map{Map} compass{Compass} coffee{Coffee} gift{Gift} cloud{Cloud} database{Database} folder{Folder} mail{Envelope} phone{Phone} user{Person} users{People} server{Server} terminal{Terminal} code{Code} other{Icon}}'**
+  String pickerIconName(String icon);
+
+  /// No description provided for @sliceCopies.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies of the plate'**
+  String get sliceCopies;
+
+  /// No description provided for @sliceCopiesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The slicer arranges them on one bed. It fails if they do not fit.'**
+  String get sliceCopiesHint;
+
+  /// No description provided for @sliceObjectCopiesLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The slicer places the copies, so manual moves are ignored.'**
+  String get sliceObjectCopiesLocked;
+
+  /// No description provided for @airPurifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Air purifier'**
+  String get airPurifier;
+
+  /// No description provided for @airPurifierFan.
+  ///
+  /// In en, this message translates to:
+  /// **'Fan'**
+  String get airPurifierFan;
+
+  /// No description provided for @airPurifierFanRpm.
+  ///
+  /// In en, this message translates to:
+  /// **'{rpm} rpm'**
+  String airPurifierFanRpm(String rpm);
+
+  /// No description provided for @airPurifierFilterUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter used'**
+  String get airPurifierFilterUsed;
+
+  /// No description provided for @airPurifierModeMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Max'**
+  String get airPurifierModeMax;
+
+  /// No description provided for @airPurifierModeStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get airPurifierModeStandard;
+
+  /// No description provided for @airPurifierModeSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent'**
+  String get airPurifierModeSilent;
+
+  /// No description provided for @airPurifierModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get airPurifierModeOff;
+
+  /// No description provided for @spoolbuddyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'SpoolBuddy'**
+  String get spoolbuddyTitle;
+
+  /// No description provided for @serverSettingsSpoolbuddySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The weight the scale scans from'**
+  String get serverSettingsSpoolbuddySubtitle;
+
+  /// No description provided for @scanStartWeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Start scanning from'**
+  String get scanStartWeight;
+
+  /// No description provided for @scanStartWeightDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything lighter is ignored, e.g. a dust cover.'**
+  String get scanStartWeightDesc;
+
+  /// No description provided for @scanStartWeightFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the weight'**
+  String get scanStartWeightFailed;
+
+  /// No description provided for @scanStartWeightLess.
+  ///
+  /// In en, this message translates to:
+  /// **'Less weight'**
+  String get scanStartWeightLess;
+
+  /// No description provided for @scanStartWeightMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More weight'**
+  String get scanStartWeightMore;
+
+  /// No description provided for @spoolbuddyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No SpoolBuddy with this setting'**
+  String get spoolbuddyNone;
+
+  /// No description provided for @liveviewChamber.
+  ///
+  /// In en, this message translates to:
+  /// **'Chamber'**
+  String get liveviewChamber;
+
+  /// No description provided for @liveviewNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Live view: {camera}'**
+  String liveviewNow(String camera);
+
+  /// No description provided for @liveviewSwitching.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching to {camera}…'**
+  String liveviewSwitching(String camera);
+
+  /// No description provided for @liveviewSwitched.
+  ///
+  /// In en, this message translates to:
+  /// **'Live view: {camera}. Bambu Studio and Handy switched too.'**
+  String liveviewSwitched(String camera);
+
+  /// No description provided for @liveviewNotConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The printer did not confirm the switch. It may be busy.'**
+  String get liveviewNotConfirmed;
+
+  /// No description provided for @liveviewChangedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'The live view was switched elsewhere: {camera}'**
+  String liveviewChangedElsewhere(String camera);
+
+  /// No description provided for @editPrinterDetectionCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Failure detection camera'**
+  String get editPrinterDetectionCamera;
+
+  /// No description provided for @editPrinterDetectionCameraHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Detection works while this camera is on the live view.'**
+  String get editPrinterDetectionCameraHelp;
+
+  /// No description provided for @editPrinterDetectionAtStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on for prints'**
+  String get editPrinterDetectionAtStart;
+
+  /// No description provided for @editPrinterDetectionAtStartHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Bambu Studio and Handy switch too.'**
+  String get editPrinterDetectionAtStartHelp;
+
+  /// No description provided for @aiDetectionPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Detection paused'**
+  String get aiDetectionPaused;
+
+  /// No description provided for @aiDetectionPausedWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'Failure detection watches through the {wanted} camera, but {live} is live.'**
+  String aiDetectionPausedWhy(String wanted, String live);
+
+  /// No description provided for @aiDetectionSwitchBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to: {camera}'**
+  String aiDetectionSwitchBack(String camera);
+
+  /// No description provided for @aiDetectionReadLive.
+  ///
+  /// In en, this message translates to:
+  /// **'Detect with: {camera}'**
+  String aiDetectionReadLive(String camera);
+
+  /// No description provided for @aiDetectionReadLiveHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'The live view stays as it is.'**
+  String get aiDetectionReadLiveHelp;
+
+  /// No description provided for @plateCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate check'**
+  String get plateCheckTitle;
+
+  /// No description provided for @plateCheckSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Check before printing'**
+  String get plateCheckSwitch;
+
+  /// No description provided for @plateCheckSwitchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When something is on the plate, the server pauses the print.'**
+  String get plateCheckSwitchHint;
+
+  /// No description provided for @plateCheckEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The plate looks empty'**
+  String get plateCheckEmpty;
+
+  /// No description provided for @plateCheckNotEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Something is on the plate'**
+  String get plateCheckNotEmpty;
+
+  /// No description provided for @plateCheckDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference: {difference}'**
+  String plateCheckDifference(String difference);
+
+  /// No description provided for @plateCheckConfidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Confidence: {confidence}'**
+  String plateCheckConfidence(String confidence);
+
+  /// No description provided for @plateCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get plateCheckNow;
+
+  /// No description provided for @plateCheckRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the plate'**
+  String get plateCheckRunning;
+
+  /// No description provided for @plateCheckEditArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Change area'**
+  String get plateCheckEditArea;
+
+  /// No description provided for @plateCheckPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos of the empty plate ({count} of {max})'**
+  String plateCheckPhotos(int count, int max);
+
+  /// No description provided for @plateCheckUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'No name'**
+  String get plateCheckUnnamed;
+
+  /// No description provided for @plateCheckAddPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo'**
+  String get plateCheckAddPhoto;
+
+  /// No description provided for @plateCheckFirstTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the empty plate'**
+  String get plateCheckFirstTitle;
+
+  /// No description provided for @plateCheckFirstBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Take everything off it. The server compares the plate with this photo before every print.'**
+  String get plateCheckFirstBody;
+
+  /// No description provided for @plateCheckNoPhotoFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no photo from this camera yet: {camera}'**
+  String plateCheckNoPhotoFrom(String camera);
+
+  /// No description provided for @plateCheckTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get plateCheckTakePhoto;
+
+  /// No description provided for @plateCheckPhotoSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo saved'**
+  String get plateCheckPhotoSaved;
+
+  /// No description provided for @plateCheckPhotoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be saved'**
+  String get plateCheckPhotoFailed;
+
+  /// No description provided for @plateCheckDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this photo?'**
+  String get plateCheckDeleteTitle;
+
+  /// No description provided for @plateCheckDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The server will no longer compare the plate with it.'**
+  String get plateCheckDeleteBody;
+
+  /// No description provided for @plateCheckArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate area'**
+  String get plateCheckArea;
+
+  /// No description provided for @plateCheckAreaHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the frame or its corners so that it covers only the plate.'**
+  String get plateCheckAreaHint;
+
+  /// No description provided for @plateCheckAreaLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'From the left: {percent}%'**
+  String plateCheckAreaLeft(int percent);
+
+  /// No description provided for @plateCheckAreaTop.
+  ///
+  /// In en, this message translates to:
+  /// **'From the top: {percent}%'**
+  String plateCheckAreaTop(int percent);
+
+  /// No description provided for @plateCheckAreaWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Width: {percent}%'**
+  String plateCheckAreaWidth(int percent);
+
+  /// No description provided for @plateCheckAreaHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Height: {percent}%'**
+  String plateCheckAreaHeight(int percent);
+
+  /// No description provided for @plateCheckNotRun.
+  ///
+  /// In en, this message translates to:
+  /// **'The plate could not be checked'**
+  String get plateCheckNotRun;
+
+  /// No description provided for @plateCheckFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{printer} keeps printing. Reason: {reason}'**
+  String plateCheckFailedBody(String printer, String reason);
+
+  /// No description provided for @plateCheckNoFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'no picture from the camera'**
+  String get plateCheckNoFrame;
+
+  /// No description provided for @plateCheckBadFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'the camera picture could not be read'**
+  String get plateCheckBadFrame;
+
+  /// No description provided for @plateCheckAnalysisFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'the picture could not be processed'**
+  String get plateCheckAnalysisFailed;
+
+  /// No description provided for @plateCheckNoAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'image analysis is not installed on the server'**
+  String get plateCheckNoAnalysis;
+
+  /// No description provided for @plateCheckNoPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'there is no photo of the empty plate'**
+  String get plateCheckNoPhoto;
+
+  /// No description provided for @plateCheckNoCameraPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'there is no photo from the live camera yet'**
+  String get plateCheckNoCameraPhoto;
+
+  /// No description provided for @plateCheckError.
+  ///
+  /// In en, this message translates to:
+  /// **'an unexpected error'**
+  String get plateCheckError;
+
+  /// No description provided for @plateCheckListChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo list was just refreshed. Try again.'**
+  String get plateCheckListChanged;
 }
 
 class _AppLocalizationsDelegate

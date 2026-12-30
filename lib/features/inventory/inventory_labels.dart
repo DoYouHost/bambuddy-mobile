@@ -372,7 +372,7 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
                 fields: canChoose ? chosenFields : null,
               ),
             );
-        if (mounted) Navigator.of(context).pop();
+        if (mounted) closeOwnRoute(context);
         await reportLabelJob(
           printer: printer,
           job: job,
@@ -402,7 +402,7 @@ class _LabelSheetState extends ConsumerState<_LabelSheet> {
             ),
           );
       if (!mounted) return;
-      Navigator.of(context).pop();
+      closeOwnRoute(context);
       final kind = SpoolLabelFile.of(file) ?? SpoolLabelFile.pdf;
       final filename = 'bambuddy-labels-${template.wire}.${kind.extension}';
       switch (destination) {
@@ -664,8 +664,8 @@ class _LabelFooter extends StatelessWidget {
   }
 }
 
-/// Step 2 of label printing: the six label stocks the server can render, the
-/// sheets saved on it, and a sheet of the user's own measures.
+/// Step 2 of label printing: the label stocks the server can render, grouped by
+/// what they are printed on.
 class _TemplateSheet extends ConsumerWidget {
   const _TemplateSheet();
 
@@ -673,38 +673,6 @@ class _TemplateSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
-    final options = <(SpoolLabelTemplate, String, String)>[
-      (
-        SpoolLabelTemplate.amsHolderSmall,
-        l10n.inventoryLabelsAmsSmall,
-        l10n.inventoryLabelsAmsSmallHint,
-      ),
-      (
-        SpoolLabelTemplate.amsHolderLarge,
-        l10n.inventoryLabelsAmsLarge,
-        l10n.inventoryLabelsAmsLargeHint,
-      ),
-      (
-        SpoolLabelTemplate.box40x30,
-        l10n.inventoryLabelsBox40,
-        l10n.inventoryLabelsBox40Hint,
-      ),
-      (
-        SpoolLabelTemplate.box62x29,
-        l10n.inventoryLabelsBox62,
-        l10n.inventoryLabelsBox62Hint,
-      ),
-      (
-        SpoolLabelTemplate.averyL7160,
-        l10n.inventoryLabelsAveryL7160,
-        l10n.inventoryLabelsAveryL7160Hint,
-      ),
-      (
-        SpoolLabelTemplate.avery5160,
-        l10n.inventoryLabelsAvery5160,
-        l10n.inventoryLabelsAvery5160Hint,
-      ),
-    ];
     // The listing is what settles whether the server has custom sheets at all,
     // so it is asked for whatever the gate says; a failure only leaves the
     // saved ones out.
@@ -715,6 +683,20 @@ class _TemplateSheet extends ConsumerWidget {
     final canManage = ref.watch(
       permissionProvider(Permissions.inventoryUpdate),
     );
+
+    final newStock = ref.watch(labelStock141Provider).orFalse;
+
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(top: DashSpace.lg, bottom: DashSpace.md),
+      child: Semantics(header: true, child: Text(text, style: t.bodyBold)),
+    );
+    Widget card(SpoolLabelTemplate template, String title, String hint) =>
+        _StockCard(
+          id: 'labels.template',
+          title: title,
+          hint: hint,
+          onTap: () => Navigator.of(context).pop(LabelStock(template)),
+        );
 
     return DraggableSheetSurface(
       builder: (context, controller) => ListView(
@@ -727,14 +709,7 @@ class _TemplateSheet extends ConsumerWidget {
         ),
         children: [
           Text(l10n.inventoryLabelsPickTemplate, style: t.titleLg),
-          const SizedBox(height: DashSpace.md),
-          for (final (template, label, hint) in options)
-            _StockCard(
-              id: 'labels.template',
-              title: label,
-              hint: hint,
-              onTap: () => Navigator.of(context).pop(LabelStock(template)),
-            ),
+          heading(l10n.labelGroupPrinter),
           // A server with a label printer of its own knows the roll format,
           // set up or not: it also renders to a file.
           if (hasRoll)
@@ -746,11 +721,40 @@ class _TemplateSheet extends ConsumerWidget {
                 context,
               ).pop(const LabelStock(SpoolLabelTemplate.roll)),
             ),
-          if (custom && saved.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: DashSpace.md),
-              child: Text(l10n.labelSheetSavedTitle, style: t.bodyBold),
+          card(
+            SpoolLabelTemplate.box62x29,
+            l10n.inventoryLabelsBox62,
+            l10n.inventoryLabelsBox62Hint,
+          ),
+          card(
+            SpoolLabelTemplate.box40x30,
+            l10n.inventoryLabelsBox40,
+            l10n.inventoryLabelsBox40Hint,
+          ),
+          if (newStock) ...[
+            card(
+              SpoolLabelTemplate.dymo99012,
+              l10n.inventoryLabelsDymo99012,
+              l10n.inventoryLabelsDymoHint,
             ),
+            card(
+              SpoolLabelTemplate.dymo11352,
+              l10n.inventoryLabelsDymo11352,
+              l10n.inventoryLabelsDymoHint,
+            ),
+          ],
+          heading(l10n.labelGroupSheet),
+          card(
+            SpoolLabelTemplate.averyL7160,
+            l10n.inventoryLabelsAveryL7160,
+            l10n.inventoryLabelsAveryL7160Hint,
+          ),
+          card(
+            SpoolLabelTemplate.avery5160,
+            l10n.inventoryLabelsAvery5160,
+            l10n.inventoryLabelsAvery5160Hint,
+          ),
+          if (custom) ...[
             for (final template in saved)
               _StockCard(
                 id: 'labels.saved_template',
@@ -774,14 +778,24 @@ class _TemplateSheet extends ConsumerWidget {
                       ).tagged('labels.edit_template')
                     : null,
               ),
-          ],
-          if (custom)
             _StockCard(
               id: 'labels.custom_sheet',
               title: l10n.labelSheetCustom,
               hint: l10n.labelSheetCustomHint,
               onTap: () => _openCustomForm(context, ref),
             ),
+          ],
+          heading(l10n.labelGroupAms),
+          card(
+            SpoolLabelTemplate.amsHolderSmall,
+            l10n.inventoryLabelsAmsSmall,
+            l10n.inventoryLabelsAmsSmallHint,
+          ),
+          card(
+            SpoolLabelTemplate.amsHolderLarge,
+            l10n.inventoryLabelsAmsLarge,
+            l10n.inventoryLabelsAmsLargeHint,
+          ),
         ],
       ),
     );
@@ -796,10 +810,16 @@ class _TemplateSheet extends ConsumerWidget {
     SavedLabelTemplate? existing,
   }) async {
     final prefs = ref.read(labelPrintPrefsProvider);
+    // The last sheet may come from a newer server, with a page this one refuses.
+    var last = prefs.customLayout;
+    if (last?.page == LabelPageSize.photo4x6 &&
+        !ref.read(labelStock141Provider).orFalse) {
+      last = null;
+    }
     final stock = await dashSurfaceSheet<LabelStock>(
       context,
       builder: (_) => _CustomSheetForm(
-        initial: existing?.layout ?? prefs.customLayout ?? SheetLayout.starting,
+        initial: existing?.layout ?? last ?? SheetLayout.starting,
         existing: existing,
       ),
     );
@@ -815,7 +835,7 @@ class _TemplateSheet extends ConsumerWidget {
                 .copyWith(customLayout: stock.layout),
           );
     }
-    if (context.mounted) Navigator.of(context).pop(stock);
+    if (context.mounted) closeOwnRoute(context, stock);
   }
 }
 

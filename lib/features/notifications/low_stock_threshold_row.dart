@@ -17,7 +17,7 @@ import '../settings/server_settings_lock.dart';
 /// ([serverSettingsLockProvider] decides, and a refused write closes it).
 ///
 /// Here and not on the server settings hub, which is where a new server-side
-/// setting normally goes (docs/api-keys-and-settings.md): the number is what the
+/// setting normally goes (docs/20-api-keys-and-settings.md): the number is what the
 /// alert on this screen measures against, and the user chose to change it where
 /// it is read.
 class LowStockThresholdRow extends ConsumerStatefulWidget {
@@ -113,7 +113,10 @@ class _LowStockThresholdRowState extends ConsumerState<LowStockThresholdRow> {
       final outcome = await runAction(() async {
         // The reply is the whole of `AppSettings`: handing it straight over
         // spares a second read that could fail after a save that worked.
-        settings.adopt(await repository.update({lowStockThresholdKey: value}));
+        settings.adopt(
+          await repository.update({lowStockThresholdKey: value}),
+          from: repository,
+        );
       }, logId: '${LowStockThresholdRow.id}.save');
       if (outcome.messageFor(l10n) case final message?) {
         messenger.snack(message);

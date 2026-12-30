@@ -91,7 +91,7 @@ class _PrinterLocationsScreenState
       ok = true;
     } on AppApiException catch (e) {
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: action,

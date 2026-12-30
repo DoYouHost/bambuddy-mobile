@@ -35,6 +35,7 @@ class FirmwareNotifier extends AsyncNotifier<Map<int, FirmwareUpdateInfo>> {
   /// Re-check firmware (preserves previous data underneath so UI doesn't flicker).
   /// Auth flows as [AuthException] — dashboard redirects to /setup.
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<Map<int, FirmwareUpdateInfo>>();
     final next = await AsyncValue.guard(_load);
     if (!ref.mounted) return;

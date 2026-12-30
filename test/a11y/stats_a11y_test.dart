@@ -4,7 +4,7 @@ import 'package:bambuddy_mobile/core/models/failure_analysis.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart'
     show MaterialNumberStats;
 import 'package:bambuddy_mobile/core/models/supplier.dart';
-import 'package:bambuddy_mobile/features/stats/stats_common.dart';
+import 'package:bambuddy_mobile/features/common/section_card.dart';
 import 'package:bambuddy_mobile/features/stats/stats_providers.dart';
 import 'package:bambuddy_mobile/features/stats/statistics_screen.dart';
 import 'package:flutter/services.dart';

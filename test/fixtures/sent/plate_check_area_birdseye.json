@@ -1,0 +1,14 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/printers/1",
+    "body": {
+      "plate_detection_roi_birdseye": {
+        "x": 0.15,
+        "y": 0.35,
+        "w": 0.7,
+        "h": 0.55
+      }
+    }
+  }
+]

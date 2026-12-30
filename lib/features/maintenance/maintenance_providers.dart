@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/models/maintenance.dart';
 import '../../core/api/action_outcome.dart';
+import '../../core/same_server.dart';
 import '../../data/maintenance_repository.dart';
 import '../../providers.dart';
 
@@ -29,6 +30,7 @@ class MaintenanceOverviewNotifier
   /// Pull-to-refresh / refresh after mutation. Keeps previous list underneath
   /// (AsyncLoading with previous) so UI doesn't flicker with spinner.
   Future<void> refresh() async {
+    final ref = this.ref;
     // No profile (mid server-change) → nothing to fetch; mirrors [build].
     if (ref.read(serverProfileProvider) == null) return;
     state = const AsyncLoading<List<PrinterMaintenanceOverview>>();
@@ -68,11 +70,16 @@ class MaintenanceOverviewNotifier
   Future<ActionOutcome> _run(
     String action,
     Future<void> Function(MaintenanceRepository) mutate,
-  ) => runAction(
-    () => mutate(ref.read(maintenanceRepositoryProvider)),
-    logId: action,
-    onSuccess: refresh,
-  );
+  ) {
+    final repo = ref.read(maintenanceRepositoryProvider);
+    return runAction(
+      () => mutate(repo),
+      logId: action,
+      onSuccess: () async {
+        if (ref.stillOn(maintenanceRepositoryProvider, repo)) await refresh();
+      },
+    );
+  }
 }
 
 final maintenanceTypesProvider =
@@ -93,7 +100,9 @@ class MaintenanceTypesNotifier extends AsyncNotifier<List<MaintenanceType>> {
   }
 
   Future<void> refresh() async {
-    if (ref.read(serverProfileProvider) == null) return;
+    final ref = this.ref;
+    // A save answered after its screen was left lands here too.
+    if (!ref.mounted || ref.read(serverProfileProvider) == null) return;
     state = const AsyncLoading<List<MaintenanceType>>();
     final next = await AsyncValue.guard(
       () => ref.read(maintenanceRepositoryProvider).fetchTypes(),
@@ -138,14 +147,25 @@ class MaintenanceTypesNotifier extends AsyncNotifier<List<MaintenanceType>> {
     String action,
     Future<void> Function(MaintenanceRepository) mutate, {
     bool invalidateOverview = false,
-  }) => runAction(
-    () => mutate(ref.read(maintenanceRepositoryProvider)),
-    logId: action,
-    onSuccess: () async {
-      await refresh();
-      if (invalidateOverview) ref.invalidate(maintenanceOverviewProvider);
-    },
-  );
+  }) {
+    // Outlives this notifier: the overview is the screen under this one, still
+    // open when the save is answered after this one was left.
+    final providers = ref.container;
+    final repo = ref.read(maintenanceRepositoryProvider);
+    return runAction(
+      () => mutate(repo),
+      logId: action,
+      onSuccess: () async {
+        if (!identical(providers.read(maintenanceRepositoryProvider), repo)) {
+          return;
+        }
+        await refresh();
+        if (invalidateOverview) {
+          providers.invalidate(maintenanceOverviewProvider);
+        }
+      },
+    );
+  }
 }
 
 /// Total print time (hours) of printer from maintenance overview. Data is historical
@@ -196,12 +216,13 @@ class MaintenanceLogNotifier extends AsyncNotifier<MaintenanceLogView> {
   /// list has been reloaded since is no reason to refuse the next one.
   int? _loadingMoreEpoch;
 
-  /// Counts the reloads: a page asked for before one and answered after it is
+  /// Counts the reloads and rebuilds: a page asked for before one and answered after it is
   /// about a list that is gone, and must not be written over the new one.
   int _epoch = 0;
 
   @override
   Future<MaintenanceLogView> build() async {
+    _epoch++;
     // No profile (mid server-change): nothing to ask, as in the siblings.
     if (ref.watch(serverProfileProvider) == null) {
       return (entries: const <MaintenanceLogEntry>[], total: 0, nextOffset: 0);
@@ -268,7 +289,9 @@ class MaintenanceLogNotifier extends AsyncNotifier<MaintenanceLogView> {
   /// Reloads the first page for a pull-to-refresh: the old rows stay underneath
   /// and a failure becomes the state, for the screen's retry.
   Future<void> refresh() async {
-    if (ref.read(serverProfileProvider) == null) return;
+    final ref = this.ref;
+    // A save answered after its screen was left lands here too.
+    if (!ref.mounted || ref.read(serverProfileProvider) == null) return;
     final epoch = ++_epoch;
     state = const AsyncLoading<MaintenanceLogView>();
     final next = await AsyncValue.guard(_firstPage);
@@ -280,7 +303,9 @@ class MaintenanceLogNotifier extends AsyncNotifier<MaintenanceLogView> {
   /// that could not be reloaded is not a success to report. The failure is the
   /// state too, because it may have overtaken a [refresh] that is waiting for an
   /// answer it will now never write.
-  Future<void> _reload() async {
+  Future<void> _reload(MaintenanceRepository repo) async {
+    final ref = this.ref;
+    if (!ref.stillOn(maintenanceRepositoryProvider, repo)) return;
     final epoch = ++_epoch;
     try {
       final view = await _firstPage();
@@ -297,11 +322,19 @@ class MaintenanceLogNotifier extends AsyncNotifier<MaintenanceLogView> {
   /// Deletes one entry (`DELETE /maintenance/log/{id}`). The task's last reset
   /// stays as it is.
   Future<ActionOutcome> deleteEntry(int entryId, {required String logId}) =>
-      runAction(
-        () => ref.read(maintenanceRepositoryProvider).deleteLogEntry(entryId),
-        logId: logId,
-        onSuccess: _reload,
-      );
+      _run((repo) => repo.deleteLogEntry(entryId), logId);
+
+  Future<ActionOutcome> _run(
+    Future<void> Function(MaintenanceRepository) mutate,
+    String logId,
+  ) {
+    final repo = ref.read(maintenanceRepositoryProvider);
+    return runAction(
+      () => mutate(repo),
+      logId: logId,
+      onSuccess: () => _reload(repo),
+    );
+  }
 
   /// Drops the entries older than [days] days: this printer's, or those of
   /// every printer the caller may see when [allPrinters]. [deleted] says how
@@ -312,18 +345,12 @@ class MaintenanceLogNotifier extends AsyncNotifier<MaintenanceLogView> {
     bool allPrinters = false,
   }) async {
     var deleted = 0;
-    final outcome = await runAction(
-      () async {
-        deleted = await ref
-            .read(maintenanceRepositoryProvider)
-            .cleanUpLog(
-              olderThanDays: days,
-              printerId: allPrinters ? null : arg,
-            );
-      },
-      logId: logId,
-      onSuccess: _reload,
-    );
+    final outcome = await _run((repo) async {
+      deleted = await repo.cleanUpLog(
+        olderThanDays: days,
+        printerId: allPrinters ? null : arg,
+      );
+    }, logId);
     return (outcome: outcome, deleted: deleted);
   }
 }

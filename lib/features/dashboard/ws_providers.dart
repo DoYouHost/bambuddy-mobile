@@ -8,6 +8,7 @@ import '../../core/api/ws_client.dart';
 import '../../core/api/cached_token_service.dart';
 import '../../core/auth/auth_headers.dart';
 import '../../core/demo/demo_ws.dart';
+import '../../core/models/liveview_camera.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/notifications/hms_catalog.dart';
 import '../../core/notifications/launch_relay.dart';
@@ -109,6 +110,10 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
 
   DateTime? get inTouchSince => _inTouchSince;
 
+  /// When each printer's live view was last seen to switch, here or in a frame,
+  /// so a poll asked before it cannot put the old camera back.
+  final _cameraSwitchedAt = <int, DateTime>{};
+
   /// Anything that arrived from the server is contact. The first one after a
   /// gap starts the clock; the rest leave it where it is, because what matters
   /// is how long the line has been up, not when it last carried something.
@@ -130,6 +135,7 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     // The notifier outlives a rebuild, and a rebuild is a new server or a new
     // socket: the old line's start time is not this one's.
     _inTouchSince = null;
+    _cameraSwitchedAt.clear();
     final profile = ref.watch(serverProfileProvider);
     if (profile == null) return const {};
 
@@ -140,6 +146,9 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
       _sawServer();
       final prev = state[status.id];
       final merged = status.mergedWith(prev);
+      if (merged.activeCamera != prev?.activeCamera) {
+        _cameraSwitchedAt[status.id] = clock.now();
+      }
       state = {...state, status.id: merged};
       _publishWidget();
       // Fallback trigger: a print just ended (active → not active). Queue
@@ -232,11 +241,11 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
   }
 
   /// Fetch cover of current print to file (auth via the media credential). Raw
-  /// Dio + [mediaAuthServiceProvider]; cache by `cover_url` in
+  /// Dio + [mediaAuthServiceProvider]; cache by its address in
   /// [WidgetCoverCache].
   Future<String?> _fetchCover(PrinterStatus picked) {
     final profile = ref.read(serverProfileProvider);
-    final cover = picked.coverUrl;
+    final cover = picked.coverPath();
     if (profile == null || cover == null) return Future.value(null);
     final media = ref.read(mediaAuthServiceProvider);
     return WidgetCoverCache.fetch(
@@ -253,7 +262,7 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
   /// Last-write-wins is safe: poll returns CURRENT server state (not old job),
   /// so doesn't generate false edges in monitor, and alerts have fixed id per
   /// printer, so duplicate from two lanes overwrites, not duplicates.
-  void ingestPoll(List<PrinterWithStatus> polled) {
+  void ingestPoll(List<PrinterWithStatus> polled, {DateTime? askedAt}) {
     // Poll carries full roster, so authoritative source of composition — trim
     // statuses of printers gone from list (otherwise would grow unbounded; WS
     // doesn't report deletes). Entries with null-status stay in roster.
@@ -266,7 +275,15 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
       if (s == null) continue;
       // Merge on current state (might come from WS) so poll doesn't erase
       // fields REST doesn't carry (model/vt_tray/cover_url…) — see mergedWith.
-      final merged = s.mergedWith(next[p.printer.id]);
+      final prev = next[p.printer.id];
+      var merged = s.mergedWith(prev);
+      final switchedAt = _cameraSwitchedAt[p.printer.id];
+      if (prev != null &&
+          askedAt != null &&
+          switchedAt != null &&
+          askedAt.isBefore(switchedAt)) {
+        merged = merged.withActiveCamera(prev.activeCamera);
+      }
       // Skip the write when nothing actually changed — every poll tick
       // otherwise replaces the whole map (mergedWith always builds a fresh
       // instance), rebuilding every `printerStatusesProvider` consumer even
@@ -296,6 +313,15 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
     final prev = state[printerId];
     if (prev == null || prev.awaitingPlateClear != true) return;
     state = {...state, printerId: prev.plateGateCleared()};
+  }
+
+  /// Writes a confirmed live-view switch without waiting for the server's next
+  /// status.
+  void liveviewSwitched(int printerId, LiveviewCamera camera) {
+    _cameraSwitchedAt[printerId] = clock.now();
+    final prev = state[printerId];
+    if (prev == null) return;
+    state = {...state, printerId: prev.withActiveCamera(camera)};
   }
 
   /// Called by lifecycle: background → close socket.

@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
 import 'package:material_ui/material_ui.dart';
@@ -345,7 +346,7 @@ class _CostCenterFormState extends ConsumerState<_CostCenterForm> {
       );
       if (!mounted) return;
       if (ok) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
       }
@@ -488,7 +489,7 @@ class _WalletAdjustFormState extends ConsumerState<_WalletAdjustForm> {
       );
       if (!mounted) return;
       if (ok) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
       }
@@ -634,7 +635,7 @@ class _ManualPrintFormState extends ConsumerState<_ManualPrintForm> {
       );
       if (!mounted) return;
       if (ok) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
       }
@@ -770,7 +771,7 @@ class _TransactionEditFormState extends ConsumerState<_TransactionEditForm> {
       );
       if (!mounted) return;
       if (ok) {
-        Navigator.of(context).pop();
+        closeOwnRoute(context);
       } else {
         setState(() => _saving = false);
       }

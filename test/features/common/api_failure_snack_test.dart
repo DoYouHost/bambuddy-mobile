@@ -59,6 +59,22 @@ void main() {
     return messenger;
   }
 
+  testWidgets('after the app is gone it is recorded as reaching nobody', (
+    tester,
+  ) async {
+    final messenger = await harness(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    showApiFailure(
+      messenger,
+      const ApiException(AppErrorCode.serverUnreachable),
+      pl,
+      action: 'printer.pause',
+    );
+
+    expect((await failures()).single['shown'], isFalse);
+  });
+
   testWidgets('the user reads the server\'s own reason, and it is recorded', (
     tester,
   ) async {

@@ -1,6 +1,7 @@
 import 'package:app_util/app_util.dart';
 import 'package:json_annotation/json_annotation.dart';
 
+import 'liveview_camera.dart';
 import 'printer_provider.dart';
 import 'printer_provider_options.dart';
 import 'wled_config.dart';
@@ -37,6 +38,9 @@ class Printer {
     this.powerWatts,
     this.hasExternalCamera = false,
     this.customImageFilename,
+    this.detectionCamera,
+    this.detectionCameraAtPrintStart,
+    this.plateDetectionEnabled = false,
   });
 
   factory Printer.fromJson(Map<String, dynamic> json) =>
@@ -115,6 +119,16 @@ class Printer {
   /// `power_watts` is sent, null or not, by a Printbuddy.
   bool get servesPowerWatts => servedKeys.contains(PrinterKey.powerWatts);
 
+  /// `detection_camera` and `detection_camera_at_print_start` (#3870) are sent
+  /// once the server has them; both landed together.
+  bool get servesDetectionCamera =>
+      servedKeys.contains(PrinterKey.detectionCamera);
+
+  /// `plate_detection_enabled` is sent by every server that checks the plate
+  /// before a print.
+  bool get servesPlateCheck =>
+      servedKeys.contains(PrinterKey.plateDetectionEnabled);
+
   /// Plates left, floored at zero; null where nothing is counted. A capacity
   /// below 1 is no changer: the server refuses to store one, but a row read back
   /// is not checked, and `clamp` throws on an upper bound under the lower.
@@ -165,6 +179,18 @@ class Printer {
   /// (`custom_image_filename`), or null for the model's own.
   final String? customImageFilename;
 
+  /// The camera failure detection reads on a printer with two; null = chamber.
+  @JsonKey(fromJson: LiveviewCamera.fromWire)
+  final LiveviewCamera? detectionCamera;
+
+  /// Whether the live view is put on [detectionCamera] when a print starts.
+  final bool? detectionCameraAtPrintStart;
+
+  /// Whether the server checks that the plate is empty when a print starts, and
+  /// pauses the print when it is not.
+  @JsonKey(defaultValue: false)
+  final bool plateDetectionEnabled;
+
   /// Null both for a printer with no WLED mapping and for a server older than
   /// it; `PrintersRepository.wledCapability` tells the two apart.
   @JsonKey(fromJson: _wledFromJson)
@@ -194,6 +220,14 @@ abstract final class PrinterKey {
   static const plateCapacity = 'plate_capacity';
   static const plateChangerShowCount = 'plate_changer_show_count';
   static const powerWatts = 'power_watts';
+  static const detectionCamera = 'detection_camera';
+  static const detectionCameraAtPrintStart = 'detection_camera_at_print_start';
+  static const plateDetectionEnabled = 'plate_detection_enabled';
+
+  /// Sent only: every server up to 1.4.2b1 answers null for it whatever is
+  /// saved, so the area is read from the check (`PlateCheck.area`).
+  static const plateDetectionRoi = 'plate_detection_roi';
+  static const plateDetectionRoiBirdseye = 'plate_detection_roi_birdseye';
 }
 
 /// The distinct models of [printers], sorted, spelled exactly as the server

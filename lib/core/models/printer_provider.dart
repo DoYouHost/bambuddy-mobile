@@ -3,7 +3,7 @@
 /// registry like `ServerFlavor` (the ids are
 /// `printbuddy/services/printer_providers/factory.py::SUPPORTED_PROVIDERS`): a ninth provider is an entry here, and a value
 /// this build has never seen keeps its raw string instead of crashing or being
-/// guessed (docs/printbuddy-support.md §4.3).
+/// guessed (docs/20-printbuddy-support.md §4.3).
 ///
 /// A Bambuddy sends no `provider` at all, and every printer on it is a Bambu — so
 /// absent reads as [bambu].

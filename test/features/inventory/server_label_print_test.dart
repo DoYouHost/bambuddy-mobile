@@ -48,6 +48,7 @@ void main() {
     double scale = 1,
     LabelPrintPrefs prefs = const LabelPrintPrefs(),
     bool fieldsGate = true,
+    bool newStock = true,
     bool fieldsPending = false,
     Future<Map<String, dynamic>>? flagsAnswer,
   }) async {
@@ -78,6 +79,7 @@ void main() {
         ),
         labelPrinterUrlProvider.overrideWith(_NoUrl.new),
         memoryLabelPrefs(prefs),
+        labelStock141Provider.overrideWithValue(AsyncData(newStock)),
         labelFieldsProvider.overrideWithValue(
           fieldsPending ? const AsyncLoading() : AsyncData(fieldsGate),
         ),
@@ -182,7 +184,6 @@ void main() {
     // The server's printer is what a roll goes to unless told otherwise.
     expect(find.text(pl.labelSendServerPrinter), findsWidgets);
     expect(find.text(pl.labelServerPrintNote), findsOneWidget);
-    expect(find.text(pl.labelServerPrintMono), findsOneWidget);
     expect(find.text(pl.labelFormatTitle), findsNothing);
 
     await tester.enterText(lengthField(), '45');
@@ -346,6 +347,34 @@ void main() {
     expect(canPrint(tester), isFalse);
   });
 
+  testWidgets('a printer holding 62 x 29 die-cut labels starts on them', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      flags: {'label_printer_configured': true, 'label_printer_tape': '62x29'},
+    );
+    await openRoll(tester);
+
+    // The tape the server holds, so nothing is refused and Print is live.
+    expect(find.textContaining('(DK-11209)'), findsWidgets);
+    expect(canPrint(tester), isTrue);
+  });
+
+  testWidgets('a die-cut tape chosen on a newer server is not carried over', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      newStock: false,
+      prefs: const LabelPrintPrefs(rollTape: '62x29'),
+    );
+    await openRoll(tester);
+
+    expect(find.textContaining('(DK-11209)'), findsNothing);
+    expect(canPrint(tester), isTrue);
+  });
+
   testWidgets('without a printer the roll still renders to a file', (
     tester,
   ) async {
@@ -356,6 +385,9 @@ void main() {
     await openRoll(tester);
 
     expect(find.text(pl.labelSendServerPrinter), findsNothing);
+    await tester.ensureVisible(byLogId('label_options.more'));
+    await tester.tap(byLogId('label_options.more'));
+    await settle(tester);
     expect(find.text(pl.labelFormatTitle), findsOneWidget);
     expect(find.text(pl.labelServerPrintNote), findsNothing);
   });

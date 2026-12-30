@@ -1428,7 +1428,6 @@
   "errApiKeyRejected": "API key rejected — check the key and its scope (can_read_status required)",
   "errTooManyAttempts": "Too many attempts — the server is blocking sign-in for a few minutes. Wait and try again, or use an API key.",
   "notifOngoingBody": "{percent}% · ETA {eta}",
-  "notifEtaSoon": "soon",
   "@notifOngoingBody": {
     "placeholders": {
       "percent": {
@@ -2395,7 +2394,7 @@
   "inventoryLabelsMonochrome": "Monochrome (black & white printer)",
   "inventoryLabelsMonochromeHint": "Drops the colour swatch and widens the text",
   "inventoryLabelsShare": "Share PDF instead of printing",
-  "inventoryLabelsPickTemplate": "Pick a label size to print:",
+  "inventoryLabelsPickTemplate": "What will you print on?",
   "inventoryLabelsTooMany": "Pick at most {max} spools per print",
   "@inventoryLabelsTooMany": {
     "placeholders": {
@@ -9087,7 +9086,6 @@
   },
   "labelSendServerPrinter": "Server's printer",
   "labelServerPrintNote": "Printed in black and white on the label printer.",
-  "labelServerPrintMono": "Always black and white on the label printer.",
   "labelServerPrintWrongTape": "The label printer holds {media} tape.",
   "@labelServerPrintWrongTape": {
     "placeholders": {
@@ -9808,5 +9806,475 @@
   "sliceFilamentSettingNozzleTemperatureFirstLayer": "Nozzle temperature, first layer",
   "sliceFilamentSettingFlowRatio": "Flow ratio",
   "sliceFilamentSettingRetractionLength": "Retraction length",
-  "sliceFilamentSettingMaxVolumetricSpeed": "Max volumetric speed"
+  "sliceFilamentSettingMaxVolumetricSpeed": "Max volumetric speed",
+  "certProblemTitle": "Certificate problem",
+  "certCauseWrongAddress": "The certificate is for another address",
+  "certCauseExpired": "The certificate has expired",
+  "certCauseNotYetValid": "The certificate is not valid yet",
+  "certCauseIncompleteChain": "The server does not send its full certificate chain",
+  "certCauseUnknownIssuer": "This phone does not trust the issuer",
+  "certHintWrongAddress": "The server sent a certificate issued to {name}. You connected to {host}. Use that name instead.",
+  "@certHintWrongAddress": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintWrongAddressNoName": "The certificate was issued to a different name than the one you connected to. Use the name it was issued to.",
+  "certHintIncompleteChain": "The server sends only its own certificate. It should send the full chain as well: use fullchain.pem instead of cert.pem.",
+  "certHintUnknownIssuer": "If this is your own certificate authority, import its certificate. A public authority can fail the same way when the server leaves out its intermediate certificate.",
+  "certHintExpired": "It expired on {date}. Check the server, and this phone's clock.",
+  "@certHintExpired": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintNotYetValid": "It becomes valid on {date}. Check this phone's clock.",
+  "@certHintNotYetValid": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "certHintOther": "This phone could not verify the certificate. Compare it with the one you expect.",
+  "certSheetSent": "What the server sent",
+  "certIssuedTo": "Issued to",
+  "certIssuedBy": "Issued by",
+  "certValid": "Valid",
+  "certFingerprint": "Fingerprint (SHA-256)",
+  "certCopyFingerprint": "Copy fingerprint",
+  "certFingerprintCopied": "Fingerprint copied",
+  "certViewNote": "Looking at a certificate does not trust it.",
+  "certUnavailable": "The certificate could not be read from the server.",
+  "certHintClock": "Check the server, and this phone's clock.",
+  "queueSettingsWakeTitle": "Switch on a printer waiting for its plate",
+  "queueSettingsWakeDesc": "For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.",
+  "archiveSettingsTitle": "Archive",
+  "@archiveSettingsTitle": {
+    "description": "Title of the archive settings screen and of its entry in the server settings hub."
+  },
+  "serverSettingsArchiveSubtitle": "Timelapses kept on the printer",
+  "@serverSettingsArchiveSubtitle": {
+    "description": "Subtitle of the Archive entry in the server settings hub."
+  },
+  "archiveDeleteTimelapseTitle": "Delete timelapses from the printer",
+  "@archiveDeleteTimelapseTitle": {
+    "description": "Title of the switch that makes the server delete a timelapse from the printer once it is archived."
+  },
+  "archiveDeleteTimelapseDesc": "A timelapse is removed from the printer's storage once it is in the archive and its size is checked. Off keeps the videos on the printer.",
+  "@archiveDeleteTimelapseDesc": {
+    "description": "Explains the delete-timelapses switch, including that off keeps them."
+  },
+  "sliceOnePerPlate": "One file per plate",
+  "@sliceOnePerPlate": {
+    "description": "Slice form switch under slice-all-plates (web: slice.onePerPlateToggle)"
+  },
+  "sliceOnePerPlateHint": "Each plate saved as its own file, numbered.",
+  "@sliceOnePerPlateHint": {
+    "description": "Line under the one-file-per-plate switch"
+  },
+  "sliceAllPlatesSeparateHint": "The filaments cover every slot of the project.",
+  "@sliceAllPlatesSeparateHint": {
+    "description": "Line under the slice-all-plates switch while one file per plate is on"
+  },
+  "sliceAllPlatesSeparate": "Slice {count} plates as separate files",
+  "@sliceAllPlatesSeparate": {
+    "description": "Submit label with one file per plate (web: slice.actionAllSeparate)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceDoneFiles": "Saved as {count} files",
+  "@sliceDoneFiles": {
+    "description": "Slice result when the job made one file per plate",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "queueEditAlsoPrintOn": "Also print on",
+  "@queueEditAlsoPrintOn": {
+    "description": "Queue form, over the chips of more models an 'Any X1C' job may run on (web: printModal.printerSelector.alsoModels)"
+  },
+  "sliceObjectCount": "Edits: {count}",
+  "@sliceObjectCount": {
+    "description": "Object editor, web: slice.orientation.editCount",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectNoSource": "No un-sliced source is stored for this archive. Geometry controls are unavailable.",
+  "@sliceObjectNoSource": {
+    "description": "Object editor, web: slice.orientation.archiveSourceUnavailable"
+  },
+  "sliceObjectFallback": "Object {index}",
+  "@sliceObjectFallback": {
+    "description": "Object editor, web: slice.orientation.objectFallback",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectsEmpty": "No rotatable objects found in this file.",
+  "@sliceObjectsEmpty": {
+    "description": "Object editor, web: slice.orientation.empty"
+  },
+  "sliceObjectRotationAxis": "{axis} rotation in degrees",
+  "@sliceObjectRotationAxis": {
+    "description": "Object editor, web: slice.orientation.axisLabel",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceObjectRotateMinus": "Rotate {axis} by −{degrees} degrees",
+  "@sliceObjectRotateMinus": {
+    "description": "Object editor, web: slice.orientation.rotateMinus",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      },
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectRotatePlus": "Rotate {axis} by +{degrees} degrees",
+  "@sliceObjectRotatePlus": {
+    "description": "Object editor, web: slice.orientation.rotatePlus",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      },
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "sliceObjectPositionAxis": "Position {axis} (mm)",
+  "@sliceObjectPositionAxis": {
+    "description": "Object editor, web: slice.orientation.positionAxisLabel",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceObjectReset": "Reset object",
+  "@sliceObjectReset": {
+    "description": "Object editor, web: slice.orientation.resetObject"
+  },
+  "sliceObjectResetAll": "Reset all changes",
+  "@sliceObjectResetAll": {
+    "description": "Object editor, web: slice.orientation.resetAll"
+  },
+  "sliceObjectRotate": "Rotate",
+  "@sliceObjectRotate": {
+    "description": "Object editor, web: slice.orientation.modeRotate"
+  },
+  "sliceObjectMove": "Move",
+  "@sliceObjectMove": {
+    "description": "Object editor, web: slice.orientation.modeMove"
+  },
+  "sliceObjectDegreesHint": "Rotations use printer coordinates in X, Y, then Z order. Position offsets are millimeters relative to the source.",
+  "@sliceObjectDegreesHint": {
+    "description": "Object editor, web: slice.orientation.degreesHint"
+  },
+  "sliceObjectOrientLocked": "Auto-orient is controlling rotations during preview and slicing. Manual rotations are temporarily ignored.",
+  "@sliceObjectOrientLocked": {
+    "description": "Object editor, web: slice.orientation.autoOrientLocked"
+  },
+  "sliceObjectArrangeLocked": "Auto-arrange is controlling placement during preview and slicing. Manual movement is temporarily ignored.",
+  "@sliceObjectArrangeLocked": {
+    "description": "Object editor, web: slice.orientation.autoArrangeLocked"
+  },
+  "sliceObjects": "Rotate and move objects",
+  "@sliceObjects": {
+    "description": "Slice form row and object editor title"
+  },
+  "sliceObjectsDone": "Done",
+  "@sliceObjectsDone": {
+    "description": "Closes the object editor"
+  },
+  "sliceModelError": "Could not load the model",
+  "@sliceModelError": {
+    "description": "Object editor preview failed"
+  },
+  "sliceModelHttpError": "The server would not hand over the model file ({status}).",
+  "@sliceModelHttpError": {
+    "description": "Object editor preview refused",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "labelGroupPrinter": "Label printer",
+  "labelGroupSheet": "Sticker sheet, any printer",
+  "labelGroupAms": "AMS holder",
+  "labelMoreOptions": "More options",
+  "labelServerPrinterSetUp": "Set up the server’s printer",
+  "inventoryLabelsDymo99012": "DYMO 99012 / 99013 (89 × 36 mm)",
+  "inventoryLabelsDymo11352": "DYMO 11352 (54 × 25 mm)",
+  "inventoryLabelsDymoHint": "One per page; print it with the DYMO driver.",
+  "labelSheetPage4x6": "4 × 6 in",
+  "stepLower": "Lower by {step}",
+  "@stepLower": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepRaise": "Raise by {step}",
+  "@stepRaise": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepDecrease": "Decrease by {step}",
+  "@stepDecrease": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "stepIncrease": "Increase by {step}",
+  "@stepIncrease": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "dryTempLess": "Temperature: lower by 1°C",
+  "dryTempMore": "Temperature: raise by 1°C",
+  "dryTimeLess": "Time: shorten by one hour",
+  "dryTimeMore": "Time: extend by one hour",
+  "colorNameTeal": "Teal",
+  "colorWheelHint": "Colour wheel. You can also type the colour as a HEX code",
+  "pickerIconName": "{icon, select, droplet{Droplet} flame{Flame} ruler{Ruler} sparkles{Sparkles} square{Square} cable{Cable} wrench{Wrench} calendar{Calendar} timer{Timer} cog{Cog} fan{Fan} zap{Lightning} wind{Wind} thermometer{Thermometer} layers{Layers} box{Box} target{Target} refreshcw{Refresh} settings{Settings} filter{Filter} circledot{Circle with dot} globe{Globe} link{Link} externallink{External link} book{Book} filetext{Document} home{Home} star{Star} heart{Heart} bookmark{Bookmark} shoppingcart{Shopping cart} music{Music note} video{Video} image{Picture} camera{Camera} map{Map} compass{Compass} coffee{Coffee} gift{Gift} cloud{Cloud} database{Database} folder{Folder} mail{Envelope} phone{Phone} user{Person} users{People} server{Server} terminal{Terminal} code{Code} other{Icon}}",
+  "@pickerIconName": {
+    "placeholders": {
+      "icon": {
+        "type": "String"
+      }
+    }
+  },
+  "sliceCopies": "Copies of the plate",
+  "sliceCopiesHint": "The slicer arranges them on one bed. It fails if they do not fit.",
+  "sliceObjectCopiesLocked": "The slicer places the copies, so manual moves are ignored.",
+  "airPurifier": "Air purifier",
+  "airPurifierFan": "Fan",
+  "airPurifierFanRpm": "{rpm} rpm",
+  "@airPurifierFanRpm": {
+    "placeholders": {
+      "rpm": {
+        "type": "String"
+      }
+    }
+  },
+  "airPurifierFilterUsed": "Filter used",
+  "airPurifierModeMax": "Max",
+  "airPurifierModeStandard": "Standard",
+  "airPurifierModeSilent": "Silent",
+  "airPurifierModeOff": "Off",
+  "spoolbuddyTitle": "SpoolBuddy",
+  "serverSettingsSpoolbuddySubtitle": "The weight the scale scans from",
+  "scanStartWeight": "Start scanning from",
+  "scanStartWeightDesc": "Anything lighter is ignored, e.g. a dust cover.",
+  "scanStartWeightFailed": "Could not save the weight",
+  "scanStartWeightLess": "Less weight",
+  "scanStartWeightMore": "More weight",
+  "spoolbuddyNone": "No SpoolBuddy with this setting",
+  "liveviewChamber": "Chamber",
+  "liveviewNow": "Live view: {camera}",
+  "@liveviewNow": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewSwitching": "Switching to {camera}…",
+  "@liveviewSwitching": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewSwitched": "Live view: {camera}. Bambu Studio and Handy switched too.",
+  "@liveviewSwitched": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "liveviewNotConfirmed": "The printer did not confirm the switch. It may be busy.",
+  "liveviewChangedElsewhere": "The live view was switched elsewhere: {camera}",
+  "@liveviewChangedElsewhere": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "editPrinterDetectionCamera": "Failure detection camera",
+  "editPrinterDetectionCameraHelp": "Detection works while this camera is on the live view.",
+  "editPrinterDetectionAtStart": "Turn it on for prints",
+  "editPrinterDetectionAtStartHelp": "Bambu Studio and Handy switch too.",
+  "aiDetectionPaused": "Detection paused",
+  "aiDetectionPausedWhy": "Failure detection watches through the {wanted} camera, but {live} is live.",
+  "@aiDetectionPausedWhy": {
+    "placeholders": {
+      "wanted": {
+        "type": "String"
+      },
+      "live": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionSwitchBack": "Switch to: {camera}",
+  "@aiDetectionSwitchBack": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionReadLive": "Detect with: {camera}",
+  "@aiDetectionReadLive": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "aiDetectionReadLiveHelp": "The live view stays as it is.",
+  "plateCheckTitle": "Plate check",
+  "plateCheckSwitch": "Check before printing",
+  "plateCheckSwitchHint": "When something is on the plate, the server pauses the print.",
+  "plateCheckEmpty": "The plate looks empty",
+  "plateCheckNotEmpty": "Something is on the plate",
+  "plateCheckDifference": "Difference: {difference}",
+  "@plateCheckDifference": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckConfidence": "Confidence: {confidence}",
+  "@plateCheckConfidence": {
+    "placeholders": {
+      "confidence": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckNow": "Check now",
+  "plateCheckRunning": "Checking the plate",
+  "plateCheckEditArea": "Change area",
+  "plateCheckPhotos": "Photos of the empty plate ({count} of {max})",
+  "@plateCheckPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckUnnamed": "No name",
+  "plateCheckAddPhoto": "Add photo",
+  "plateCheckFirstTitle": "Take a photo of the empty plate",
+  "plateCheckFirstBody": "Take everything off it. The server compares the plate with this photo before every print.",
+  "plateCheckNoPhotoFrom": "There is no photo from this camera yet: {camera}",
+  "@plateCheckNoPhotoFrom": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckTakePhoto": "Take photo",
+  "plateCheckPhotoSaved": "Photo saved",
+  "plateCheckPhotoFailed": "The photo could not be saved",
+  "plateCheckDeleteTitle": "Delete this photo?",
+  "plateCheckDeleteBody": "The server will no longer compare the plate with it.",
+  "plateCheckArea": "Plate area",
+  "plateCheckAreaHint": "Drag the frame or its corners so that it covers only the plate.",
+  "plateCheckAreaLeft": "From the left: {percent}%",
+  "@plateCheckAreaLeft": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaTop": "From the top: {percent}%",
+  "@plateCheckAreaTop": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaWidth": "Width: {percent}%",
+  "@plateCheckAreaWidth": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaHeight": "Height: {percent}%",
+  "@plateCheckAreaHeight": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckNotRun": "The plate could not be checked",
+  "plateCheckFailedBody": "{printer} keeps printing. Reason: {reason}",
+  "@plateCheckFailedBody": {
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckNoFrame": "no picture from the camera",
+  "plateCheckBadFrame": "the camera picture could not be read",
+  "plateCheckAnalysisFailed": "the picture could not be processed",
+  "plateCheckNoAnalysis": "image analysis is not installed on the server",
+  "plateCheckNoPhoto": "there is no photo of the empty plate",
+  "plateCheckNoCameraPhoto": "there is no photo from the live camera yet",
+  "plateCheckError": "an unexpected error",
+  "plateCheckListChanged": "The photo list was just refreshed. Try again."
 }

@@ -350,7 +350,7 @@ class _FileDetailsScreenState extends ConsumerState<FileDetailsScreen> {
       await body();
     } on AppApiException catch (e) {
       showApiFailure(
-        mounted ? messenger : null,
+        messenger,
         e,
         l10n,
         action: action,
@@ -471,12 +471,7 @@ class _FilePhotosScreenState extends ConsumerState<FilePhotosScreen> {
           .read(libraryRepositoryProvider)
           .deleteFilePhoto(widget.fileId, name);
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'file_photos.delete',
-      );
+      showApiFailure(messenger, e, l10n, action: 'file_photos.delete');
       return;
     }
     messenger.snack(l10n.fmPhotoDeleted);

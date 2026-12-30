@@ -29,19 +29,8 @@ PrinterStatus _status(
   List<HmsError> errors = const [],
 }) => PrinterStatus(id: id, connected: true, state: state, hmsErrors: errors);
 
-class _Statuses extends PrinterStatusesNotifier {
-  _Statuses(this._initial);
-
-  final Map<int, PrinterStatus> _initial;
-
-  @override
-  Map<int, PrinterStatus> build() => _initial;
-
-  void put(PrinterStatus status) => state = {...state, status.id: status};
-}
-
 void main() {
-  late _Statuses statuses;
+  late FixedStatuses statuses;
 
   /// Printer 1's controller with a one-minute saver, printer 2 beside it.
   Future<void> pump(
@@ -51,7 +40,7 @@ void main() {
     String stateAtOpen = 'RUNNING',
   }) async {
     useLogicalWindow(tester, const Size(844, 390));
-    statuses = _Statuses({
+    statuses = FixedStatuses({
       1: _status(1, state: stateAtOpen, errors: atOpen),
       2: _status(2),
     });

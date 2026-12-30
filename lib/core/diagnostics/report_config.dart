@@ -6,7 +6,7 @@ import 'filament_material.dart';
 /// Bambuddy's half of the report contract. The rules below are asserted against
 /// real payloads in `http_probe_test.dart` and `redaction_real_payloads_test`.
 
-/// The session's two hard ceilings; `docs/diagnostics-log.md` has the reasoning
+/// The session's two hard ceilings; `docs/10-diagnostics-log.md` has the reasoning
 /// behind both numbers. They live here rather than in `app_diagnostics`: how
 /// long one of *these* bugs takes to reproduce, and how much log that is worth,
 /// are answers about this app.

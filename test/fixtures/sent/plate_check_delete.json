@@ -1,0 +1,7 @@
+[
+  {
+    "method": "DELETE",
+    "path": "/api/v1/printers/1/camera/plate-detection/references/3",
+    "body": null
+  }
+]

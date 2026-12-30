@@ -189,6 +189,7 @@ class WsClient {
   // its getter below.
   final _status = _Feed<WsPrinterStatus>();
   final _plate = _Feed<WsPlateNotEmpty>();
+  final _plateFailed = _Feed<WsPlateCheckFailed>();
   final _print = _Feed<WsPrintEvent>();
   final _archive = _Feed<WsArchiveUpdated>();
   final _pipelineRun = _Feed<WsPipelineRunUpdated>();
@@ -200,6 +201,7 @@ class WsClient {
   late final List<_Feed<WsMessage>> _feeds = [
     _status,
     _plate,
+    _plateFailed,
     _print,
     _archive,
     _pipelineRun,
@@ -235,6 +237,8 @@ class WsClient {
 
   /// Its own stream rather than part of [statuses]: an event frame, not state.
   Stream<WsPlateNotEmpty> get plateAlerts => _plate.stream;
+
+  Stream<WsPlateCheckFailed> get plateCheckFailures => _plateFailed.stream;
 
   Stream<WsPrintEvent> get printEvents => _print.stream;
 

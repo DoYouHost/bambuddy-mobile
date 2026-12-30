@@ -1994,8 +1994,8 @@ void main() {
       await tester.pumpAndSettle();
       await reveal(tester, 'chamber.more');
 
-      expect(find.byTooltip('−5°'), findsOneWidget);
-      expect(find.byTooltip('+5°'), findsOneWidget);
+      expect(find.byTooltip(pl.stepLower('5°C')), findsOneWidget);
+      expect(find.byTooltip(pl.stepRaise('5°C')), findsOneWidget);
     });
 
     testWidgets('the dialog fits a small window and a large system font', (

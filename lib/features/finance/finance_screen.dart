@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +14,7 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
+import '../common/filter_fade.dart';
 import '../stats/stats_providers.dart' show statsUsersProvider;
 import 'finance_forms.dart';
 import 'finance_providers.dart';
@@ -34,6 +38,29 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
   /// The administrator's view, which the web offers beside the personal one to
   /// whoever holds any of the finance permissions.
   bool _admin = false;
+
+  /// Whether a card or a row built now is part of the first screenful, which
+  /// rises in. It closes a second after the ledger first has rows (the archive's
+  /// rule), so a section that fills in later, or a refresh, appears as it is.
+  bool _entranceOpen = true;
+  Timer? _entranceClosing;
+  static const _entranceWindow = Duration(seconds: 1);
+
+  /// Places past this arrive with the last staggered one.
+  static const _entranceStaggered = 5;
+
+  /// Ledger rows that have been on screen. A row not in it came from "load more"
+  /// (or a refresh that found a new one) and rises in; one in it is built again
+  /// by a filter without replaying. By id, not by count: a count mistakes the
+  /// oldest row for a new one when a refresh prepends one, and a view switch
+  /// would need it reset.
+  final _seenRows = <int>{};
+
+  @override
+  void dispose() {
+    _entranceClosing?.cancel();
+    super.dispose();
+  }
 
   Future<void> _refresh(LedgerNotifier ledger) async {
     ref
@@ -72,6 +99,10 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
           u.id: u.username,
     };
     final canPickUsers = names.isNotEmpty;
+    if ((centers.value?.isNotEmpty ?? false) ||
+        (transactions.value?.items.isNotEmpty ?? false)) {
+      _entranceClosing ??= Timer(_entranceWindow, () => _entranceOpen = false);
+    }
 
     return DashBackground(
       child: Scaffold(
@@ -188,7 +219,7 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                   ),
                   const SizedBox(height: DashSpace.xl),
                 ],
-                const _BalanceCard(),
+                DashRiseIn(play: _entranceOpen, child: const _BalanceCard()),
                 const SizedBox(height: DashSpace.xl),
                 _SectionHeader(
                   title: admin
@@ -203,19 +234,26 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
                       ? Text(l10n.financeNoCostCenters, style: t.labelSoft)
                       : Column(
                           children: [
-                            for (final c in list)
-                              _CostCenterTile(
-                                center: c,
-                                owner: admin
-                                    ? (c.isPrivate
-                                          ? _privateOwner(
-                                              l10n,
-                                              names,
-                                              c.ownerUserId,
-                                            )
-                                          : l10n.financeShared)
-                                    : null,
-                                canModify: admin && canModify,
+                            for (final (i, c) in list.indexed)
+                              DashRiseIn(
+                                key: ValueKey('finance_center_${c.id}'),
+                                play: _entranceOpen,
+                                delay:
+                                    DashMotion.stagger *
+                                    math.min(i, _entranceStaggered),
+                                child: _CostCenterTile(
+                                  center: c,
+                                  owner: admin
+                                      ? (c.isPrivate
+                                            ? _privateOwner(
+                                                l10n,
+                                                names,
+                                                c.ownerUserId,
+                                              )
+                                            : l10n.financeShared)
+                                      : null,
+                                  canModify: admin && canModify,
+                                ),
                               ),
                           ],
                         ),
@@ -284,6 +322,16 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
     );
   }
 
+  /// [row] with the rise it owes: a row never on screen before rises, the
+  /// first screenful and a next page alike. [fresh] is its place among the rows
+  /// that rise in this build.
+  Widget _riseRow(WalletTransaction tx, int fresh, Widget row) => DashRiseIn(
+    key: ValueKey('finance_tx_${tx.id}'),
+    play: !_seenRows.contains(tx.id),
+    delay: DashMotion.stagger * math.min(fresh, _entranceStaggered),
+    child: row,
+  );
+
   Widget _ledger(
     AppLocalizations l10n,
     DashTokens t,
@@ -302,20 +350,39 @@ class _FinanceScreenState extends ConsumerState<FinanceScreen> {
             (_costCenterId == null || tx.costCenterId == _costCenterId))
           tx,
     ];
+    final fresh = <int>[
+      for (final tx in shown)
+        if (!_seenRows.contains(tx.id)) tx.id,
+    ];
+    // Read next frame, once the rows in [shown] have been built and have started
+    // to rise; a row the filter hides has not been seen.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _seenRows.addAll(shown.map((tx) => tx.id)),
+    );
     return Column(
       children: [
-        if (shown.isEmpty)
-          Text(l10n.financeNoTransactionsForFilter, style: t.labelSoft)
-        else
-          for (final tx in shown)
-            _TransactionTile(
-              transaction: tx,
-              centerName: centers[tx.costCenterId]?.name,
-              userName: userNames == null
-                  ? null
-                  : _ledgerUser(l10n, userNames, tx.userId),
-              canModify: canModify,
-            ),
+        FilterFade.box(
+          viewKey: '${_type?.name}|$_costCenterId',
+          child: shown.isEmpty
+              ? Text(l10n.financeNoTransactionsForFilter, style: t.labelSoft)
+              : Column(
+                  children: [
+                    for (final tx in shown)
+                      _riseRow(
+                        tx,
+                        math.max(0, fresh.indexOf(tx.id)),
+                        _TransactionTile(
+                          transaction: tx,
+                          centerName: centers[tx.costCenterId]?.name,
+                          userName: userNames == null
+                              ? null
+                              : _ledgerUser(l10n, userNames, tx.userId),
+                          canModify: canModify,
+                        ),
+                      ),
+                  ],
+                ),
+        ),
         const SizedBox(height: DashSpace.md),
         if (state.loadingMore)
           const DashSpinner(size: DashSize.d24)
@@ -412,7 +479,10 @@ class _BalanceCard extends ConsumerWidget {
             failureMessage: l10n.financeLoadFailed,
             data: (wallet) => Align(
               alignment: Alignment.centerLeft,
-              child: Text(_money(currency, wallet.balance), style: t.display),
+              child: DashRollingText(
+                _money(currency, wallet.balance),
+                style: t.display,
+              ),
             ),
           ),
         ],
@@ -533,16 +603,18 @@ class _CostCenterTile extends ConsumerWidget {
             Text(owner!, style: t.labelSoft),
           ],
           const SizedBox(height: DashSpace.xs),
-          Text(
+          DashRollingText(
             l10n.financeAccountBalance(_money(currency, center.totalBalance)),
             style: t.labelSoft,
+            maxLines: null,
           ),
           const SizedBox(height: DashSpace.sm),
-          Text(
+          DashRollingText(
             budgeted
                 ? '${_money(currency, available)} / ${_money(currency, limit)}'
                 : l10n.financeUnlimited,
             style: t.body,
+            maxLines: null,
           ),
           const SizedBox(height: DashSpace.xs),
           Text(switch (center.budget) {
@@ -552,10 +624,17 @@ class _CostCenterTile extends ConsumerWidget {
           }, style: t.labelSoft),
           if (budgeted) ...[
             const SizedBox(height: DashSpace.sm),
-            DashProgressBar(
-              value: spent,
-              height: DashSize.d8,
-              color: spent >= 1 ? t.dangerInk : null,
+            // The bar glides on its own; its colour follows over a tint when
+            // the center runs out.
+            TweenAnimationBuilder<Color?>(
+              tween: ColorTween(end: spent >= 1 ? t.dangerInk : t.accent),
+              duration: DashMotion.of(context, DashMotion.tint),
+              curve: DashMotion.curve,
+              builder: (context, shown, _) => DashProgressBar(
+                value: spent,
+                height: DashSize.d8,
+                color: shown,
+              ),
             ),
           ],
         ],

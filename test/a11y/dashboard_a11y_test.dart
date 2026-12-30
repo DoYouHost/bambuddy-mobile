@@ -64,6 +64,24 @@ void main() {
     shows: byLogId('printer.start_now'),
   );
 
+  // The demo's P3C, with the E1 Air Purifier attached (#4064).
+  a11ySurface(
+    'dashboard, air purifier sheet',
+    alsoIn: const ['fr'],
+    overrides: _dashboard,
+    home: () => const DashboardScreen(),
+    arrange: (tester) async {
+      final entry = byLogId('printer.air_purifier');
+      await tester.scrollUntilVisible(
+        entry,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await a11yTap(tester, entry);
+    },
+    shows: byLogId('air_purifier.mode').first,
+  );
+
   a11ySurface(
     'dashboard, a section folded',
     overrides: _dashboard,
@@ -308,7 +326,11 @@ void main() {
   // First layer still printing: the warning banner, and every tile locked.
   a11ySurface(
     'skip objects, first layer warning',
-    overrides: [printerStatusesProvider.overrideWith(_FirstLayerStatuses.new)],
+    overrides: [
+      printerStatusesProvider.overrideWith(
+        () => FixedStatuses.of(const [PrinterStatus(id: 1, layerNum: 1)]),
+      ),
+    ],
     home: _skipObjects,
     shows: find.text(pl.skipObjectsWaitForLayer(1)),
   );
@@ -581,14 +603,6 @@ class _WarmedDashboard extends ConsumerWidget {
 
 Widget _skipObjects() =>
     const SkipObjectsScreen(printerId: 1, printerName: 'X1 Carbon');
-
-/// The first layer: the screen holds every selection back until the second.
-class _FirstLayerStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => {
-    1: const PrinterStatus(id: 1, layerNum: 1),
-  };
-}
 
 class _FailingSkipObjects extends SkipObjectsRepository {
   _FailingSkipObjects(super.dio);

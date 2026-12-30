@@ -3,6 +3,7 @@ import 'dart:io' show HandshakeException;
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
+import 'tls_failure.dart';
 
 /// Error codes for the API/auth layer. The core layer is UI-independent:
 /// translation to text happens at display time (see
@@ -90,9 +91,10 @@ sealed class AppApiException implements Exception {
   final String? path;
 
   /// What the server wrote: the `detail` of a FastAPI error, or
-  /// `DioException.message` for a failure that never reached one. Shown to the
-  /// user only where a code alone cannot say why, and framed rather than bare —
-  /// it is the server's own English.
+  /// `DioException.message` for a failure that never reached one. A 403's is
+  /// framed (`errForbiddenDetail`) and a 400's is quoted bare, both in the
+  /// server's own English; for any other status it is shown only where a
+  /// feature opts in through `serverRefusal`.
   final String? detail;
 
   /// Whether this is the 403 that means the API key's owner account is gone,
@@ -159,7 +161,16 @@ class AuthException extends AppApiException {
 
 /// Timeout, connection refused, or no network.
 class NetworkException extends AppApiException {
-  const NetworkException(super.code, {super.detail, super.method, super.path});
+  const NetworkException(
+    super.code, {
+    super.detail,
+    super.method,
+    super.path,
+    this.tlsFailure,
+  });
+
+  /// Why the certificate was refused, set for [AppErrorCode.badCertificate].
+  final TlsFailure? tlsFailure;
 }
 
 /// The `on DioException catch (e) { throw mapDioException(e); }` every
@@ -196,8 +207,8 @@ Future<T> guardAbsent<T>(
 /// route.
 const absentOrRefused = {404, 403};
 
-/// [guard] for a route that enforces a rule the app does not re-implement, so
-/// the 400 or 422 keeps the sentence explaining it — see
+/// [guard] for a route whose 422 (or, with [anyStatus], any status) carries the
+/// sentence explaining the refusal — see
 /// [mapDioExceptionKeepingDetail], and [anyStatus] there.
 Future<T> guardKeepingDetail<T>(
   Future<T> Function() body, {
@@ -253,7 +264,7 @@ Future<T?> guardOrNullAllowingForbidden<T>(Future<T?> Function() body) async {
 /// no printer" reaches a report as a screenshot of a working app. The `http`
 /// record shows the failed request but not the decision to carry on without it,
 /// and a `TypeError` from an unreadable response never reaches the probe at all.
-/// Field list: `docs/diagnostics-log.md`.
+/// Field list: `docs/10-diagnostics-log.md`.
 void _logDegraded(String cause, AppApiException? failure) =>
     DiagnosticRecorder.active?.add(
       LogSource.http,
@@ -269,10 +280,8 @@ void _logDegraded(String cause, AppApiException? failure) =>
       },
     );
 
-/// [mapDioException] keeping what the server wrote in a 400 or 422, where the
-/// reason for a rule the app does not re-implement ("Cannot delete the last
-/// admin user") exists only in `detail`. A 403 needs no help: the base mapper
-/// keeps its detail for every caller.
+/// [mapDioException] keeping what the server wrote in a 422 too. A 400's and a
+/// 403's detail are kept by the base mapper for every caller.
 ///
 /// [anyStatus] keeps the sentence whatever the status, for the routes that
 /// answer 409, 502, 503 and 504 with what is wrong at a device behind them.
@@ -358,10 +367,6 @@ AppApiException mapDioException(DioException e) {
   // The same reduction `HttpProbe` records with: no host, no query, and no
   // segment the user named.
   final path = loggablePath(e.requestOptions.uri.path);
-  // Dio files an untrusted certificate under a connection error (it names one
-  // only for its own `validateCertificate`), and the remedy is not the address
-  // but the CA (#62). Other handshake failures — plain http on an https port —
-  // stay connection errors.
   final error = e.error;
   if (_clientCertRefused(e)) {
     return NetworkException(
@@ -370,12 +375,7 @@ AppApiException mapDioException(DioException e) {
       path: path,
     );
   }
-  final untrusted =
-      error is HandshakeException &&
-      (error.osError?.message.contains('CERTIFICATE_VERIFY_FAILED') ?? false);
-  return switch (untrusted
-      ? DioFailure.badCertificate
-      : classifyDioException(e)) {
+  return switch (classifyDioException(e)) {
     DioFailure.unreachable => NetworkException(
       AppErrorCode.serverUnreachable,
       detail: e.message,
@@ -407,6 +407,11 @@ AppApiException mapDioException(DioException e) {
     DioFailure.badResponse => ApiException(
       AppErrorCode.badResponse,
       statusCode: e.response?.statusCode,
+      // A 400 is the server refusing on a rule, and its sentence is the only
+      // thing that says which one (`AppApiExceptionL10n.localized` quotes it).
+      detail: e.response?.statusCode == 400
+          ? serverDetailOf(e.response?.data)
+          : null,
       method: method,
       path: path,
     ),
@@ -414,6 +419,9 @@ AppApiException mapDioException(DioException e) {
       AppErrorCode.badCertificate,
       method: method,
       path: path,
+      tlsFailure: classifyTlsFailure(
+        error is HandshakeException ? error.osError?.message : null,
+      ),
     ),
     // A cancel maps as it always has. The one caller that cancels, the printer
     // download job, reports it as a cancellation itself.

@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers.dart';
 
-/// The third rung of the ladder belongs to the flavor (docs/printbuddy-support.md
+/// The third rung of the ladder belongs to the flavor (docs/20-printbuddy-support.md
 /// §4.2): the version table for a Bambuddy, the server's manifest for any other.
 /// What it must never do is let the manifest reach a Bambuddy.
 
@@ -409,7 +409,7 @@ void main() {
       final container = ProviderContainer(
         retry: neverRetry,
         overrides: [
-          serverProfileProvider.overrideWith(_SwitchableProfile.new),
+          serverProfileProvider.overrideWith(SwitchableProfile.new),
           serverIdentityProvider.overrideWith((ref) => identity.future),
           serverManifestRepositoryProvider.overrideWithValue(repository),
         ],
@@ -440,11 +440,11 @@ void main() {
       final repository = _CountingRepository();
       final container = watched(identity, repository);
       final profile =
-          container.read(serverProfileProvider.notifier) as _SwitchableProfile;
-      profile.swap(printbuddyA);
+          container.read(serverProfileProvider.notifier) as SwitchableProfile;
+      profile.set(printbuddyA);
       await pumpEventQueue();
 
-      profile.swap(null);
+      profile.set(null);
       identity.complete(whoever());
       await pumpEventQueue();
 
@@ -463,12 +463,11 @@ void main() {
         final repository = _CountingRepository();
         final container = watched(identity, repository);
         final profile =
-            container.read(serverProfileProvider.notifier)
-                as _SwitchableProfile;
-        profile.swap(printbuddyA);
+            container.read(serverProfileProvider.notifier) as SwitchableProfile;
+        profile.set(printbuddyA);
         await pumpEventQueue();
 
-        profile.swap(printbuddyB);
+        profile.set(printbuddyB);
         identity.complete(whoever());
         await pumpEventQueue();
 
@@ -478,13 +477,6 @@ void main() {
       },
     );
   });
-}
-
-class _SwitchableProfile extends ServerProfileNotifier {
-  @override
-  ServerProfile? build() => null;
-
-  void swap(ServerProfile? next) => state = next;
 }
 
 class _CountingRepository implements ServerManifestRepository {

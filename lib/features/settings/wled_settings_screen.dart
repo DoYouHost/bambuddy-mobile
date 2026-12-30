@@ -222,8 +222,8 @@ class _WledSettingsState extends ConsumerState<WledSettingsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final asked = _context;
     // What the web checks before it reports a success: the same printer and
-    // URL on screen, and nothing edited since. A failure is said while the
-    // printer is still on screen, which the web does not: a draft that stays
+    // URL on screen, and nothing edited since. A failure is always said,
+    // which the web does not: a draft that stays
     // unsaved owes the user the reason, and a refused URL still in the field
     // gets it underneath.
     bool stillShowing() =>
@@ -258,20 +258,9 @@ class _WledSettingsState extends ConsumerState<WledSettingsScreen> {
           ? l10n.wledRefused(e.detail!)
           : null;
       if (refusal != null && sameUrl()) setState(() => _urlRefusal = refusal);
-      showApiFailure(
-        samePrinter() ? messenger : null,
-        e,
-        l10n,
-        action: 'wled.save',
-        message: refusal,
-      );
+      showApiFailure(messenger, e, l10n, action: 'wled.save', message: refusal);
     } on AppApiException catch (e) {
-      showApiFailure(
-        samePrinter() ? messenger : null,
-        e,
-        l10n,
-        action: 'wled.save',
-      );
+      showApiFailure(messenger, e, l10n, action: 'wled.save');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

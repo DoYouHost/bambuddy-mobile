@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/core/models/no_3mf_warning.dart';
 import 'package:bambuddy_mobile/features/archive/archive_providers.dart';
@@ -5,6 +6,7 @@ import 'package:bambuddy_mobile/features/archive/archive_screen.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,17 +36,52 @@ class _Archives extends ArchiveNotifier {
   Future<List<Archive>> build() async => _items;
 
   void setAll(List<Archive> items) => state = AsyncData(items);
+
+  // A tab back after 30 s asks to refresh; the fake has no server to ask.
+  @override
+  Future<void> refresh() async {}
 }
+
+List<Override> _overrides(List<Archive> items) => [
+  archiveProvider.overrideWith(() => _Archives(items)),
+  no3mfWarningProvider.overrideWith((ref) async => No3mfWarning.none),
+  sharedPreferencesProvider.overrideWithValue(_prefs),
+  noServerProfileOverride,
+];
+
+/// The screen as a tab in the shell: the list is kept loaded by something
+/// else (the sibling), the tab is built once that has happened ([mounted]) and
+/// is either the one on screen or not ([shown]).
+Widget _tab(
+  List<Archive> items, {
+  required bool mounted,
+  required bool shown,
+  List<Override>? overrides,
+}) => ProviderScope(
+  retry: neverRetry,
+  overrides: overrides ?? _overrides(items),
+  child: plApp(
+    Column(
+      children: [
+        Consumer(
+          builder: (_, ref, _) {
+            ref.watch(archiveProvider);
+            return const SizedBox.shrink();
+          },
+        ),
+        if (mounted)
+          Expanded(
+            child: TickerMode(enabled: shown, child: const ArchiveScreen()),
+          ),
+      ],
+    ),
+  ),
+);
 
 Widget _screen(List<Archive> items, {bool reduceMotion = false}) =>
     ProviderScope(
       retry: neverRetry,
-      overrides: [
-        archiveProvider.overrideWith(() => _Archives(items)),
-        no3mfWarningProvider.overrideWith((ref) async => No3mfWarning.none),
-        sharedPreferencesProvider.overrideWithValue(_prefs),
-        noServerProfileOverride,
-      ],
+      overrides: _overrides(items),
       child: plApp(
         const ArchiveScreen(),
         builder: (context, child) => MediaQuery(
@@ -123,6 +160,78 @@ void main() {
       expect(find.text('Part 3'), findsOneWidget);
       expect(fading(tester), 0);
     });
+
+    testWidgets('a tab built hidden with its list opens the window when it is '
+        'shown, not while it waits', (tester) async {
+      usePhoneWindow(tester);
+      final two = [_archive(1), _archive(2)];
+      // The list is already loaded when the hidden tab is first built.
+      await tester.pumpWidget(_tab(two, mounted: false, shown: false));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(_tab(two, mounted: true, shown: false));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpWidget(_tab(two, mounted: true, shown: true));
+      await tester.pumpAndSettle();
+
+      (_container(tester).read(archiveProvider.notifier) as _Archives).setAll([
+        ...two,
+        _archive(3),
+      ]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        fading(tester),
+        greaterThan(0),
+        reason: 'the window was shut by a timer that ran while hidden',
+      );
+      await tester.pumpAndSettle();
+    });
+
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        usePhoneWindow(tester);
+        var now = DateTime(2026, 12, 21, 12);
+        // One set of overrides, so the list is not read again at each switch:
+        // the tab stays mounted with its rows, as in the shell.
+        final items = [for (var i = 1; i <= 3; i++) _archive(i)];
+        final overrides = _overrides(items);
+        Future<void> show(bool shown) => withClock(
+          Clock(() => now),
+          () => tester.pumpWidget(
+            _tab(items, mounted: true, shown: shown, overrides: overrides),
+          ),
+        );
+        // The list is loaded before the tab is built, as in the shell.
+        await tester.pumpWidget(
+          _tab(items, mounted: false, shown: false, overrides: overrides),
+        );
+        await tester.pumpAndSettle();
+        await show(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(fading(tester), greaterThan(0), reason: 'the first entrance');
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(tester), 0);
+
+        await show(false);
+        now = now.add(away);
+        await show(true);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(tester), replays ? greaterThan(0) : 0);
+        await tester.pumpAndSettle();
+        expect(fading(tester), 0);
+      });
+    }
 
     testWidgets('a card that scrolls into view after the window is simply '
         'there', (tester) async {

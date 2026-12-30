@@ -1,0 +1,10 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/v1/printers/1",
+    "body": {
+      "detection_camera": "birdseye",
+      "detection_camera_at_print_start": true
+    }
+  }
+]

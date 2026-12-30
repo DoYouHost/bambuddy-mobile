@@ -6,10 +6,8 @@ import '../../core/format/duration_format.dart';
 import '../../core/models/queue_settings.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
-import '../../providers.dart';
-import '../common/dash_async.dart';
 import 'queue_settings_providers.dart';
+import 'server_setting_scaffold.dart';
 import 'server_settings_lock.dart';
 
 /// How the scheduler runs the queue, warms a printer before a job, and holds a
@@ -29,61 +27,12 @@ class QueueSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    // Null while the verdict is still being worked out. Unresolved is *not*
-    // writable: defaulting to "yes" lit the controls for a second on a session
-    // that would only ever get a 403 out of them, and the lock banner then
-    // arrived on top of a tap the user had already made.
-    final lock = ref.watch(serverSettingsLockProvider).value;
-
-    return DashBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: dashAppBar(context, title: l10n.queueSettingsTitle),
-        // The settings are fetched once per session and shared with every
-        // feature gate in the app, so a change made on the web has no other way
-        // in — and a failed fetch degrades to an empty map, which without this
-        // left the screen blank with nothing to press.
-        body: RefreshIndicator(
-          onRefresh: () async {
-            // The repository too, not just the settings: it carries the latch
-            // a 403 closed, and that latch is what greys the form. Without a
-            // fresh one, a permission granted server-side after the refusal
-            // could never be picked up — the controls that would have proved
-            // it are the ones being greyed. `serverSettingsLockProvider`
-            // watches the repository, so it rebuilds off this and needs no
-            // invalidation of its own.
-            ref.invalidate(serverSettingsRepositoryProvider);
-            await ref.read(serverSettingsProvider.notifier).refresh();
-          },
-          child: dashAsync(
-            context,
-            ref.watch(queueSettingsProvider),
-            onRetry: () => ref.invalidate(serverSettingsProvider),
-            data: (settings) => settings.known.isEmpty
-                ? EmptyStateView(
-                    message: l10n.queueSettingsUnavailable,
-                    icon: Icons.tune,
-                  )
-                : ListView(
-                    padding: screenListPadding(context),
-                    children: [
-                      if (lock.reason(l10n) case final reason?) ...[
-                        InlineNote(
-                          reason,
-                          icon: Icons.lock_outline,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: DashSpace.xs,
-                          ),
-                        ),
-                        const SizedBox(height: DashSpace.md),
-                      ],
-                      ..._sections(context, ref, settings, lock),
-                    ],
-                  ),
-          ),
-        ),
-      ),
+    return serverSettingPage(
+      context,
+      ref,
+      title: AppLocalizations.of(context).queueSettingsTitle,
+      available: (settings) => settings.known.isNotEmpty,
+      rows: (settings, lock) => _sections(context, ref, settings, lock),
     );
   }
 
@@ -96,17 +45,8 @@ class QueueSettingsScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final writable = lock == ServerSettingsLock.none;
 
-    // Writing one setting: optimistic on screen, reverted with the reason if
-    // the server refuses it.
-    Future<void> write(QueueSetting setting, Object value) async {
-      final messenger = ScaffoldMessenger.of(context);
-      final outcome = await ref
-          .read(queueSettingsProvider.notifier)
-          .set(setting, value);
-      if (outcome.messageFor(l10n) case final message?) {
-        messenger.snack(message);
-      }
-    }
+    Future<void> write(QueueSetting setting, Object value) =>
+        writeServerSetting(context, ref, setting, value);
 
     bool has(QueueSetting setting) => settings.known.contains(setting);
     bool enabled(QueueSetting master) =>
@@ -139,6 +79,16 @@ class QueueSettingsScreen extends ConsumerWidget {
             value: settings.flag(QueueSetting.requirePlateClear),
             onChanged: writable
                 ? (v) => write(QueueSetting.requirePlateClear, v)
+                : null,
+          ),
+        if (has(QueueSetting.wakeAwaitingPlate))
+          SettingsSwitchRow(
+            tag: 'queue_settings.wake_awaiting_plate',
+            title: l10n.queueSettingsWakeTitle,
+            subtitle: l10n.queueSettingsWakeDesc,
+            value: settings.flag(QueueSetting.wakeAwaitingPlate),
+            onChanged: writable
+                ? (v) => write(QueueSetting.wakeAwaitingPlate, v)
                 : null,
           ),
         if (has(QueueSetting.shortestFirst))
@@ -177,11 +127,8 @@ class QueueSettingsScreen extends ConsumerWidget {
             QueueSetting.maxConcurrentUploads,
             settings,
             tag: 'queue_settings.max_uploads',
-            label: l10n.queueSettingsMaxUploads(
-              settings.number(QueueSetting.maxConcurrentUploads),
-            ),
+            label: l10n.queueSettingsMaxUploads,
             subtitle: l10n.queueSettingsMaxUploadsDesc,
-            bubble: '${settings.number(QueueSetting.maxConcurrentUploads)}',
             enabled: writable,
             onChangeEnd: write,
           ),
@@ -259,11 +206,9 @@ class QueueSettingsScreen extends ConsumerWidget {
               QueueSetting.keepWarmBedTemp,
               settings,
               tag: 'queue_settings.keep_warm_temp',
-              label: l10n.queueSettingsKeepWarmTemp(
-                settings.number(QueueSetting.keepWarmBedTemp),
-              ),
+              label: l10n.queueSettingsKeepWarmTemp,
               subtitle: l10n.queueSettingsKeepWarmTempDesc,
-              bubble: '${settings.number(QueueSetting.keepWarmBedTemp)} °C',
+              bubble: (v) => '$v °C',
               // Not gated on the keep-warm switch: the same value is what
               // preheat falls back to when a chamber-heated job's slicer
               // metadata carries no bed temperature at all
@@ -278,17 +223,10 @@ class QueueSettingsScreen extends ConsumerWidget {
               QueueSetting.keepWarmMaxMinutes,
               settings,
               tag: 'queue_settings.keep_warm_max_minutes',
-              label: l10n.queueSettingsKeepWarmMax(
-                formatMinutes(
-                  l10n,
-                  settings.number(QueueSetting.keepWarmMaxMinutes),
-                ),
-              ),
+              label: (v) =>
+                  l10n.queueSettingsKeepWarmMax(formatMinutes(l10n, v)),
               subtitle: l10n.queueSettingsKeepWarmMaxDesc,
-              bubble: formatMinutes(
-                l10n,
-                settings.number(QueueSetting.keepWarmMaxMinutes),
-              ),
+              bubble: (v) => formatMinutes(l10n, v),
               step: 5,
               enabled: enabled(QueueSetting.keepBedWarm),
               onChangeEnd: write,
@@ -380,8 +318,7 @@ class QueueSettingsScreen extends ConsumerWidget {
     required Future<void> Function(QueueSetting, Object) onChangeEnd,
     String? zeroLabel,
   }) {
-    final seconds = settings.number(setting);
-    final spelled = seconds == 0 && zeroLabel != null
+    String spelled(int seconds) => seconds == 0 && zeroLabel != null
         ? zeroLabel
         : formatSecondsExact(l10n, seconds);
     return _slider(
@@ -389,7 +326,7 @@ class QueueSettingsScreen extends ConsumerWidget {
       setting,
       settings,
       tag: tag,
-      label: label(spelled),
+      label: (v) => label(spelled(v)),
       subtitle: subtitle,
       bubble: spelled,
       step: 60,
@@ -403,11 +340,11 @@ class QueueSettingsScreen extends ConsumerWidget {
     QueueSetting setting,
     QueueSettings settings, {
     required String tag,
-    required String label,
+    required String Function(int) label,
     required String subtitle,
     required bool enabled,
     required Future<void> Function(QueueSetting, Object) onChangeEnd,
-    String? bubble,
+    String Function(int)? bubble,
     int step = 1,
   }) => SettingsSlider(
     tag: tag,

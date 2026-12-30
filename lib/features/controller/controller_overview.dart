@@ -23,7 +23,7 @@ import 'controller_faults.dart';
 import 'controller_providers.dart';
 
 /// The Overview tab: what the printer is doing and the controls used while it
-/// does it ([docs/single-printer-controller.md] §2). Reads its printer through
+/// does it ([docs/30-single-printer-controller.md] §2). Reads its printer through
 /// [controllerPrinterProvider] only.
 class ControllerOverview extends ConsumerWidget {
   const ControllerOverview({super.key, required this.printerId});
@@ -303,7 +303,7 @@ class _ViewCard extends ConsumerWidget {
                 : _Preview(
                     coverUrl: (status?.isCalibration ?? false)
                         ? null
-                        : status?.coverUrl,
+                        : status?.coverPath(),
                     size: box.biggest,
                   ),
           ),
@@ -646,14 +646,18 @@ class _JobCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     if (progress != null && !preparing)
-                      Text(
-                        '${status.progressPercent}%',
-                        style: t.monoValue.copyWith(fontSize: percentSize),
-                        // Already the biggest figure on the screen: it keeps its
-                        // size at any text size so the lines under it stay in the card.
-                        textScaler: MediaQuery.textScalerOf(
-                          context,
-                        ).clamp(maxScaleFactor: 1),
+                      // Already the biggest figure on the screen: it keeps its
+                      // size at any text size so the lines under it stay in the card.
+                      MediaQuery(
+                        data: MediaQuery.of(context).copyWith(
+                          textScaler: MediaQuery.textScalerOf(
+                            context,
+                          ).clamp(maxScaleFactor: 1),
+                        ),
+                        child: DashRollingText(
+                          '${status.progressPercent}%',
+                          style: t.monoValue.copyWith(fontSize: percentSize),
+                        ),
                       ),
                     const SizedBox(width: DashSpace.md),
                     Expanded(

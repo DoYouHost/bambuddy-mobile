@@ -249,13 +249,19 @@ void main() {
     );
     final notifier = container.read(serverSettingsProvider.notifier);
 
-    notifier.adopt({...setUpPrinter, 'label_printer_host': 'new.local'});
+    notifier.adopt({
+      ...setUpPrinter,
+      'label_printer_host': 'new.local',
+    }, from: container.read(serverSettingsRepositoryProvider));
     await tester.pumpAndSettle();
     expect(find.text('new.local'), findsOneWidget);
 
     await tester.enterText(field('server_label_printer.host'), 'typed.local');
     await tester.pumpAndSettle();
-    notifier.adopt({...setUpPrinter, 'label_printer_host': 'other.local'});
+    notifier.adopt({
+      ...setUpPrinter,
+      'label_printer_host': 'other.local',
+    }, from: container.read(serverSettingsRepositoryProvider));
     await tester.pumpAndSettle();
     expect(find.text('typed.local'), findsOneWidget);
   });

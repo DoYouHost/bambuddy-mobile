@@ -176,12 +176,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
 
   Future<void> _run(Future<ActionOutcome> Function() action) async {
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     final result = await action();
-    if (!mounted) return;
-    navigator.pop();
+    if (mounted) closeOwnRoute(context);
     snackOutcome(messenger, result, l10n);
   }
 
@@ -192,7 +190,6 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
   /// the request — see [detachFrom].
   Future<void> _schedule(DateTime startAfter) async {
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
     final (:providers, :messenger) = detachFrom(context);
     final repository = providers.read(scheduledDryingRepositoryProvider);
     setState(() => _busy = true);
@@ -210,15 +207,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
         startAfter: startAfter,
       );
       providers.invalidate(scheduledDryingsProvider);
-      if (mounted) navigator.pop();
+      if (mounted) closeOwnRoute(context);
       messenger.snack(l10n.ctrlDryScheduled, clearQueue: true);
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'drying.schedule',
-      );
+      showApiFailure(messenger, e, l10n, action: 'drying.schedule');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -272,9 +264,11 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
   /// handles taken before it ([detachFrom]).
   Future<void> _restart() async {
     final l10n = AppLocalizations.of(context);
-    final navigator = Navigator.of(context);
     final (:providers, :messenger) = detachFrom(context);
     final controls = providers.read(controlsProvider.notifier);
+    final server = providers.read(serverProfileProvider);
+    // The same number is another printer on another server.
+    bool moved() => providers.read(serverProfileProvider) != server;
     final temp = _temp;
     final hours = _hours;
     final filament = _filament;
@@ -293,7 +287,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       return;
     }
     var idle = false;
-    for (var poll = 0; poll < _restartPolls && !idle; poll++) {
+    for (var poll = 0; poll < _restartPolls && !idle && !moved(); poll++) {
       idle = _isIdle(_liveOf(providers));
       if (!idle && poll + 1 < _restartPolls) {
         await Future<void>.delayed(_restartPollEvery);
@@ -305,7 +299,10 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
           _busy = false;
           _restartRefused = true;
         });
-      } else {
+      }
+      // The sheet says it itself, unless nobody is looking at it.
+      final seen = mounted && ownRouteShown(context);
+      if (!seen) {
         messenger.snack(l10n.ctrlDryRestartNotIdle);
       }
       return;
@@ -327,7 +324,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
             wanted: true,
           ),
     );
-    if (mounted) navigator.pop();
+    if (mounted) closeOwnRoute(context);
     snackOutcome(messenger, result, l10n);
   }
 
@@ -897,6 +894,8 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       _DrySlider(
         id: 'drying.temp',
         label: l10n.ctrlDryTemp,
+        lessLabel: l10n.dryTempLess,
+        moreLabel: l10n.dryTempMore,
         valueText: '$_temp°',
         value: _temp,
         min: dryingMinTemp,
@@ -913,6 +912,8 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       _DrySlider(
         id: 'drying.hours',
         label: l10n.ctrlDryDuration,
+        lessLabel: l10n.dryTimeLess,
+        moreLabel: l10n.dryTimeMore,
         valueText: l10n.ctrlDryHours(_hours),
         value: _hours,
         min: 1,
@@ -1696,6 +1697,8 @@ class _DrySlider extends StatelessWidget {
     required this.max,
     required this.presets,
     required this.presetLabel,
+    required this.lessLabel,
+    required this.moreLabel,
     required this.onChanged,
   });
 
@@ -1706,6 +1709,8 @@ class _DrySlider extends StatelessWidget {
   final String id;
 
   final String label;
+  final String lessLabel;
+  final String moreLabel;
   final String valueText;
   final int value;
   final int min;
@@ -1742,8 +1747,8 @@ class _DrySlider extends StatelessWidget {
           presetLabel: presetLabel,
           presetGap: DashSpace.sm,
           idFor: (part) => '${id}_$part',
-          lessLabel: '$label −1',
-          moreLabel: '$label +1',
+          lessLabel: lessLabel,
+          moreLabel: moreLabel,
         ),
       ],
     );

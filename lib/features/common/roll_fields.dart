@@ -1,28 +1,38 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/models/server_label_printer.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers.dart';
+import 'dash_async.dart';
 
 /// [value] as a length field shows it: "40", "62.5".
 String rollLengthText(double value) =>
     value == value.roundToDouble() ? '${value.round()}' : '$value';
 
+/// The diagnostic ids of one sheet's [RollFields].
+typedef RollFieldIds = ({
+  String tape,
+  String tapeOption,
+  String length,
+  String lengthFixed,
+});
+
 /// The tape of a roll label and how long each label is cut (server #3612);
-/// die-cut labels have their own length. [area] names the sheet, for the
-/// diagnostic ids.
-class RollFields extends StatelessWidget {
+/// die-cut labels have their own length.
+class RollFields extends ConsumerWidget {
   const RollFields({
     super.key,
-    required this.area,
+    required this.ids,
     required this.tape,
     required this.length,
     required this.onTape,
     required this.onLength,
   });
 
-  final String area;
+  final RollFieldIds ids;
   final String tape;
 
   /// What is typed; ignored for die-cut labels.
@@ -31,7 +41,7 @@ class RollFields extends StatelessWidget {
   final ValueChanged<String> onLength;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     final fixed = LabelTape.of(tape)?.lengthMm;
@@ -40,7 +50,7 @@ class RollFields extends StatelessWidget {
       children: [
         dashCombo<String>(
           context,
-          id: '$area.tape',
+          id: ids.tape,
           label: Text(l10n.labelRollMedia),
           textStyle: t.body,
           initialSelection: tape,
@@ -49,11 +59,14 @@ class RollFields extends StatelessWidget {
           },
           entries: [
             for (final item in labelTapes)
-              DropdownMenuEntry(
-                value: item.id,
-                label: item.label,
-                labelWidget: logTag('$area.tape.option', Text(item.label)),
-              ),
+              if (item.id != labelTapeSince141 ||
+                  item.id == tape ||
+                  ref.watch(labelStock141Provider).orFalse)
+                DropdownMenuEntry(
+                  value: item.id,
+                  label: item.label,
+                  labelWidget: logTag(ids.tapeOption, Text(item.label)),
+                ),
           ],
         ),
         const SizedBox(height: DashSpace.md),
@@ -64,7 +77,7 @@ class RollFields extends StatelessWidget {
             enabled: false,
             style: t.bodyStrong,
             decoration: dashFieldDecoration(t, labelText: l10n.labelRollLength),
-          ).tagged('$area.length_fixed')
+          ).tagged(ids.lengthFixed)
         else
           TextField(
             controller: length,
@@ -81,7 +94,7 @@ class RollFields extends StatelessWidget {
                       : null,
                 ),
             onChanged: onLength,
-          ).tagged('$area.length'),
+          ).tagged(ids.length),
       ],
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import '../../core/app_context.dart';
 import '../../core/models/library_file.dart';
 import '../../core/models/library_tag.dart';
 import '../../core/theme/dash_theme.dart';
@@ -77,26 +78,29 @@ Future<void> showTagManageSheet(BuildContext context) =>
 
 /// Shared behaviour of the four sheets: snacks, and creating a tag from a prompt.
 mixin _TagSheetActions<T extends ConsumerStatefulWidget> on ConsumerState<T> {
-  AppLocalizations get l10n => AppLocalizations.of(context);
+  // Kept, not looked up when needed: a refusal is said after the sheet is gone.
+  late AppLocalizations l10n;
+  late ScaffoldMessengerState _messenger;
 
-  void snack(String message) => ScaffoldMessenger.of(context).snack(message);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    l10n = AppLocalizations.of(context);
+    _messenger = ScaffoldMessenger.of(context);
+  }
 
-  /// Both halves of a failed action: the sentence and the record that somebody
-  /// was stopped. Unmounted there is neither a messenger nor an `l10n` to
-  /// resolve, so only the record goes, marked as one that reached nobody.
-  ///
+  void snack(String message) => _messenger.snack(message);
+
   /// 409 is the catalog's duplicate-name answer, and the one status these
   /// sheets word better than the shared translator — everything else falls
   /// through to it, so a refusal still names the permission it was refused for.
-  void failed(AppApiException e, String action) => mounted
-      ? showApiFailure(
-          ScaffoldMessenger.of(context),
-          e,
-          l10n,
-          action: action,
-          message: e.statusCode == 409 ? l10n.fmTagExists : null,
-        )
-      : recordActionFailure(e, action: action, shown: false);
+  void failed(AppApiException e, String action) => showApiFailure(
+    _messenger,
+    e,
+    l10n,
+    action: action,
+    message: e.statusCode == 409 ? l10n.fmTagExists : null,
+  );
 
   /// Prompts for a name and creates the tag. Returns the new tag, or `null` when
   /// cancelled or refused.
@@ -341,6 +345,7 @@ class _FileTagsSheetState extends ConsumerState<_FileTagsSheet>
   /// One file, so "the tags are exactly these" — `replace` says that in a single
   /// call, including the case where the user unticked everything.
   Future<void> _save() async {
+    final providers = detachFrom(context).providers;
     setState(() => _saving = true);
     try {
       await ref
@@ -350,9 +355,8 @@ class _FileTagsSheetState extends ConsumerState<_FileTagsSheet>
             tagIds: _selected.toList(),
             action: TagAssignAction.replace,
           );
-      ref.invalidate(libraryTagsProvider);
-      if (!mounted) return;
-      Navigator.pop(context, true);
+      providers.invalidate(libraryTagsProvider);
+      if (mounted) closeOwnRoute(context, true);
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);
       failed(e, 'file_tags.save');
@@ -443,6 +447,7 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
       );
       if (!ok || !mounted) return;
     }
+    final (:providers, :messenger) = detachFrom(context);
     setState(() => _saving = true);
     try {
       final result = await ref
@@ -452,18 +457,14 @@ class _BulkTagsSheetState extends ConsumerState<_BulkTagsSheet>
             tagIds: _selected.toList(),
             action: action,
           );
-      ref.invalidate(libraryTagsProvider);
-      if (!mounted) return;
+      providers.invalidate(libraryTagsProvider);
       // The server silently drops files the caller may not edit, so a count
       // short of what we sent is the only hint the user gets that their
       // permissions cut the operation down.
       final message = result.filesUpdated < widget.fileIds.length
           ? l10n.fmTagsPartial(result.filesUpdated, widget.fileIds.length)
           : l10n.fmTagsSaved;
-      // Messenger resolved before the pop: looking it up afterwards means
-      // walking a tree this sheet is already leaving.
-      final messenger = ScaffoldMessenger.of(context);
-      Navigator.pop(context, true);
+      if (mounted) closeOwnRoute(context, true);
       messenger.snack(message);
     } on AppApiException catch (e) {
       if (mounted) setState(() => _saving = false);

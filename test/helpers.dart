@@ -5,6 +5,8 @@ import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_test_kit/app_test_kit.dart';
 import 'package:app_report_ui/app_report_ui.dart';
+import 'package:bambuddy_mobile/core/models/air_purifier.dart';
+import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/announcement.dart';
 import 'package:bambuddy_mobile/core/models/drying_plan.dart';
@@ -18,6 +20,7 @@ import 'dart:io';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
+import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
@@ -87,7 +90,7 @@ ResponseBody heldReply(Completer<void> gate, Object? body) => ResponseBody(
 );
 
 /// Printer firmware kept off the network: the card reads it while it renders. See
-/// "The inert overrides" in docs/test-harness.md.
+/// "The inert overrides" in docs/30-test-harness.md.
 final inertFirmwareOverride = printerFirmwareProvider.overrideWith(
   (ref, id) => null,
 );
@@ -283,7 +286,7 @@ Future<void> pumpPhone(
 
 /// Pumps a wear widget with mock preferences, an in-memory credentials store and
 /// a handle on the container. [wrapInApp] is false for `WearApp`, which builds its
-/// own `MaterialApp`. The scope owns the container on purpose; see docs/test-harness.md.
+/// own `MaterialApp`. The scope owns the container on purpose; see docs/30-test-harness.md.
 /// [animated] is for a screen that never stops animating (an indeterminate bar):
 /// it takes `settle`'s three frames, where `pumpAndSettle` would never return.
 Future<ProviderContainer> pumpWear(
@@ -324,7 +327,7 @@ Future<ProviderContainer> pumpWear(
 }
 
 /// [WearShapeScope] where `WearApp` puts it, above the navigator, so a dialog or
-/// pushed route reads the same shape as its screen. See docs/test-harness.md.
+/// pushed route reads the same shape as its screen. See docs/30-test-harness.md.
 Widget wearShapeBuilder(BuildContext context, Widget? child) =>
     WearShapeScope(child: child!);
 
@@ -467,7 +470,7 @@ void mockImmersiveChannels(
 }
 
 /// The two round faces worth testing against, in physical pixels at density 2;
-/// the small one is the default (see docs/test-harness.md).
+/// the small one is the default (see docs/30-test-harness.md).
 const wearFaceSmall = Size(384, 384);
 const wearFaceLarge = Size(450, 450);
 
@@ -494,7 +497,7 @@ const wearShapeChannel = MethodChannel(
 );
 
 /// Brings [finder] onto the watch face, scrolling the way a user does — into the
-/// middle of the face, not merely the viewport. See docs/test-harness.md.
+/// middle of the face, not merely the viewport. See docs/30-test-harness.md.
 Future<void> revealOnWatch(WidgetTester tester, Finder finder) async {
   if (finder.evaluate().isEmpty) {
     await tester.scrollUntilVisible(
@@ -513,7 +516,7 @@ Future<void> revealOnWatch(WidgetTester tester, Finder finder) async {
 }
 
 /// Fails unless every corner of [finder]'s box is on the round face's glass. For
-/// anything the layout places itself rather than `WearScrollView`; see docs/test-harness.md.
+/// anything the layout places itself rather than `WearScrollView`; see docs/30-test-harness.md.
 void expectOnGlass(WidgetTester tester, Finder finder, {String? reason}) {
   final face = tester.view.physicalSize / tester.view.devicePixelRatio;
   final centre = Offset(face.width / 2, face.height / 2);
@@ -633,7 +636,7 @@ Override serverProfileOverride([ServerProfile? profile]) =>
     serverProfileProvider.overrideWith(() => _FixedServerProfile(profile));
 
 /// No server configured, so nothing can be fetched. Not optional in a widget test
-/// that renders anything reading the profile; see docs/test-harness.md.
+/// that renders anything reading the profile; see docs/30-test-harness.md.
 final noServerProfileOverride = serverProfileOverride();
 
 /// The fake server, reached over [authMode], which screens and interceptors act on.
@@ -673,6 +676,41 @@ class _FixedServerProfile extends ServerProfileNotifier {
 
   @override
   ServerProfile? build() => _profile;
+}
+
+/// A profile the test changes, through [set] or [moveTo]: another server.
+class SwitchableProfile extends ServerProfileNotifier {
+  SwitchableProfile([this._initial]);
+
+  SwitchableProfile.at(String baseUrl)
+    : this(ServerProfile(baseUrl: baseUrl, authMode: AuthMode.none));
+
+  final ServerProfile? _initial;
+
+  @override
+  ServerProfile? build() => _initial;
+
+  void set(ServerProfile? profile) => state = profile;
+
+  void moveTo(String baseUrl) =>
+      set(ServerProfile(baseUrl: baseUrl, authMode: AuthMode.none));
+}
+
+/// A socket that never connects and never emits a frame, so only the polling
+/// lane feeds the statuses.
+class HangingConnection implements WsConnection {
+  @override
+  Future<void> get ready => Completer<void>().future;
+  @override
+  Stream<dynamic> get stream => const Stream.empty();
+  @override
+  void send(String data) {}
+  @override
+  Future<void> close() async {}
+  @override
+  int? get closeCode => null;
+  @override
+  String? get closeReason => null;
 }
 
 /// The archive list a screen renders, with nothing behind it.
@@ -950,12 +988,26 @@ class _FixedUsersList extends UsersListNotifier {
 /// Printer statuses that never arrive: the dashboard renders from the printer
 /// list alone and no WebSocket or poll is started.
 final inertStatusesOverride = printerStatusesProvider.overrideWith(
-  _InertStatuses.new,
+  FixedStatuses.new,
 );
 
-class _InertStatuses extends PrinterStatusesNotifier {
+/// Printer statuses that only a test changes: all of them through [report], one
+/// printer's through [put].
+class FixedStatuses extends PrinterStatusesNotifier {
+  FixedStatuses([this._initial = const {}]);
+
+  FixedStatuses.of(List<PrinterStatus> statuses)
+    : this({for (final s in statuses) s.id: s});
+
+  final Map<int, PrinterStatus> _initial;
+
   @override
-  Map<int, PrinterStatus> build() => const {};
+  Map<int, PrinterStatus> build() => _initial;
+
+  void report(Map<int, PrinterStatus> statuses) => state = statuses;
+
+  /// One printer's new status, the others' kept.
+  void put(PrinterStatus status) => state = {...state, status.id: status};
 }
 
 /// A background monitor that never runs: the dashboard touches it on its first
@@ -1088,6 +1140,10 @@ class RecordingCommands implements PrinterCommandsRepository {
     if (failure != null) throw failure;
   }
 
+  @override
+  Future<void> setLiveviewCamera(int id, LiveviewCamera camera) =>
+      _do('liveview:$id:${camera.wire}');
+
   /// No version behind it, so it answers no, as a server too old to say.
   @override
   final amsHtLoadCapability = ObservedCapability(ServerFeature.amsHtLoad, null);
@@ -1187,6 +1243,10 @@ class RecordingCommands implements PrinterCommandsRepository {
   @override
   Future<void> setChamberTemperature(int id, int target) =>
       _do('chamber:$id:$target');
+  @override
+  Future<void> setAirPurifierMode(int id, AirPurifierMode mode) =>
+      _do('airPurifier:$id:${mode.wire}');
+
   @override
   Future<void> setAirductMode(int id, {required bool heating}) =>
       _do('airduct:$id:$heating');
@@ -1313,4 +1373,10 @@ class StatusReadBack extends PrintersRepository {
 /// [byLogId] for an id with a suffix the data names, such as a material.
 Finder byLogIdStarting(String id) => find.byWidgetPredicate(
   (w) => w is Semantics && (w.properties.identifier ?? '').startsWith(id),
+);
+
+/// The glyph of a printer card that says the printer is offline.
+final offlineGlyph = find.byWidgetPredicate(
+  (w) => w is Tooltip && w.message == pl.notifOfflineTitle,
+  description: 'the offline glyph',
 );

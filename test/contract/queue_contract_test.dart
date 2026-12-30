@@ -262,9 +262,9 @@ void main() {
       if (!slots.any((r) => r.slotId == 1)) {
         return markTestSkipped('the probe file prints no slot 1');
       }
-      // Before #3133 (1.2.x) only a job for "any model" kept its overrides: the
-      // create is accepted and they are dropped.
-      if (!await contractAtLeast(1, 3, 0)) {
+      // Before #3133 only a job for "any model" kept its overrides: the create is
+      // accepted and they are dropped. 1.2.5.7 has it.
+      if (await contractBaseBelow((1, 2, 5, 7))) {
         expect(job.filamentOverrides, isNull);
         return;
       }

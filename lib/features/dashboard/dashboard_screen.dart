@@ -58,7 +58,8 @@ class DashboardScreen extends ConsumerStatefulWidget {
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with DashEntrance<DashboardScreen> {
   String _query = '';
   AppLifecycleListener? _lifecycle;
 
@@ -84,14 +85,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
   static const _onboardingFlag = 'notif_onboarded';
 
-  /// Whether a row built now is part of the first screenful, which rises in.
-  /// It closes a second after the list first has rows, so a row that scrolls into
-  /// view later, or a printer that shows up over the socket, appears as it is.
-  bool _entranceOpen = true;
-  Timer? _entranceClosing;
-
-  static const _entranceWindow = Duration(seconds: 1);
-
   /// Rows past this place arrive together with the last staggered one, so a long
   /// list does not make the bottom of the screen wait.
   static const _entranceStaggered = 5;
@@ -101,7 +94,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   /// wrapper and the row keeps its own inside.
   Widget _entering(int index, Key key, Widget row) => DashRiseIn(
     key: key,
-    play: _entranceOpen,
+    play: entranceOpen,
+    replay: entranceEpoch,
     delay: DashMotion.stagger * math.min(index, _entranceStaggered),
     child: row,
   );
@@ -423,13 +417,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     // Disabling takes effect at once if the service is running; enabling at
     // the next background transition (no service is needed in the foreground).
     if (!enabled) await handover.stopDisabledService();
-    if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+    if (sheetCtx.mounted) closeOwnRoute(sheetCtx);
     messenger.snack(enabled ? l10n.bgMonitoringOn : l10n.bgMonitoringOff);
   }
 
   @override
   void dispose() {
-    _entranceClosing?.cancel();
     _lifecycle?.dispose();
     super.dispose();
   }
@@ -557,12 +550,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             const EdgeSessionBanner(),
             const AppUpdateReadyBanner(),
             if (state.stale)
-              ConnectionBanner(message: l10n.serverUnreachableStale)
+              ConnectionBanner(
+                id: 'dashboard.stale_banner',
+                message: l10n.serverUnreachableStale,
+              )
             // WS resuming connection, but polling still provides fresh data —
             // informational banner, not alarming. Don't duplicate "stale"
             // banner.
             else if (_wsReconnecting(wsState))
               ConnectionBanner(
+                id: 'dashboard.ws_reconnecting_banner',
                 message: l10n.wsReconnecting,
                 tone: BannerTone.info,
               ),
@@ -667,9 +664,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           if (!collapsedGroups.contains(g.key)) ...g.printers,
         ],
     ];
-    if (rows.isNotEmpty) {
-      _entranceClosing ??= Timer(_entranceWindow, () => _entranceOpen = false);
-    }
+    // A row that scrolls into view later, or a printer that shows up over the
+    // socket, appears as it is: the window closes a second after the first rows.
+    if (rows.isNotEmpty) armEntrance();
 
     // Show the search + filter row whenever there is more than one printer, or
     // filters are active (so the user can always clear a filter that hid them
@@ -896,6 +893,9 @@ class _AppDrawer extends ConsumerWidget {
   /// Side of the app icon in the header.
   static const _iconSize = 52.0;
 
+  /// Scale the icon grows from while the header settles.
+  static const _logoFrom = 0.8;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -934,12 +934,18 @@ class _AppDrawer extends ConsumerWidget {
                   Positioned(
                     top: -48,
                     right: -36,
-                    child: Container(
-                      width: DashSize.d160,
-                      height: DashSize.d160,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: t.accentGreen.withValues(alpha: DashAlpha.wash),
+                    // The alpha moves, not an `Opacity` around the circle: that
+                    // would take an offscreen layer on every frame of the slide.
+                    child: _HeaderSettle(
+                      builder: (context, settled, _) => Container(
+                        width: DashSize.d160,
+                        height: DashSize.d160,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: t.accentGreen.withValues(
+                            alpha: DashAlpha.wash * settled,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -954,32 +960,41 @@ class _AppDrawer extends ConsumerWidget {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(
-                                DashRadius.lg,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha: DashAlpha.wash,
-                                  ),
-                                  blurRadius: DashBlur.lg,
-                                  offset: const Offset(0, 4),
+                          _HeaderSettle(
+                            builder: (context, settled, child) =>
+                                Transform.scale(
+                                  scale:
+                                      _AppDrawer._logoFrom +
+                                      (1 - _AppDrawer._logoFrom) * settled,
+                                  child: child,
                                 ),
-                              ],
-                              border: Border.all(color: t.subCardBorder),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                DashRadius.lg,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  DashRadius.lg,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                      alpha: DashAlpha.wash,
+                                    ),
+                                    blurRadius: DashBlur.lg,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                                border: Border.all(color: t.subCardBorder),
                               ),
-                              child: Image.asset(
-                                'assets/icon/app_logo.png',
-                                width: _iconSize,
-                                height: _iconSize,
-                                cacheWidth: iconDecodeWidth,
-                                fit: BoxFit.cover,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  DashRadius.lg,
+                                ),
+                                child: Image.asset(
+                                  'assets/icon/app_logo.png',
+                                  width: _iconSize,
+                                  height: _iconSize,
+                                  cacheWidth: iconDecodeWidth,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                             ),
                           ),
@@ -1225,6 +1240,27 @@ class _AppDrawer extends ConsumerWidget {
       await profiles.clear();
     }
   }
+}
+
+/// Plays [builder] from 0 to 1 once each time the drawer is mounted: Flutter
+/// drops a closed drawer's contents, so every opening is a fresh state, while a
+/// rebuild of an open drawer leaves it alone. It starts a fifth of the way in,
+/// so the header settles just after the slide.
+class _HeaderSettle extends StatelessWidget {
+  const _HeaderSettle({required this.builder, this.child});
+
+  final ValueWidgetBuilder<double> builder;
+  final Widget? child;
+
+  static const _late = Interval(0.2, 1, curve: DashMotion.enterCurve);
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: DashMotion.of(context, DashMotion.enter),
+    builder: (context, t, child) => builder(context, _late.transform(t), child),
+    child: child,
+  );
 }
 
 /// Drawer footer: this app's version over the connected server's.
@@ -1736,7 +1772,7 @@ class _SummaryHeader extends ConsumerWidget {
                           color: t.accentGreenInk,
                         ),
                         const SizedBox(width: DashSpace.xs),
-                        Text(
+                        DashRollingText(
                           l10n.powerWatts(totalPowerW.round()),
                           style: t.monoValue.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],

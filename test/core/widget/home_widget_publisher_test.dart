@@ -18,6 +18,20 @@ String? _describeNone(HmsError e) => null;
 
 void main() {
   group('HomeWidgetPublisher.keyFor', () {
+    test('the next print has another cover', () {
+      WidgetPublishKey of(String print) => HomeWidgetPublisher.keyFor({
+        1: PrinterStatus(
+          id: 1,
+          connected: true,
+          state: 'RUNNING',
+          currentPrint: print,
+          coverUrl: '/api/v1/printers/1/cover',
+        ),
+      });
+      expect(of('Benchy'), of('Benchy'));
+      expect(of('Benchy'), isNot(of('Vase')));
+    });
+
     test('offline with a stale HMS error → status OFFLINE, not ERROR', () {
       // mergedWith carries the old hms_errors along past a disconnect — the widget
       // must not show an error instead of OFFLINE because of it (a physically
@@ -81,6 +95,43 @@ void main() {
         expect(key.progressPct, 40);
       },
     );
+  });
+
+  group('HomeWidgetPublisher.keyFor ETA', () {
+    // A zero or negative time is "no estimate", and the widget draws no ETA for
+    // it either, so the key must not tell it apart from a missing one.
+    for (final remaining in [null, 0, -3]) {
+      test('a running print with remaining_time $remaining has no ETA', () {
+        final key = HomeWidgetPublisher.keyFor({
+          1: PrinterStatus(
+            id: 1,
+            name: 'Centauri',
+            connected: true,
+            state: 'RUNNING',
+            progress: 5,
+            remainingTime: remaining,
+          ),
+        }, describeHms: _describeNone);
+
+        expect(key.statusKey, 'printing');
+        expect(key.etaMinutes, isNull);
+      });
+    }
+
+    test('a real estimate is kept', () {
+      final key = HomeWidgetPublisher.keyFor({
+        1: const PrinterStatus(
+          id: 1,
+          name: 'X1C',
+          connected: true,
+          state: 'RUNNING',
+          progress: 40,
+          remainingTime: 25,
+        ),
+      }, describeHms: _describeNone);
+
+      expect(key.etaMinutes, 25);
+    });
   });
 
   group('HomeWidgetPublisher.publish', () {

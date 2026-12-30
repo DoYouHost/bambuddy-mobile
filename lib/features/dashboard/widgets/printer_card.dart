@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show lerpDouble;
 
 import 'package:app_util/app_util.dart';
 import 'package:clock/clock.dart';
@@ -14,6 +15,7 @@ import '../../../core/api/action_outcome.dart';
 import '../../../core/api/api_exceptions.dart';
 import '../../../core/format/datetime_format.dart';
 import '../../../core/format/duration_format.dart';
+import '../../../core/models/air_purifier.dart';
 import '../../../core/models/ams_filament_preset.dart';
 import '../../../core/models/drying_plan.dart';
 import '../../../core/models/external_slot.dart';
@@ -36,6 +38,7 @@ import '../../../core/notifications/hms_catalog.dart';
 import '../../../core/slicer/loaded_spool_match.dart';
 import '../../../core/settings/ams_view.dart';
 import '../../../core/settings/printer_card_layout.dart';
+import '../../common/nozzle_labels.dart';
 import '../../common/queue_preheat_view.dart';
 import '../external_slot_providers.dart';
 import 'external_slot_sheet.dart';
@@ -48,7 +51,9 @@ import '../../../l10n/error_messages.dart';
 import '../../../providers.dart';
 import '../../camera/camera_pane.dart';
 import '../../camera/camera_access.dart';
+import '../../camera/plate_check_screen.dart';
 import '../../camera/camera_view.dart';
+import '../../camera/detection_pause.dart';
 import '../../../core/ams/color_names.dart';
 import '../../common/api_failure_snack.dart';
 import '../../common/color_catalog.dart';
@@ -110,10 +115,12 @@ part 'printer_card_panels.dart';
 part 'printer_card_controls.dart';
 part 'printer_card_temps.dart';
 part 'printer_card_panda.dart';
+part 'printer_card_purifier.dart';
 part 'printer_card_target.dart';
 part 'printer_card_movement.dart';
 part 'printer_card_collapsed.dart';
 part 'printer_card_dense.dart';
+part 'printer_card_menu.dart';
 part 'printer_card_compact.dart';
 part 'printer_card_filament.dart';
 part 'printer_card_nozzle.dart';
@@ -228,29 +235,11 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
     final name = widget.item.printer.name;
     final onCollapsedChanged = widget.onCollapsedChanged;
 
-    if (widget.collapsed) {
-      return _CollapsedCard(
-        name: name,
-        status: status,
-        printer: widget.item.printer,
-        offline: _offline,
-        onExpand: onCollapsedChanged == null
-            ? null
-            : () => onCollapsedChanged(false),
-      );
-    }
-
-    final collapseButton = onCollapsedChanged == null
-        ? null
-        : _CollapseToggleButton(
-            collapsed: false,
-            onPressed: () => onCollapsedChanged(true),
-          );
-
-    // Printer unavailable (no status or disconnected): card collapses to
-    // header-only with an OFFLINE chip. Don't show stale temperatures/controls —
-    // they'd mislead on an inactive machine. Expansion state is preserved and
-    // returns when it wakes. Uses debounced [_offline] (see didUpdateWidget).
+    // Printer unavailable (no status or disconnected): one row, whether the card
+    // was collapsed or not, with the glyph saying it is offline. Don't show stale
+    // temperatures/controls — they'd mislead on an inactive machine. What the
+    // card was returns when it wakes. Uses debounced [_offline] (see
+    // didUpdateWidget).
     if (_offline) {
       return _CardShell(
         tokens: t,
@@ -260,7 +249,18 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             _HeaderLine(
               leading: _PlateChangerGlyph(
                 printer: widget.item.printer,
-                child: _IconSquare(tokens: t, offline: true),
+                child: Tooltip(
+                  message: l10n.notifOfflineTitle,
+                  excludeFromSemantics: true,
+                  child: Semantics(
+                    label: l10n.notifOfflineTitle,
+                    child: _IconSquare(
+                      tokens: t,
+                      icon: Icons.wifi_off,
+                      tint: t.dangerInk,
+                    ),
+                  ),
+                ),
               ),
               leadingWidth: _PlateChangerGlyph.leadingWidth(
                 widget.item.printer,
@@ -270,12 +270,28 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
               editable: widget.item.printer,
               // Smart plug stays controllable even when OFFLINE — the only way to
               // remotely power the printer back on. Auto-hides if none assigned.
-              beforeStatus: _SmartPlugButton(
-                printerId: printerId,
-                printing: false,
+              // Wraps in the narrowest split-screen pane, where the two do not fit
+              // beside the name.
+              status: Wrap(
+                alignment: WrapAlignment.end,
+                children: [
+                  _SmartPlugButton(printerId: printerId, printing: false),
+                  _CardMenu(
+                    printer: widget.item.printer,
+                    traits: traits,
+                    offline: true,
+                    // Before the menu, so the two end on one line when wrapped.
+                    leadingGap:
+                        ref.watch(
+                          smartPlugsProvider.select(
+                            (s) => s.plugForPrinterCard(printerId) != null,
+                          ),
+                        )
+                        ? DashSpace.sm
+                        : 0,
+                  ),
+                ],
               ),
-              status: _StateChip(label: l10n.statusOffline, offline: true),
-              toggle: collapseButton,
               belowName: _TotalPrintTimeLine(printerId: printerId),
             ),
             // The one thing that survives the collapse besides the plug, and for
@@ -295,6 +311,24 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
         ),
       );
     }
+
+    if (widget.collapsed) {
+      return _CollapsedCard(
+        name: name,
+        status: status,
+        printer: widget.item.printer,
+        onExpand: onCollapsedChanged == null
+            ? null
+            : () => onCollapsedChanged(false),
+      );
+    }
+
+    final collapseButton = onCollapsedChanged == null
+        ? null
+        : _CollapseToggleButton(
+            collapsed: false,
+            onPressed: () => onCollapsedChanged(true),
+          );
 
     final printing = status?.isPrinting ?? false;
     final readings = buildTempReadings(
@@ -377,19 +411,25 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
                   ],
                 ),
               ),
-              if (connected)
-                Padding(
-                  padding: const EdgeInsets.only(
-                    left: DashSpace.md,
-                    top: DashSpace.md,
-                  ),
-                  child: _HeaderActions(
-                    printerId: printerId,
-                    printerName: name,
-                    printing: printing,
-                    traits: traits,
-                  ),
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: DashSpace.md,
+                  top: DashSpace.md,
                 ),
+                // Gone quiet, but not yet shown as offline: the menu stays, or
+                // it would blink out and come back with the offline card.
+                child: connected
+                    ? _HeaderActions(
+                        printer: widget.item.printer,
+                        printing: printing,
+                        traits: traits,
+                      )
+                    : _CardMenu(
+                        printer: widget.item.printer,
+                        traits: traits,
+                        offline: true,
+                      ),
+              ),
             ],
           ),
           if (status != null)
@@ -434,6 +474,8 @@ class _PrinterCardState extends ConsumerState<PrinterCard> {
             // Chamber-light switch row (design accent panel).
             if (traits.hasChamberLight)
               _LightSwitchRow(printerId: printerId, status: status),
+            if (status.airPurifier case final purifier?)
+              _PurifierRow(printerId: printerId, purifier: purifier),
           ],
           if (showDetailsToggle) ...[
             _DetailsToggle(
@@ -591,7 +633,6 @@ class _HeaderLine extends StatelessWidget {
     required this.leading,
     required this.name,
     required this.status,
-    this.beforeStatus,
     this.toggle,
     this.afterName,
     this.belowName,
@@ -616,7 +657,6 @@ class _HeaderLine extends StatelessWidget {
   /// may change printers. Null for a header that offers no edit.
   final Printer? editable;
   final Widget status;
-  final Widget? beforeStatus;
   final Widget? toggle;
   final String? afterName;
   final Widget? belowName;
@@ -648,7 +688,6 @@ class _HeaderLine extends StatelessWidget {
       child: child,
     );
     final belowName = this.belowName;
-    final beforeStatus = this.beforeStatus;
     final toggle = this.toggle;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -718,10 +757,6 @@ class _HeaderLine extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (beforeStatus != null) ...[
-                    beforeStatus,
-                    const SizedBox(width: _buttonGap),
-                  ],
                   Flexible(child: status),
                   if (toggle != null) ...[
                     const SizedBox(width: _buttonGap),
@@ -737,8 +772,7 @@ class _HeaderLine extends StatelessWidget {
   }
 }
 
-/// Opens the printer's edit form on a long press — the card has no menu, and
-/// a fourth header icon would crowd the name out on a narrow screen. Absent
+/// Opens the printer's edit form on a long press, as [_CardMenu] does. Absent
 /// for an API-key session, which the server refuses `printers:update`.
 class _EditableName extends ConsumerWidget {
   const _EditableName({required this.printer, required this.child});
@@ -797,18 +831,16 @@ class _NameText extends StatelessWidget {
   }
 }
 
-/// Header action icons (file manager, camera, smart plug) as compact ghost
-/// buttons. File/camera hit the printer directly, so only shown when connected.
+/// Header action icons (camera, smart plug, the menu) as compact ghost buttons.
+/// For a connected printer: the camera and the objects are asked of it directly.
 class _HeaderActions extends StatelessWidget {
   const _HeaderActions({
-    required this.printerId,
-    required this.printerName,
+    required this.printer,
     required this.printing,
     required this.traits,
   });
 
-  final int printerId;
-  final String printerName;
+  final Printer printer;
   final bool printing;
 
   /// What the machine's provider offers: files, a camera, skipping objects (only
@@ -818,26 +850,10 @@ class _HeaderActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final Printer(id: printerId, name: printerName) = printer;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (traits.canBrowseFiles) ...[
-          _HeaderIconButton(
-            id: 'printer.files',
-            tooltip: l10n.pfmTooltip,
-            icon: Icons.folder_outlined,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => PrinterFileManagerScreen(
-                  printerId: printerId,
-                  printerName: printerName,
-                  traits: traits,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: DashSpace.sm),
-        ],
         CameraGate(
           printerId: printerId,
           hasCamera: traits.hasCamera,
@@ -874,8 +890,12 @@ class _HeaderActions extends StatelessWidget {
             ),
           ),
         ],
-        const SizedBox(width: DashSpace.sm),
-        _SmartPlugButton(printerId: printerId, printing: printing),
+        _SmartPlugButton(
+          printerId: printerId,
+          printing: printing,
+          padding: const EdgeInsetsDirectional.only(start: DashSpace.sm),
+        ),
+        _CardMenu(printer: printer, traits: traits, leadingGap: DashSpace.sm),
       ],
     );
   }

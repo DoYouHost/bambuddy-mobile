@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:app_util/app_util.dart';
 
+import '../models/plate_check.dart';
 import '../models/printer_status.dart';
 
 /// Parsed frame off `/api/v1/ws`. Sealed, so the WS manager switches
@@ -32,6 +33,15 @@ class WsPlateNotEmpty extends WsMessage {
   final int printerId;
   final String? printerName;
   final String? message;
+}
+
+/// The camera check at print start could not run, so the print goes on over a
+/// plate nobody looked at.
+class WsPlateCheckFailed extends WsMessage {
+  const WsPlateCheckFailed(this.printerId, this.printerName, this.reason);
+  final int printerId;
+  final String? printerName;
+  final PlateCheckFailure reason;
 }
 
 /// A completed print asked for its outcome verdict (#1898): the queue item
@@ -188,6 +198,15 @@ WsMessage? parseWsMessage(String raw) {
         printerId,
         decoded['printer_name']?.toString(),
         decoded['message']?.toString(),
+      );
+    case 'plate_check_failed':
+      final printerId = toIntOrNull(decoded['printer_id']);
+      if (printerId == null) return WsUnknown(type);
+      return WsPlateCheckFailed(
+        printerId,
+        decoded['printer_name']?.toString(),
+        PlateCheckFailure.fromWire(decoded['reason']) ??
+            PlateCheckFailure.error,
       );
     case 'kill_switch_triggered':
     case 'billing_charge_failed':

@@ -6,11 +6,13 @@ import '../ams/fts_routing.dart';
 import '../ams/slot_addressing.dart';
 import '../printers/model_registry.dart';
 import '../printers/nozzle_rack.dart';
+import 'air_purifier.dart';
 import 'next_pause.dart';
 import 'panda_breath.dart';
 import 'queue_preheat.dart';
 import 'value_equality.dart';
 import 'json_utils.dart';
+import 'liveview_camera.dart';
 
 part 'printer_status.g.dart';
 
@@ -70,6 +72,9 @@ class PrinterStatus {
     this.nextPause,
     this.queuePreheat,
     this.pandaBreath,
+    this.airPurifier,
+    this.cameras,
+    this.activeCamera,
     this.toolSlots,
     this.position,
     this.zOffset,
@@ -113,6 +118,7 @@ class PrinterStatus {
 
   /// Path to current print cover (e.g. `/api/v1/printers/1/cover`). Fetched
   /// with the media credential, never the Bearer header — see `MediaAuth`.
+  /// The same for every print: a picture on screen takes [coverPath].
   final String? coverUrl;
 
   /// Which stage the printer reports it is in: `0` is plain printing, `1`–`254`
@@ -311,7 +317,7 @@ class PrinterStatus {
   final List<(int, int)>? trayChangeLog;
 
   /// The next pause the slicer put into the running print, null when none is
-  /// ahead — and on a server that does not send it (docs/server-gates.md).
+  /// ahead — and on a server that does not send it (docs/20-server-gates.md).
   /// **Not inherited by [mergedWith]**: the server writes the key into every
   /// status, REST and WebSocket alike, with null for "none ahead", so a frame
   /// without a pause is the answer. Carrying the last one forward would keep a
@@ -339,6 +345,25 @@ class PrinterStatus {
   /// without the printer, and the server keeps reporting it for an offline one.
   @JsonKey(fromJson: pandaBreathFromJson)
   final PandaBreathState? pandaBreath;
+
+  /// The E1 Air Purifier attached to the printer, null without one and on a
+  /// server before #4064. **Not inherited by [mergedWith]**, as [pandaBreath]
+  /// is not. Unlike it, dropped by [_clearedIfOffline]: the printer is its only
+  /// source, so what an offline one reports is the server's stale cache.
+  @JsonKey(fromJson: airPurifierFromJson)
+  final AirPurifierState? airPurifier;
+
+  /// The live-view cameras the printer can switch between (#3870), chamber
+  /// first: one for a single camera, empty before the first report, null on a
+  /// server that does not say. **Not inherited by [mergedWith]**, nor is
+  /// [activeCamera]: a server that knows them writes both keys into every
+  /// status, so null or empty is the answer.
+  @JsonKey(fromJson: LiveviewCamera.listFromWire)
+  final List<LiveviewCamera>? cameras;
+
+  /// The camera feeding the live view, null when unreported or unknown.
+  @JsonKey(fromJson: LiveviewCamera.fromWire)
+  final LiveviewCamera? activeCamera;
 
   /// Which AMS slot each hotend is fed from, keyed by extruder id (0 = right /
   /// main, 1 = left / deputy). Null on servers and printers that do not report
@@ -469,7 +494,10 @@ class PrinterStatus {
     trayChangeLog,
     nextPause,
     pandaBreath,
+    airPurifier,
     queuePreheat,
+    cameras,
+    activeCamera,
     toolSlots,
     position,
     zOffset,
@@ -569,7 +597,10 @@ class PrinterStatus {
       trayChangeLog: trayChangeLog ?? previous.trayChangeLog,
       nextPause: nextPause,
       pandaBreath: pandaBreath,
+      airPurifier: airPurifier,
       queuePreheat: queuePreheat,
+      cameras: cameras,
+      activeCamera: activeCamera,
       toolSlots: toolSlots ?? previous.toolSlots,
       position: position ?? previous.position,
       zOffset: zOffset ?? previous.zOffset,
@@ -584,12 +615,24 @@ class PrinterStatus {
 
   /// This status with the plate-clear gate released, ahead of the server
   /// saying so. What [mergedWith] never inherits has to be carried by hand.
-  PrinterStatus plateGateCleared() => PrinterStatus(
+  PrinterStatus plateGateCleared() => _patched(awaitingPlateClear: false);
+
+  /// This status showing [camera], after a confirmed live-view switch.
+  PrinterStatus withActiveCamera(LiveviewCamera? camera) =>
+      _patched(activeCamera: () => camera);
+
+  PrinterStatus _patched({
+    bool? awaitingPlateClear,
+    LiveviewCamera? Function()? activeCamera,
+  }) => PrinterStatus(
     id: id,
-    awaitingPlateClear: false,
+    awaitingPlateClear: awaitingPlateClear,
     nextPause: nextPause,
     pandaBreath: pandaBreath,
+    airPurifier: airPurifier,
     queuePreheat: queuePreheat,
+    cameras: cameras,
+    activeCamera: activeCamera == null ? this.activeCamera : activeCamera(),
   ).mergedWith(this);
 
   /// Blank runtime telemetry when the printer is disconnected. On the backend an
@@ -650,6 +693,8 @@ class PrinterStatus {
       hmsErrors: hmsErrors,
       awaitingPlateClear: awaitingPlateClear,
       pandaBreath: pandaBreath,
+      // Hardware; which one is live ([activeCamera]) is dropped.
+      cameras: cameras,
       // Hardware, like the rest above; the position, the Z offset and the
       // connection details are live, and dropped with the Wi-Fi signal.
       toolSlots: toolSlots,
@@ -767,32 +812,27 @@ class PrinterStatus {
     return isPreparing && stage != null && stage.isNotEmpty ? stage : null;
   }
 
-  /// [remainingTime] where the number says something. A job that counts no
-  /// layers (`total_layers: 0`: an OctoPrint, a Klipper whose G-code names none)
-  /// also sends zero for "no estimate", so there it is not the last minute that a
-  /// zero means on a Bambu. Such a job's own last minute reads as unknown too:
-  /// the server sends the same zero for both (`moonraker.py::_remaining_minutes`).
-  int? get minutesLeft =>
-      remainingTime == 0 && totalLayers == 0 ? null : remainingTime;
+  /// [remainingTime] where the number says something: a positive count of
+  /// minutes, else `null`. Zero is "no estimate", never "the last minute" — the
+  /// server's field defaults to zero and stays there until the printer sends a
+  /// time (`PrinterState` in `bambu_mqtt.py`), and a Printbuddy's Elegoo SDCP
+  /// provider never fills it at all (`elegoo_sdcp.py` reads `RemainingTime` and
+  /// friends, which a Centauri Carbon does not send, and keeps `CurrentTicks` /
+  /// `TotalTicks` for the percentage). The web prints no time and ranks no
+  /// machine at zero (`PrintersPage.tsx`: `remaining_time != null &&
+  /// remaining_time > 0`), so a print in its own last minute reads as unknown
+  /// here too, rather than being announced as imminent at 5 %.
+  int? get minutesLeft {
+    final minutes = remainingTime;
+    return minutes != null && minutes > 0 ? minutes : null;
+  }
 
-  /// Ordering key for "which machine frees up first" — sort ascending.
-  ///
-  /// [remainingTime] alone cannot answer it. The server's field defaults to
-  /// zero and stays there until the firmware sends `mc_remaining_time`
-  /// (`PrinterState` in the backend's `bambu_mqtt.py`), so a machine that is
-  /// still heating reports the same zero as one in its final minute — and
-  /// sorted raw, the one that has barely started comes first. Progress breaks
-  /// that tie and only that tie: a first layer reports zero percent with a real
-  /// estimate, and keeps the rank its estimate gives it.
+  /// Ordering key for "which machine frees up first" — sort ascending. A machine
+  /// with no estimate ([minutesLeft] null) goes last, as on the web.
   ///
   /// Used by the ongoing notification and by the dashboard's "next available"
   /// line, which have to name the same printer.
-  int get etaRank {
-    final minutes = minutesLeft;
-    if (minutes == null) return 1 << 30;
-    if (minutes > 0) return minutes;
-    return isPreparing ? 1 << 30 : 0;
-  }
+  int get etaRank => minutesLeft ?? 1 << 30;
 
   /// Whether the printer reports being in a stage of its own rather than
   /// plainly printing: bed levelling, bed scanning, homing, nozzle cleaning, a
@@ -862,6 +902,21 @@ class PrinterStatus {
 
   /// Upper bound of [firstLayerInWindow], matching bambuddy's `[2, 10]`.
   static const firstLayerLayerCeiling = 10;
+
+  /// [coverUrl] with the print in it, as the web's `CoverImage` does: an image
+  /// cache would show the last print's cover under the bare address. A hash,
+  /// because addresses end up in the diagnostic log and file names must not.
+  String? coverPath({String? view}) {
+    final url = coverUrl;
+    if (url == null || url.isEmpty) return null;
+    final query = [
+      if (view != null) 'view=$view',
+      if (currentPrint != null || gcodeFile != null)
+        'v=${Object.hash(currentPrint, gcodeFile)}',
+    ].join('&');
+    if (query.isEmpty) return url;
+    return '$url${url.contains('?') ? '&' : '?'}$query';
+  }
 
   /// Whether "print" is printer built-in calibration (e.g. file
   /// `auto_cali_for_user_param.gcode`). No own cover, so UI doesn't show

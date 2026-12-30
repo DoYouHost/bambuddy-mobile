@@ -30,7 +30,7 @@ on hardware. "Try the demo" on the sign-in screen asks which of the two servers 
 - **GitHub Releases** (for [Obtainium](https://github.com/ImranR98/Obtainium)) — [repository releases](https://github.com/DoYouHost/bambuddy-mobile/releases); phone and watch ship as separate APKs (`app-mobile` / `app-wear`) in one release
 - **Dev builds** — GitHub *prereleases* tagged `vX.Y.Z-dev.N`, built from a single commit between two releases (`just ship-dev`). Obtainium hides prereleases by default; turn on "Include prereleases" to follow the dev channel. They install over the stable build and a later stable installs over them; they never go to Play.
 - **Project page:** https://doyouhost.github.io/bambuddy-mobile/
-- **Privacy policy:** https://doyouhost.github.io/bambuddy-mobile/privacy.html ([source](docs/privacy-policy.md))
+- **Privacy policy:** https://doyouhost.github.io/bambuddy-mobile/privacy.html ([source](docs/90-privacy-policy.md))
 
 > **Moved from Codeberg (July 2026).** Obtainium installs that still track the old
 > `codeberg.org/DoYouHost/bambuddy-mobile` releases will not see updates — re-add the

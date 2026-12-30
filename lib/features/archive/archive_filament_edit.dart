@@ -241,7 +241,7 @@ class _ArchiveFilamentRowState extends ConsumerState<ArchiveFilamentRow> {
       if (result.applied) {
         // The weight is an aggregate figure — the server mirrors it onto the
         // run's log entry, which is what the totals actually sum — and the tabs
-        // are an `IndexedStack`, so the statistics screen behind this one stays
+        // stay mounted, so the statistics screen behind this one stays
         // mounted with the figure it loaded. Nothing else would tell it.
         providers.invalidate(statsProvider);
         providers.invalidate(archiveSlimProvider);

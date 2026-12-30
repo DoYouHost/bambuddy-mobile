@@ -16,7 +16,6 @@ class _CollapsedCard extends ConsumerWidget {
     required this.name,
     required this.status,
     required this.printer,
-    required this.offline,
     required this.onExpand,
   });
 
@@ -27,10 +26,6 @@ class _CollapsedCard extends ConsumerWidget {
   /// (#3575) both change what the first line shows.
   final Printer printer;
 
-  /// The debounced reading the full card collapses on (`PrinterCard._offline`),
-  /// so both looks agree on when a printer counts as gone.
-  final bool offline;
-
   final VoidCallback? onExpand;
 
   @override
@@ -39,8 +34,8 @@ class _CollapsedCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final status = this.status;
     final connected = status?.connected ?? false;
-    final printing = !offline && (status?.isPrinting ?? false);
-    final preheat = offline ? null : status?.shownPreheat;
+    final printing = status?.isPrinting ?? false;
+    final preheat = status?.shownPreheat;
     final progress = status?.progress;
     final showPercent =
         printing && progress != null && status!.preparingStage == null;
@@ -78,8 +73,8 @@ class _CollapsedCard extends ConsumerWidget {
               )
             : null,
         status: _StateChip(
-          label: offline ? l10n.statusOffline : _stateChipLabel(l10n, status),
-          offline: offline || !connected,
+          label: _stateChipLabel(l10n, status),
+          offline: !connected,
           heating: preheat != null,
         ),
         toggle: onExpand == null
@@ -96,11 +91,10 @@ class _CollapsedCard extends ConsumerWidget {
     AppLocalizations l10n,
   ) {
     final status = this.status;
-    // The offline card shows no fault panel either: the last frame's errors
-    // are as stale as its temperatures.
-    final hmsErrors = offline
-        ? const <HmsError>[]
-        : displayableHmsErrors(status, describe: HmsCatalog.instance.describe);
+    final hmsErrors = displayableHmsErrors(
+      status,
+      describe: HmsCatalog.instance.describe,
+    );
     if (hmsErrors.isNotEmpty) {
       return Tooltip(
         message: l10n.hmsErrorsCount(hmsErrors.length),
@@ -131,10 +125,7 @@ class _CollapsedCard extends ConsumerWidget {
     // and on the expanded card in these.
     return _PlateChangerGlyph(
       printer: printer,
-      child: _IconSquare(
-        tokens: t,
-        offline: offline || !(status?.connected ?? false),
-      ),
+      child: _IconSquare(tokens: t, offline: !(status?.connected ?? false)),
     );
   }
 }

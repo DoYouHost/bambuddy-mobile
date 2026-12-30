@@ -5,6 +5,20 @@ import '../../helpers.dart';
 
 void main() {
   group('QueueItem.fromJson', () {
+    test('reads the cost center name, absent before 1.4.1', () {
+      QueueItem parse(Map<String, dynamic> extra) => QueueItem.fromJson({
+        'id': 1,
+        'position': 1,
+        'status': 'pending',
+        'cost_center_id': 3,
+        ...extra,
+      });
+
+      expect(parse({'cost_center_name': 'Lab'}).costCenterName, 'Lab');
+      expect(parse({'cost_center_name': null}).costCenterName, isNull);
+      expect(parse(const {}).costCenterName, isNull);
+    });
+
     test('parses a printing queue item, ignoring unknown fields', () {
       final item = QueueItem.fromJson(
         readFixture('queue_item.json') as Map<String, dynamic>,

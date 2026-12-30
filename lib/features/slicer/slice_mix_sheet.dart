@@ -344,7 +344,7 @@ class _MixTuneSheetState extends State<_MixTuneSheet> {
     required ValueChanged<int> onChanged,
   }) => Semantics(
     label: label,
-    child: Slider(
+    child: DashSlider(
       value: value.clamp(mixMinPercent, 100 - mixMinPercent).toDouble(),
       min: mixMinPercent.toDouble(),
       max: (100 - mixMinPercent).toDouble(),

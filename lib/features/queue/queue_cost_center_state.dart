@@ -6,7 +6,7 @@ import '../../core/models/cost_center.dart';
 import '../../providers.dart';
 
 /// Where a print form stands on billing, which decides what its cost-center
-/// section shows and whether it can submit ([docs/billing.md]).
+/// section shows and whether it can submit ([docs/40-billing.md]).
 enum CostCenterStep {
   /// Neither the server's UI flags nor, on a server without them, its settings
   /// have said whether billing is on.

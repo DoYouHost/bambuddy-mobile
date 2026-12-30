@@ -68,7 +68,7 @@ class _WearAppState extends ConsumerState<WearApp> with WidgetsBindingObserver {
   /// Coming back to the foreground → fetch immediately, and going away → stop
   /// polling until then — unless a print is running, which Play's WO-V4 wants
   /// on the watch face as an Ongoing Activity, fed by a slow background poll
-  /// (docs/wear-fleet-poll.md, "Background").
+  /// (docs/30-wear-fleet-poll.md, "Background").
   ///
   /// The OS freezes the app eventually, but not at once, and until it does every
   /// tick wakes the phone over the bridge for a screen that is off. Relying on

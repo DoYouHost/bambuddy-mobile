@@ -20,7 +20,7 @@ import 'contract_harness.dart';
 /// models. `tool/contract_stack.sh up printbuddy` seeds one printer per provider
 /// that can be tested against the real thing: a Bambu on the stand-in broker, a
 /// Moonraker on a simulated Klipper, an OctoPrint on its virtual printer. See
-/// docs/printbuddy-support.md, stage 0.
+/// docs/20-printbuddy-support.md, stage 0.
 ///
 /// The names `klipper` and `octoprint` are Printbuddy's `provider` values
 /// (`printbuddy/services/printer_providers/factory.py::SUPPORTED_PROVIDERS`).

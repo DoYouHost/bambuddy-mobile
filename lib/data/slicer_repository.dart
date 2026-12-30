@@ -55,6 +55,24 @@ class SlicerRepository {
     _serverVersion,
   );
 
+  /// Whether the slice form may offer one file per plate (#2818).
+  late final onePerPlateCapability = ObservedCapability(
+    ServerFeature.sliceOnePerPlate,
+    _serverVersion,
+  );
+
+  /// Whether the slice form may offer copies of the plate (#3865).
+  late final copiesCapability = ObservedCapability(
+    ServerFeature.sliceCopies,
+    _serverVersion,
+  );
+
+  /// Whether the slice form may offer turning and moving objects (#3971).
+  late final objectRotationsCapability = ObservedCapability(
+    ServerFeature.sliceObjectRotations,
+    _serverVersion,
+  );
+
   /// Whether the slice form may offer filament settings per slot (#3878). The
   /// `design_filament_setting_overrides` key on a `…/plates` answer outranks the
   /// version: a server that has the feature sends it on every answer, an empty

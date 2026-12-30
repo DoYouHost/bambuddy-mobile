@@ -7,6 +7,7 @@ import 'package:bambuddy_mobile/features/archive/timelapse_format.dart';
 import 'package:bambuddy_mobile/features/archive/timelapse_providers.dart';
 import 'package:bambuddy_mobile/features/archive/timelapse_editor_screen.dart';
 import 'package:bambuddy_mobile/features/archive/timelapse_trim_strip.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -544,6 +545,40 @@ void main() {
         reason: '2x skraca 54 s do 27 s',
       );
     });
+
+    for (final scale in testTextScales) {
+      testWidgets('the source line is read whole at text scale $scale', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        usePhoneWindow(tester);
+        await pumpPhone(
+          tester,
+          const TimelapseEditorScreen(archiveId: 7),
+          overrides: [
+            timelapseInfoProvider(7).overrideWith((ref) async => _info),
+            timelapseFilmstripProvider(7).overrideWith(
+              (ref) async =>
+                  const TimelapseFilmstrip(frames: [], timestamps: []),
+            ),
+          ],
+        );
+        await tester.pumpAndSettle();
+        final line = find.text(pl.timelapseEditSource('0:54', 1920, 1080));
+        await tester.scrollUntilVisible(
+          line,
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+
+        expect(
+          tester.renderObject<RenderParagraph>(line).didExceedMaxLines,
+          isFalse,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('without video preview the editor still allows trim and save', (
       tester,

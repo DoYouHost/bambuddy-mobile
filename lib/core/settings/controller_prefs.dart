@@ -1,5 +1,5 @@
 /// The single-printer controller's own settings, kept per device
-/// ([docs/single-printer-controller.md] §4). One JSON object, so a damaged
+/// ([docs/30-single-printer-controller.md] §4). One JSON object, so a damaged
 /// field costs that field and nothing else.
 class ControllerPrefs {
   const ControllerPrefs({

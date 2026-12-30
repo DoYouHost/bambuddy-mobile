@@ -1,5 +1,7 @@
 import 'dart:ui' show Tristate;
 
+import 'package:clock/clock.dart';
+
 import 'package:bambuddy_mobile/core/api/action_outcome.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -23,26 +25,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../helpers.dart';
 import 'queue_fakes.dart';
-
-/// The statuses of the printers, which a test can replace under the screen.
-class _Live extends PrinterStatusesNotifier {
-  _Live(this.initial, this.handle);
-
-  final Map<int, PrinterStatus> initial;
-  final _Handle handle;
-
-  @override
-  Map<int, PrinterStatus> build() {
-    handle.notifier = this;
-    return initial;
-  }
-}
-
-class _Handle {
-  _Live? notifier;
-
-  void put(PrinterStatus status) => notifier!.state = {status.id: status};
-}
 
 /// The history, empty: the Queue screen builds it when its tab is opened.
 class _EmptyHistory extends QueueHistoryNotifier {
@@ -118,10 +100,12 @@ void main() {
 
   Widget screen(
     FakeQueue queue, {
-    _Handle? live,
-    PrinterStatus? status,
+    FixedStatuses? live,
     bool reduceMotion = false,
     List<Override> extra = const [],
+
+    /// Puts the screen in a tab's `TickerMode`, on screen or not as this says.
+    ValueNotifier<bool>? shown,
   }) => ProviderScope(
     retry: neverRetry,
     overrides: layerOverrides([
@@ -131,12 +115,18 @@ void main() {
       queueHistoryProvider.overrideWith(_EmptyHistory.new),
       printerListProvider.overrideWith((ref) async => const <Printer>[]),
       if (live != null)
-        printerStatusesProvider.overrideWith(() => _Live({1: ?status}, live))
+        printerStatusesProvider.overrideWith(() => live)
       else
         inertStatusesOverride,
     ], extra),
     child: plApp(
-      const QueueScreen(),
+      shown == null
+          ? const QueueScreen()
+          : ValueListenableBuilder<bool>(
+              valueListenable: shown,
+              builder: (_, on, _) =>
+                  TickerMode(enabled: on, child: const QueueScreen()),
+            ),
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
         child: child!,
@@ -287,6 +277,46 @@ void main() {
       expect(fading(tester), 0);
       expect(find.text('Part 3'), findsOneWidget);
     });
+
+    for (final (away, replays) in [
+      (const Duration(seconds: 10), false),
+      (const Duration(seconds: 30), true),
+    ]) {
+      testWidgets('a tab left for ${away.inSeconds} s '
+          '${replays ? 'rises again' : 'stays as it was'} when it returns', (
+        tester,
+      ) async {
+        usePhoneWindow(tester);
+        var now = DateTime(2026, 12, 21, 12);
+        final shown = ValueNotifier(true);
+        addTearDown(shown.dispose);
+        Future<void> switchTo(bool on) => withClock(Clock(() => now), () async {
+          shown.value = on;
+          await tester.pump();
+        });
+
+        await withClock(
+          Clock(() => now),
+          () => tester.pumpWidget(
+            screen(FakeQueue([item(1), item(2), item(3)]), shown: shown),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(fading(tester), greaterThan(0), reason: 'the first entrance');
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 2));
+        expect(fading(tester), 0);
+
+        await switchTo(false);
+        now = now.add(away);
+        await switchTo(true);
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(fading(tester), replays ? greaterThan(0) : 0);
+        await tester.pumpAndSettle();
+        expect(fading(tester), 0);
+      });
+    }
 
     testWidgets('a job that arrives afterwards is simply there', (
       tester,
@@ -447,11 +477,8 @@ void main() {
     }
 
     testWidgets('moves only the digit of the bed that changed', (tester) async {
-      final live = _Handle();
-      await open(
-        tester,
-        screen(FakeQueue([item(1)]), live: live, status: _heating(45)),
-      );
+      final live = FixedStatuses({1: _heating(45)});
+      await open(tester, screen(FakeQueue([item(1)]), live: live));
       String line(int bed) =>
           '${pl.preheatBed('$bed', 90)} · ${pl.preheatChamber('30', 45)}';
       expect(rolling(lineShowing(tester, line(45))), 0);
@@ -466,15 +493,10 @@ void main() {
     });
 
     testWidgets('is one plain line where animations are off', (tester) async {
-      final live = _Handle();
+      final live = FixedStatuses({1: _heating(45)});
       await open(
         tester,
-        screen(
-          FakeQueue([item(1)]),
-          live: live,
-          status: _heating(45),
-          reduceMotion: true,
-        ),
+        screen(FakeQueue([item(1)]), live: live, reduceMotion: true),
       );
 
       live.put(_heating(46));
@@ -1200,7 +1222,8 @@ void main() {
       usePhoneWindow(tester);
       router = GoRouter(
         routes: [
-          StatefulShellRoute.indexedStack(
+          StatefulShellRoute(
+            navigatorContainerBuilder: shellTabContainer,
             builder: (_, _, shell) => RootScaffold(navigationShell: shell),
             branches: [
               StatefulShellBranch(

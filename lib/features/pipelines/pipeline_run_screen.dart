@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -257,12 +258,7 @@ class _PipelineRunScreenState extends ConsumerState<_PipelineRunScreen> {
       if (!mounted) return;
       setState(() => _report = report);
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'pipeline_run.check',
-      );
+      showApiFailure(messenger, e, l10n, action: 'pipeline_run.check');
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -285,8 +281,8 @@ class _PipelineRunScreenState extends ConsumerState<_PipelineRunScreen> {
             copies: _copies,
             force: force,
           );
-      if (!mounted) return;
       messenger.snack(l10n.pipelineRunStarted);
+      if (!mounted || !ownRouteShown(context)) return;
       // Replace rather than pop-then-push: the run is dispatched, so this
       // screen has nothing left to show, and popping first plays a whole
       // dismissal animation before the dashboard slides in over it. `result`
@@ -303,12 +299,7 @@ class _PipelineRunScreenState extends ConsumerState<_PipelineRunScreen> {
       });
     } on AppApiException catch (e) {
       if (mounted) setState(() => _starting = false);
-      showApiFailure(
-        mounted ? messenger : null,
-        e,
-        l10n,
-        action: 'pipeline_run.start',
-      );
+      showApiFailure(messenger, e, l10n, action: 'pipeline_run.start');
     } catch (_) {
       if (mounted) setState(() => _starting = false);
       rethrow;

@@ -47,7 +47,7 @@ class LibraryRepository {
   /// Whether this server groups library files into cross-model variant sets.
   ///
   /// The file listing outranks the version number: `variant_count` is a
-  /// non-optional field on 1.2.6's `FileListResponse` and absent before it, so
+  /// non-optional field on 1.2.5.3's `FileListResponse` and absent before it, so
   /// its presence answers outright what a version string can only suggest.
   /// Unknown → hidden, so the grouping actions stay away rather than 404ing on
   /// an older server.
@@ -72,7 +72,7 @@ class LibraryRepository {
       _sharedClearsPlate ??
       ObservedCapability(ServerFeature.clearsPlate, _serverVersion);
 
-  /// Records whether a listing carried the 1.2.6 variant fields and the #3077
+  /// Records whether a listing carried the 1.2.5.3 variant fields and the #3077
   /// extras. A listing with no rows at all is left unobserved — an empty
   /// library reveals nothing either way.
   void _observeVariantSupport(List<dynamic> rows) {
@@ -223,7 +223,7 @@ class LibraryRepository {
     );
   });
 
-  // --- Variant groups (server #671, 1.2.6+) ---
+  // --- Variant groups (server #671, 1.2.5.3+) ---
   //
   // Gate every entry point on [variantsCapability]: an older server
   // 404s these paths, which would surface as a generic failure.

@@ -11,6 +11,7 @@ import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/demo/demo_openapi.dart';
 import 'package:bambuddy_mobile/core/demo/demo_upload_adapter.dart';
+import 'package:bambuddy_mobile/core/models/queue_settings.dart';
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:dio/dio.dart';
 import 'package:bambuddy_mobile/core/api/capabilities/bed_jog_resolver.dart';
@@ -406,6 +407,20 @@ void main() {
       expect(bambuddy['billing_enabled'], isTrue);
       expect(bambuddy.containsKey('label_printer_configured'), isTrue);
     });
+
+    test(
+      'the Bambuddy demo answers every queue setting, so none is hidden',
+      () async {
+        final settings = (await demo(
+          ServerFlavor.bambuddy,
+        ).get<Map<String, dynamic>>('/api/v1/settings')).data!;
+
+        expect([
+          for (final setting in QueueSetting.values)
+            if (!settings.containsKey(setting.key)) setting.key,
+        ], isEmpty);
+      },
+    );
   });
 
   group('a print form in the Printbuddy demo', () {

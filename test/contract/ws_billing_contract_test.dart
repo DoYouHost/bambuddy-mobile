@@ -534,6 +534,45 @@ void main() {
         );
       });
 
+      // #4026: the app leaves `cost_center_id` out of an edit that keeps the
+      // center. From 1.4.1 that edit needs no right to bill it; before, the server
+      // refused it, and either way the job stays where it was.
+      test('an edit by someone who may not bill the center', () async {
+        if (!await billingOn()) return;
+        final id = await center('Kept', budget: 1000);
+        final known = {for (final i in await queue.fetch()) i.id};
+        await queue.addFromLibraryFile(
+          file.id,
+          options: QueueCreateOptions(manualStart: true, costCenterId: id),
+        );
+        final added = (await queue.fetch()).firstWhere(
+          (i) => !known.contains(i.id),
+        );
+        addTearDown(() => queue.delete(added.id));
+
+        final editor = await contractUser(dio, [
+          'queue:read_all',
+          'queue:update_all',
+        ]);
+        Future<void> edit() => QueueRepository(
+          editor.dio,
+        ).updateItem(added.id, requirePreviousSuccess: true);
+        Future<Map<String, dynamic>> raw() async =>
+            (await dio.get<List<dynamic>>('/api/v1/queue/')).data!
+                .cast<Map<String, dynamic>>()
+                .firstWhere((i) => i['id'] == added.id);
+
+        if ((await raw()).containsKey('cost_center_name')) {
+          await edit();
+          final item = QueueItem.fromJson(await raw());
+          expect(item.requirePreviousSuccess, isTrue);
+          expect(item.costCenterName, startsWith('Kept '));
+        } else {
+          await expectLater(edit(), throwsA(isA<AuthException>()));
+        }
+        expect((await raw())['cost_center_id'], id);
+      });
+
       test('a key lists its owner\'s centers where the server lets it', () async {
         if (!await billingOn()) return;
         final user = await contractUser(dio, [

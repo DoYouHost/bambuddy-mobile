@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +10,7 @@ import '../../core/format/datetime_format.dart';
 import '../../core/models/maintenance.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
-import '../../l10n/error_messages.dart';
+import '../common/outcome_snack.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
 import 'maintenance_format.dart';
@@ -24,7 +27,10 @@ class MaintenanceScreen extends ConsumerStatefulWidget {
 }
 
 class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, DashEntrance<MaintenanceScreen> {
+  /// Sections past this place arrive with the last staggered one.
+  static const _entranceStaggered = 5;
+
   @override
   void initState() {
     super.initState();
@@ -95,29 +101,47 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen>
             async,
             onRetry: () =>
                 ref.read(maintenanceOverviewProvider.notifier).refresh(),
-            data: (printers) => RefreshIndicator(
-              onRefresh: () =>
-                  ref.read(maintenanceOverviewProvider.notifier).refresh(),
-              child: printers.isEmpty
-                  ? EmptyStateView(
-                      message: l10n.maintenanceEmpty,
-                      icon: Icons.build_circle_outlined,
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: DashSpace.sm,
+            data: (printers) {
+              // The window opens when the tab is the one on screen (the shell
+              // keeps every tab mounted) and again when it comes back after a
+              // while.
+              if (printers.isNotEmpty) armEntrance();
+              return RefreshIndicator(
+                onRefresh: () =>
+                    ref.read(maintenanceOverviewProvider.notifier).refresh(),
+                child: printers.isEmpty
+                    ? EmptyStateView(
+                        message: l10n.maintenanceEmpty,
+                        icon: Icons.build_circle_outlined,
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: DashSpace.sm,
+                        ),
+                        children: [
+                          for (final (i, p) in printers.indexed)
+                            // Keyed by the printer, so a refresh keeps each
+                            // section open (and its rise, if any, with it).
+                            DashRiseIn(
+                              key: ValueKey(
+                                'maintenance_printer_${p.printerId}',
+                              ),
+                              play: entranceOpen,
+                              replay: entranceEpoch,
+                              delay:
+                                  DashMotion.stagger *
+                                  math.min(i, _entranceStaggered),
+                              child: _PrinterSection(
+                                printer: p,
+                                // Single printer: no point hiding its tasks. With
+                                // several, collapse by default so the list stays scannable.
+                                initiallyExpanded: printers.length == 1,
+                              ),
+                            ),
+                        ],
                       ),
-                      children: [
-                        for (final p in printers)
-                          _PrinterSection(
-                            printer: p,
-                            // Single printer: no point hiding its tasks. With
-                            // several, collapse by default so the list stays scannable.
-                            initiallyExpanded: printers.length == 1,
-                          ),
-                      ],
-                    ),
-            ),
+              );
+            },
           ),
         ),
       ),
@@ -140,6 +164,23 @@ class _PrinterSection extends StatefulWidget {
 
 class _PrinterSectionState extends State<_PrinterSection> {
   late bool _expanded = widget.initiallyExpanded;
+
+  /// Set while a person has just opened the section: rows that are there when
+  /// the screen opens do not rise, only the ones a person opens, and a task that
+  /// arrives in a section opened long ago is simply there.
+  bool _rowsRise = false;
+  Timer? _rowsRising;
+  static const _rowsRiseWindow = Duration(seconds: 1);
+
+  @override
+  void dispose() {
+    _rowsRising?.cancel();
+    super.dispose();
+  }
+
+  /// Rows past this place arrive with the last staggered one, so a printer with
+  /// many tasks does not make the bottom of it wait.
+  static const _rowsStaggered = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -169,7 +210,17 @@ class _PrinterSectionState extends State<_PrinterSection> {
               logTag(
                 'maintenance.printer_toggle',
                 InkWell(
-                  onTap: () => setState(() => _expanded = !_expanded),
+                  onTap: () => setState(() {
+                    _expanded = !_expanded;
+                    _rowsRising?.cancel();
+                    _rowsRise = _expanded;
+                    if (_expanded) {
+                      _rowsRising = Timer(
+                        _rowsRiseWindow,
+                        () => _rowsRise = false,
+                      );
+                    }
+                  }),
                   child: Padding(
                     padding: const EdgeInsets.all(DashSpace.lg),
                     child: Row(
@@ -186,7 +237,7 @@ class _PrinterSectionState extends State<_PrinterSection> {
                                 style: t.titleLg,
                               ),
                               const SizedBox(height: DashSpace.xs),
-                              Text(
+                              DashRollingText(
                                 [
                                   if (printer.printerModel != null)
                                     printer.printerModel!,
@@ -194,23 +245,18 @@ class _PrinterSectionState extends State<_PrinterSection> {
                                     printer.totalPrintHours.round(),
                                   ),
                                 ].join(' · '),
+                                maxLines: null,
                                 style: t.monoLabel,
                               ),
                             ],
                           ),
                         ),
-                        if (printer.dueCount > 0) ...[
-                          const SizedBox(width: DashSpace.md),
-                          DashPill(
-                            label: l10n.maintenanceDueBadge(printer.dueCount),
-                            accent: t.accentOrange,
-                            accentInk: t.accentOrangeInk,
-                          ),
-                        ],
+                        _DueBadge(count: printer.dueCount),
                         const SizedBox(width: DashSpace.sm),
                         AnimatedRotation(
                           turns: _expanded ? 0.5 : 0,
-                          duration: const Duration(milliseconds: 200),
+                          duration: DashMotion.of(context, DashMotion.value),
+                          curve: DashMotion.curve,
                           child: Icon(
                             Icons.expand_more,
                             color: t.textSecondary,
@@ -221,10 +267,10 @@ class _PrinterSectionState extends State<_PrinterSection> {
                   ),
                 ),
               ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeInOut,
-                alignment: Alignment.topCenter,
+              // Grows and fades with the card's own timing, and keeps its rows on
+              // screen while it closes (a box that empties itself first would
+              // shrink with nothing in it).
+              DashSectionReveal(
                 child: _expanded
                     ? Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -232,13 +278,26 @@ class _PrinterSectionState extends State<_PrinterSection> {
                           // Divider goes before each row, so it also separates
                           // the header from the first task and a printer with
                           // no tasks gets no stray line.
-                          for (final item in items) ...[
-                            const Divider(height: 1),
-                            _MaintenanceRow(item: item),
-                          ],
+                          for (final (i, item) in items.indexed)
+                            // Opening, the rows follow one another; a section
+                            // that is open from the start has them in place.
+                            DashRiseIn(
+                              key: ValueKey('maintenance_item_${item.id}'),
+                              play: _rowsRise,
+                              delay:
+                                  DashMotion.stagger *
+                                  math.min(i, _rowsStaggered),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const Divider(height: 1),
+                                  _MaintenanceRow(item: item),
+                                ],
+                              ),
+                            ),
                         ],
                       )
-                    : const SizedBox.shrink(),
+                    : null,
               ),
             ],
           ),
@@ -269,9 +328,8 @@ class _MaintenanceRow extends ConsumerWidget {
         ? t.textSecondary
         : (due ? t.accentOrangeInk : t.accentGreenInk);
 
-    final dueStyle = t.monoLabel.copyWith(
-      color: due ? t.accentOrangeInk : t.textTertiary,
-    );
+    // Where the status line's ink is heading: it moves there with the rest.
+    final statusInk = due ? t.accentOrangeInk : t.textTertiary;
 
     return Opacity(
       opacity: item.enabled ? 1 : 0.5,
@@ -288,79 +346,98 @@ class _MaintenanceRow extends ConsumerWidget {
               DashSpace.sm,
               DashSpace.lg,
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DashIconTile(
-                  icon: maintenanceIcon(item.maintenanceTypeIcon),
-                  size: DashSize.d40,
-                  radius: DashRadius.md,
-                  iconSize: DashIcon.md,
+            // One tint for everything that follows the task's urgency (bar,
+            // status line, check button), over the time the tile itself takes
+            // to change colour (its curve is the tile's own, which is linear).
+            // A frame that changes none of them starts nothing.
+            child: TweenAnimationBuilder<TaskRowLook>(
+              tween: _TaskRowLookTween(
+                end: TaskRowLook(
+                  bar: tileAccent,
                   ink: inkAccent,
-                  fill: tileAccent.withValues(alpha: DashAlpha.wash),
+                  status: statusInk,
                 ),
-                const SizedBox(width: DashSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.maintenanceTypeName, style: t.titleSm),
-                      const SizedBox(height: DashSpace.sm),
-                      DashProgressBar(
-                        value: item.progress,
-                        height: DashSize.d4,
-                        radius: DashRadius.xs,
-                        color: tileAccent,
-                      ),
-                      const SizedBox(height: DashSpace.sm),
-                      Row(
+              ),
+              duration: DashMotion.of(context, DashMotion.tint),
+              curve: DashMotion.curve,
+              builder: (context, look, _) {
+                final dueStyle = t.monoLabel.copyWith(color: look.status);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DashIconTile(
+                      icon: maintenanceIcon(item.maintenanceTypeIcon),
+                      size: DashSize.d40,
+                      radius: DashRadius.md,
+                      iconSize: DashIcon.md,
+                      ink: inkAccent,
+                      fill: tileAccent.withValues(alpha: DashAlpha.wash),
+                    ),
+                    const SizedBox(width: DashSpace.md),
+                    Expanded(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // The unit's glyph, scaled with the line it opens.
-                          // The words name the unit, so it is not read out.
-                          Icon(
-                            maintenanceIntervalIcon(item.interval),
-                            size: DashIcon.xs,
-                            applyTextScaling: true,
-                            color: dueStyle.color,
+                          Text(item.maintenanceTypeName, style: t.titleSm),
+                          const SizedBox(height: DashSpace.sm),
+                          DashProgressBar(
+                            value: item.progress,
+                            height: DashSize.d4,
+                            radius: DashRadius.xs,
+                            color: look.bar,
                           ),
-                          const SizedBox(width: DashSpace.xs),
-                          Expanded(
-                            child: Text(
-                              maintenanceStatusText(l10n, item),
-                              style: dueStyle,
-                            ),
+                          const SizedBox(height: DashSpace.sm),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // The unit's glyph, scaled with the line it opens.
+                              // The words name the unit, so it is not read out.
+                              Icon(
+                                maintenanceIntervalIcon(item.interval),
+                                size: DashIcon.xs,
+                                applyTextScaling: true,
+                                color: dueStyle.color,
+                              ),
+                              const SizedBox(width: DashSpace.xs),
+                              Expanded(
+                                child: DashRollingText(
+                                  maintenanceStatusText(l10n, item),
+                                  maxLines: null,
+                                  style: dueStyle,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: DashSpace.xs),
-                // A switched-off button takes no tap, so one on it would reach
-                // the row and open the history. This takes it instead.
-                GestureDetector(
-                  onTap: item.enabled ? null : () {},
-                  excludeFromSemantics: true,
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.check_circle_outline,
-                      size: DashIcon.xl,
                     ),
-                    // Matches the row's own urgency accent (orange when overdue)
-                    // instead of always green, so it doesn't clash with the rest.
-                    color: inkAccent,
-                    // The row's own fade is the whole disabled look: Material's
-                    // fainter ink on top of it would all but hide the button.
-                    disabledColor: inkAccent,
-                    tooltip: l10n.maintenancePerform,
-                    // Off on a muted task, as the web's Reset button is.
-                    onPressed: item.enabled
-                        ? () => _confirmPerform(context, ref, l10n)
-                        : null,
-                  ).tagged('maintenance.perform'),
-                ),
-              ],
+                    const SizedBox(width: DashSpace.xs),
+                    // A switched-off button takes no tap, so one on it would reach
+                    // the row and open the history. This takes it instead.
+                    GestureDetector(
+                      onTap: item.enabled ? null : () {},
+                      excludeFromSemantics: true,
+                      child: IconButton(
+                        icon: const Icon(
+                          Icons.check_circle_outline,
+                          size: DashIcon.xl,
+                        ),
+                        // Matches the row's own urgency accent (orange when overdue)
+                        // instead of always green, so it doesn't clash with the rest.
+                        color: look.ink,
+                        // The row's own fade is the whole disabled look: Material's
+                        // fainter ink on top of it would all but hide the button.
+                        disabledColor: look.ink,
+                        tooltip: l10n.maintenancePerform,
+                        // Off on a muted task, as the web's Reset button is.
+                        onPressed: item.enabled
+                            ? () => _confirmPerform(context, ref, l10n)
+                            : null,
+                      ).tagged('maintenance.perform'),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -384,8 +461,7 @@ class _MaintenanceRow extends ConsumerWidget {
     final result = await ref
         .read(maintenanceOverviewProvider.notifier)
         .perform(item.id, notes: notes.isEmpty ? null : notes);
-    if (!context.mounted) return;
-    messenger.snack(result.messageFor(l10n) ?? l10n.maintenanceDone);
+    snackOutcome(messenger, result, l10n, fallback: l10n.maintenanceDone);
   }
 
   Future<void> _showHistory(
@@ -554,3 +630,114 @@ class _HistorySheet extends ConsumerWidget {
 
 String? _formatDate(DateTimeFormats fmt, DateTime? dt) =>
     dt == null ? null : fmt.dateTime(dt);
+
+/// The inks of a task row that move together with its urgency: the bar, the
+/// status line and the check button.
+@visibleForTesting
+@immutable
+class TaskRowLook {
+  const TaskRowLook({
+    required this.bar,
+    required this.ink,
+    required this.status,
+  });
+
+  final Color bar;
+  final Color ink;
+  final Color status;
+
+  // By value, or every refresh would hand the tween a look it takes for a
+  // change and restart it under a row whose colours did not move.
+  @override
+  bool operator ==(Object other) =>
+      other is TaskRowLook &&
+      other.bar == bar &&
+      other.ink == ink &&
+      other.status == status;
+
+  @override
+  int get hashCode => Object.hash(bar, ink, status);
+
+  static TaskRowLook lerp(TaskRowLook a, TaskRowLook b, double t) =>
+      TaskRowLook(
+        bar: Color.lerp(a.bar, b.bar, t)!,
+        ink: Color.lerp(a.ink, b.ink, t)!,
+        status: Color.lerp(a.status, b.status, t)!,
+      );
+}
+
+class _TaskRowLookTween extends Tween<TaskRowLook> {
+  _TaskRowLookTween({super.end});
+
+  @override
+  TaskRowLook lerp(double t) => TaskRowLook.lerp(begin!, end!, t);
+}
+
+/// "N due" beside a printer's name. It grows out of the row's width when the
+/// first task falls due and shrinks back into it when the last one is done,
+/// with the count rolling in between; while it leaves it keeps the last count.
+/// At zero width it is not in the tree, and a printer builds no pill at all
+/// while nothing is due.
+class _DueBadge extends StatefulWidget {
+  const _DueBadge({required this.count});
+
+  final int count;
+
+  @override
+  State<_DueBadge> createState() => _DueBadgeState();
+}
+
+class _DueBadgeState extends State<_DueBadge> {
+  /// The last count there was, kept on screen while the badge shrinks away.
+  int _last = 0;
+
+  /// Whether this printer had nothing due when its badge was first built: one
+  /// that first falls due later grows from nothing, and its tween, made with the
+  /// first count, needs that beginning named.
+  late final bool _startedOff;
+
+  @override
+  void initState() {
+    super.initState();
+    _startedOff = widget.count == 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final t = DashTokens.of(context);
+    if (widget.count > 0) _last = widget.count;
+    if (_last == 0) return const SizedBox.shrink();
+    final pill = Padding(
+      padding: const EdgeInsetsDirectional.only(start: DashSpace.md),
+      child: DashPill(
+        label: l10n.maintenanceDueBadge(_last),
+        accent: t.accentOrange,
+        accentInk: t.accentOrangeInk,
+        rolling: true,
+      ),
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: _startedOff ? 0 : 1, end: widget.count > 0 ? 1 : 0),
+      duration: DashMotion.of(context, DashMotion.value),
+      curve: DashMotion.enterCurve,
+      child: pill,
+      builder: (context, grown, child) {
+        if (grown == 0) return const SizedBox.shrink();
+        // Always an `Opacity`: another widget type at the end of the growth
+        // would build the rolling count again and cut a roll in flight.
+        return ExcludeSemantics(
+          // While it leaves, a reader hears nothing of "1 due".
+          excluding: widget.count == 0,
+          child: ClipRect(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: grown,
+              child: Opacity(opacity: grown, child: child),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

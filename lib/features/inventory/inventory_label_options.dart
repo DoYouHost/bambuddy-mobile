@@ -32,6 +32,10 @@ typedef _LabelChoice = ({LabelDestination destination, RollSpec? roll});
 class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
   final _length = TextEditingController();
 
+  /// "More options" is open. Held here: a choice made inside it can add or drop
+  /// rows above it, which builds the tile anew.
+  bool _more = false;
+
   @override
   void initState() {
     super.initState();
@@ -84,9 +88,16 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
       printerFits: printerFits,
       png: png,
       serverOffered: serverOffered,
+      serverConfigured: printsOnServer,
     );
     final onServer = destination == LabelDestination.serverPrinter;
-    final tape = rollTapeFor(prefs.rollTape, server);
+    // Chosen on a newer server than this one: not carried over.
+    final chosenTape =
+        prefs.rollTape == labelTapeSince141 &&
+            !ref.watch(labelStock141Provider).orFalse
+        ? null
+        : prefs.rollTape;
+    final tape = rollTapeFor(chosenTape, server);
     final roll = isRoll ? RollSpec.from(tape, _length.text) : null;
     final held = LabelTape.of(server?.tape);
     final wrongTape = onServer && held != null && held.id != tape;
@@ -130,7 +141,12 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
                 if (isRoll) ...[
                   const SizedBox(height: DashSpace.lg),
                   RollFields(
-                    area: 'label_options',
+                    ids: const (
+                      tape: 'label_options.tape',
+                      tapeOption: 'label_options.tape.option',
+                      length: 'label_options.length',
+                      lengthFixed: 'label_options.length_fixed',
+                    ),
                     tape: tape,
                     length: _length,
                     onTape: (v) => update(prefs.copyWith(rollTape: v)),
@@ -144,136 +160,22 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
                     },
                   ),
                 ],
-                if (canChoose) ...[
-                  const SizedBox(height: DashSpace.lg),
-                  OverflowBar(
-                    alignment: MainAxisAlignment.spaceBetween,
-                    overflowAlignment: OverflowBarAlignment.end,
-                    children: [
-                      Text(l10n.labelFieldsTitle, style: t.bodyBold),
-                      _TextAction(
-                        label: l10n.labelFieldsReset,
-                        onPressed: setEquals(fields, SpoolLabelField.defaults)
-                            ? null
-                            : () => update(
-                                prefs.copyWith(
-                                  fields: {...prefs.fields}..remove(template),
-                                ),
-                              ),
-                      ),
-                    ],
-                  ),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      // What a half-width column leaves beside the checkbox.
-                      final two = _wordsFit(
-                        context,
-                        [for (final f in all) _labelFieldName(l10n, f)],
-                        t.body,
-                        constraints.maxWidth / 2 - DashIcon.md - DashSpace.md,
-                      );
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final column
-                              in two
-                                  ? [all.sublist(0, half), all.sublist(half)]
-                                  : [all])
-                            Expanded(
-                              child: Column(
-                                children: [
-                                  for (final field in column)
-                                    _CheckRow(
-                                      id: 'label_options.field',
-                                      value: fields.contains(field),
-                                      onChanged: (on) => toggle(field, on),
-                                      label: _labelFieldName(l10n, field),
-                                    ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-                _CheckRow(
-                  id: 'label_options.monochrome',
-                  value: onServer || prefs.monochrome,
-                  onChanged: onServer
-                      ? null
-                      : (v) => update(prefs.copyWith(monochrome: v)),
-                  label: l10n.inventoryLabelsMonochrome,
-                  hint: onServer
-                      ? l10n.labelServerPrintMono
-                      : l10n.inventoryLabelsMonochromeHint,
-                ),
                 const SizedBox(height: DashSpace.md),
-                // The server renders what it prints: no file to choose.
-                if (canChoose && !onServer) ...[
-                  _ChipRow(
-                    id: 'label_options.format',
-                    label: l10n.labelFormatTitle,
-                    options: const {
-                      SpoolLabelFormat.pdf: 'PDF',
-                      SpoolLabelFormat.png: 'PNG',
-                    },
-                    value: prefs.format,
-                    onChanged: (v) => update(prefs.copyWith(format: v)),
-                  ),
-                  if (png) ...[
-                    const SizedBox(height: DashSpace.sm),
-                    _ChipRow(
-                      id: 'label_options.dpi',
-                      label: l10n.labelDpiTitle,
-                      options: {
-                        for (final d in spoolLabelDpiChoices) d: '$d dpi',
-                      },
-                      value: prefs.dpi,
-                      onChanged: (v) => update(prefs.copyWith(dpi: v)),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: DashSpace.xs),
-                      child: Text(
-                        l10n.labelFormatPngHint,
-                        style: t.microSoft.legible,
-                      ),
-                    ),
-                    if (overCap != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: DashSpace.xs),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            l10n.labelPngTooLarge(
-                              overCap.maxPages,
-                              prefs.dpi,
-                              overCap.pages,
-                            ),
-                            style: t.microSoft.legible.copyWith(
-                              color: t.dangerInk,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                  const SizedBox(height: DashSpace.md),
-                ],
                 _ChipRow(
                   id: 'label_options.destination',
                   label: l10n.labelSendToTitle,
                   options: {
                     // With the server's printer chosen the format picker is
                     // hidden, so a PNG choice must not hide these.
+                    if (serverOffered)
+                      LabelDestination.serverPrinter:
+                          l10n.labelSendServerPrinter,
+                    if ((!png || onServer) && printerSet)
+                      LabelDestination.labelPrinter: l10n.labelSendPrinter,
                     if (!png || onServer)
                       LabelDestination.system: l10n.labelSendSystem,
                     LabelDestination.share: l10n.labelSendShare,
                     LabelDestination.save: l10n.labelSendSave,
-                    if ((!png || onServer) && printerSet)
-                      LabelDestination.labelPrinter: l10n.labelSendPrinter,
-                    if (serverOffered)
-                      LabelDestination.serverPrinter:
-                          l10n.labelSendServerPrinter,
                   },
                   value: destination,
                   onChanged: (v) => update(
@@ -307,9 +209,152 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
                   }, blocked: cap != null || wrongTape)
                 else if (!isRoll && printsOnServer)
                   _serverNote(context, l10n.labelServerPrintRollOnly),
-                if (!png && !printerSet && !onServer) _SetUpLabelPrinterRow(),
+                if (!png && !printerSet && !onServer) ...[
+                  // Who may set up the server's printer is offered that first.
+                  if (server != null &&
+                      !server.configured &&
+                      ref.watch(serverSettingsLockProvider).value ==
+                          ServerSettingsLock.none)
+                    const _SetUpPrinterRow.server(),
+                  const _SetUpPrinterRow(),
+                ],
+                if (overCap != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: DashSpace.xs),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        l10n.labelPngTooLarge(
+                          overCap.maxPages,
+                          prefs.dpi,
+                          overCap.pages,
+                        ),
+                        style: t.microSoft.legible.copyWith(color: t.dangerInk),
+                      ),
+                    ),
+                  ),
                 if (destination == LabelDestination.labelPrinter)
-                  ..._printerOptions(context, l10n, prefs, update),
+                  ..._copies(context, l10n, prefs, update),
+                // Everything a first print does not need.
+                if (canChoose || !onServer)
+                  ExpansionTile(
+                    title: Text(l10n.labelMoreOptions, style: t.bodyBold),
+                    tilePadding: EdgeInsets.zero,
+                    initiallyExpanded: _more,
+                    onExpansionChanged: (open) => _more = open,
+                    expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                    shape: const Border(),
+                    collapsedShape: const Border(),
+                    children: [
+                      if (canChoose) ...[
+                        const SizedBox(height: DashSpace.lg),
+                        OverflowBar(
+                          alignment: MainAxisAlignment.spaceBetween,
+                          overflowAlignment: OverflowBarAlignment.end,
+                          children: [
+                            Text(l10n.labelFieldsTitle, style: t.bodyBold),
+                            _TextAction(
+                              label: l10n.labelFieldsReset,
+                              onPressed:
+                                  setEquals(fields, SpoolLabelField.defaults)
+                                  ? null
+                                  : () => update(
+                                      prefs.copyWith(
+                                        fields: {...prefs.fields}
+                                          ..remove(template),
+                                      ),
+                                    ),
+                            ),
+                          ],
+                        ),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            // What a half-width column leaves beside the checkbox.
+                            final two = _wordsFit(
+                              context,
+                              [for (final f in all) _labelFieldName(l10n, f)],
+                              t.body,
+                              constraints.maxWidth / 2 -
+                                  DashIcon.md -
+                                  DashSpace.md,
+                            );
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (final column
+                                    in two
+                                        ? [
+                                            all.sublist(0, half),
+                                            all.sublist(half),
+                                          ]
+                                        : [all])
+                                  Expanded(
+                                    child: Column(
+                                      children: [
+                                        for (final field in column)
+                                          _CheckRow(
+                                            id: 'label_options.field',
+                                            value: fields.contains(field),
+                                            onChanged: (on) =>
+                                                toggle(field, on),
+                                            label: _labelFieldName(l10n, field),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ],
+                      // The server's printer is black and white, and says so above.
+                      if (!onServer)
+                        _CheckRow(
+                          id: 'label_options.monochrome',
+                          value: prefs.monochrome,
+                          onChanged: (v) =>
+                              update(prefs.copyWith(monochrome: v)),
+                          label: l10n.inventoryLabelsMonochrome,
+                          hint: l10n.inventoryLabelsMonochromeHint,
+                        ),
+                      const SizedBox(height: DashSpace.md),
+                      // The server renders what it prints: no file to choose.
+                      if (canChoose && !onServer) ...[
+                        _ChipRow(
+                          id: 'label_options.format',
+                          label: l10n.labelFormatTitle,
+                          options: const {
+                            SpoolLabelFormat.pdf: 'PDF',
+                            SpoolLabelFormat.png: 'PNG',
+                          },
+                          value: prefs.format,
+                          onChanged: (v) => update(prefs.copyWith(format: v)),
+                        ),
+                        if (png) ...[
+                          const SizedBox(height: DashSpace.sm),
+                          _ChipRow(
+                            id: 'label_options.dpi',
+                            label: l10n.labelDpiTitle,
+                            options: {
+                              for (final d in spoolLabelDpiChoices) d: '$d dpi',
+                            },
+                            value: prefs.dpi,
+                            onChanged: (v) => update(prefs.copyWith(dpi: v)),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(top: DashSpace.xs),
+                            child: Text(
+                              l10n.labelFormatPngHint,
+                              style: t.microSoft.legible,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: DashSpace.md),
+                      ],
+                      if (destination == LabelDestination.labelPrinter)
+                        ..._cutOptions(context, l10n, prefs, update),
+                    ],
+                  ).tagged('label_options.more'),
               ],
             ),
           ),
@@ -371,8 +416,28 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
     );
   }
 
-  /// The print server's own job options: copies, and where the cutter fires.
-  List<Widget> _printerOptions(
+  /// The print server's own copy count.
+  List<Widget> _copies(
+    BuildContext context,
+    AppLocalizations l10n,
+    LabelPrintPrefs prefs,
+    ValueChanged<LabelPrintPrefs> update,
+  ) {
+    return [
+      const SizedBox(height: DashSpace.md),
+      CopiesRow(
+        lessId: 'label_options.copies_down',
+        moreId: 'label_options.copies_up',
+        label: l10n.labelPrinterCopies,
+        value: prefs.copies,
+        max: labelPrinterMaxCopies,
+        onChanged: (v) => update(prefs.copyWith(copies: v)),
+      ),
+    ];
+  }
+
+  /// Where the print server's cutter fires.
+  List<Widget> _cutOptions(
     BuildContext context,
     AppLocalizations l10n,
     LabelPrintPrefs prefs,
@@ -380,22 +445,6 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
   ) {
     final t = DashTokens.of(context);
     return [
-      const SizedBox(height: DashSpace.md),
-      Row(
-        children: [
-          Expanded(child: Text(l10n.labelPrinterCopies, style: t.body)),
-          DashStepper(
-            value: prefs.copies,
-            min: 1,
-            max: labelPrinterMaxCopies,
-            onChanged: (v) => update(prefs.copyWith(copies: v)),
-            lessTooltip: l10n.copiesLess,
-            moreTooltip: l10n.copiesMore,
-            lessId: 'label_options.copies_down',
-            moreId: 'label_options.copies_up',
-          ),
-        ],
-      ),
       _CheckRow(
         id: 'label_options.cut_at_end',
         value: prefs.cutAtEnd,
@@ -425,16 +474,23 @@ class _LabelOptionsState extends ConsumerState<_LabelOptionsSheet> {
   }
 }
 
-/// Shown instead of the "Label printer" choice while none is set up, so the
-/// option is discoverable by someone who never opens the settings.
-class _SetUpLabelPrinterRow extends StatelessWidget {
+/// Shown while no printer is set up, so the option is discoverable by someone
+/// who never opens the settings: the server's printer, or the LAN one.
+class _SetUpPrinterRow extends StatelessWidget {
+  const _SetUpPrinterRow() : server = false;
+  const _SetUpPrinterRow.server() : server = true;
+
+  final bool server;
+
   @override
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
     return InkWell(
       borderRadius: BorderRadius.circular(DashRadius.md),
-      onTap: () => context.push('/settings/label-printer'),
+      onTap: () => context.push(
+        server ? '/settings/server-label-printer' : '/settings/label-printer',
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: DashSpace.sm),
         child: Row(
@@ -445,8 +501,18 @@ class _SetUpLabelPrinterRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.labelPrinterSetUp, style: t.body),
-                  Text(l10n.labelPrinterSetUpHint, style: t.microSoft.legible),
+                  Text(
+                    server
+                        ? l10n.labelServerPrinterSetUp
+                        : l10n.labelPrinterSetUp,
+                    style: t.body,
+                  ),
+                  Text(
+                    server
+                        ? l10n.serverLabelPrinterSubtitle
+                        : l10n.labelPrinterSetUpHint,
+                    style: t.microSoft.legible,
+                  ),
                 ],
               ),
             ),
@@ -454,7 +520,11 @@ class _SetUpLabelPrinterRow extends StatelessWidget {
           ],
         ),
       ),
-    ).tagged('labels.set_up_label_printer');
+    ).tagged(
+      server
+          ? 'labels.set_up_server_label_printer'
+          : 'labels.set_up_label_printer',
+    );
   }
 }
 

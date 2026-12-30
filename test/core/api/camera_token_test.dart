@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/camera_token.dart';
+import 'package:bambuddy_mobile/providers.dart';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 
@@ -157,4 +162,113 @@ void main() {
       await expectLater(service.token(), throwsA(isA<AppApiException>()));
     });
   });
+
+  group('cameraTokenProvider after a mint that failed', () {
+    /// How many mints were asked for: at once, just before the wait is over,
+    /// and just after it.
+    List<int> mintsOver(AppApiException error) {
+      final counts = <int>[];
+      fakeAsync((async) {
+        final service = _FailingOnce(error);
+        final container = ProviderContainer(
+          retry: neverRetry,
+          overrides: [cameraTokenServiceProvider.overrideWithValue(service)],
+        );
+        final heard = container.listen(cameraTokenProvider, (_, _) {});
+        void step(Duration by) {
+          async.elapse(by);
+          counts.add(service.mints);
+        }
+
+        step(Duration.zero);
+        expect(heard.read().hasError, isTrue);
+        step(pictureTokenRetryAfter - const Duration(seconds: 1));
+        step(const Duration(seconds: 2));
+        expect(heard.read().value, counts.last == 2 ? 'abc' : null);
+        step(pictureTokenRetryAfter * 3);
+        container.dispose();
+      });
+      return counts;
+    }
+
+    test('asks again once the connection or the server may be back', () {
+      const lost = NetworkException(AppErrorCode.serverUnreachable);
+      const down = ApiException(AppErrorCode.badResponse, statusCode: 502);
+      expect(mintsOver(lost), [1, 1, 2, 2]);
+      expect(mintsOver(down), [1, 1, 2, 2]);
+    });
+
+    test('does not outlive its container', () {
+      fakeAsync((async) {
+        final container = ProviderContainer(
+          retry: neverRetry,
+          overrides: [
+            cameraTokenServiceProvider.overrideWithValue(
+              _FailingOnce(
+                const NetworkException(AppErrorCode.serverUnreachable),
+              ),
+            ),
+          ],
+        )..listen(cameraTokenProvider, (_, _) {});
+        async.flushMicrotasks();
+        expect(async.pendingTimers, hasLength(1));
+        container.dispose();
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('a mint given up on asks for nothing when it fails', () {
+      fakeAsync((async) {
+        final gate = Completer<void>();
+        final errors = <Object>[];
+        final container = ProviderContainer(
+          retry: neverRetry,
+          overrides: [
+            cameraTokenServiceProvider.overrideWithValue(
+              _FailingOnce(
+                const NetworkException(AppErrorCode.serverUnreachable),
+                gate: gate,
+              ),
+            ),
+          ],
+        );
+        runZonedGuarded(() {
+          container.listen(cameraTokenProvider, (_, _) {});
+          async.elapse(Duration.zero);
+          container.invalidate(cameraTokenProvider);
+          async.elapse(Duration.zero);
+          gate.complete();
+          async.elapse(Duration.zero);
+        }, (e, _) => errors.add(e));
+        expect(container.read(cameraTokenProvider).value, 'abc');
+        expect(async.pendingTimers, isEmpty);
+        expect(errors, isEmpty);
+        container.dispose();
+      });
+    });
+
+    test('leaves a refusal alone', () {
+      const refused = AuthException(AppErrorCode.forbidden);
+      const odd = ApiException(AppErrorCode.badResponse, statusCode: 422);
+      expect(mintsOver(refused), [1, 1, 1, 1]);
+      expect(mintsOver(odd), [1, 1, 1, 1]);
+    });
+  });
+}
+
+class _FailingOnce extends CameraTokenService {
+  _FailingOnce(this.error, {this.gate}) : super(Dio());
+
+  /// Holds the failure back.
+  final Completer<void>? gate;
+
+  final AppApiException error;
+  int mints = 0;
+
+  @override
+  Future<String> token({bool forceRefresh = false}) async {
+    if (++mints > 1) return 'abc';
+    await gate?.future;
+    throw error;
+  }
 }

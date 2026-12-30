@@ -29,21 +29,9 @@ const _runout = HmsError(
 PrinterStatus _status(int id, {List<HmsError> errors = const []}) =>
     PrinterStatus(id: id, connected: true, state: 'PAUSE', hmsErrors: errors);
 
-/// Live statuses the test can change, as the socket would.
-class _Statuses extends PrinterStatusesNotifier {
-  _Statuses(this._initial);
-
-  final Map<int, PrinterStatus> _initial;
-
-  @override
-  Map<int, PrinterStatus> build() => _initial;
-
-  void put(PrinterStatus status) => state = {...state, status.id: status};
-}
-
 void main() {
   late RecordingCommands commands;
-  late _Statuses statuses;
+  late FixedStatuses statuses;
   late StatusReadBack readBack;
 
   /// Printer 1's controller, with printer 2 in the roster beside it.
@@ -56,7 +44,7 @@ void main() {
     readBack = StatusReadBack(readBackAs ?? [_status(1)]);
     useLogicalWindow(tester, const Size(844, 390));
     commands = RecordingCommands();
-    statuses = _Statuses({
+    statuses = FixedStatuses({
       1: _status(1, errors: mine),
       2: _status(2, errors: other),
     });

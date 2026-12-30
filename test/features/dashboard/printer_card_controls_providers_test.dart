@@ -187,6 +187,10 @@ void main() {
                 layout: layout,
                 expand: true,
               );
+              await tester.ensureVisible(byLogId('printer.menu'));
+              await tester.tap(byLogId('printer.menu'));
+              await tester.pumpAndSettle();
+              expect(byLogId('printer.menu_edit'), findsOneWidget);
               expect(
                 byLogId('printer.files'),
                 offered ? findsOneWidget : findsNothing,

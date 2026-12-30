@@ -337,18 +337,32 @@ void main() {
       });
     }
 
-    test('with layers counted it is the last minute, as on a Bambu', () {
-      final s = with_({
+    test('with layers counted it is still no estimate, as on the web', () {
+      // A Printbuddy's Elegoo SDCP provider (issue 89): layers counted, a real
+      // percentage, and `remaining_time: 0` for the whole print.
+      final elegoo = with_({
+        'remaining_time': 0,
+        'progress': 5.0,
+        'layer_num': 5,
+        'total_layers': 157,
+      }, base: 'bambu');
+
+      expect(elegoo.minutesLeft, isNull);
+      expect(elegoo.etaRank, 1 << 30, reason: 'not the next to free up');
+
+      // The web prints no time and ranks no machine at zero either, so a
+      // Bambu's own last minute reads the same way.
+      final bambu = with_({
         'remaining_time': 0,
         'progress': 99.0,
         'layer_num': 120,
       }, base: 'bambu');
 
-      expect(s.minutesLeft, 0);
-      expect(s.etaRank, 0);
+      expect(bambu.minutesLeft, isNull);
+      expect(bambu.etaRank, 1 << 30);
     });
 
-    test('a server that sends no layer total keeps the old reading', () {
+    test('a server that sends no layer total reads zero the same way', () {
       const s = PrinterStatus(
         id: 1,
         state: 'RUNNING',
@@ -356,7 +370,19 @@ void main() {
         remainingTime: 0,
       );
 
-      expect(s.minutesLeft, 0);
+      expect(s.minutesLeft, isNull);
+    });
+
+    test('a missing or negative figure is no estimate', () {
+      expect(const PrinterStatus(id: 1, state: 'RUNNING').minutesLeft, isNull);
+      expect(
+        const PrinterStatus(
+          id: 1,
+          state: 'RUNNING',
+          remainingTime: -3,
+        ).minutesLeft,
+        isNull,
+      );
     });
 
     test('a real estimate counts with or without layers', () {

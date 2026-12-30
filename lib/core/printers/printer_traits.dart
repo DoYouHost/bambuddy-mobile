@@ -1,4 +1,4 @@
-/// What a printer has, decided in one place (docs/printbuddy-support.md §4.3).
+/// What a printer has, decided in one place (docs/20-printbuddy-support.md §4.3).
 ///
 /// Hardware gating used to be the model name looked up in a Bambu table, which is
 /// right while every printer is a Bambu and wrong for a Klipper box whose `model`
@@ -88,7 +88,7 @@ final class PrinterTraits {
 
   // What the server's own route can do for this provider, read off the route
   // (`printbuddy/routes/printers.py`) and the provider's client, and measured on
-  // a Klipper and an OctoPrint (docs/server-contract-traps.md, "Controls on a
+  // a Klipper and an OctoPrint (docs/10-server-contract-traps.md, "Controls on a
   // Klipper and an OctoPrint"). A control the route answers with a bare 500, for
   // want of a method on the client, is not offered.
 
@@ -123,7 +123,7 @@ final class PrinterTraits {
 
   // The printer's own storage, as `printers.py` reaches it for each provider
   // (`list_files`, `download_file`, `delete_file` of `printer_providers/*.py`)
-  // and as measured on a Klipper and an OctoPrint (docs/server-contract-traps.md,
+  // and as measured on a Klipper and an OctoPrint (docs/10-server-contract-traps.md,
   // "Files on a Klipper and an OctoPrint"). A Prusa Connect's client lists
   // nothing and refuses the rest; an Elegoo's has no download or delete.
 

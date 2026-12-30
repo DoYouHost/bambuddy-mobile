@@ -22,7 +22,7 @@ ServerLabelPrinter? serverLabelPrinterFrom(Map<String, dynamic>? flags) {
 }
 
 /// `LABEL_PRINTER_MODELS` and `LABEL_PRINTER_TYPES` of the server.
-const serverLabelPrinterModels = ['QL-800', 'QL-810W', 'QL-820NWB'];
+const serverLabelPrinterModels = ['QL-600', 'QL-800', 'QL-810W', 'QL-820NWB'];
 const brotherQlType = 'brother_ql';
 
 /// A roll the printer takes: continuous tape of one width, or die-cut labels
@@ -62,7 +62,12 @@ const labelTapes = [
   LabelTape('54', 'DK-22211'),
   LabelTape('62', 'DK-22205'),
   LabelTape('29x90', 'DK-11201', widthMm: 29, lengthMm: 90),
+  LabelTape('62x29', 'DK-11209', widthMm: 62, lengthMm: 29),
 ];
+
+/// What a server before 1.4.1 does not take.
+const labelModelSince141 = 'QL-600';
+const labelTapeSince141 = '62x29';
 
 /// The server's default tape with a printer set up, and the web's without one.
 const configuredDefaultTape = '50';

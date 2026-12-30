@@ -1,3 +1,6 @@
+import 'package:bambuddy_mobile/core/models/air_purifier.dart';
+import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
+import 'package:bambuddy_mobile/core/models/plate_check.dart';
 import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/mixed_filament.dart';
@@ -47,6 +50,7 @@ import 'package:bambuddy_mobile/core/models/cost_center.dart';
 import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/data/ai_detection_repository.dart';
 import 'package:bambuddy_mobile/data/external_links_repository.dart';
+import 'package:bambuddy_mobile/data/account_repository.dart';
 import 'package:bambuddy_mobile/data/finance_repository.dart';
 import 'package:bambuddy_mobile/data/firmware_repository.dart';
 import 'package:bambuddy_mobile/data/inventory_source.dart';
@@ -414,6 +418,43 @@ void main() {
       );
     });
 
+    test('the P3C has an air purifier, and its mode can be set', () async {
+      final repo = PrintersRepository(dio);
+      final commands = PrinterCommandsRepository(dio);
+      Future<AirPurifierState?> purifier(int id) async =>
+          (await repo.fetchAll())
+              .firstWhere((p) => p.printer.id == id)
+              .status
+              ?.airPurifier;
+
+      expect(await purifier(1), isNull);
+      final before = (await purifier(8))!.knownMode!;
+      addTearDown(() => commands.setAirPurifierMode(8, before));
+
+      await commands.setAirPurifierMode(8, AirPurifierMode.off);
+      final off = (await purifier(8))!;
+      expect(off.knownMode, AirPurifierMode.off);
+      expect(off.fanRpm, 0);
+      expect(off.tone, AirPurifierTone.off);
+
+      // The route's refusals: no purifier, then a mode it does not know.
+      await expectLater(
+        commands.setAirPurifierMode(1, AirPurifierMode.max),
+        throwsA(isA<ApiException>()),
+      );
+      for (final (query, status) in [
+        ({'mode': 'turbo'}, 400),
+        (<String, String>{}, 422),
+      ]) {
+        final answer = await dio.post<dynamic>(
+          Endpoints.airPurifier(8),
+          queryParameters: query,
+          options: Options(validateStatus: (_) => true),
+        );
+        expect(answer.statusCode, status, reason: '$query');
+      }
+    });
+
     test('list + statuses parse; simulated print is running', () async {
       final all = await PrintersRepository(dio).fetchAll();
       // Five, not four: the second X1C exists so a pipeline can target the X1C
@@ -441,6 +482,160 @@ void main() {
       expect(p2s!.leftAuxFanSpeed, isNotNull);
       expect(p2s.usesExhaustFanLabel, isTrue);
       expect(p2s.chamberFanAvailable, isTrue);
+    });
+  });
+
+  group('the plate check of the demo', () {
+    late DemoBackend backend;
+    setUp(() => backend = DemoBackend.fresh());
+
+    Map<String, dynamic> call(String method, int printer, String route) {
+      final answer = backend.handle(
+        method,
+        Uri.parse('/api/v1/printers/$printer/camera/$route'),
+        null,
+      );
+      expect(answer.status, 200, reason: '$method $route');
+      return answer.body as Map<String, dynamic>;
+    }
+
+    PlateCheck check(int printer) =>
+        PlateCheck.fromJson(call('GET', printer, 'check-plate'));
+    List<PlateReference> photos(int printer) => PlateReferences.fromJson(
+      call('GET', printer, 'plate-detection/references'),
+    ).items;
+
+    test('shows each of its states', () {
+      expect(check(1).needsCalibration, isFalse);
+      expect(check(1).isEmpty, isFalse, reason: 'it prints');
+      expect(photos(1), hasLength(2));
+      expect(check(2).needsCalibration, isTrue);
+      expect(check(3).failure, PlateCheckFailure.noCameraFrame);
+    });
+
+    test('takes photos up to five, then in the place of the oldest', () {
+      for (var i = 0; i < 6; i++) {
+        expect(
+          call('POST', 2, 'plate-detection/calibrate?label=p$i')['success'],
+          isTrue,
+        );
+      }
+      expect(photos(2).map((p) => p.index), [0, 1, 2, 3, 4]);
+      expect(photos(2).map((p) => p.label), ['p1', 'p2', 'p3', 'p4', 'p5']);
+      expect(check(2).isEmpty, isTrue);
+      expect(call('POST', 3, 'plate-detection/calibrate')['success'], isFalse);
+    });
+
+    test('names and deletes one', () {
+      call('PUT', 1, 'plate-detection/references/1?label=PEI%20%26%201');
+      expect(photos(1).last.label, 'PEI & 1');
+      call('DELETE', 1, 'plate-detection/references/0');
+      expect(photos(1).single.label, 'PEI & 1');
+      expect(photos(1).single.index, 0, reason: 'renumbered');
+      expect(
+        backend
+            .handle(
+              'DELETE',
+              Uri.parse(
+                '/api/v1/printers/1/camera/plate-detection/references/1',
+              ),
+              null,
+            )
+            .status,
+        404,
+      );
+    });
+
+    test('keeps the photos of the two cameras apart', () {
+      call('POST', 6, 'plate-detection/calibrate');
+      expect(check(6).camera, LiveviewCamera.chamber);
+      call('POST', 6, 'liveview?camera=birdseye');
+      expect(check(6).camera, LiveviewCamera.birdseye);
+      expect(check(6).needsCalibration, isTrue);
+      call('POST', 6, 'plate-detection/calibrate');
+      expect(photos(6).map((p) => p.camera), LiveviewCamera.values);
+      expect(check(6).needsCalibration, isFalse);
+    });
+  });
+
+  group('the two cameras of the demo\'s H2D (#3870)', () {
+    DemoResult switchTo(DemoBackend backend, int printer, String camera) =>
+        backend.handle(
+          'POST',
+          Uri.parse('/api/v1/printers/$printer/camera/liveview?camera=$camera'),
+          null,
+        );
+
+    Object? live(DemoBackend backend, int printer) =>
+        backend.statusData(printer)['active_camera'];
+
+    test('switches, and refuses as the server does', () {
+      final backend = DemoBackend.fresh();
+      expect(backend.statusData(6)['cameras'], ['chamber', 'birdseye']);
+      expect(live(backend, 6), 'chamber');
+      expect(switchTo(backend, 6, 'birdseye').status, 200);
+      expect(live(backend, 6), 'birdseye');
+      expect(switchTo(backend, 6, 'nozzle').status, 422);
+      // One camera, offline, external.
+      expect(switchTo(backend, 1, 'birdseye').status, 400);
+      expect(switchTo(backend, 3, 'birdseye').status, 400);
+      backend.flavor = ServerFlavor.printbuddy;
+      expect(switchTo(backend, 9, 'birdseye').status, 409);
+    });
+
+    test('keeps the detection settings a save sends', () async {
+      final repo = PrintersRepository(dio);
+      final before = (await repo.fetchPrinters()).firstWhere((p) => p.id == 6);
+      expect(before.servesDetectionCamera, isTrue);
+      addTearDown(
+        () => repo.saveDetectionCamera(
+          6,
+          camera: LiveviewCamera.chamber,
+          atPrintStart: false,
+        ),
+      );
+      await repo.saveDetectionCamera(6, camera: LiveviewCamera.birdseye);
+      final saved = await repo.saveDetectionCamera(6, atPrintStart: true);
+      expect(saved.detectionCamera, LiveviewCamera.birdseye);
+      expect(saved.detectionCameraAtPrintStart, isTrue);
+    });
+
+    test('detection waits while the other camera is live', () {
+      final previous = DemoBackend.printingPrinters;
+      addTearDown(() => DemoBackend.printingPrinters = previous);
+      DemoBackend.printingPrinters = DemoBackend.maxPrintingPrinters;
+      final backend = DemoBackend.fresh();
+      AiDetection detection() {
+        final answer = backend.handle(
+          'GET',
+          Uri.parse('/api/v1/octoeverywhere/printer-status'),
+          null,
+        );
+        final all = (answer.body! as Map)['per_printer'] as Map;
+        return AiDetection.fromJson((all['6'] as Map).cast<String, dynamic>());
+      }
+
+      expect(detection().cls, isNot(AiDetectionClass.paused));
+      switchTo(backend, 6, 'birdseye');
+      expect(detection().cls, AiDetectionClass.paused);
+      // Enabled without a URL it is no external camera.
+      backend.handle('PATCH', Uri.parse('/api/v1/printers/6'), {
+        'external_camera_enabled': true,
+      });
+      expect(detection().cls, AiDetectionClass.paused);
+      backend.handle('PATCH', Uri.parse('/api/v1/printers/6'), {
+        'detection_camera': 'birdseye',
+      });
+      expect(detection().cls, isNot(AiDetectionClass.paused));
+    });
+
+    test('a Printbuddy serves none of it', () async {
+      playPrintbuddy();
+      final all = await PrintersRepository(dio).fetchAll();
+      for (final p in all) {
+        expect(p.printer.servesDetectionCamera, isFalse);
+        expect(p.status?.cameras, isNull);
+      }
     });
   });
 
@@ -646,6 +841,19 @@ void main() {
       );
       expect(unit().containsKey('dry_target_temp'), isFalse);
     });
+  });
+
+  test('the simulated print runs on the ambient clock', () {
+    final t0 = DateTime.utc(2024, 2, 29, 23, 59);
+    final backend = withClock(Clock.fixed(t0), DemoBackend.fresh);
+    num at(Duration later) => withClock(
+      Clock.fixed(t0.add(later)),
+      () => backend.statusData(1)['progress'] as num,
+    );
+
+    // A tenth of the cycle apart, from the 42 % the demo starts on.
+    expect(at(const Duration(minutes: 10)), greaterThan(at(Duration.zero)));
+    expect(at(Duration.zero), closeTo(42, 1));
   });
 
   group('a demo drying cycle counts down', () {
@@ -1561,6 +1769,28 @@ void main() {
       expect(added.map((i) => i.costCenterId), containsAll([1, 2]));
     });
 
+    test('billing: a job stays editable on a center since lost', () async {
+      final queue = QueueRepository(dio);
+      final known = {for (final i in await queue.fetch()) i.id};
+      await queue.addFromArchive(
+        1,
+        options: const QueueCreateOptions(costCenterId: 2),
+      );
+      final added = (await queue.fetch()).firstWhere(
+        (i) => !known.contains(i.id),
+      );
+      expect(added.costCenterName, isNotNull);
+
+      final me = await AccountRepository(dio).me();
+      await FinanceRepository(dio).removeMember(2, me.id);
+
+      // Only the right to bill it is skipped, and only while it stays put.
+      await queue.updateItem(added.id, manualStart: true);
+      final after = (await queue.fetch()).firstWhere((i) => i.id == added.id);
+      expect(after.costCenterId, 2);
+      expect(after.costCenterName, added.costCenterName);
+    });
+
     test(
       'finance: the ledger pages, and the balance is where it ends',
       () async {
@@ -1989,11 +2219,23 @@ void main() {
     });
 
     test('the calendar reads this month\'s prints', () async {
-      final repo = ArchiveRepository(dio);
-      final now = DateTime.now();
-      final rows = await repo.printsBetween(
-        DateTime(now.year, now.month - 1),
-        DateTime(now.year, now.month + 1, 0),
+      // A demo of its own, asked under the fixed clock: the shared one has
+      // already dated its prints by the real day.
+      // The 1st of a year: "last month" is in another one.
+      final now = DateTime(2031, 1, 1, 0, 30);
+      final repo = ArchiveRepository(
+        Dio(BaseOptions(baseUrl: DemoConfig.baseUrl))
+          ..httpClientAdapter = DemoHttpClientAdapter(
+            withClock(Clock.fixed(now), DemoBackend.fresh).handle,
+            latency: Duration.zero,
+          ),
+      );
+      final rows = await withClock(
+        Clock.fixed(now),
+        () => repo.printsBetween(
+          DateTime(now.year, now.month - 1),
+          DateTime(now.year, now.month + 1, 0),
+        ),
       );
 
       expect(rows, isNotEmpty);
@@ -3648,6 +3890,20 @@ void main() {
       expect(filaments.where((f) => f.noStock), isNotEmpty);
     });
 
+    test('names the rack hotend of the H3C job', () async {
+      final filament = (await read()).groups
+          .singleWhere((g) => g.printerId == 7)
+          .entries
+          .single
+          .filaments
+          .single;
+
+      expect(
+        (filament.hotendDiameter, filament.hotendVolumeType),
+        ('0.6', 'High Flow'),
+      );
+    });
+
     test('a plate confirmed takes its entry away', () async {
       final commands = PrinterCommandsRepository(dio);
       expect(
@@ -3906,6 +4162,57 @@ void main() {
     });
   });
 
+  test(
+    'more models on a queue job are kept and refused as the server does',
+    () async {
+      final queue = QueueRepository(dio);
+      Future<List<String>> extras() async => (await queue.fetch())
+          .firstWhere((i) => i.id == 107)
+          .extraTargetModels;
+
+      await queue.updateItem(107, extraTargetModels: ['p1s']);
+      expect(await extras(), ['P1S']);
+      // The same target in another case keeps them.
+      await queue.updateItem(107, targetModel: 'x1c');
+      expect(await extras(), ['P1S']);
+
+      await queue.updateItem(107, extraTargetModels: null);
+      expect(await extras(), isEmpty);
+      await queue.updateItem(107, extraTargetModels: ['P1S', 'p1s', 'X1C']);
+      expect(await extras(), ['P1S']);
+
+      await expectLater(
+        queue.updateItem(107, extraTargetModels: ['A1 mini']),
+        throwsA(isA<AppApiException>()),
+      );
+      // A refused edit leaves the rest of the job as it was.
+      Future<int?> center() async =>
+          (await queue.fetch()).firstWhere((i) => i.id == 107).costCenterId;
+      final before = await center();
+      await expectLater(
+        queue.updateItem(107, costCenterId: 2, extraTargetModels: ['A1 mini']),
+        throwsA(isA<AppApiException>()),
+      );
+      expect(await center(), before);
+      // Blanks and the target itself are skipped, not refused.
+      await queue.updateItem(107, extraTargetModels: ['', 'x1c']);
+      expect(await extras(), isEmpty);
+      await expectLater(
+        queue.addFromLibraryFile(
+          5,
+          options: const QueueCreateOptions(
+            targetModel: 'X1C',
+            extraTargetModels: ['A1 mini'],
+          ),
+        ),
+        throwsA(isA<AppApiException>()),
+      );
+
+      await queue.updateItem(107, targetModel: 'P1S');
+      expect(await extras(), isEmpty);
+    },
+  );
+
   group('server-side slicing (files the slice in — keep last)', () {
     late SlicerRepository slicer;
     setUp(() => slicer = SlicerRepository(dio));
@@ -3975,6 +4282,39 @@ void main() {
         plateId: 2,
       );
       expect(second.where((s) => s.usedInPlate).map((s) => s.slotId), [3, 4]);
+    });
+
+    test('one file per plate makes a file for each plate', () async {
+      final sliceSeconds = DemoBackend.sliceSeconds;
+      DemoBackend.sliceSeconds = 0;
+      addTearDown(() => DemoBackend.sliceSeconds = sliceSeconds);
+
+      final jobId = await slicer.sliceLibraryFile(twoTone, {
+        ...await slice(twoTone),
+        'plate': 0,
+        'one_file_per_plate': true,
+      });
+      final perPlate = (await slicer.job(jobId)).result!;
+      expect(perPlate.fileCount, 2);
+
+      // Each plate carries its share of the file's estimate.
+      final whole = await slicer.sliceLibraryFile(
+        twoTone,
+        await slice(twoTone),
+      );
+      final both = (await slicer.job(whole)).result!;
+      expect(perPlate.printTimeSeconds, closeTo(both.printTimeSeconds! / 2, 1));
+      expect(perPlate.filamentUsedG, closeTo(both.filamentUsedG! / 2, 0.1));
+
+      // An STL has no plates, and the flag changes nothing.
+      final single = await slicer.sliceLibraryFile(stl, {
+        ...await slice(stl),
+        'plate': 0,
+        'one_file_per_plate': true,
+      });
+      final job = await slicer.job(single);
+      expect(job.isCompleted, isTrue);
+      expect(job.result!.fileCount, 1);
     });
 
     test('sliced output reports its grams, an un-sliced source none', () async {

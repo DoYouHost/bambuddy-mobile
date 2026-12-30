@@ -344,6 +344,18 @@ void main() {
     expect(buttonAt(tester, 'location_form.save').onPressed, isNotNull);
   });
 
+  testWidgets('the icon and colour choices are read by name', (tester) async {
+    await pumpScreen(tester);
+
+    await tester.tap(byLogId('locations.new'));
+    await tester.pumpAndSettle();
+
+    expect(find.byTooltip(pl.pickerIconName('filetext')), findsOneWidget);
+    expect(find.byTooltip(pl.colorFamilyRed), findsOneWidget);
+    expect(find.byTooltip(pl.colorNameTeal), findsOneWidget);
+    expect(find.byTooltip('#ef4444'), findsNothing);
+  });
+
   testWidgets('a name already taken is shown on the name field', (
     tester,
   ) async {

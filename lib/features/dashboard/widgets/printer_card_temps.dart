@@ -564,7 +564,6 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
 
   Future<void> _apply(int target) async {
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final l10n = AppLocalizations.of(context);
     setState(() => _busy = true);
     try {
@@ -583,8 +582,7 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
         ),
         TempKind.unknown => ActionOutcome.ok,
       };
-      if (!mounted) return;
-      navigator.pop();
+      if (mounted) closeOwnRoute(context);
       snackOutcome(messenger, result, l10n);
     } catch (_) {
       if (mounted) setState(() => _busy = false);
@@ -600,12 +598,9 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
     final result = await ref
         .read(controlsProvider.notifier)
         .setAirduct(widget.printerId, heating: heating);
-    if (!mounted) return;
-    final failure = result.messageFor(l10n);
-    if (failure != null) {
-      setState(() => _airductHeating = previous); // revert on failure
-      messenger.snack(failure, clearQueue: true);
-    }
+    // Reverted on failure.
+    if (mounted && !result.isOk) setState(() => _airductHeating = previous);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// Make this nozzle the active extruder (dual-head only). Keeps the sheet
@@ -617,11 +612,9 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
     final result = await ref
         .read(controlsProvider.notifier)
         .setExtruder(widget.printerId, widget.nozzleIndex);
-    if (!mounted) return;
-    final failure = result.messageFor(l10n);
-    if (failure == null) return; // keep locked until live confirms
-    setState(() => _switchingTo = null); // command failed — release the lock
-    messenger.snack(failure, clearQueue: true);
+    // A command that went out keeps the lock until live confirms it.
+    if (mounted && !result.isOk) setState(() => _switchingTo = null);
+    snackOutcome(messenger, result, l10n);
   }
 
   /// Active-extruder control shown in the nozzle sheet on dual-head printers:
@@ -831,8 +824,8 @@ class _TempControlSheetState extends ConsumerState<_TempControlSheet>
                       presets: _reading.presets(_chamberMax),
                       presetLabel: (p) => '$p°',
                       idFor: (part) => 'temperature.$part',
-                      lessLabel: '−1°',
-                      moreLabel: '+1°',
+                      lessLabel: l10n.stepLower('1°C'),
+                      moreLabel: l10n.stepRaise('1°C'),
                     ),
                   ],
                 ),
@@ -959,7 +952,6 @@ class _StepButton extends StatelessWidget {
   final IconData icon;
 
   /// The accessible name: a minus or a plus beside a slider says nothing alone.
-  /// The step and its unit, as the controller's buttons spell it.
   final String label;
 
   /// Diagnostic identifier. Required for the same reason as on [_SheetButton]:

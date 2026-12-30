@@ -50,18 +50,20 @@ class QueueSettingsController extends AsyncNotifier<QueueSettings> {
     // Read now: the answer is adopted after a request, when this controller may
     // be gone, and the server's word still belongs in the shared settings.
     final serverSettings = ref.read(serverSettingsProvider.notifier);
+    final repo = ref.read(serverSettingsRepositoryProvider);
+    bool sameServer() =>
+        ref.mounted &&
+        repo.sameServerAs(ref.read(serverSettingsRepositoryProvider));
     final outcome = await runAction(() async {
-      final fresh = await ref
-          .read(serverSettingsRepositoryProvider)
-          .update(QueueSettings.patch(setting, value));
+      final fresh = await repo.update(QueueSettings.patch(setting, value));
       // The route answers with the whole of AppSettings, so this is the
       // server's own word on every row, including one a concurrent write
       // just changed. Handed straight to the provider the rest of the app
       // reads: asking again would be a second request that can only agree —
       // or fail, and drop every feature gate to nothing after a save that
       // worked.
-      _confirmed = QueueSettings.fromSettings(fresh);
-      serverSettings.adopt(fresh);
+      if (sameServer()) _confirmed = QueueSettings.fromSettings(fresh);
+      serverSettings.adopt(fresh, from: repo);
     }, logId: 'queue_settings.${setting.key}');
     if (!outcome.isOk) {
       // Only this row goes back. Reverting the whole block would undo a
@@ -71,7 +73,7 @@ class QueueSettingsController extends AsyncNotifier<QueueSettings> {
       // the start of the write: a second write to the same row may have been
       // confirmed meanwhile, and its value is the one the server holds.
       final previous = _confirmed?.values[setting];
-      final current = ref.mounted ? state.value : null;
+      final current = sameServer() ? state.value : null;
       if (previous != null && current != null) {
         state = AsyncValue.data(current.withValue(setting, previous));
       }

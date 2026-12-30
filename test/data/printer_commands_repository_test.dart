@@ -1,4 +1,5 @@
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
+import 'package:bambuddy_mobile/core/models/air_purifier.dart';
 import 'package:bambuddy_mobile/data/printer_commands_repository.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +52,17 @@ void main() {
       queryParameters: {'on': true},
     );
     await repo.setChamberLight(2, on: true);
+  });
+
+  test('air purifier sends each mode in the query', () async {
+    adapter.onPost(
+      '/api/v1/printers/8/air-purifier',
+      (s) => s.reply(200, null),
+      queryParameters: {'mode': 'silent'},
+    );
+    final sent = captureRequests(dio);
+    await repo.setAirPurifierMode(8, AirPurifierMode.silent);
+    expect(sent.calls, ['POST /api/v1/printers/8/air-purifier']);
   });
 
   test('print-speed sends the mode in the query', () async {

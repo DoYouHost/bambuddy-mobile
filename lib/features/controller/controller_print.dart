@@ -1,3 +1,4 @@
+import 'package:dash_kit/dash_kit.dart';
 import 'dart:math' as math;
 
 import 'package:app_diagnostics/app_diagnostics.dart';
@@ -96,7 +97,7 @@ ControllerPrintBlock? controllerPrintBlock({
 }
 
 /// The print screen of the single-printer controller
-/// ([docs/single-printer-controller.md]): a library file or an archive, aimed at
+/// ([docs/30-single-printer-controller.md]): a library file or an archive, aimed at
 /// the controller's printer and at no other. Everything the queue form asks is here
 /// or one tap away, laid out for a phone held sideways instead of upright.
 ///
@@ -951,12 +952,13 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
   Future<void> _submit() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final providers = ProviderScope.containerOf(context, listen: false);
     final held = ref.read(awaitingReviewProvider);
     setState(() => _saving = true);
     try {
       final mapping = await _matchMapping();
+      // Left meanwhile: nothing to read the form from.
+      if (!mounted) return;
       final outcome = await ref
           .read(queueProvider.notifier)
           .runOnRepository(
@@ -1005,12 +1007,13 @@ class _ControllerPrintScreenState extends ConsumerState<ControllerPrintScreen> {
 
       // Remembered only once a job was really created with them.
       if (outcome.isOk) {
-        await ref.read(settingsRepositoryProvider).savePrintOptions(_options);
+        await providers
+            .read(settingsRepositoryProvider)
+            .savePrintOptions(_options);
       }
-      if (!mounted) return;
-      setState(() => _saving = false);
+      if (mounted) setState(() => _saving = false);
       snackQueueOutcome(messenger, outcome, l10n, ok: l10n.queueCreateAdded);
-      if (outcome.isOk) navigator.pop(true);
+      if (mounted && outcome.isOk) closeOwnRoute(context, true);
     } catch (_) {
       if (mounted) setState(() => _saving = false);
       rethrow;

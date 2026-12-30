@@ -14,6 +14,7 @@ import '../../core/printers/nozzle_rack.dart';
 import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../common/color_catalog.dart';
+import '../common/nozzle_labels.dart';
 
 class SlotOptions {
   const SlotOptions({
@@ -236,24 +237,6 @@ bool rackPositionFits(MappingRack rack, int position, RackGroup group) {
       );
 }
 
-/// A nozzle as the rack rows name it: `0.4 High flow`. The flow type is
-/// dropped when nothing states it, rather than guessed at standard.
-String rackNozzleLabel(
-  AppLocalizations l10n, {
-  required String? diameter,
-  required bool? highFlow,
-}) {
-  final flow = switch (highFlow) {
-    true => l10n.nozzleFlowHigh,
-    false => l10n.nozzleFlowStandard,
-    null => '',
-  };
-  return [
-    nozzleDiameterLabel(diameter),
-    flow,
-  ].where((part) => part.isNotEmpty).join(' ');
-}
-
 /// What a rack group's position has wrong with it: a stored pick that no longer
 /// fits, or no position that would.
 ({String text, bool blocking})? mappingRackWarning(
@@ -270,10 +253,10 @@ String rackNozzleLabel(
   if (rackPositions.any((p) => rackPositionFits(rack, p, group))) return null;
   return (
     text: l10n.queueEditRackNoFit(
-      rackNozzleLabel(
+      slicedNozzleLabel(
         l10n,
         diameter: group.nozzleDiameter,
-        highFlow: highFlowFromName(group.volumeType),
+        volumeType: group.volumeType,
       ),
     ),
     blocking: false,

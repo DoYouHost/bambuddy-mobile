@@ -152,7 +152,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           rows: [
             SettingsSlider(
               tag: 'app_settings.demo_printing_count',
-              label: l10n.demoPrintingCountTitle,
+              label: (_) => l10n.demoPrintingCountTitle,
               subtitle: l10n.demoPrintingCountDesc,
               // A count picked in the other demo may be past this one's end.
               value: math.min(
@@ -196,7 +196,7 @@ class _AppSettingsScreenState extends ConsumerState<AppSettingsScreen> {
           ),
         ],
       ),
-      // Only a build that has somewhere to send to; see docs/usage-stats.md.
+      // Only a build that has somewhere to send to; see docs/30-usage-stats.md.
       if (ref.watch(usageAvailableProvider)) ...[
         const SizedBox(height: DashSpace.xl),
         SettingsSectionHeader(l10n.usageSectionTitle),

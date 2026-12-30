@@ -9,10 +9,13 @@ import 'package:app_util/app_util.dart';
 import 'json_utils.dart';
 import 'value_equality.dart';
 
-/// The two pages the server lays a sheet on (`PageSize` in `label_renderer.py`).
+/// The pages the server lays a sheet on (`PageSize` in `label_renderer.py`).
 enum LabelPageSize {
   a4('a4', 210, 297),
-  letter('letter', 215.9, 279.4);
+  letter('letter', 215.9, 279.4),
+
+  /// Portrait 4 × 6 inch thermal stock. Server 1.4.1.
+  photo4x6('4x6', 101.6, 152.4);
 
   const LabelPageSize(this.wire, this.widthMm, this.heightMm);
 

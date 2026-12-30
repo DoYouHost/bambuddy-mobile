@@ -121,6 +121,8 @@ class _MakerWorldTabState extends ConsumerState<MakerWorldTab> {
     }
 
     final key = _key(plate.profileId);
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = _l10n;
     setState(() => _importing.add(key));
     try {
       final res = await ref
@@ -137,12 +139,7 @@ class _MakerWorldTabState extends ConsumerState<MakerWorldTab> {
         ),
       );
     } on AppApiException catch (e) {
-      showApiFailure(
-        mounted ? ScaffoldMessenger.of(context) : null,
-        e,
-        _l10n,
-        action: 'makerworld.import_plate',
-      );
+      showApiFailure(messenger, e, l10n, action: 'makerworld.import_plate');
     } finally {
       if (mounted) setState(() => _importing.remove(key));
     }
@@ -285,26 +282,13 @@ class _LoginBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = DashTokens.of(context);
-    return Container(
-      padding: const EdgeInsets.all(DashSpace.lg),
-      decoration: t.tintBox(t.accentOrange),
-      child: Row(
-        children: [
-          Icon(Icons.cloud_off, color: t.accentOrangeInk),
-          const SizedBox(width: DashSpace.md),
-          Expanded(child: Text(l10n.mwLoginRequired, style: t.body)),
-          const SizedBox(width: DashSpace.sm),
-          logTag(
-            'makerworld.sign_in',
-            FilledButton(
-              style: dashPrimaryButtonStyle(t),
-              onPressed: onSignIn,
-              child: Text(l10n.cloudSignIn),
-            ),
-          ),
-        ],
-      ),
+    return DashBanner(
+      id: 'makerworld.sign_in',
+      title: l10n.mwLoginRequired,
+      actionLabel: l10n.cloudSignIn,
+      tone: DashBannerTone.warning,
+      icon: Icons.cloud_off,
+      onTap: onSignIn,
     );
   }
 }

@@ -2288,9 +2288,6 @@ class AppLocalizationsCs extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => 'brzy';
-
-  @override
   String get demoSettingsSection => 'Ukázka';
 
   @override
@@ -3664,7 +3661,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get inventoryLabelsShare => 'Sdílet PDF místo tisku';
 
   @override
-  String get inventoryLabelsPickTemplate => 'Vyberte rozměr štítku pro tisk:';
+  String get inventoryLabelsPickTemplate => 'Na co budete tisknout?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -12166,9 +12163,6 @@ class AppLocalizationsCs extends AppLocalizations {
       'Vytiskne se černobíle na tiskárně štítků.';
 
   @override
-  String get labelServerPrintMono => 'Na tiskárně štítků vždy černobíle.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'Tiskárna štítků obsahuje pásku $media.';
   }
@@ -12923,4 +12917,589 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed =>
       'Maximální objemová rychlost';
+
+  @override
+  String get certProblemTitle => 'Problém s certifikátem';
+
+  @override
+  String get certCauseWrongAddress => 'Certifikát je pro jinou adresu';
+
+  @override
+  String get certCauseExpired => 'Certifikát vypršel';
+
+  @override
+  String get certCauseNotYetValid => 'Certifikát ještě neplatí';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'Server neposílá celý řetězec certifikátů';
+
+  @override
+  String get certCauseUnknownIssuer => 'Tento telefon nedůvěřuje vydavateli';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'Server poslal certifikát vydaný pro $name. Připojili jste se k $host. Použijte místo toho tento název.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'Certifikát byl vydán pro jiný název, než ke kterému jste se připojili. Použijte název z certifikátu.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'Server posílá jen vlastní certifikát. Měl by poslat celý řetězec: použijte fullchain.pem místo cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'Pokud jde o vaši vlastní certifikační autoritu, importujte její certifikát. Stejně může selhat i veřejná autorita, když server vynechá zprostředkující certifikát.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'Vypršel $date. Zkontrolujte server a hodiny v tomto telefonu.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'Začne platit $date. Zkontrolujte hodiny v tomto telefonu.';
+  }
+
+  @override
+  String get certHintOther =>
+      'Telefon certifikát nedokázal ověřit. Porovnejte ho s tím, který očekáváte.';
+
+  @override
+  String get certSheetSent => 'Co server poslal';
+
+  @override
+  String get certIssuedTo => 'Vydán pro';
+
+  @override
+  String get certIssuedBy => 'Vydal';
+
+  @override
+  String get certValid => 'Platnost';
+
+  @override
+  String get certFingerprint => 'Otisk (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Kopírovat otisk';
+
+  @override
+  String get certFingerprintCopied => 'Otisk zkopírován';
+
+  @override
+  String get certViewNote =>
+      'Prohlédnutí certifikátu neznamená, že mu důvěřujete.';
+
+  @override
+  String get certUnavailable => 'Certifikát se nepodařilo načíst ze serveru.';
+
+  @override
+  String get certHintClock => 'Zkontrolujte server a hodiny v tomto telefonu.';
+
+  @override
+  String get queueSettingsWakeTitle => 'Zapnout tiskárnu čekající na podložku';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'Pro úlohu zařazenou na jednu tiskárnu. Vypnuto: vypnutá tiskárna zůstane vypnutá, dokud není potvrzena podložka. Zapnuto: zapne se i tak, například ke kontrole podložky kamerou.';
+
+  @override
+  String get archiveSettingsTitle => 'Archiv';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Časosběry na tiskárně';
+
+  @override
+  String get archiveDeleteTimelapseTitle => 'Mazat časosběry z tiskárny';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'Časosběr se z úložiště tiskárny odstraní, jakmile je v archivu a ověří se jeho velikost. Vypnuto nechá videa na tiskárně.';
+
+  @override
+  String get sliceOnePerPlate => 'Jeden soubor na podložku';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Každá podložka jako vlastní očíslovaný soubor.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'Filamenty pokrývají všechny sloty projektu.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Slicovat podložky do samostatných souborů ($count)';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Uložené soubory: $count';
+  }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Tisknout také na';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Úpravy: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'Pro tento archiv není uložen žádný zdrojový soubor před slicováním. Ovládání geometrie není k dispozici.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Objekt $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty =>
+      'V tomto souboru nebyly nalezeny žádné objekty, které lze otáčet.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return 'Otáčení kolem osy $axis ve stupních';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Otočit kolem osy $axis o −$degrees stupňů';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Otočit kolem osy $axis o +$degrees stupňů';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Poloha $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Resetovat objekt';
+
+  @override
+  String get sliceObjectResetAll => 'Vrátit všechny změny zpět';
+
+  @override
+  String get sliceObjectRotate => 'Otočit';
+
+  @override
+  String get sliceObjectMove => 'Přesunout';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Otáčení používá souřadnice tiskárny v pořadí X, Y a poté Z. Posuny polohy jsou v milimetrech vzhledem ke zdrojovému souboru.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'Automatická orientace řídí otáčení během náhledu a slicování. Ruční úpravy otáčení jsou dočasně ignorovány.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'Automatické rozmístění řídí polohu objektů během náhledu a slicování. Ruční přesuny jsou dočasně ignorovány.';
+
+  @override
+  String get sliceObjects => 'Otočit a přesunout objekty';
+
+  @override
+  String get sliceObjectsDone => 'Hotovo';
+
+  @override
+  String get sliceModelError => 'Model se nepodařilo načíst';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'Server nevydal soubor modelu ($status).';
+  }
+
+  @override
+  String get labelGroupPrinter => 'Tiskárna štítků';
+
+  @override
+  String get labelGroupSheet => 'Arch samolepek, běžná tiskárna';
+
+  @override
+  String get labelGroupAms => 'Držák AMS';
+
+  @override
+  String get labelMoreOptions => 'Další možnosti';
+
+  @override
+  String get labelServerPrinterSetUp => 'Nastavit tiskárnu serveru';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'Jeden na stránku; tiskněte přes ovladač DYMO.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 palce';
+
+  @override
+  String stepLower(String step) {
+    return 'Snížit o $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Zvýšit o $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Zmenšit o $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Zvětšit o $step';
+  }
+
+  @override
+  String get dryTempLess => 'Teplota: snížit o 1°C';
+
+  @override
+  String get dryTempMore => 'Teplota: zvýšit o 1°C';
+
+  @override
+  String get dryTimeLess => 'Čas: zkrátit o hodinu';
+
+  @override
+  String get dryTimeMore => 'Čas: prodloužit o hodinu';
+
+  @override
+  String get colorNameTeal => 'Modrozelená';
+
+  @override
+  String get colorWheelHint =>
+      'Barevné kolo. Barvu můžete zadat i jako HEX kód';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Kapka',
+      'flame': 'Plamen',
+      'ruler': 'Pravítko',
+      'sparkles': 'Jiskry',
+      'square': 'Čtverec',
+      'cable': 'Kabel',
+      'wrench': 'Klíč',
+      'calendar': 'Kalendář',
+      'timer': 'Časovač',
+      'cog': 'Ozubené kolo',
+      'fan': 'Ventilátor',
+      'zap': 'Blesk',
+      'wind': 'Vítr',
+      'thermometer': 'Teploměr',
+      'layers': 'Vrstvy',
+      'box': 'Krabice',
+      'target': 'Terč',
+      'refreshcw': 'Obnovení',
+      'settings': 'Nastavení',
+      'filter': 'Filtr',
+      'circledot': 'Tečka v kruhu',
+      'globe': 'Glóbus',
+      'link': 'Odkaz',
+      'externallink': 'Externí odkaz',
+      'book': 'Kniha',
+      'filetext': 'Dokument',
+      'home': 'Dům',
+      'star': 'Hvězda',
+      'heart': 'Srdce',
+      'bookmark': 'Záložka',
+      'shoppingcart': 'Nákupní košík',
+      'music': 'Nota',
+      'video': 'Video',
+      'image': 'Obrázek',
+      'camera': 'Fotoaparát',
+      'map': 'Mapa',
+      'compass': 'Kompas',
+      'coffee': 'Káva',
+      'gift': 'Dárek',
+      'cloud': 'Mrak',
+      'database': 'Databáze',
+      'folder': 'Složka',
+      'mail': 'Obálka',
+      'phone': 'Telefon',
+      'user': 'Osoba',
+      'users': 'Osoby',
+      'server': 'Server',
+      'terminal': 'Terminál',
+      'code': 'Kód',
+      'other': 'Ikona',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sliceCopies => 'Kopie podložky';
+
+  @override
+  String get sliceCopiesHint =>
+      'Slicer je rozmístí na jednu podložku. Selže, pokud se nevejdou.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'Kopie rozmisťuje slicer, ruční posun se ignoruje.';
+
+  @override
+  String get airPurifier => 'Čistička vzduchu';
+
+  @override
+  String get airPurifierFan => 'Ventilátor';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm ot/min';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Opotřebení filtru';
+
+  @override
+  String get airPurifierModeMax => 'Max.';
+
+  @override
+  String get airPurifierModeStandard => 'Standardní';
+
+  @override
+  String get airPurifierModeSilent => 'Tichý';
+
+  @override
+  String get airPurifierModeOff => 'Vypnuto';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'Hmotnost, od které začne skenování';
+
+  @override
+  String get scanStartWeight => 'Skenovat od';
+
+  @override
+  String get scanStartWeightDesc =>
+      'Lehčí věci, např. kryt proti prachu, se ignorují.';
+
+  @override
+  String get scanStartWeightFailed => 'Hmotnost se nepodařilo uložit';
+
+  @override
+  String get scanStartWeightLess => 'Nižší hmotnost';
+
+  @override
+  String get scanStartWeightMore => 'Vyšší hmotnost';
+
+  @override
+  String get spoolbuddyNone => 'Žádný SpoolBuddy s tímto nastavením';
+
+  @override
+  String get liveviewChamber => 'Komora';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Živý náhled: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Přepínání na: $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Živý náhled: $camera. Přepnuly se i Bambu Studio a Handy.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'Tiskárna přepnutí nepotvrdila. Možná je zaneprázdněná.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'Živý náhled byl přepnut jinde: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Kamera pro detekci chyb';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'Detekce funguje, když je tato kamera v živém náhledu.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Zapínat ji při tisku';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'Přepnou se i Bambu Studio a Handy.';
+
+  @override
+  String get aiDetectionPaused => 'Detekce pozastavena';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'Detekce selhání sleduje kameru $wanted, ale živě běží $live.';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Přepnout na: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detekovat přes: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'Živý náhled se nezmění.';
+
+  @override
+  String get plateCheckTitle => 'Kontrola podložky';
+
+  @override
+  String get plateCheckSwitch => 'Kontrolovat před tiskem';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'Když na podložce něco leží, server tisk pozastaví.';
+
+  @override
+  String get plateCheckEmpty => 'Podložka vypadá prázdná';
+
+  @override
+  String get plateCheckNotEmpty => 'Na podložce něco leží';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Rozdíl: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Jistota: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Zkontrolovat';
+
+  @override
+  String get plateCheckRunning => 'Kontroluje se podložka';
+
+  @override
+  String get plateCheckEditArea => 'Změnit oblast';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Fotky prázdné podložky ($count z $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Bez názvu';
+
+  @override
+  String get plateCheckAddPhoto => 'Přidat fotku';
+
+  @override
+  String get plateCheckFirstTitle => 'Vyfoťte prázdnou podložku';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Sundejte z ní všechno. Server s touto fotkou porovná podložku před každým tiskem.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Z této kamery zatím není žádná fotka: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Vyfotit';
+
+  @override
+  String get plateCheckPhotoSaved => 'Fotka uložena';
+
+  @override
+  String get plateCheckPhotoFailed => 'Fotku se nepodařilo uložit';
+
+  @override
+  String get plateCheckDeleteTitle => 'Smazat tuto fotku?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'Server už s ní podložku nebude porovnávat.';
+
+  @override
+  String get plateCheckArea => 'Oblast podložky';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Přetáhněte rámeček nebo jeho rohy tak, aby zahrnoval jen podložku.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'Zleva: $percent %';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'Shora: $percent %';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Šířka: $percent %';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Výška: $percent %';
+  }
+
+  @override
+  String get plateCheckNotRun => 'Podložku se nepodařilo zkontrolovat';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer tiskne dál. Důvod: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'kamera neposlala obraz';
+
+  @override
+  String get plateCheckBadFrame => 'obraz z kamery se nepodařilo přečíst';
+
+  @override
+  String get plateCheckAnalysisFailed => 'obraz se nepodařilo vyhodnotit';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'na serveru není nainstalovaná analýza obrazu';
+
+  @override
+  String get plateCheckNoPhoto => 'chybí fotka prázdné podložky';
+
+  @override
+  String get plateCheckNoCameraPhoto => 'z živé kamery zatím není žádná fotka';
+
+  @override
+  String get plateCheckError => 'neočekávaná chyba';
+
+  @override
+  String get plateCheckListChanged =>
+      'Seznam fotek se právě obnovil. Zkuste to znovu.';
 }

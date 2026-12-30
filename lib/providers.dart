@@ -21,7 +21,6 @@ import 'core/api/capabilities/server_manifest.dart';
 import 'core/api/capabilities/server_manifest_repository.dart';
 import 'core/api/camera_token.dart';
 import 'core/api/client_cert.dart';
-import 'core/api/custom_ca.dart';
 import 'core/api/edge_access.dart';
 import 'core/api/edge_cookie.dart';
 import 'core/notifications/edge_session_alert.dart';
@@ -100,6 +99,7 @@ import 'data/server_settings_repository.dart';
 import 'data/skip_objects_repository.dart';
 import 'data/slicer_repository.dart';
 import 'data/smart_plugs_repository.dart';
+import 'data/spoolbuddy_repository.dart';
 import 'data/stats_repository.dart';
 import 'data/timelapse_repository.dart';
 import 'data/users_repository.dart';
@@ -523,7 +523,7 @@ final authServiceProvider = Provider<AuthService>(
 
 /// Silent re-login just before the token expires, so REST and the WS handshake do
 /// not hit a 401 we only retry reactively; `null` for the other two auth modes.
-/// Does not run itself: the UI drives it per lifecycle (docs/providers.md, "Token refreshers").
+/// Does not run itself: the UI drives it per lifecycle (docs/20-providers.md, "Token refreshers").
 final tokenRefresherProvider = Provider<ProactiveTokenRefresher?>((ref) {
   final profile = ref.watch(serverProfileProvider);
   if (profile == null || profile.authMode != AuthMode.jwt) return null;
@@ -560,7 +560,7 @@ final cameraTokenRefresherProvider = Provider<ProactiveTokenRefresher?>((ref) {
 
 /// The same for the media credential behind thumbnails, covers, photos and
 /// timelapses. UI-only, and a no-op while the credential is a header, which does
-/// not expire (docs/providers.md, "Token refreshers").
+/// not expire (docs/20-providers.md, "Token refreshers").
 final mediaAuthRefresherProvider = Provider<ProactiveTokenRefresher?>((ref) {
   final profile = ref.watch(serverProfileProvider);
   if (profile == null || profile.isDemo) return null;
@@ -657,7 +657,7 @@ class ServerProfileNotifier extends Notifier<ServerProfile?> {
 
 /// Most recently built client, for the transient frame between "change server"
 /// clearing the profile and the router redirecting to /setup. Never used for a
-/// request (docs/providers.md, "The client and the teardown frame").
+/// request (docs/20-providers.md, "The client and the teardown frame").
 ApiClient? _lastApiClient;
 
 /// API client for active profile. Requires configured profile — routes without
@@ -704,7 +704,7 @@ final accountRepositoryProvider = Provider<AccountRepository>(
 
 /// Who is signed in, and what they are allowed to do. `null` = nobody known: no
 /// profile yet, auth switched off, or a `/auth/me` that didn't answer. Login hands
-/// its `user` over through [CurrentUserNotifier.adopt] (docs/providers.md, "Identity and
+/// its `user` over through [CurrentUserNotifier.adopt] (docs/20-providers.md, "Identity and
 /// permissions").
 final currentUserProvider =
     AsyncNotifierProvider<CurrentUserNotifier, CurrentUser?>(
@@ -750,10 +750,10 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
   /// read that fails keeps the answer already held.
   Future<void> rereadFilamentRules() async {
     if (state.value == null) return;
-    final profile = ref.read(serverProfileProvider);
+    final ref = this.ref;
     try {
       final me = await ref.read(accountRepositoryProvider).me();
-      if (!ref.mounted || ref.read(serverProfileProvider) != profile) return;
+      if (!ref.mounted) return;
       state = AsyncData(me);
     } on AppApiException catch (_) {}
   }
@@ -761,6 +761,7 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
   /// Re-reads `GET /auth/me`. Group membership and permissions can change on
   /// the server while the app is open.
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<CurrentUser?>();
     final next = await AsyncValue.guard(() async {
       final profile = ref.read(serverProfileProvider);
@@ -782,7 +783,7 @@ final filamentPoliciesProvider = Provider<List<FilamentPolicy>?>(
 /// Whether the current user may do [permission] — see [Permissions] for the strings.
 /// **Answers `true` whenever the identity is unknown**: the server is the only
 /// enforcer, and an empty `permissions` list is *not* unknown. **Not the gate for
-/// anything administrative**: use [identifiedPermissionProvider] (docs/providers.md, "Identity
+/// anything administrative**: use [identifiedPermissionProvider] (docs/20-providers.md, "Identity
 /// and permissions").
 final permissionProvider = Provider.family<bool, String>(
   (ref, permission) =>
@@ -800,7 +801,7 @@ final isAdminProvider = Provider<bool>(
 /// Whether a *known* identity holds [permission] — the gate on the entry points into
 /// administration. The opposite of [permissionProvider] on an unknown identity, and
 /// an API-key session is refused outright, [CurrentUser.isAdmin] or not
-/// (docs/providers.md, "Identity and permissions").
+/// (docs/20-providers.md, "Identity and permissions").
 final identifiedPermissionProvider = Provider.family<bool, String>((ref, p) {
   if (ref.watch(serverProfileProvider)?.authMode == AuthMode.apiKey) {
     return false;
@@ -812,7 +813,7 @@ final identifiedPermissionProvider = Provider.family<bool, String>((ref, p) {
 /// Whether this session may change a printer — its settings, or the location it
 /// stands in. **An API-key session never may** (`printers:update` is outside the key
 /// scope allowlist); an unknown identity answers yes, as in [permissionProvider]
-/// (docs/providers.md, "Identity and permissions").
+/// (docs/20-providers.md, "Identity and permissions").
 final canUpdatePrintersProvider = Provider<bool>((ref) {
   if (ref.watch(serverProfileProvider)?.authMode == AuthMode.apiKey) {
     return false;
@@ -1153,7 +1154,7 @@ final announcementsChangedProvider = NotifierProvider<Epoch, int>(Epoch.new);
 
 /// The connected server's version, for a synchronous reader. Warmed by the shell at
 /// start and asked again on every regained contact; `null` is "the server did not
-/// say" (docs/providers.md, "Versions").
+/// say" (docs/20-providers.md, "Versions").
 final serverVersionProvider = FutureProvider<ServerVersion?>((ref) {
   final service = ref.watch(serverVersionServiceProvider);
   if (ref.watch(serverContactEpochProvider) > 0) service.forgetFailure();
@@ -1199,11 +1200,11 @@ final FutureProvider<ServerIdentity?> serverIdentityProvider =
 
 /// This app's own build, as `version+buildNumber`. A provider rather than a future
 /// in each widget's `State`, which re-enters `waiting` on every call
-/// (docs/providers.md, "Versions").
+/// (docs/20-providers.md, "Versions").
 final appVersionProvider = FutureProvider<String>((ref) => readAppVersion());
 
 /// The connected server's version string, for the drawer footer. `null` is "nobody
-/// knows". `autoDispose` **with a link kept on success** (docs/providers.md, "Versions").
+/// knows". `autoDispose` **with a link kept on success** (docs/20-providers.md, "Versions").
 final serverVersionLabelProvider = FutureProvider.autoDispose<String?>((ref) {
   // Synchronous on purpose: with no server configured there is nothing to wait
   // for, and handing back a future would put a loading frame in front of an
@@ -1248,7 +1249,7 @@ final batchRepositoryProvider = Provider<BatchRepository>(
 
 /// Whether the server stores the three calibration options as `off`/`on`/`auto`.
 /// While loading or unknown the print form stays on two states, so no `auto` reaches
-/// a server that would reject it (docs/providers.md, "Versions").
+/// a server that would reject it (docs/20-providers.md, "Versions").
 final triStateCalibrationProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).triStateCapability,
 );
@@ -1277,6 +1278,11 @@ final queueLabelProvider = capabilityGate(
   (ref) => ref.watch(queueRepositoryProvider).labelCapability,
 );
 
+/// Whether a model job may name more models (#2590).
+final queueExtraModelsProvider = capabilityGate(
+  (ref) => ref.watch(queueRepositoryProvider).extraModelsCapability,
+);
+
 /// What the server's own print dialog starts the switch at
 /// (`default_confirm_outcome`, Settings → Workflow on the web). A new job here
 /// starts from the same answer rather than from one this phone remembers.
@@ -1284,9 +1290,9 @@ final defaultConfirmOutcomeProvider = serverGate<bool>(
   (settings) => settings.settingBool('default_confirm_outcome'),
 );
 
-/// Highest chamber target the connected server accepts, in °C — 65 from 1.2.6, 60
+/// Highest chamber target the connected server accepts, in °C — 65 from 1.2.5.7, 60
 /// before it and whenever the version is not known yet. A value, not a gate
-/// (docs/providers.md, "Versions").
+/// (docs/20-providers.md, "Versions").
 final chamberMaxTargetProvider = Provider<int>((ref) {
   // A value spec, not a flag: the `maximum` the server's own document puts on the
   // chamber `target`, capped at what any measured server accepts (decision 6) and
@@ -1326,6 +1332,21 @@ final sliceNozzlesProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).nozzlesCapability,
 );
 
+/// Whether the slice sheet may offer one file per plate.
+final sliceOnePerPlateProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).onePerPlateCapability,
+);
+
+/// Whether the slice sheet may offer copies of the plate.
+final sliceCopiesProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).copiesCapability,
+);
+
+/// Whether the slice sheet may offer turning and moving objects.
+final sliceObjectRotationsProvider = capabilityGate(
+  (ref) => ref.watch(slicerRepositoryProvider).objectRotationsCapability,
+);
+
 /// Whether the slice form may offer filament settings per slot (#3878).
 final sliceFilamentSettingsProvider = capabilityGate(
   (ref) => ref.watch(slicerRepositoryProvider).filamentSettingsCapability,
@@ -1358,6 +1379,11 @@ final assignmentMoveProvider = capabilityGate(
 /// the fields and answers a PDF with every default line on it.
 final labelFieldsProvider = capabilityGate(
   (ref) => ref.watch(inventoryRepositoryProvider).labelFieldsCapability,
+);
+
+/// Whether the server takes the label stocks added in 1.4.1. Version-only.
+final labelStock141Provider = capabilityGate(
+  (ref) => ref.watch(inventoryRepositoryProvider).labelStockCapability,
 );
 
 /// Whether "Add to queue" in the file manager may ask which printer or model
@@ -1476,14 +1502,14 @@ final slicerRepositoryProvider = Provider<SlicerRepository>(
 );
 
 /// Slicer pipelines — reusable preset bundles and their runs. Not `autoDispose`: it
-/// caches whether the routes are there at all (docs/providers.md, "Repositories that must not
+/// caches whether the routes are there at all (docs/20-providers.md, "Repositories that must not
 /// be autoDispose").
 final pipelinesRepositoryProvider = Provider<PipelinesRepository>(
   (ref) => PipelinesRepository(ref.watch(apiClientProvider).dio),
 );
 
 /// The server's shared configuration (`AppSettings`). Not `autoDispose`: it carries
-/// the 403 latch the queue settings screen reads (docs/providers.md, "Repositories that must not
+/// the 403 latch the queue settings screen reads (docs/20-providers.md, "Repositories that must not
 /// be autoDispose").
 final serverSettingsRepositoryProvider = Provider<ServerSettingsRepository>(
   (ref) => ServerSettingsRepository(ref.watch(apiClientProvider).dio),
@@ -1598,13 +1624,21 @@ class ServerSettingsNotifier extends AsyncNotifier<Map<String, dynamic>> {
 
   /// Takes the map a write answered with, instead of asking for it again: the reply
   /// to `PUT /settings/` is the whole of `AppSettings`, and a second `GET` could fail
-  /// (docs/providers.md, "Server settings").
-  void adopt(Map<String, dynamic> settings) =>
-      state = AsyncValue.data(settings);
+  /// (docs/20-providers.md, "Server settings").
+  /// Not when [from] is the server the app has left.
+  void adopt(
+    Map<String, dynamic> settings, {
+    required ServerSettingsRepository from,
+  }) {
+    if (!ref.mounted) return;
+    if (!from.sameServerAs(ref.read(serverSettingsRepositoryProvider))) return;
+    state = AsyncValue.data(settings);
+  }
 
   /// Re-reads the settings, keeping what is known if the read fails: an empty map can
-  /// only mean the read did not land (docs/providers.md, "Server settings").
+  /// only mean the read did not land (docs/20-providers.md, "Server settings").
   Future<void> refresh() async {
+    final ref = this.ref;
     final fresh = await _read(ref.read(serverSettingsRepositoryProvider));
     if (!ref.mounted) return;
     if (fresh.isNotEmpty || (state.value ?? const {}).isEmpty) {
@@ -1640,7 +1674,7 @@ void refreshServerSettings(WidgetRef ref) {
 /// One value derived from the server's settings, for a caller that must tell "not
 /// answered yet" from "answered, and the answer is no". For a **gate**: a flag that
 /// decides whether a control exists. Derived synchronously; a caller outside a build
-/// wants [settledGate] (docs/providers.md, "Server settings").
+/// wants [settledGate] (docs/20-providers.md, "Server settings").
 Provider<AsyncValue<T>> serverGate<T>(T Function(Map<String, dynamic>) read) =>
     Provider<AsyncValue<T>>(
       (ref) => ref.watch(serverSettingsProvider).whenData(read),
@@ -1649,7 +1683,7 @@ Provider<AsyncValue<T>> serverGate<T>(T Function(Map<String, dynamic>) read) =>
 /// A server capability as a gate a screen can read on its first frame — the
 /// [serverGate] of an [ObservedCapability], decided in the latch's order: what
 /// the server said, then the version row, then [ObservedCapability.whenUnknown].
-/// The whole path, and how to read a gate, is in `docs/server-gates.md` ("From
+/// The whole path, and how to read a gate, is in `docs/20-server-gates.md` ("From
 /// latch to screen").
 Provider<AsyncValue<bool>> capabilityGate(
   ObservedCapability Function(Ref ref) latchOf,
@@ -1701,7 +1735,7 @@ extension AsyncGate on AsyncValue<bool> {
   /// Both must hold. A settled "no" on either side is final even while the
   /// other is unanswered, and an error is handed on rather than turned into
   /// loading — [settledGate] would wait on that forever. Both sides are
-  /// evaluated (see "Combining" in `docs/server-gates.md`).
+  /// evaluated (see "Combining" in `docs/20-server-gates.md`).
   AsyncValue<bool> and(AsyncValue<bool> other) {
     if (value == false || other.value == false) {
       return const AsyncData(false);
@@ -1741,7 +1775,7 @@ Future<T> settledGate<T>(
 
 /// One value derived from the server's settings, resolved immediately against the
 /// fallback the server itself would have used. For a **value**, not a gate: nothing
-/// is hidden while the settings are in flight (docs/providers.md, "Server settings").
+/// is hidden while the settings are in flight (docs/20-providers.md, "Server settings").
 Provider<T> serverValue<T>(T Function(Map<String, dynamic>) read) =>
     Provider<T>(
       (ref) => read(ref.watch(serverSettingsProvider).value ?? const {}),
@@ -1889,6 +1923,10 @@ final aiDetectionRepositoryProvider = Provider<AiDetectionRepository>(
   (ref) => AiDetectionRepository(ref.watch(apiClientProvider).dio),
 );
 
+final spoolbuddyRepositoryProvider = Provider<SpoolBuddyRepository>(
+  (ref) => SpoolBuddyRepository(ref.watch(apiClientProvider).dio),
+);
+
 /// The server's sidebar links and their counts, read only.
 final externalLinksRepositoryProvider = Provider<ExternalLinksRepository>(
   (ref) => ExternalLinksRepository(ref.watch(apiClientProvider).dio),
@@ -1935,7 +1973,7 @@ final inventorySourceProvider = FutureProvider<SpoolInventorySource>((
 /// Filament inventory. Facade over the chosen source, usable before the server has
 /// said which one: its calls wait for the answer. A settled failure is not kept;
 /// read [InventoryRepository.backend], never [inventoryBackendProvider]'s future
-/// (docs/providers.md, "Repositories that must not be autoDispose").
+/// (docs/20-providers.md, "Repositories that must not be autoDispose").
 final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {
   void askAgainIfFailed() {
     final asked = ref.read(inventoryBackendProvider);
@@ -1944,14 +1982,24 @@ final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {
     }
   }
 
+  // What was last answered here, for a write of several steps that is half-way
+  // when the app moves to another server: this `ref` is gone by then, and a spool
+  // taken out of its old slot still has to go into the new one.
+  SpoolInventorySource? lastSource;
+  InventoryBackend? lastBackend;
+
   return InventoryRepository.resolving(
-    () {
+    () async {
+      if (!ref.mounted && lastSource != null) return lastSource!;
       askAgainIfFailed();
-      return ref.read(inventorySourceProvider.future);
+      final source = await ref.read(inventorySourceProvider.future);
+      return lastSource = source;
     },
-    () {
+    () async {
+      if (!ref.mounted && lastBackend != null) return lastBackend!;
       askAgainIfFailed();
-      return ref.read(inventoryBackendProvider.future);
+      final backend = await ref.read(inventoryBackendProvider.future);
+      return lastBackend = backend;
     },
     ref.watch(serverVersionServiceProvider),
   );
@@ -1984,9 +2032,31 @@ final cameraTokenServiceProvider = Provider<CameraTokenService>(
 /// Camera token for the live view. Service holds cache; this future provides
 /// current token for building the stream URL. Invalidate:
 /// `ref.invalidate(cameraTokenProvider)` after 401 from protected resource.
+///
+/// A lost mint is asked for again ([_askingAgain]).
 final cameraTokenProvider = FutureProvider<String>(
-  (ref) => ref.watch(cameraTokenServiceProvider).token(),
+  (ref) => _askingAgain(ref, ref.watch(cameraTokenServiceProvider).token()),
 );
+
+/// How long a picture credential waits after a mint that did not get through.
+const pictureTokenRetryAfter = Duration(minutes: 1);
+
+/// [mint], asked for again by [ref]'s provider when the connection or the server
+/// lost it. Nothing else would: a picture without its credential sends no
+/// request, so no 401 ever asks for a new one, and a wall display has nobody to
+/// tap Retry.
+Future<T> _askingAgain<T>(Ref ref, Future<T> mint) async {
+  try {
+    return await mint;
+  } on AppApiException catch (e) {
+    // Answered after it was asked again or its server left: nothing to repeat.
+    if (ref.mounted && (e is NetworkException || (e.statusCode ?? 0) >= 500)) {
+      final again = Timer(pictureTokenRetryAfter, ref.invalidateSelf);
+      ref.onDispose(again.cancel);
+    }
+    rethrow;
+  }
+}
 
 /// Service minting the media token (#3025). Rebuilt with client on profile
 /// change, like [cameraTokenServiceProvider].
@@ -2007,7 +2077,7 @@ final mediaAuthServiceProvider = Provider<MediaAuthService>(
 
 /// The credential every media URL is built with. Invalidate together with
 /// `ref.read(mediaAuthServiceProvider).invalidate()` after a 401 — see
-/// [MediaAuthImageRecovery].
+/// [MediaAuthImageRecovery]. A lost mint is asked for again ([_askingAgain]).
 final mediaAuthProvider = FutureProvider<MediaAuth>(
-  (ref) => ref.watch(mediaAuthServiceProvider).auth(),
+  (ref) => _askingAgain(ref, ref.watch(mediaAuthServiceProvider).auth()),
 );

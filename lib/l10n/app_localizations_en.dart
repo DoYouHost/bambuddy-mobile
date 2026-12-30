@@ -2257,9 +2257,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get notifEtaSoon => 'soon';
-
-  @override
   String get demoSettingsSection => 'Demo';
 
   @override
@@ -3613,7 +3610,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inventoryLabelsShare => 'Share PDF instead of printing';
 
   @override
-  String get inventoryLabelsPickTemplate => 'Pick a label size to print:';
+  String get inventoryLabelsPickTemplate => 'What will you print on?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -12042,10 +12039,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Printed in black and white on the label printer.';
 
   @override
-  String get labelServerPrintMono =>
-      'Always black and white on the label printer.';
-
-  @override
   String labelServerPrintWrongTape(String media) {
     return 'The label printer holds $media tape.';
   }
@@ -12793,4 +12786,591 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sliceFilamentSettingMaxVolumetricSpeed => 'Max volumetric speed';
+
+  @override
+  String get certProblemTitle => 'Certificate problem';
+
+  @override
+  String get certCauseWrongAddress => 'The certificate is for another address';
+
+  @override
+  String get certCauseExpired => 'The certificate has expired';
+
+  @override
+  String get certCauseNotYetValid => 'The certificate is not valid yet';
+
+  @override
+  String get certCauseIncompleteChain =>
+      'The server does not send its full certificate chain';
+
+  @override
+  String get certCauseUnknownIssuer => 'This phone does not trust the issuer';
+
+  @override
+  String certHintWrongAddress(String name, String host) {
+    return 'The server sent a certificate issued to $name. You connected to $host. Use that name instead.';
+  }
+
+  @override
+  String get certHintWrongAddressNoName =>
+      'The certificate was issued to a different name than the one you connected to. Use the name it was issued to.';
+
+  @override
+  String get certHintIncompleteChain =>
+      'The server sends only its own certificate. It should send the full chain as well: use fullchain.pem instead of cert.pem.';
+
+  @override
+  String get certHintUnknownIssuer =>
+      'If this is your own certificate authority, import its certificate. A public authority can fail the same way when the server leaves out its intermediate certificate.';
+
+  @override
+  String certHintExpired(String date) {
+    return 'It expired on $date. Check the server, and this phone\'s clock.';
+  }
+
+  @override
+  String certHintNotYetValid(String date) {
+    return 'It becomes valid on $date. Check this phone\'s clock.';
+  }
+
+  @override
+  String get certHintOther =>
+      'This phone could not verify the certificate. Compare it with the one you expect.';
+
+  @override
+  String get certSheetSent => 'What the server sent';
+
+  @override
+  String get certIssuedTo => 'Issued to';
+
+  @override
+  String get certIssuedBy => 'Issued by';
+
+  @override
+  String get certValid => 'Valid';
+
+  @override
+  String get certFingerprint => 'Fingerprint (SHA-256)';
+
+  @override
+  String get certCopyFingerprint => 'Copy fingerprint';
+
+  @override
+  String get certFingerprintCopied => 'Fingerprint copied';
+
+  @override
+  String get certViewNote => 'Looking at a certificate does not trust it.';
+
+  @override
+  String get certUnavailable =>
+      'The certificate could not be read from the server.';
+
+  @override
+  String get certHintClock => 'Check the server, and this phone\'s clock.';
+
+  @override
+  String get queueSettingsWakeTitle =>
+      'Switch on a printer waiting for its plate';
+
+  @override
+  String get queueSettingsWakeDesc =>
+      'For a job queued on one printer. Off: a switched-off printer stays off until its plate is confirmed. On: it is switched on anyway, for example to check the plate on its camera.';
+
+  @override
+  String get archiveSettingsTitle => 'Archive';
+
+  @override
+  String get serverSettingsArchiveSubtitle => 'Timelapses kept on the printer';
+
+  @override
+  String get archiveDeleteTimelapseTitle =>
+      'Delete timelapses from the printer';
+
+  @override
+  String get archiveDeleteTimelapseDesc =>
+      'A timelapse is removed from the printer\'s storage once it is in the archive and its size is checked. Off keeps the videos on the printer.';
+
+  @override
+  String get sliceOnePerPlate => 'One file per plate';
+
+  @override
+  String get sliceOnePerPlateHint =>
+      'Each plate saved as its own file, numbered.';
+
+  @override
+  String get sliceAllPlatesSeparateHint =>
+      'The filaments cover every slot of the project.';
+
+  @override
+  String sliceAllPlatesSeparate(int count) {
+    return 'Slice $count plates as separate files';
+  }
+
+  @override
+  String sliceDoneFiles(int count) {
+    return 'Saved as $count files';
+  }
+
+  @override
+  String get queueEditAlsoPrintOn => 'Also print on';
+
+  @override
+  String sliceObjectCount(int count) {
+    return 'Edits: $count';
+  }
+
+  @override
+  String get sliceObjectNoSource =>
+      'No un-sliced source is stored for this archive. Geometry controls are unavailable.';
+
+  @override
+  String sliceObjectFallback(int index) {
+    return 'Object $index';
+  }
+
+  @override
+  String get sliceObjectsEmpty => 'No rotatable objects found in this file.';
+
+  @override
+  String sliceObjectRotationAxis(String axis) {
+    return '$axis rotation in degrees';
+  }
+
+  @override
+  String sliceObjectRotateMinus(String axis, int degrees) {
+    return 'Rotate $axis by −$degrees degrees';
+  }
+
+  @override
+  String sliceObjectRotatePlus(String axis, int degrees) {
+    return 'Rotate $axis by +$degrees degrees';
+  }
+
+  @override
+  String sliceObjectPositionAxis(String axis) {
+    return 'Position $axis (mm)';
+  }
+
+  @override
+  String get sliceObjectReset => 'Reset object';
+
+  @override
+  String get sliceObjectResetAll => 'Reset all changes';
+
+  @override
+  String get sliceObjectRotate => 'Rotate';
+
+  @override
+  String get sliceObjectMove => 'Move';
+
+  @override
+  String get sliceObjectDegreesHint =>
+      'Rotations use printer coordinates in X, Y, then Z order. Position offsets are millimeters relative to the source.';
+
+  @override
+  String get sliceObjectOrientLocked =>
+      'Auto-orient is controlling rotations during preview and slicing. Manual rotations are temporarily ignored.';
+
+  @override
+  String get sliceObjectArrangeLocked =>
+      'Auto-arrange is controlling placement during preview and slicing. Manual movement is temporarily ignored.';
+
+  @override
+  String get sliceObjects => 'Rotate and move objects';
+
+  @override
+  String get sliceObjectsDone => 'Done';
+
+  @override
+  String get sliceModelError => 'Could not load the model';
+
+  @override
+  String sliceModelHttpError(int status) {
+    return 'The server would not hand over the model file ($status).';
+  }
+
+  @override
+  String get labelGroupPrinter => 'Label printer';
+
+  @override
+  String get labelGroupSheet => 'Sticker sheet, any printer';
+
+  @override
+  String get labelGroupAms => 'AMS holder';
+
+  @override
+  String get labelMoreOptions => 'More options';
+
+  @override
+  String get labelServerPrinterSetUp => 'Set up the server’s printer';
+
+  @override
+  String get inventoryLabelsDymo99012 => 'DYMO 99012 / 99013 (89 × 36 mm)';
+
+  @override
+  String get inventoryLabelsDymo11352 => 'DYMO 11352 (54 × 25 mm)';
+
+  @override
+  String get inventoryLabelsDymoHint =>
+      'One per page; print it with the DYMO driver.';
+
+  @override
+  String get labelSheetPage4x6 => '4 × 6 in';
+
+  @override
+  String stepLower(String step) {
+    return 'Lower by $step';
+  }
+
+  @override
+  String stepRaise(String step) {
+    return 'Raise by $step';
+  }
+
+  @override
+  String stepDecrease(String step) {
+    return 'Decrease by $step';
+  }
+
+  @override
+  String stepIncrease(String step) {
+    return 'Increase by $step';
+  }
+
+  @override
+  String get dryTempLess => 'Temperature: lower by 1°C';
+
+  @override
+  String get dryTempMore => 'Temperature: raise by 1°C';
+
+  @override
+  String get dryTimeLess => 'Time: shorten by one hour';
+
+  @override
+  String get dryTimeMore => 'Time: extend by one hour';
+
+  @override
+  String get colorNameTeal => 'Teal';
+
+  @override
+  String get colorWheelHint =>
+      'Colour wheel. You can also type the colour as a HEX code';
+
+  @override
+  String pickerIconName(String icon) {
+    String _temp0 = intl.Intl.selectLogic(icon, {
+      'droplet': 'Droplet',
+      'flame': 'Flame',
+      'ruler': 'Ruler',
+      'sparkles': 'Sparkles',
+      'square': 'Square',
+      'cable': 'Cable',
+      'wrench': 'Wrench',
+      'calendar': 'Calendar',
+      'timer': 'Timer',
+      'cog': 'Cog',
+      'fan': 'Fan',
+      'zap': 'Lightning',
+      'wind': 'Wind',
+      'thermometer': 'Thermometer',
+      'layers': 'Layers',
+      'box': 'Box',
+      'target': 'Target',
+      'refreshcw': 'Refresh',
+      'settings': 'Settings',
+      'filter': 'Filter',
+      'circledot': 'Circle with dot',
+      'globe': 'Globe',
+      'link': 'Link',
+      'externallink': 'External link',
+      'book': 'Book',
+      'filetext': 'Document',
+      'home': 'Home',
+      'star': 'Star',
+      'heart': 'Heart',
+      'bookmark': 'Bookmark',
+      'shoppingcart': 'Shopping cart',
+      'music': 'Music note',
+      'video': 'Video',
+      'image': 'Picture',
+      'camera': 'Camera',
+      'map': 'Map',
+      'compass': 'Compass',
+      'coffee': 'Coffee',
+      'gift': 'Gift',
+      'cloud': 'Cloud',
+      'database': 'Database',
+      'folder': 'Folder',
+      'mail': 'Envelope',
+      'phone': 'Phone',
+      'user': 'Person',
+      'users': 'People',
+      'server': 'Server',
+      'terminal': 'Terminal',
+      'code': 'Code',
+      'other': 'Icon',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get sliceCopies => 'Copies of the plate';
+
+  @override
+  String get sliceCopiesHint =>
+      'The slicer arranges them on one bed. It fails if they do not fit.';
+
+  @override
+  String get sliceObjectCopiesLocked =>
+      'The slicer places the copies, so manual moves are ignored.';
+
+  @override
+  String get airPurifier => 'Air purifier';
+
+  @override
+  String get airPurifierFan => 'Fan';
+
+  @override
+  String airPurifierFanRpm(String rpm) {
+    return '$rpm rpm';
+  }
+
+  @override
+  String get airPurifierFilterUsed => 'Filter used';
+
+  @override
+  String get airPurifierModeMax => 'Max';
+
+  @override
+  String get airPurifierModeStandard => 'Standard';
+
+  @override
+  String get airPurifierModeSilent => 'Silent';
+
+  @override
+  String get airPurifierModeOff => 'Off';
+
+  @override
+  String get spoolbuddyTitle => 'SpoolBuddy';
+
+  @override
+  String get serverSettingsSpoolbuddySubtitle =>
+      'The weight the scale scans from';
+
+  @override
+  String get scanStartWeight => 'Start scanning from';
+
+  @override
+  String get scanStartWeightDesc =>
+      'Anything lighter is ignored, e.g. a dust cover.';
+
+  @override
+  String get scanStartWeightFailed => 'Could not save the weight';
+
+  @override
+  String get scanStartWeightLess => 'Less weight';
+
+  @override
+  String get scanStartWeightMore => 'More weight';
+
+  @override
+  String get spoolbuddyNone => 'No SpoolBuddy with this setting';
+
+  @override
+  String get liveviewChamber => 'Chamber';
+
+  @override
+  String liveviewNow(String camera) {
+    return 'Live view: $camera';
+  }
+
+  @override
+  String liveviewSwitching(String camera) {
+    return 'Switching to $camera…';
+  }
+
+  @override
+  String liveviewSwitched(String camera) {
+    return 'Live view: $camera. Bambu Studio and Handy switched too.';
+  }
+
+  @override
+  String get liveviewNotConfirmed =>
+      'The printer did not confirm the switch. It may be busy.';
+
+  @override
+  String liveviewChangedElsewhere(String camera) {
+    return 'The live view was switched elsewhere: $camera';
+  }
+
+  @override
+  String get editPrinterDetectionCamera => 'Failure detection camera';
+
+  @override
+  String get editPrinterDetectionCameraHelp =>
+      'Detection works while this camera is on the live view.';
+
+  @override
+  String get editPrinterDetectionAtStart => 'Turn it on for prints';
+
+  @override
+  String get editPrinterDetectionAtStartHelp =>
+      'Bambu Studio and Handy switch too.';
+
+  @override
+  String get aiDetectionPaused => 'Detection paused';
+
+  @override
+  String aiDetectionPausedWhy(String wanted, String live) {
+    return 'Failure detection watches through the $wanted camera, but $live is live.';
+  }
+
+  @override
+  String aiDetectionSwitchBack(String camera) {
+    return 'Switch to: $camera';
+  }
+
+  @override
+  String aiDetectionReadLive(String camera) {
+    return 'Detect with: $camera';
+  }
+
+  @override
+  String get aiDetectionReadLiveHelp => 'The live view stays as it is.';
+
+  @override
+  String get plateCheckTitle => 'Plate check';
+
+  @override
+  String get plateCheckSwitch => 'Check before printing';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'When something is on the plate, the server pauses the print.';
+
+  @override
+  String get plateCheckEmpty => 'The plate looks empty';
+
+  @override
+  String get plateCheckNotEmpty => 'Something is on the plate';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Difference: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Confidence: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Check now';
+
+  @override
+  String get plateCheckRunning => 'Checking the plate';
+
+  @override
+  String get plateCheckEditArea => 'Change area';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Photos of the empty plate ($count of $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'No name';
+
+  @override
+  String get plateCheckAddPhoto => 'Add photo';
+
+  @override
+  String get plateCheckFirstTitle => 'Take a photo of the empty plate';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Take everything off it. The server compares the plate with this photo before every print.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'There is no photo from this camera yet: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Take photo';
+
+  @override
+  String get plateCheckPhotoSaved => 'Photo saved';
+
+  @override
+  String get plateCheckPhotoFailed => 'The photo could not be saved';
+
+  @override
+  String get plateCheckDeleteTitle => 'Delete this photo?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'The server will no longer compare the plate with it.';
+
+  @override
+  String get plateCheckArea => 'Plate area';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Drag the frame or its corners so that it covers only the plate.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'From the left: $percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'From the top: $percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Width: $percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Height: $percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => 'The plate could not be checked';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer keeps printing. Reason: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'no picture from the camera';
+
+  @override
+  String get plateCheckBadFrame => 'the camera picture could not be read';
+
+  @override
+  String get plateCheckAnalysisFailed => 'the picture could not be processed';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'image analysis is not installed on the server';
+
+  @override
+  String get plateCheckNoPhoto => 'there is no photo of the empty plate';
+
+  @override
+  String get plateCheckNoCameraPhoto =>
+      'there is no photo from the live camera yet';
+
+  @override
+  String get plateCheckError => 'an unexpected error';
+
+  @override
+  String get plateCheckListChanged =>
+      'The photo list was just refreshed. Try again.';
 }

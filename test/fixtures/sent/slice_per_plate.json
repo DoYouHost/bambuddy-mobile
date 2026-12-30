@@ -1,0 +1,28 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/library/files/5/slice",
+    "body": {
+      "printer_preset": {
+        "source": "standard",
+        "id": "Bambu Lab X1 Carbon 0.4 nozzle"
+      },
+      "process_preset": {
+        "source": "standard",
+        "id": "0.20mm Standard @BBL X1C"
+      },
+      "filament_presets": [
+        {
+          "source": "standard",
+          "id": "Bambu PLA Basic @BBL X1C"
+        },
+        {
+          "source": "standard",
+          "id": "Bambu PLA Basic @BBL X1C"
+        }
+      ],
+      "plate": 0,
+      "one_file_per_plate": true
+    }
+  }
+]

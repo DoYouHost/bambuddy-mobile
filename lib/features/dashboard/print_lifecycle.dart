@@ -16,6 +16,8 @@ Future<void> runPrintAction(
   int printerId,
   ControlAction action,
 ) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context);
   final notifier = ref.read(controlsProvider.notifier);
   final result = switch (action) {
     ControlAction.pause => await notifier.pause(printerId),
@@ -23,12 +25,7 @@ Future<void> runPrintAction(
     ControlAction.stop => await notifier.stop(printerId),
     _ => ActionOutcome.ok,
   };
-  if (!context.mounted) return;
-  snackOutcome(
-    ScaffoldMessenger.of(context),
-    result,
-    AppLocalizations.of(context),
-  );
+  snackOutcome(messenger, result, l10n);
 }
 
 /// Stop is always behind a confirmation — one tap must not be enough to kill a

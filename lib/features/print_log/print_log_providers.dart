@@ -256,7 +256,7 @@ class PrintLogNotifier extends AsyncNotifier<PrintLogState> {
   /// Re-classify one run. Returns the exception to show, or null on success.
   ///
   /// The row is merged rather than replaced by the response: a server older
-  /// than 1.2.6 leaves cost and energy out of the PATCH answer exactly as it
+  /// than 1.2.5.3 leaves cost and energy out of the PATCH answer exactly as it
   /// leaves them out of the list, so taking the answer wholesale would blank
   /// whatever those columns held (see [PrintLogEntry.copyWith]).
   Future<AppApiException?> reclassify(

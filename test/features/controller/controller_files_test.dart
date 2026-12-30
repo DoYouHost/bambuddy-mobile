@@ -1570,7 +1570,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('leaving mid-upload and then a refusal throws nothing', (
+    testWidgets('leaving mid-upload and then a refusal says so', (
       tester,
     ) async {
       repo.uploadGate = Completer<void>();
@@ -1586,7 +1586,7 @@ void main() {
       await settle(tester);
 
       expect(library.calls, isNot(contains('refresh')));
-      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

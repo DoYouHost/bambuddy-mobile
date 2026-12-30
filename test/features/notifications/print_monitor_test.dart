@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/core/diagnostics/notif_probe.dart';
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
 import 'package:bambuddy_mobile/core/models/printer_provider.dart';
+import 'package:bambuddy_mobile/core/models/plate_check.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/notifications/hms_catalog.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
@@ -354,10 +355,11 @@ void main() {
     });
   });
 
-  // `remaining_time` is zero in three different situations and the server never
-  // sends null for a printing machine (`PrinterState` defaults it to 0), so the
-  // number alone cannot say which one this is. Progress is the second half of
-  // the answer, and each group below pins one reading of the pair.
+  // `remaining_time` is zero in several situations (heating, a provider that
+  // never fills it, a Bambu's last minute) and the server never sends null for
+  // a printing machine (`PrinterState` defaults it to 0). The app reads every
+  // zero as "no estimate", whatever the progress or the layer counts, as the web
+  // does; each test below pins one of those situations.
   group('a zero in remaining_time', () {
     testAt('heating does not take the lead from a print about to finish', (_) {
       final fake = RecordingNotifications();
@@ -397,7 +399,7 @@ void main() {
       expect(fake.lastBody, isNot(contains('soon')));
     });
 
-    testAt('the last minute of a print keeps the lead', (_) {
+    testAt('a zero estimate does not take the lead from a real one', (_) {
       final fake = RecordingNotifications();
       final m = monitor(fake);
       m.update({
@@ -411,25 +413,36 @@ void main() {
         2: _status(
           id: 2,
           state: 'RUNNING',
-          progress: 99,
+          progress: 5,
           remaining: 0,
-          name: 'P1S',
+          layerNum: 5,
+          totalLayers: 157,
+          name: 'Centauri',
         ),
       });
 
-      // The same zero as the heating case above, and the opposite answer: this
-      // one really is the next to finish.
-      expect(fake.lastBody, contains('P1S (99%'));
-      expect(fake.lastProgress, 99);
+      // Zero is "no estimate" whatever the percentage, as on the web; ranked as
+      // "next to finish" it announced a 5 % print as imminent.
+      expect(fake.lastBody, contains('X1 Carbon (40%'));
+      expect(fake.lastProgress, 40);
     });
 
-    testAt('the last minute of a print reads "soon", not a clock time', (_) {
+    testAt('a running print with a zero estimate shows no ETA (issue 89)', (_) {
       final fake = RecordingNotifications();
       monitor(fake).update({
-        1: _status(state: 'RUNNING', progress: 99, remaining: 0, job: 'cube'),
+        1: _status(
+          state: 'RUNNING',
+          progress: 5,
+          remaining: 0,
+          layerNum: 5,
+          totalLayers: 157,
+          job: 'cube',
+        ),
       });
 
-      expect(fake.lastBody, contains('ETA soon'));
+      expect(fake.lastBody, isNot(contains('ETA')));
+      expect(fake.lastBody, isNot(contains('soon')));
+      expect(fake.lastBody, contains('5%'));
     });
 
     testAt('one printer, still heating: the bar animates, the ETA stays', (_) {
@@ -1378,6 +1391,30 @@ void main() {
       expect(alert!['body'], contains('X1C'));
     },
   );
+
+  testAt('plate check failed: says why, in the place of "not empty"', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorAll(fake);
+    m.onPlateCheckFailed(1, ' X1C ', PlateCheckFailure.noCameraFrame);
+    final alert = alertById(fake, bandId(6))!;
+    expect(alert['title'], en.plateCheckNotRun);
+    expect(alert['body'], en.plateCheckFailedBody('X1C', en.plateCheckNoFrame));
+
+    m.onPlateCheckFailed(2, null, PlateCheckFailure.error);
+    expect(
+      alertById(fake, bandId(6, 2))!['body'],
+      contains(en.statsPrinterFallback('2')),
+    );
+
+    final quiet = RecordingNotifications();
+    PrintMonitor(
+      quiet,
+      serverUrl: _server,
+      prefs: const NotificationPrefs(enabled: {}),
+      l10n: () => en,
+    ).onPlateCheckFailed(1, 'X1C', PlateCheckFailure.error);
+    expect(alertById(quiet, bandId(6)), isNull);
+  });
 
   testAt('plate not empty: respects the event being disabled in prefs', (_) {
     final fake = RecordingNotifications();

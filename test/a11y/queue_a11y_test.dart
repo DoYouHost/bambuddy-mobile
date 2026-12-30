@@ -62,14 +62,6 @@ QueueItem _demoItem({
   'filament_used_grams': 42.3,
 });
 
-/// A printer whose finished job still sits on the plate.
-class _DirtyPlateStatuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {
-    1: PrinterStatus(id: 1, connected: true, awaitingPlateClear: true),
-  };
-}
-
 class _FailingQueue extends QueueNotifier {
   @override
   Future<List<QueueItem>> build() async => throw StateError('unreachable');
@@ -277,7 +269,11 @@ Future<void> main() async {
     'queue, plate-clear confirmation of the start flow',
     overrides: [
       requirePlateClearProvider.overrideWithValue(const AsyncData(true)),
-      printerStatusesProvider.overrideWith(_DirtyPlateStatuses.new),
+      printerStatusesProvider.overrideWith(
+        () => FixedStatuses.of(const [
+          PrinterStatus(id: 1, connected: true, awaitingPlateClear: true),
+        ]),
+      ),
     ],
     home: () => const QueueScreen(),
     arrange: (tester) async {
@@ -512,9 +508,11 @@ Future<void> main() async {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(Scaffold).first),
       );
-      await tester.tap(
-        find.descendant(of: row, matching: find.text(l10n.commonOn)),
-      );
+      final on = find.descendant(of: row, matching: find.text(l10n.commonOn));
+      // At large text the toggles above stack, which pushes this one down.
+      await tester.ensureVisible(on);
+      await tester.pumpAndSettle();
+      await tester.tap(on);
       await tester.pumpAndSettle();
     },
     shows: find.text(pl.queueBulkApply),

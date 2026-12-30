@@ -12,6 +12,11 @@ class ServerSettingsRepository {
 
   final Dio _dio;
 
+  /// Whether [other] talks to the same server. A pull to refresh makes a new
+  /// repository, so comparing the instances would take it for another server.
+  bool sameServerAs(ServerSettingsRepository other) =>
+      identical(_dio, other._dio);
+
   /// Unversioned because `PUT /settings/` is as old as the server: the only
   /// question left to watch is the permission, and a 403 is what answers it.
   final writableCapability = ObservedCapability.unversioned();

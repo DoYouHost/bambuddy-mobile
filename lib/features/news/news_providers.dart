@@ -67,6 +67,7 @@ class NewsFeedNotifier extends AsyncNotifier<NewsFeed?> {
   /// Asks the hosts. A feed that is not newer, or that no host could give,
   /// leaves what is on screen; [force] is the user's pull to refresh.
   Future<void> refresh({bool force = false}) async {
+    final ref = this.ref;
     if (!ref.read(newsEnabledProvider)) return;
     if (ref.read(serverProfileProvider)?.isDemo ?? false) {
       return;

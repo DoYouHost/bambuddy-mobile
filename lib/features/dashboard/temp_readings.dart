@@ -57,7 +57,7 @@ class TempReading {
   /// Upper bound of the gauge sweep per sensor (approx working range).
   ///
   /// [chamberMax] is the server's own chamber ceiling, read from
-  /// [chamberMaxTargetProvider] by whoever renders — 60 before server 1.2.6 and
+  /// [chamberMaxTargetProvider] by whoever renders — 60 below server 1.2.5.7 and
   /// 65 from it. Passed in on every call rather than stored on the reading
   /// because this object is built by [PrinterCard], a plain `StatefulWidget`
   /// with no `ref`, while both consumers of these three are Consumers already.

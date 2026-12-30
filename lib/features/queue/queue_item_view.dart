@@ -68,6 +68,6 @@ String queueTargetLabel(AppLocalizations l10n, QueueItem item) {
   }
   final model = item.targetModel;
   return model != null
-      ? l10n.queueEditAnyModel(model)
+      ? l10n.queueEditAnyModel([model, ...item.extraTargetModels].join(' / '))
       : l10n.printLogAnyPrinter;
 }

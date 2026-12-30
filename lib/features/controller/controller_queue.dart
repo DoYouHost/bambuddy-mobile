@@ -38,7 +38,10 @@ List<QueueItem> queueForPrinter(
       if (item.printerId == printerId ||
           (item.printerId == null &&
               wanted != null &&
-              item.targetModel?.toLowerCase() == wanted))
+              [
+                ?item.targetModel,
+                ...item.extraTargetModels,
+              ].any((m) => m.toLowerCase() == wanted)))
         item,
   ];
 }
@@ -47,7 +50,7 @@ List<QueueItem> queueForPrinter(
 const _poll = Duration(seconds: 10);
 
 /// The Queue view of the Prints tab: what waits for this printer, in the order
-/// it will print ([docs/single-printer-controller.md] §8). Start and Remove are
+/// it will print ([docs/30-single-printer-controller.md] §8). Start and Remove are
 /// the queue screen's own flows; editing, reordering and picking several stay
 /// on the phone screens.
 class ControllerQueue extends ConsumerStatefulWidget {

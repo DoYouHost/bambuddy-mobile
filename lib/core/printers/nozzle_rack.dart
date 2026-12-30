@@ -271,6 +271,19 @@ NozzleFlow? nozzleFlowOf(String? raw) {
       : NozzleFlow.values.firstWhere((f) => f.code == code);
 }
 
+/// The flow a slice's `volume_type` names, null for any other name: the web's
+/// `volumeTypeFlow` (`utils/nozzleFlow.ts`). What a position may print is still
+/// [highFlowFromName]'s, as in the web's rack picker.
+NozzleFlow? nozzleFlowOfVolumeType(String? volumeType) =>
+    switch (volumeType?.trim().toLowerCase()) {
+      'standard' => NozzleFlow.standard,
+      'high flow' => NozzleFlow.highFlow,
+      'tpu high flow' => NozzleFlow.tpuHighFlow,
+      'tpu285' => NozzleFlow.tpu285,
+      'e3d high flow' => NozzleFlow.e3dHighFlow,
+      _ => null,
+    };
+
 /// The same answer from the slicer's spelling of the property (`High Flow` /
 /// `Standard`), which is the form a filament group states it in.
 bool? highFlowFromName(String? name) {

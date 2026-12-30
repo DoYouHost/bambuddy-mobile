@@ -82,8 +82,9 @@ class LabelPrintPrefs {
   /// printed or sent to the print server (which takes PDF), and a label printer
   /// that has since been removed leaves nothing to send to.
   ///
-  /// With no choice made yet the label printer is the default only when it is
-  /// set up and [printerFits] the template — otherwise the first tap on
+  /// With no choice made yet the label printer is the default only when the
+  /// server has no printer of its own ([serverConfigured]), it is set up and
+  /// [printerFits] the template — otherwise the first tap on
   /// "Print" would be a refusal. A choice made by hand is kept either way.
   ///
   /// [serverOffered]: the roll format with a printer set up on the server.
@@ -94,6 +95,7 @@ class LabelPrintPrefs {
     required bool printerFits,
     required bool png,
     bool serverOffered = false,
+    bool serverConfigured = false,
   }) {
     var chosen = destination;
     if (serverOffered &&
@@ -107,7 +109,7 @@ class LabelPrintPrefs {
           : LabelDestination.share;
     }
     if (chosen == null) {
-      return printerSet && printerFits
+      return printerSet && printerFits && !serverConfigured
           ? LabelDestination.labelPrinter
           : LabelDestination.system;
     }

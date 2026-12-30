@@ -78,21 +78,29 @@ class _PrinterLocationFormState extends ConsumerState<_PrinterLocationForm> {
       }
       // An edit hands the re-read to the screen, which waits for it.
       if (existing == null) container.invalidate(printerLocationsProvider);
-      if (!mounted) return;
-      Navigator.of(context).pop(saved);
+      if (mounted) closeOwnRoute(context, saved);
       messenger.snack(
         existing == null
             ? l10n.printerLocationsCreated
             : l10n.printerLocationsSaved,
       );
     } on AppApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _nameTaken = e.statusCode == 409;
-      });
-      if (!_nameTaken) {
-        showApiFailure(messenger, e, l10n, action: 'location_form.save');
+      final taken = e.statusCode == 409;
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _nameTaken = taken;
+        });
+      }
+      // A taken name is said under its field while there is one to look at.
+      if (!taken || !mounted || !ownRouteShown(context)) {
+        showApiFailure(
+          messenger,
+          e,
+          l10n,
+          action: 'location_form.save',
+          message: taken ? l10n.printerLocationsNameTaken : null,
+        );
       }
     } catch (_) {
       if (mounted) setState(() => _saving = false);
@@ -231,7 +239,9 @@ class _IconChoice extends StatelessWidget {
       'location_form.icon',
       selected: selected,
       Tooltip(
-        message: name,
+        message: AppLocalizations.of(
+          context,
+        ).pickerIconName(name.replaceAll('-', '')),
         child: PickerTile(
           drawing: _size,
           onTap: onTap,
@@ -258,6 +268,20 @@ class _IconChoice extends StatelessWidget {
   }
 }
 
+/// What a screen reader calls a swatch of [printerLocationColors].
+String _colorName(AppLocalizations l10n, String hex) => switch (hex) {
+  '#ef4444' => l10n.colorFamilyRed,
+  '#f97316' => l10n.colorFamilyOrange,
+  '#eab308' => l10n.colorFamilyYellow,
+  '#22c55e' => l10n.colorFamilyGreen,
+  '#14b8a6' => l10n.colorNameTeal,
+  '#3b82f6' => l10n.colorFamilyBlue,
+  '#8b5cf6' => l10n.colorFamilyPurple,
+  '#ec4899' => l10n.colorFamilyPink,
+  '#6b7280' => l10n.colorFamilyGray,
+  _ => hex,
+};
+
 class _ColorChoice extends StatelessWidget {
   const _ColorChoice({
     required this.hex,
@@ -277,7 +301,7 @@ class _ColorChoice extends StatelessWidget {
       'location_form.color',
       selected: selected,
       Tooltip(
-        message: hex,
+        message: _colorName(AppLocalizations.of(context), hex),
         child: PickerTile(
           drawing: _size,
           round: true,

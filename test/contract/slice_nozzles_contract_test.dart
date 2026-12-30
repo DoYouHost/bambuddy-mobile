@@ -1,11 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:bambuddy_mobile/core/api/endpoints.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/models/loaded_spools.dart';
-import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/core/slicer/loaded_spool_match.dart';
 import 'package:bambuddy_mobile/core/slicer/slice_nozzles.dart';
 import 'package:bambuddy_mobile/data/library_repository.dart';
@@ -15,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
 import 'sent_writes.dart';
+import 'slice_models.dart';
 
 /// The nozzle flow and side of a slice (#3136, #3814), end to end: what an H2D
 /// reports reaches the app through the server, and what the slice form sends
@@ -22,7 +21,6 @@ import 'sent_writes.dart';
 ///
 /// An older server drops the two fields without a word, which is why the form
 /// does not offer them there; the same files prove that too.
-const _settings = '/api/v1/settings/';
 
 /// A cold slicer takes far longer than the default 30 s.
 const _slow = Timeout(Duration(minutes: 5));
@@ -32,130 +30,20 @@ void main() {
     const serial = '0948DB000000384';
     const printerPreset = 'Bambu Lab H2D 0.4 nozzle';
     const prefix = 'contract-slice-';
-    const settingKeys = [
-      'use_slicer_api',
-      'preferred_slicer',
-      'bambu_studio_api_url',
-    ];
 
     late Dio dio;
     late SlicerRepository slicer;
     late LibraryRepository library;
     late bool served;
-    int? printerId;
-    late LoadedSpoolPrinter fitted;
-    Map<String, dynamic>? settingsBefore;
+    late int printerId;
+    LoadedSpoolPrinter? fitted;
     late int cube;
     late int twoColour;
-
-    Future<int> upload(String name, List<int> bytes) async {
-      final dir = await Directory.systemTemp.createTemp('slice-nozzles');
-      try {
-        final file = File('${dir.path}/$name')..writeAsBytesSync(bytes);
-        await library.uploadFile(filePath: file.path, filename: name);
-      } finally {
-        await dir.delete(recursive: true);
-      }
-      return (await library.listFiles())
-          .firstWhere((f) => f.filename == name)
-          .id;
-    }
-
-    const corners = [
-      [0, 0, 0],
-      [20, 0, 0],
-      [20, 20, 0],
-      [0, 20, 0],
-      [0, 0, 20],
-      [20, 0, 20],
-      [20, 20, 20],
-      [0, 20, 20],
-    ];
-    const faces = [
-      [0, 2, 1],
-      [0, 3, 2],
-      [4, 5, 6],
-      [4, 6, 7],
-      [0, 1, 5],
-      [0, 5, 4],
-      [1, 2, 6],
-      [1, 6, 5],
-      [2, 3, 7],
-      [2, 7, 6],
-      [3, 0, 4],
-      [3, 4, 7],
-    ];
-
-    /// A 20 mm cube.
-    List<int> stl() => utf8.encode(
-      [
-        'solid cube',
-        for (final face in faces) ...[
-          'facet normal 0 0 0\n outer loop',
-          for (final i in face) '  vertex ${corners[i].join(' ')}',
-          ' endloop\nendfacet',
-        ],
-        'endsolid cube\n',
-      ].join('\n'),
-    );
-
-    /// Two cubes, one per filament, with the project colours a slicer saves: a
-    /// multi-filament file without any crashes the sidecar.
-    List<int> twoColourModel() {
-      final mesh =
-          '<mesh><vertices>'
-          '${[for (final [x, y, z] in corners) '<vertex x="$x" y="$y" z="$z"/>'].join()}'
-          '</vertices><triangles>'
-          '${[for (final [a, b, c] in faces) '<triangle v1="$a" v2="$b" v3="$c"/>'].join()}'
-          '</triangles></mesh>';
-      const head = '<?xml version="1.0" encoding="UTF-8"?>';
-      final files = {
-        '[Content_Types].xml':
-            '$head<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
-            '</Types>',
-        '_rels/.rels':
-            '$head<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Relationship Target="/3D/3dmodel.model" Id="rel-1" '
-            'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
-            '</Relationships>',
-        '3D/3dmodel.model':
-            '$head<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">'
-            '<resources><object id="1" type="model">$mesh</object>'
-            '<object id="2" type="model">$mesh</object></resources><build>'
-            '<item objectid="1" transform="1 0 0 0 1 0 0 0 1 120 150 0"/>'
-            '<item objectid="2" transform="1 0 0 0 1 0 0 0 1 180 150 0"/>'
-            '</build></model>',
-        'Metadata/model_settings.config':
-            '$head<config>'
-            '<object id="1"><metadata key="extruder" value="1"/></object>'
-            '<object id="2"><metadata key="extruder" value="2"/></object>'
-            '</config>',
-        'Metadata/project_settings.config': jsonEncode({
-          'filament_colour': ['#FF0000', '#00FF00'],
-          'filament_type': ['PLA', 'PLA'],
-        }),
-      };
-      final zip = Archive();
-      files.forEach(
-        (name, text) => zip.addFile(ArchiveFile.string(name, text)),
-      );
-      return ZipEncoder().encodeBytes(zip);
-    }
 
     /// Waits for [jobId] with the app's own poll, and reads the settings the
     /// slicer wrote into its output.
     Future<Map<String, dynamic>> slicedSettings(int jobId) async {
-      final job = await pollUntil<SliceJob>(
-        'slice job $jobId',
-        () async {
-          final job = await slicer.job(jobId);
-          return job.isTerminal ? job : null;
-        },
-        within: const Duration(minutes: 3),
-        every: const Duration(seconds: 2),
-      );
+      final job = await finishedSliceJob(slicer, jobId);
       expect(job.isCompleted, isTrue, reason: '${job.errorDetail}');
       final bytes = (await dio.get<List<int>>(
         '${Endpoints.libraryFile(job.result!.libraryFileId!)}/download',
@@ -171,25 +59,27 @@ void main() {
       dio = await authenticatedDio();
       slicer = SlicerRepository(dio);
       library = LibraryRepository(dio);
+      deleteUploadsAfter(library, prefix);
       served = await contractServes(ServerFeature.sliceNozzles);
-      final settings = (await dio.get<Map<String, dynamic>>(_settings)).data!;
-      settingsBefore = {for (final k in settingKeys) k: settings[k]};
-      await dio.patch<dynamic>(
-        _settings,
-        data: {
-          'use_slicer_api': true,
-          'preferred_slicer': 'bambu_studio',
-          'bambu_studio_api_url': contractSlicerUrl,
-        },
+      await useSlicer(dio);
+      cube = await uploadModel(library, '${prefix}cube.stl', cubeStl());
+      twoColour = await uploadModel(
+        library,
+        '${prefix}two.3mf',
+        twoColourModel(),
       );
-      cube = await upload('${prefix}cube.stl', stl());
-      twoColour = await upload('${prefix}two.3mf', twoColourModel());
       printerId = await createBrokerPrinter(
         dio,
         name: 'Contract H2D',
         serial: serial,
         model: 'H2D',
       );
+      addTearDown(() => dio.delete<dynamic>(Endpoints.printer(printerId)));
+      // A server without the route has no nozzles to wait for.
+      if (await slicer.loadedSpools() == null) {
+        expect(served, isFalse);
+        return;
+      }
       fitted = await pollUntil('the H2D\'s nozzles', () async {
         // Again on every poll: a report sent before the server subscribed is
         // lost.
@@ -222,34 +112,17 @@ void main() {
       }, within: const Duration(seconds: 60));
     });
 
-    // The settings first: the files after this one expect no slicer. Nothing is
-    // created before they are read, and a failed restore still cleans the rest.
-    tearDownAll(() async {
-      final before = settingsBefore;
-      if (before == null) return;
-      try {
-        await dio.patch<dynamic>(_settings, data: before);
-      } finally {
-        if (printerId case final id?) {
-          await dio.delete<dynamic>(Endpoints.printer(id));
-        }
-        for (final file in await library.listFiles()) {
-          if (file.filename.startsWith(prefix)) {
-            await library.deleteFile(file.id);
-          }
-        }
-      }
-    });
-
     // The printer reports its right nozzle as extruder 0 and its left as 1.
     test('what an H2D has fitted reaches the form\'s defaults', () {
+      final printer = fitted;
+      if (printer == null) return markTestSkipped('no loaded-spools route');
       if (!served) {
-        expect(fitted.nozzles, isEmpty);
+        expect(printer.nozzles, isEmpty);
         return;
       }
-      final flows = defaultNozzleFlows([fitted], fitted.model, '0.4')!;
+      final flows = defaultNozzleFlows([printer], printer.model, '0.4')!;
       expect(flows.flows, [standardFlow, highFlow]);
-      expect(fittedSides([fitted], fitted.model), [
+      expect(fittedSides([printer], printer.model), [
         (printerName: 'Contract H2D', left: '0.4', right: '0.4'),
       ]);
     });
@@ -271,6 +144,7 @@ void main() {
     // Only an imported profile keeps the name of the one it was saved from.
     test('a profile under a name of its own says it through its parent '
         '(#3250)', () async {
+      if (!served) return markTestSkipped('the server predates #3250');
       const name = '${prefix}Garage tuned';
       await dio.post<dynamic>(
         '/api/v1/local-presets/import',

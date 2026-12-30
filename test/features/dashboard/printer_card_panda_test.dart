@@ -45,24 +45,6 @@ PrinterStatus _status({
   pandaBreath: panda,
 );
 
-/// The live map the sheet reads the heater from, holding one fixed status.
-class _Statuses extends PrinterStatusesNotifier {
-  _Statuses(this.status, [this.handle]);
-  final PrinterStatus status;
-  final _StatusesHandle? handle;
-  @override
-  Map<int, PrinterStatus> build() {
-    handle?._notifier = this;
-    return {status.id: status};
-  }
-}
-
-/// Lets a test replace the live status while a sheet reads it.
-class _StatusesHandle {
-  _Statuses? _notifier;
-  void set(PrinterStatus status) => _notifier!.state = {status.id: status};
-}
-
 void main() {
   late RecordingCommands commands;
   setUp(() => commands = RecordingCommands());
@@ -73,9 +55,9 @@ void main() {
     double scale = 1.0,
     bool refused = false,
     PrinterCommandsRepository? repo,
-    _StatusesHandle? statuses,
+    FixedStatuses? statuses,
   }) async {
-    // The narrow phone the layout has to fit (docs/dev-environment.md).
+    // The narrow phone the layout has to fit (docs/30-dev-environment.md).
     tester.view.physicalSize = const Size(360, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -93,7 +75,7 @@ void main() {
               repo ?? commands,
             ),
             printerStatusesProvider.overrideWith(
-              () => _Statuses(status, statuses),
+              () => statuses ?? FixedStatuses.of([status]),
             ),
             if (refused)
               controlRefusedProvider(
@@ -187,12 +169,12 @@ void main() {
   });
 
   group('on an offline printer', () {
-    testWidgets('stays on the collapsed card as a row with a switch', (
+    testWidgets('stays on the offline card as a row with a switch', (
       tester,
     ) async {
       await pumpCard(tester, _status(connected: false));
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text(pl.pandaBreath), findsOneWidget);
       expect(find.text('41° → 45° · ${pl.commonAuto}'), findsOneWidget);
 
@@ -354,12 +336,12 @@ void main() {
     testWidgets('follows the heater\'s target until the user edits it', (
       tester,
     ) async {
-      final status = _StatusesHandle();
+      final status = FixedStatuses.of([_status()]);
       await pumpCard(tester, _status(), statuses: status);
       await openSheet(tester);
 
       // Changed elsewhere (the web) while the sheet is open.
-      status.set(
+      status.put(
         _status(
           panda: const PandaBreathState(
             deviceId: 'pb-1',
@@ -374,7 +356,7 @@ void main() {
 
       await tester.tap(byLogId('panda_breath.step_up'));
       await tester.pump();
-      status.set(
+      status.put(
         _status(
           panda: const PandaBreathState(
             deviceId: 'pb-1',
@@ -390,10 +372,10 @@ void main() {
     });
 
     testWidgets('a held editor takes no keyboard focus either', (tester) async {
-      final status = _StatusesHandle();
+      final status = FixedStatuses.of([_status()]);
       await pumpCard(tester, _status(), statuses: status);
       await openSheet(tester);
-      status.set(_status(panda: null));
+      status.put(_status(panda: null));
       await tester.pumpAndSettle();
 
       final step = find.descendant(
@@ -406,11 +388,11 @@ void main() {
     testWidgets('a heater that goes away freezes the target too', (
       tester,
     ) async {
-      final status = _StatusesHandle();
+      final status = FixedStatuses.of([_status()]);
       await pumpCard(tester, _status(), statuses: status);
       await openSheet(tester);
 
-      status.set(_status(panda: null));
+      status.put(_status(panda: null));
       await tester.pumpAndSettle();
       expect(byLogId('panda_breath.set'), findsOneWidget);
       await tester.tap(byLogId('panda_breath.step_up'), warnIfMissed: false);

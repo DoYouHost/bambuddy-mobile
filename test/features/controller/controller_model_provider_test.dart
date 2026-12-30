@@ -10,19 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
 
-/// Live statuses the test can change, as the socket would.
-class _Statuses extends PrinterStatusesNotifier {
-  @override
-  Map<int, PrinterStatus> build() => const {};
-
-  void put(PrinterStatus status) => state = {...state, status.id: status};
-}
-
 void main() {
-  late _Statuses statuses;
+  late FixedStatuses statuses;
 
   ProviderContainer container({List<PrinterWithStatus>? roster}) {
-    statuses = _Statuses();
+    statuses = FixedStatuses();
     final c = ProviderContainer(
       retry: neverRetry,
       overrides: [
