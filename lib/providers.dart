@@ -647,7 +647,9 @@ class ServerProfileNotifier extends Notifier<ServerProfile?> {
         if (ref.mounted) state = next;
       });
 
-  /// "Logout / change server": clear profile and all secrets.
+  /// "Logout / change server": clear profile and all secrets, the login gateway's
+  /// session included: where bambuddy has no login of its own, that session is
+  /// the sign-in. Fixed gateway credentials stay, as the certificates do.
   Future<void> clear() {
     // Both stores are read first: logging out clears the secrets even if this
     // provider is gone by the time its turn comes.
@@ -657,13 +659,23 @@ class ServerProfileNotifier extends Notifier<ServerProfile?> {
     return _writes.run(() async {
       await settings.clearProfile();
       await credentials.clearAll();
-      if (ref.mounted) {
-        ServerReachability.instance.forget();
-        state = null;
-      }
       // The sign-in window keeps its cookies, so that signing in again needs no
-      // typing; after a logout it must not be that easy.
+      // typing; after a logout it must not be that easy. Before the state, which
+      // opens the setup screen: a sign-in started there would lose its own.
       await cookies.clear();
+      if (!ref.mounted) return;
+      try {
+        if (ref.read(edgeAccessProvider) is BrowserSession) {
+          await ref.read(tlsIdentityProvider.notifier).setEdge(null);
+        }
+      } finally {
+        // Everything else is gone by now, so a keystore that refuses must not
+        // leave the app on a server it can no longer sign in to.
+        if (ref.mounted) {
+          ServerReachability.instance.forget();
+          state = null;
+        }
+      }
     });
   }
 }

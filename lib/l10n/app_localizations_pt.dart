@@ -10720,11 +10720,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get errEdgeAccessRequired =>
-      'O servidor está atrás de um gateway de autenticação';
+      'O servidor está atrás de um gateway de início de sessão';
 
   @override
   String get errEdgeAccessRejected =>
-      'O gateway de autenticação recusou a sessão ou as credenciais guardadas';
+      'O gateway de início de sessão recusou a sessão ou as credenciais guardadas';
 
   @override
   String get edgeAccessSetUp => 'Configurar';
@@ -10747,7 +10747,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Os alertas estão desativados. Inicie sessão de novo para os reativar.';
 
   @override
-  String get notifEvtEdgeSession => 'Gateway de autenticação';
+  String get notifEvtEdgeSession => 'Gateway de início de sessão';
 
   @override
   String get notifEvtEdgeSessionDesc =>
@@ -13446,7 +13446,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gatewayWindowFailedCertificate =>
-      'A página não carregou. Esta janela não usa os certificados importados; use credenciais fixas.';
+      'A página não carregou. Esta janela não usa os certificados importados; inicie sessão de outra forma.';
+
+  @override
+  String get gatewayWindowSecure => 'Ligação segura';
+
+  @override
+  String get gatewayWindowNotSecure => 'A ligação não é segura';
 
   @override
   String oidcSignIn(String provider) {
@@ -26922,7 +26928,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gatewayWindowFailedCertificate =>
-      'A página não carregou. Esta janela não usa os certificados importados; use credenciais fixas.';
+      'A página não carregou. Esta janela não usa os certificados importados; entre de outra forma.';
+
+  @override
+  String get gatewayWindowSecure => 'Conexão segura';
+
+  @override
+  String get gatewayWindowNotSecure => 'A conexão não é segura';
 
   @override
   String oidcSignIn(String provider) {

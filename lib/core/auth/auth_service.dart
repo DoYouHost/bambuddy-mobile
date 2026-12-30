@@ -206,16 +206,19 @@ class AuthService {
     String password, {
     required bool? remember,
   }) async {
-    final Response<Map<String, dynamic>> res;
+    final Response<Object?> res;
     try {
-      res = await _dio.post<Map<String, dynamic>>(
+      res = await _dio.post<Object?>(
         '$baseUrl${Endpoints.authLogin}',
         data: {'username': username, 'password': password},
       );
     } on DioException catch (e) {
       // Only in bambuddy's own words: this code wipes the saved password, and a
       // gateway that guards the login alone passes for the server elsewhere.
-      if (e.response?.statusCode == 401 && isServerAnswer(e.response?.data)) {
+      // What it was judged to be outranks how it is worded.
+      if (e.error is! AppApiException &&
+          e.response?.statusCode == 401 &&
+          isServerAnswer(e.response?.data)) {
         throw const AuthException(AppErrorCode.invalidCredentials);
       }
       throw mapDioException(e);
@@ -231,12 +234,15 @@ class AuthService {
 
   /// What `POST /auth/login` and `/auth/oidc/exchange` answer alike.
   Future<LoginResult> _completeLogin(
-    Response<Map<String, dynamic>> res, {
+    Response<Object?> res, {
     required bool? remember,
     String? username,
     String? password,
   }) async {
-    final body = res.data ?? const {};
+    final body = res.data;
+    if (body is! Map<String, dynamic>) {
+      throw const ApiException(AppErrorCode.malformedResponse);
+    }
     if (body['requires_2fa'] == true) {
       // Checked before `access_token`: a server that sent both has not
       // completed a login, whatever the token looks like.
@@ -454,7 +460,8 @@ class AuthService {
     ];
   }
 
-  /// Where to send the browser to sign in with [providerId].
+  /// Where to send the browser to sign in with [providerId]. A server on https
+  /// has its provider there too: the password is typed at that address.
   Future<Uri> oidcAuthorizeUrl(String baseUrl, int providerId) async {
     final path = oidcAuthorizePath(providerId);
     final Object? body;
@@ -466,7 +473,8 @@ class AuthService {
     final raw = body is Map ? body['auth_url'] : null;
     final url = raw is String ? Uri.tryParse(raw) : null;
     if (url == null ||
-        !(url.isScheme('http') || url.isScheme('https')) ||
+        !(url.isScheme('https') ||
+            url.isScheme('http') && Uri.parse(baseUrl).isScheme('http')) ||
         url.host.isEmpty) {
       throw ApiException(
         AppErrorCode.malformedResponse,
@@ -482,9 +490,9 @@ class AuthService {
   /// silent re-login would replay it under this identity. A 401 (code used or
   /// expired) is [AppErrorCode.unauthorized].
   Future<LoginResult> exchangeOidcCode(String baseUrl, String code) async {
-    final Response<Map<String, dynamic>> res;
+    final Response<Object?> res;
     try {
-      res = await _dio.post<Map<String, dynamic>>(
+      res = await _dio.post<Object?>(
         '$baseUrl$oidcExchangePath',
         data: {'oidc_token': code},
       );

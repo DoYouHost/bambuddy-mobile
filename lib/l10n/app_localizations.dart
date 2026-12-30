@@ -21749,8 +21749,20 @@ abstract class AppLocalizations {
   /// In the sign-in window, when the page did not load and the app has an imported certificate.
   ///
   /// In en, this message translates to:
-  /// **'The page did not load. This window does not use your imported certificates; use fixed credentials instead.'**
+  /// **'The page did not load. This window does not use your imported certificates; sign in another way.'**
   String get gatewayWindowFailedCertificate;
+
+  /// Read out for the closed lock next to the address in the sign-in window.
+  ///
+  /// In en, this message translates to:
+  /// **'Secure connection'**
+  String get gatewayWindowSecure;
+
+  /// Read out for the open lock next to the address in the sign-in window, on plain http.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection is not secure'**
+  String get gatewayWindowNotSecure;
 
   /// Button that signs in through the server's own identity provider.
   ///

@@ -1,6 +1,6 @@
 # Bambuddy mobile — Privacy Policy
 
-_Last updated: 30 December 2026_
+_Last updated: 31 December 2026_
 
 Bambuddy mobile is an unofficial, open-source Android companion app for a **self-hosted
 bambuddy server** that manages Bambu Lab 3D printers. It is **not affiliated with,
@@ -87,10 +87,11 @@ whole path is described under [Sending a report](#sending-a-report).
   credentials you enter (a user name and password, a token, or a header name and value) or the
   sign-in cookies the gateway set when you signed in through the app. It is kept in the same
   Keystore-backed encrypted storage and is sent only to your own server's host, over HTTPS.
-  Signing out of bambuddy keeps it, because it belongs to the gateway: remove it in the app's
-  settings.
+  Signing out of bambuddy removes the sign-in cookies. Fixed credentials stay, because they
+  belong to the gateway: remove them in the app's settings.
 - **Cookies of the sign-in window**, set by the gateway and the identity provider you signed
-  in with, so that signing in again needs no typing. They stay in the app's private storage and
+  in with, so that signing in again needs no typing. They stay in the app's private storage,
+  are left out of Android's backup and of the transfer to a new phone, and
   are cleared when you sign out, when you remove the gateway sign-in or replace it with fixed
   credentials, and before you sign in at a different server.
 - **App settings and notification preferences**, stored in local app storage.

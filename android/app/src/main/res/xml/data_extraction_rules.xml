@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later; full_backup_content.xml is the same for older ones.
+     The WebView's folder holds the sign-in window's cookies: whoever restores
+     them is signed in at the gateway and the identity provider. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="root" path="app_webview"/>
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="root" path="app_webview"/>
+    </device-transfer>
+</data-extraction-rules>

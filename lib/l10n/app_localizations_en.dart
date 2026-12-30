@@ -13317,7 +13317,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gatewayWindowFailedCertificate =>
-      'The page did not load. This window does not use your imported certificates; use fixed credentials instead.';
+      'The page did not load. This window does not use your imported certificates; sign in another way.';
+
+  @override
+  String get gatewayWindowSecure => 'Secure connection';
+
+  @override
+  String get gatewayWindowNotSecure => 'Connection is not secure';
 
   @override
   String oidcSignIn(String provider) {

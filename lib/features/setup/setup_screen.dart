@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -215,11 +217,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        refused.code == AppErrorCode.edgeAccessRejected
-            ? l10n.gatewayRefusedTitle
-            : l10n.gatewayBehindTitle,
-        style: t.titleSm,
+      Semantics(
+        liveRegion: true,
+        child: Text(
+          refused.code == AppErrorCode.edgeAccessRejected
+              ? l10n.gatewayRefusedTitle
+              : l10n.gatewayBehindTitle,
+          style: t.titleSm,
+        ),
       ),
       const SizedBox(height: DashSpace.xs),
       Text(refused.host, style: t.monoMicro),
@@ -247,23 +252,6 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   bool get _occupied => _signingIn || ref.read(setupControllerProvider).busy;
 
-  /// The host whose cookies the window may start with; the saved server's to
-  /// begin with. Those of another one are cleared before its first window.
-  late String? _cookieHost = Uri.tryParse(
-    ref.read(serverProfileProvider)?.baseUrl ?? '',
-  )?.host;
-
-  Future<SignInOutcome?> _openWindow(GatewaySignInScreen window) async {
-    if (window.server.host != _cookieHost) {
-      await ref.read(edgeCookieJarProvider).clear();
-      _cookieHost = window.server.host;
-      if (!mounted) return null;
-    }
-    return Navigator.of(
-      context,
-    ).push<SignInOutcome>(MaterialPageRoute(builder: (_) => window));
-  }
-
   Future<void> _signInToGateway(EdgeAccessException refused) async {
     final probed = _probed;
     if (_occupied || probed == null) return;
@@ -272,16 +260,27 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       final controller = ref.read(setupControllerProvider.notifier);
       final server = _guarded(refused, probed);
       var passed = false;
-      final outcome = await _openWindow(
+      var closed = false;
+      // Done once the session is written, or could not be.
+      Completer<void>? keeping;
+      final outcome = await openSignInWindow(
+        context,
         GatewaySignInScreen.gateway(
           server: server,
           afterGateway: (session) async {
-            await controller.keepSession(session);
-            passed = true;
-            return controller.passedGateway('$server');
+            final kept = keeping = Completer<void>();
+            try {
+              await controller.keepSession(session);
+              passed = true;
+            } finally {
+              kept.complete();
+            }
+            return closed ? null : controller.passedGateway('$server');
           },
         ),
       );
+      closed = true;
+      await keeping?.future;
       if (!mounted) return;
       if (outcome?.session case final session?
           when session != ref.read(edgeAccessProvider)) {
@@ -309,7 +308,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       final controller = ref.read(setupControllerProvider.notifier);
       final authorize = await controller.authorizeUrl(provider);
       if (authorize == null || !mounted) return;
-      final outcome = await _openWindow(
+      final outcome = await openSignInWindow(
+        context,
         GatewaySignInScreen.provider(
           server: Uri.parse(base),
           authorize: authorize,

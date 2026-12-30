@@ -272,6 +272,10 @@ void main() {
     await probe(tester);
 
     expect(find.text(pl.gatewayBehindTitle), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text(pl.gatewayBehindTitle)),
+      isSemantics(isLiveRegion: true),
+    );
     expect(find.text('printers.example.com'), findsOneWidget);
     expect(signIn, findsOneWidget);
     expect(fixed, findsOneWidget);
@@ -437,6 +441,37 @@ void main() {
       expect(container.read(edgeAccessProvider), isNull);
     });
 
+    testWidgets('backing out while the session is written still counts it', (
+      tester,
+    ) async {
+      mode = _Mode.gateway;
+      final store = _SlowStore();
+      await pump(
+        tester,
+        providers: [_authentik],
+        extra: [edgeAccessStoreProvider.overrideWithValue(store)],
+      );
+      await probe(tester);
+      await tapInView(tester, signIn);
+      jar.cookies = 'authentik_proxy=a';
+      pages.loaded();
+      await tester.pumpAndSettle();
+      // ignore: deprecated_member_use
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      final before = server.urls.length;
+      store.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text(pl.gatewayBehindTitle), findsNothing);
+      expect(provider, findsOneWidget);
+      expect(
+        server.urls.skip(before).where((u) => u.path.contains('/authorize/')),
+        isEmpty,
+        reason: 'the window it was for is gone',
+      );
+    });
+
     testWidgets('both ways in tapped in one frame open one', (tester) async {
       mode = _Mode.gateway;
       await pump(tester);
@@ -593,6 +628,25 @@ void main() {
       expect(reported, [isA<StateError>()]);
       expect(jar.cleared, 2);
       expect(pages.opened, hasLength(1));
+    });
+
+    testWidgets('of a sign-in given up at another server are cleared', (
+      tester,
+    ) async {
+      // The app was closed in between: only what is on disk is left.
+      final saved = serverProfileOverride(
+        const ServerProfile(baseUrl: _url, authMode: AuthMode.none),
+      );
+      await pump(tester, providers: [_authentik], profile: saved);
+      await probe(tester, 'https://other.example.com');
+      await tapInView(tester, provider);
+      expect(jar.cleared, 1);
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, providers: [_authentik], profile: saved);
+      await probe(tester);
+      await tapInView(tester, provider);
+      expect(jar.cleared, 2);
     });
 
     testWidgets('are kept for the saved one', (tester) async {
@@ -961,6 +1015,17 @@ class _FailingStore extends EdgeAccessStore {
   @override
   Future<void> write(GatewayCredential? access) async =>
       throw StateError('keystore');
+}
+
+/// Holds a write until [gate].
+class _SlowStore extends EdgeAccessStore {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> write(GatewayCredential? access) async {
+    await gate.future;
+    await super.write(access);
+  }
 }
 
 class _Jar implements GatewayCookieJar {

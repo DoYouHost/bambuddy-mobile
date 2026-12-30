@@ -305,6 +305,17 @@ void main() {
       },
     );
 
+    test('asks for no encoding it could not read a refusal in', () async {
+      for (final wanted in ['gzip, deflate, br, zstd', 'br', 'gzip;q=0, br']) {
+        await ask(lease.expose(target()), headers: {'Accept-Encoding': wanted});
+      }
+      expect(heard.map((h) => h['accept-encoding']), [
+        'gzip',
+        'identity',
+        'identity',
+      ]);
+    });
+
     test(
       'a header sent on two lines reaches the upstream as one value',
       () async {
@@ -326,7 +337,7 @@ void main() {
 
         expect(text, startsWith('HTTP/1.1 206'));
         expect(heard.single['range'], 'bytes=0-1, bytes=2-3');
-        expect(heard.single['accept-encoding'], 'gzip, identity');
+        expect(heard.single['accept-encoding'], 'gzip');
       },
     );
 

@@ -9,9 +9,9 @@ import 'connection_banner.dart';
 
 /// Says the gateway stopped accepting the credential (#72) and offers the way out
 /// from the banner: signing in again for a browser session, the form for fixed
-/// credentials. Only while the saved credential is for the host that was
-/// refused: a banner for one the person has since replaced or removed would be
-/// stale news.
+/// credentials. Only while the saved credential is for the host that was refused
+/// and the app is at that host: a banner for one the person has since replaced,
+/// removed or moved away from would be stale news.
 class EdgeSessionBanner extends ConsumerStatefulWidget {
   const EdgeSessionBanner({super.key});
 
@@ -50,7 +50,13 @@ class _EdgeSessionBannerState extends ConsumerState<EdgeSessionBanner> {
   Widget build(BuildContext context) {
     final ended = ref.watch(edgeSessionEndedProvider);
     final saved = ref.watch(edgeAccessProvider);
-    if (ended == null || saved == null || saved.host != ended) {
+    final host = Uri.tryParse(
+      ref.watch(serverProfileProvider.select((p) => p?.baseUrl)) ?? '',
+    )?.host;
+    if (ended == null ||
+        saved == null ||
+        saved.host != ended ||
+        host != ended) {
       return const SizedBox.shrink();
     }
     final l10n = AppLocalizations.of(context);

@@ -61,6 +61,9 @@ void main() {
   final answers = <String, _Reply>{};
   late _Reply everything;
 
+  /// Whether a request without [_token] is refused by a gateway in front.
+  var guarded = false;
+
   /// '<method> <path>' of every request, and the headers of the last one.
   final heard = <String>[];
   final portalHeard = <String>[];
@@ -91,6 +94,7 @@ void main() {
     answers.clear();
     heard.clear();
     portalHeard.clear();
+    guarded = false;
     everything = _json(404, {'detail': 'Not Found'});
 
     Future<HttpServer> bind() => HttpServer.bindSecure(
@@ -108,7 +112,11 @@ void main() {
     server.listen((request) async {
       heard.add('${request.method} ${request.uri.path}');
       lastHeaders = request.headers;
-      final reply = answers[request.uri.path] ?? everything;
+      final passed =
+          !guarded || request.headers.value('cf-access-client-id') != null;
+      final reply = passed
+          ? answers[request.uri.path] ?? everything
+          : refusals()['Tinyauth']!;
       final response = request.response..statusCode = reply.status;
       response.headers.set('content-type', reply.type);
       reply.headers.forEach(response.headers.set);
@@ -540,6 +548,32 @@ void main() {
       expect(refused?.code, AppErrorCode.edgeAccessRequired);
     });
 
+    test('nor is it one as the answer to a range', () async {
+      install();
+      behind(_text(206, 'text/html'));
+      final (status, _, refused) = await fetch(headers: {'Range': 'bytes=0-'});
+      expect(status, 502);
+      expect(refused?.code, AppErrorCode.edgeAccessRequired);
+    });
+
+    test('a refusal cut off half-way is a failure, not an empty 200', () async {
+      final raw = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(raw.close);
+      raw.listen((socket) {
+        socket.listen((_) async {
+          socket.write(
+            'HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\n'
+            'Content-Length: 100\r\n\r\n{"det',
+          );
+          await socket.flush();
+          socket.destroy();
+        }, onError: (_) {});
+      });
+      base = 'http://127.0.0.1:${raw.port}';
+      final (status, body, refused) = await fetch();
+      expect((status, body, refused), (502, '', null));
+    });
+
     test('a lease presents what is in force when it is taken', () async {
       install();
       final older = await LoopbackProxy.lease();
@@ -550,8 +584,8 @@ void main() {
     });
 
     test('a saved http address the server moves to https', () async {
-      // The credential went along on the https hop only, so that is the address
-      // to ask, and the answer is about the credential.
+      // A request goes with the credential of the address it starts at, so this
+      // one arrived without, however good the credential is.
       final secure = base;
       final plain = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => plain.close(force: true));
@@ -559,11 +593,12 @@ void main() {
         request.response.redirect(Uri.parse('$secure${request.uri}'));
       });
       base = 'http://127.0.0.1:${plain.port}';
+      behindNothing();
+      guarded = true;
       install(_token);
-      behind(refusals()['Tinyauth']!);
       final (status, _, refused) = await fetch();
       expect(status, 502);
-      expect(refused?.code, AppErrorCode.edgeAccessRejected);
+      expect(refused?.code, AppErrorCode.edgeAccessRequired);
       expect(refused?.httpsPort, Uri.parse(secure).port);
     });
 

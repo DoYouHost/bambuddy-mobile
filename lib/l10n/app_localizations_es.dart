@@ -13488,7 +13488,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get gatewayWindowFailedCertificate =>
-      'La página no se ha cargado. Esta ventana no usa tus certificados importados; usa credenciales fijas.';
+      'La página no se ha cargado. Esta ventana no usa tus certificados importados; inicia sesión de otra forma.';
+
+  @override
+  String get gatewayWindowSecure => 'Conexión segura';
+
+  @override
+  String get gatewayWindowNotSecure => 'La conexión no es segura';
 
   @override
   String oidcSignIn(String provider) {

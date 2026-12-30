@@ -8,7 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'contract_harness.dart';
 
-/// OIDC sign-in, as far as a server with no identity provider can answer.
+/// OIDC sign-in, as far as a server can answer without an identity provider to
+/// send anybody to.
 void main() {
   group('oidc contract', skip: contractSkipReason, () {
     late Dio dio;
@@ -28,6 +29,49 @@ void main() {
       expect(
         await auth.oidcProviders(contractBaseUrl),
         hasLength((raw.data! as List).length),
+      );
+    });
+
+    test('a configured provider is offered, and authorize knows it', () async {
+      final admin = await authenticatedDio();
+      final created = await admin.post<Map<String, dynamic>>(
+        oidcProvidersPath,
+        data: {
+          'name': 'Contract provider',
+          // Reserved and never resolves (RFC 2606).
+          'issuer_url': 'https://idp.invalid',
+          'client_id': 'contract',
+          'client_secret': 'contract-secret',
+          'is_autologin': true,
+        },
+      );
+      final id = created.data!['id'] as int;
+      addTearDown(() => admin.delete<Object?>('$oidcProvidersPath/$id'));
+
+      final offered = (await auth.oidcProviders(
+        contractBaseUrl,
+      )).singleWhere((p) => p.id == id);
+      expect(offered.name, 'Contract provider');
+      expect(offered.hasIcon, isFalse);
+      final raw = await dio.get<List<dynamic>>(
+        '$contractBaseUrl$oidcProvidersPath',
+      );
+      final entry = raw.data!.cast<Map<String, dynamic>>().singleWhere(
+        (p) => p['id'] == id,
+      );
+      // Unknown to the servers before #1589.
+      expect(offered.isAutologin, entry['is_autologin'] ?? false);
+
+      // The server gets as far as asking the provider, which is not there.
+      await expectLater(
+        auth.oidcAuthorizeUrl(contractBaseUrl, id),
+        throwsA(
+          isA<AppApiException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            allOf(isNotNull, isNot(404), isNot(401)),
+          ),
+        ),
       );
     });
 

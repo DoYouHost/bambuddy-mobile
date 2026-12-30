@@ -43,6 +43,14 @@ List<int> _fixture(String name) =>
 
 CustomCa _ca() => CustomCa.parse('ca.pem', _fixture('ca.pem'))!;
 
+/// Keeps what it was given: a removal fails.
+class _StuckStore extends EdgeAccessStore {
+  @override
+  Future<void> write(GatewayCredential? access) async {
+    if (access == null) throw StateError('keystore');
+  }
+}
+
 void main() {
   late SharedPreferences prefs;
   late ProviderContainer container;
@@ -395,23 +403,71 @@ void main() {
     ));
   });
 
-  test('signing out keeps it, as it belongs to the proxy', () async {
-    final storage = NamespacedSecureStorage.install();
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
-    container = ProviderContainer(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-    );
-    addTearDown(container.dispose);
-    await notifier().setEdge(_token);
-    await container.read(credentialsStoreProvider).writeApiKey('bb_secret');
+  group('signing out of a gateway session', () {
+    final session = BrowserSession.fromHeader(
+      host: 'printers.example.com',
+      header: 'proxy=1',
+    )!;
 
-    await container.read(serverProfileProvider.notifier).clear();
+    test('removes it with the marks of its ending', () async {
+      await start();
+      await notifier().setEdge(session);
+      await SettingsRepository(prefs).saveEdgeSessionEnded(session.host);
+      expect(presentedEdgeAccess(), session);
 
-    expect(await container.read(credentialsStoreProvider).readApiKey(), isNull);
-    expect(await loadEdgeAccess(SettingsRepository(prefs)), _token);
-    expect(storage.namespaces.keys, containsAll(['', 'edge_access']));
+      await container.read(serverProfileProvider.notifier).clear();
+
+      expect(container.read(edgeAccessProvider), isNull);
+      expect(presentedEdgeAccess(), isNull);
+      expect(await loadEdgeAccess(SettingsRepository(prefs)), isNull);
+      expect(await EdgeAccessStore().read(), isNull);
+      expect(SettingsRepository(prefs).loadEdgeSessionEnded(), isNull);
+    });
+
+    test('signs out even when it cannot be removed', () async {
+      final store = _StuckStore();
+      await start([edgeAccessStoreProvider.overrideWithValue(store)]);
+      await notifier().setEdge(session);
+      await container
+          .read(serverProfileProvider.notifier)
+          .save(
+            const ServerProfile(
+              baseUrl: 'https://printers.example.com',
+              authMode: AuthMode.none,
+            ),
+          );
+
+      await expectLater(
+        container.read(serverProfileProvider.notifier).clear(),
+        throwsStateError,
+      );
+      expect(container.read(serverProfileProvider), isNull);
+    });
   });
+
+  test(
+    'signing out keeps fixed credentials, which belong to the proxy',
+    () async {
+      final storage = NamespacedSecureStorage.install();
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+      container = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(container.dispose);
+      await notifier().setEdge(_token);
+      await container.read(credentialsStoreProvider).writeApiKey('bb_secret');
+
+      await container.read(serverProfileProvider.notifier).clear();
+
+      expect(
+        await container.read(credentialsStoreProvider).readApiKey(),
+        isNull,
+      );
+      expect(await loadEdgeAccess(SettingsRepository(prefs)), _token);
+      expect(storage.namespaces.keys, containsAll(['', 'edge_access']));
+    },
+  );
 
   test('a background isolate presents the stored credential', () async {
     // The foreground service, the notification buttons and the watch relay

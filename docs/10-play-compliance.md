@@ -103,7 +103,7 @@ asset rows are n/a.
 | Runtime_Permissions | Asked when the feature is used | manual | notifications at onboarding, camera at the scanner |
 | Graceful_Degradation | Works on a denied permission | manual | |
 | Sensitive_Data_Storage | Secrets in internal storage | manual | `flutter_secure_storage` only (AGENTS.md "Stop and ask: security") |
-| Sensitive_Data_Storage (sign-in window) | Gateway credentials only in `flutter_secure_storage`; the window's cookies cleared as the privacy policy says | test | `setup_oidc_test.dart`, `gateway_sign_in_test.dart` |
+| Sensitive_Data_Storage (sign-in window) | Gateway credentials only in `flutter_secure_storage`; the window's cookies cleared as the privacy policy says and kept out of the backup | test | `setup_oidc_test.dart`, `edge_access_setup_test.dart`, `compliance_test.dart` |
 | Sensitive_Data_Logging | No personal data logged | manual | `docs/10-diagnostics-log.md` |
 | Component_Export | `android:exported` set explicitly | test | `compliance_test.dart` |
 | Network_Security_Traffic | All traffic over TLS | **deliberate** | `usesCleartextTraffic="true"`: self-hosted servers on plain HTTP in a LAN (AGENTS.md) |

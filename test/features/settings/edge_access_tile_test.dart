@@ -273,31 +273,32 @@ void main() {
     expect(_sheet, findsNothing);
   });
 
-  testWidgets('cookies that cannot be cleared are reported, not waited for', (
+  testWidgets('a session saved during the removal keeps its cookies', (
     tester,
   ) async {
-    final reported = <Object>[];
-    await runZonedGuarded(() async {
-      // Made in here: an error does not cross into another zone.
-      final jar = _GatedJar();
-      await pump(
-        tester,
-        saved: BrowserSession.fromHeader(
-          host: 'printers.example.com',
-          header: 's=1',
-        ),
-        extra: [edgeCookieJarProvider.overrideWithValue(jar)],
-      );
-      await openSheet(tester);
-      await remove(tester);
-      // Until it waits for the store: an error nobody listens for yet is lost.
-      await tester.pump(const Duration(seconds: 1));
-      jar.gate.completeError(PlatformException(code: 'webview'));
-      await tester.pumpAndSettle();
-    }, (error, _) => reported.add(error));
-    expect(reported, [isA<PlatformException>()]);
-    expect(_sheet, findsNothing);
-    expect(container.read(edgeAccessProvider), isNull);
+    BrowserSession session(String cookie) => BrowserSession.fromHeader(
+      host: 'printers.example.com',
+      header: cookie,
+    )!;
+    final jar = _GatedJar();
+    final store = _GatedStore(removals: true);
+    await pump(
+      tester,
+      saved: session('s=1'),
+      extra: [
+        edgeCookieJarProvider.overrideWithValue(jar),
+        edgeAccessStoreProvider.overrideWithValue(store),
+      ],
+    );
+    await openSheet(tester);
+    await remove(tester);
+    unawaited(
+      container.read(tlsIdentityProvider.notifier).setEdge(session('s=2')),
+    );
+    store.open();
+    await tester.pumpAndSettle();
+    expect(container.read(edgeAccessProvider), session('s=2'));
+    expect(jar.asked, 0);
   });
 
   testWidgets('a form for another host shows nothing of the saved one', (
@@ -548,6 +549,7 @@ class _GatedStore extends EdgeAccessStore {
 /// A cookie store whose clearing waits for [gate].
 class _GatedJar implements GatewayCookieJar {
   final gate = Completer<void>();
+  var asked = 0;
 
   @override
   Future<String?> header(Uri url) async => null;
@@ -556,5 +558,8 @@ class _GatedJar implements GatewayCookieJar {
   Future<void> flush() async {}
 
   @override
-  Future<void> clear() => gate.future;
+  Future<void> clear() {
+    asked++;
+    return gate.future;
+  }
 }

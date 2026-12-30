@@ -75,6 +75,8 @@
         android:name=".BambuddyApplication"
         android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/full_backup_content"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

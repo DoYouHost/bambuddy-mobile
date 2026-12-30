@@ -10766,20 +10766,20 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get notifEvtEdgeSessionDesc =>
-      'Když přihlašovací brána přestane přijímat přihlášení nebo pevné údaje aplikace a přestanou chodit upozornění';
+      'Když přihlašovací brána přestane přijímat přihlášení nebo stálé údaje aplikace a přestanou chodit upozornění';
 
   @override
   String get edgeSessionBanner => 'Přihlášení k bráně vypršelo';
 
   @override
-  String get notifEdgeTokenTitle => 'Brána odmítla pevné údaje';
+  String get notifEdgeTokenTitle => 'Brána odmítla stálé údaje';
 
   @override
   String get notifEdgeTokenBody =>
-      'Upozornění jsou vypnutá. Pro jejich obnovení nahraďte pevné údaje.';
+      'Upozornění jsou vypnutá. Pro jejich obnovení nahraďte stálé údaje.';
 
   @override
-  String get edgeTokenBanner => 'Brána odmítla pevné údaje';
+  String get edgeTokenBanner => 'Brána odmítla stálé údaje';
 
   @override
   String get amsUnloadAll => 'Vysunout vše';
@@ -13445,7 +13445,13 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get gatewayWindowFailedCertificate =>
-      'Stránka se nenačetla. Toto okno nepoužívá importované certifikáty, použijte pevné údaje.';
+      'Stránka se nenačetla. Toto okno nepoužívá importované certifikáty, přihlaste se jiným způsobem.';
+
+  @override
+  String get gatewayWindowSecure => 'Zabezpečené připojení';
+
+  @override
+  String get gatewayWindowNotSecure => 'Připojení není zabezpečené';
 
   @override
   String oidcSignIn(String provider) {

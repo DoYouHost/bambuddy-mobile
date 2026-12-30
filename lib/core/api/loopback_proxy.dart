@@ -36,8 +36,8 @@ bool needsLoopbackBridge(Uri url) =>
 ///   128-bit random path, and a request for any other path, or for a `Host` that
 ///   is not the loopback address it listens on (DNS rebinding), is a 404;
 /// * GET and HEAD only, and a request is answered from exactly one upstream URL
-///   with the headers it was registered with, never with what the caller sent
-///   but `Range`.
+///   with the headers it was registered with; of what the caller sent only
+///   `Range` goes on, and whether it takes gzip.
 class LoopbackProxy {
   LoopbackProxy._(this._server);
 
@@ -57,12 +57,13 @@ class LoopbackProxy {
   /// [LoopbackLease.release] when the thing that was exposed is gone.
   static Future<LoopbackLease> lease() async {
     _leases++;
+    final starting = _starting ??= _start();
     try {
-      final proxy = await (_starting ??= _start());
-      return LoopbackLease._(proxy);
+      return LoopbackLease._(await starting);
     } catch (_) {
       _leases--;
-      _starting = null;
+      // Another lease may have started afresh by now.
+      if (identical(_starting, starting)) _starting = null;
       rethrow;
     }
   }
@@ -158,8 +159,18 @@ class LoopbackProxy {
   static String? _joined(HttpHeaders headers, String name) =>
       headers[name]?.join(', ');
 
+  /// Whether an `Accept-Encoding` takes gzip. One with a weight counts as not:
+  /// it may be zero, and the bytes as they are always do.
+  static final _takesGzip = RegExp(
+    r'(^|,)\s*gzip\s*(,|$)',
+    caseSensitive: false,
+  );
+
   Future<void> _forward(HttpRequest request, _Route route) async {
     final HttpClientResponse answer;
+    // Read here because it tells whose refusal it is.
+    Uint8List? refusal;
+    var refused = false;
     try {
       final upstream = await route.lease._client.openUrl(
         request.method,
@@ -170,24 +181,28 @@ class LoopbackProxy {
       if (range != null) upstream.headers.set(HttpHeaders.rangeHeader, range);
       // What the caller can take, not what `dart:io` would ask for on its own: a
       // media player asks for the bytes as they are, a page for gzip, and is told
-      // which it got by the `Content-Encoding` that is passed back.
+      // which it got by the `Content-Encoding` that is passed back. Nothing but
+      // gzip, which is what a refusal can be read in here.
+      final accepted = _joined(
+        request.headers,
+        HttpHeaders.acceptEncodingHeader,
+      );
       upstream.headers.set(
         HttpHeaders.acceptEncodingHeader,
-        _joined(request.headers, HttpHeaders.acceptEncodingHeader) ??
-            'identity',
+        accepted != null && _takesGzip.hasMatch(accepted) ? 'gzip' : 'identity',
       );
       answer = await upstream.close();
+      refused = answer.statusCode == 401 || answer.statusCode == 403;
+      if (refused) refusal = await _refusalOf(answer);
     } on Object {
-      // Nothing came back at all: the caller is told so, not handed an empty 200.
+      // Nothing came back, or not all of a refusal: the caller is told so, not
+      // handed an empty 200.
       request.response.statusCode = HttpStatus.badGateway;
       return;
     }
 
     final response = request.response;
     final status = answer.statusCode;
-    final refused = status == 401 || status == 403;
-    // Read here because it tells whose refusal it is.
-    final refusal = refused ? await _refusalOf(answer) : null;
     if (!await _isServers(route, answer, refusal)) {
       if (!refused) unawaited(answer.listen(null).cancel());
       response.statusCode = HttpStatus.badGateway;
@@ -264,14 +279,18 @@ class LoopbackProxy {
     );
     final server = saved.replace(scheme: reached.scheme, port: reached.port);
     final credential = route.lease._credential;
-    final sent = credential != null && credential.appliesTo(reached)
+    // By where the request started: the client adds it there and at no redirect.
+    final sent = credential != null && credential.appliesTo(route.url)
         ? credential
         : null;
     // Nothing fetched through here is a page, so one is a sign-in even where no
     // credential was sent.
     final page =
         answer.headers.contentType?.mimeType == ContentType.html.mimeType;
-    if (!(page && answer.statusCode == HttpStatus.ok) &&
+    final whole =
+        answer.statusCode == HttpStatus.ok ||
+        answer.statusCode == HttpStatus.partialContent;
+    if (!(page && whole) &&
         !gatewayCheck.isSuspect(
           status: answer.statusCode,
           html: page,

@@ -472,8 +472,8 @@ never loads that page, which would spend the single-use code. It is read only fr
 frame, at the server's own address or at that of the `redirect_uri` the server named, so an
 address that only looks like it gives nothing. Which page sent the person there is not
 checked, and cannot be: the server does not tie the code to whoever started the sign-in, in a
-browser either. A code without a session the gateway accepts is dropped and the window starts
-over. A `redirect_uri` on `localhost` means bambuddy's external URL is not set, and the app says so before opening it.
+browser either. A code without a session the gateway accepts is dropped and the window says
+it failed, with Retry. A `redirect_uri` on `localhost` means bambuddy's external URL is not set, and the app says so before opening it.
 
 **A browser session ends**, and alerts, the ongoing notification, widgets and the watch stop
 until the person signs in again (24 h is Cloudflare's default); the setup screen says so. Fixed
@@ -528,8 +528,11 @@ started with.
   expiry is read from the token (`jwtExpiry`), never taken on faith.
 - **The window's cookies are kept**, so signing in again needs no typing while the provider
   remembers the person. They are cleared on sign-out (`ServerProfileNotifier.clear`), when the
-  session is removed or replaced by fixed credentials, and before the first sign-in at another
-  host than the saved server's. The store writes to disk in batches, so a sign-in and a clear
+  session is removed or replaced by fixed credentials, and before the window opens for another
+  host than it was last opened for (`openSignInWindow`; the host is kept on disk, as the cookies
+  are). They are excluded from Android's backup and device transfer
+  (`res/xml/data_extraction_rules.xml`, `full_backup_content.xml`); a new phone signs in anew.
+  The store writes to disk in batches, so a sign-in and a clear
   both flush: a process killed in between would lose the one or undo the other.
   `EdgeCookiesTest` runs the native half against a real WebView on the emulator
   (`just test-device`).
@@ -577,7 +580,9 @@ re-login, whose own 401 **wipes the saved password**. So `GatewayCheck` (app-sha
 
 **Storage.** The secrets go to `flutter_secure_storage` under a namespace of their own
 (`edge_access`), like the client certificate: outside the `deleteAll` a sign-out runs,
-because the credential belongs to the proxy and not to the account. The flag
+because fixed credentials belong to the proxy and not to the account. A browser session does
+not outlive a sign-out (`ServerProfileNotifier.clear` removes it): on a server without a login of
+its own it is the only sign-in there is. The flag
 `has_edge_access` in preferences lets `loadEdgeAccess` skip secure storage when there is
 none. It is part of `TlsIdentity`, so `setEdge`, `setAll` and the others share the queued,
 undoable `_change`: writes before deletes, a secret before its flag, undo in reverse.

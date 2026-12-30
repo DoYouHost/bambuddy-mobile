@@ -1032,6 +1032,65 @@ void main() {
     });
   });
 
+  test('a login answered with something else is malformed', () async {
+    for (final body in <Object>[
+      '<html>',
+      ['list'],
+    ]) {
+      adapter.onPost(
+        '$baseUrl/api/v1/auth/login',
+        (s) => s.reply(200, body),
+        data: {'username': 'ann', 'password': 'pw'},
+      );
+      await expectLater(
+        service.login(baseUrl: baseUrl, username: 'ann', password: 'pw'),
+        throwsA(
+          isA<ApiException>().having(
+            (e) => e.code,
+            'code',
+            AppErrorCode.malformedResponse,
+          ),
+        ),
+        reason: '$body',
+      );
+    }
+    expect(store.jwt, isNull);
+  });
+
+  test(
+    "a gateway's 401 in bambuddy's words keeps the saved password",
+    () async {
+      // Judged a gateway by where it was sent, whatever its body says.
+      const url = '$baseUrl/api/v1/auth/login';
+      await store.writeRememberedLogin('ann', 'pw');
+      final options = RequestOptions(path: url);
+      adapter.onPost(
+        url,
+        (s) => s.throws(
+          401,
+          DioException(
+            requestOptions: options,
+            error: const EdgeAccessException(
+              AppErrorCode.edgeAccessRequired,
+              host: 'server.local',
+            ),
+            response: Response<Object?>(
+              requestOptions: options,
+              statusCode: 401,
+              data: {'detail': 'Not authenticated'},
+            ),
+          ),
+        ),
+        data: {'username': 'ann', 'password': 'pw'},
+      );
+      await expectLater(
+        service.silentReLogin(baseUrl),
+        throwsA(isA<EdgeAccessException>()),
+      );
+      expect(await store.readRememberedLogin(), isNotNull);
+    },
+  );
+
   group('OIDC', () {
     const providers = '$baseUrl$oidcProvidersPath';
     const authorize = '$baseUrl/api/v1/auth/oidc/authorize/2';
@@ -1141,6 +1200,7 @@ void main() {
         {'auth_url': 'https:///no-host'},
         {'auth_url': 'http://['},
         'text',
+        ['list'],
       ]) {
         adapter.onGet(authorize, (s) => s.reply(200, body));
         await expectLater(
@@ -1150,6 +1210,29 @@ void main() {
         );
       }
     });
+
+    test(
+      'a server on https does not send a password over plain http',
+      () async {
+        const secure = 'https://server.local';
+        const plain = {'auth_url': 'http://idp.example/a'};
+        adapter
+          ..onGet(
+            '$secure/api/v1/auth/oidc/authorize/2',
+            (s) => s.reply(200, plain),
+          )
+          ..onGet(authorize, (s) => s.reply(200, plain));
+        await expectLater(
+          service.oidcAuthorizeUrl(secure, 2),
+          apiError(AppErrorCode.malformedResponse),
+        );
+        // One on plain http itself has its provider there too.
+        expect(
+          await service.oidcAuthorizeUrl(baseUrl, 2),
+          Uri.parse('http://idp.example/a'),
+        );
+      },
+    );
 
     test('an unknown provider or a dead identity provider', () async {
       for (final status in [404, 502]) {
@@ -1192,10 +1275,12 @@ void main() {
     });
 
     test('a malformed exchange answer stores nothing', () async {
-      for (final body in <Map<String, Object?>>[
-        {},
+      for (final body in <Object>[
+        <String, Object?>{},
         {'access_token': ''},
         {'requires_2fa': true},
+        '<html>',
+        ['list'],
       ]) {
         onExchange((s) => s.reply(200, body));
         await expectLater(

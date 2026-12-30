@@ -12734,7 +12734,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gatewayRemoveTitle => '要移除登录吗？';
 
   @override
-  String get gatewayWindowFailedCertificate => '页面未能加载。此窗口不使用你导入的证书，请改用固定凭据。';
+  String get gatewayWindowFailedCertificate => '页面未能加载。此窗口不使用你导入的证书，请改用其他方式登录。';
+
+  @override
+  String get gatewayWindowSecure => '连接安全';
+
+  @override
+  String get gatewayWindowNotSecure => '连接不安全';
 
   @override
   String oidcSignIn(String provider) {

@@ -2,6 +2,7 @@ package page.codeberg.morganmlgman.bambuddy_mobile
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.webkit.CookieManager
 
 /**
@@ -24,7 +25,13 @@ object EdgeCookies {
     fun flush(done: () -> Unit) {
         val main = Handler(Looper.getMainLooper())
         Thread {
-            CookieManager.getInstance().flush()
+            try {
+                CookieManager.getInstance().flush()
+            } catch (e: Exception) {
+                // Uncaught on a thread of its own it would end the app, and the caller would wait
+                // for ever: a WebView being updated or switched off throws here.
+                Log.w("EdgeCookies", "cookies not flushed", e)
+            }
             main.post(done)
         }.start()
     }

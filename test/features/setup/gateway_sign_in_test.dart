@@ -512,6 +512,76 @@ void main() {
     expect(popped.single!.session!.cookies, 's=1');
   });
 
+  testWidgets('a page that fails during the next step can be tried again', (
+    tester,
+  ) async {
+    final next = Completer<Uri?>();
+    var tries = 0;
+    final popped = await open(
+      tester,
+      GatewaySignInScreen.gateway(
+        server: _server,
+        afterGateway: (_) => tries++ == 0 ? next.future : Future.value(),
+      ),
+    );
+    jar.value = 's=1';
+    pages.loaded();
+    await tester.pump();
+    pages.failed();
+    next.complete(null);
+    await tester.pumpAndSettle();
+    expect(popped, isEmpty);
+
+    await tester.tap(byLogId('gateway_sign_in.retry'));
+    await tester.pump();
+    pages.loaded();
+    await tester.pumpAndSettle();
+    expect(popped.single!.session!.cookies, 's=1');
+  });
+
+  testWidgets('a page that was replaced is not listened to', (tester) async {
+    final popped = await open(
+      tester,
+      GatewaySignInScreen.gateway(
+        server: _server,
+        afterGateway: (_) async => _authorize,
+      ),
+    );
+    final first = pages.navigate;
+    final firstOpened = pages.opened;
+    final firstFailed = pages.failed;
+    jar.value = 's=1';
+    pages.loaded();
+    await tester.pumpAndSettle();
+    expect(pages.starts.last, _authorize);
+
+    expect(first(at('/')), isFalse);
+    expect(first(at('/login#oidc_token=old')), isFalse);
+    firstOpened(at('/'));
+    firstFailed();
+    await tester.pumpAndSettle();
+    expect(popped, isEmpty);
+    expect(find.text('auth.example.com'), findsOneWidget);
+    expect(find.text('page'), findsOneWidget);
+
+    pages.navigate(at('/login#oidc_token=new'));
+    await tester.pumpAndSettle();
+    expect((popped.single!.oidc! as OidcReturnCode).code, 'new');
+  });
+
+  testWidgets('the lock says in words what it shows', (tester) async {
+    await open(tester, gateway);
+    expect(find.bySemanticsLabel(pl.gatewayWindowSecure), findsOneWidget);
+    await open(
+      tester,
+      GatewaySignInScreen.provider(
+        server: Uri.parse('http://192.168.1.5:8000'),
+        authorize: Uri.parse('http://192.168.1.6:9000/authorize'),
+      ),
+    );
+    expect(find.bySemanticsLabel(pl.gatewayWindowNotSecure), findsOneWidget);
+  });
+
   testWidgets('a page that cannot load offers to try again', (tester) async {
     final popped = await open(tester, gateway);
     jar.value = 's=1';

@@ -134,9 +134,10 @@ class _GatewaySignInScreenState extends ConsumerState<GatewaySignInScreen> {
             final next = _oidc == null
                 ? await widget.afterGateway?.call(session)
                 : null;
-            // Only now: had that thrown, the next page tries once more.
-            _session = session;
             if (gone()) return;
+            // Only now: had that thrown, or the page failed meanwhile, the next
+            // page tries once more.
+            _session = session;
             if (next != null && _oidc == null) {
               _open(next);
               return;
@@ -255,6 +256,9 @@ class _GatewaySignInScreenState extends ConsumerState<GatewaySignInScreen> {
     final l10n = AppLocalizations.of(context);
     final t = DashTokens.of(context);
     final builder = ref.watch(signInPageProvider) ?? _webView;
+    // A page that was replaced may still report what it was doing.
+    final attempt = _attempt;
+    bool current() => attempt == _attempt;
     return DashBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
@@ -266,6 +270,9 @@ class _GatewaySignInScreenState extends ConsumerState<GatewaySignInScreen> {
                 _secure ? Icons.lock_outline : Icons.lock_open_outlined,
                 size: DashIcon.sm,
                 color: t.textSecondary,
+                semanticLabel: _secure
+                    ? l10n.gatewayWindowSecure
+                    : l10n.gatewayWindowNotSecure,
               ),
               const SizedBox(width: DashSpace.sm),
               Expanded(
@@ -294,10 +301,11 @@ class _GatewaySignInScreenState extends ConsumerState<GatewaySignInScreen> {
                 key: ValueKey(_attempt),
                 child: builder(
                   _start,
-                  onNavigate: _onNavigate,
-                  onOpened: _onOpened,
-                  onLoaded: _advance,
-                  onFailed: _onFailed,
+                  onNavigate: (url, {mainFrame = true}) =>
+                      current() && _onNavigate(url, mainFrame: mainFrame),
+                  onOpened: (url) => current() ? _onOpened(url) : null,
+                  onLoaded: () => current() ? _advance() : null,
+                  onFailed: () => current() ? _onFailed() : null,
                 ),
               ),
       ),

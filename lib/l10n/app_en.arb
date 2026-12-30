@@ -10271,9 +10271,17 @@
   },
   "gatewayRemove": "Remove sign-in",
   "gatewayRemoveTitle": "Remove sign-in?",
-  "gatewayWindowFailedCertificate": "The page did not load. This window does not use your imported certificates; use fixed credentials instead.",
+  "gatewayWindowFailedCertificate": "The page did not load. This window does not use your imported certificates; sign in another way.",
   "@gatewayWindowFailedCertificate": {
     "description": "In the sign-in window, when the page did not load and the app has an imported certificate."
+  },
+  "gatewayWindowSecure": "Secure connection",
+  "@gatewayWindowSecure": {
+    "description": "Read out for the closed lock next to the address in the sign-in window."
+  },
+  "gatewayWindowNotSecure": "Connection is not secure",
+  "@gatewayWindowNotSecure": {
+    "description": "Read out for the open lock next to the address in the sign-in window, on plain http."
   },
   "oidcSignIn": "Sign in with {provider}",
   "@oidcSignIn": {

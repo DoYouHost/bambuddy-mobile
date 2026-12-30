@@ -13543,7 +13543,13 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get gatewayWindowFailedCertificate =>
-      'Strona się nie załadowała. To okno nie używa zaimportowanych certyfikatów, więc użyj stałych danych.';
+      'Strona się nie załadowała. To okno nie używa zaimportowanych certyfikatów, więc zaloguj się w inny sposób.';
+
+  @override
+  String get gatewayWindowSecure => 'Bezpieczne połączenie';
+
+  @override
+  String get gatewayWindowNotSecure => 'Połączenie nie jest bezpieczne';
 
   @override
   String oidcSignIn(String provider) {

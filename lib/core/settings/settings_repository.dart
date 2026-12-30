@@ -81,6 +81,7 @@ class SettingsRepository {
   static const _edgeSessionEndedKey = 'edge_session_ended';
   static const _edgeSessionNotifiedKey = 'edge_session_notified';
   static const _edgeSessionEndedAtKey = 'edge_session_ended_at';
+  static const _signInCookieHostKey = 'sign_in_cookie_host';
 
   final SharedPreferences _prefs;
 
@@ -244,6 +245,14 @@ class SettingsRepository {
   Future<void> saveEdgeSessionNotified(String? host) => host == null
       ? _prefs.remove(_edgeSessionNotifiedKey)
       : _prefs.setString(_edgeSessionNotifiedKey, host);
+
+  /// The host the sign-in window was last opened for, whose cookies it holds. On
+  /// disk because the cookies are: a sign-in given up and the app closed leave
+  /// them there. Null on an install that has not opened one since.
+  String? loadSignInCookieHost() => _prefs.getString(_signInCookieHostKey);
+
+  Future<void> saveSignInCookieHost(String host) =>
+      _prefs.setString(_signInCookieHostKey, host);
 
   /// Whether the guided tour still has to run on its own. Absent on an install
   /// that has not met it either way; see [markTourDue] and

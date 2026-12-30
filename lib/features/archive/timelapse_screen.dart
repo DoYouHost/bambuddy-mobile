@@ -68,8 +68,8 @@ enum _Failure {
   /// The server hands the bytes over on demand, yet the player never started.
   stalled,
 
-  /// The login gateway refused the request (#72), and the player was not
-  /// started: it would have followed the redirect with the credential.
+  /// The login gateway refused the request (#72); the player only sees that
+  /// nothing came.
   access,
 }
 

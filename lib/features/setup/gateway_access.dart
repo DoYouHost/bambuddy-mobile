@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_gateway/app_gateway.dart';
 import 'package:app_gateway_ui/app_gateway_ui.dart';
@@ -62,14 +60,33 @@ Future<bool> openGatewayForm(
   );
 }
 
+/// Opens [window] over cookies of its own server only: those of another one are
+/// cleared first. Null when the person backed out of it, or left meanwhile.
+Future<SignInOutcome?> openSignInWindow(
+  BuildContext context,
+  GatewaySignInScreen window,
+) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final settings = container.read(settingsRepositoryProvider);
+  final host = window.server.host;
+  final held =
+      settings.loadSignInCookieHost() ??
+      Uri.tryParse(container.read(serverProfileProvider)?.baseUrl ?? '')?.host;
+  if (held != host) await container.read(edgeCookieJarProvider).clear();
+  await settings.saveSignInCookieHost(host);
+  if (!context.mounted) return null;
+  return Navigator.of(
+    context,
+  ).push<SignInOutcome>(MaterialPageRoute(builder: (_) => window));
+}
+
 /// Signs in once more at the gateway in front of [server]. The saved credential
 /// stays in force until there is a new session. True when there is.
 Future<bool> signInAgain(BuildContext context, {required Uri server}) async {
   final container = ProviderScope.containerOf(context, listen: false);
-  final outcome = await Navigator.of(context).push<SignInOutcome>(
-    MaterialPageRoute(
-      builder: (_) => GatewaySignInScreen.gateway(server: server),
-    ),
+  final outcome = await openSignInWindow(
+    context,
+    GatewaySignInScreen.gateway(server: server),
   );
   final session = outcome?.session;
   if (session == null) return false;
@@ -85,15 +102,11 @@ Future<void> _replace(
 ) async {
   final replaced = container.read(edgeAccessProvider);
   await container.read(tlsIdentityProvider.notifier).setEdge(access);
-  if (replaced is BrowserSession && access is! BrowserSession) {
-    // Waited for, or a new sign-in right after would lose its own cookies. The
-    // write has happened, so a store that cannot be emptied is reported as
-    // uncaught and does not hold the sheet open on the old one.
-    try {
-      await container.read(edgeCookieJarProvider).clear();
-    } catch (error, stack) {
-      Zone.current.handleUncaughtError(error, stack);
-    }
+  // As it is now, not as it was asked for: a session saved meanwhile keeps its own.
+  if (replaced is BrowserSession &&
+      container.read(edgeAccessProvider) is! BrowserSession) {
+    // Waited for, or a new sign-in right after would lose its own cookies.
+    await container.read(edgeCookieJarProvider).clear();
   }
 }
 

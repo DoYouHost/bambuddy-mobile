@@ -356,7 +356,15 @@ void main() {
   });
 
   test('logging out forgets the cookies of the sign-in window', () async {
+    await container
+        .read(serverProfileProvider.notifier)
+        .save(const ServerProfile(baseUrl: _server, authMode: AuthMode.none));
+    final clearedAtSignOut = <int>[];
+    container.listen(
+      serverProfileProvider,
+      (_, _) => clearedAtSignOut.add(jar.cleared),
+    );
     await container.read(serverProfileProvider.notifier).clear();
-    expect(jar.cleared, 1);
+    expect(clearedAtSignOut, [1], reason: 'before the next sign-in can start');
   });
 }

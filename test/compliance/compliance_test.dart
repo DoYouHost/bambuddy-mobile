@@ -85,6 +85,35 @@ void main() {
     }
   });
 
+  test('the sign-in cookies stay out of the backup, the rest does not', () {
+    final manifest = read(phoneManifest);
+    expect(manifest, isNot(contains('android:allowBackup')));
+    for (final (attribute, file, parts) in [
+      (
+        'dataExtractionRules',
+        'data_extraction_rules',
+        ['cloud-backup', 'device-transfer'],
+      ),
+      ('fullBackupContent', 'full_backup_content', ['full-backup-content']),
+    ]) {
+      expect(manifest, contains('android:$attribute="@xml/$file"'));
+      final rules = read('android/app/src/main/res/xml/$file.xml');
+      for (final part in parts) {
+        final body = RegExp(
+          '<$part>(.*?)</$part>',
+          dotAll: true,
+        ).firstMatch(rules)?.group(1);
+        expect(
+          RegExp(
+            r'<(include|exclude)[^>]*>',
+          ).allMatches(body ?? '').map((m) => m.group(0)),
+          ['<exclude domain="root" path="app_webview"/>'],
+          reason: '$file: $part',
+        );
+      }
+    }
+  });
+
   group('SDK levels', () {
     final source = read(gradle);
 

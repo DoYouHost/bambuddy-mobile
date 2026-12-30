@@ -13400,11 +13400,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get widgetSettingsSave => 'Speichern';
 
   @override
-  String get gatewayTitle => 'Login-Gateway';
+  String get gatewayTitle => 'Anmelde-Gateway';
 
   @override
   String get gatewayBehindTitle =>
-      'Dieser Server ist hinter einem Login-Gateway';
+      'Dieser Server ist hinter einem Anmelde-Gateway';
 
   @override
   String get gatewayRefusedTitle =>
@@ -13449,7 +13449,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gatewayWindowFailedCertificate =>
-      'Die Seite wurde nicht geladen. Dieses Fenster nutzt deine importierten Zertifikate nicht; verwende feste Zugangsdaten.';
+      'Die Seite wurde nicht geladen. Dieses Fenster nutzt deine importierten Zertifikate nicht; melde dich auf andere Weise an.';
+
+  @override
+  String get gatewayWindowSecure => 'Sichere Verbindung';
+
+  @override
+  String get gatewayWindowNotSecure => 'Verbindung ist nicht sicher';
 
   @override
   String oidcSignIn(String provider) {

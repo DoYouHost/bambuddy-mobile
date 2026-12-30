@@ -73,6 +73,7 @@ void main() {
     GatewayCredential? saved,
     String? ended,
     double scale = 1.0,
+    String? server = 'https://$_host',
   }) async {
     if (saved != null) {
       await EdgeAccessStore().write(saved);
@@ -92,7 +93,11 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         initialEdgeAccessProvider.overrideWithValue(saved),
-        noServerProfileOverride,
+        serverProfileOverride(
+          server == null
+              ? null
+              : ServerProfile(baseUrl: server, authMode: AuthMode.none),
+        ),
         gatewayIdentifyProvider.overrideWithValue(
           (_, _) async => GatewayVerdict.server,
         ),
@@ -177,6 +182,14 @@ void main() {
   testWidgets('is not there for a session of another host', (tester) async {
     await pump(tester, saved: session, ended: 'other.example.com');
     expect(banner, findsNothing);
+  });
+
+  testWidgets('is not there once the app is at another server', (tester) async {
+    for (final server in ['https://other.example.com', null]) {
+      await pump(tester, saved: session, ended: _host, server: server);
+      expect(banner, findsNothing, reason: '$server');
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('appears when the app itself finds out', (tester) async {
