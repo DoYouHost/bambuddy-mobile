@@ -47,24 +47,21 @@ bool presentsTlsIdentity() => switch (HttpOverrides.current) {
   _ => false,
 };
 
-/// The headers Cloudflare Access wants on a request to [url], for the stacks
-/// that do not go through `dart:io` and so never meet [GatewayHttpClient]: the
-/// video player (ExoPlayer) and the G-code viewer's WebView. Empty when nothing
-/// is presented, or it is not for [url]'s host, or [url] is not https.
+/// A client for the server that presents exactly [credential], whatever is
+/// installed, over the CA and client certificate in force. A plain `HttpClient()`
+/// carries the installed credential, so it can neither try another one nor ask
+/// without any.
 ///
-/// shortcut: ExoPlayer follows a redirect with every header it was given, which
-/// `GatewayRequest` prevents for `dart:io`. For the timelapse player that is
-/// closed another way: `checkEdgeAccess` asks with a Dart `HEAD` first, and the
-/// player is not started for a request Cloudflare Access would redirect. In the
-/// WebView a `fetch` carries custom headers across an origin only after a CORS
-/// preflight, which Cloudflare's team domain does not grant. A redirect from
-/// bambuddy itself would still be followed by the player; it sends none on these
-/// routes (its source and a live server). Behind a private CA or a client
-/// certificate neither stack is used for the server at all: see `LoopbackProxy`.
-Map<String, String> edgeHeadersFor(Uri url) {
-  final access = presentedEdgeAccess();
-  return access != null && access.appliesTo(url) ? access.headers : const {};
-}
+/// [pinned] keeps every request on its origin (http to https on the same host
+/// aside): for one that carries a secret the client does not know as such, a
+/// token in its URL or a session's headers.
+HttpClient createServerHttpClient({
+  required GatewayCredential? credential,
+  bool pinned = false,
+}) => switch (HttpOverrides.current) {
+  final _TlsOverrides ours => ours.createFor(null, credential, pinned: pinned),
+  _ => GatewayHttpClient(HttpClient(), credential, pinned: pinned),
+};
 
 /// What was installed before ours — the test binding has overrides of its own
 /// — so taking ours back hands it back rather than leaving none.
@@ -92,10 +89,16 @@ class _TlsOverrides extends HttpOverrides {
   final bool _hasIdentity;
 
   @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    return GatewayHttpClient(
-      super.createHttpClient(context ?? _context),
-      _edge,
-    );
-  }
+  HttpClient createHttpClient(SecurityContext? context) =>
+      createFor(context, _edge);
+
+  HttpClient createFor(
+    SecurityContext? context,
+    GatewayCredential? credential, {
+    bool pinned = false,
+  }) => GatewayHttpClient(
+    super.createHttpClient(context ?? _context),
+    credential,
+    pinned: pinned,
+  );
 }

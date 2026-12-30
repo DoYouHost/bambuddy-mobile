@@ -423,8 +423,9 @@ app and the native stack is pointed at the app (`lib/core/api/loopback_proxy.dar
   page. (`NativeTlsTest` also checks that a WebView page based on a loopback origin fetches
   from it, and that `HttpURLConnection` reaches the loopback over cleartext, which the manifest
   allows.)
-- Without a CA or certificate nothing changes: the player and the page talk to the server
-  directly, with Cloudflare Access's headers where there is one.
+- The same way for a login gateway's credential, and for the timelapse of an API-key
+  session ([why](#a-server-behind-cloudflare-access-72)). With none of these the player and
+  the page talk to the server directly.
 
 **What the bridge is, and why it is narrow.** A listener on the loopback carries the app's
 credentials, and anything on the phone can connect to a loopback port. So: it exists only while
@@ -434,8 +435,8 @@ given, each under its own 128-bit random path, and answers anything else with 40
 `Host` that is not `127.0.0.1:<its port>` (DNS rebinding); GET and HEAD only; it forwards
 `Range` and nothing else the caller sent, and sends the headers it was registered with. It
 fetches through `dart:io`, so the CA, the client certificate and Cloudflare Access's wrapper
-apply, and a redirect is handed back, not followed with the route's headers. A fetch that
-cannot be made is a 502. The response body follows the caller's pace, and a caller that goes
+apply; it follows a redirect on the same address and hands back one to another, with no
+`Location`. A fetch that cannot be made is a 502. The response body follows the caller's pace, and a caller that goes
 away stops the download.
 
 **Traps.**
@@ -445,8 +446,7 @@ away stops the download.
 - **`HttpClientRequest.abort` does nothing once the response has arrived** (`_HttpClientRequest`
   completes the connection's destruction only while the response is still pending). Dio's
   cancel of a streamed download works by cancelling the read, which leaves the connection open
-  until the next write finds it closed; the preflight (`checkEdgeAccess`) is a `HEAD` for that
-  reason, with no body to stop.
+  until the next write finds it closed.
 
 ## A server behind Cloudflare Access (#72)
 
@@ -496,25 +496,13 @@ started with.
   upgrades it. A request with neither credential follows to any host.
 - **Headers are stamped late, and idempotently.** A caller's own `Cookie` (the two-factor
   challenge sends one) is merged with the session cookie, not replaced by it.
-- **The sign-in page is not an API answer.** `GatewayProbe` (last interceptor of
-  `createBareDio`) turns a journey that went through the team domain, or was
-  told to go there, and did not come back to the host that sent it, into
-  `EdgeAccessException(host)`: `edgeAccessRequired` when the app presented nothing for
-  that hop, `edgeAccessRejected` when it did. The error carries no response, so no caller
-  reads the login page's 200 as bambuddy's. The host is the one that *sent* the request to
-  Cloudflare, which is why an alias that redirects to the canonical host binds the
-  credential to the canonical one. "Strict service token" mode (401/403 instead of a 302)
-  has no reliable marker and is not detected.
-- **ExoPlayer and a WebView do not go through `dart:io`.** The timelapse player gets the
-  headers through `edgeHeadersFor(url)`, but ExoPlayer would forward them across a
-  redirect, so `checkEdgeAccess` (`timelapse_url.dart`) asks first with a Dart `HEAD`, which has no body
-  to stop (a `GET` with a range is answered whole by a server that ignores it, and
-  cancelling a read left the connection open until the next write found it closed), and
-  no redirect following. The G-code viewer's
-  WebView `fetch` gets the headers too, never the `Cookie` (a script may not set it), and
-  its URL is relative to the page so it cannot leave the server's origin. `Image.network`
-  has one client per isolate: a credential changed while the app runs reaches images after
-  a restart.
+- **The sign-in page is not an API answer.** See "Whose answer was it" below.
+- **ExoPlayer and a WebView do not go through `dart:io`.** ExoPlayer would take every
+  header along on a redirect, and a page's `fetch` may not set a `Cookie`. So a video or a
+  preview that needs the gateway's credential comes through `LoopbackProxy`, as it does for
+  a private CA, and so does a timelapse of an API-key session: that key is a header too.
+  Neither stack is ever handed a credential. `Image.network` has one client per isolate: a
+  credential changed while the app runs reaches images after a restart.
 - **The cookie is HttpOnly.** `document.cookie` cannot see it; Android's `CookieManager`
   can, so the `edge_cookie` channel (`EdgeCookies.kt`, `edge_cookie.dart`) reads and clears
   it. `GatewaySignIn.check` takes, of the cookies that parse and have not ended, the one that ends
@@ -526,6 +514,47 @@ started with.
   again, so the WebView cannot hand back the session that was just refused.
   `EdgeCookiesTest` runs the channel's native half against a real WebView on the emulator
   (`just test-device`).
+
+**Whose answer was it (#92).** Any login gateway may stand in front of the server
+(Authentik, Authelia, Tinyauth, oauth2-proxy, Cloudflare in "strict service token" mode),
+and their refusals have nothing in common: a 302 to another host, a 401 with a page, a 401
+with JSON of their own, a 403. A gateway's 401 read as bambuddy's starts a silent
+re-login, whose own 401 **wipes the saved password**. So `GatewayCheck` (app-shared's
+`app_gateway`; the app's half is `lib/core/api/gateway_check.dart`) works in two steps:
+
+1. *Suspect*: the answer came from or points to another origin; or it is a 401/403
+   without FastAPI's `detail`; or a credential was sent and a page came back. A 5xx
+   never is.
+2. *Ask the server's address who is there* (`identifyServer`): `/updates/version` (a 404 is
+   a build without the route), then `/printers`, through a client of its own that sends the
+   gateway credential the suspect carried and no login.
+
+| Verdict | What the caller gets |
+|---|---|
+| the server | the original answer, untouched |
+| someone else | `EdgeAccessException`, required or rejected, with no response |
+| nobody said (5xx, 429, timeout) | `NetworkException` with no response, whatever the suspect was |
+
+- **A finished verdict is never reused**, only shared by suspects that wait at the same
+  time. A remembered "server" would let the next gateway 401 through.
+- **The version alone proves nothing**: a gateway may let it through for an uptime monitor
+  and guard the rest, so the printers, never public while a login is on, decide. A 401/403
+  without `detail` on either is someone else. Only the setup probe goes on past a guarded
+  version route, because a proxy may guard that one alone.
+- **The saved password goes only on a 401 with `detail`** (`AuthService._login`), the last
+  line of defence for a gateway that guards the login and nothing else.
+- **Which server a request is for** is read off its own address (`serverOf`: what stands
+  before `/api/v1`), so a server being set up is not judged by the saved one, and the
+  bug-report relay is never asked about.
+- **The WebSocket has no body to go by**: bambuddy refuses a handshake with a plain-text
+  403. A handshake answered with 200, 3xx, 401 or 403 always asks. Only "the server" goes on
+  to the re-login; the rest back off.
+- **Cloudflare's redirect is known by its team domain** and costs no question. The host in
+  the error is the one that *sent* the request there, which is why an alias that redirects
+  to the canonical host binds the credential to the canonical one. For any other gateway it
+  is the host the address named.
+- **The bridge judges what it fetches** and answers 502 for a refusal; the reason waits on
+  the lease (`LoopbackLease.refused`) for the screen to show.
 
 **Storage.** The secrets go to `flutter_secure_storage` under a namespace of their own
 (`edge_access`), like the client certificate: outside the `deleteAll` a sign-out runs,
@@ -552,13 +581,12 @@ no marks, does not. Nothing is raised before a server is set up: the setup scree
 with the credential it was just given, and a wrong one is shown there. (With "Change
 server" the old profile is still saved, so a wrong credential typed for the new server
 does raise it.) **It clears itself.** A request that carried the credential in force and came back as
-anything but the sign-in page (an error status of the server's own included) was accepted
-by Cloudflare, and the probe says so (`GatewaySessionSignal.accepted`). An isolate looks at
+an answer of the server's (not a 5xx, a redirect or a page, and a 401 or 403 only with its
+`detail`) was accepted by the gateway, and the probe says so (`GatewaySessionSignal.accepted`). An isolate looks at
 the marks at most once a minute, and never within a minute of the ending, which is
 kept with the mark (`edge_session_ended_at`), so whichever isolate asks is held off by the
 ending's own time and a request that was already on its way when the refusal came cannot
-take the banner down at once. A redirect does not count: it says where to go, not that
-Cloudflare accepted the request. A recovery takes down only the banner of that host. If an ending is recorded for that host, both marks go and the banner with them; the
+take the banner down at once. A recovery takes down only the banner of that host. If an ending is recorded for that host, both marks go and the banner with them; the
 next refusal is told again. A refusal that was only for a while (a policy being edited, a
 rule that missed) therefore does not leave a banner up for a token that works. The
 notification already in the tray is taken back by the isolate that clears the marks, if it can

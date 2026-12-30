@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/embedded_settings.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/loaded_spools.dart';
@@ -596,6 +597,23 @@ void main() {
       await tester.tap(find.text(pl.retry));
       await tester.pumpAndSettle();
       expect(find.byType(Placeholder), findsOneWidget);
+    });
+
+    testWidgets('a file the login gateway kept back says so', (tester) async {
+      await openSheet(tester, objectEditing: true, target: stlFile);
+      await openEditor(tester);
+      preview.say(
+        const PreviewFailed(
+          status: 502,
+          refused: EdgeAccessException(
+            AppErrorCode.edgeAccessRejected,
+            host: 'printers.example.com',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(pl.errEdgeAccessRejected), findsOneWidget);
+      expect(find.text(pl.sliceModelHttpError(502)), findsNothing);
     });
 
     testWidgets('no row for a STEP, or on a server without it', (tester) async {

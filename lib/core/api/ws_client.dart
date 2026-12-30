@@ -1,14 +1,17 @@
 import 'dart:async';
 import 'package:app_util/app_util.dart';
 import 'dart:convert';
-import 'dart:io' show HttpClient, WebSocketException;
+import 'dart:io' show WebSocketException;
 
+import 'package:app_gateway/app_gateway.dart'
+    show GatewayCredential, GatewayVerdict;
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../diagnostics/auth_probe.dart';
 import '../diagnostics/ws_probe.dart';
 import '../models/printer_status.dart';
+import 'tls_overrides.dart';
 import 'ws_messages.dart';
 
 /// `suspended` is separate from `disconnected` because it is deliberate — the
@@ -66,8 +69,13 @@ class _IoWsConnection implements WsConnection {
 /// so the CA, certificate or Cloudflare Access credential in force then would
 /// outlive any change made while the app runs. The upgrade detaches the socket,
 /// so closing the client once the handshake is over leaves the socket alone.
+/// Pinned, because the URL carries the socket's token: a gateway's redirect comes
+/// back as the status it is, for [WsClient] to ask about.
 WsConnection _defaultConnect(Uri url, Map<String, String> headers) {
-  final client = HttpClient();
+  final client = createServerHttpClient(
+    credential: presentedEdgeAccess(),
+    pinned: true,
+  );
   try {
     final channel = IOWebSocketChannel.connect(
       url,
@@ -121,6 +129,7 @@ class WsClient {
     Future<bool> Function()? refreshAuth,
     Future<String?> Function()? queryToken,
     void Function()? invalidateQueryToken,
+    Future<GatewayVerdict> Function(GatewayCredential? presented)? whoAnswered,
     bool Function(Object error)? isAuthError,
     WsProbe? probe,
     this.heartbeatInterval = const Duration(seconds: 25),
@@ -140,6 +149,8 @@ class WsClient {
        _queryToken = queryToken,
        // ignore: prefer_initializing_formals
        _invalidateQueryToken = invalidateQueryToken,
+       // ignore: prefer_initializing_formals
+       _whoAnswered = whoAnswered,
        _isAuthError = isAuthError ?? _defaultIsAuthError,
        _probe = probe ?? WsProbe(),
        _backoff = backoff ?? JitterBackoff();
@@ -165,6 +176,12 @@ class WsClient {
   /// Called when the server rejects the handshake, so the next attempt mints
   /// rather than re-sending a token the server has already refused.
   final void Function()? _invalidateQueryToken;
+
+  /// Asks who refused the handshake. The refusal cannot tell: bambuddy's own is a
+  /// 403 of plain text, like many a gateway's. `null` where no gateway can be in
+  /// the way.
+  final Future<GatewayVerdict> Function(GatewayCredential? presented)?
+  _whoAnswered;
 
   final bool Function(Object error) _isAuthError;
 
@@ -348,6 +365,7 @@ class WsClient {
     }
 
     final WsConnection conn;
+    final presented = presentedEdgeAccess();
     _probe.connecting(queryToken: withToken);
     try {
       conn = _connect(url, headers);
@@ -359,7 +377,7 @@ class WsClient {
         phase: 'handshake',
         status: wsHandshakeStatus(e),
       );
-      await _handleConnectError(e, generation);
+      await _handleConnectError(e, generation, presented);
       return;
     }
     // A suspend, a dispose or a newer attempt can land mid-handshake, and the
@@ -403,7 +421,22 @@ class WsClient {
 
   /// On an auth rejection this tries a silent re-login once and reconnects at
   /// once if it worked; everything else falls through to backoff.
-  Future<void> _handleConnectError(Object error, int generation) async {
+  ///
+  /// Only for a refusal that is the server's: a gateway's says nothing about the
+  /// login, and signing in again would meet the same gateway.
+  ///
+  /// [presented] is the gateway credential the handshake left with: a sign-in
+  /// may finish before it is refused, and says nothing about that refusal.
+  Future<void> _handleConnectError(
+    Object error,
+    int generation, [
+    GatewayCredential? presented,
+  ]) async {
+    if (_whoAnswered != null && _mayBeGateway(wsHandshakeStatus(error))) {
+      final verdict = await _whoAnswered(presented);
+      if (generation != _generation || !_running || _disposed) return;
+      if (verdict != GatewayVerdict.server) return _scheduleRetry();
+    }
     // The cached query token is the likely culprit, so drop it and let the next
     // attempt re-mint.
     if (_isAuthError(error)) _invalidateQueryToken?.call();
@@ -526,6 +559,15 @@ int? wsHandshakeStatus(Object error) {
   final inner = wsInnerError(error);
   return inner is WebSocketException ? inner.httpStatusCode : null;
 }
+
+/// The answers a gateway gives in place of an upgrade: its sign-in page, a
+/// redirect to it, or a refusal.
+bool _mayBeGateway(int? status) =>
+    status != null &&
+    (status == 200 ||
+        (status >= 300 && status < 400) ||
+        status == 401 ||
+        status == 403);
 
 /// An auth rejection is the server *responding* without upgrading, unlike a
 /// connectivity failure where re-login helps nothing.

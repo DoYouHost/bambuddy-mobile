@@ -91,7 +91,7 @@ class _TimelapseScreenState extends ConsumerState<TimelapseScreen> {
 
   _Failure? _failure;
 
-  /// What Cloudflare Access said, for [_Failure.access].
+  /// What the login gateway's refusal was, for [_Failure.access].
   EdgeAccessException? _accessError;
   int? _status;
 
@@ -143,19 +143,6 @@ class _TimelapseScreenState extends ConsumerState<TimelapseScreen> {
     if (!mounted || _replaced(attempt)) return;
     if (source == null) return _fail(_Failure.open);
 
-    try {
-      await checkEdgeAccess(ref.read(bareDioProvider), source);
-    } on AppApiException catch (refused) {
-      if (!mounted || _replaced(attempt)) return;
-      if (refused is! EdgeAccessException) {
-        // A redirect the player would have followed with every credential.
-        return _fail(_Failure.http, status: refused.statusCode);
-      }
-      _accessError = refused;
-      return _fail(_Failure.access);
-    }
-    if (!mounted || _replaced(attempt)) return;
-
     final url = source.url;
     final VideoPlayerController controller;
     try {
@@ -177,6 +164,10 @@ class _TimelapseScreenState extends ConsumerState<TimelapseScreen> {
     } catch (_) {
       _watchdog?.cancel();
       if (!mounted || _replaced(attempt)) return;
+      if (gatewayRefusalOf(controller) case final refused?) {
+        // A new token would meet the same gateway.
+        return _refused(refused);
+      }
       if (!freshToken) {
         // Most likely a stale token; the re-mint costs one POST and spares the
         // user a retry they would otherwise have to tap themselves.
@@ -186,10 +177,12 @@ class _TimelapseScreenState extends ConsumerState<TimelapseScreen> {
         if (!mounted) return;
         return _load(freshToken: true);
       }
-      final status = await _probe(url);
+      final (:status, :refused) = await _probe(url);
       if (!mounted || _replaced(attempt)) return;
+      if (refused != null) return _refused(refused);
       return _fail(
-        status == null || status < 400 ? _Failure.open : _Failure.http,
+        // A 3xx is a redirect the bridge did not follow to another address.
+        status == null || status < 300 ? _Failure.open : _Failure.http,
         status: status,
       );
     }
@@ -207,20 +200,29 @@ class _TimelapseScreenState extends ConsumerState<TimelapseScreen> {
     if (!mounted || _replaced(attempt)) return;
     // Whatever the player is still doing, it no longer owns the screen.
     _attempt++;
-    final status = await _probe(url);
+    final (:status, :refused) = await _probe(url);
     await _discard();
     if (!mounted) return;
+    if (refused != null) return _refused(refused);
     _fail(switch (status) {
       null => _Failure.open,
-      final s when s >= 400 => _Failure.http,
+      final s when s >= 300 => _Failure.http,
       _ => _Failure.stalled,
     }, status: status);
   }
 
+  void _refused(EdgeAccessException refused) {
+    _accessError = refused;
+    _fail(_Failure.access);
+  }
+
   /// Status of a one-kilobyte range request against [url], or null when the
-  /// request itself did not come back. Deliberately the app's own Dio client:
-  /// if this succeeds where the player hangs, the network is not the problem.
-  Future<int?> _probe(String url) async {
+  /// request itself did not come back, or met the login gateway. Deliberately
+  /// the app's own Dio client: if this succeeds where the player hangs, the
+  /// network is not the problem.
+  Future<({int? status, EdgeAccessException? refused})> _probe(
+    String url,
+  ) async {
     try {
       final res = await ref
           .read(apiClientProvider)
@@ -234,9 +236,15 @@ class _TimelapseScreenState extends ConsumerState<TimelapseScreen> {
               receiveTimeout: const Duration(seconds: 10),
             ),
           );
-      return res.statusCode;
-    } catch (_) {
-      return null;
+      return (status: res.statusCode, refused: null);
+    } on Object catch (e) {
+      return (
+        status: null,
+        refused: switch (e) {
+          DioException(error: final EdgeAccessException refused) => refused,
+          _ => null,
+        },
+      );
     }
   }
 

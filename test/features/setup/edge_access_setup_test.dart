@@ -397,7 +397,7 @@ void main() {
     expect(asked, [('www.example.com', 443)]);
   });
 
-  testWidgets('a token refused from an http address is asked about once', (
+  testWidgets('a token refused from an http address is tried on https once', (
     tester,
   ) async {
     mode = _Mode.refusing;
@@ -409,7 +409,13 @@ void main() {
     await tester.tap(byLogId('setup.test_connection'));
     await tester.pumpAndSettle();
 
-    expect(server.urls.map((u) => u.scheme), ['http', 'https']);
+    // Two questions each: the version, then the sign-in state.
+    expect(server.urls.map((u) => u.scheme), [
+      'http',
+      'http',
+      'https',
+      'https',
+    ]);
     expect(find.text(pl.errEdgeAccessRejected), findsOneWidget);
   });
 

@@ -156,6 +156,16 @@ EdgeAccessException edgeAccessError(GatewayRefusal refusal) =>
       path: loggablePath(refusal.request.uri.path),
     );
 
+/// An answer that may be the gateway's, while the server could not be asked
+/// whether it is: worth no more than no answer. No status on it, so nobody reads
+/// a 401 that may not be the server's.
+NetworkException gatewayNoAnswerError(RequestOptions request) =>
+    NetworkException(
+      AppErrorCode.serverUnreachable,
+      method: request.method,
+      path: loggablePath(request.uri.path),
+    );
+
 /// 4xx/5xx other than 401/403, or a response of unexpected shape.
 class ApiException extends AppApiException {
   const ApiException(

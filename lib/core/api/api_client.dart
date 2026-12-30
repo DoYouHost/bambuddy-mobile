@@ -3,6 +3,7 @@ import 'package:app_gateway/app_gateway.dart';
 import 'package:app_usage/app_usage.dart' show UsageActionTracker, UsageStats;
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import '../auth/auth_headers.dart';
 import '../auth/credentials_store.dart';
@@ -12,7 +13,7 @@ import '../diagnostics/report_config.dart';
 import '../settings/server_profile.dart';
 import '../usage/usage_stats.dart';
 import 'api_exceptions.dart';
-import 'tls_overrides.dart';
+import 'gateway_check.dart';
 
 /// Bare Dio for calls without auth (login, auth/status probe) and as the base
 /// for [ApiClient]. Single place for timeouts.
@@ -21,7 +22,7 @@ import 'tls_overrides.dart';
 /// there is a client — login, the auth/status probe — are logged too. First in
 /// the chain, so its duration covers reading the credentials in
 /// [AuthInterceptor] and it sees a 401 before the retry hides it.
-Dio createBareDio() {
+Dio createBareDio({@visibleForTesting GatewayCheck? check}) {
   // Does not touch [ServerReachability]: a notification button tapped with the
   // app open builds clients here too, and that is no new server. The profile
   // notifier forgets it when the server changes.
@@ -37,12 +38,18 @@ Dio createBareDio() {
         // After the probe, so the log keeps the whole exchange, and on the bare Dio
         // so the login and the auth probe answer for reachability too.
         ..interceptors.add(ReachabilityProbe(ServerReachability.instance))
-        // After the probes, so an answer that is a Cloudflare sign-in page is still
-        // logged and still counts as the server being reachable.
+        // After the probes, so an answer that is a gateway's is still logged and
+        // still counts as the server being reachable.
         ..interceptors.add(
           GatewayProbe(
-            presented: presentedEdgeAccess,
+            check: check ?? gatewayCheck,
+            // By the request's own address, so a server being set up is not
+            // judged by the saved one. The configured address only helps where
+            // a path is outside the API's prefix.
+            serverOf: (request) =>
+                serverOf(request.uri) ?? _configuredServer(request),
             errorFor: edgeAccessError,
+            noAnswerFor: gatewayNoAnswerError,
           ),
         );
   // Only where `main` ran: another isolate has no reporter and counts nothing.
@@ -57,6 +64,14 @@ Dio createBareDio() {
     );
   }
   return dio;
+}
+
+Uri? _configuredServer(RequestOptions request) {
+  final base = Uri.tryParse(request.baseUrl);
+  if (base == null || base.host.isEmpty) return null;
+  return request.uri.host == base.host && request.uri.port == base.port
+      ? base
+      : null;
 }
 
 /// Authenticated HTTP client for a single [ServerProfile].
@@ -137,7 +152,7 @@ class AuthInterceptor extends Interceptor {
         authMode == AuthMode.jwt &&
         refreshAuth != null &&
         !alreadyRetried) {
-      // A throw here is the re-login meeting Cloudflare, not a wrong password
+      // A throw here is the re-login meeting the gateway, not a wrong password
       // (`AuthService.silentReLogin` lets that one out); Dio passes it on as the
       // request's error, which is what the saved login below must not hide.
       final newToken = await refreshAuth!();

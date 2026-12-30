@@ -8,10 +8,12 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/api/endpoints.dart';
 import '../../core/api/loopback_proxy.dart';
+import '../../core/auth/auth_headers.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/settings/server_profile.dart';
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/error_messages.dart';
 import '../../providers.dart';
 import 'gcode_viewer_page.dart';
 import 'web_page.dart';
@@ -296,7 +298,7 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
   }
 
   Future<Map<String, String>> _authHeaders(ServerProfile profile) =>
-      viewerRequestHeaders(profile, ref.read(credentialsStoreProvider));
+      authHeaders(profile.authMode, ref.read(credentialsStoreProvider));
 
   void _onReport(JavaScriptMessage message) {
     final report = parseGcodeViewerReport(message.message);
@@ -327,17 +329,22 @@ class _GcodeViewerScreenState extends ConsumerState<GcodeViewerScreen> {
   }
 
   /// The message for a failure, and whether trying again could change it.
-  (String, bool) _failureText(AppLocalizations l10n, GcodeViewerReport f) =>
-      switch (f.error!) {
-        GcodeViewerError.empty => (l10n.gcodeViewerEmpty, false),
-        GcodeViewerError.http => (
-          l10n.gcodeViewerHttpError(f.status ?? 0),
-          // 401/403 outlive a retry; a 5xx or a proxy hiccup does not.
-          f.status == null || f.status! >= 500,
-        ),
-        GcodeViewerError.network ||
-        GcodeViewerError.script => (l10n.gcodeViewerError, true),
-      };
+  (String, bool) _failureText(AppLocalizations l10n, GcodeViewerReport f) {
+    // The page was only told that the bridge got nothing.
+    if (_lease?.refused case final refused?) {
+      return (refused.localized(l10n), true);
+    }
+    return switch (f.error!) {
+      GcodeViewerError.empty => (l10n.gcodeViewerEmpty, false),
+      GcodeViewerError.http => (
+        l10n.gcodeViewerHttpError(f.status ?? 0),
+        // 401/403 outlive a retry; a 5xx or a proxy hiccup does not.
+        f.status == null || f.status! >= 500,
+      ),
+      GcodeViewerError.network ||
+      GcodeViewerError.script => (l10n.gcodeViewerError, true),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {

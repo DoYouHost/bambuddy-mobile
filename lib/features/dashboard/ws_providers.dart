@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/endpoints.dart';
+import '../../core/api/gateway_check.dart';
 import '../../core/api/ws_client.dart';
 import '../../core/api/cached_token_service.dart';
 import '../../core/auth/auth_headers.dart';
@@ -61,6 +62,7 @@ final wsClientProvider = Provider<WsClient>((ref) {
     // `?token=` for the handshake (new server); null → header-only fallback.
     queryToken: wsToken.token,
     invalidateQueryToken: wsToken.invalidate,
+    whoAnswered: (presented) => whoAnswered(profile.baseUrl, presented),
     // Only JWT can refresh via silent re-login; API key is static,
     // server without auth doesn't reject. silentReLogin saves fresh JWT,
     // which authHeaders reads on reconnect.

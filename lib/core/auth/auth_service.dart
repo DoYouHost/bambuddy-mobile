@@ -5,6 +5,7 @@ import '../api/api_exceptions.dart';
 import '../api/capabilities/server_flavor.dart';
 import '../api/capabilities/server_identity.dart';
 import '../api/endpoints.dart';
+import '../api/gateway_check.dart';
 import '../diagnostics/auth_probe.dart';
 import '../models/current_user.dart';
 import '../settings/sign_in_reason.dart';
@@ -154,8 +155,10 @@ class AuthService {
   ///
   /// Only a 200 is a verdict. A 404 is a build before 2025-12-01, which is a
   /// Bambuddy; any other status (a proxy gating the route) says nothing and
-  /// leaves the decision to the probe. No answer at all is thrown here, so an
-  /// unreachable host does not time out twice.
+  /// leaves the decision to the probe, a gateway's refusal included: a proxy may
+  /// guard this route alone, and one that guards them all refuses the probe too.
+  /// No answer at all is thrown here, so an unreachable host does not time out
+  /// twice.
   Future<_Identified> _readIdentity(String baseUrl) async {
     final Object? body;
     try {
@@ -167,7 +170,9 @@ class AuthService {
       if (status == 404) {
         return const _Identified(ServerFlavor.bambuddy, confirmed: false);
       }
-      if (e.response != null) return const _Identified(null, confirmed: false);
+      if (e.response != null || e.error is EdgeAccessException) {
+        return const _Identified(null, confirmed: false);
+      }
       throw mapDioException(e);
     }
     final identity = ServerIdentity.tryParse(body);
@@ -207,7 +212,9 @@ class AuthService {
         data: {'username': username, 'password': password},
       );
     } on DioException catch (e) {
-      if (e.response?.statusCode == 401) {
+      // Only in bambuddy's own words: this code wipes the saved password, and a
+      // gateway that guards the login alone passes for the server elsewhere.
+      if (e.response?.statusCode == 401 && isServerAnswer(e.response?.data)) {
         throw const AuthException(AppErrorCode.invalidCredentials);
       }
       throw mapDioException(e);
@@ -468,7 +475,7 @@ class AuthService {
           return null;
       }
     } on EdgeAccessException {
-      // Cloudflare answered, not bambuddy: it says nothing about the password,
+      // The login gateway answered, not bambuddy: it says nothing about the password,
       // and a caller that is told "no token" without why reports the server as
       // unreachable. Let out; every caller already treats a throw here as "no
       // token, nothing learned about the credentials".

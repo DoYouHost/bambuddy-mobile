@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_gateway/app_gateway.dart';
 import 'package:app_test_kit/app_test_kit.dart';
 import 'package:app_report_ui/app_report_ui.dart';
 import 'package:app_usage_ui/app_usage_ui.dart';
@@ -22,7 +23,9 @@ import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/api/observed_capability.dart';
 import 'package:bambuddy_mobile/core/api/server_version.dart';
 import 'package:bambuddy_mobile/core/api/ws_client.dart';
+import 'package:bambuddy_mobile/core/api/gateway_check.dart';
 import 'package:bambuddy_mobile/core/api/media_auth.dart';
+import 'package:bambuddy_mobile/core/api/tls_overrides.dart';
 import 'package:bambuddy_mobile/core/auth/credentials_store.dart';
 import 'package:bambuddy_mobile/core/models/archive.dart';
 import 'package:bambuddy_mobile/core/models/current_user.dart';
@@ -639,6 +642,14 @@ Override inventoryRepositoryOf(InventoryBackend backend) =>
 /// when it is null.
 Override serverProfileOverride([ServerProfile? profile]) =>
     serverProfileProvider.overrideWith(() => _FixedServerProfile(profile));
+
+/// Answers [verdict] to "who is there", for a client whose adapter plays an
+/// answer that has to be asked about. The real question opens a socket.
+GatewayCheck fakeGatewayCheck(GatewayVerdict verdict) => GatewayCheck(
+  presented: presentedEdgeAccess,
+  identify: (_, _) async => verdict,
+  isServerAnswer: isServerAnswer,
+);
 
 /// No server configured, so nothing can be fetched. Not optional in a widget test
 /// that renders anything reading the profile; see docs/30-test-harness.md.

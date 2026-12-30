@@ -32,6 +32,7 @@ import 'outcome_alert.dart';
 import '../../data/archive_repository.dart';
 import '../app_context.dart';
 import '../api/api_exceptions.dart';
+import '../api/gateway_check.dart';
 import '../models/printer.dart';
 import '../models/printer_provider.dart';
 import '../../l10n/app_localizations.dart';
@@ -400,6 +401,7 @@ class PrintMonitorTaskHandler extends TaskHandler {
             authHeaders: () => authHeaders(profile.authMode, creds),
             queryToken: wsToken?.token,
             invalidateQueryToken: wsToken?.invalidate,
+            whoAnswered: (presented) => whoAnswered(profile.baseUrl, presented),
             // Without this a handshake rejected for a lapsed JWT has nothing to
             // recover with, and the socket retries the expired token for as long
             // as the service lives. Only JWT can re-mint: an API key is static

@@ -301,9 +301,11 @@ void main() {
         bareDio: createBareDio(),
         credentials: store,
       ).verifyAndStoreApiKey(baseUrl: http(), apiKey: _key),
-      throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 302)),
+      throwsA(isA<EdgeAccessException>()),
     );
     expect(await store.readApiKey(), isNull);
-    expect(heard, hasLength(1));
+    // Whoever answers there is asked who it is, without the key.
+    expect(heard.where((h) => h.endsWith(_key)), hasLength(1));
+    expect(heard, hasLength(greaterThan(1)));
   });
 }

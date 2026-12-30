@@ -6,9 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/api/loopback_proxy.dart';
-import '../../core/api/tls_overrides.dart';
-import '../../core/auth/auth_headers.dart';
-import '../../core/auth/credentials_store.dart';
 import '../../core/settings/server_profile.dart';
 
 /// The page's `--bg`, so Flutter's ground and the WebView's agree.
@@ -20,14 +17,12 @@ Color webPageBackground(BuildContext context) =>
 /// The loopback bridge a page of [profile]'s server has to fetch through, or
 /// null where the WebView can reach the server itself. The caller releases it.
 ///
-/// The WebView's own network stack knows nothing of an imported CA or client
-/// certificate, so for such a server the page fetches from the app instead,
-/// which fetches through `dart:io` (`LoopbackProxy`).
+/// The WebView's own network stack knows nothing of an imported CA, a client
+/// certificate or a login gateway's credential, so for such a server the page
+/// fetches from the app instead, which fetches through `dart:io`
+/// (`LoopbackProxy`).
 Future<LoopbackLease?> leaseForPage(ServerProfile profile) async =>
-    needsLoopbackBridge(
-      Uri.parse(profile.baseUrl),
-      presentsTlsIdentity: presentsTlsIdentity(),
-    )
+    needsLoopbackBridge(Uri.parse(profile.baseUrl))
     ? await LoopbackProxy.lease()
     : null;
 
@@ -48,21 +43,6 @@ WebViewController composedPage({
   if (navigation != null) controller.setNavigationDelegate(navigation);
   return controller..loadHtmlString(document, baseUrl: baseUrl);
 }
-
-/// The headers of a page's one request: the session's credential, and
-/// Cloudflare Access's (#72) when the server sits behind it. The WebView is not
-/// `dart:io`, so they are handed over here.
-///
-/// A `Cookie` is left out: `fetch` forbids it and drops it silently, and a
-/// browser session's cookie is the WebView's own to keep.
-Future<Map<String, String>> viewerRequestHeaders(
-  ServerProfile profile,
-  CredentialsStore credentials,
-) async => {
-  ...await authHeaders(profile.authMode, credentials),
-  for (final header in edgeHeadersFor(Uri.parse(profile.baseUrl)).entries)
-    if (header.key.toLowerCase() != 'cookie') header.key: header.value,
-};
 
 /// Where the page loads from and what it fetches its file from.
 ///
