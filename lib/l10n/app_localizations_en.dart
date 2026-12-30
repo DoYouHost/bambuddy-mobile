@@ -12162,70 +12162,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newsPostGone => 'This post is no longer available.';
 
   @override
-  String get usageSectionTitle => 'Usage statistics';
-
-  @override
-  String get usageSwitchTitle => 'Anonymous usage statistics';
-
-  @override
   String get usageSwitchDesc =>
       'Once a day: which screens and buttons you use. No printer names, files or passwords. Off: nothing is sent.';
-
-  @override
-  String get usageDetailsTitle => 'What is sent';
-
-  @override
-  String get usageDetailsSubtitle => 'The list and an example';
-
-  @override
-  String get usagePromptTitle => 'Help improve the app?';
 
   @override
   String get usagePromptBody =>
       'Once a day we send an anonymous record of the screens and buttons that are used. No printer names, files or passwords.';
 
   @override
-  String get usagePromptDetails => 'What exactly is sent';
-
-  @override
-  String get usagePromptAllow => 'I agree';
-
-  @override
-  String get usagePromptDecline => 'No, thanks';
-
-  @override
-  String get usageSentHeader => 'Sent';
-
-  @override
-  String get usageSentScreens => 'Opened screens';
-
-  @override
   String get usageSentScreensEx => 'e.g., Queue';
-
-  @override
-  String get usageSentTaps => 'Pressed buttons';
 
   @override
   String get usageSentTapsEx => 'e.g., Add to queue';
 
   @override
-  String get usageSentWrites => 'Writes the server accepted';
-
-  @override
   String get usageSentWritesEx => 'e.g., Start print';
-
-  @override
-  String get usageSentSystem => 'App and Android version, language';
-
-  @override
-  String get usageSentNote =>
-      'Once a day at most, with no count or time of use.';
-
-  @override
-  String get usageExampleHeader => 'Example: one day';
-
-  @override
-  String get usageNotSentHeader => 'Not sent';
 
   @override
   String get usageNotSentNames => 'Names of printers, files and filaments';
@@ -12234,14 +12185,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usageNotSentSecrets => 'Server address, passwords and keys';
 
   @override
-  String get usageNotSentDevice => 'Phone model';
-
-  @override
   String get usageSentServer => 'Version of your bambuddy server, numbers only';
-
-  @override
-  String get usageServerNote =>
-      'Counted with Aptabase, open-source software, on the developer\'s own server.';
 
   @override
   String get addPrinterType => 'Printer type';

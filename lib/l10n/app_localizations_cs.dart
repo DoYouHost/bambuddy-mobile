@@ -12286,70 +12286,21 @@ class AppLocalizationsCs extends AppLocalizations {
   String get newsPostGone => 'Tento příspěvek již není dostupný.';
 
   @override
-  String get usageSectionTitle => 'Statistiky používání';
-
-  @override
-  String get usageSwitchTitle => 'Anonymní statistiky používání';
-
-  @override
   String get usageSwitchDesc =>
       'Jednou denně: používané obrazovky a tlačítka. Bez názvů tiskáren, souborů a hesel. Vypnuto: nic se neodesílá.';
-
-  @override
-  String get usageDetailsTitle => 'Co se odesílá';
-
-  @override
-  String get usageDetailsSubtitle => 'Seznam a příklad';
-
-  @override
-  String get usagePromptTitle => 'Pomoci zlepšit aplikaci?';
 
   @override
   String get usagePromptBody =>
       'Jednou denně odešleme anonymní záznam používaných obrazovek a tlačítek. Bez názvů tiskáren, souborů a hesel.';
 
   @override
-  String get usagePromptDetails => 'Co přesně se odesílá';
-
-  @override
-  String get usagePromptAllow => 'Souhlasím';
-
-  @override
-  String get usagePromptDecline => 'Ne, děkuji';
-
-  @override
-  String get usageSentHeader => 'Odesílá se';
-
-  @override
-  String get usageSentScreens => 'Otevřené obrazovky';
-
-  @override
   String get usageSentScreensEx => 'např. Fronta';
-
-  @override
-  String get usageSentTaps => 'Stisknutá tlačítka';
 
   @override
   String get usageSentTapsEx => 'např. Přidat do fronty';
 
   @override
-  String get usageSentWrites => 'Zápisy přijaté serverem';
-
-  @override
   String get usageSentWritesEx => 'např. Spustit tisk';
-
-  @override
-  String get usageSentSystem => 'Verze aplikace a Androidu, jazyk';
-
-  @override
-  String get usageSentNote =>
-      'Nejvýše jednou denně, bez počtu použití a časových údajů.';
-
-  @override
-  String get usageExampleHeader => 'Příklad: jeden den';
-
-  @override
-  String get usageNotSentHeader => 'Neodesílá se';
 
   @override
   String get usageNotSentNames => 'Názvy tiskáren, souborů a filamentů';
@@ -12358,14 +12309,7 @@ class AppLocalizationsCs extends AppLocalizations {
   String get usageNotSentSecrets => 'Adresa serveru, hesla a klíče';
 
   @override
-  String get usageNotSentDevice => 'Model telefonu';
-
-  @override
   String get usageSentServer => 'Verze vašeho serveru bambuddy, pouze čísla';
-
-  @override
-  String get usageServerNote =>
-      'Počítáno pomocí otevřeného softwaru Aptabase na vlastním serveru vývojáře.';
 
   @override
   String get addPrinterType => 'Typ tiskárny';

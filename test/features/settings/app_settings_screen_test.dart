@@ -1,4 +1,5 @@
 import 'package:app_usage/app_usage.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:bambuddy_mobile/core/demo/demo_backend.dart';
 import 'package:bambuddy_mobile/core/app_context.dart';
 import 'package:bambuddy_mobile/core/settings/ams_view.dart';
@@ -7,12 +8,12 @@ import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/core/theme/appearance_providers.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/features/dashboard/card_collapse_providers.dart';
-import 'package:bambuddy_mobile/core/usage/usage_providers.dart';
 import 'package:bambuddy_mobile/features/news/news_providers.dart';
 import 'package:bambuddy_mobile/features/settings/demo_printers_provider.dart';
 import 'package:bambuddy_mobile/features/settings/app_settings_screen.dart';
 import 'package:bambuddy_mobile/features/wall/wall_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
+import 'package:bambuddy_mobile/features/usage/usage_wiring.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -468,6 +469,7 @@ void main() {
       extra: [
         usageReporterProvider.overrideWithValue(reporter),
         usageAvailableProvider.overrideWithValue(available),
+        usageBindingsOverride,
         serverIdentityProvider.overrideWith((ref) async => null),
       ],
     );
@@ -489,27 +491,27 @@ void main() {
     ) async {
       await pumpWithUsage(tester, available: false);
 
-      expect(find.text(pl.usageSwitchTitle), findsNothing);
-      expect(find.text(pl.usageDetailsTitle), findsNothing);
+      expect(find.text(usagePl.usageSwitchTitle), findsNothing);
+      expect(find.text(usagePl.usageDetailsTitle), findsNothing);
     });
 
     testWidgets('starts off, and the user can turn it on and off again', (
       tester,
     ) async {
       final container = await pumpWithUsage(tester);
-      await tester.ensureVisible(find.text(pl.usageSwitchTitle));
+      await tester.ensureVisible(find.text(usagePl.usageSwitchTitle));
 
       expect(find.text(pl.usageSwitchDesc), findsOneWidget);
       expect(usageSwitch(tester).value, isFalse);
       expect(reporter.consent, UsageConsent.unknown);
 
-      await tester.tap(find.text(pl.usageSwitchTitle));
+      await tester.tap(find.text(usagePl.usageSwitchTitle));
       await tester.pumpAndSettle();
       expect(usageSwitch(tester).value, isTrue);
       expect(container.read(usageControllerProvider), UsageConsent.granted);
       expect(storage.value, contains('"consent":"granted"'));
 
-      await tester.tap(find.text(pl.usageSwitchTitle));
+      await tester.tap(find.text(usagePl.usageSwitchTitle));
       await tester.pumpAndSettle();
       expect(usageSwitch(tester).value, isFalse);
       expect(
@@ -525,7 +527,7 @@ void main() {
     ) async {
       await reporter.setConsent(UsageConsent.granted);
       await pumpWithUsage(tester);
-      await tester.ensureVisible(find.text(pl.usageSwitchTitle));
+      await tester.ensureVisible(find.text(usagePl.usageSwitchTitle));
 
       expect(usageSwitch(tester).value, isTrue);
       await closeScreen(tester);
@@ -535,15 +537,18 @@ void main() {
       tester,
     ) async {
       await pumpWithUsage(tester);
-      await tester.ensureVisible(find.text(pl.usageDetailsTitle));
+      await tester.ensureVisible(find.text(usagePl.usageDetailsTitle));
 
-      await tester.tap(find.text(pl.usageDetailsTitle));
+      await tester.tap(find.text(usagePl.usageDetailsTitle));
       await tester.pumpAndSettle();
-      expect(find.text(pl.usageNotSentHeader.toUpperCase()), findsOneWidget);
+      expect(
+        find.text(usagePl.usageNotSentHeader.toUpperCase()),
+        findsOneWidget,
+      );
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text(pl.usageSwitchTitle), findsOneWidget);
+      expect(find.text(usagePl.usageSwitchTitle), findsOneWidget);
       await closeScreen(tester);
     });
   });

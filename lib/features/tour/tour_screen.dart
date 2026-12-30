@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app.dart' show appLocalizationsDelegates;
 import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../router.dart';
@@ -341,10 +342,7 @@ class _TourScreenState extends State<TourScreen>
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,
         theme: Theme.of(context),
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: Localizations.localeOf(context),
         routerDelegate: _router.routerDelegate,

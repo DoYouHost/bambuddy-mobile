@@ -1,5 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
+import 'package:app_usage/app_usage.dart';
+import 'package:app_usage_ui/app_usage_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +18,6 @@ import 'core/notifications/alarm_ringer.dart';
 import 'core/notifications/hms_catalog.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/settings/settings_repository.dart';
-import 'core/usage/usage_providers.dart';
 import 'core/usage/usage_stats.dart';
 import 'core/watch/wear_relay_engine.dart';
 import 'core/app_context.dart';
@@ -24,6 +25,7 @@ import 'core/notifications/edge_session_alert.dart';
 import 'providers.dart';
 import 'features/alarm/alarm_screen.dart';
 import 'features/bug_report/report_wiring.dart';
+import 'features/usage/usage_wiring.dart';
 import 'features/widget_settings/widget_settings_screen.dart';
 
 Future<void> main() async {
@@ -46,7 +48,9 @@ Future<void> main() async {
     prefs,
   ).loadDemoPrintingCount();
   // The consent as the user left it, before any screen or request can be counted.
-  final usage = await UsageStats.open(prefs);
+  final usage = await UsageStats.open(
+    PrefsUsageStorage(SettingsRepository(prefs)),
+  );
   final notifications = LocalNotificationService();
   await notifications.init();
   // Told when Cloudflare stops accepting the browser session; the foreground
@@ -103,6 +107,7 @@ Future<void> main() async {
         notificationServiceProvider.overrideWithValue(notifications),
         usageReporterProvider.overrideWithValue(usage),
         reportBindingsOverride,
+        usageBindingsOverride,
       ],
       child: const BambuddyApp(),
     ),

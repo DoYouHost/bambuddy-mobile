@@ -13,6 +13,7 @@ import '../../core/api/ws_client.dart';
 import '../../core/auth/auth_headers.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_report_ui/app_report_ui.dart' show bugReportRoute;
+import 'package:app_usage_ui/app_usage_ui.dart' show askForUsageStats;
 import '../../core/format/duration_format.dart';
 import '../../core/models/current_user.dart' show Permissions;
 import '../../core/models/external_link.dart' show externalLinksBadgeTotal;
@@ -22,7 +23,6 @@ import '../../core/notifications/battery_optimization.dart';
 import '../../core/settings/sign_in_reason.dart';
 import '../../data/printers_repository.dart';
 import '../../l10n/app_localizations.dart';
-import '../usage/usage_prompt.dart';
 import '../../l10n/error_messages.dart';
 import '../links/external_links_providers.dart';
 import '../links/external_links_screen.dart' show ExternalLinkBadge;
@@ -135,7 +135,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       await _maybeRunTour();
       if (mounted) await _maybeOnboardNotifications();
       // After the permission prompt, so the two never stack on a first run.
-      if (mounted) await askForUsageStats(context, ref);
+      // A rejected sign-in explains why nothing loads, so its warning does not
+      // wait behind a question nobody needs answered first.
+      if (mounted &&
+          !ref.read(settingsRepositoryProvider).loadSignInRequired()) {
+        await askForUsageStats(context, ref);
+      }
     } catch (error, stack) {
       // Reported as an uncaught error at once, as the unawaited call would
       // have, rather than let out: the warning below is the one thing that

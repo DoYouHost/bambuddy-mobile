@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart' show UsageRouteTracker;
 import 'package:app_report_ui/app_report_ui.dart';
-import 'core/usage/usage_providers.dart' show usageReporterProvider;
+import 'package:app_usage_ui/app_usage_ui.dart' show usageReporterProvider;
 import 'features/announcements/announcements_screen.dart';
 import 'features/news/news_screens.dart';
 import 'features/links/external_links_screen.dart';

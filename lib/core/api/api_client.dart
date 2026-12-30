@@ -1,5 +1,5 @@
 import 'package:app_diagnostics/app_diagnostics.dart';
-import 'package:app_usage/app_usage.dart' show UsageActionTracker;
+import 'package:app_usage/app_usage.dart' show UsageActionTracker, UsageStats;
 import 'package:app_util/app_util.dart';
 import 'package:dio/dio.dart';
 
