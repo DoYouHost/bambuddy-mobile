@@ -1242,7 +1242,7 @@ void main() {
     expect(find.byIcon(Icons.show_chart), findsNothing);
   });
 
-  testWidgets('card without status collapses to header with OFFLINE label', (
+  testWidgets('card without status is one row that says offline', (
     tester,
   ) async {
     const item = PrinterWithStatus(printer: Printer(id: 2, name: 'A1 mini'));
@@ -1250,7 +1250,7 @@ void main() {
     await tester.pumpWidget(_cardWithProviders(item));
 
     expect(find.text('A1 mini'), findsOneWidget);
-    expect(find.text(pl.statusOffline), findsOneWidget);
+    expect(offlineGlyph, findsOneWidget);
     expect(find.text(pl.statusUnavailable), findsNothing);
     expect(
       find.descendant(
@@ -1262,7 +1262,7 @@ void main() {
   });
 
   testWidgets(
-    'printer disconnected (connected:false) collapses section and shows OFFLINE',
+    'printer disconnected (connected:false) is one row that says offline',
     (tester) async {
       // Despite stale temperatures and RUNNING state from the last known frame
       // (sticky merge), a disconnected printer no longer shows tiles or controls.
@@ -1279,7 +1279,7 @@ void main() {
       await tester.pumpWidget(_cardWithProviders(item));
 
       expect(find.text('X1C Hala'), findsOneWidget);
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text('RUNNING'), findsNothing);
       expect(find.text('210°'), findsNothing);
       expect(find.textContaining(pl.detailsShow), findsNothing);
@@ -3556,13 +3556,14 @@ void main() {
 
         // The server's own table arrives late, with a PETG row the sheet's
         // first loaded tray would open on.
-        ProviderScope.containerOf(
+        final container = ProviderScope.containerOf(
           tester.element(byLogId('sheet.drying')),
-        ).read(serverSettingsProvider.notifier).adopt({
+        );
+        container.read(serverSettingsProvider.notifier).adopt({
           'drying_presets': jsonEncode({
             'PETG': {'n3f': 60, 'n3s': 60, 'n3f_hours': 9, 'n3s_hours': 9},
           }),
-        });
+        }, from: container.read(serverSettingsRepositoryProvider));
         await _settleCard(tester);
 
         await tester.ensureVisible(byLogId('drying.start'));
@@ -3786,6 +3787,46 @@ void main() {
             hasLength(1),
             reason: 'stopped and never restarted would leave the dryer cold',
           );
+        });
+
+        testWidgets('a restart is not started on the server the app moved to '
+            'meanwhile', (tester) async {
+          final item = realItem(unit: running, top: {'state': 'IDLE'});
+          final live = FixedStatuses.of([item.status!]);
+          final profile = SwitchableProfile.at('http://a.lan');
+          final commands = await openSheet(
+            tester,
+            plan: mixed(),
+            item: item,
+            extra: [
+              printerStatusesProvider.overrideWith(() => live),
+              serverProfileProvider.overrideWith(() => profile),
+            ],
+          );
+          await tester.tap(byLogId('drying.change'));
+          await _settleCard(tester);
+          await tester.tap(byLogId('drying.restart'));
+          await tester.pump();
+          await tester.tapAt(const Offset(180, 20));
+          await _settleCard(tester);
+
+          profile.moveTo('http://b.lan');
+          // Its printer 1 has an AMS too, and an idle one.
+          live.put(
+            realItem(
+              unit: {'dry_time': 0, 'dry_status': 0},
+              top: {'state': 'IDLE'},
+            ).status!,
+          );
+          await tester.pump(const Duration(seconds: 2));
+          await _settleCard(tester);
+
+          expect(commands.calls, contains('dryStop:1:0'));
+          expect(
+            commands.calls.where((c) => c.startsWith('dryStart')),
+            isEmpty,
+          );
+          expect(find.text(pl.ctrlDryRestartNotIdle), findsOneWidget);
         });
 
         testWidgets('dismissed just before the wait runs out, the refused '
@@ -7670,7 +7711,7 @@ void main() {
 
       await tester.pumpWidget(_cardWithPlugs(item, stub));
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       // Plug off → crossed-out plug icon, button active (controllable).
       final btn = tester.widget<IconButton>(
         find.widgetWithIcon(IconButton, Icons.power_off),
@@ -7760,14 +7801,14 @@ void main() {
       addTearDown(item.dispose);
 
       await tester.pumpWidget(_cardSwap(item, inTouchSince: steadyContact()));
-      expect(find.text(pl.statusOffline), findsNothing);
+      expect(offlineGlyph, findsNothing);
 
       item.value = off;
       await tester.pump(); // didUpdateWidget → timer starts, no collapse yet
-      expect(find.text(pl.statusOffline), findsNothing);
+      expect(offlineGlyph, findsNothing);
 
       await tester.pump(const Duration(seconds: 16)); // past the grace period
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
     });
 
     testWidgets(
@@ -7787,7 +7828,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(seconds: 16));
 
-        expect(find.text(pl.statusOffline), findsNothing); // never collapsed
+        expect(offlineGlyph, findsNothing); // never collapsed
       },
     );
 
@@ -7829,7 +7870,7 @@ void main() {
       item.value = merged;
       await tester.pump();
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text(pl.detailsShow), findsNothing);
     });
 
@@ -7845,7 +7886,7 @@ void main() {
         ),
       );
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text(pl.detailsShow), findsNothing);
     });
 
@@ -7866,7 +7907,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 30));
 
-      expect(find.text(pl.statusOffline), findsNothing);
+      expect(offlineGlyph, findsNothing);
       expect(find.text(pl.detailsShow), findsOneWidget);
     });
 
@@ -7933,6 +7974,34 @@ void main() {
         coverSource(tester).url,
         '$fakeServerBaseUrl/api/v1/printers/1/cover?token=tok',
       );
+    });
+
+    testWidgets('the next print does not ask for the last one\'s cover', (
+      tester,
+    ) async {
+      Future<String> address(String print) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          _cardWithProviders(
+            PrinterWithStatus(
+              printer: const Printer(id: 1, name: 'X1C Warsztat'),
+              status: PrinterStatus(
+                id: 1,
+                connected: true,
+                state: 'RUNNING',
+                currentPrint: print,
+                coverUrl: '/api/v1/printers/1/cover',
+              ),
+            ),
+          ),
+        );
+        // Not settled: a running print never holds still.
+        await tester.pump();
+        await tester.pump();
+        return coverSource(tester).url;
+      }
+
+      expect(await address('Vase'), isNot(await address('Benchy')));
     });
 
     testWidgets('an API key signs the cover with a header, not a token', (
@@ -9164,14 +9233,14 @@ void main() {
       ],
     );
 
-    testWidgets('the collapsed OFFLINE card still offers the acknowledgement', (
+    testWidgets('the offline card still offers the acknowledgement', (
       tester,
     ) async {
       final commands = RecordingCommands();
       await tester.pumpWidget(cards(commands));
       await tester.pumpAndSettle();
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text(pl.plateClearBadge), findsOneWidget);
 
       await tester.tap(find.byTooltip(pl.plateClearAction));
@@ -9262,7 +9331,7 @@ void main() {
       // The latch still flipped: the card comes back without the button.
       onScreen.value = true;
       await tester.pumpAndSettle();
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.byTooltip(pl.plateClearAction), findsNothing);
     });
 
@@ -9283,7 +9352,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(pl.statusOffline), findsOneWidget);
+        expect(offlineGlyph, findsOneWidget);
         expect(find.text(pl.plateClearBadge), findsNothing);
       },
     );
@@ -10138,33 +10207,90 @@ void main() {
       expect(find.text('DYSZA'), findsNothing);
     });
 
-    testWidgets('toggling an offline card moves nothing on its first line', (
+    testWidgets('an offline card is the same row, collapsed or not', (
       tester,
     ) async {
       const offline = PrinterWithStatus(
         printer: Printer(id: 4, name: 'X1C Hala'),
         status: PrinterStatus(id: 4, connected: false),
       );
-      await pumpToggleable(tester, offline);
-      final collapsed = firstLine(
-        tester,
-        name: 'X1C Hala',
-        chip: 'OFFLINE',
-        button: 'Rozwiń kartę',
-      );
-
-      await tester.tap(find.byTooltip(pl.printerCardExpand));
-      await tester.pump();
-
-      expectSameLine(
-        collapsed,
-        firstLine(
-          tester,
-          name: 'X1C Hala',
-          chip: 'OFFLINE',
-          button: 'Zwiń kartę',
+      final plug = smartPlugsProvider.overrideWith(
+        () => _StubSmartPlugsNotifier(
+          SmartPlugsState(
+            plugs: const [
+              SmartPlug(id: 10, name: 'Szafa', printerId: 4, enabled: true),
+            ],
+            statuses: {10: SmartPlugStatus(state: 'OFF', reachable: true)},
+          ),
         ),
       );
+      final looks = <List<Rect>>[];
+      for (final collapsed in [true, false]) {
+        await tester.pumpWidget(
+          _scope(
+            Scaffold(
+              body: SingleChildScrollView(
+                child: PrinterCard(
+                  item: offline,
+                  collapsed: collapsed,
+                  onCollapsedChanged: (_) {},
+                ),
+              ),
+            ),
+            extra: [plug],
+          ),
+        );
+        await tester.pump();
+        expect(find.byTooltip(pl.printerCardExpand), findsNothing);
+        expect(find.byTooltip(pl.printerCardCollapse), findsNothing);
+        looks.add([
+          for (final part in [
+            find.byType(PrinterCard),
+            find.byIcon(Icons.wifi_off),
+            find.text('X1C Hala'),
+            byLogId('printer.smart_plug'),
+            byLogId('printer.menu'),
+          ])
+            tester.getRect(part),
+        ]);
+      }
+      expect(looks.first, looks.last);
+    });
+
+    testWidgets('a card collapsed before it went offline is collapsed again '
+        'once the printer is back', (tester) async {
+      final item = ValueNotifier(
+        const PrinterWithStatus(
+          printer: Printer(id: 4, name: 'X1C Hala'),
+          status: PrinterStatus(id: 4, connected: false),
+        ),
+      );
+      addTearDown(item.dispose);
+      await tester.pumpWidget(
+        _scope(
+          Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: item,
+              builder: (_, it, _) => PrinterCard(
+                item: it,
+                collapsed: true,
+                onCollapsedChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byIcon(Icons.wifi_off), findsOneWidget);
+
+      item.value = const PrinterWithStatus(
+        printer: Printer(id: 4, name: 'X1C Hala'),
+        status: PrinterStatus(id: 4, connected: true, state: 'IDLE'),
+      );
+      await tester.pump();
+
+      expect(find.byIcon(Icons.wifi_off), findsNothing);
+      expect(find.byTooltip(pl.printerCardExpand), findsOneWidget);
+      expect(find.text(pl.detailsShow), findsNothing);
     });
 
     group('the temperature tiles on a narrow phone', () {
@@ -10733,6 +10859,7 @@ void main() {
         PrinterWithStatus item, {
         required bool collapsed,
         List<Override> extra = const [],
+        bool apiKeySession = false,
       }) async {
         tester.view.physicalSize = const Size(360, 2000);
         tester.view.devicePixelRatio = 1;
@@ -10756,6 +10883,7 @@ void main() {
               ),
             ),
             extra: extra,
+            apiKeySession: apiKeySession,
           ),
         );
         await tester.pump();
@@ -10781,7 +10909,7 @@ void main() {
         expect(find.text(pl.ctrlLight), findsOneWidget);
       });
 
-      testWidgets('an offline card keeps plug, status and toggle on one line', (
+      testWidgets('an offline card keeps plug and menu on one line', (
         tester,
       ) async {
         const item = PrinterWithStatus(
@@ -10799,16 +10927,52 @@ void main() {
           ],
         );
 
-        expect(find.text(pl.statusOffline), findsOneWidget);
-        expect(find.byTooltip(pl.printerCardCollapse), findsOneWidget);
+        expect(offlineGlyph, findsOneWidget);
+        final menu = tester.getCenter(byLogId('printer.menu')).dy;
+        expect(tester.getCenter(byLogId('printer.smart_plug')).dy, menu);
+        expect(find.byTooltip(pl.printerCardCollapse), findsNothing);
       });
 
-      // The header reserves the leading square's width by name, and this is the
-      // case that spends every pixel of what is left: plug, status and toggle
-      // take their whole budget, so the name lands exactly on its floor. A
-      // square built to a number the budget does not know about comes out of
-      // this 48 — it was 46 while the tile said 36 and the budget said 34.
-      testWidgets('the name keeps its floor when the buttons take it all', (
+      testWidgets('the name gets the room of a plug that is not there', (
+        tester,
+      ) async {
+        const item = PrinterWithStatus(
+          printer: Printer(id: 1, name: 'X1C Warsztat z bardzo długą nazwą'),
+          status: PrinterStatus(id: 1, connected: false),
+        );
+        await pumpNarrow(tester, item, collapsed: false);
+        final name = tester.getRect(find.text(item.printer.name));
+        final menu = tester.getRect(byLogId('printer.menu'));
+        expect(menu.left - name.right, lessThanOrEqualTo(12));
+      });
+
+      testWidgets('with no menu the plug stands where the menu would', (
+        tester,
+      ) async {
+        const item = PrinterWithStatus(
+          printer: Printer(id: 1, name: 'X1C'),
+          status: PrinterStatus(id: 1, connected: false),
+        );
+        final plug = [
+          smartPlugsProvider.overrideWith(
+            () => _StubSmartPlugsNotifier(_plugState()),
+          ),
+        ];
+        await pumpNarrow(tester, item, collapsed: false, extra: plug);
+        final edge = tester.getRect(byLogId('printer.menu')).right;
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpNarrow(
+          tester,
+          item,
+          collapsed: false,
+          extra: plug,
+          apiKeySession: true,
+        );
+        expect(byLogId('printer.menu'), findsNothing);
+        expect(tester.getRect(byLogId('printer.smart_plug')).right, edge);
+      });
+
+      testWidgets('the name keeps its floor beside the plug and the menu', (
         tester,
       ) async {
         const item = PrinterWithStatus(
@@ -10885,7 +11049,7 @@ void main() {
       expect(find.byIcon(Icons.print_outlined), findsOneWidget);
     });
 
-    testWidgets('an offline printer collapses to its name and OFFLINE', (
+    testWidgets('an offline printer keeps its name and the word offline', (
       tester,
     ) async {
       const item = PrinterWithStatus(
@@ -10897,9 +11061,13 @@ void main() {
           progress: 40,
         ),
       );
+      final handle = tester.ensureSemantics();
       await tester.pumpWidget(card(item));
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
+      // The glyph is a picture: a reader gets the word.
+      expect(find.bySemanticsLabel(pl.notifOfflineTitle), findsOneWidget);
+      handle.dispose();
       expect(find.text('RUNNING'), findsNothing);
       expect(
         find.descendant(
@@ -10937,9 +11105,7 @@ void main() {
         inertStatusesOverride,
       ];
 
-      testWidgets('is flagged in place of the glyph, offline too', (
-        tester,
-      ) async {
+      testWidgets('of an offline printer is offered at once', (tester) async {
         const item = PrinterWithStatus(
           printer: Printer(id: 4, name: 'X2D-3DP'),
           status: PrinterStatus(
@@ -10951,11 +11117,9 @@ void main() {
         await tester.pumpWidget(card(item, extra: gate()));
         await tester.pumpAndSettle();
 
-        expect(find.text(pl.statusOffline), findsOneWidget);
-        expect(find.byTooltip(pl.plateClearBadge), findsOneWidget);
-        expect(find.byIcon(Icons.layers_clear_outlined), findsOneWidget);
-        // The acknowledgement itself stays behind the expand button.
-        expect(find.byTooltip(pl.plateClearAction), findsNothing);
+        expect(offlineGlyph, findsOneWidget);
+        // No expand button to keep it behind.
+        expect(find.byTooltip(pl.plateClearAction), findsOneWidget);
       });
 
       testWidgets('gives way to a fault when both apply', (tester) async {

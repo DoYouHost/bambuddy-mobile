@@ -75,6 +75,19 @@ void main() {
     expect(settings.loadMaintenanceLogPrinter(), 3);
   });
 
+  test(
+    'the dismissed count of duplicate archives stays on its server',
+    () async {
+      await settings.saveMergeDismissedAt(4);
+      await settings.clearProfile();
+      await settings.saveProfile(_profile(_serverA));
+      expect(settings.loadMergeDismissedAt(), 4);
+
+      await settings.saveProfile(_profile(_serverB));
+      expect(settings.loadMergeDismissedAt(), isNull);
+    },
+  );
+
   group("the wall's hidden printers", () {
     setUp(() => settings.saveWallHiddenPrinters({2}));
 

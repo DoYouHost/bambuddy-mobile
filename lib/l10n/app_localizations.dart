@@ -21643,6 +21643,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The live view stays as it is.'**
   String get aiDetectionReadLiveHelp;
+
+  /// No description provided for @plateCheckTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate check'**
+  String get plateCheckTitle;
+
+  /// No description provided for @plateCheckSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Check before printing'**
+  String get plateCheckSwitch;
+
+  /// No description provided for @plateCheckSwitchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When something is on the plate, the server pauses the print.'**
+  String get plateCheckSwitchHint;
+
+  /// No description provided for @plateCheckEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The plate looks empty'**
+  String get plateCheckEmpty;
+
+  /// No description provided for @plateCheckNotEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Something is on the plate'**
+  String get plateCheckNotEmpty;
+
+  /// No description provided for @plateCheckDifference.
+  ///
+  /// In en, this message translates to:
+  /// **'Difference: {difference}'**
+  String plateCheckDifference(String difference);
+
+  /// No description provided for @plateCheckConfidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Confidence: {confidence}'**
+  String plateCheckConfidence(String confidence);
+
+  /// No description provided for @plateCheckNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Check now'**
+  String get plateCheckNow;
+
+  /// No description provided for @plateCheckRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the plate'**
+  String get plateCheckRunning;
+
+  /// No description provided for @plateCheckEditArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Change area'**
+  String get plateCheckEditArea;
+
+  /// No description provided for @plateCheckPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos of the empty plate ({count} of {max})'**
+  String plateCheckPhotos(int count, int max);
+
+  /// No description provided for @plateCheckUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'No name'**
+  String get plateCheckUnnamed;
+
+  /// No description provided for @plateCheckAddPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photo'**
+  String get plateCheckAddPhoto;
+
+  /// No description provided for @plateCheckFirstTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo of the empty plate'**
+  String get plateCheckFirstTitle;
+
+  /// No description provided for @plateCheckFirstBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Take everything off it. The server compares the plate with this photo before every print.'**
+  String get plateCheckFirstBody;
+
+  /// No description provided for @plateCheckNoPhotoFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no photo from this camera yet: {camera}'**
+  String plateCheckNoPhotoFrom(String camera);
+
+  /// No description provided for @plateCheckTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get plateCheckTakePhoto;
+
+  /// No description provided for @plateCheckPhotoSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo saved'**
+  String get plateCheckPhotoSaved;
+
+  /// No description provided for @plateCheckPhotoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo could not be saved'**
+  String get plateCheckPhotoFailed;
+
+  /// No description provided for @plateCheckDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this photo?'**
+  String get plateCheckDeleteTitle;
+
+  /// No description provided for @plateCheckDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The server will no longer compare the plate with it.'**
+  String get plateCheckDeleteBody;
+
+  /// No description provided for @plateCheckArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Plate area'**
+  String get plateCheckArea;
+
+  /// No description provided for @plateCheckAreaHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag the frame or its corners so that it covers only the plate.'**
+  String get plateCheckAreaHint;
+
+  /// No description provided for @plateCheckAreaLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'From the left: {percent}%'**
+  String plateCheckAreaLeft(int percent);
+
+  /// No description provided for @plateCheckAreaTop.
+  ///
+  /// In en, this message translates to:
+  /// **'From the top: {percent}%'**
+  String plateCheckAreaTop(int percent);
+
+  /// No description provided for @plateCheckAreaWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Width: {percent}%'**
+  String plateCheckAreaWidth(int percent);
+
+  /// No description provided for @plateCheckAreaHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Height: {percent}%'**
+  String plateCheckAreaHeight(int percent);
+
+  /// No description provided for @plateCheckNotRun.
+  ///
+  /// In en, this message translates to:
+  /// **'The plate could not be checked'**
+  String get plateCheckNotRun;
+
+  /// No description provided for @plateCheckFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{printer} keeps printing. Reason: {reason}'**
+  String plateCheckFailedBody(String printer, String reason);
+
+  /// No description provided for @plateCheckNoFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'no picture from the camera'**
+  String get plateCheckNoFrame;
+
+  /// No description provided for @plateCheckBadFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'the camera picture could not be read'**
+  String get plateCheckBadFrame;
+
+  /// No description provided for @plateCheckAnalysisFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'the picture could not be processed'**
+  String get plateCheckAnalysisFailed;
+
+  /// No description provided for @plateCheckNoAnalysis.
+  ///
+  /// In en, this message translates to:
+  /// **'image analysis is not installed on the server'**
+  String get plateCheckNoAnalysis;
+
+  /// No description provided for @plateCheckNoPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'there is no photo of the empty plate'**
+  String get plateCheckNoPhoto;
+
+  /// No description provided for @plateCheckNoCameraPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'there is no photo from the live camera yet'**
+  String get plateCheckNoCameraPhoto;
+
+  /// No description provided for @plateCheckError.
+  ///
+  /// In en, this message translates to:
+  /// **'an unexpected error'**
+  String get plateCheckError;
+
+  /// No description provided for @plateCheckListChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo list was just refreshed. Try again.'**
+  String get plateCheckListChanged;
 }
 
 class _AppLocalizationsDelegate

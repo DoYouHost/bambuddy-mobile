@@ -266,6 +266,9 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
     final l10n = AppLocalizations.of(context);
     final (:providers, :messenger) = detachFrom(context);
     final controls = providers.read(controlsProvider.notifier);
+    final server = providers.read(serverProfileProvider);
+    // The same number is another printer on another server.
+    bool moved() => providers.read(serverProfileProvider) != server;
     final temp = _temp;
     final hours = _hours;
     final filament = _filament;
@@ -284,7 +287,7 @@ class _DryingSheetState extends ConsumerState<_DryingSheet> {
       return;
     }
     var idle = false;
-    for (var poll = 0; poll < _restartPolls && !idle; poll++) {
+    for (var poll = 0; poll < _restartPolls && !idle && !moved(); poll++) {
       idle = _isIdle(_liveOf(providers));
       if (!idle && poll + 1 < _restartPolls) {
         await Future<void>.delayed(_restartPollEvery);

@@ -47,9 +47,9 @@ class PauseWarningScreen extends ConsumerWidget {
       rows: [
         SettingsSlider(
           tag: 'queue_settings.pause_warning_minutes',
-          label: l10n.pauseWarningLabel(formatMinutes(l10n, minutes)),
+          label: (v) => l10n.pauseWarningLabel(formatMinutes(l10n, v)),
           subtitle: l10n.pauseWarningDesc,
-          bubble: formatMinutes(l10n, minutes),
+          bubble: (v) => formatMinutes(l10n, v),
           value: minutes,
           min: setting.min!,
           max: setting.max!,

@@ -18,6 +18,20 @@ String? _describeNone(HmsError e) => null;
 
 void main() {
   group('HomeWidgetPublisher.keyFor', () {
+    test('the next print has another cover', () {
+      WidgetPublishKey of(String print) => HomeWidgetPublisher.keyFor({
+        1: PrinterStatus(
+          id: 1,
+          connected: true,
+          state: 'RUNNING',
+          currentPrint: print,
+          coverUrl: '/api/v1/printers/1/cover',
+        ),
+      });
+      expect(of('Benchy'), of('Benchy'));
+      expect(of('Benchy'), isNot(of('Vase')));
+    });
+
     test('offline with a stale HMS error → status OFFLINE, not ERROR', () {
       // mergedWith carries the old hms_errors along past a disconnect — the widget
       // must not show an error instead of OFFLINE because of it (a physically

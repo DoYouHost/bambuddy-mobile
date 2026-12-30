@@ -14,6 +14,7 @@ import '../camera/zoomable.dart';
 import '../camera/demo_camera_feed.dart';
 import '../camera/liveview_bar.dart';
 import '../camera/liveview_switch.dart';
+import '../common/picture_token.dart';
 
 /// A printer's camera filling its wall tile (docs/40-tv-flavor.md §6.2, D12).
 ///
@@ -65,6 +66,10 @@ class _WallCameraState extends ConsumerState<WallCamera> {
   /// expiry cannot loop — the same guard as [CameraView].
   String? _remintedFor;
 
+  /// Who minted the current token: another one after a change of server or of
+  /// sign-in.
+  Object? _minter;
+
   /// Bumped to open the stream again after a refusal ([MjpegView.restart]).
   int _generation = 0;
 
@@ -106,11 +111,7 @@ class _WallCameraState extends ConsumerState<WallCamera> {
       return false;
     }
     _remintedFor = token;
-    Future.microtask(() {
-      if (!mounted) return;
-      ref.read(cameraTokenServiceProvider).invalidate();
-      ref.invalidate(cameraTokenProvider);
-    });
+    unawaited(remintCameraToken(ref, token));
     return true;
   }
 
@@ -136,9 +137,20 @@ class _WallCameraState extends ConsumerState<WallCamera> {
       );
     }
     final baseUrl = profile?.baseUrl;
+    // Before the token's service, which cannot be built without a server.
+    if (baseUrl == null) return const SizedBox.expand();
     final tokenState = ref.watch(cameraTokenProvider);
-    final token = tokenState.value;
-    if (baseUrl == null || token == null) return const SizedBox.expand();
+    // A server change keeps the old server's token until the new one arrives, or
+    // for good when it does not, and it must not be sent to the new address.
+    final minter = ref.watch(cameraTokenServiceProvider);
+    if (!tokenState.isLoading &&
+        !tokenState.hasError &&
+        !identical(_minter, minter)) {
+      _minter = minter;
+      _remintedFor = null;
+    }
+    final token = identical(_minter, minter) ? tokenState.value : null;
+    if (token == null) return const SizedBox.expand();
     final named = ref.watch(liveviewShownProvider(widget.printerId));
     return _TopEdge(
       sharesTop: named,
@@ -314,6 +326,10 @@ class _SnapshotsState extends State<_Snapshots> {
     });
   }
 
+  /// The address a snapshot was refused at with 401: asked again, it would be
+  /// refused again, until a new token changes it.
+  String? _refused;
+
   /// [TickerMode], as in [MjpegView]: a tile under the full-screen camera it
   /// opened skips its shots rather than fetching and decoding them unseen.
   bool _shown = true;
@@ -333,7 +349,7 @@ class _SnapshotsState extends State<_Snapshots> {
   void initState() {
     super.initState();
     _tick = Timer.periodic(WallCamera.snapshotEvery, (_) {
-      if (!_shown) return;
+      if (!_shown || _refused == widget.url) return;
       final previous = _shot(_n);
       setState(() => _n++);
       unawaited(previous.evict());
@@ -393,6 +409,7 @@ class _SnapshotsState extends State<_Snapshots> {
               if (error is NetworkImageLoadException &&
                   error.statusCode == 401 &&
                   error.uri.toString().startsWith('${widget.url}&')) {
+                _refused = widget.url;
                 Future.microtask(widget.onUnauthorized);
               }
               return const SizedBox.expand();

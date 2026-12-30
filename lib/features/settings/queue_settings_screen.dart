@@ -127,11 +127,8 @@ class QueueSettingsScreen extends ConsumerWidget {
             QueueSetting.maxConcurrentUploads,
             settings,
             tag: 'queue_settings.max_uploads',
-            label: l10n.queueSettingsMaxUploads(
-              settings.number(QueueSetting.maxConcurrentUploads),
-            ),
+            label: l10n.queueSettingsMaxUploads,
             subtitle: l10n.queueSettingsMaxUploadsDesc,
-            bubble: '${settings.number(QueueSetting.maxConcurrentUploads)}',
             enabled: writable,
             onChangeEnd: write,
           ),
@@ -209,11 +206,9 @@ class QueueSettingsScreen extends ConsumerWidget {
               QueueSetting.keepWarmBedTemp,
               settings,
               tag: 'queue_settings.keep_warm_temp',
-              label: l10n.queueSettingsKeepWarmTemp(
-                settings.number(QueueSetting.keepWarmBedTemp),
-              ),
+              label: l10n.queueSettingsKeepWarmTemp,
               subtitle: l10n.queueSettingsKeepWarmTempDesc,
-              bubble: '${settings.number(QueueSetting.keepWarmBedTemp)} °C',
+              bubble: (v) => '$v °C',
               // Not gated on the keep-warm switch: the same value is what
               // preheat falls back to when a chamber-heated job's slicer
               // metadata carries no bed temperature at all
@@ -228,17 +223,10 @@ class QueueSettingsScreen extends ConsumerWidget {
               QueueSetting.keepWarmMaxMinutes,
               settings,
               tag: 'queue_settings.keep_warm_max_minutes',
-              label: l10n.queueSettingsKeepWarmMax(
-                formatMinutes(
-                  l10n,
-                  settings.number(QueueSetting.keepWarmMaxMinutes),
-                ),
-              ),
+              label: (v) =>
+                  l10n.queueSettingsKeepWarmMax(formatMinutes(l10n, v)),
               subtitle: l10n.queueSettingsKeepWarmMaxDesc,
-              bubble: formatMinutes(
-                l10n,
-                settings.number(QueueSetting.keepWarmMaxMinutes),
-              ),
+              bubble: (v) => formatMinutes(l10n, v),
               step: 5,
               enabled: enabled(QueueSetting.keepBedWarm),
               onChangeEnd: write,
@@ -330,8 +318,7 @@ class QueueSettingsScreen extends ConsumerWidget {
     required Future<void> Function(QueueSetting, Object) onChangeEnd,
     String? zeroLabel,
   }) {
-    final seconds = settings.number(setting);
-    final spelled = seconds == 0 && zeroLabel != null
+    String spelled(int seconds) => seconds == 0 && zeroLabel != null
         ? zeroLabel
         : formatSecondsExact(l10n, seconds);
     return _slider(
@@ -339,7 +326,7 @@ class QueueSettingsScreen extends ConsumerWidget {
       setting,
       settings,
       tag: tag,
-      label: label(spelled),
+      label: (v) => label(spelled(v)),
       subtitle: subtitle,
       bubble: spelled,
       step: 60,
@@ -353,11 +340,11 @@ class QueueSettingsScreen extends ConsumerWidget {
     QueueSetting setting,
     QueueSettings settings, {
     required String tag,
-    required String label,
+    required String Function(int) label,
     required String subtitle,
     required bool enabled,
     required Future<void> Function(QueueSetting, Object) onChangeEnd,
-    String? bubble,
+    String Function(int)? bubble,
     int step = 1,
   }) => SettingsSlider(
     tag: tag,

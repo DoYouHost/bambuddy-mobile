@@ -150,3 +150,32 @@ Patterns: "a refusal that lands after the card is gone still counts" in
 [printer_card_test.dart](../test/features/dashboard/printer_card_test.dart) and
 "start flow outliving the row that began it" in
 [queue_screen_test.dart](../test/features/queue/queue_screen_test.dart).
+
+## 7. A notifier outlives a rebuild, and its `ref.mounted` says yes afterwards
+
+Measured on 3.4.3: when what a notifier watches changes (a new server), Riverpod
+keeps the instance and gives it a **new** `ref`. So `if (!ref.mounted) return;`
+after a request stops nothing: the old server's answer, or its failure, is written
+over the new server's state.
+
+- **Inside a notifier** take `final ref = this.ref;` before the first `await`; the
+  held one is unmounted by the rebuild. `reloadInPlace` and `ControlsNotifier._run`
+  do. Anything read through it later throws, so check `mounted` first.
+  [late_answers_test.dart](../test/late_answers_test.dart) refuses a check on the
+  live `ref`.
+- **The answer to a write** must survive a rebuild on the same server, which also
+  unmounts a held `ref`. There compare the repository instead:
+  `ref.stillOn(xRepositoryProvider, repo)`
+  ([same_server.dart](../lib/core/same_server.dart)). The reload after a write asks
+  it too: a reload of the new server that fails would be told as the failure of a
+  write that landed. Not when a pull invalidates the repository itself: the
+  server settings use `sameServerAs`, which compares the client underneath.
+- **A lock kept in a field** ("a write is out, ignore the next tap") outlives the
+  rebuild too, and a request hanging on the old server blocks the new one. Keep
+  the repository it is for, not a `bool`: `_reorderingOn` in `QueueNotifier`.
+- **A flow that waits and then sends** goes to the server of *that* moment, where
+  the same printer number is another machine. Remember `serverProfileProvider` at
+  the start and compare before sending (`_restart` in
+  [printer_card_drying.dart](../lib/features/dashboard/widgets/printer_card_drying.dart),
+  `_setLight` in
+  [plate_check_screen.dart](../lib/features/camera/plate_check_screen.dart)).

@@ -53,7 +53,7 @@ print log takes instants instead and needs no zone.
   monitor sees in `gcode_state` is a different question — see "Print end" in
   [20-notification-rules.md](20-notification-rules.md).
 - Handled besides `printer_status`: `print_start/complete`, `plate_not_empty`,
-  `archive_updated`, `print_confirm_request`, `pipeline_run_updated`,
+  `plate_check_failed` (not sent by 1.2.5), `archive_updated`, `print_confirm_request`, `pipeline_run_updated`,
   `inventory_changed` / `spool_assignment_changed` / `spool_usage_logged` (one
   message: the shelf changed; the last is what a print's consumption sends *instead of*
   `inventory_changed`, `main.py` around `usage_on_print_complete`),
@@ -170,6 +170,11 @@ Whether a 404 may *record* absence in a latch at all depends on the handler: see
 [20-server-gates.md](20-server-gates.md#when-a-404-may-record-absence).
 
 ## Media credentials
+
+**An address that outlives its picture needs a version in it**, or the image cache shows
+the old one: the current print's cover (`PrinterStatus.coverPath`, as the web's
+`CoverImage`), a linked app's icon, a plate photo, a project cover. The version never
+holds what the user printed, because addresses reach the diagnostic log.
 
 Thumbnails, plate previews, timelapses, print photos, project covers and similar image
 routes were moved off the camera stream token by server #3025 (thirteen routes, from

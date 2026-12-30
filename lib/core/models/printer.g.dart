@@ -41,4 +41,5 @@ Printer _$PrinterFromJson(Map<String, dynamic> json) => Printer(
   customImageFilename: json['custom_image_filename'] as String?,
   detectionCamera: LiveviewCamera.fromWire(json['detection_camera']),
   detectionCameraAtPrintStart: json['detection_camera_at_print_start'] as bool?,
+  plateDetectionEnabled: json['plate_detection_enabled'] as bool? ?? false,
 );

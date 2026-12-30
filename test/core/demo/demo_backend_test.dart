@@ -1,5 +1,6 @@
 import 'package:bambuddy_mobile/core/models/air_purifier.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
+import 'package:bambuddy_mobile/core/models/plate_check.dart';
 import 'package:bambuddy_mobile/core/models/slice_job.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/mixed_filament.dart';
@@ -481,6 +482,79 @@ void main() {
       expect(p2s!.leftAuxFanSpeed, isNotNull);
       expect(p2s.usesExhaustFanLabel, isTrue);
       expect(p2s.chamberFanAvailable, isTrue);
+    });
+  });
+
+  group('the plate check of the demo', () {
+    late DemoBackend backend;
+    setUp(() => backend = DemoBackend.fresh());
+
+    Map<String, dynamic> call(String method, int printer, String route) {
+      final answer = backend.handle(
+        method,
+        Uri.parse('/api/v1/printers/$printer/camera/$route'),
+        null,
+      );
+      expect(answer.status, 200, reason: '$method $route');
+      return answer.body as Map<String, dynamic>;
+    }
+
+    PlateCheck check(int printer) =>
+        PlateCheck.fromJson(call('GET', printer, 'check-plate'));
+    List<PlateReference> photos(int printer) => PlateReferences.fromJson(
+      call('GET', printer, 'plate-detection/references'),
+    ).items;
+
+    test('shows each of its states', () {
+      expect(check(1).needsCalibration, isFalse);
+      expect(check(1).isEmpty, isFalse, reason: 'it prints');
+      expect(photos(1), hasLength(2));
+      expect(check(2).needsCalibration, isTrue);
+      expect(check(3).failure, PlateCheckFailure.noCameraFrame);
+    });
+
+    test('takes photos up to five, then in the place of the oldest', () {
+      for (var i = 0; i < 6; i++) {
+        expect(
+          call('POST', 2, 'plate-detection/calibrate?label=p$i')['success'],
+          isTrue,
+        );
+      }
+      expect(photos(2).map((p) => p.index), [0, 1, 2, 3, 4]);
+      expect(photos(2).map((p) => p.label), ['p1', 'p2', 'p3', 'p4', 'p5']);
+      expect(check(2).isEmpty, isTrue);
+      expect(call('POST', 3, 'plate-detection/calibrate')['success'], isFalse);
+    });
+
+    test('names and deletes one', () {
+      call('PUT', 1, 'plate-detection/references/1?label=PEI%20%26%201');
+      expect(photos(1).last.label, 'PEI & 1');
+      call('DELETE', 1, 'plate-detection/references/0');
+      expect(photos(1).single.label, 'PEI & 1');
+      expect(photos(1).single.index, 0, reason: 'renumbered');
+      expect(
+        backend
+            .handle(
+              'DELETE',
+              Uri.parse(
+                '/api/v1/printers/1/camera/plate-detection/references/1',
+              ),
+              null,
+            )
+            .status,
+        404,
+      );
+    });
+
+    test('keeps the photos of the two cameras apart', () {
+      call('POST', 6, 'plate-detection/calibrate');
+      expect(check(6).camera, LiveviewCamera.chamber);
+      call('POST', 6, 'liveview?camera=birdseye');
+      expect(check(6).camera, LiveviewCamera.birdseye);
+      expect(check(6).needsCalibration, isTrue);
+      call('POST', 6, 'plate-detection/calibrate');
+      expect(photos(6).map((p) => p.camera), LiveviewCamera.values);
+      expect(check(6).needsCalibration, isFalse);
     });
   });
 

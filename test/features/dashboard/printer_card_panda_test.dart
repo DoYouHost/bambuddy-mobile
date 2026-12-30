@@ -169,12 +169,12 @@ void main() {
   });
 
   group('on an offline printer', () {
-    testWidgets('stays on the collapsed card as a row with a switch', (
+    testWidgets('stays on the offline card as a row with a switch', (
       tester,
     ) async {
       await pumpCard(tester, _status(connected: false));
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(find.text(pl.pandaBreath), findsOneWidget);
       expect(find.text('41° → 45° · ${pl.commonAuto}'), findsOneWidget);
 

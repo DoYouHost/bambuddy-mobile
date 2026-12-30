@@ -13464,4 +13464,139 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get aiDetectionReadLiveHelp => 'Podgląd się nie zmieni.';
+
+  @override
+  String get plateCheckTitle => 'Sprawdzanie płyty';
+
+  @override
+  String get plateCheckSwitch => 'Sprawdzaj przed wydrukiem';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'Gdy coś leży na płycie, serwer wstrzyma wydruk.';
+
+  @override
+  String get plateCheckEmpty => 'Płyta wygląda na pustą';
+
+  @override
+  String get plateCheckNotEmpty => 'Coś leży na płycie';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Różnica: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Pewność: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Sprawdź teraz';
+
+  @override
+  String get plateCheckRunning => 'Sprawdzanie płyty';
+
+  @override
+  String get plateCheckEditArea => 'Zmień obszar';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Zdjęcia pustej płyty ($count z $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Bez nazwy';
+
+  @override
+  String get plateCheckAddPhoto => 'Dodaj zdjęcie';
+
+  @override
+  String get plateCheckFirstTitle => 'Zrób zdjęcie pustej płyty';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Zdejmij z niej wszystko. Serwer porówna z tym zdjęciem płytę przed każdym wydrukiem.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Nie ma jeszcze zdjęcia z tej kamery: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Zrób zdjęcie';
+
+  @override
+  String get plateCheckPhotoSaved => 'Zapisano zdjęcie';
+
+  @override
+  String get plateCheckPhotoFailed => 'Nie udało się zapisać zdjęcia';
+
+  @override
+  String get plateCheckDeleteTitle => 'Usunąć to zdjęcie?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'Serwer nie będzie już porównywał z nim płyty.';
+
+  @override
+  String get plateCheckArea => 'Obszar płyty';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Przeciągnij ramkę albo jej rogi tak, żeby objęła samą płytę.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'Od lewej: $percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'Od góry: $percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Szerokość: $percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Wysokość: $percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => 'Nie udało się sprawdzić płyty';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer drukuje dalej. Powód: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'brak obrazu z kamery';
+
+  @override
+  String get plateCheckBadFrame => 'nie udało się odczytać obrazu z kamery';
+
+  @override
+  String get plateCheckAnalysisFailed => 'nie udało się przeanalizować obrazu';
+
+  @override
+  String get plateCheckNoAnalysis => 'na serwerze nie ma analizy obrazu';
+
+  @override
+  String get plateCheckNoPhoto => 'brak zdjęcia pustej płyty';
+
+  @override
+  String get plateCheckNoCameraPhoto =>
+      'nie ma jeszcze zdjęcia z kamery na żywo';
+
+  @override
+  String get plateCheckError => 'nieoczekiwany błąd';
+
+  @override
+  String get plateCheckListChanged =>
+      'Lista zdjęć właśnie się odświeżyła. Spróbuj ponownie.';
 }

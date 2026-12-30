@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bambuddy_mobile/core/settings/server_profile.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers.dart';
+import '../../helpers/scripted_camera.dart';
 
 void main() {
   group('CameraView', () {
@@ -166,6 +168,66 @@ void main() {
         expect(view.url, contains('token=secret-stream-token'));
       },
     );
+
+    testWidgets('an expired token says connecting, not failed, until the next '
+        'one comes', (tester) async {
+      final server = ScriptedCamera()..stream = 401;
+      final previous = HttpOverrides.current;
+      HttpOverrides.global = server;
+      addTearDown(() => HttpOverrides.global = previous);
+      final next = Completer<String>();
+      var mints = 0;
+      await pumpPhone(
+        tester,
+        const CameraView(printerId: 7, printerName: 'Farm A1'),
+        overrides: [
+          fakeServerProfileOverride(),
+          inertStatusesOverride,
+          cameraTokenProvider.overrideWith(
+            (ref) => ++mints == 1 ? Future.value('tok') : next.future,
+          ),
+        ],
+      );
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(mints, 2);
+      expect(find.text(pl.cameraConnecting), findsOneWidget);
+      expect(find.text(pl.cameraError), findsNothing);
+
+      server.stream = 500;
+      next.complete('tok2');
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text(pl.cameraError), findsOneWidget);
+    });
+
+    testWidgets('a new server never gets the token of the last', (
+      tester,
+    ) async {
+      final profile = SwitchableProfile.at('http://a.lan');
+      await pumpPhone(
+        tester,
+        const CameraView(printerId: 7, printerName: 'Farm A1'),
+        overrides: [
+          serverProfileProvider.overrideWith(() => profile),
+          inertStatusesOverride,
+          cameraTokenProvider.overrideWith(
+            (ref) => ref.watch(serverProfileProvider)!.baseUrl == 'http://a.lan'
+                ? Future.value('tok')
+                : Completer<String>().future,
+          ),
+        ],
+      );
+      await tester.pump();
+      expect(find.byType(MjpegView), findsOneWidget);
+
+      profile.moveTo('http://b.lan');
+      await tester.pump();
+      expect(find.byType(MjpegView), findsNothing);
+      expect(find.text(pl.cameraConnecting), findsOneWidget);
+    });
 
     testWidgets('decodes the stream at the width it is shown at', (
       tester,

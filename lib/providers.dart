@@ -750,10 +750,10 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
   /// read that fails keeps the answer already held.
   Future<void> rereadFilamentRules() async {
     if (state.value == null) return;
-    final profile = ref.read(serverProfileProvider);
+    final ref = this.ref;
     try {
       final me = await ref.read(accountRepositoryProvider).me();
-      if (!ref.mounted || ref.read(serverProfileProvider) != profile) return;
+      if (!ref.mounted) return;
       state = AsyncData(me);
     } on AppApiException catch (_) {}
   }
@@ -761,6 +761,7 @@ class CurrentUserNotifier extends AsyncNotifier<CurrentUser?> {
   /// Re-reads `GET /auth/me`. Group membership and permissions can change on
   /// the server while the app is open.
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<CurrentUser?>();
     final next = await AsyncValue.guard(() async {
       final profile = ref.read(serverProfileProvider);
@@ -1624,12 +1625,20 @@ class ServerSettingsNotifier extends AsyncNotifier<Map<String, dynamic>> {
   /// Takes the map a write answered with, instead of asking for it again: the reply
   /// to `PUT /settings/` is the whole of `AppSettings`, and a second `GET` could fail
   /// (docs/20-providers.md, "Server settings").
-  void adopt(Map<String, dynamic> settings) =>
-      state = AsyncValue.data(settings);
+  /// Not when [from] is the server the app has left.
+  void adopt(
+    Map<String, dynamic> settings, {
+    required ServerSettingsRepository from,
+  }) {
+    if (!ref.mounted) return;
+    if (!from.sameServerAs(ref.read(serverSettingsRepositoryProvider))) return;
+    state = AsyncValue.data(settings);
+  }
 
   /// Re-reads the settings, keeping what is known if the read fails: an empty map can
   /// only mean the read did not land (docs/20-providers.md, "Server settings").
   Future<void> refresh() async {
+    final ref = this.ref;
     final fresh = await _read(ref.read(serverSettingsRepositoryProvider));
     if (!ref.mounted) return;
     if (fresh.isNotEmpty || (state.value ?? const {}).isEmpty) {
@@ -1973,14 +1982,24 @@ final inventoryRepositoryProvider = Provider<InventoryRepository>((ref) {
     }
   }
 
+  // What was last answered here, for a write of several steps that is half-way
+  // when the app moves to another server: this `ref` is gone by then, and a spool
+  // taken out of its old slot still has to go into the new one.
+  SpoolInventorySource? lastSource;
+  InventoryBackend? lastBackend;
+
   return InventoryRepository.resolving(
-    () {
+    () async {
+      if (!ref.mounted && lastSource != null) return lastSource!;
       askAgainIfFailed();
-      return ref.read(inventorySourceProvider.future);
+      final source = await ref.read(inventorySourceProvider.future);
+      return lastSource = source;
     },
-    () {
+    () async {
+      if (!ref.mounted && lastBackend != null) return lastBackend!;
       askAgainIfFailed();
-      return ref.read(inventoryBackendProvider.future);
+      final backend = await ref.read(inventoryBackendProvider.future);
+      return lastBackend = backend;
     },
     ref.watch(serverVersionServiceProvider),
   );
@@ -2013,9 +2032,31 @@ final cameraTokenServiceProvider = Provider<CameraTokenService>(
 /// Camera token for the live view. Service holds cache; this future provides
 /// current token for building the stream URL. Invalidate:
 /// `ref.invalidate(cameraTokenProvider)` after 401 from protected resource.
+///
+/// A lost mint is asked for again ([_askingAgain]).
 final cameraTokenProvider = FutureProvider<String>(
-  (ref) => ref.watch(cameraTokenServiceProvider).token(),
+  (ref) => _askingAgain(ref, ref.watch(cameraTokenServiceProvider).token()),
 );
+
+/// How long a picture credential waits after a mint that did not get through.
+const pictureTokenRetryAfter = Duration(minutes: 1);
+
+/// [mint], asked for again by [ref]'s provider when the connection or the server
+/// lost it. Nothing else would: a picture without its credential sends no
+/// request, so no 401 ever asks for a new one, and a wall display has nobody to
+/// tap Retry.
+Future<T> _askingAgain<T>(Ref ref, Future<T> mint) async {
+  try {
+    return await mint;
+  } on AppApiException catch (e) {
+    // Answered after it was asked again or its server left: nothing to repeat.
+    if (ref.mounted && (e is NetworkException || (e.statusCode ?? 0) >= 500)) {
+      final again = Timer(pictureTokenRetryAfter, ref.invalidateSelf);
+      ref.onDispose(again.cancel);
+    }
+    rethrow;
+  }
+}
 
 /// Service minting the media token (#3025). Rebuilt with client on profile
 /// change, like [cameraTokenServiceProvider].
@@ -2036,7 +2077,7 @@ final mediaAuthServiceProvider = Provider<MediaAuthService>(
 
 /// The credential every media URL is built with. Invalidate together with
 /// `ref.read(mediaAuthServiceProvider).invalidate()` after a 401 — see
-/// [MediaAuthImageRecovery].
+/// [MediaAuthImageRecovery]. A lost mint is asked for again ([_askingAgain]).
 final mediaAuthProvider = FutureProvider<MediaAuth>(
-  (ref) => ref.watch(mediaAuthServiceProvider).auth(),
+  (ref) => _askingAgain(ref, ref.watch(mediaAuthServiceProvider).auth()),
 );

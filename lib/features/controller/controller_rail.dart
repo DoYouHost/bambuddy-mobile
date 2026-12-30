@@ -21,6 +21,8 @@ const controllerRailWidth = _item + 2 * DashSpace.xs;
 const _panelMaxWidth = 600.0;
 
 const _tileIcon = 28.0;
+const _tileHeight = 60.0;
+const _stackedTileHeight = 84.0;
 
 /// Tall enough for a finger at any text size: the rail is outside the scaled body.
 const _item = kMinInteractiveDimension;
@@ -450,7 +452,9 @@ class _PanelTile extends StatelessWidget {
           borderRadius: radius,
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: stacked ? 84 : 60),
+            constraints: BoxConstraints(
+              minHeight: stacked ? _stackedTileHeight : _tileHeight,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: DashSpace.sm,

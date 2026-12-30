@@ -139,9 +139,13 @@ class _LinkIcon extends StatelessWidget {
         style: t.titleMd.copyWith(color: t.accentGreenInk),
       ),
     );
-    if (!link.hasCustomIcon) return letter();
+    final icon = link.customIcon;
+    if (icon == null) return letter();
     return MediaImage(
-      path: Endpoints.externalLinkIcon(link.id),
+      // The address outlives the picture: a new one would show the old.
+      path:
+          '${Endpoints.externalLinkIcon(link.id)}'
+          '?v=${Uri.encodeQueryComponent(icon)}',
       width: DashSize.d40,
       height: DashSize.d40,
       borderRadius: radius,

@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/ams/slot_configuration.dart';
 import 'package:bambuddy_mobile/core/api/action_outcome.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/air_purifier.dart';
+import 'package:bambuddy_mobile/core/models/ams_filament_preset.dart';
+import 'package:bambuddy_mobile/data/ams_slot_config_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/controls_providers.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:fake_async/fake_async.dart';
@@ -21,6 +24,37 @@ ProviderContainer _container(RecordingCommands fake) {
   );
   addTearDown(c.dispose);
   return c;
+}
+
+/// Writes down which server each request went to.
+class _SlotConfigs extends Fake implements AmsSlotConfigRepository {
+  _SlotConfigs(this.server, this.sent, this.filamentSet);
+
+  final String server;
+  final List<String> sent;
+  final Future<void> filamentSet;
+
+  @override
+  Future<String?> configureSlot(
+    int printerId, {
+    required int amsId,
+    required int trayId,
+    required SlotConfiguration configuration,
+  }) async {
+    sent.add('$server filament');
+    await filamentSet;
+    return null;
+  }
+
+  @override
+  Future<void> saveSlotPreset(
+    int printerId, {
+    required int amsId,
+    required int trayId,
+    required AmsFilamentPreset preset,
+    required String presetName,
+    String? trayInfoIdx,
+  }) async => sent.add('$server name');
 }
 
 void main() {
@@ -248,6 +282,85 @@ void main() {
       expect(st.speedLevel, isNull, reason: 'speed rolled back');
     },
   );
+
+  test(
+    'a refusal by the server the app has left is not the new one\'s',
+    () async {
+      final fake = RecordingCommands()..gate = Completer<void>();
+      final profile = SwitchableProfile.at('http://a.lan');
+      final c = ProviderContainer(
+        retry: neverRetry,
+        overrides: [
+          serverProfileProvider.overrideWith(() => profile),
+          printerCommandsRepositoryProvider.overrideWithValue(fake),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(controlsProvider, (_, _) {});
+
+      final sent = c.read(controlsProvider.notifier).pause(1);
+      await pumpEventQueue();
+      profile.moveTo('http://b.lan');
+      c.read(controlsProvider);
+      fake.error = const AuthException(AppErrorCode.forbidden);
+      fake.gate!.complete();
+
+      expect((await sent).isForbidden, isTrue);
+      expect(
+        c.read(controlsProvider).isRefused(ControlPermission.control),
+        isFalse,
+      );
+    },
+  );
+
+  test('a slot\'s name goes to the server its filament went to', () async {
+    final profile = SwitchableProfile.at('http://a.lan');
+    final gate = Completer<void>();
+    final sent = <String>[];
+    final c = ProviderContainer(
+      retry: neverRetry,
+      overrides: [
+        serverProfileProvider.overrideWith(() => profile),
+        amsSlotConfigRepositoryProvider.overrideWith(
+          (ref) => _SlotConfigs(
+            ref.watch(serverProfileProvider)!.baseUrl,
+            sent,
+            gate.future,
+          ),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(controlsProvider, (_, _) {});
+
+    final done = c
+        .read(controlsProvider.notifier)
+        .configureSlot(
+          1,
+          amsId: 0,
+          trayId: 2,
+          configuration: const SlotConfiguration(
+            trayInfoIdx: 'GFL99',
+            trayType: 'PLA',
+            traySubBrands: 'PLA Basic',
+            trayColour: 'FFFFFFFF',
+            nozzleTempMin: 190,
+            nozzleTempMax: 230,
+            nozzleDiameter: '0.4',
+          ),
+          preset: const AmsFilamentPreset(
+            source: AmsPresetSource.cloud,
+            id: 'GFSL99',
+            name: 'PLA Basic',
+          ),
+        );
+    await pumpEventQueue();
+    profile.moveTo('http://b.lan');
+    c.read(controlsProvider);
+    gate.complete();
+    await done;
+    expect(sent, ['http://a.lan filament', 'http://a.lan name']);
+  });
 
   test('an RFID refusal leaves the rest of the controls alone', () async {
     // The re-read has a permission of its own, so its 403 says nothing about

@@ -1124,11 +1124,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get archiveReprintNoQueue =>
-      'Sie haben keine Berechtigung, zur Warteschlange hinzuzufügen';
+      'Du hast keine Berechtigung, zur Warteschlange hinzuzufügen';
 
   @override
   String get archiveReprintNotAllowed =>
-      'Sie haben keine Berechtigung, dies erneut zu drucken';
+      'Du hast keine Berechtigung, dies erneut zu drucken';
 
   @override
   String get archiveTimelapse => 'Zeitraffer ansehen';
@@ -3477,7 +3477,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get inventoryBulkResetBody =>
-      'Ihre Zähler für verbrauchtes Filament werden auf null zurückgesetzt. Das verbleibende Gewicht wird nicht geändert.';
+      'Die Zähler für verbrauchtes Filament werden auf null zurückgesetzt. Das verbleibende Gewicht wird nicht geändert.';
 
   @override
   String inventoryBulkDone(int count) {
@@ -3654,7 +3654,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inventoryLabelsShare => 'PDF teilen statt drucken';
 
   @override
-  String get inventoryLabelsPickTemplate => 'Worauf drucken Sie?';
+  String get inventoryLabelsPickTemplate => 'Worauf druckst du?';
 
   @override
   String inventoryLabelsTooMany(int max) {
@@ -4966,7 +4966,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get mfImportModels => 'Ihre Dateien importieren';
+  String get mfImportModels => 'Deren Dateien importieren';
 
   @override
   String get mfClearSelection => 'Auswahl aufheben';
@@ -8448,7 +8448,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get outcomeSourceReaction => 'Über eine Reaktion im Chat erfasst.';
 
   @override
-  String get outcomeTitle => 'Wie ist Ihr Druck geworden?';
+  String get outcomeTitle => 'Wie ist dein Druck geworden?';
 
   @override
   String get outcomeGood => 'Gut';
@@ -8485,7 +8485,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get outcomeUnsupported =>
-      'Der Server hat die Bewertung nicht gespeichert. Aktualisieren Sie den Server, um Druckergebnisse zu erfassen.';
+      'Der Server hat die Bewertung nicht gespeichert. Aktualisiere den Server, um Druckergebnisse zu erfassen.';
 
   @override
   String get queueOptConfirmOutcome => 'Nach Ergebnis fragen';
@@ -8694,7 +8694,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get controllerQueueNoStart =>
-      'Ihr Konto kann diesen Auftrag nicht starten.';
+      'Dein Konto kann diesen Auftrag nicht starten.';
 
   @override
   String get controllerArchiveEmpty =>
@@ -10229,7 +10229,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get archivePrintThisPlate => 'Diese Druckplatte drucken';
 
   @override
-  String get archiveShowPlatePrints => 'Ihre Drucke zeigen';
+  String get archiveShowPlatePrints => 'Drucke dieser Platte zeigen';
 
   @override
   String get archiveRunReprint => 'Diesen Druck wiederholen';
@@ -10366,7 +10366,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get archiveCalendarSelectDay =>
-      'Wählen Sie einen Tag, um seine Drucke zu sehen';
+      'Wähle einen Tag, um seine Drucke zu sehen';
 
   @override
   String archiveCalendarDay(String date, int count) {
@@ -11635,10 +11635,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get fmVersionsLocked =>
-      'Sie haben keine Berechtigung, diese Gruppe zu ändern';
+      'Du hast keine Berechtigung, diese Gruppe zu ändern';
 
   @override
-  String get fmVersionsDeleteDenied => 'Sie dürfen nicht jede Version löschen';
+  String get fmVersionsDeleteDenied => 'Du darfst nicht jede Version löschen';
 
   @override
   String fmVersionsInFolder(String folder) {
@@ -11761,7 +11761,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get threedfpDeviceInstruction =>
-      'Öffnen Sie 3D Filament Profiles, prüfen Sie, dass dort dieser Code angezeigt wird, und bestätigen Sie. Bambuddy verbindet sich, sobald Sie bestätigt haben.';
+      'Öffne 3D Filament Profiles, prüfe, ob dort dieser Code angezeigt wird, und bestätige. Bambuddy verbindet sich, sobald du bestätigt hast.';
 
   @override
   String get threedfpDeviceOpen => '3D Filament Profiles öffnen';
@@ -11846,7 +11846,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get threedfpErrorNoAccess =>
-      'Ihr 3D-Filament-Profiles-Tarif enthält das nicht.';
+      'Dein 3D-Filament-Profiles-Tarif enthält das nicht.';
 
   @override
   String get threedfpErrorRateLimited =>
@@ -11854,7 +11854,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get threedfpErrorBadQuery =>
-      'Geben Sie einen Barcode, eine Filament-ID oder einen Link zu einem Filament ein.';
+      'Gib einen Barcode, eine Filament-ID oder einen Link zu einem Filament ein.';
 
   @override
   String get threedfpErrorFailed =>
@@ -12002,12 +12002,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String filamentBlockedSlot(String filament) {
-    return 'Ihre Gruppe darf $filament nicht verwenden';
+    return 'Deine Gruppe darf $filament nicht verwenden';
   }
 
   @override
   String filamentBlockedFile(String filaments) {
-    return 'Diese Datei verwendet ein Filament, mit dem Ihre Gruppe nicht drucken darf: $filaments';
+    return 'Diese Datei verwendet ein Filament, mit dem deine Gruppe nicht drucken darf: $filaments';
   }
 
   @override
@@ -12148,7 +12148,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String labelRollLengthInvalid(int min, int max) {
-    return 'Geben Sie eine Länge von $min bis $max mm ein.';
+    return 'Gib eine Länge von $min bis $max mm ein.';
   }
 
   @override
@@ -13367,4 +13367,142 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get aiDetectionReadLiveHelp => 'Die Live-Ansicht bleibt, wie sie ist.';
+
+  @override
+  String get plateCheckTitle => 'Plattenprüfung';
+
+  @override
+  String get plateCheckSwitch => 'Vor dem Druck prüfen';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'Liegt etwas auf der Platte, hält der Server den Druck an.';
+
+  @override
+  String get plateCheckEmpty => 'Die Platte sieht leer aus';
+
+  @override
+  String get plateCheckNotEmpty => 'Auf der Platte liegt etwas';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Unterschied: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Sicherheit: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Jetzt prüfen';
+
+  @override
+  String get plateCheckRunning => 'Platte wird geprüft';
+
+  @override
+  String get plateCheckEditArea => 'Bereich ändern';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Fotos der leeren Platte ($count von $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Ohne Namen';
+
+  @override
+  String get plateCheckAddPhoto => 'Foto hinzufügen';
+
+  @override
+  String get plateCheckFirstTitle => 'Fotografiere die leere Platte';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Nimm alles herunter. Der Server vergleicht die Platte vor jedem Druck mit diesem Foto.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Von dieser Kamera gibt es noch kein Foto: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Foto aufnehmen';
+
+  @override
+  String get plateCheckPhotoSaved => 'Foto gespeichert';
+
+  @override
+  String get plateCheckPhotoFailed =>
+      'Das Foto konnte nicht gespeichert werden';
+
+  @override
+  String get plateCheckDeleteTitle => 'Dieses Foto löschen?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'Der Server vergleicht die Platte dann nicht mehr damit.';
+
+  @override
+  String get plateCheckArea => 'Plattenbereich';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Ziehe den Rahmen oder seine Ecken so, dass er nur die Platte umfasst.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'Von links: $percent %';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'Von oben: $percent %';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Breite: $percent %';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Höhe: $percent %';
+  }
+
+  @override
+  String get plateCheckNotRun => 'Die Platte konnte nicht geprüft werden';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer druckt weiter. Grund: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'kein Bild von der Kamera';
+
+  @override
+  String get plateCheckBadFrame => 'das Kamerabild war nicht lesbar';
+
+  @override
+  String get plateCheckAnalysisFailed =>
+      'das Bild konnte nicht ausgewertet werden';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'auf dem Server ist keine Bildanalyse installiert';
+
+  @override
+  String get plateCheckNoPhoto => 'es gibt kein Foto der leeren Platte';
+
+  @override
+  String get plateCheckNoCameraPhoto =>
+      'von der Live-Kamera gibt es noch kein Foto';
+
+  @override
+  String get plateCheckError => 'ein unerwarteter Fehler';
+
+  @override
+  String get plateCheckListChanged =>
+      'Die Fotoliste wurde gerade aktualisiert. Versuche es erneut.';
 }

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
+import 'package:bambuddy_mobile/features/camera/mjpeg_view.dart';
 import 'package:bambuddy_mobile/features/wall/wall_camera.dart';
 import 'package:bambuddy_mobile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +39,7 @@ void main() {
     WidgetTester tester, {
     bool reduced = false,
     Future<String> Function()? mint,
+    SwitchableProfile? profile,
   }) => pumpPhone(
     tester,
     const Center(
@@ -47,10 +50,17 @@ void main() {
       ),
     ),
     overrides: [
-      fakeServerProfileOverride(),
-      cameraTokenProvider.overrideWith(
-        (ref) => mint?.call() ?? Future.value('tok'),
-      ),
+      if (profile == null)
+        fakeServerProfileOverride()
+      else ...[
+        serverProfileProvider.overrideWith(() => profile),
+        inertStatusesOverride,
+      ],
+      cameraTokenProvider.overrideWith((ref) {
+        // As the real one: a new server is a new token.
+        ref.watch(serverProfileProvider);
+        return mint?.call() ?? Future.value('tok');
+      }),
     ],
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
@@ -269,6 +279,122 @@ void main() {
   });
 
   group('with tokens that expire', () {
+    testWidgets('a new server is never asked with the old one\'s token', (
+      tester,
+    ) async {
+      final profile = SwitchableProfile.at('http://a.lan');
+      final gate = Completer<void>();
+      var mints = 0;
+      await pumpCamera(
+        tester,
+        profile: profile,
+        mint: () async {
+          final n = ++mints;
+          if (n == 2) await gate.future;
+          return 'tok$n';
+        },
+      );
+      await frames(tester);
+      List<String?> tokensAt(String host) => [
+        for (final u in server.urls)
+          if (u.host == host) u.queryParameters['token'],
+      ];
+      expect(tokensAt('a.lan'), ['tok1']);
+
+      profile.moveTo('http://b.lan');
+      await frames(tester);
+      expect(mints, 2);
+      expect(tokensAt('b.lan'), isEmpty);
+
+      gate.complete();
+      await frames(tester);
+      expect(tokensAt('b.lan'), ['tok2']);
+      await quiesce(tester);
+    });
+
+    testWidgets('a refusal does not renew the token of the server moved to '
+        'meanwhile', (tester) async {
+      server.stream = 401;
+      final profile = SwitchableProfile.at('http://a.lan');
+      var mints = 0;
+      await pumpCamera(
+        tester,
+        profile: profile,
+        mint: () async => 'tok${++mints}',
+      );
+      // The refusal is met by the build of this frame, and the move comes
+      // before anything that build put off.
+      void move() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+          return move();
+        }
+        server.stream = 200;
+        profile.moveTo('http://b.lan');
+      });
+      move();
+      await frames(tester);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await frames(tester);
+      await frames(tester);
+      expect(server.urls.last.host, 'b.lan');
+      expect(mints, 2);
+      await quiesce(tester);
+    });
+
+    testWidgets('a server taken away leaves the tile empty', (tester) async {
+      final profile = SwitchableProfile.at('http://a.lan');
+      await pumpCamera(tester, profile: profile);
+      await frames(tester);
+      expect(find.byType(MjpegView), findsOneWidget);
+      profile.set(null);
+      await frames(tester);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(MjpegView), findsNothing);
+      await quiesce(tester);
+    });
+
+    testWidgets('nor when the new one cannot be had', (tester) async {
+      final profile = SwitchableProfile.at('http://a.lan');
+      var mints = 0;
+      await pumpCamera(
+        tester,
+        profile: profile,
+        mint: () async => ++mints == 1
+            ? 'tok1'
+            : throw const NetworkException(AppErrorCode.serverUnreachable),
+      );
+      await frames(tester);
+      profile.moveTo('http://b.lan');
+      await frames(tester);
+      expect(mints, 2);
+      expect(server.urls.map((u) => u.host), ['a.lan']);
+      await quiesce(tester);
+    });
+
+    testWidgets('a refresh that fails leaves the live picture alone', (
+      tester,
+    ) async {
+      var mints = 0;
+      await pumpCamera(
+        tester,
+        profile: SwitchableProfile.at('http://a.lan'),
+        mint: () async => ++mints == 1
+            ? 'tok1'
+            : throw const NetworkException(AppErrorCode.serverUnreachable),
+      );
+      await frames(tester);
+      ProviderScope.containerOf(
+        tester.element(find.byType(WallCamera)),
+      ).invalidate(cameraTokenProvider);
+      await frames(tester);
+      expect(mints, 2);
+      expect(find.byType(MjpegView), findsOneWidget);
+      expect(server.urls, hasLength(1));
+      await quiesce(tester);
+    });
+
     testWidgets('a snapshot still asked for with the old token does not '
         'discard the new one', (tester) async {
       server.stream = 503;
@@ -310,6 +436,40 @@ void main() {
         reason: 'the fallback did ask with the old token',
       );
       expect(mints, 2, reason: 'and its refusal minted nothing');
+      await quiesce(tester);
+    });
+
+    testWidgets('a refused token that could not be renewed is not asked with '
+        'over and over', (tester) async {
+      server
+        ..stream = 401
+        ..snapshot = 401;
+      var mints = 0;
+      await pumpCamera(
+        tester,
+        profile: SwitchableProfile.at('http://a.lan'),
+        mint: () async => ++mints == 1
+            ? 'tok1'
+            : throw const NetworkException(AppErrorCode.serverUnreachable),
+      );
+      Future<void> settle() async {
+        await frames(tester);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await frames(tester);
+      }
+
+      await settle();
+      await settle();
+      expect(mints, 2);
+      expect(asked('/snapshot'), 1);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(WallCamera.snapshotEvery);
+        await settle();
+      }
+      expect(asked('/snapshot'), 1);
+      expect(find.text(pl.wallLivePaused), findsOneWidget);
       await quiesce(tester);
     });
 

@@ -306,7 +306,7 @@ class _PrintPanel extends ConsumerWidget {
           Row(
             children: [
               _CoverThumbnail(
-                coverUrl: status.isCalibration ? null : status.coverUrl,
+                coverUrl: status.isCalibration ? null : status.coverPath(),
               ),
               const SizedBox(width: DashSpace.md),
               Expanded(child: nameBlock),

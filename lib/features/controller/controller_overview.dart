@@ -303,7 +303,7 @@ class _ViewCard extends ConsumerWidget {
                 : _Preview(
                     coverUrl: (status?.isCalibration ?? false)
                         ? null
-                        : status?.coverUrl,
+                        : status?.coverPath(),
                     size: box.biggest,
                   ),
           ),

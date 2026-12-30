@@ -12939,34 +12939,34 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String certHintWrongAddress(String name, String host) {
-    return 'Server poslal certifikát vydaný pro $name. Připojil ses k $host. Použij místo toho tento název.';
+    return 'Server poslal certifikát vydaný pro $name. Připojili jste se k $host. Použijte místo toho tento název.';
   }
 
   @override
   String get certHintWrongAddressNoName =>
-      'Certifikát byl vydán pro jiný název, než ke kterému ses připojil. Použij název z certifikátu.';
+      'Certifikát byl vydán pro jiný název, než ke kterému jste se připojili. Použijte název z certifikátu.';
 
   @override
   String get certHintIncompleteChain =>
-      'Server posílá jen vlastní certifikát. Měl by poslat celý řetězec: použij fullchain.pem místo cert.pem.';
+      'Server posílá jen vlastní certifikát. Měl by poslat celý řetězec: použijte fullchain.pem místo cert.pem.';
 
   @override
   String get certHintUnknownIssuer =>
-      'Pokud jde o tvou vlastní certifikační autoritu, importuj její certifikát. Stejně může selhat i veřejná autorita, když server vynechá zprostředkující certifikát.';
+      'Pokud jde o vaši vlastní certifikační autoritu, importujte její certifikát. Stejně může selhat i veřejná autorita, když server vynechá zprostředkující certifikát.';
 
   @override
   String certHintExpired(String date) {
-    return 'Vypršel $date. Zkontroluj server a hodiny v tomto telefonu.';
+    return 'Vypršel $date. Zkontrolujte server a hodiny v tomto telefonu.';
   }
 
   @override
   String certHintNotYetValid(String date) {
-    return 'Začne platit $date. Zkontroluj hodiny v tomto telefonu.';
+    return 'Začne platit $date. Zkontrolujte hodiny v tomto telefonu.';
   }
 
   @override
   String get certHintOther =>
-      'Telefon certifikát nedokázal ověřit. Porovnej ho s tím, který očekáváš.';
+      'Telefon certifikát nedokázal ověřit. Porovnejte ho s tím, který očekáváte.';
 
   @override
   String get certSheetSent => 'Co server poslal';
@@ -12991,13 +12991,13 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get certViewNote =>
-      'Prohlédnutí certifikátu neznamená, že mu důvěřuješ.';
+      'Prohlédnutí certifikátu neznamená, že mu důvěřujete.';
 
   @override
   String get certUnavailable => 'Certifikát se nepodařilo načíst ze serveru.';
 
   @override
-  String get certHintClock => 'Zkontroluj server a hodiny v tomto telefonu.';
+  String get certHintClock => 'Zkontrolujte server a hodiny v tomto telefonu.';
 
   @override
   String get queueSettingsWakeTitle => 'Zapnout tiskárnu čekající na podložku';
@@ -13367,4 +13367,139 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get aiDetectionReadLiveHelp => 'Živý náhled se nezmění.';
+
+  @override
+  String get plateCheckTitle => 'Kontrola podložky';
+
+  @override
+  String get plateCheckSwitch => 'Kontrolovat před tiskem';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'Když na podložce něco leží, server tisk pozastaví.';
+
+  @override
+  String get plateCheckEmpty => 'Podložka vypadá prázdná';
+
+  @override
+  String get plateCheckNotEmpty => 'Na podložce něco leží';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Rozdíl: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Jistota: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Zkontrolovat';
+
+  @override
+  String get plateCheckRunning => 'Kontroluje se podložka';
+
+  @override
+  String get plateCheckEditArea => 'Změnit oblast';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Fotky prázdné podložky ($count z $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Bez názvu';
+
+  @override
+  String get plateCheckAddPhoto => 'Přidat fotku';
+
+  @override
+  String get plateCheckFirstTitle => 'Vyfoťte prázdnou podložku';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Sundejte z ní všechno. Server s touto fotkou porovná podložku před každým tiskem.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Z této kamery zatím není žádná fotka: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Vyfotit';
+
+  @override
+  String get plateCheckPhotoSaved => 'Fotka uložena';
+
+  @override
+  String get plateCheckPhotoFailed => 'Fotku se nepodařilo uložit';
+
+  @override
+  String get plateCheckDeleteTitle => 'Smazat tuto fotku?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'Server už s ní podložku nebude porovnávat.';
+
+  @override
+  String get plateCheckArea => 'Oblast podložky';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Přetáhněte rámeček nebo jeho rohy tak, aby zahrnoval jen podložku.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'Zleva: $percent %';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'Shora: $percent %';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Šířka: $percent %';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Výška: $percent %';
+  }
+
+  @override
+  String get plateCheckNotRun => 'Podložku se nepodařilo zkontrolovat';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer tiskne dál. Důvod: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'kamera neposlala obraz';
+
+  @override
+  String get plateCheckBadFrame => 'obraz z kamery se nepodařilo přečíst';
+
+  @override
+  String get plateCheckAnalysisFailed => 'obraz se nepodařilo vyhodnotit';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'na serveru není nainstalovaná analýza obrazu';
+
+  @override
+  String get plateCheckNoPhoto => 'chybí fotka prázdné podložky';
+
+  @override
+  String get plateCheckNoCameraPhoto => 'z živé kamery zatím není žádná fotka';
+
+  @override
+  String get plateCheckError => 'neočekávaná chyba';
+
+  @override
+  String get plateCheckListChanged =>
+      'Seznam fotek se právě obnovil. Zkuste to znovu.';
 }

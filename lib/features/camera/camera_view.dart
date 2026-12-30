@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +8,7 @@ import 'package:app_diagnostics/app_diagnostics.dart';
 import '../../core/api/endpoints.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../common/picture_token.dart';
 import '../common/photo_pager.dart';
 import 'camera_access.dart';
 import 'mjpeg_view.dart';
@@ -137,13 +140,14 @@ class _CameraViewState extends ConsumerState<CameraView> {
             retrying: (_) => const CameraRetryingBadge(),
             error: (context, error) {
               // 401 = token expired -> once force re-mint and restart stream.
-              if (_isTokenExpired(error) && _remintedFor != token) {
-                _remintedFor = token;
-                Future.microtask(() {
-                  if (!mounted) return;
-                  ref.read(cameraTokenServiceProvider).invalidate();
-                  ref.invalidate(cameraTokenProvider);
-                });
+              // Until the new one comes the old one is still here, refused.
+              if (_isTokenExpired(error) &&
+                  (_remintedFor != token ||
+                      ref.read(cameraTokenProvider).isLoading)) {
+                if (_remintedFor != token) {
+                  _remintedFor = token;
+                  unawaited(remintCameraToken(ref, token));
+                }
                 return Center(
                   child: ResetsZoom(
                     child: _Loading(text: l10n.cameraConnecting),

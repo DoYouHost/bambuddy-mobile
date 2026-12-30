@@ -4,6 +4,7 @@ import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/watch/wear_queue_op.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
+import 'package:bambuddy_mobile/providers.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_queue_history_screen.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_queue_job_screen.dart';
 import 'package:bambuddy_mobile/wear/screens/wear_queue_screen.dart';
@@ -982,4 +983,40 @@ void main() {
       await _leave(tester);
     });
   }
+
+  testWidgets('an order still out to the last server does not let a poll move '
+      'the rows dragged on this one', (tester) async {
+    final last = _LateTransport(_list([_job(1), _job(2)]))
+      ..hold = Completer<void>();
+    final next = _LateTransport(_list([_job(1), _job(2)]));
+    var now = last;
+    final c = ProviderContainer(
+      retry: neverRetry,
+      overrides: [
+        wearTransportProvider.overrideWith(
+          (ref) => HybridWearTransport(relay: now),
+        ),
+      ],
+    );
+    c.listen(wearQueueProvider, (_, _) {});
+    await c.read(wearQueueProvider.future);
+    final queue = c.read(wearQueueProvider.notifier);
+    final sending = queue.reorder([2, 1]);
+    await tester.pump();
+
+    now = next;
+    c.invalidate(wearTransportProvider);
+    await c.read(wearQueueProvider.future);
+    queue.hold();
+    final reads = next.calls.length;
+    last.hold!.complete();
+    await sending;
+    await queue.refresh();
+    expect(next.calls, hasLength(reads));
+
+    queue.release();
+    await queue.refresh();
+    expect(next.calls.length, greaterThan(reads));
+    c.dispose();
+  });
 }

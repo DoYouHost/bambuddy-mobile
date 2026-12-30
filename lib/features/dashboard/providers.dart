@@ -59,7 +59,12 @@ class DashboardWatched extends Notifier<bool> {
 }
 
 class DashboardState {
-  const DashboardState({this.printers, this.error, this.authExpired = false});
+  const DashboardState({
+    this.printers,
+    this.error,
+    this.authExpired = false,
+    this.poll = 0,
+  });
 
   /// Last successfully fetched data — stays visible if next poll fails
   /// (banner instead of blank screen).
@@ -70,6 +75,10 @@ class DashboardState {
 
   /// Session/key rejected and unrenewable — UI redirects to /setup.
   final bool authExpired;
+
+  /// The number of the poll [printers] came with, to compare with
+  /// [DashboardNotifier.asked]: an answer can arrive after a newer one failed.
+  final int poll;
 
   bool get loading => printers == null && error == null;
   bool get stale => printers != null && error != null;
@@ -89,6 +98,10 @@ class DashboardNotifier extends Notifier<DashboardState> {
   /// The newest poll asked for, and the newest one answered.
   int _asked = 0;
   int _answered = 0;
+
+  /// The number of the newest poll asked for: a roster with a higher one was
+  /// read after this moment.
+  int get asked => _asked;
 
   /// Whether the app is in the background. A flag rather than "no timer",
   /// because going to the background also closes the socket, and a socket that
@@ -224,18 +237,26 @@ class DashboardNotifier extends Notifier<DashboardState> {
       ref
           .read(printerStatusesProvider.notifier)
           .ingestPoll(data, askedAt: askedAt);
-      state = DashboardState(printers: data);
+      state = DashboardState(printers: data, poll: poll);
     } on AuthException {
       if (_outdated(poll, generation)) return;
       // An older roster still on its way must not undo this: the timer is off.
       _answered = poll;
       _timer?.cancel();
-      state = DashboardState(printers: state.printers, authExpired: true);
+      state = DashboardState(
+        printers: state.printers,
+        authExpired: true,
+        poll: state.poll,
+      );
     } on AppApiException catch (e) {
       // Not counted as answered: a roster that arrives after it is news.
       if (_outdated(poll, generation)) return;
       ref.read(printerStatusesProvider.notifier).lostContact();
-      state = DashboardState(printers: state.printers, error: e);
+      state = DashboardState(
+        printers: state.printers,
+        error: e,
+        poll: state.poll,
+      );
     }
   }
 }

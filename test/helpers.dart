@@ -1374,3 +1374,9 @@ class StatusReadBack extends PrintersRepository {
 Finder byLogIdStarting(String id) => find.byWidgetPredicate(
   (w) => w is Semantics && (w.properties.identifier ?? '').startsWith(id),
 );
+
+/// The glyph of a printer card that says the printer is offline.
+final offlineGlyph = find.byWidgetPredicate(
+  (w) => w is Tooltip && w.message == pl.notifOfflineTitle,
+  description: 'the offline glyph',
+);

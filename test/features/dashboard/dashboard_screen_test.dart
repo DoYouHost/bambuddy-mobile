@@ -802,8 +802,14 @@ void main() {
       _app(
         const DashboardState(
           printers: [
-            PrinterWithStatus(printer: Printer(id: 1, name: 'X1C Warsztat')),
-            PrinterWithStatus(printer: Printer(id: 2, name: 'A1 mini')),
+            PrinterWithStatus(
+              printer: Printer(id: 1, name: 'X1C Warsztat'),
+              status: PrinterStatus(id: 1, connected: true, state: 'IDLE'),
+            ),
+            PrinterWithStatus(
+              printer: Printer(id: 2, name: 'A1 mini'),
+              status: PrinterStatus(id: 2, connected: true, state: 'IDLE'),
+            ),
           ],
         ),
       ),
@@ -924,7 +930,20 @@ void main() {
     testWidgets('does not fade again when a card is folded and opened', (
       tester,
     ) async {
-      await tester.pumpWidget(_app(farm));
+      final online = DashboardState(
+        printers: [
+          for (final item in farm.printers!)
+            PrinterWithStatus(
+              printer: item.printer,
+              status: PrinterStatus(
+                id: item.printer.id,
+                connected: true,
+                state: 'IDLE',
+              ),
+            ),
+        ],
+      );
+      await tester.pumpWidget(_app(online));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip(pl.printerCardCollapse).first);

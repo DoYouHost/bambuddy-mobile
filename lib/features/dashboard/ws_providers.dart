@@ -241,11 +241,11 @@ class PrinterStatusesNotifier extends Notifier<Map<int, PrinterStatus>> {
   }
 
   /// Fetch cover of current print to file (auth via the media credential). Raw
-  /// Dio + [mediaAuthServiceProvider]; cache by `cover_url` in
+  /// Dio + [mediaAuthServiceProvider]; cache by its address in
   /// [WidgetCoverCache].
   Future<String?> _fetchCover(PrinterStatus picked) {
     final profile = ref.read(serverProfileProvider);
-    final cover = picked.coverUrl;
+    final cover = picked.coverPath();
     if (profile == null || cover == null) return Future.value(null);
     final media = ref.read(mediaAuthServiceProvider);
     return WidgetCoverCache.fetch(

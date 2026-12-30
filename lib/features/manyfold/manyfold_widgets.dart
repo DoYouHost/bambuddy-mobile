@@ -121,17 +121,23 @@ class ManyfoldPreview extends ConsumerWidget {
     final t = DashTokens.of(context);
     final bytes = ref.watch(manyfoldPreviewProvider(modelId));
     final image = bytes.value;
+    final none = Center(
+      child: Icon(
+        Icons.view_in_ar_outlined,
+        size: DashIcon.xl,
+        color: t.textTertiary,
+      ),
+    );
     final Widget child = image != null
-        ? Image.memory(image, fit: BoxFit.contain, gaplessPlayback: true)
-        : Center(
-            child: bytes.isLoading
-                ? const DashSpinner()
-                : Icon(
-                    Icons.view_in_ar_outlined,
-                    size: DashIcon.xl,
-                    color: t.textTertiary,
-                  ),
-          );
+        ? Image.memory(
+            image,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => none,
+          )
+        : bytes.isLoading
+        ? const Center(child: DashSpinner())
+        : none;
     return Container(
       width: size,
       height: size,

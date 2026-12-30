@@ -173,6 +173,7 @@ class SmartPlugsNotifier extends Notifier<SmartPlugsState> {
   /// Answers with the shared [ActionOutcome]; the widget decides whether to
   /// show it, never what it says.
   Future<ActionOutcome> control(int plugId, SmartPlugAction action) async {
+    final ref = this.ref;
     final plug = state.plugs.firstWhere(
       (p) => p.id == plugId,
       orElse: () => SmartPlug(id: plugId),

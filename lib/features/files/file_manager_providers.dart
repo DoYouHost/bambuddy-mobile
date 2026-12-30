@@ -324,6 +324,7 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
   /// Clears selection, search and the tag filter — picking a folder is the
   /// opposite request to "show me this tag wherever it lives".
   Future<void> openFolder(int? folderId) async {
+    final ref = this.ref;
     final current = state.value;
     if (current == null) return;
     state = const AsyncLoading<FileManagerState>();
@@ -355,6 +356,7 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
   /// itself a mutation, and dropping the filter here would throw the user back
   /// to the folder they happened to be standing in the moment they saved.
   Future<void> refresh() async {
+    final ref = this.ref;
     final current = state.value;
     final folderId = current?.currentFolderId;
     final tagFilter = current?.tagFilter ?? const <int>{};
@@ -400,24 +402,28 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
           );
   }
 
-  /// Whether a [listAllFiles] fetch is currently in flight — guards against
+  /// The build a [listAllFiles] fetch is in flight for — guards against
   /// two quick queries (typed faster than the first fetch resolves) both
-  /// seeing `allFiles == null` and firing a redundant parallel fetch.
-  bool _fetchingAllFiles = false;
+  /// seeing `allFiles == null` and firing a redundant parallel fetch. A fetch
+  /// of an earlier build is dropped when it lands, so it holds up nothing.
+  Ref? _fetchingAllFiles;
 
   /// Sets query. First non-empty query lazily fetches all library files
   /// (cache [FileManagerState.allFiles]) — search is global (all folders),
   /// not just current.
   Future<void> setQuery(String q) async {
+    final ref = this.ref;
     var current = state.value;
     if (current == null) return;
     final needsFetch =
-        q.trim().isNotEmpty && current.allFiles == null && !_fetchingAllFiles;
+        q.trim().isNotEmpty &&
+        current.allFiles == null &&
+        !identical(_fetchingAllFiles, ref);
     state = AsyncValue.data(
       current.copyWith(query: q, searching: needsFetch || current.searching),
     );
     if (!needsFetch) return;
-    _fetchingAllFiles = true;
+    _fetchingAllFiles = ref;
     try {
       final all = await ref.read(libraryRepositoryProvider).listAllFiles();
       if (!ref.mounted) return;
@@ -444,7 +450,7 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
         );
       }
     } finally {
-      _fetchingAllFiles = false;
+      if (identical(_fetchingAllFiles, ref)) _fetchingAllFiles = null;
     }
   }
 
@@ -455,6 +461,7 @@ class FileManagerNotifier extends AsyncNotifier<FileManagerState> {
   /// server owns the AND semantics and the library-wide scope, and the folder
   /// listing we hold locally is only a slice of the library.
   Future<void> setTagFilter(Set<int> tagIds) async {
+    final ref = this.ref;
     final current = state.value;
     if (current == null) return;
     if (tagIds.isEmpty) {

@@ -22,6 +22,7 @@ class UsersListNotifier extends AsyncNotifier<List<CurrentUser>> {
   }
 
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<List<CurrentUser>>();
     final next = await AsyncValue.guard(
       () => ref.read(usersRepositoryProvider).list(),

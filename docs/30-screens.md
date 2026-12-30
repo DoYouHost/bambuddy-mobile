@@ -27,9 +27,10 @@ control that releases it must stay reachable on a printer that switched itself o
 
 ### The OFFLINE card
 
-`PrinterCard` collapses to a header (greyed icon, name, red OFFLINE chip) when the status is
-missing or `connected != true`; the expanded state survives and returns with the printer. The
-summary header counts only **connected** printers as printing.
+`PrinterCard` becomes one row when the status is missing or `connected != true`: a red
+`wifi_off` tile (its name for a reader is "Printer offline"), the name, the smart plug and the
+⋮ menu. No chip and no expand arrow, so it is the same whether the card was collapsed or not;
+the expanded state survives and returns with the printer. The summary header counts only **connected** printers as printing.
 
 The collapse is debounced by `OfflineDebounce` (`lib/core/printers/offline_debounce.dart`,
 15 s), shared with the offline alert so the card and the notification agree. `connected`
@@ -38,6 +39,35 @@ still says `true`, so a naive card folded and unfolded every poll. Each fresh `c
 cancels the countdown. Not debounced: a printer that is offline when the card first builds (it
 is *adopted*, not an event) and the first frame after the line to the server came up
 (`inTouchSince`). A frame with `connected == null` says nothing and is never read as offline.
+
+### The card's ⋮ menu
+
+Last in the header row (standard) or the tool row (dense): "Plate check", "Files on the printer"
+and "Edit". It is where a per-printer action goes that has no tile, since neither layout has room
+for another button. A session that may not edit printers (an API key) has only the files, so it
+gets the files button itself and no menu; offline it gets nothing there.
+
+### The plate check (`plate_detection_enabled`)
+
+At print start the server compares a camera frame with up to five photos of the empty plate and
+pauses the print when something lies on it. `PlateCheckScreen`, from the ⋮ menu, holds the
+switch, a check on demand, the photos and the area that is compared. As on the web, opening it
+lights the chamber and leaving it puts the light back.
+
+- **Read the area from the check, not from the printer.** `plate_detection_roi` is saved but every
+  server up to 1.4.2b1 answers `null` for it in the printer's row; `check-plate` answers the real
+  one as `roi`.
+- **Photo numbers move.** Deleting a photo, or taking a sixth (it silently replaces the oldest),
+  renumbers the ones after it. No row acts until the list has been read again, or it would delete
+  another photo.
+- **`is_empty` is also true when the check did not run.** `needs_calibration` and `failure_reason`
+  are read first; 1.2.5 has no `failure_reason`, and a missing picture stands in for it.
+- **Two cameras (#3870)**: each has its own photos and its own area (`…_roi_birdseye`, dev only).
+  The check says which camera it read, and the area is saved for that one. A photo without a
+  camera is the chamber's.
+- `plate_check_failed` (the check at print start could not run, and the print goes on) alerts
+  under the "plate not empty" switch and id: one print start sends one of the two.
+- `plate_check_contract_test.dart` checks real stills served by `tool/ci/fake_wled.py`.
 
 ### The Panda Breath (#1466)
 
@@ -181,9 +211,10 @@ scrolls. `printer_card_dense_test.dart` holds ceilings just above the measured n
 - **Tools**: one row of 48 dp icon buttons, each opening what its tile or sheet opens on the
   standard card: light (a switch: state in the icon, `toggled` to a reader), fans (a sheet read
   from the live status, with an offline note if the printer goes away), move while idle or
-  speed while printing, files, camera, skip objects while printing. At most six (6 × 48 dp is
+  speed while printing, camera, skip objects while printing, the ⋮ menu. At most six (6 × 48 dp is
   288 of the 294 dp a 360 dp phone leaves), and the row wraps rather than shrink a target. A
-  session that may not control keeps files, camera and fans.
+  session that may not control keeps camera, fans and the menu, or the files button alone
+  where it may not edit printers either.
 - **Filament**: always shown, in a tighter frame, **in the app's AMS view, whatever it is** (the
   list stays the detailed list; the 650 dp budget is for short tiles, so tiles with names and
   the list scroll on a printing X1C — the user's choice to make, so the card does not override

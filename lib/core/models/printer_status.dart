@@ -118,6 +118,7 @@ class PrinterStatus {
 
   /// Path to current print cover (e.g. `/api/v1/printers/1/cover`). Fetched
   /// with the media credential, never the Bearer header — see `MediaAuth`.
+  /// The same for every print: a picture on screen takes [coverPath].
   final String? coverUrl;
 
   /// Which stage the printer reports it is in: `0` is plain printing, `1`–`254`
@@ -901,6 +902,21 @@ class PrinterStatus {
 
   /// Upper bound of [firstLayerInWindow], matching bambuddy's `[2, 10]`.
   static const firstLayerLayerCeiling = 10;
+
+  /// [coverUrl] with the print in it, as the web's `CoverImage` does: an image
+  /// cache would show the last print's cover under the bare address. A hash,
+  /// because addresses end up in the diagnostic log and file names must not.
+  String? coverPath({String? view}) {
+    final url = coverUrl;
+    if (url == null || url.isEmpty) return null;
+    final query = [
+      if (view != null) 'view=$view',
+      if (currentPrint != null || gcodeFile != null)
+        'v=${Object.hash(currentPrint, gcodeFile)}',
+    ].join('&');
+    if (query.isEmpty) return url;
+    return '$url${url.contains('?') ? '&' : '?'}$query';
+  }
 
   /// Whether "print" is printer built-in calibration (e.g. file
   /// `auto_cali_for_user_param.gcode`). No own cover, so UI doesn't show

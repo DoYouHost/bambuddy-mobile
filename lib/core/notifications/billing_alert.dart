@@ -6,6 +6,7 @@ import '../app_context.dart';
 import '../diagnostics/notif_probe.dart';
 import 'notification_prefs.dart';
 import 'notification_service.dart';
+import 'ongoing_text.dart';
 
 /// What the foreground service posts when the server says billing went wrong on
 /// a printer: the kill switch stopped a print nobody was authorised to start, or
@@ -46,9 +47,7 @@ StreamSubscription<WsBillingAlert> listenForBillingAlerts(
     return;
   }
   final l = l10n();
-  final printer = (alert.printerName?.trim().isNotEmpty ?? false)
-      ? alert.printerName!.trim()
-      : l.printersTitle;
+  final printer = printerNameOr(l, alert.printerName, alert.printerId);
   // The server writes the English word itself when it has no name to give
   // (`main.py`: `... or "Unknown"`), so a missing name arrives as that.
   final file = _serverName(alert.filename) ?? l.notifBillingUnknownFile;

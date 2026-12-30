@@ -10,6 +10,7 @@ import '../core/api/server_version_service.dart';
 import '../core/models/available_filament.dart';
 import '../core/models/inventory_filament.dart';
 import '../core/models/liveview_camera.dart';
+import '../core/models/plate_check.dart';
 import '../core/models/printer.dart';
 import '../core/models/printer_create.dart';
 import '../core/models/printer_diagnostic.dart';
@@ -271,6 +272,80 @@ class PrintersRepository {
     );
     return Printer.fromJson(res.data!);
   });
+
+  /// Offered, like [savePlateArea], where `Printer.servesPlateCheck`.
+  Future<Printer> setPlateCheck(int printerId, {required bool enabled}) =>
+      _patchPlate(printerId, {PrinterKey.plateDetectionEnabled: enabled});
+
+  /// Saves the area for [camera], the one the check read
+  /// ([PlateCheck.camera]): the BirdsEye has its own.
+  Future<Printer> savePlateArea(
+    int printerId,
+    PlateArea area, {
+    LiveviewCamera? camera,
+  }) => _patchPlate(printerId, {
+    camera == LiveviewCamera.birdseye
+        ? PrinterKey.plateDetectionRoiBirdseye
+        : PrinterKey.plateDetectionRoi: area
+        .toJson(),
+  });
+
+  Future<Printer> _patchPlate(int printerId, Map<String, Object> body) =>
+      guard(() async {
+        final res = await _dio.patch<Map<String, dynamic>>(
+          Endpoints.printer(printerId),
+          data: body,
+        );
+        return Printer.fromJson(res.data!);
+      });
+
+  /// Longer than the app's own 15 s: the server waits up to 10 s for a frame and
+  /// then compares it with every saved picture.
+  static final _plateCapture = Options(
+    receiveTimeout: const Duration(seconds: 45),
+  );
+
+  /// Compares the plate as it is now with the saved pictures. A 503 is a server
+  /// without image analysis.
+  Future<PlateCheck> checkPlate(int printerId) => guard(() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      Endpoints.plateCheck(printerId),
+      queryParameters: {'include_debug_image': true},
+      options: _plateCapture,
+    );
+    return PlateCheck.fromJson(res.data!);
+  });
+
+  /// Saves what the camera sees now as a picture of the empty plate. False when
+  /// none was saved, which the server answers with a 200 and, in English, why.
+  Future<bool> addPlateReference(int printerId) => guard(() async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      Endpoints.plateCalibrate(printerId),
+      options: _plateCapture,
+    );
+    return res.data?['success'] == true;
+  });
+
+  Future<PlateReferences> fetchPlateReferences(int printerId) =>
+      guard(() async {
+        final res = await _dio.get<Map<String, dynamic>>(
+          Endpoints.plateReferences(printerId),
+        );
+        return PlateReferences.fromJson(res.data!);
+      });
+
+  /// An empty [label] takes the name away.
+  Future<void> renamePlateReference(int printerId, int index, String label) =>
+      guard(
+        () => _dio.put<void>(
+          Endpoints.plateReference(printerId, index),
+          queryParameters: {'label': label},
+        ),
+      );
+
+  Future<void> deletePlateReference(int printerId, int index) => guard(
+    () => _dio.delete<void>(Endpoints.plateReference(printerId, index)),
+  );
 
   /// Replaces [printerId]'s WLED mapping, sending nothing else, as the web
   /// does. A 422 is a URL the server refuses (credentials, a scheme other than

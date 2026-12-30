@@ -13,6 +13,7 @@ import '../../core/models/printer.dart';
 import '../../core/models/queue_access.dart';
 import '../../core/models/queue_item.dart';
 import '../../core/models/queue_todo.dart';
+import '../../core/same_server.dart';
 import '../../core/settings/server_settings.dart';
 import '../../data/queue_repository.dart';
 import '../../providers.dart';
@@ -71,6 +72,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   /// notifier of an unwatched provider builds it, which is one request, and the
   /// refresh is a second, both thrown away a moment later.
   Future<void> refresh() async {
+    final ref = this.ref;
     // Disposed with nobody watching (the edit screen refreshes a queue no tab
     // shows): the next reader builds a fresh list anyway.
     if (!ref.mounted) return;
@@ -124,7 +126,6 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     // the end come from a list a poll shortened after it was drawn.
     if (current == null ||
         rows == null ||
-        _reordering ||
         oldIndex == newIndex ||
         oldIndex < 0 ||
         newIndex < 0 ||
@@ -132,6 +133,9 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
         newIndex >= rows.length) {
       return ActionOutcome.ok;
     }
+    final ref = this.ref;
+    final repo = ref.read(queueRepositoryProvider);
+    if (!_reorderingOn.add(repo)) return ActionOutcome.ok;
 
     final reordered = [...rows];
     final moved = reordered.removeAt(oldIndex);
@@ -143,9 +147,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     ];
     state = AsyncValue.data(list); // optimistic
 
-    _reordering = true;
     try {
-      final repo = ref.read(queueRepositoryProvider);
       await repo.reorder(
         shown == null
             ? [
@@ -158,7 +160,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
       // "position descending" and shortest-first ties sort by, and a poll asked
       // before the server had the drag may have put the old order back over it.
       // Read again either way.
-      if (ref.mounted) unawaited(refresh());
+      unawaited(_refreshAfter(repo));
       return ActionOutcome.ok;
     } catch (e) {
       final live = ref.mounted ? state.value : null;
@@ -173,11 +175,13 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
       if (e is! AppApiException) rethrow;
       return ActionOutcome.failed(e, action: 'queue.reorder');
     } finally {
-      _reordering = false;
+      _reorderingOn.remove(repo);
     }
   }
 
-  bool _reordering = false;
+  /// The server a drag is on its way to: one still out to the last server does
+  /// not hold up this one.
+  final _reorderingOn = <QueueRepository>{};
 
   /// The positions to send for a filtered drag, read fresh since a reorder
   /// leaves the rows here with their old `position`. The shown waiting rows swap
@@ -267,6 +271,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   }) async {
     final current = state.value;
     if (current == null) return ActionOutcome.ok; // nothing rendered to swipe
+    final ref = this.ref;
 
     final index = current.indexWhere((i) => i.id == itemId);
 
@@ -288,26 +293,20 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
 
   /// Manually start item — triggers physical print. On success, fetch fresh list
   /// (status changes server-side).
-  Future<ActionOutcome> start(int itemId) => _serverAction(
-    () => ref.read(queueRepositoryProvider).start(itemId),
-    'queue.start',
-  );
+  Future<ActionOutcome> start(int itemId) =>
+      _serverAction((repo) => repo.start(itemId), 'queue.start');
 
   /// Cancel queue item. On success, refresh list.
-  Future<ActionOutcome> cancel(int itemId) => _serverAction(
-    () => ref.read(queueRepositoryProvider).cancel(itemId),
-    'queue.cancel',
-  );
+  Future<ActionOutcome> cancel(int itemId) =>
+      _serverAction((repo) => repo.cancel(itemId), 'queue.cancel');
 
   /// Stop the print a `printing` item is running, which also drops it from the
   /// queue — the only route that clears such a row. On success, refresh list.
   ///
   /// Not optimistic like [delete]: the server decides whether the row ends up
   /// `cancelled` or refuses outright, and the refreshed list is the answer.
-  Future<ActionOutcome> stop(int itemId) => _serverAction(
-    () => ref.read(queueRepositoryProvider).stop(itemId),
-    'queue.stop',
-  );
+  Future<ActionOutcome> stop(int itemId) =>
+      _serverAction((repo) => repo.stop(itemId), 'queue.stop');
 
   /// The same [changes] on every item of [itemIds]
   /// (`PATCH /queue/bulk`). A success is not "all done": [result] says how many
@@ -317,15 +316,9 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     QueueBulkChanges changes,
   ) async {
     QueueBulkResult? result;
-    final outcome = await runAction(
-      () async {
-        result = await ref
-            .read(queueRepositoryProvider)
-            .bulkUpdate(itemIds, changes);
-      },
-      logId: 'queue_bulk.apply',
-      onSuccess: refresh,
-    );
+    final outcome = await _serverAction((repo) async {
+      result = await repo.bulkUpdate(itemIds, changes);
+    }, 'queue_bulk.apply');
     return (outcome: outcome, result: result);
   }
 
@@ -339,17 +332,20 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     List<QueueItem> items, {
     required String logId,
   }) async {
-    duplicating = true;
+    final repo = ref.read(queueRepositoryProvider);
+    _duplicatingOn.add(repo);
     try {
       return await _duplicate(items, logId: logId);
     } finally {
-      duplicating = false;
+      _duplicatingOn.remove(repo);
     }
   }
 
   /// True while a copy request is in flight: a second tap meanwhile would add a
   /// second set of copies, so [duplicateQueueItems] ignores it.
-  bool duplicating = false;
+  bool get duplicating =>
+      _duplicatingOn.contains(ref.read(queueRepositoryProvider));
+  final _duplicatingOn = <QueueRepository>{};
 
   Future<({ActionOutcome outcome, int added, int notCopied})> _duplicate(
     List<QueueItem> items, {
@@ -364,22 +360,17 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     if (copiable.isEmpty) {
       return (outcome: ActionOutcome.ok, added: 0, notCopied: notCopied);
     }
-    final outcome = await runAction(
-      () async {
-        final result = await ref
-            .read(queueRepositoryProvider)
-            .duplicate(copiable);
-        added = result.created.length;
-        notCopied += result.skipped;
-      },
-      logId: logId,
-      onSuccess: refresh,
-    );
+    final repo = ref.read(queueRepositoryProvider);
+    final outcome = await _serverAction((repo) async {
+      final result = await repo.duplicate(copiable);
+      added = result.created.length;
+      notCopied += result.skipped;
+    }, logId);
     // A list longer than one request goes in pieces, and an early piece may have
     // been copied before a later one failed: show what is there.
     if (!outcome.isOk &&
         copiable.length > QueueRepository.duplicateBatchLimit) {
-      await refresh();
+      await _refreshAfter(repo);
     }
     return (outcome: outcome, added: added, notCopied: notCopied);
   }
@@ -391,17 +382,9 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     int printerId,
   ) async {
     var restored = 0;
-    final outcome = await runAction(
-      () async {
-        restored =
-            (await ref
-                    .read(queueRepositoryProvider)
-                    .resumeAfterFailure(printerId))
-                .restored;
-      },
-      logId: 'queue.resume',
-      onSuccess: refresh,
-    );
+    final outcome = await _serverAction((repo) async {
+      restored = (await repo.resumeAfterFailure(printerId)).restored;
+    }, 'queue.resume');
     return (outcome: outcome, restored: restored);
   }
 
@@ -409,7 +392,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   /// (`POST /queue/model/{model}/resume`); the waiting jobs it held then start
   /// on the next free one.
   Future<ActionOutcome> resumeModelAfterFailure(String model) => _serverAction(
-    () => ref.read(queueRepositoryProvider).resumeModelAfterFailure(model),
+    (repo) => repo.resumeModelAfterFailure(model),
     'queue.resume_model',
   );
 
@@ -417,7 +400,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   /// queue may auto-dispatch later). On success, refresh list.
   Future<ActionOutcome> saveMapping(int itemId, List<int> mapping) =>
       _serverAction(
-        () => ref.read(queueRepositoryProvider).setAmsMapping(itemId, mapping),
+        (repo) => repo.setAmsMapping(itemId, mapping),
         'queue.save_mapping',
       );
 
@@ -431,9 +414,7 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
     int printerId, {
     List<int>? amsMapping,
   }) => _serverAction(
-    () => ref
-        .read(queueRepositoryProvider)
-        .startOnPrinter(item, printerId, amsMapping: amsMapping),
+    (repo) => repo.startOnPrinter(item, printerId, amsMapping: amsMapping),
     'queue.start_on_printer',
   );
 
@@ -445,12 +426,24 @@ class QueueNotifier extends AsyncNotifier<List<QueueItem>> {
   Future<ActionOutcome> runOnRepository(
     Future<void> Function(QueueRepository repo) action,
     String logId,
-  ) => _serverAction(() => action(ref.read(queueRepositoryProvider)), logId);
+  ) => _serverAction(action, logId);
 
   Future<ActionOutcome> _serverAction(
-    Future<void> Function() send,
+    Future<void> Function(QueueRepository repo) send,
     String logId,
-  ) => runAction(send, logId: logId, onSuccess: refresh);
+  ) {
+    final repo = ref.read(queueRepositoryProvider);
+    return runAction(
+      () => send(repo),
+      logId: logId,
+      onSuccess: () => _refreshAfter(repo),
+    );
+  }
+
+  /// [refresh] for after a write sent through [repo].
+  Future<void> _refreshAfter(QueueRepository repo) async {
+    if (ref.stillOn(queueRepositoryProvider, repo)) await refresh();
+  }
 }
 
 /// Refreshes [queueProvider] once this frame is built and then every [every],
@@ -506,6 +499,7 @@ class QueueSkippedNotifier extends AsyncNotifier<List<QueueItem>> {
 
   /// Keeps the banner on screen while the new answer is out.
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<List<QueueItem>>();
     final next = await AsyncValue.guard(_load);
     if (!ref.mounted) return;
@@ -716,6 +710,7 @@ class QueueTodoNotifier extends AsyncNotifier<QueueTodo> {
 
   /// Keeps the list on screen while the new answer is out.
   Future<void> refresh() async {
+    final ref = this.ref;
     if (!ref.mounted) return;
     final generation = ++_generation;
     // With nothing to keep on screen (the first load failed) a retry shows its

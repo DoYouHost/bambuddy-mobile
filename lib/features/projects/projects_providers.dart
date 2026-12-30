@@ -10,6 +10,7 @@ import '../../core/models/library_file.dart';
 import '../../core/models/library_folder.dart';
 import '../../core/models/project.dart';
 import '../../core/models/queue_item.dart';
+import '../../core/same_server.dart';
 import '../../providers.dart';
 import '../common/dash_async.dart';
 import '../common/reload_in_place.dart';
@@ -82,6 +83,7 @@ class ProjectsListNotifier extends AsyncNotifier<List<ProjectListResponse>>
   /// deleted in the meantime, and undid a refresh that had landed. See
   /// [withRowRestored].
   Future<ActionOutcome> delete(int id) async {
+    final ref = this.ref;
     final previous = state.value;
     final index = previous?.indexWhere((p) => p.id == id) ?? -1;
     if (previous != null && index >= 0) {
@@ -136,11 +138,12 @@ class ProjectDetailNotifier extends AsyncNotifier<ProjectResponse>
   /// PATCH the project and replace state with the server response.
   Future<ActionOutcome> save(ProjectUpdate body) async {
     try {
-      final updated = await ref
-          .read(projectsRepositoryProvider)
-          .update(arg, body);
+      final repo = ref.read(projectsRepositoryProvider);
+      final updated = await repo.update(arg, body);
       // The form can close while the save is out; the server has it either way.
-      if (ref.mounted) state = AsyncValue.data(updated);
+      if (ref.stillOn(projectsRepositoryProvider, repo)) {
+        state = AsyncValue.data(updated);
+      }
       return ActionOutcome.ok;
     } on AppApiException catch (e) {
       return _mapError(e, 'project_form.save');

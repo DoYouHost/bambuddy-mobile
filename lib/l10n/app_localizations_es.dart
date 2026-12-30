@@ -11938,7 +11938,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get threedfpLinkReadFailed =>
-      'No se pudo leer el vínculo de esta bobina. Toque para reintentar.';
+      'No se pudo leer el vínculo de esta bobina. Toca para reintentar.';
 
   @override
   String get cameraNoPermission => 'No tienes permiso para ver las cámaras';
@@ -13407,4 +13407,140 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aiDetectionReadLiveHelp => 'La vista en vivo no cambia.';
+
+  @override
+  String get plateCheckTitle => 'Comprobación de la placa';
+
+  @override
+  String get plateCheckSwitch => 'Comprobar antes de imprimir';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'Si hay algo en la placa, el servidor pausa la impresión.';
+
+  @override
+  String get plateCheckEmpty => 'La placa parece vacía';
+
+  @override
+  String get plateCheckNotEmpty => 'Hay algo en la placa';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Diferencia: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Certeza: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Comprobar ahora';
+
+  @override
+  String get plateCheckRunning => 'Comprobando la placa';
+
+  @override
+  String get plateCheckEditArea => 'Cambiar área';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Fotos de la placa vacía ($count de $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Sin nombre';
+
+  @override
+  String get plateCheckAddPhoto => 'Añadir foto';
+
+  @override
+  String get plateCheckFirstTitle => 'Haz una foto de la placa vacía';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Quita todo lo que haya encima. El servidor compara la placa con esta foto antes de cada impresión.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Aún no hay ninguna foto de esta cámara: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Hacer foto';
+
+  @override
+  String get plateCheckPhotoSaved => 'Foto guardada';
+
+  @override
+  String get plateCheckPhotoFailed => 'No se pudo guardar la foto';
+
+  @override
+  String get plateCheckDeleteTitle => '¿Eliminar esta foto?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'El servidor dejará de comparar la placa con ella.';
+
+  @override
+  String get plateCheckArea => 'Área de la placa';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Arrastra el marco o sus esquinas para que abarque solo la placa.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'Desde la izquierda: $percent %';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'Desde arriba: $percent %';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Ancho: $percent %';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Alto: $percent %';
+  }
+
+  @override
+  String get plateCheckNotRun => 'No se pudo comprobar la placa';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer sigue imprimiendo. Motivo: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'la cámara no envió ninguna imagen';
+
+  @override
+  String get plateCheckBadFrame => 'no se pudo leer la imagen de la cámara';
+
+  @override
+  String get plateCheckAnalysisFailed => 'no se pudo analizar la imagen';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'el servidor no tiene instalado el análisis de imágenes';
+
+  @override
+  String get plateCheckNoPhoto => 'no hay ninguna foto de la placa vacía';
+
+  @override
+  String get plateCheckNoCameraPhoto =>
+      'aún no hay ninguna foto de la cámara en directo';
+
+  @override
+  String get plateCheckError => 'un error inesperado';
+
+  @override
+  String get plateCheckListChanged =>
+      'La lista de fotos se acaba de actualizar. Inténtalo de nuevo.';
 }

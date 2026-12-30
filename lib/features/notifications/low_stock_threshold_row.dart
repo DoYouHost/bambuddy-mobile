@@ -113,7 +113,10 @@ class _LowStockThresholdRowState extends ConsumerState<LowStockThresholdRow> {
       final outcome = await runAction(() async {
         // The reply is the whole of `AppSettings`: handing it straight over
         // spares a second read that could fail after a save that worked.
-        settings.adopt(await repository.update({lowStockThresholdKey: value}));
+        settings.adopt(
+          await repository.update({lowStockThresholdKey: value}),
+          from: repository,
+        );
       }, logId: '${LowStockThresholdRow.id}.save');
       if (outcome.messageFor(l10n) case final message?) {
         messenger.snack(message);

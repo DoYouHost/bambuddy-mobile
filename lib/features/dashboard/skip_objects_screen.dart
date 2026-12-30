@@ -116,7 +116,7 @@ class _SkipObjectsScreenState extends ConsumerState<SkipObjectsScreen> {
                 builder: (context, box) {
                   final plate = _PlatePreview(
                     printerId: widget.printerId,
-                    coverUrl: status?.coverUrl,
+                    coverUrl: status?.coverPath(view: 'top'),
                     data: data,
                     selected: _selected,
                     canSelect: canSelect,
@@ -551,7 +551,7 @@ class _PlatePreviewState extends ConsumerState<_PlatePreview> {
     final background = coverUrl == null
         ? noRender
         : MediaImage(
-            path: '$coverUrl?view=top',
+            path: coverUrl,
             fit: BoxFit.contain,
             placeholder: (_) => noRender,
           );

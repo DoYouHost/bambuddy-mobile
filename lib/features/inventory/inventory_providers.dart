@@ -16,6 +16,7 @@ import '../../core/models/printer_status.dart';
 import '../../core/models/profile_default.dart';
 import '../../core/models/spool_preset_override.dart';
 import '../../core/models/supplier.dart';
+import '../../core/same_server.dart';
 import '../../data/inventory_repository.dart';
 import '../../data/inventory_source.dart';
 import '../../providers.dart';
@@ -98,6 +99,8 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
   }
 
   Future<InventoryState> _load() async {
+    // Held, so a server changed half-way ends this rather than mixing the two.
+    final ref = this.ref;
     final repo = ref.read(inventoryRepositoryProvider);
     final spools = await repo.fetchSpools(includeArchived: true);
     ref.read(suppliersRepositoryProvider).observeSpools(spools);
@@ -161,8 +164,18 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
   Future<void> refresh({bool askBackend = false}) async {
     if (askBackend) ref.invalidate(inventoryBackendProvider);
     state = const AsyncLoading<InventoryState>();
+    await _reload();
+  }
+
+  Future<void> _reload() async {
+    final ref = this.ref;
     final next = await AsyncValue.guard(_load);
     if (ref.mounted) state = next;
+  }
+
+  /// [_reload] for after a write sent through [repo].
+  Future<void> _reloadAfter(InventoryRepository repo) async {
+    if (ref.stillOn(inventoryRepositoryProvider, repo)) await _reload();
   }
 
   /// Executes a mutation, then reloads the list (server is source of truth —
@@ -174,8 +187,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
     try {
       return await action(repo);
     } finally {
-      final next = await AsyncValue.guard(_load);
-      if (ref.mounted) state = next;
+      await _reloadAfter(repo);
     }
   }
 
@@ -191,8 +203,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
     try {
       return await repo.bulkCreateSpools(draft, quantity);
     } finally {
-      final next = await AsyncValue.guard(_load);
-      if (ref.mounted) state = next;
+      await _reloadAfter(repo);
     }
   }
 
@@ -218,6 +229,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
     SpoolAssignmentDraft draft, {
     SpoolAssignment? from,
   }) => _mutate((repo) async {
+    final commands = ref.read(printerCommandsRepositoryProvider);
     final moving =
         from != null &&
         !(from.printerId == draft.printerId &&
@@ -259,54 +271,47 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
                 ),
               )
               .then(
-                (_) => _nudgeRepublish(from.printerId),
+                (_) => commands.nudgeRepublish([from.printerId]),
                 onError: (Object _) {},
               );
         }
         rethrow;
       }
     }
-    _nudgeRepublish(draft.printerId);
+    // Assigning a spool makes the server push an `ams_filament_setting` to the
+    // printer, but the firmware does not reliably echo the new tray back —
+    // notably for non-RFID slots and A1 mini externals. Without a nudge the
+    // card keeps showing the old filament until something else makes the
+    // printer speak.
+    commands.nudgeRepublish([draft.printerId]);
     if (moving && from.printerId != draft.printerId) {
-      _nudgeRepublish(from.printerId);
+      commands.nudgeRepublish([from.printerId]);
     }
     return outcome;
   });
 
-  Future<void> unassignSpool(int printerId, int amsId, int trayId) => _mutate(
-    (repo) async => repo.unassignSpool(printerId, amsId, trayId).then((_) {
-      _nudgeRepublish(printerId);
-      return null;
-    }),
-  );
+  Future<void> unassignSpool(int printerId, int amsId, int trayId) =>
+      _mutate((repo) async {
+        final commands = ref.read(printerCommandsRepositoryProvider);
+        await repo.unassignSpool(printerId, amsId, trayId);
+        commands.nudgeRepublish([printerId]);
+      });
 
   /// Registers what the slot holds as a new spool and pins it there. The
   /// server does both halves in one call, so the invariant "one spool, one
   /// slot" needs no unpin step here — the slot was empty of a spool to begin
   /// with, which is the only state the UI offers this from.
-  Future<int?> createSpoolFromSlot(int printerId, int amsId, int trayId) async {
-    final repo = ref.read(inventoryRepositoryProvider);
-    try {
-      final id = await repo.createSpoolFromSlot(
-        printerId: printerId,
-        amsId: amsId,
-        trayId: trayId,
-      );
-      _nudgeRepublish(printerId);
-      return id;
-    } finally {
-      final next = await AsyncValue.guard(_load);
-      if (ref.mounted) state = next;
-    }
-  }
-
-  /// Assigning a spool makes the server push an `ams_filament_setting` to the
-  /// printer, but the firmware does not reliably echo the new tray back —
-  /// notably for non-RFID slots and A1 mini externals. Without a nudge the card
-  /// keeps showing the old filament until something else makes the printer
-  /// speak.
-  void _nudgeRepublish(int printerId) =>
-      ref.read(printerCommandsRepositoryProvider).nudgeRepublish([printerId]);
+  Future<int?> createSpoolFromSlot(int printerId, int amsId, int trayId) =>
+      _mutate((repo) async {
+        final commands = ref.read(printerCommandsRepositoryProvider);
+        final id = await repo.createSpoolFromSlot(
+          printerId: printerId,
+          amsId: amsId,
+          trayId: trayId,
+        );
+        commands.nudgeRepublish([printerId]);
+        return id;
+      });
 
   /// Runs a multi-select operation as one bulk call, and reloads ONCE at the
   /// end — a 20-spool archive would otherwise refetch the whole inventory 20
@@ -332,8 +337,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
         return await _perSpoolFallback(repo, ids, perSpool);
       }
     } finally {
-      final next = await AsyncValue.guard(_load);
-      if (ref.mounted) state = next;
+      await _reloadAfter(repo);
     }
   }
 
@@ -425,8 +429,7 @@ class InventoryNotifier extends AsyncNotifier<InventoryState> {
         notFound: patched?.notFound ?? const [],
       );
     } finally {
-      final next = await AsyncValue.guard(_load);
-      if (ref.mounted) state = next;
+      await _reloadAfter(repo);
     }
   }
 

@@ -13237,4 +13237,140 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiDetectionReadLiveHelp => 'The live view stays as it is.';
+
+  @override
+  String get plateCheckTitle => 'Plate check';
+
+  @override
+  String get plateCheckSwitch => 'Check before printing';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'When something is on the plate, the server pauses the print.';
+
+  @override
+  String get plateCheckEmpty => 'The plate looks empty';
+
+  @override
+  String get plateCheckNotEmpty => 'Something is on the plate';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Difference: $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Confidence: $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Check now';
+
+  @override
+  String get plateCheckRunning => 'Checking the plate';
+
+  @override
+  String get plateCheckEditArea => 'Change area';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Photos of the empty plate ($count of $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'No name';
+
+  @override
+  String get plateCheckAddPhoto => 'Add photo';
+
+  @override
+  String get plateCheckFirstTitle => 'Take a photo of the empty plate';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Take everything off it. The server compares the plate with this photo before every print.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'There is no photo from this camera yet: $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Take photo';
+
+  @override
+  String get plateCheckPhotoSaved => 'Photo saved';
+
+  @override
+  String get plateCheckPhotoFailed => 'The photo could not be saved';
+
+  @override
+  String get plateCheckDeleteTitle => 'Delete this photo?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'The server will no longer compare the plate with it.';
+
+  @override
+  String get plateCheckArea => 'Plate area';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Drag the frame or its corners so that it covers only the plate.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'From the left: $percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'From the top: $percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Width: $percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Height: $percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => 'The plate could not be checked';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer keeps printing. Reason: $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'no picture from the camera';
+
+  @override
+  String get plateCheckBadFrame => 'the camera picture could not be read';
+
+  @override
+  String get plateCheckAnalysisFailed => 'the picture could not be processed';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'image analysis is not installed on the server';
+
+  @override
+  String get plateCheckNoPhoto => 'there is no photo of the empty plate';
+
+  @override
+  String get plateCheckNoCameraPhoto =>
+      'there is no photo from the live camera yet';
+
+  @override
+  String get plateCheckError => 'an unexpected error';
+
+  @override
+  String get plateCheckListChanged =>
+      'The photo list was just refreshed. Try again.';
 }

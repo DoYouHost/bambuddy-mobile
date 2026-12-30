@@ -273,7 +273,9 @@ class _MaintenanceLogScreenState extends ConsumerState<MaintenanceLogScreen> {
       ref.read(maintenanceOverviewProvider).value ??
           const <PrinterMaintenanceOverview>[],
     );
-    if (now == null || (!all && now.printerId != shown.printerId)) return;
+    if (now == null || (!all && now.printerId != shown.printerId)) {
+      return messenger.snack(l10n.controllerPrinterGone);
+    }
     final result = await ref
         .read(maintenanceLogProvider(now.printerId).notifier)
         .cleanUp(

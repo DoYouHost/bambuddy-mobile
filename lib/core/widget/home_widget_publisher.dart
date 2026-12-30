@@ -91,7 +91,7 @@ class HomeWidgetPublisher {
       progressPct: picked.progressPercent,
       etaMinutes: printing ? picked.minutesLeft : null,
       layers: _layers(picked),
-      coverUrl: picked.coverUrl,
+      coverUrl: picked.coverPath(),
     );
   }
 

@@ -158,7 +158,7 @@ class _PipelineCard extends ConsumerWidget {
                     'pipelines.actions',
                     PopupMenuButton<_CardAction>(
                       icon: const Icon(Icons.more_vert),
-                      tooltip: l10n.pipelineCardActions,
+                      tooltip: '${l10n.pipelineCardActions}, ${pipeline.name}',
                       onSelected: (action) => switch (action) {
                         _CardAction.edit => Navigator.of(context).push(
                           MaterialPageRoute(

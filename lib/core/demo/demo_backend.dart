@@ -97,6 +97,7 @@ class DemoBackend {
     'wled_config',
     'detection_camera',
     'detection_camera_at_print_start',
+    'plate_detection_roi_birdseye',
   };
 
   /// Keys a Printbuddy's answers do not carry, by the first segment of the route:
@@ -178,6 +179,9 @@ class DemoBackend {
     'plate_capacity': null,
     'plates_remaining': null,
     'plate_changer_show_count': true,
+    'plate_detection_enabled': false,
+    'plate_detection_roi': null,
+    'plate_detection_roi_birdseye': null,
   };
 
   /// The wear rates every Bambu row carries once the server knows them: null
@@ -522,9 +526,16 @@ class DemoBackend {
       ),
       ['printers', _, 'cover'] when statusData(id ?? 0)['cover_url'] != null =>
         _jobPictures[id] == null ? null : 'thumbs/${_jobPictures[id]}',
-      ['printers', _, 'camera', 'snapshot' || 'stream'] => cameraFrames(
-        id ?? 0,
-      ).firstOrNull,
+      ['printers', _, 'camera', 'snapshot' || 'stream'] ||
+      [
+        'printers',
+        _,
+        'camera',
+        'plate-detection',
+        'references',
+        _,
+        'thumbnail',
+      ] => cameraFrames(id ?? 0).firstOrNull,
       _ => null,
     };
   }
@@ -666,6 +677,10 @@ class DemoBackend {
         // route table to be whole.
         if (at(2, 'camera') && at(3, 'access')) {
           return demoOk(const {'allowed': true});
+        }
+        if (at(2, 'camera') &&
+            (at(3, 'check-plate') || at(3, 'plate-detection'))) {
+          return _plateDetection(row, m, s.skip(3).toList(), q);
         }
         if (at(2, 'camera') && at(3, 'liveview') && m == 'POST') {
           return _switchLiveview(row, q['camera']);
@@ -2635,6 +2650,121 @@ class DemoBackend {
     }
     _activeCamera = camera!;
     return demoOk({'active_camera': camera});
+  }
+
+  static const _maxPlateReferences = 5;
+
+  /// Printer 1 has two pictures of its empty plate; the others start with none,
+  /// which is the screen's first use.
+  late final Map<int, List<Map<String, dynamic>>> _plateReferences = {
+    1: [
+      _plateReference(0, 'Smooth PEI', 17, null),
+      _plateReference(1, '', 9, null),
+    ],
+  };
+
+  Map<String, dynamic> _plateReference(
+    int index,
+    String label,
+    int daysAgo,
+    String? camera,
+  ) => {
+    'index': index,
+    'label': label,
+    // Server-local, with no zone, as the real one writes it.
+    'timestamp': clock
+        .now()
+        .subtract(Duration(days: daysAgo))
+        .toIso8601String(),
+    'has_image': true,
+    'camera': camera,
+  };
+
+  /// `/camera/check-plate` and `/camera/plate-detection/*`. No picture comes
+  /// with the check: the demo has no drawn-over frame, and the screen shows the
+  /// live camera instead.
+  DemoResult _plateDetection(
+    Map<String, dynamic> row,
+    String m,
+    List<String> s,
+    Map<String, String> q,
+  ) {
+    final id = row['id'] as int;
+    final status = statusData(id);
+    final camera = (status['cameras'] as List?)?.length == 2
+        ? status['active_camera'] as String?
+        : null;
+    final all = _plateReferences.putIfAbsent(id, () => []);
+    final mine = all.where(
+      (r) => camera == null || (r['camera'] ?? 'chamber') == camera,
+    );
+    if (s.first == 'check-plate') {
+      final area = camera == 'birdseye'
+          ? row['plate_detection_roi_birdseye']
+          : row['plate_detection_roi'];
+      final failure = status['connected'] != true
+          ? 'no_camera_frame'
+          : all.isNotEmpty && mine.isEmpty
+          ? 'no_reference_for_camera'
+          : null;
+      final ran = failure == null && mine.isNotEmpty;
+      final busy = ran && status['state'] == 'RUNNING';
+      return demoOk({
+        'is_empty': !busy,
+        'confidence': ran ? (busy ? 1.0 : 0.63) : 0.0,
+        'difference_percent': ran ? (busy ? 17.8 : 0.4) : 0.0,
+        'message': '',
+        'has_debug_image': false,
+        'needs_calibration': status['connected'] == true && mine.isEmpty,
+        'failure_reason': failure,
+        'light_warning': status['chamber_light'] != true,
+        'reference_count': mine.length,
+        'max_references': _maxPlateReferences,
+        'camera': camera,
+        'roi': area ?? {'x': 0.15, 'y': 0.35, 'w': 0.70, 'h': 0.55},
+      });
+    }
+    if (s.length == 2 && s[1] == 'calibrate' && m == 'POST') {
+      if (status['connected'] != true) {
+        return demoOk(const {
+          'success': false,
+          'message': 'Failed to capture camera frame',
+          'index': -1,
+          'camera': null,
+        });
+      }
+      if (all.length >= _maxPlateReferences) {
+        all.remove(mine.firstOrNull ?? all.first);
+        for (final (i, r) in all.indexed) {
+          r['index'] = i;
+        }
+      }
+      final index = all.length;
+      all.add(_plateReference(index, q['label'] ?? '', 0, camera));
+      return demoOk({
+        'success': true,
+        'message': '',
+        'index': index,
+        'camera': camera,
+      });
+    }
+    if (s.length < 2 || s[1] != 'references') return demoNotFound();
+    if (s.length == 2) {
+      return demoOk({'references': all, 'max_references': _maxPlateReferences});
+    }
+    final reference = all
+        .where((r) => r['index'] == int.tryParse(s[2]))
+        .firstOrNull;
+    if (reference == null) return demoNotFound();
+    if (m == 'PUT') reference['label'] = q['label'] ?? '';
+    if (m == 'DELETE') {
+      all.remove(reference);
+      // As the server does: the later ones move down a place.
+      for (final (i, r) in all.indexed) {
+        r['index'] = i;
+      }
+    }
+    return demoOk(const {'success': true});
   }
 
   /// `PATCH /printers/{id}` as the server applies it: the access code is

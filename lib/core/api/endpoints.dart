@@ -185,6 +185,25 @@ abstract final class Endpoints {
   static String cameraAccess(int printerId) =>
       '$apiPrefix/printers/$printerId/camera/access';
 
+  /// Compares the plate with the saved pictures of it empty. The server takes a
+  /// frame from the camera first, which can last 10 s.
+  static String plateCheck(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/check-plate';
+
+  /// Saves the camera's current frame as a picture of the empty plate.
+  static String plateCalibrate(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/plate-detection/calibrate';
+
+  static String plateReferences(int printerId) =>
+      '$apiPrefix/printers/$printerId/camera/plate-detection/references';
+
+  static String plateReference(int printerId, int index) =>
+      '${plateReferences(printerId)}/$index';
+
+  /// Authorised like [cameraStream], not like the media routes.
+  static String plateReferenceThumbnail(int printerId, int index) =>
+      '${plateReference(printerId, index)}/thumbnail';
+
   // --- Printer storage / file manager ---
   // Browse the printer's own storage (SD/eMMC) over the server's FTP bridge.
   // All require the `PRINTERS_FILES` permission. `path` is a query parameter.

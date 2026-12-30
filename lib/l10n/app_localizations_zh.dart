@@ -12660,4 +12660,133 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aiDetectionReadLiveHelp => '实时画面保持不变。';
+
+  @override
+  String get plateCheckTitle => '打印板检查';
+
+  @override
+  String get plateCheckSwitch => '打印前检查';
+
+  @override
+  String get plateCheckSwitchHint => '打印板上有物体时，服务器会暂停打印。';
+
+  @override
+  String get plateCheckEmpty => '打印板看起来是空的';
+
+  @override
+  String get plateCheckNotEmpty => '打印板上有物体';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return '差异：$difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return '可信度：$confidence';
+  }
+
+  @override
+  String get plateCheckNow => '立即检查';
+
+  @override
+  String get plateCheckRunning => '正在检查打印板';
+
+  @override
+  String get plateCheckEditArea => '更改区域';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return '空打印板照片（$count/$max）';
+  }
+
+  @override
+  String get plateCheckUnnamed => '未命名';
+
+  @override
+  String get plateCheckAddPhoto => '添加照片';
+
+  @override
+  String get plateCheckFirstTitle => '拍一张空打印板的照片';
+
+  @override
+  String get plateCheckFirstBody => '请先清空打印板。服务器会在每次打印前将打印板与这张照片比较。';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return '此摄像头还没有照片：$camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => '拍照';
+
+  @override
+  String get plateCheckPhotoSaved => '照片已保存';
+
+  @override
+  String get plateCheckPhotoFailed => '照片未能保存';
+
+  @override
+  String get plateCheckDeleteTitle => '删除这张照片？';
+
+  @override
+  String get plateCheckDeleteBody => '服务器将不再用它与打印板比较。';
+
+  @override
+  String get plateCheckArea => '打印板区域';
+
+  @override
+  String get plateCheckAreaHint => '拖动边框或其四角，使其只包含打印板。';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return '距左侧：$percent%';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return '距顶部：$percent%';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return '宽度：$percent%';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return '高度：$percent%';
+  }
+
+  @override
+  String get plateCheckNotRun => '无法检查打印板';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer 继续打印。原因：$reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => '摄像头没有画面';
+
+  @override
+  String get plateCheckBadFrame => '无法读取摄像头画面';
+
+  @override
+  String get plateCheckAnalysisFailed => '无法分析画面';
+
+  @override
+  String get plateCheckNoAnalysis => '服务器未安装图像分析';
+
+  @override
+  String get plateCheckNoPhoto => '没有空打印板的照片';
+
+  @override
+  String get plateCheckNoCameraPhoto => '当前实时摄像头还没有照片';
+
+  @override
+  String get plateCheckError => '意外错误';
+
+  @override
+  String get plateCheckListChanged => '照片列表刚刚刷新。请重试。';
 }

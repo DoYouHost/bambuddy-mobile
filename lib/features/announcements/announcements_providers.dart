@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exceptions.dart';
 import '../../core/models/announcement.dart';
+import '../../data/announcements_repository.dart';
 import '../../providers.dart';
 
 final announcementsProvider =
@@ -30,21 +31,21 @@ class AnnouncementsNotifier extends AsyncNotifier<AnnouncementFeed> {
     return ref.read(announcementsRepositoryProvider).fetch();
   }
 
-  /// Writes started so far, and those still waiting for the server. A re-read
+  /// Writes started so far, and the server of each still waiting. A re-read
   /// that overlapped one may carry the server's state from before it
   /// committed, so its answer is dropped.
   int _writes = 0;
-  int _writesInFlight = 0;
+  final _writesInFlight = <AnnouncementsRepository>[];
 
   /// Keeps the inbox on screen while it loads; a failed re-read keeps the
   /// last one rather than dropping the entry.
   Future<void> refresh() async {
+    final ref = this.ref;
     if (ref.read(serverProfileProvider) == null) return;
     final writesBefore = _writes;
-    final overlapped = _writesInFlight > 0;
-    final next = await AsyncValue.guard(
-      () => ref.read(announcementsRepositoryProvider).fetch(),
-    );
+    final repo = ref.read(announcementsRepositoryProvider);
+    final overlapped = _writesInFlight.contains(repo);
+    final next = await AsyncValue.guard(repo.fetch);
     if (!ref.mounted || overlapped || _writes != writesBefore) return;
     if (next.hasValue || !state.hasValue) state = next;
   }
@@ -64,32 +65,35 @@ class AnnouncementsNotifier extends AsyncNotifier<AnnouncementFeed> {
   }
 
   Future<void> _markRead(Set<String> ids) async {
+    final ref = this.ref;
     final feed = state.value;
     if (feed == null || ids.isEmpty) return;
     final optimistic = feed.markedRead(ids);
     final recorded = <String>{};
     _writes++;
-    _writesInFlight++;
+    final repo = ref.read(announcementsRepositoryProvider);
+    _writesInFlight.add(repo);
     state = AsyncData(optimistic);
     try {
       for (final id in ids) {
-        // The inbox can close between two writes; there is nothing to roll back.
+        // The inbox can close between two writes, or the app move to another
+        // server; there is nothing to roll back.
         if (!ref.mounted) return;
-        await ref.read(announcementsRepositoryProvider).markRead(id);
+        await repo.markRead(id);
         recorded.add(id);
       }
     } catch (e) {
-      _writesInFlight--;
-      if (!ref.mounted) return;
-      // Back to what it was, less what the server already took, unless
-      // something newer replaced it meanwhile.
-      if (identical(state.value, optimistic)) {
-        state = AsyncData(feed.markedRead(recorded));
-      }
-      unawaited(refresh());
       if (e is! AppApiException) rethrow;
-      return;
+    } finally {
+      _writesInFlight.remove(repo);
+      if (ref.mounted && recorded.length < ids.length) {
+        // Back to what it was, less what the server already took, unless
+        // something newer replaced it meanwhile.
+        if (identical(state.value, optimistic)) {
+          state = AsyncData(feed.markedRead(recorded));
+        }
+        unawaited(refresh());
+      }
     }
-    _writesInFlight--;
   }
 }

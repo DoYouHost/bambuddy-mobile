@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/core/diagnostics/notif_probe.dart';
 import 'package:bambuddy_mobile/core/format/datetime_format.dart';
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
 import 'package:bambuddy_mobile/core/models/printer_provider.dart';
+import 'package:bambuddy_mobile/core/models/plate_check.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/notifications/hms_catalog.dart';
 import 'package:bambuddy_mobile/core/notifications/notification_prefs.dart';
@@ -1390,6 +1391,30 @@ void main() {
       expect(alert!['body'], contains('X1C'));
     },
   );
+
+  testAt('plate check failed: says why, in the place of "not empty"', (_) {
+    final fake = RecordingNotifications();
+    final m = monitorAll(fake);
+    m.onPlateCheckFailed(1, ' X1C ', PlateCheckFailure.noCameraFrame);
+    final alert = alertById(fake, bandId(6))!;
+    expect(alert['title'], en.plateCheckNotRun);
+    expect(alert['body'], en.plateCheckFailedBody('X1C', en.plateCheckNoFrame));
+
+    m.onPlateCheckFailed(2, null, PlateCheckFailure.error);
+    expect(
+      alertById(fake, bandId(6, 2))!['body'],
+      contains(en.statsPrinterFallback('2')),
+    );
+
+    final quiet = RecordingNotifications();
+    PrintMonitor(
+      quiet,
+      serverUrl: _server,
+      prefs: const NotificationPrefs(enabled: {}),
+      l10n: () => en,
+    ).onPlateCheckFailed(1, 'X1C', PlateCheckFailure.error);
+    expect(alertById(quiet, bandId(6)), isNull);
+  });
 
   testAt('plate not empty: respects the event being disabled in prefs', (_) {
     final fake = RecordingNotifications();

@@ -516,8 +516,10 @@ class ControlsNotifier extends Notifier<ControlsState> {
         ref.read(serverProfileProvider)?.authMode != AuthMode.apiKey;
     var name = canName ? SlotNameOutcome.saved : SlotNameOutcome.unavailable;
 
+    // Taken once: after the first request [_slotConfig] may be another server's.
+    final slotConfig = _slotConfig;
     final outcome = await _run(id, ControlAction.ams, () async {
-      final given = await _slotConfig.configureSlot(
+      final given = await slotConfig.configureSlot(
         id,
         amsId: amsId,
         trayId: trayId,
@@ -525,7 +527,7 @@ class ControlsNotifier extends Notifier<ControlsState> {
       );
       if (!canName) return;
       try {
-        await _slotConfig.saveSlotPreset(
+        await slotConfig.saveSlotPreset(
           id,
           amsId: amsId,
           trayId: trayId,
@@ -597,6 +599,9 @@ class ControlsNotifier extends Notifier<ControlsState> {
     _Override<Object>? override,
     ControlPermission permission = ControlPermission.control,
   }) async {
+    // Held: a new server keeps the notifier and gives it a new, mounted `ref`,
+    // and this answer is not about that server's printer.
+    final ref = this.ref;
     final before = state.pendingFor(id);
 
     // Optimistically: mark "in flight" and apply override (if action has one).

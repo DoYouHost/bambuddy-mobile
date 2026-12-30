@@ -181,7 +181,7 @@ class _FormState extends ConsumerState<_Form> {
       _note = null;
     });
     try {
-      settings.adopt(await repository.updateSaying(changes));
+      settings.adopt(await repository.updateSaying(changes), from: repository);
       // Whether printing is offered anywhere comes from the flags.
       container.invalidate(serverLabelFlagsProvider);
       messenger.snack(l10n.serverLabelPrinterSaved);

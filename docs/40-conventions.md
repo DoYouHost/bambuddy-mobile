@@ -24,6 +24,10 @@ reads on/off, but "4" on its own tells nobody anything.
 French "à" — is glued to the next word with a no-break space in the .arb itself
 (`just l10n-glue`; `short_words_test.dart` fails until you run it).
 
+**One form of address per language**: German and Spanish are informal (du, tú),
+French, Czech and both Portuguese formal (vous, vy, você). LanguageTool passes a
+string that switches, so `form_of_address_test.dart` looks for the tell-tale words.
+
 **UI copy is terse**: a button label is a verb and maybe a count. Before adding
 copy, ask what the user would miss without it; explanations belong in a
 confirmation dialog or in `docs/`.

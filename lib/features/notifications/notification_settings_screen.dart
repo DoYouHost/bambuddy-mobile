@@ -117,9 +117,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                 else
                   SettingsSlider(
                     tag: 'notifications.threshold',
-                    label: l10n.notifLowFilamentThreshold(
-                      prefs.lowFilamentThreshold,
-                    ),
+                    label: l10n.notifLowFilamentThreshold,
                     value: prefs.lowFilamentThreshold,
                     min: 1,
                     max: 50,
@@ -128,9 +126,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                   ),
                 SettingsSlider(
                   tag: 'notifications.threshold',
-                  label: l10n.notifHumidityThreshold(
-                    prefs.amsHumidityThreshold,
-                  ),
+                  label: l10n.notifHumidityThreshold,
                   value: prefs.amsHumidityThreshold,
                   min: 20,
                   max: 90,
@@ -139,7 +135,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
                 ),
                 SettingsSlider(
                   tag: 'notifications.threshold',
-                  label: l10n.notifBedCooledThreshold(prefs.bedCooledTemp),
+                  label: l10n.notifBedCooledThreshold,
                   value: prefs.bedCooledTemp,
                   min: 25,
                   max: 60,

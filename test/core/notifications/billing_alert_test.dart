@@ -84,7 +84,10 @@ void main() {
 
     expect(
       notifications.alerts.single['body'],
-      en.notifBillingKillBody(en.printersTitle, en.notifBillingUnknownFile),
+      en.notifBillingKillBody(
+        en.statsPrinterFallback('2'),
+        en.notifBillingUnknownFile,
+      ),
     );
   });
 

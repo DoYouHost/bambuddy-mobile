@@ -115,6 +115,7 @@ class StatsNotifier extends AsyncNotifier<ArchiveStats> {
 
   /// Pull-to-refresh: refetch for current filter.
   Future<void> refresh() async {
+    final ref = this.ref;
     state = const AsyncLoading<ArchiveStats>();
     final filter = ref.read(statsFilterProvider);
     final (from, to) = _resolveDates(filter);
@@ -301,7 +302,16 @@ final _computedOfSlimProvider = Provider.autoDispose<StatsComputed?>((ref) {
 
 /// Persistent failure analysis cache (on disk, SharedPreferences).
 final failureAnalysisCacheProvider = Provider<FailureAnalysisCache>(
-  (ref) => FailureAnalysisCache(ref.watch(sharedPreferencesProvider)),
+  (ref) => FailureAnalysisCache(
+    ref.watch(sharedPreferencesProvider),
+    // As in [apiClientProvider]: another flavor at the same address is another
+    // server.
+    server: ref.watch(
+      serverProfileProvider.select(
+        (p) => p == null ? '' : '${p.effectiveFlavor.id} ${p.baseUrl}',
+      ),
+    ),
+  ),
 );
 
 /// Failure analysis for active filter — with cache and incremental fetch.
@@ -321,18 +331,10 @@ final failureAnalysisProvider =
     );
 
 class FailureAnalysisNotifier extends AsyncNotifier<FailureAnalysis> {
-  var _disposed = false;
-
   @override
   Future<FailureAnalysis> build() async {
     ref.watch(serverProfileProvider);
     final filter = ref.watch(statsFilterProvider);
-    // `onDispose` fires on every recompute (filter change), not just teardown —
-    // reset here so a later build's background refresh isn't discarded because
-    // an earlier build's dispose already flipped this to true for good.
-    _disposed = false;
-    ref.onDispose(() => _disposed = true);
-
     final cached = ref.read(failureAnalysisCacheProvider).load(filter);
     if (cached != null) {
       // Show cache immediately; fetch fresh data in background and update.
@@ -344,10 +346,13 @@ class FailureAnalysisNotifier extends AsyncNotifier<FailureAnalysis> {
   }
 
   void _refreshInBackground(StatsFilter filter, FailureCacheEntry base) {
+    final ref = this.ref;
     Future(() async {
+      // [base] is of the server and filter of then.
+      if (!ref.mounted) return;
       try {
         final fresh = await _fetch(filter, base: base);
-        if (!_disposed) state = AsyncData(fresh);
+        if (ref.mounted) state = AsyncData(fresh);
       } on Object {
         // Silent — cache stays shown on screen.
       }

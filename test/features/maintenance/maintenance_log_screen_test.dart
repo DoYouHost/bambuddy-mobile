@@ -714,6 +714,7 @@ void main() {
         await settle(tester);
 
         expect(writesOf(run.requests), isEmpty);
+        expect(find.text(pl.controllerPrinterGone), findsOneWidget);
       },
     );
 

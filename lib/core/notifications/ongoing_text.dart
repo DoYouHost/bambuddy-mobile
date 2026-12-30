@@ -69,12 +69,17 @@ String? _etaText(PrinterStatus s, DateTimeFormats formats, DateTime now) {
 
 /// The job name, falling back to the printer name.
 String jobLabel(PrinterStatus s, AppLocalizations l) =>
-    _jobName(s) ?? s.name ?? l.printersTitle;
+    _jobName(s) ?? printerLabel(s, l);
 
-/// Not `s.name ?? …`: a printer named "  " would leave a gap between two
-/// separators.
 String printerLabel(PrinterStatus s, AppLocalizations l) =>
-    (s.name?.trim().isNotEmpty ?? false) ? s.name! : l.printersTitle;
+    printerNameOr(l, s.name, s.id);
+
+/// [name], or "Printer #[id]" for a printer that gave none: it is the subject of
+/// a sentence, and a blank one would leave a gap between two separators.
+String printerNameOr(AppLocalizations l, String? name, int id) {
+  final trimmed = name?.trim() ?? '';
+  return trimmed.isEmpty ? l.statsPrinterFallback('$id') : trimmed;
+}
 
 String? _jobName(PrinterStatus s) {
   for (final candidate in [s.currentPrint, s.gcodeFile]) {

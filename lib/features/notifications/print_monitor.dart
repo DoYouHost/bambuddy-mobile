@@ -4,12 +4,14 @@ import 'package:app_util/app_util.dart';
 import 'package:clock/clock.dart';
 
 import '../../core/models/value_equality.dart';
+import '../camera/plate_check_text.dart';
 import 'low_stock.dart';
 import '../../core/notifications/notification_service.dart';
 import '../../core/ams/slot_addressing.dart';
 import '../../core/diagnostics/notif_probe.dart';
 import '../../core/format/datetime_format.dart';
 import '../../core/models/next_pause.dart';
+import '../../core/models/plate_check.dart';
 import '../../core/models/printer_provider.dart';
 import '../../core/models/printer_status.dart';
 import '../../core/models/queue_settings.dart';
@@ -587,6 +589,27 @@ class PrintMonitor {
       NotifEvent.plateNotEmpty,
       () => _alertPlate(printerId, printerName),
     );
+  }
+
+  /// The check at print start could not run (`plate_check_failed`): under the
+  /// same switch and id as "plate not empty", since one print start sends one of
+  /// the two.
+  void onPlateCheckFailed(
+    int printerId,
+    String? printerName,
+    PlateCheckFailure reason,
+  ) {
+    _alertOrRecordOff(printerId, NotifEvent.plateNotEmpty, () {
+      final l = _l10n();
+      _showPlateAlert(
+        printerId,
+        l.plateCheckNotRun,
+        l.plateCheckFailedBody(
+          printerNameOr(l, printerName, printerId),
+          plateCheckFailureText(l, reason),
+        ),
+      );
+    });
   }
 
   /// Baseline from the first observed frame: records what is already there so later
@@ -1472,18 +1495,22 @@ class PrintMonitor {
 
   void _alertPlate(int id, String? printerName) {
     final l = _l10n();
-    final name = (printerName?.trim().isNotEmpty ?? false)
-        ? printerName!.trim()
-        : null;
-    _notifications.showAlert(
-      event: NotifEvent.plateNotEmpty,
-      printerId: id,
-      id: _plateAlertBase + id,
-      title: l.notifPlateTitle,
-      body: l.notifPlateBody(name ?? l.printersTitle),
-      payload: 'printer:$id',
+    _showPlateAlert(
+      id,
+      l.notifPlateTitle,
+      l.notifPlateBody(printerNameOr(l, printerName, id)),
     );
   }
+
+  void _showPlateAlert(int id, String title, String body) =>
+      _notifications.showAlert(
+        event: NotifEvent.plateNotEmpty,
+        printerId: id,
+        id: _plateAlertBase + id,
+        title: title,
+        body: body,
+        payload: 'printer:$id',
+      );
 
   void _alertOffline(int id, PrinterStatus status) {
     final l = _l10n();

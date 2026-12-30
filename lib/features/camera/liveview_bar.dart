@@ -394,7 +394,7 @@ class LiveviewChip extends ConsumerWidget {
     final style = DefaultTextStyle.of(context).style.merge(
       DashTokens.of(
         context,
-      ).label.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+      ).label.copyWith(color: Colors.white, fontWeight: DashWeight.semibold),
     );
     final fits =
         room == double.infinity ||

@@ -6,6 +6,7 @@ import 'package:bambuddy_mobile/core/api/ws_client.dart';
 import 'package:bambuddy_mobile/core/api/ws_messages.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:bambuddy_mobile/core/diagnostics/ws_probe.dart';
+import 'package:bambuddy_mobile/core/models/plate_check.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -469,6 +470,13 @@ void main() {
       probe.frame(const WsUnknown('spoolbuddy_update'));
       probe.frame(const WsPlateNotEmpty(2, "Morgan's Printer", 'Plate busy'));
       probe.frame(const WsPrintEvent(3, completed: true));
+      probe.frame(
+        const WsPlateCheckFailed(
+          4,
+          "Morgan's Printer",
+          PlateCheckFailure.noCameraFrame,
+        ),
+      );
       probe.frame(null);
       probe.binaryFrame();
 
@@ -477,6 +485,7 @@ void main() {
         'spoolbuddy_update',
         'plate_not_empty',
         'print_complete',
+        'plate_check_failed',
         'unparsed',
         'binary',
       ]);
@@ -484,6 +493,9 @@ void main() {
       expect(records[1]['printer_id'], 2);
       expect(records[1].toString(), isNot(contains('Morgan')));
       expect(records[2]['printer_id'], 3);
+      expect(records[3]['printer_id'], 4);
+      expect(records[3]['reason'], 'no_camera_frame');
+      expect(records[3].toString(), isNot(contains('Morgan')));
     });
 
     test('a weirdly shaped type does not go into the log verbatim', () async {

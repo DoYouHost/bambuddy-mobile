@@ -13503,4 +13503,140 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get aiDetectionReadLiveHelp => 'La vue en direct ne change pas.';
+
+  @override
+  String get plateCheckTitle => 'Vérification du plateau';
+
+  @override
+  String get plateCheckSwitch => 'Vérifier avant l\'impression';
+
+  @override
+  String get plateCheckSwitchHint =>
+      'S\'il reste un objet sur le plateau, le serveur met l\'impression en pause.';
+
+  @override
+  String get plateCheckEmpty => 'Le plateau semble vide';
+
+  @override
+  String get plateCheckNotEmpty => 'Il y a quelque chose sur le plateau';
+
+  @override
+  String plateCheckDifference(String difference) {
+    return 'Différence : $difference';
+  }
+
+  @override
+  String plateCheckConfidence(String confidence) {
+    return 'Certitude : $confidence';
+  }
+
+  @override
+  String get plateCheckNow => 'Vérifier';
+
+  @override
+  String get plateCheckRunning => 'Vérification du plateau en cours';
+
+  @override
+  String get plateCheckEditArea => 'Modifier la zone';
+
+  @override
+  String plateCheckPhotos(int count, int max) {
+    return 'Photos du plateau vide ($count sur $max)';
+  }
+
+  @override
+  String get plateCheckUnnamed => 'Sans nom';
+
+  @override
+  String get plateCheckAddPhoto => 'Ajouter une photo';
+
+  @override
+  String get plateCheckFirstTitle => 'Prenez une photo du plateau vide';
+
+  @override
+  String get plateCheckFirstBody =>
+      'Retirez tout ce qui s\'y trouve. Le serveur compare le plateau à cette photo avant chaque impression.';
+
+  @override
+  String plateCheckNoPhotoFrom(String camera) {
+    return 'Il n\'y a pas encore de photo de cette caméra : $camera';
+  }
+
+  @override
+  String get plateCheckTakePhoto => 'Prendre la photo';
+
+  @override
+  String get plateCheckPhotoSaved => 'Photo enregistrée';
+
+  @override
+  String get plateCheckPhotoFailed => 'La photo n\'a pas pu être enregistrée';
+
+  @override
+  String get plateCheckDeleteTitle => 'Supprimer cette photo ?';
+
+  @override
+  String get plateCheckDeleteBody =>
+      'Le serveur ne comparera plus le plateau à cette photo.';
+
+  @override
+  String get plateCheckArea => 'Zone du plateau';
+
+  @override
+  String get plateCheckAreaHint =>
+      'Faites glisser le cadre ou ses coins pour qu\'il ne couvre que le plateau.';
+
+  @override
+  String plateCheckAreaLeft(int percent) {
+    return 'Depuis la gauche : $percent %';
+  }
+
+  @override
+  String plateCheckAreaTop(int percent) {
+    return 'Depuis le haut : $percent %';
+  }
+
+  @override
+  String plateCheckAreaWidth(int percent) {
+    return 'Largeur : $percent %';
+  }
+
+  @override
+  String plateCheckAreaHeight(int percent) {
+    return 'Hauteur : $percent %';
+  }
+
+  @override
+  String get plateCheckNotRun => 'Le plateau n\'a pas pu être vérifié';
+
+  @override
+  String plateCheckFailedBody(String printer, String reason) {
+    return '$printer continue d\'imprimer. Raison : $reason';
+  }
+
+  @override
+  String get plateCheckNoFrame => 'aucune image de la caméra';
+
+  @override
+  String get plateCheckBadFrame => 'l\'image de la caméra est illisible';
+
+  @override
+  String get plateCheckAnalysisFailed => 'l\'image n\'a pas pu être analysée';
+
+  @override
+  String get plateCheckNoAnalysis =>
+      'l\'analyse d\'image n\'est pas installée sur le serveur';
+
+  @override
+  String get plateCheckNoPhoto => 'il n\'y a pas de photo du plateau vide';
+
+  @override
+  String get plateCheckNoCameraPhoto =>
+      'il n\'y a pas encore de photo de la caméra en direct';
+
+  @override
+  String get plateCheckError => 'une erreur inattendue';
+
+  @override
+  String get plateCheckListChanged =>
+      'La liste des photos vient d\'être actualisée. Réessayez.';
 }

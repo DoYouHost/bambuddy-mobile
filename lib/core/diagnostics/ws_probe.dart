@@ -300,6 +300,10 @@ class WsProbe {
     // Whose plate, not what the server said about it: the message is a
     // localized sentence that can carry the printer's name.
     WsPlateNotEmpty(printerId: final id) => {'printer_id': id},
+    WsPlateCheckFailed(printerId: final id, :final reason) => {
+      'printer_id': id,
+      'reason': reason.wire,
+    },
     WsPrintEvent(printerId: final id) => {'printer_id': id},
     WsPlatesChanged(printerId: final id) => {'printer_id': id},
     // The file name is the user's own and stays out.
@@ -392,6 +396,7 @@ class WsProbe {
   static String _typeName(WsMessage? msg) => switch (msg) {
     WsPrinterStatus() => 'printer_status',
     WsPlateNotEmpty() => 'plate_not_empty',
+    WsPlateCheckFailed() => 'plate_check_failed',
     WsPrintEvent(completed: final completed) =>
       completed ? 'print_complete' : 'print_start',
     WsArchiveUpdated() => 'archive_updated',

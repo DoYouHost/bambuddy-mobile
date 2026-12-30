@@ -48,7 +48,7 @@ void main() {
   for (final (name, id, shows) in [
     ('printing', 1, byLogId('controls.stop')),
     ('idle', 2, byLogId('printer.details_toggle')),
-    ('offline', 3, find.text(pl.statusOffline)),
+    ('offline', 3, offlineGlyph),
     ('dual nozzle printing', 6, byLogId('printer.temperature_nozzle_2')),
     ('accessory fans', 4, byLogId('printer.details_toggle')),
   ]) {
@@ -68,7 +68,7 @@ void main() {
     'card, dense, control refused',
     overrides: [_refused, _dense],
     status: _status(1, {}),
-    shows: byLogId('printer.files'),
+    shows: byLogId('printer.menu'),
   );
 
   _card(
@@ -81,8 +81,22 @@ void main() {
     'card, collapsed, offline',
     demoId: 3,
     collapsed: true,
-    shows: byLogId('printer.expand'),
+    shows: offlineGlyph,
   );
+
+  for (final (name, id, layout) in [
+    ('', 1, <Override>[]),
+    (', offline', 3, <Override>[]),
+    (', dense', 1, [_dense]),
+  ]) {
+    _card(
+      'card menu$name',
+      demoId: id,
+      overrides: layout,
+      arrange: (tester) => a11yTap(tester, byLogId('printer.menu')),
+      shows: byLogId('printer.plate_check'),
+    );
+  }
 
   // --- the card from a fixed status -----------------------------------------------
 
@@ -99,7 +113,7 @@ void main() {
   _card(
     'card, roster without a status',
     printer: _printer(1),
-    shows: find.text(pl.statusOffline),
+    shows: offlineGlyph,
   );
   _card(
     'card, control refused',

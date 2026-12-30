@@ -177,6 +177,7 @@ void main() {
       final container = makeContainer();
       addTearDown(container.dispose);
       async.flushMicrotasks();
+      final first = container.read(dashboardProvider).poll;
       final held = repo.held = [];
       container.read(dashboardProvider.notifier)
         ..reread()
@@ -187,12 +188,16 @@ void main() {
       );
       async.flushMicrotasks();
       expect(container.read(dashboardProvider).error, isNotNull);
+      expect(container.read(dashboardProvider).poll, first);
       held[0].complete(const [
         PrinterWithStatus(printer: Printer(id: 1, name: 'late')),
       ]);
       async.flushMicrotasks();
       expect(container.read(dashboardProvider).error, isNull);
       expect(container.read(dashboardProvider).printers, hasLength(1));
+      // By its number it is older than the newest one asked for.
+      expect(container.read(dashboardProvider).poll, first + 1);
+      expect(container.read(dashboardProvider.notifier).asked, first + 2);
     });
   });
 

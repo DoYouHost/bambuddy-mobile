@@ -145,6 +145,8 @@ class SettingsRepository {
     final previous = current ?? _prefs.getString(_signedOutUrlKey);
     if (previous != null && previous != profile.baseUrl) {
       await _prefs.remove(_wallHiddenPrintersKey);
+      // Counts the duplicate groups of that server's archive.
+      await _prefs.remove(_mergeDismissedAtKey);
     }
     await _prefs.remove(_signedOutUrlKey);
     await _prefs.setString(_profileKey, jsonEncode(profile.toJson()));

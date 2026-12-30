@@ -10170,5 +10170,111 @@
       }
     }
   },
-  "aiDetectionReadLiveHelp": "The live view stays as it is."
+  "aiDetectionReadLiveHelp": "The live view stays as it is.",
+  "plateCheckTitle": "Plate check",
+  "plateCheckSwitch": "Check before printing",
+  "plateCheckSwitchHint": "When something is on the plate, the server pauses the print.",
+  "plateCheckEmpty": "The plate looks empty",
+  "plateCheckNotEmpty": "Something is on the plate",
+  "plateCheckDifference": "Difference: {difference}",
+  "@plateCheckDifference": {
+    "placeholders": {
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckConfidence": "Confidence: {confidence}",
+  "@plateCheckConfidence": {
+    "placeholders": {
+      "confidence": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckNow": "Check now",
+  "plateCheckRunning": "Checking the plate",
+  "plateCheckEditArea": "Change area",
+  "plateCheckPhotos": "Photos of the empty plate ({count} of {max})",
+  "@plateCheckPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckUnnamed": "No name",
+  "plateCheckAddPhoto": "Add photo",
+  "plateCheckFirstTitle": "Take a photo of the empty plate",
+  "plateCheckFirstBody": "Take everything off it. The server compares the plate with this photo before every print.",
+  "plateCheckNoPhotoFrom": "There is no photo from this camera yet: {camera}",
+  "@plateCheckNoPhotoFrom": {
+    "placeholders": {
+      "camera": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckTakePhoto": "Take photo",
+  "plateCheckPhotoSaved": "Photo saved",
+  "plateCheckPhotoFailed": "The photo could not be saved",
+  "plateCheckDeleteTitle": "Delete this photo?",
+  "plateCheckDeleteBody": "The server will no longer compare the plate with it.",
+  "plateCheckArea": "Plate area",
+  "plateCheckAreaHint": "Drag the frame or its corners so that it covers only the plate.",
+  "plateCheckAreaLeft": "From the left: {percent}%",
+  "@plateCheckAreaLeft": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaTop": "From the top: {percent}%",
+  "@plateCheckAreaTop": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaWidth": "Width: {percent}%",
+  "@plateCheckAreaWidth": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckAreaHeight": "Height: {percent}%",
+  "@plateCheckAreaHeight": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plateCheckNotRun": "The plate could not be checked",
+  "plateCheckFailedBody": "{printer} keeps printing. Reason: {reason}",
+  "@plateCheckFailedBody": {
+    "placeholders": {
+      "printer": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "plateCheckNoFrame": "no picture from the camera",
+  "plateCheckBadFrame": "the camera picture could not be read",
+  "plateCheckAnalysisFailed": "the picture could not be processed",
+  "plateCheckNoAnalysis": "image analysis is not installed on the server",
+  "plateCheckNoPhoto": "there is no photo of the empty plate",
+  "plateCheckNoCameraPhoto": "there is no photo from the live camera yet",
+  "plateCheckError": "an unexpected error",
+  "plateCheckListChanged": "The photo list was just refreshed. Try again."
 }

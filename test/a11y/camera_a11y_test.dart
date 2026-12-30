@@ -4,7 +4,10 @@ import 'package:bambuddy_mobile/core/models/ai_detection.dart';
 import 'package:bambuddy_mobile/core/models/liveview_camera.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
+import 'package:bambuddy_mobile/core/models/plate_check.dart';
 import 'package:bambuddy_mobile/features/camera/camera_view.dart';
+import 'package:bambuddy_mobile/features/camera/plate_area_screen.dart';
+import 'package:bambuddy_mobile/features/camera/plate_check_screen.dart';
 import 'package:bambuddy_mobile/data/printers_repository.dart';
 import 'package:bambuddy_mobile/features/dashboard/providers.dart';
 import 'package:bambuddy_mobile/features/dashboard/ws_providers.dart';
@@ -50,6 +53,36 @@ void main() {
     ],
     home: () => const CameraView(printerId: 6, printerName: 'H2D'),
     shows: byLogId('camera.switch').first,
+  );
+
+  // The plate check: printer 1 has photos, 2 takes its first, 3 is offline.
+  for (final (name, id, shows) in [
+    ('with photos', 1, 'plate_check.add_photo'),
+    ('first photo', 2, 'plate_check.first_photo'),
+    ('not run', 3, 'plate_check.check_now'),
+  ]) {
+    a11ySurface(
+      'plate check, $name',
+      home: () => PlateCheckScreen(printerId: id),
+      shows: byLogId(shows),
+    );
+  }
+  a11ySurface(
+    'plate check, menu of a photo',
+    home: () => const PlateCheckScreen(printerId: 1),
+    arrange: (tester) =>
+        a11yTap(tester, byLogId('plate_check.photo_menu').first),
+    shows: byLogId('plate_check.rename_photo'),
+  );
+  a11ySurface(
+    'plate check, its area',
+    home: () => const PlateAreaScreen(
+      printerId: 1,
+      area: PlateArea.fallback,
+      camera: null,
+      onSaved: _nothing,
+    ),
+    shows: byLogId('plate_check.area_save'),
   );
 
   // Its live view on the camera detection does not read, and the way out.
@@ -127,3 +160,5 @@ void main() {
     shows: find.byType(CameraRetryingBadge),
   );
 }
+
+void _nothing() {}

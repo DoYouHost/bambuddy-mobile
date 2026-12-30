@@ -125,8 +125,7 @@ class _DenseCard extends ConsumerWidget {
         if (status != null) ...[
           // Each of these owns its gap, so a row with nothing in it leaves none.
           _DenseTools(
-            printerId: printerId,
-            printerName: name,
+            printer: item.printer,
             model: model,
             status: status,
             printing: printing,
@@ -419,7 +418,9 @@ class _DensePrintStrip extends ConsumerWidget {
                       bottom: DashSpace.xs,
                     ),
                     child: _CoverThumbnail(
-                      coverUrl: status.isCalibration ? null : status.coverUrl,
+                      coverUrl: status.isCalibration
+                          ? null
+                          : status.coverPath(),
                       size: DashSize.d48,
                     ),
                   ),
@@ -537,16 +538,16 @@ class _AiBadge extends ConsumerWidget {
 /// - fans: a sheet with the fan cells;
 /// - air purifier, where one is attached: its sheet;
 /// - move while idle, speed while printing (the card's own locks apply);
-/// - files and camera: their screens;
-/// - skip objects, while printing.
+/// - camera: its screen;
+/// - skip objects, while printing;
+/// - the menu: plate check, files and edit, or a button for the files alone.
 ///
 /// At most six without a purifier, which a 294 dp card (a 360 dp phone) holds at
 /// 48 dp each; one more, or a narrower card, wraps the last onto a second row
 /// rather than shrinking a target.
 class _DenseTools extends ConsumerWidget {
   const _DenseTools({
-    required this.printerId,
-    required this.printerName,
+    required this.printer,
     required this.model,
     required this.status,
     required this.printing,
@@ -555,8 +556,7 @@ class _DenseTools extends ConsumerWidget {
     required this.traits,
   });
 
-  final int printerId;
-  final String printerName;
+  final Printer printer;
   final String? model;
   final PrinterStatus status;
   final bool printing;
@@ -572,6 +572,7 @@ class _DenseTools extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final Printer(id: printerId, name: printerName) = printer;
     final refused = ref.watch(
       controlRefusedProvider(ControlPermission.control),
     );
@@ -631,19 +632,6 @@ class _DenseTools extends ConsumerWidget {
           ),
         ),
       if (connected) ...[
-        if (traits.canBrowseFiles)
-          _ToolButton(
-            id: 'printer.files',
-            icon: Icons.folder_outlined,
-            tooltip: l10n.pfmTooltip,
-            onPressed: () => push(
-              PrinterFileManagerScreen(
-                printerId: printerId,
-                printerName: printerName,
-                traits: traits,
-              ),
-            ),
-          ),
         CameraGate(
           printerId: printerId,
           hasCamera: traits.hasCamera,
@@ -668,6 +656,13 @@ class _DenseTools extends ConsumerWidget {
             ),
           ),
       ],
+      if (_CardMenu.offers(ref, traits, offline: !connected))
+        _CardMenu(
+          printer: printer,
+          traits: traits,
+          offline: !connected,
+          dense: true,
+        ),
     ];
     if (tools.isEmpty) return const SizedBox.shrink();
 

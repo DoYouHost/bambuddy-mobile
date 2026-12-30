@@ -203,8 +203,8 @@ Finder _named(String type) =>
 const _tools = [
   'controls.light',
   'printer.fans',
-  'printer.files',
   'printer.camera',
+  'printer.menu',
 ];
 
 void main() {
@@ -860,7 +860,7 @@ void main() {
     testWidgets('an offline printer keeps the offline card', (tester) async {
       await pump(tester, connected: false);
 
-      expect(find.text(pl.statusOffline), findsOneWidget);
+      expect(offlineGlyph, findsOneWidget);
       expect(byLogId('printer.fans'), findsNothing);
       expect(_named('_DenseTools'), findsNothing);
     });
@@ -985,7 +985,7 @@ void main() {
   });
 
   group('the tools', () {
-    testWidgets('idle: light, fans, move, files and camera, in one row', (
+    testWidgets('idle: light, fans, move, camera and the menu, in one row', (
       tester,
     ) async {
       await pump(tester);
@@ -1115,24 +1115,25 @@ void main() {
       expect(byLogId('printer.fan_part'), findsOneWidget);
     });
 
-    testWidgets('a session that may not control keeps fans, files and camera', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        extra: [
-          controlRefusedProvider(
-            ControlPermission.control,
-          ).overrideWithValue(true),
-        ],
-      );
+    testWidgets(
+      'a session that may not control keeps fans, camera and the menu',
+      (tester) async {
+        await pump(
+          tester,
+          extra: [
+            controlRefusedProvider(
+              ControlPermission.control,
+            ).overrideWithValue(true),
+          ],
+        );
 
-      expect(byLogId('controls.light'), findsNothing);
-      expect(byLogId('printer.move'), findsNothing);
-      expect(byLogId('printer.fans'), findsOneWidget);
-      expect(byLogId('printer.files'), findsOneWidget);
-      expect(byLogId('printer.camera'), findsOneWidget);
-    });
+        expect(byLogId('controls.light'), findsNothing);
+        expect(byLogId('printer.move'), findsNothing);
+        expect(byLogId('printer.fans'), findsOneWidget);
+        expect(byLogId('printer.menu'), findsOneWidget);
+        expect(byLogId('printer.camera'), findsOneWidget);
+      },
+    );
   });
 
   group('the print strip', () {
@@ -1735,7 +1736,7 @@ void main() {
       );
 
       final lefts = [
-        for (final id in ['printer.fans', 'printer.files', 'printer.camera'])
+        for (final id in ['printer.fans', 'printer.camera', 'printer.menu'])
           tester.getRect(byLogId(id)).left,
       ]..sort();
       expect(lefts[1] - lefts[0], closeTo(48 + 8, 0.5));
@@ -1943,7 +1944,7 @@ void main() {
       );
       // Not among the tools: that row stays the same on every printer.
       final plug = tester.getRect(byLogId('printer.smart_plug'));
-      final files = tester.getRect(byLogId('printer.files'));
+      final files = tester.getRect(byLogId('printer.menu'));
       expect(plug.top, greaterThan(files.bottom));
     });
   });
@@ -2001,7 +2002,7 @@ void main() {
       await tester.pump();
 
       // Still the dense card (the debounce has not run out) ...
-      expect(find.text(pl.statusOffline), findsNothing);
+      expect(offlineGlyph, findsNothing);
       final square = _named('_IconSquare').evaluate().first.widget as dynamic;
       // ... but its glyph is the only status it has, and it says offline.
       expect(square.offline, isTrue);
@@ -2017,9 +2018,9 @@ void main() {
         'controls.light',
         'printer.fans',
         'controls.speed',
-        'printer.files',
         'printer.camera',
         'printer.skip_objects',
+        'printer.menu',
       ];
       final rects = [for (final id in ids) tester.getRect(byLogId(id))];
       final rows = <double, List<Rect>>{};
