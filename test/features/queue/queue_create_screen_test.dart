@@ -1,9 +1,11 @@
+import 'package:bambuddy_mobile/core/format/duration_format.dart';
 import 'package:bambuddy_mobile/core/models/calibration_option.dart';
 import 'package:bambuddy_mobile/core/models/filament_requirement.dart';
 import 'package:bambuddy_mobile/core/models/plate_list.dart';
 import 'package:bambuddy_mobile/core/models/printer.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
 import 'package:bambuddy_mobile/core/models/queue_item.dart';
+import 'package:bambuddy_mobile/core/models/variant_group.dart';
 import 'package:bambuddy_mobile/core/settings/print_options.dart';
 import 'package:bambuddy_mobile/features/queue/queue_edit_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +59,37 @@ const _redsInSlots = PrinterStatus(
       ],
     ),
   ],
+);
+
+/// Three plates of 2 h 5 min, 1 h 10 min and an unknown time.
+PlateList _timedPlates() => PlateList.fromJson({
+  'plates': [
+    {'index': 1, 'name': 'Plate 1', 'print_time_seconds': 7500},
+    {'index': 2, 'name': 'Plate 2', 'print_time_seconds': 4200},
+    {'index': 3, 'name': 'Plate 3'},
+  ],
+});
+
+/// The answer for a file with one plate that names no time of its own.
+PlateList _onePlate() => PlateList.fromJson({
+  'plates': [
+    {'index': 1},
+  ],
+});
+
+/// A library file whose own time is that of all its plates.
+QueueItem _timedDraft({int? seconds = 21600}) => QueueItem.draft(
+  libraryFileId: 5,
+  name: 'organizer.gcode.3mf',
+  slicedForModel: 'X2D',
+  printTimeSeconds: seconds,
+);
+
+/// The header's label line with [seconds] on it, or without a time.
+Finder _jobLine([int? seconds]) => find.text(
+  seconds == null
+      ? pl.queueEditPrintJob
+      : '${pl.queueEditPrintJob} · ${formatSeconds(pl, seconds)}',
 );
 
 void main() {
@@ -901,5 +934,130 @@ void main() {
       expect(capturedBody?['bed_levelling'], false);
       expect(capturedBody?.containsKey('flow_cali'), isFalse);
     });
+  });
+
+  group('the time in the header', () {
+    testWidgets('is the picked plate\'s, never the sum of the file', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        queueFormScreen(_timedDraft(), plates: _timedPlates()),
+      );
+      await tester.pumpAndSettle();
+      expect(_jobLine(7500), findsOneWidget, reason: 'opens on plate 1');
+
+      for (final (from, to, line) in [
+        (pl.queueEditPlateSelected(1), 2, _jobLine(4200)),
+        (_plate(2), 3, _jobLine()),
+        (_plate(3), 1, _jobLine(7500)),
+      ]) {
+        await tester.tap(find.text(from));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(_plate(to)).last);
+        await tester.pumpAndSettle();
+        expect(line, findsOneWidget, reason: 'plate $to');
+      }
+    });
+
+    testWidgets('is the file\'s own when it has one plate', (tester) async {
+      await tester.pumpWidget(
+        queueFormScreen(_timedDraft(seconds: 5040), plates: _onePlate()),
+      );
+      await tester.pumpAndSettle();
+      expect(_jobLine(5040), findsOneWidget);
+    });
+
+    testWidgets('waits for the plates instead of showing the sum', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        queueFormScreen(
+          _timedDraft(),
+          plates: _timedPlates(),
+          platesDelay: const Duration(seconds: 1),
+        ),
+      );
+      await tester.pump();
+      expect(_jobLine(), findsOneWidget);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(_jobLine(7500), findsOneWidget);
+    });
+
+    testWidgets('stays away when the plates cannot be read or time is zero', (
+      tester,
+    ) async {
+      await tester.pumpWidget(queueFormScreen(_timedDraft()));
+      await tester.pumpAndSettle();
+      expect(_jobLine(), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+        queueFormScreen(_timedDraft(seconds: 0), plates: _onePlate()),
+      );
+      await tester.pumpAndSettle();
+      expect(_jobLine(), findsOneWidget);
+    });
+
+    testWidgets('of a job with versions is the server\'s own', (tester) async {
+      await tester.pumpWidget(
+        queueFormScreen(
+          const QueueItem(
+            id: 5,
+            position: 0,
+            status: 'pending',
+            libraryFileId: 5,
+            printTimeSeconds: 9000,
+            variants: [
+              PrintVariant(
+                libraryFileId: 5,
+                targetModel: 'X2D',
+                filename: 'a.gcode.3mf',
+                position: 0,
+                printTimeSeconds: 9000,
+              ),
+              PrintVariant(
+                libraryFileId: 6,
+                targetModel: 'P1S',
+                filename: 'b.gcode.3mf',
+                position: 1,
+                printTimeSeconds: 4200,
+              ),
+            ],
+          ),
+          mode: QueueEditMode.edit,
+          plates: _timedPlates(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          '${pl.queueEditPrintJob} · '
+          '${pl.queueTimeUpTo(formatSeconds(pl, 9000))}',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    for (final scale in [1.0, ...testTextScales]) {
+      testWidgets('adds no height at text scale $scale', (tester) async {
+        useLogicalWindow(tester, const Size(360, 780));
+        Future<double> nameTop(int? seconds) async {
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpWidget(
+            queueFormScreen(
+              _timedDraft(seconds: seconds),
+              plates: _onePlate(),
+              textScale: scale,
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(_jobLine(seconds), findsOneWidget);
+          return tester.getTopLeft(find.text('organizer.gcode.3mf')).dy;
+        }
+
+        final without = await nameTop(null);
+        expect(await nameTop(45900), lessThanOrEqualTo(without));
+      });
+    }
   });
 }

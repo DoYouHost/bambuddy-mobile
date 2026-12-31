@@ -140,10 +140,15 @@ class PlateList {
     this.hasMixedFilaments = false,
     this.designFilamentSettings,
     this.answered = false,
+    this.listedSeveral = false,
   });
 
   factory PlateList.fromJson(Map<String, dynamic> json) => PlateList(
     answered: true,
+    listedSeveral: switch (json['plates']) {
+      final List rows => rows.length > 1,
+      _ => false,
+    },
     plates: parsePlates(json['plates']),
     // Absent on the library route and on a source-only 3MF. Read as "there
     // is G-code to preview", never as "this file exists".
@@ -207,6 +212,10 @@ class PlateList {
   /// when this is true.
   final bool answered;
 
+  /// The answer held more than one row, those [parsePlates] dropped included:
+  /// [estimateFor] must not take their sum for the one plate that was left.
+  final bool listedSeveral;
+
   /// Whether there is a plate to pick. `is_multi_plate` from the server says
   /// the same thing, but it is derived from the very list below it, so the list
   /// is the single source here.
@@ -219,6 +228,31 @@ class PlateList {
       if (plate.index == index) return plate;
     }
     return null;
+  }
+
+  /// What one print of [plate] takes; null for what is not known.
+  ///
+  /// The file's own numbers ([fileSeconds], [fileGrams]) are the sum of every
+  /// plate, so they stand in only where the server listed no second one. With no
+  /// answer ([answered]) they cannot be trusted. Zero means unknown.
+  ///
+  /// An only plate counts whatever its number: one cut out of a project keeps
+  /// it, and the server prints that plate when none is named
+  /// (`_effective_plate_id`, print_scheduler.py).
+  ({int? seconds, double? grams}) estimateFor(
+    int plate, {
+    int? fileSeconds,
+    double? fileGrams,
+  }) {
+    if (!answered) return (seconds: null, grams: null);
+    final several = isMultiPlate || listedSeveral;
+    final row = several ? byIndex(plate) : plates.firstOrNull;
+    T? known<T extends num>(T? own, T? file) =>
+        [own, if (!several) file].nonNulls.where((v) => v > 0).firstOrNull;
+    return (
+      seconds: known(row?.printTimeSeconds, fileSeconds),
+      grams: known(row?.filamentUsedGrams, fileGrams),
+    );
   }
 
   /// Tolerant list parse: a row without a usable `index` is dropped rather than

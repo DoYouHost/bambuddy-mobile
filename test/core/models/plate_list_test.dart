@@ -304,4 +304,58 @@ void main() {
       expect(PlateList.none.designFilamentSettings, isNull);
     });
   });
+
+  group('estimateFor', () {
+    PlateList plates(List<Map<String, Object?>> rows) =>
+        PlateList.fromJson({'plates': rows});
+
+    test('of several plates is the plate\'s own, never the file\'s sum', () {
+      final two = plates([
+        {'index': 1, 'print_time_seconds': 7500, 'filament_used_grams': 62},
+        {'index': 2, 'print_time_seconds': 0},
+      ]);
+      expect(two.estimateFor(1, fileSeconds: 11700, fileGrams: 100), (
+        seconds: 7500,
+        grams: 62.0,
+      ));
+      for (final unknown in [2, 3]) {
+        expect(two.estimateFor(unknown, fileSeconds: 11700, fileGrams: 100), (
+          seconds: null,
+          grams: null,
+        ));
+      }
+    });
+
+    test('of one plate is the plate\'s, then the file\'s', () {
+      final one = plates([
+        {'index': 2, 'print_time_seconds': 4200, 'filament_used_grams': 38},
+      ]);
+      expect(one.estimateFor(1, fileSeconds: 5040, fileGrams: 40), (
+        seconds: 4200,
+        grams: 38.0,
+      ));
+      expect(plates([]).estimateFor(1, fileSeconds: 5040), (
+        seconds: 5040,
+        grams: null,
+      ));
+    });
+
+    test('of the one plate left of several is never the file\'s sum', () {
+      final left = PlateList.fromJson({
+        'plates': [
+          {'index': 0, 'print_time_seconds': 4200},
+          {'index': 1, 'print_time_seconds': null},
+        ],
+      });
+      expect(left.plates, hasLength(1));
+      expect(left.estimateFor(1, fileSeconds: 11700).seconds, isNull);
+    });
+
+    test('is unknown when the server did not answer', () {
+      expect(PlateList.none.estimateFor(1, fileSeconds: 11700, fileGrams: 9), (
+        seconds: null,
+        grams: null,
+      ));
+    });
+  });
 }
