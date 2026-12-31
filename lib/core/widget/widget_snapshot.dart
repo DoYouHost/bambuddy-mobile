@@ -104,6 +104,8 @@ Map<String, Object?> _printer(
       'error': error,
       'active': false,
       'file': file,
+      'gcode': s.gcodeFile,
+      'cover': shown == WidgetStatus.finished ? cover : null,
       'last': l10n.widgetLastState(word),
       'label': [
         name,
@@ -149,6 +151,8 @@ Map<String, Object?> _printer(
         ? ''
         : pauseIn ?? l10n.printPauseAtLayer(pause.layer),
     'pauseAt': pause == null ? null : pauseTickFraction(s),
+    // Not drawn: with 'file', tells which print the cover is of once it ends.
+    'gcode': s.gcodeFile,
     'cover': cover,
     'last': l10n.widgetLastState(percent.isEmpty ? word : '$word, $percent'),
     'label': [

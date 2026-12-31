@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bambuddy_mobile/core/models/next_pause.dart';
 import 'package:bambuddy_mobile/core/models/printer_status.dart';
@@ -115,6 +116,44 @@ void main() {
     );
     return jsonDecode((call.arguments as Map)['data'] as String);
   }
+
+  testWidgets('a cover that is gone leaves its room to the words', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('widget_cover');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final picture = File('${dir.path}/there.png')
+      ..writeAsBytesSync(
+        File('assets/icons/cover_placeholder.png').readAsBytesSync(),
+      );
+
+    Future<double> wordsStart(String? cover) async {
+      final printer = {
+        ...(fleet['printers'] as List).first as Map<String, dynamic>,
+        'cover': cover,
+      };
+      // The screen reads its fleet once.
+      await tester.pumpWidget(const SizedBox());
+      await pump(
+        tester,
+        data: {
+          ...fleet,
+          'printers': [printer],
+        },
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      return tester.getTopLeft(inPreview(printer['file'] as String)).dx;
+    }
+
+    final alone = await wordsStart(null);
+    expect(await wordsStart(picture.path), greaterThan(alone));
+    expect(await wordsStart('${dir.path}/gone.png'), alone);
+  });
 
   testWidgets('saved as opened, the widget follows the one printing', (
     tester,

@@ -146,6 +146,11 @@ The launcher's only symptom is a generic "could not load widget".
   closest that fits, in both orientations. The heights in `WidgetPainter.singleSizes`
   are what each layout needs **at the phone's font size**: a layout that grows a line
   changes its number there. `BambuddyApplication` redraws when the font size changes.
+- **A single widget three cells tall or more has a card of its own** (`widget_card_tall`):
+  the views of `widget_card` stacked, with a larger cover where the width allows, the
+  percent as a headline and a second line for the file or the fault where the height
+  allows. The cover's side follows from the size it is drawn
+  for, and it is a bitmap of that side, as `RemoteViews` cannot scale a view to its row.
 - Above 150 % text the lesser texts go (file, status word, cover; the pause minutes outside
   the card); the screen reader still gets all of it from `label`.
 - The theme is the widget's own setting and follows the **phone**, not the app's mode.
@@ -170,7 +175,8 @@ The launcher's only symptom is a generic "could not load widget".
   stored with its server, as another one numbers its printers from one again.
 - **The cover** is fetched with the media credential, retried on 401, one file per
   printer by write-then-rename (two isolates write it with no lock between them), and
-  only for printers a placed widget shows.
+  only for printers a placed widget shows. The server names one only while it prints, so a
+  finished print keeps the picture already drawn for the same file.
 - **Language follows the system** (`systemAppLocalizations()`), not the app's own setting.
 - **Which printer:** the one picked in the widget's settings, otherwise the first one
   printing, otherwise the first by `id`.

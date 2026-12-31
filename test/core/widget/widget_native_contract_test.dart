@@ -103,6 +103,35 @@ void main() {
     expect(roles(v26), unorderedEquals(roles(base)));
   });
 
+  test('both cards hold the same views, which the painter fills alike', () {
+    Set<String> views(String layout) {
+      final xml = read('android/app/src/main/res/layout/$layout.xml');
+      return {
+        for (final m in RegExp(r'@\+id/(\w+)').allMatches(xml)) m[1]!,
+        for (final m in RegExp(r'"@layout/(\w+)"').allMatches(xml))
+          ...views(m[1]!),
+      };
+    }
+
+    expect(views('widget_card'), contains('widget_scan'));
+    expect(views('widget_card_tall'), {
+      ...views('widget_card'),
+      'widget_job_foot',
+    });
+  });
+
+  test('the texts are in the app\'s own Manrope, with every letter it has', () {
+    for (final weight in [400, 600, 700]) {
+      expect(
+        File(
+          'android/app/src/main/res/font/manrope_$weight.ttf',
+        ).readAsBytesSync(),
+        File('assets/fonts/Manrope-$weight.ttf').readAsBytesSync(),
+        reason: 'a copy cut down to Latin-1 has no ł or ń',
+      );
+    }
+  });
+
   group('the settings activity', () {
     test('starts an entry point that exists', () {
       final entry = RegExp(

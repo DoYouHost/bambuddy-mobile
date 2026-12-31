@@ -81,12 +81,13 @@ void main() {
   Future<void> publish(
     List<PrinterStatus> printers, {
     Future<String?> Function(PrinterStatus)? cover,
+    String server = 'http://a',
   }) => withClock(
     Clock(() => now),
     () => WidgetPublisher.publish(
       {for (final p in printers) p.id: p},
       pl,
-      server: 'http://a',
+      server: server,
       describeHms: null,
       fetchCover: cover ?? (_) async => '/c',
     ),
@@ -271,6 +272,99 @@ void main() {
         expect(fetched, [1]);
       },
     );
+
+    group('of a print that ended', () {
+      PrinterStatus ended(
+        String print, {
+        String state = 'FINISH',
+        String? gcode,
+      }) => PrinterStatus(
+        gcodeFile: gcode,
+        id: 1,
+        name: 'P1',
+        connected: true,
+        state: state,
+        currentPrint: print,
+      );
+
+      test('stays while the print is on the plate, not asked for', () async {
+        await publish([printing(99)], cover: fetch);
+        await publish([ended('Benchy')], cover: fetch);
+        expect(first()['cover'], '/c1');
+        // The other isolate, or the app started anew: it knows the storage only.
+        WidgetPublisher.forget();
+        await publish([ended('Benchy')], cover: fetch);
+        expect(first()['cover'], '/c1');
+        expect(fetched, [1]);
+      });
+
+      test('is not lent to another file', () async {
+        await publish([printing(99)], cover: fetch);
+        await publish([ended('Vase')], cover: fetch);
+        expect(first()['cover'], isNull);
+      });
+
+      test('nor to another plate of the same project', () async {
+        final plate1 = PrinterStatus(
+          id: 1,
+          connected: true,
+          state: 'RUNNING',
+          currentPrint: 'Benchy',
+          gcodeFile: 'plate_1.gcode',
+          coverUrl: '/cover',
+        );
+        await publish([plate1], cover: fetch);
+        await publish([ended('Benchy', gcode: 'plate_1.gcode')], cover: fetch);
+        expect(first()['cover'], '/c1');
+        await publish([ended('Benchy', gcode: 'plate_2.gcode')], cover: fetch);
+        expect(first()['cover'], isNull);
+      });
+
+      test(
+        'nor to another server, whose printers count from one too',
+        () async {
+          await publish([printing(99)], cover: fetch);
+          await publish([ended('Benchy')], cover: fetch, server: 'http://b');
+          expect(first()['cover'], isNull);
+        },
+      );
+
+      test('gives way to the next print, though its first write was '
+          'overtaken', () async {
+        await publish([printing(99)], cover: fetch);
+        await publish([ended('Benchy')], cover: fetch);
+        final slow = Completer<String?>();
+        final vase = printing(1, print: 'Vase');
+        final writing = publish([vase], cover: (_) => slow.future);
+        await pumpEventQueue();
+        WidgetPublisher.forget();
+        // One file per printer: the picture of the vase is under Benchy's path.
+        slow.complete('/c1');
+        await writing;
+        expect(first()['file'], 'Benchy', reason: 'overtaken, not stored');
+
+        await publish([ended('Vase')], cover: fetch);
+        expect(first()['cover'], isNull, reason: 'nobody knows whose it is');
+        await publish([vase], cover: fetch);
+        expect(first()['file'], 'Vase');
+        expect(first()['cover'], '/c1');
+      });
+
+      test('goes with the print, and does not come back', () async {
+        await publish([printing(99)], cover: fetch);
+        await publish([ended('Benchy', state: 'IDLE')], cover: fetch);
+        expect(first()['cover'], isNull);
+        await publish([ended('Benchy')], cover: fetch);
+        expect(first()['cover'], isNull);
+      });
+
+      test('is gone once the app has left the server', () async {
+        await publish([printing(99)], cover: fetch);
+        await WidgetPublisher.clear();
+        await publish([ended('Benchy')], cover: fetch);
+        expect(first()['cover'], isNull);
+      });
+    });
 
     test('is asked for again when what it came with was not drawn', () async {
       await publish([printing(40)], cover: (_) async => null);
