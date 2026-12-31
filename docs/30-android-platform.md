@@ -180,9 +180,12 @@ The launcher's only symptom is a generic "could not load widget".
 ### Taps
 
 Every tap is a `HomeWidgetLaunchIntent` with `bambuddy://widget`: `?action=scan` runs
-`scanSpoolFlow` on `/inventory`, `?printer=<id>` opens that printer. `app.dart` listens to
+`scanSpoolFlow` on `/inventory`, and every other tap, a list row included, opens the
+printers screen (`showPrinters`), closing whatever was open over it except a window that cannot be
+dismissed. `app.dart` listens to
 `HomeWidget.widgetClicked` **and** reads `initiallyLaunchedFromHomeWidget`, so **a cold
-start delivers the URI twice**: `_scanInFlight` and `showController` drop the second.
+start delivers the URI twice**: `_scanInFlight` drops the second scan, and going to the
+printers twice changes nothing.
 The list's rows share one mutable `PendingIntent` template with the activity and the action
 fixed; a row fills in only the data.
 

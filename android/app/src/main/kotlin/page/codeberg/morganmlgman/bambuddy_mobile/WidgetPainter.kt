@@ -211,7 +211,7 @@ internal class WidgetPainter(
                 text(R.id.widget_idle, if (counts) fleet.idle else "", MUTED)
                 text(R.id.widget_offline, if (counts) fleet.offline else "", MUTED)
             }
-            setOnClickPendingIntent(R.id.widget_root, open(null))
+            setOnClickPendingIntent(R.id.widget_root, open(PRINTERS_URI))
         }
     }
 
@@ -229,7 +229,7 @@ internal class WidgetPainter(
         ground()
         text(R.id.widget_title, title, TEXT)
         text(R.id.widget_text, body, MUTED)
-        setOnClickPendingIntent(R.id.widget_root, open(null))
+        setOnClickPendingIntent(R.id.widget_root, open(PRINTERS_URI))
     }
 
     // --- Pieces ----------------------------------------------------------------------------
@@ -308,7 +308,7 @@ internal class WidgetPainter(
         }
     }
 
-    private fun open(uri: Uri?) =
+    private fun open(uri: Uri) =
         HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java, uri)
 
     private fun printerUri(printer: WidgetPrinter) =
@@ -364,5 +364,6 @@ internal class WidgetPainter(
         const val COVER_GROUND = 0xFFDDE3DE.toInt()
 
         val SCAN_URI: Uri = Uri.parse("bambuddy://widget?action=scan")
+        val PRINTERS_URI: Uri = Uri.parse("bambuddy://widget")
     }
 }

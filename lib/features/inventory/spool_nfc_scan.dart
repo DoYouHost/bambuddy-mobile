@@ -12,7 +12,6 @@ import '../../core/theme/dash_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/error_messages.dart';
 import '../../providers.dart';
-import '../common/qr_scanner_screen.dart' show kScanTokens;
 import 'inventory_providers.dart';
 
 /// The NFC side of the spool scanner (#71): waits for a tag held to the back of
@@ -164,7 +163,7 @@ class _SpoolNfcScanState extends ConsumerState<SpoolNfcScan> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final t = kScanTokens;
+    final t = DashTokens.of(context);
     // Held for as long as the screen is open, so the first tag finds the shelf
     // already loaded.
     ref.watch(inventoryProvider);
@@ -187,68 +186,59 @@ class _SpoolNfcScanState extends ConsumerState<SpoolNfcScan> {
     };
     final warn = off || unknown != null || _loadError != null;
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: loggedAppBar(
-        AppBar(
-          backgroundColor: Colors.transparent,
-          // Not `foregroundColor`: the theme's icon colour wins over it. This
-          // replaces the theme's whole, so it asks for text scaling again.
-          iconTheme: IconThemeData(
-            color: t.textPrimary,
-            applyTextScaling: true,
-          ),
-          elevation: 0,
-          title: Text(
-            l10n.spoolScanTitle,
-            style: t.display.copyWith(letterSpacing: DashTracking.tight),
-          ),
-        ),
-      ),
-      body: Column(
-        children: [
-          widget.header,
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(DashSpace.xxl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      icon,
-                      size: DashIcon.xxl,
-                      color: warn ? t.accentOrange : t.accentGreen,
-                    ),
-                    const SizedBox(height: DashSpace.lg),
-                    Text(title, textAlign: TextAlign.center, style: t.titleLg),
-                    if (help != null) ...[
-                      const SizedBox(height: DashSpace.sm),
-                      Text(
-                        help,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: DashTokens.fontUi,
-                          color: t.textSecondary,
-                        ),
+    return DashBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: loggedAppBar(AppBar(title: Text(l10n.spoolScanTitle))),
+        body: Column(
+          children: [
+            widget.header,
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(DashSpace.xxl),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        icon,
+                        size: DashIcon.xxl,
+                        color: warn ? t.accentOrangeInk : t.accentGreenInk,
                       ),
-                    ],
-                    if (off) ...[
-                      const SizedBox(height: DashSpace.xl),
-                      FilledButton(
-                        style: dashPrimaryButtonStyle(t),
-                        onPressed: () => unawaited(
-                          ref.read(nfcReaderProvider).openSettings(),
+                      const SizedBox(height: DashSpace.lg),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: t.titleLg,
+                      ),
+                      if (help != null) ...[
+                        const SizedBox(height: DashSpace.sm),
+                        Text(
+                          help,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: DashTokens.fontUi,
+                            color: t.textSecondary,
+                          ),
                         ),
-                        child: Text(l10n.spoolScanNfcOpenSettings),
-                      ).tagged('spool_scan.nfc_settings'),
+                      ],
+                      if (off) ...[
+                        const SizedBox(height: DashSpace.xl),
+                        FilledButton(
+                          style: dashPrimaryButtonStyle(t),
+                          onPressed: () => unawaited(
+                            ref.read(nfcReaderProvider).openSettings(),
+                          ),
+                          child: Text(l10n.spoolScanNfcOpenSettings),
+                        ).tagged('spool_scan.nfc_settings'),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

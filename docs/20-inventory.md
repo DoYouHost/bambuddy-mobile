@@ -292,7 +292,7 @@ missing channels as `NfcStatus.unsupported`.
   where `NfcReader.status()` says `unsupported`, and that screen is the camera one as it was.
   **The side used last opens next** (`spool_scan_nfc`, a choice of the device kept across
   servers); a remembered NFC on a phone that has none shows the camera and keeps the choice.
-  While the phone has not yet answered and the last side was NFC, a black screen waits: the
+  While the phone has not yet answered and the last side was NFC, an empty screen waits: the
   camera is not started for that moment. NFC off says so and opens the system settings;
   coming back (`resumed`) asks again, and `nfc_unavailable` from the stream does too.
 - **A tag no spool has keeps the screen waiting** and says its number. The shelf is reloaded

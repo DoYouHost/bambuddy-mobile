@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:app_diagnostics/app_diagnostics.dart';
 import 'package:app_usage/app_usage.dart' show UsageRouteTracker;
 import 'package:app_report_ui/app_report_ui.dart';
+import 'core/app_context.dart';
 import 'core/usage/usage_providers.dart' show usageReporterProvider;
 import 'features/announcements/announcements_screen.dart';
 import 'features/news/news_screens.dart';
@@ -92,6 +93,37 @@ AppNavigatorKeys newNavigatorKeys({GlobalKey<NavigatorState>? root}) => (
 );
 
 final _appNavigatorKeys = newNavigatorKeys(root: rootNavigatorKey);
+
+/// Brings up the printers screen with nothing left open over it, for a tap from
+/// outside the app. `go` alone keeps the dialogs, sheets and plain
+/// `Navigator.push` screens: the router does not know them.
+///
+/// A window that cannot be dismissed stays, with what was over it closed: a new
+/// API key is shown only there, and the slice screen leaves by itself once its
+/// progress closes. Over the tabs it also keeps the user where they are, as `go`
+/// would drop the page it belongs to.
+void showPrinters(GoRouter router, {AppNavigatorKeys? keys}) {
+  if (isSigningIn(router)) return;
+  final (:root, :branches) = keys ?? _appNavigatorKeys;
+  if (!_closeWindows(root)) return;
+  _closeWindows(branches.first);
+  router.go('/');
+}
+
+/// Whether all of them closed.
+bool _closeWindows(GlobalKey<NavigatorState> navigator) {
+  var held = false;
+  navigator.currentState?.popUntil((route) {
+    held = route is PopupRoute && !_dismissible(route);
+    // An open drawer is no route: it is popped inside the screen's own.
+    return held || (route.isFirst && !route.willHandlePopInternally);
+  });
+  return !held;
+}
+
+bool _dismissible(PopupRoute<Object?> route) =>
+    route.barrierDismissible &&
+    route.popDisposition != RoutePopDisposition.doNotPop;
 
 /// App router with bottom navigation bar shell (Material 3).
 /// /setup route stays outside shell — shown without NavigationBar.

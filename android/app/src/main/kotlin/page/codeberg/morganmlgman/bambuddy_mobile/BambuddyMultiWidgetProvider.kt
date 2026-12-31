@@ -12,7 +12,7 @@ import androidx.core.widget.updateAppWidget
 import es.antonborri.home_widget.HomeWidgetLaunchIntent
 
 /**
- * The home-screen widget of all printers: a list, where a row opens its printer.
+ * The home-screen widget of all printers: a list, where a row opens the printers screen.
  * The launcher knows placed widgets by this class name, so it cannot be renamed.
  */
 class BambuddyMultiWidgetProvider : BambuddyWidget() {

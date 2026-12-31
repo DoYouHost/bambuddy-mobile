@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:bambuddy_mobile/core/settings/appearance_prefs.dart';
+import 'package:bambuddy_mobile/core/theme/app_brand.dart';
 import 'package:bambuddy_mobile/core/theme/dash_theme.dart';
 import 'package:bambuddy_mobile/core/api/api_exceptions.dart';
 import 'package:bambuddy_mobile/core/models/inventory.dart';
 import 'package:bambuddy_mobile/core/nfc/nfc_reader.dart';
 import 'package:bambuddy_mobile/features/common/qr_scanner_screen.dart'
-    show kScanTokens;
+    show cameraTokens;
 import 'package:bambuddy_mobile/features/inventory/inventory_providers.dart';
 import 'package:bambuddy_mobile/features/inventory/spool_scanner_screen.dart';
 import 'package:bambuddy_mobile/providers.dart';
@@ -100,6 +102,7 @@ void main() {
     InventoryState? inventory,
     double scale = 1,
     Completer<void>? buildHold,
+    ThemeData? theme,
   }) async {
     SharedPreferences.setMockInitialValues({
       if (remembered) 'spool_scan_nfc': true,
@@ -135,7 +138,10 @@ void main() {
               ),
             ),
           ),
-          builder: textScaled(scale),
+          builder: (context, child) => Theme(
+            data: theme ?? Theme.of(context),
+            child: textScaled(scale)(context, child),
+          ),
         ),
       ),
     );
@@ -169,13 +175,50 @@ void main() {
     });
 
     for (final (side, remembered) in [('camera', false), ('NFC', true)]) {
-      testWidgets('the $side side\'s bar and status icons read on its black '
-          'ground', (tester) async {
-        await open(tester, remembered: remembered);
+      for (final brightness in Brightness.values) {
+        testWidgets('the $side side wears the app\'s ${brightness.name} theme '
+            'and accent', (tester) async {
+          final brand = resolveBrand(AccentSource.purple, null);
+          await open(
+            tester,
+            remembered: remembered,
+            theme: buildDashThemeData(brightness, brand: brand),
+          );
 
-        expect(statusIconsOf(tester), Brightness.light);
-        expectBarReadsOnBlack(tester);
-      });
+          expect(
+            statusIconsOf(tester),
+            brightness == Brightness.light ? Brightness.dark : Brightness.light,
+          );
+          final t = DashTokens.of(tester.element(find.byType(AppBar)));
+          expect(t.brand, brand);
+          expect(t.brightness, brightness);
+          expect(
+            find.ancestor(
+              of: find.byType(AppBar),
+              matching: find.byType(DashBackground),
+            ),
+            findsOneWidget,
+          );
+          expect(DashTokens.of(tester.element(byLogId('spool_scan.mode'))), t);
+          if (remembered) {
+            expect(
+              tester.widget<Icon>(find.byIcon(Icons.nfc)).color,
+              t.accentInk,
+            );
+          } else {
+            final frame = tester.widget<Container>(
+              find.byKey(const ValueKey('scanner_frame')),
+            );
+            expect(
+              ((frame.decoration! as BoxDecoration).border! as Border)
+                  .top
+                  .color,
+              DashTokens.dark(brand).accent,
+              reason: 'over the camera: the accent, in its dark-theme tone',
+            );
+          }
+        });
+      }
 
       testWidgets('the $side side\'s back arrow grows with the text', (
         tester,
@@ -349,7 +392,7 @@ void main() {
         expect(off, isNot(iconColour()), reason: 'a disabled torch is dimmed');
         expect(
           off,
-          kScanTokens.textSecondary,
+          cameraTokens(tester.element(byLogId('scanner.torch'))).textSecondary,
           reason: 'and still legible on the dark scanner, not the theme\'s own',
         );
       });
