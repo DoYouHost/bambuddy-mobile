@@ -37,7 +37,9 @@ whole path is described under [Sending a report](#sending-a-report).
 
 - **Your bambuddy server** — the self-hosted address you enter during setup, and, if you add
   one, a local address of the same server that is used only on the home Wi-Fi networks you
-  list. While you use the app, this is the only server it talks to, apart from the update check, the
+  list. You can add several servers: the app shows one at a time and, while print alerts are on
+  for the others, also keeps a connection to those. While you use the app, your own servers are
+  the only ones it talks to, apart from the update check, the
   DoYouHost news and, if you have agreed to them, the usage statistics below. There is no
   cloud backend and no advertising SDK, and the only statistics are the ones you opt in to. If a login gateway stands
   in front of your server and you sign in through the app, or if you sign in through your
@@ -78,7 +80,8 @@ whole path is described under [Sending a report](#sending-a-report).
 - **Server address and login credentials** (API key or username/password/token for
   your bambuddy server). Credentials are stored in the Android **Keystore-backed
   encrypted storage** on your device and are never sent anywhere except to your own
-  server, over the connection you configure.
+  server, over the connection you configure. If you add several servers, each has its own
+  credentials, and they are sent only to that server.
 - **Certificates you import** for your server. A CA certificate is public and is kept in
   local app storage. A client certificate, with its private key and password, is kept in
   the same Keystore-backed encrypted storage as your credentials and is shown only to a
@@ -331,8 +334,9 @@ can to do that:
   only to your bambuddy server, and a photo you take is uploaded only to your bambuddy
   server.
 - **Notifications + foreground service (connected device)** — to keep a live connection
-  to your server while a print is running and show print status and alerts. No data
-  leaves your device beyond the connection to your server and, while DoYouHost
+  to your server while a print is running, and to each other server you added with alerts
+  on, and show print status and alerts. No data leaves your device beyond the
+  connection to your servers and, while DoYouHost
   news is on, its hourly check.
 - **Wake lock** — requested by the notification and background-work libraries the app
   uses. The app itself does not keep the device awake during a print.
