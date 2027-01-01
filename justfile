@@ -177,6 +177,17 @@ test-device avd=avd:
     (cd android && ANDROID_SERIAL="$serial" ./gradlew -q :app:connectedMobileDebugAndroidTest \
         -Pandroid.testInstrumentationRunnerArguments.class=$pkg.PrintAlarmTest,$pkg.EdgeCookiesTest,$pkg.NativeTlsTest) \
         || failed=1
+    # The location dialogs, a Wi-Fi that goes away, the shade: only Patrol reaches them.
+    # Its build has the tests for an entry point and no alarm screen, so the native
+    # tests above are kept out of it: PrintAlarmTest would fail there.
+    patrol=$(command -v patrol || echo "$HOME/.pub-cache/bin/patrol")
+    if [ -x "$patrol" ]; then
+        env "ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.class=$pkg.MainActivityTest" \
+            "$patrol" test -t patrol_test/phone_servers_test.dart --flavor mobile -d "$serial" || failed=1
+    else
+        echo "patrol CLI missing: dart pub global activate patrol_cli" >&2
+        failed=1
+    fi
     exit $failed
 
 # core.hooksPath is per-clone local config, so a fresh clone has no hooks until

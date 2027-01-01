@@ -118,7 +118,7 @@ patch it quietly inside an unrelated change, and do not stay silent.
   generated, committed `app_localizations*.dart`. User-visible strings go through
   `AppLocalizations`, never hardcoded.
 - `test/` mirrors `lib/`; `test/helpers.dart` is the shared harness (re-exports
-  `app_test_kit`). `integration_test/` (phone) and `patrol_test/` (watch) are
+  `app_test_kit`). `integration_test/` (phone) and `patrol_test/` (both) are
   on-device tests; `just test` runs them after the host tests when adb and the
   emulator exist, and says so when it skips them.
 - `justfile` — `test`, `test-a11y`, `l10n-check`, `l10n-glue`, `l10n-add` (new
