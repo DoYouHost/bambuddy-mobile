@@ -53,6 +53,7 @@ class SettingsRepository {
   static const _compactAmsLayoutKey = 'compact_ams_layout';
   static const _printerCardLayoutKey = 'printer_card_layout';
   static const _compactAmsPrintersKey = 'compact_ams_printers';
+  static const _groupSpoolsKey = 'inventory_group_spools';
   static const _wallKeepAwakeKey = 'wall_keep_screen_awake';
   static const _newsEnabledKey = 'news_enabled';
   static const _usageStatsKey = 'usage_stats';
@@ -458,6 +459,11 @@ class SettingsRepository {
 
   Future<void> saveNewsRead(Set<String> ids) =>
       _prefs.setStringList(_newsReadKey, ids.toList()..sort());
+
+  /// Whether the Filaments list folds identical spools; off as on the web.
+  bool loadGroupSpools() => _prefs.getBool(_groupSpoolsKey) ?? false;
+
+  Future<void> saveGroupSpools(bool on) => _prefs.setBool(_groupSpoolsKey, on);
 
   bool loadWallKeepAwake() => _prefs.getBool(_wallKeepAwakeKey) ?? true;
 

@@ -218,6 +218,7 @@ void main() {
       tester,
       const InventoryScreen(),
       overrides: [
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(
           spools == 1 ? _CapturingInventory.new : () => _ManySpools(spools),
         ),
@@ -251,6 +252,7 @@ void main() {
         tester,
         const InventoryScreen(),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(_CapturingInventory.new),
           serverProfileProvider.overrideWith(_NullProfile.new),
           labelPrinterUrlProvider.overrideWith(_NoUrl.new),
@@ -667,6 +669,7 @@ void main() {
           tester,
           const InventoryScreen(),
           overrides: [
+            inertGroupSpoolsOverride,
             inventoryProvider.overrideWith(_CapturingInventory.new),
             serverProfileProvider.overrideWith(_NullProfile.new),
             labelPrinterUrlProvider.overrideWith(_NoUrl.new),
@@ -1259,6 +1262,7 @@ void main() {
         tester,
         const InventoryScreen(),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(_CapturingInventory.new),
           serverProfileProvider.overrideWith(_NullProfile.new),
           inventoryRepositoryProvider.overrideWithValue(rendering),
@@ -1365,6 +1369,7 @@ void main() {
         ProviderScope(
           retry: neverRetry,
           overrides: [
+            inertGroupSpoolsOverride,
             inventoryProvider.overrideWith(_CapturingInventory.new),
             serverProfileProvider.overrideWith(_NullProfile.new),
             inventoryRepositoryProvider.overrideWithValue(
@@ -1659,6 +1664,7 @@ void main() {
         tester,
         const InventoryScreen(),
         overrides: [
+          inertGroupSpoolsOverride,
           inventoryProvider.overrideWith(_CapturingInventory.new),
           serverProfileProvider.overrideWith(_NullProfile.new),
           inventoryRepositoryProvider.overrideWithValue(_RenderingRepository()),

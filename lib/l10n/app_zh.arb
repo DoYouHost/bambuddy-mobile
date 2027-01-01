@@ -3674,5 +3674,7 @@
   "widgetSettingsTitle": "小组件",
   "widgetSettingsAuto": "正在打印的",
   "widgetSettingsPrinter": "打印机",
-  "widgetSettingsSave": "保存"
+  "widgetSettingsSave": "保存",
+  "inventoryGroupSpools": "合并相同料盘",
+  "inventoryStockByColour": "按颜色查看库存"
 }

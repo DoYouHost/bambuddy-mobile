@@ -86,6 +86,7 @@ void main() {
       const InventoryScreen(),
       builder: textScaled(scale),
       overrides: [
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(() => shelf),
         noServerProfileOverride,
         printerStatusesProvider.overrideWith(() => FixedStatuses(_statuses)),

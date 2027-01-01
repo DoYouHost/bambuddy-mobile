@@ -17,32 +17,372 @@ class _ListHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = DashTokens.of(context);
     final l10n = AppLocalizations.of(context);
+    final counts = Wrap(
+      spacing: DashSpace.md,
+      runSpacing: DashSpace.xs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        DashRollingText(
+          l10n.inventorySpoolCount(visibleCount),
+          style: t.monoLabel,
+          maxLines: null,
+        ),
+        if (consumed > 0)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.trending_down,
+                size: DashIcon.xs,
+                color: t.textTertiary,
+              ),
+              const SizedBox(width: DashSpace.xs),
+              Flexible(
+                child: DashRollingText(
+                  l10n.inventoryTotalConsumed(fmtGrams(consumed)),
+                  style: t.monoLabel,
+                  maxLines: null,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+    final stock = TextButton(
+      onPressed: () => context.push('/inventory/stock'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(child: Text(l10n.inventoryStockByColour)),
+          const Icon(Icons.chevron_right, size: DashIcon.sm),
+        ],
+      ),
+    ).tagged('inventory.stock_by_colour');
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: DashSpace.gutter,
+        end: DashSpace.sm,
+        bottom: DashSpace.xs,
+      ),
+      // The button goes under the counts where the two do not fit one line.
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: DashSpace.sm,
+          runSpacing: DashSpace.xs,
+          children: [counts, stock],
+        ),
+      ),
+    );
+  }
+}
+
+/// Several identical spools as one row: how many and what they hold together,
+/// with each spool a line below once it is open.
+class _SpoolGroupTile extends ConsumerWidget {
+  const _SpoolGroupTile({
+    required this.spools,
+    required this.expanded,
+    required this.selected,
+    required this.selectionMode,
+    required this.onToggleExpanded,
+    required this.onSelectGroup,
+    required this.onSelectSpool,
+  });
+
+  final List<Spool> spools;
+  final bool expanded;
+
+  /// The ids picked on the whole screen, this group's or not.
+  final Set<int> selected;
+  final bool selectionMode;
+  final VoidCallback onToggleExpanded;
+  final VoidCallback onSelectGroup;
+  final ValueChanged<int> onSelectSpool;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = DashTokens.of(context);
+    final l10n = AppLocalizations.of(context);
+    final material = MaterialLocalizations.of(context);
+    final first = spools.first;
+    final picked = spools.where((s) => selected.contains(s.id)).length;
+    final allPicked = picked == spools.length;
+    final colour = spoolColorName(
+      first,
+      ref.watchColorNames(),
+      clear: l10n.colorFamilyClear,
+    );
+
+    final tag = _MaterialTag(label: first.material, tokens: t);
+    final name = Text(
+      first.displayName,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: t.titleSm.copyWith(
+        color: first.isArchived ? t.textTertiary : t.textPrimary,
+      ),
+    );
+
+    // Not `logTag`: it has no way to say "partly checked".
+    final header = Semantics(
+      identifier: 'inventory.spool_group',
+      checked: selectionMode ? allPicked : null,
+      mixed: selectionMode ? picked > 0 && !allPicked : null,
+      // While picking, a tap on the row does not open it.
+      expanded: selectionMode ? null : expanded,
+      child: InkWell(
+        onTap: selectionMode ? onSelectGroup : onToggleExpanded,
+        onLongPress: onSelectGroup,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: DashSpace.lg,
+            top: DashSpace.lg,
+            bottom: DashSpace.lg,
+            end: DashSpace.xs,
+          ),
+          child: Row(
+            children: [
+              if (selectionMode) ...[
+                _PickBox(picked: allPicked, partly: picked > 0),
+                const SizedBox(width: DashSpace.md),
+              ],
+              Opacity(
+                opacity: first.isArchived ? 0.5 : 1,
+                child: _StackedSwatch(rgba: first.rgba),
+              ),
+              const SizedBox(width: DashSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Not a `Row`: the chevron and the checkbox leave a long
+                    // material and a name no room beside each other.
+                    Wrap(
+                      spacing: DashSpace.sm,
+                      runSpacing: DashSpace.xs,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [tag, name],
+                    ),
+                    const SizedBox(height: DashSpace.sm),
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: DashSpace.sm,
+                        runSpacing: DashSpace.xs,
+                        children: [
+                          Text(
+                            [
+                              l10n.inventorySpoolCount(spools.length),
+                              ?colour,
+                            ].join(' · '),
+                            style: t.monoLabel,
+                          ),
+                          Text(
+                            fmtGrams(remainingOf(spools)),
+                            style: t.monoTitle,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                color: t.textSecondary,
+                tooltip: expanded
+                    ? material.expandedIconTapHint
+                    : material.collapsedIconTapHint,
+                onPressed: onToggleExpanded,
+              ).tagged('inventory.group_expand', expanded: expanded),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         DashSpace.gutter,
-        DashSpace.xs,
+        0,
         DashSpace.gutter,
-        DashSpace.sm,
+        DashSpace.md,
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: DashRollingText(
-              l10n.inventorySpoolCount(visibleCount),
-              style: t.monoLabel,
-              overflow: TextOverflow.ellipsis,
-            ),
+      child: AnimatedContainer(
+        duration: DashMotion.of(context, DashMotion.tint),
+        curve: DashMotion.curve,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: allPicked
+              ? t.accentGreen.withValues(alpha: DashAlpha.faint)
+              : t.subCard,
+          borderRadius: BorderRadius.circular(DashRadius.xl),
+          border: Border.all(
+            color: allPicked
+                ? t.accentGreen.withValues(alpha: DashAlpha.strong)
+                : t.subCardBorder,
           ),
-          if (consumed > 0) ...[
-            const SizedBox(width: DashSpace.sm),
-            Icon(Icons.trending_down, size: DashIcon.xs, color: t.textTertiary),
-            const SizedBox(width: DashSpace.xs),
-            DashRollingText(
-              l10n.inventoryTotalConsumed(fmtGrams(consumed)),
-              style: t.monoLabel,
-              maxLines: null,
-            ),
-          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              DashSectionReveal(
+                child: expanded
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final spool in spools)
+                            _GroupedSpoolRow(
+                              spool: spool,
+                              picked: selectionMode
+                                  ? selected.contains(spool.id)
+                                  : null,
+                              onSelect: () => onSelectSpool(spool.id),
+                            ),
+                        ],
+                      )
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One spool of an open group: only what tells it from the others.
+class _GroupedSpoolRow extends StatelessWidget {
+  const _GroupedSpoolRow({
+    required this.spool,
+    required this.picked,
+    required this.onSelect,
+  });
+
+  final Spool spool;
+
+  /// Null outside multi-select mode.
+  final bool? picked;
+  final VoidCallback onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    final id = Text('#${spool.id}', style: t.monoValue);
+    final weight = Text(fmtGrams(spool.remainingWeight), style: t.monoValue);
+    final place = switch (spool.storageLocation) {
+      final location? => Text(location, style: t.bodyPlain),
+      null => null,
+    };
+    return logTag(
+      'inventory.grouped_spool',
+      InkWell(
+        onTap: picked != null
+            ? onSelect
+            : () => dashSurfaceSheet<void>(
+                context,
+                builder: (_) => _SpoolDetailSheet(spool: spool),
+              ),
+        onLongPress: onSelect,
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: DashSpace.lg,
+            vertical: DashSpace.sm,
+          ),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.hairline)),
+          ),
+          child: Row(
+            children: [
+              if (picked case final picked?) ...[
+                _PickBox(picked: picked),
+                const SizedBox(width: DashSpace.md),
+              ],
+              if (dashLargeText(context))
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: DashSpace.md,
+                        runSpacing: DashSpace.xs,
+                        children: [id, weight],
+                      ),
+                      ?place,
+                    ],
+                  ),
+                )
+              else ...[
+                id,
+                const SizedBox(width: DashSpace.md),
+                Expanded(child: place ?? const SizedBox.shrink()),
+                const SizedBox(width: DashSpace.md),
+                weight,
+              ],
+            ],
+          ),
+        ),
+      ),
+      selected: picked,
+    );
+  }
+}
+
+/// The checkbox of a row in multi-select mode. The row is the control, so this
+/// only draws its state.
+class _PickBox extends StatelessWidget {
+  const _PickBox({required this.picked, this.partly = false});
+
+  final bool picked;
+
+  /// Some of a group, where [picked] is all of it.
+  final bool partly;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DashTokens.of(context);
+    return Icon(
+      picked
+          ? Icons.check_box
+          : partly
+          ? Icons.indeterminate_check_box
+          : Icons.check_box_outline_blank,
+      size: DashIcon.md,
+      color: picked || partly ? t.accentGreenInk : t.textTertiary,
+    );
+  }
+}
+
+/// A swatch with a second one behind it: more than one spool of this colour.
+class _StackedSwatch extends StatelessWidget {
+  const _StackedSwatch({required this.rgba});
+
+  final String? rgba;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget swatch() =>
+        SpoolSwatch(rgba: rgba, size: DashSize.d40, radius: DashRadius.md);
+    return SizedBox.square(
+      dimension: DashSize.d48,
+      child: Stack(
+        children: [
+          Align(
+            alignment: AlignmentDirectional.topEnd,
+            child: Opacity(opacity: 0.5, child: swatch()),
+          ),
+          Align(alignment: AlignmentDirectional.bottomStart, child: swatch()),
         ],
       ),
     );
@@ -220,13 +560,7 @@ class _SpoolTile extends ConsumerWidget {
               child: Row(
                 children: [
                   if (selectionMode) ...[
-                    Icon(
-                      selected
-                          ? Icons.check_box
-                          : Icons.check_box_outline_blank,
-                      size: DashIcon.md,
-                      color: selected ? t.accentGreenInk : t.textTertiary,
-                    ),
+                    _PickBox(picked: selected),
                     const SizedBox(width: DashSpace.md),
                   ],
                   Expanded(

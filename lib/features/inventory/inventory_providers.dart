@@ -835,6 +835,21 @@ final inventoryFiltersProvider = StateProvider.autoDispose<InventoryFilters>(
   (_) => const InventoryFilters(),
 );
 
+/// Whether the list folds identical spools into one row; a choice of the device.
+final groupSpoolsProvider = NotifierProvider<GroupSpoolsNotifier, bool>(
+  GroupSpoolsNotifier.new,
+);
+
+class GroupSpoolsNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.watch(settingsRepositoryProvider).loadGroupSpools();
+
+  Future<void> toggle() {
+    state = !state;
+    return ref.read(settingsRepositoryProvider).saveGroupSpools(state);
+  }
+}
+
 /// Spool usage history — loaded on demand in details (family by id).
 final spoolUsageProvider = FutureProvider.autoDispose
     .family<List<SpoolUsageEntry>, int>(

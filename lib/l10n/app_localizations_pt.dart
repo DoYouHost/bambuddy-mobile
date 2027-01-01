@@ -13520,6 +13520,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Guardar';
+
+  @override
+  String get inventoryGroupSpools => 'Agrupar bobinas idênticas';
+
+  @override
+  String get inventoryStockByColour => 'Existências por cor';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -27047,4 +27053,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get widgetSettingsSave => 'Salvar';
+
+  @override
+  String get inventoryGroupSpools => 'Agrupar bobinas idênticas';
+
+  @override
+  String get inventoryStockByColour => 'Estoque por cor';
 }

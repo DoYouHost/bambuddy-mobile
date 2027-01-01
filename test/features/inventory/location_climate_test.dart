@@ -122,6 +122,7 @@ void main() {
       tester,
       const InventoryScreen(),
       overrides: [
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(
           () => FixedInventory(InventoryState(spools: spools)),
         ),

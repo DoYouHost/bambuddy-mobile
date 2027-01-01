@@ -34,6 +34,7 @@ import 'features/maintenance/maintenance_settings.dart';
 import 'features/alarm/alarm_settings_screen.dart';
 import 'features/notifications/notification_settings_screen.dart';
 import 'features/inventory/profile_defaults_screen.dart';
+import 'features/inventory/stock_by_colour_screen.dart';
 import 'features/settings/archive_settings_screen.dart';
 import 'features/settings/pause_warning_screen.dart';
 import 'features/settings/queue_settings_screen.dart';
@@ -293,6 +294,12 @@ GoRouter buildAppRouter({
 
       // The server's sidebar links — full screen outside shell (pushed from drawer).
       GoRoute(path: '/links', builder: (_, _) => const ExternalLinksScreen()),
+
+      // Stock by colour — full screen outside shell (pushed from Filaments).
+      GoRoute(
+        path: '/inventory/stock',
+        builder: (_, _) => const StockByColourScreen(),
+      ),
 
       // Archive statistics — full screen outside shell (pushed from drawer).
       GoRoute(path: '/stats', builder: (_, _) => const StatisticsScreen()),

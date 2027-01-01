@@ -3712,5 +3712,7 @@
   "widgetSettingsTitle": "Widget",
   "widgetSettingsAuto": "Ta, která tiskne",
   "widgetSettingsPrinter": "Tiskárna",
-  "widgetSettingsSave": "Uložit"
+  "widgetSettingsSave": "Uložit",
+  "inventoryGroupSpools": "Seskupit shodné cívky",
+  "inventoryStockByColour": "Zásoby podle barvy"
 }

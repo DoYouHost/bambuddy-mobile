@@ -13524,4 +13524,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Speichern';
+
+  @override
+  String get inventoryGroupSpools => 'Gleiche Spulen gruppieren';
+
+  @override
+  String get inventoryStockByColour => 'Bestand nach Farbe';
 }

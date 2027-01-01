@@ -10295,5 +10295,7 @@
   "widgetSettingsTitle": "Widget",
   "widgetSettingsAuto": "The one printing",
   "widgetSettingsPrinter": "Printer",
-  "widgetSettingsSave": "Save"
+  "widgetSettingsSave": "Save",
+  "inventoryGroupSpools": "Group identical spools",
+  "inventoryStockByColour": "Stock by color"
 }

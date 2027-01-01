@@ -13658,4 +13658,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Enregistrer';
+
+  @override
+  String get inventoryGroupSpools => 'Regrouper les bobines identiques';
+
+  @override
+  String get inventoryStockByColour => 'Stock par couleur';
 }

@@ -158,6 +158,33 @@ would disagree with the server's alert at exactly those boundaries.
 - The tile and the detail sheet agree that an archived spool is never marked low; the
   filter does not exclude them, as the web's does not.
 
+## Identical spools in one row, and the stock of each colour (#96)
+
+Two views from the web, both computed on the client (`spool_grouping.dart`), so they
+work on every server and in both inventory modes. They answer different questions
+and disagree on purpose:
+
+| | Folded list (`groupSpools`) | Stock by colour (`stockByColour`, `/inventory/stock`) |
+|---|---|---|
+| Web source | `spoolGroupKey`, `InventoryPage.tsx` | `stockByColor`, `utils/inventoryGrouping.ts` (server #3284) |
+| Counts | new spools in no slot | every active spool, used and loaded ones too |
+| Brand | tells groups apart | adds up; listed under the row |
+| Colour | the stored name and hex, letter case included | the name shown, ignoring case, else the hex |
+
+- **The fold is a choice of the device** (`inventory_group_spools`, off as on the web). Which
+  groups are open is not stored, and turning the fold on or off closes them all.
+- **The key compares raw strings like the web's**, so both show the same groups; do not
+  trim or fold case in it. The drying date is in it: a dried spool is not interchangeable.
+- **The count above the list is of spools, not rows**, and multi-select works on spool ids,
+  so a pick survives folding. "Select all" reaches the spools of closed groups.
+- **A colour name can be a stand-in.** Spoolman has no colour-name field, so the backend sends
+  the subtype with `color_name_is_synthesized`; `spoolColorName` prefers the server's
+  catalogue to it, and to a bare RFID code ("A06-D0"), as the web does.
+- **Gradients with one colour name share a row of the stock**, as on the web: its key has
+  the material, the subtype and the name, not the stops. Two gradients the folded list keeps apart can add up there.
+- Material totals ignore the letter case of the material, where the web keeps "pla" and
+  "PLA" as two totals over merged rows.
+
 ## Contract traps in the spool form
 
 - **`SpoolCreate.rgba` is `^[0-9A-Fa-f]{8}$`**: eight hex digits, no `#`. The colour
@@ -185,7 +212,8 @@ own dialect:
 `toSpoolmanJson` drops a clear Spoolman cannot do rather than send it, because it
 is silently ignored. The form says so: in Spoolman mode a brand or price field the
 user emptied shows `inventorySpoolmanCannotClear` under it (`_spoolmanKeeps`).
-`clearing` takes `except` for fields the user could not see: an empty draft field
+The extra colours and the effect have no Spoolman write at all, so the form hides both
+there. `clearing` takes `except` for fields the user could not see: an empty draft field
 there means "never offered", not "deleted". The contract test is
 `test/contract/spool_clear_contract_test.dart` (needs
 `BAMBUDDY_CONTRACT_SPOOLMAN_URL`).

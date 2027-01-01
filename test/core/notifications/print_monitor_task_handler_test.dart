@@ -236,7 +236,10 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(widgets, (call) async {
               final args = call.arguments;
-              if (args is Map && args['id'] == 'fleet') {
+              // The publisher reads the same key, for the covers now drawn.
+              if (call.method == 'saveWidgetData' &&
+                  args is Map &&
+                  args['id'] == 'fleet') {
                 asked++;
                 if (refuse) throw PlatformException(code: 'x');
                 writes++;

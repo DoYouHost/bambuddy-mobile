@@ -50,6 +50,7 @@ import '../../data/server_label_printer_repository.dart' show serverSaid;
 import '../../providers.dart';
 import '../../router.dart';
 import '../common/api_failure_snack.dart';
+import '../common/color_catalog.dart';
 import '../common/copies_row.dart';
 import '../common/dash_async.dart';
 import '../common/filter_fade.dart';
@@ -70,6 +71,7 @@ import '../stats/stats_common.dart' show fmtGrams;
 import 'catalogue_colours.dart';
 import 'inventory_providers.dart';
 import 'label_sheet_draft.dart';
+import 'spool_grouping.dart';
 import 'spool_scanner_screen.dart';
 import '../../core/diagnostics/filament_material.dart';
 
@@ -183,6 +185,9 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
   /// Spool ids picked in multi-select mode. Non-empty → selection mode.
   final Set<int> _selected = {};
 
+  /// The groups that are open, while identical spools are folded.
+  final Set<SpoolGroupKey> _expanded = {};
+
   bool get _selectionMode => _selected.isNotEmpty;
 
   /// Held here so the field follows [inventoryQueryProvider] when something
@@ -195,7 +200,11 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
 
   /// The key a tile is found by when the shelf reorders or a filter takes rows
   /// out: it carries the tile's rise with the spool.
-  static Key _rowKey(int spoolId) => ValueKey('spool_row_$spoolId');
+  /// A group is found by what its spools share: while two are left it is the
+  /// same row, whichever of them comes first.
+  static Key _rowKey(List<Spool> row) => row.length > 1
+      ? ValueKey(spoolGroupKey(row.first))
+      : ValueKey('spool_row_${row.first.id}');
 
   @override
   void dispose() {
@@ -217,6 +226,27 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
     });
   }
 
+  /// Picks the whole group, or lets go of it once all of it is picked.
+  void _toggleSelectGroup(List<Spool> spools) {
+    final ids = spools.map((s) => s.id).toSet();
+    setState(() {
+      if (_selected.containsAll(ids)) {
+        _selected.removeAll(ids);
+      } else {
+        _selected.addAll(ids);
+      }
+    });
+  }
+
+  void _toggleExpanded(SpoolGroupKey key) => setState(() {
+    if (!_expanded.remove(key)) _expanded.add(key);
+  });
+
+  void _toggleGrouped() {
+    setState(_expanded.clear);
+    unawaited(ref.read(groupSpoolsProvider.notifier).toggle());
+  }
+
   void _clearSelection() => setState(_selected.clear);
 
   /// Selects everything currently passing search + filters — not the whole
@@ -234,6 +264,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
       if (_search.text != next) _search.text = next;
     });
     final filters = ref.watch(inventoryFiltersProvider);
+    final grouped = ref.watch(groupSpoolsProvider);
     final consumedTotal = ref.watch(inventoryConsumedTotalProvider);
     final climates = ref.watch(locationClimateProvider).value ?? const {};
     final climateAlerting = climates.values.any((c) => c.alerting);
@@ -362,14 +393,21 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
                 ref.read(inventoryProvider.notifier).refresh(askBackend: true),
             data: (inv) {
               final spools = visible;
+              final rows = grouped
+                  ? groupSpools(
+                      spools,
+                      isAssigned: (s) => inv.assignmentFor(s.id) != null,
+                    )
+                  : [
+                      for (final s in spools) [s],
+                    ];
               // The window opens when the tab is the one on screen (the shell
               // keeps every tab mounted) and again when it comes back after a
               // while.
               if (spools.isNotEmpty) armEntrance();
               final indexOfRow = {
                 // Past the header, which takes the first place.
-                for (var i = 0; i < spools.length; i++)
-                  _rowKey(spools[i].id): i + 1,
+                for (var i = 0; i < rows.length; i++) _rowKey(rows[i]): i + 1,
               };
               return RefreshIndicator(
                 onRefresh: () => _refreshShelfAndClimate(askBackend: true),
@@ -383,10 +421,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
                         onQuery: (v) =>
                             ref.read(inventoryQueryProvider.notifier).state = v,
                         onOpenFilters: () => _openFilters(context, inv.spools),
+                        grouped: grouped,
+                        onToggleGrouped: _toggleGrouped,
                       ),
                     ),
                     FilterFade(
-                      viewKey: _viewKey(filters),
+                      viewKey: _viewKey(filters, grouped: grouped),
                       sliver: spools.isEmpty
                           ? SliverEmptyState(
                               message: inv.spools.isEmpty
@@ -402,7 +442,7 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
                                 bottom: DashSpace.fabClearance + _scanFabStep,
                               ),
                               sliver: SliverList.builder(
-                                itemCount: spools.length + 1,
+                                itemCount: rows.length + 1,
                                 // Without it the list matches rows by place, so
                                 // a filter inside the entrance window would give
                                 // each shifted tile a fresh rise.
@@ -415,28 +455,48 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
                                       consumed: consumedTotal,
                                     );
                                   }
-                                  final spool = spools[i - 1];
+                                  final row = rows[i - 1];
+                                  final spool = row.first;
+                                  final groupKey = spoolGroupKey(spool);
                                   return DashRiseIn(
-                                    key: _rowKey(spool.id),
+                                    key: _rowKey(row),
                                     play: entranceOpen,
                                     replay: entranceEpoch,
                                     delay:
                                         DashMotion.stagger *
                                         math.min(i - 1, _entranceStaggered),
-                                    child: _SpoolTile(
-                                      spool: spool,
-                                      assignment: inv.assignmentFor(spool.id),
-                                      selected: _selected.contains(spool.id),
-                                      selectionMode: _selectionMode,
-                                      // Outside selection mode `onTap` stays
-                                      // null so the tile keeps its own
-                                      // detail-sheet default.
-                                      onTap: _selectionMode
-                                          ? () => _toggleSelect(spool.id)
-                                          : null,
-                                      onLongPress: () =>
-                                          _toggleSelect(spool.id),
-                                    ),
+                                    child: row.length > 1
+                                        ? _SpoolGroupTile(
+                                            spools: row,
+                                            expanded: _expanded.contains(
+                                              groupKey,
+                                            ),
+                                            selected: _selected,
+                                            selectionMode: _selectionMode,
+                                            onToggleExpanded: () =>
+                                                _toggleExpanded(groupKey),
+                                            onSelectGroup: () =>
+                                                _toggleSelectGroup(row),
+                                            onSelectSpool: _toggleSelect,
+                                          )
+                                        : _SpoolTile(
+                                            spool: spool,
+                                            assignment: inv.assignmentFor(
+                                              spool.id,
+                                            ),
+                                            selected: _selected.contains(
+                                              spool.id,
+                                            ),
+                                            selectionMode: _selectionMode,
+                                            // Outside selection mode `onTap` stays
+                                            // null so the tile keeps its own
+                                            // detail-sheet default.
+                                            onTap: _selectionMode
+                                                ? () => _toggleSelect(spool.id)
+                                                : null,
+                                            onLongPress: () =>
+                                                _toggleSelect(spool.id),
+                                          ),
                                   );
                                 },
                               ),
@@ -736,11 +796,12 @@ class _InventoryScreenState extends ConsumerState<InventoryScreen>
   }
 }
 
-/// What the shelf shows besides the search text: the filters and the sort. A
+/// What the shelf shows besides the search text: filters, sort and folding. A
 /// change here replaces the rows wholesale, so [FilterFade] plays. The text is
 /// left out on purpose: it re-filters on every keystroke, and a fade per
 /// keystroke would flash the list for as long as someone types.
-String _viewKey(InventoryFilters f) => jsonEncode([
+String _viewKey(InventoryFilters f, {required bool grouped}) => jsonEncode([
+  grouped,
   f.showArchived,
   f.lowStockOnly,
   f.materials.toList()..sort(),

@@ -4996,5 +4996,7 @@
   "widgetSettingsTitle": "Widget",
   "widgetSettingsAuto": "Ta, która drukuje",
   "widgetSettingsPrinter": "Drukarka",
-  "widgetSettingsSave": "Zapisz"
+  "widgetSettingsSave": "Zapisz",
+  "inventoryGroupSpools": "Grupuj identyczne szpule",
+  "inventoryStockByColour": "Stan wg koloru"
 }

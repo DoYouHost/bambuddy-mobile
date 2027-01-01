@@ -12808,4 +12808,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => '保存';
+
+  @override
+  String get inventoryGroupSpools => '合并相同料盘';
+
+  @override
+  String get inventoryStockByColour => '按颜色查看库存';
 }

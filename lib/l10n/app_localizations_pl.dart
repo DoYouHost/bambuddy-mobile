@@ -13618,4 +13618,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get widgetSettingsSave => 'Zapisz';
+
+  @override
+  String get inventoryGroupSpools => 'Grupuj identyczne szpule';
+
+  @override
+  String get inventoryStockByColour => 'Stan wg koloru';
 }

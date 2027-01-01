@@ -85,6 +85,7 @@ void main() {
       tester,
       const InventoryScreen(),
       overrides: [
+        inertGroupSpoolsOverride,
         inventoryProvider.overrideWith(() => fake),
         noServerProfileOverride,
         inventoryBackendOverride(backend),

@@ -5685,5 +5685,7 @@
   "widgetSettingsTitle": "Widget",
   "widgetSettingsAuto": "Celle qui imprime",
   "widgetSettingsPrinter": "Imprimante",
-  "widgetSettingsSave": "Enregistrer"
+  "widgetSettingsSave": "Enregistrer",
+  "inventoryGroupSpools": "Regrouper les bobines identiques",
+  "inventoryStockByColour": "Stock par couleur"
 }

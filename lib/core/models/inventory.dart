@@ -55,6 +55,7 @@ class Spool {
     required this.material,
     this.subtype,
     this.colorName,
+    this.colorNameIsSynthesized = false,
     this.rgba,
     this.extraColors,
     this.effectType,
@@ -147,7 +148,9 @@ class Spool {
       subtype: toStringOrNull(json['subtype']),
       colorName:
           toStringOrNull(json['color_name']) ?? toStringOrNull(fil['name']),
+      colorNameIsSynthesized: json['color_name_is_synthesized'] == true,
       rgba: toStringOrNull(json['rgba']) ?? toStringOrNull(fil['color_hex']),
+      extraColors: toStringOrNull(json['extra_colors']),
       brand:
           toStringOrNull(json['brand']) ??
           toStringOrNull((fil['vendor'] as Map?)?['name']),
@@ -202,6 +205,10 @@ class Spool {
   final String material;
   final String? subtype;
   final String? colorName;
+
+  /// Spoolman mode only: the backend had no colour name and put the subtype in
+  /// [colorName] (`_spoolman_helpers.py::_map_spoolman_spool`).
+  final bool colorNameIsSynthesized;
 
   /// Raw color for swatch (e.g. hex8 `RRGGBBAA` or `#RRGGBB`).
   final String? rgba;

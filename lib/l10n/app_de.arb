@@ -5685,5 +5685,7 @@
   "widgetSettingsTitle": "Widget",
   "widgetSettingsAuto": "Der gerade druckt",
   "widgetSettingsPrinter": "Drucker",
-  "widgetSettingsSave": "Speichern"
+  "widgetSettingsSave": "Speichern",
+  "inventoryGroupSpools": "Gleiche Spulen gruppieren",
+  "inventoryStockByColour": "Bestand nach Farbe"
 }
